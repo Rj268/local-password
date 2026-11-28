@@ -1423,6 +1423,7 @@ private fun PassphraseDialog(
 ) {
     var phrase by remember { mutableStateOf("") }
     var again by remember { mutableStateOf("") }
+    var errorIsStale by remember { mutableStateOf(false) }
     val strengthText = remember(phrase) { strength?.invoke(phrase).orEmpty() }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1432,7 +1433,7 @@ private fun PassphraseDialog(
                 Text(body)
                 OutlinedTextField(
                     value = phrase,
-                    onValueChange = { phrase = it },
+                    onValueChange = { phrase = it; errorIsStale = true },
                     label = { Text(if (confirm) "Passphrase" else "Passphrase or recovery key") },
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
@@ -1441,7 +1442,7 @@ private fun PassphraseDialog(
                 if (confirm) {
                     OutlinedTextField(
                         value = again,
-                        onValueChange = { again = it },
+                        onValueChange = { again = it; errorIsStale = true },
                         label = { Text("Repeat the passphrase") },
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),
@@ -1457,17 +1458,17 @@ private fun PassphraseDialog(
                         )
                     }
                     Text(
-                        "Four or more random words, such as a passphrase from Create, are strong and easy to type.",
+                        "Tip: four random words, such as a passphrase from Create, pass. Five or more are stronger.",
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
-                if (error.isNotEmpty()) {
+                if (error.isNotEmpty() && !errorIsStale) {
                     Text(error, color = Danger)
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSubmit(phrase, again) }, enabled = !busy) { Text("Continue") }
+            TextButton(onClick = { errorIsStale = false; onSubmit(phrase, again) }, enabled = !busy) { Text("Continue") }
         },
         dismissButton = {
             TextButton(onClick = onDismiss, enabled = !busy) { Text("Cancel") }

@@ -2052,6 +2052,9 @@ class NewPassphraseStrengthTests(unittest.TestCase):
             seen["strength"].extend(
                 w.get_text() for w in labels if "bits (estimate)" in w.get_text()
             )
+            seen.setdefault("after_edit", []).append(
+                [w.get_text() for w in labels if w.get_style_context().has_class("danger")][-1]
+            )
             return gtk.ResponseType.OK
 
         with patch.object(gtk.Dialog, "run", run):
@@ -2069,6 +2072,7 @@ class NewPassphraseStrengthTests(unittest.TestCase):
         result, seen = self._answer(["letmein123", "zebra-quartz-mango-violin"], confirm=True)
         self.assertEqual(result, "zebra-quartz-mango-violin")
         self.assertEqual(len(seen["problems"]), 1)
+        self.assertEqual([text for text in seen["after_edit"] if text], [])
 
     def test_unlocking_does_not_apply_the_new_passphrase_rules(self):
         result, _seen = self._answer(["password1"], confirm=False)

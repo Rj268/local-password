@@ -42,6 +42,7 @@ import vault_sync
 METER_CAP_BITS = 256
 MAX_NAME_LENGTH = 80
 MIN_PASSPHRASE_LENGTH = generator.PASSPHRASE_MIN_LENGTH
+PASSPHRASE_TIP = "Tip: four random words, such as a passphrase from Create, pass. Five or more are stronger."
 PASSPHRASE_LOSS_WARNING = (
     "If you lose both this passphrase and the recovery key, your saved passwords cannot be recovered."
 )
@@ -6380,10 +6381,7 @@ class PasswordWindow:
                 "changed",
                 lambda widget: strength.set_text(generator.passphrase_strength_label(widget.get_text())),
             )
-            tip = gtk.Label(
-                label="Four or more random words, such as a passphrase from Create, are strong and easy to type.",
-                xalign=0,
-            )
+            tip = gtk.Label(label=PASSPHRASE_TIP, xalign=0)
             tip.set_line_wrap(True)
             tip.set_max_width_chars(42)
             tip.get_style_context().add_class("hint")
@@ -6392,6 +6390,9 @@ class PasswordWindow:
         problem.set_line_wrap(True)
         problem.get_style_context().add_class("danger")
         content.pack_start(problem, False, False, 0)
+        for field in (entry, confirm_entry):
+            if field is not None:
+                field.connect("changed", lambda *_args: problem.set_text(""))
         dialog.show_all()
         entry.grab_focus()
         entry.connect("activate", lambda *_args: dialog.response(gtk.ResponseType.OK))
