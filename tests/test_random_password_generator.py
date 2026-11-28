@@ -338,6 +338,47 @@ def _fake_windows(*, formats=True, set_data=True):
     return fake_ctypes, user32, kernel32, calls, memory, format_ids
 
 
+@unittest.skipUnless(os.name == "nt", "needs the real Windows clipboard")
+class RealWindowsClipboardTests(unittest.TestCase):
+    def tearDown(self) -> None:
+        generator.clear_windows_clipboard()
+
+    def test_copy_reads_back_and_is_kept_out_of_history_and_cloud(self) -> None:
+        import ctypes
+        from ctypes import wintypes
+
+        secret = "Synthetic-Clipboard-42!"
+        self.assertTrue(generator.copy_with_windows(secret))
+        self.assertEqual(generator.read_windows_clipboard_text(), secret)
+
+        user32 = ctypes.WinDLL("user32", use_last_error=True)
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        user32.RegisterClipboardFormatW.argtypes = [wintypes.LPCWSTR]
+        user32.RegisterClipboardFormatW.restype = wintypes.UINT
+        user32.OpenClipboard.argtypes = [wintypes.HWND]
+        user32.OpenClipboard.restype = wintypes.BOOL
+        user32.CloseClipboard.restype = wintypes.BOOL
+        user32.GetClipboardData.argtypes = [wintypes.UINT]
+        user32.GetClipboardData.restype = ctypes.c_void_p
+        kernel32.GlobalLock.argtypes = [ctypes.c_void_p]
+        kernel32.GlobalLock.restype = ctypes.c_void_p
+        kernel32.GlobalUnlock.argtypes = [ctypes.c_void_p]
+        kernel32.GlobalUnlock.restype = wintypes.BOOL
+        self.assertTrue(user32.OpenClipboard(None))
+        try:
+            for name in generator.WINDOWS_CLIPBOARD_EXCLUSION_FORMATS:
+                with self.subTest(name=name):
+                    handle = user32.GetClipboardData(user32.RegisterClipboardFormatW(name))
+                    self.assertTrue(handle, f"{name} is missing from the clipboard")
+                    pointer = kernel32.GlobalLock(handle)
+                    try:
+                        self.assertEqual(ctypes.c_uint32.from_address(pointer).value, 0)
+                    finally:
+                        kernel32.GlobalUnlock(handle)
+        finally:
+            user32.CloseClipboard()
+
+
 class WindowsClipboardTests(unittest.TestCase):
     def test_handles_and_pointers_are_declared_pointer_sized(self) -> None:
         import ctypes
