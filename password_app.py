@@ -28,6 +28,7 @@ import time
 import urllib.error
 import urllib.request
 import webbrowser
+from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -2178,6 +2179,101 @@ def _unwrap_dek(kek: bytes, wrapped: bytes, header: bytes) -> bytes:
     return AESGCM(kek).decrypt(nonce, ciphertext, header)
 
 
+VAULT_CHANGED_MESSAGE = (
+    "The vault was changed by another Local Password window or another app since it was "
+    "opened here. Your change was not saved. The latest version is shown; make the change again."
+)
+
+
+class VaultChangedError(ValueError):
+    """The vault file changed on disk since this window last read or wrote it."""
+
+
+_ANY_FINGERPRINT = object()
+
+
+def vault_fingerprint(path: Path | None = None) -> str | None:
+    """SHA-256 of the vault file's bytes, or None when there is no file."""
+    path = vault_path() if path is None else path
+    try:
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+    except FileNotFoundError:
+        return None
+
+
+def _lock_stream(stream, *, blocking: bool) -> None:
+    """Take an OS lock on an open file. The OS drops it if the process exits."""
+    if sys.platform == "win32":
+        import msvcrt
+
+        stream.seek(0)
+        msvcrt.locking(stream.fileno(), msvcrt.LK_LOCK if blocking else msvcrt.LK_NBLCK, 1)
+    else:
+        import fcntl
+
+        fcntl.flock(stream.fileno(), fcntl.LOCK_EX | (0 if blocking else fcntl.LOCK_NB))
+
+
+def _unlock_stream(stream) -> None:
+    if sys.platform == "win32":
+        import msvcrt
+
+        stream.seek(0)
+        msvcrt.locking(stream.fileno(), msvcrt.LK_UNLCK, 1)
+    else:
+        import fcntl
+
+        fcntl.flock(stream.fileno(), fcntl.LOCK_UN)
+
+
+@contextmanager
+def _vault_write_lock(path: Path):
+    """Serialize check-and-replace of the vault file across processes."""
+    with open(path.with_name(path.name + ".lock"), "a+b") as stream:
+        _lock_stream(stream, blocking=True)
+        try:
+            yield
+        finally:
+            _unlock_stream(stream)
+
+
+class InstanceLock:
+    """Held while the app runs, so a second copy does not edit the same vault."""
+
+    def __init__(self, path: Path) -> None:
+        self.path = path
+        self._stream = None
+
+    def acquire(self) -> bool:
+        """False only when another running copy holds the lock."""
+        try:
+            self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            stream = open(self.path, "a+b")
+        except OSError:
+            return True
+        try:
+            _lock_stream(stream, blocking=False)
+        except OSError:
+            stream.close()
+            return False
+        self._stream = stream
+        return True
+
+    def release(self) -> None:
+        if self._stream is None:
+            return
+        try:
+            _unlock_stream(self._stream)
+        except OSError:
+            pass
+        self._stream.close()
+        self._stream = None
+
+
+def instance_lock_path() -> Path:
+    return vault_path().with_name(".instance.lock")
+
+
 def _atomic_write_vault(path: Path, blob: bytes) -> None:
     """Commit complete encrypted bytes; failed writes leave the existing vault intact."""
     if path.is_symlink():
@@ -2304,11 +2400,15 @@ def write_vault(
     path: Path | None = None,
     *,
     auto_backup: bool = True,
+    expect_fingerprint: object = _ANY_FINGERPRINT,
 ) -> Path:
     """Encrypt saved passwords. A later read needs the passphrase or the recovery key.
 
     With auto_backup, the previous file is copied to backups/ when the newest
     backup is more than a day old. A failed backup never blocks the save.
+
+    With expect_fingerprint (a vault_fingerprint value, or None for no file),
+    raises VaultChangedError instead of writing when the file on disk differs.
     """
     if material is None:
         raise ValueError("Saved passwords are locked. Unlock them and try again.")
@@ -2337,12 +2437,15 @@ def write_vault(
         body = b""
     nonce = os.urandom(12)
     ciphertext = AESGCM(material.key).encrypt(nonce, _encode_saved(items), associated)
-    if auto_backup and _backup_due(path):
-        try:
-            backup_vault_file(path)
-        except (OSError, ValueError):
-            pass
-    _atomic_write_vault(path, header + body + nonce + ciphertext)
+    with _vault_write_lock(path):
+        if expect_fingerprint is not _ANY_FINGERPRINT and vault_fingerprint(path) != expect_fingerprint:
+            raise VaultChangedError(VAULT_CHANGED_MESSAGE)
+        if auto_backup and _backup_due(path):
+            try:
+                backup_vault_file(path)
+            except (OSError, ValueError):
+                pass
+        _atomic_write_vault(path, header + body + nonce + ciphertext)
     return path
 
 
@@ -2565,7 +2668,8 @@ def store_vault_blob(blob: bytes, path: Path | None = None) -> Path:
     directory.mkdir(parents=True, exist_ok=True)
     if path.is_symlink():
         raise ValueError("The saved password file is a symbolic link.")
-    _atomic_write_vault(path, blob)
+    with _vault_write_lock(path):
+        _atomic_write_vault(path, blob)
     return path
 
 
@@ -2724,6 +2828,22 @@ def set_windows_app_id() -> None:
         return
 
 
+def show_already_running(gtk) -> None:
+    dialog = gtk.MessageDialog(
+        modal=True,
+        message_type=gtk.MessageType.INFO,
+        buttons=gtk.ButtonsType.OK,
+        text="Local Password is already open",
+    )
+    dialog.format_secondary_text(
+        "Switch to the window that is already open. A second copy could overwrite "
+        "changes made in the first."
+    )
+    dialog.set_title("Local Password")
+    dialog.run()
+    dialog.destroy()
+
+
 def main() -> None:
     set_windows_app_id()
     repair_bundled_icons()
@@ -2740,6 +2860,11 @@ def main() -> None:
         )
         raise SystemExit(1)
 
+    instance = InstanceLock(instance_lock_path())
+    if not instance.acquire():
+        show_already_running(Gtk)
+        raise SystemExit(0)
+
     install_styles(Gtk, Gdk)
 
     from gi.repository import GLib
@@ -2755,6 +2880,54 @@ def main() -> None:
 
 class PasswordWindow:
     """GTK window. Constructed with the Gtk and Gdk modules so import stays light."""
+
+    @property
+    def vault_key(self) -> VaultKey | None:
+        return self._vault_key
+
+    @vault_key.setter
+    def vault_key(self, material: VaultKey | None) -> None:
+        # Every unlock, create, import, and re-key sets the key right after it
+        # reads or writes the file, so the fingerprint is taken here.
+        self._vault_key = material
+        self._vault_fingerprint: str | None = None
+        if material is not None:
+            try:
+                self._vault_fingerprint = vault_fingerprint()
+            except OSError:
+                pass
+
+    def _commit_vault(self, items: list[SavedPassword]) -> None:
+        """Write the vault, refusing when another window or app changed the file first."""
+        try:
+            write_vault(self.vault_key, items, expect_fingerprint=self._vault_fingerprint)
+        except VaultChangedError:
+            self._reload_changed_vault()
+            raise
+        try:
+            self._vault_fingerprint = vault_fingerprint()
+        except OSError:
+            self._vault_fingerprint = None
+
+    def _reload_changed_vault(self) -> None:
+        try:
+            blob = read_vault_blob()
+            latest = items_from_same_vault(blob, self.vault_key)
+        except (OSError, ValueError):
+            latest = None
+        if latest is None:
+            self._lock_saved()
+            self._refresh_saved_rows()
+            raise VaultChangedError(
+                "The vault was changed by another Local Password window or another app, "
+                "so it was locked. Unlock it to load the latest version. Your change was not saved."
+            )
+        self.saved = latest
+        self._vault_fingerprint = hashlib.sha256(blob).hexdigest()
+        self.revealed_names.clear()
+        self._refresh_saved_rows()
+        if self.section == "dashboard":
+            self._refresh_dashboard()
 
     def __init__(self, gtk, gdk) -> None:
         self.gtk = gtk
@@ -3437,7 +3610,7 @@ class PasswordWindow:
             before = len(self.saved)
             updated, splits = merge_entries(self.saved, incoming, conflict_suffix=" (imported)")
             self._backup_before("before-csv-import")
-            write_vault(self.vault_key, updated)
+            self._commit_vault(updated)
         except ValueError as exc:
             self._sync_note(str(exc))
             return
@@ -4328,7 +4501,7 @@ class PasswordWindow:
         self.showing_saved = False
         self.save_ready = False
         self.locked = False
-        self.vault_key: VaultKey | None = None
+        self.vault_key = None
         self.section = "generate"
         self._prepare_saved()
         self.show_section("generate")
@@ -4723,7 +4896,7 @@ class PasswordWindow:
             updated = self._prepare_new_save(label, [password])
             if updated is None:
                 return
-            write_vault(self.vault_key, updated)
+            self._commit_vault(updated)
         except ValueError as exc:
             self._show_save_error(str(exc))
             row_status.set_text(str(exc))
@@ -5199,7 +5372,7 @@ class PasswordWindow:
             return
         try:
             updated = toggle_entry_favorite(self.saved, current)
-            write_vault(self.vault_key, updated)
+            self._commit_vault(updated)
         except (OSError, ValueError) as exc:
             self.status.set_text(str(exc) or "Could not update Favorite.")
             return
@@ -5226,7 +5399,7 @@ class PasswordWindow:
             return
         try:
             updated = toggle_entry_archived(self.saved, current)
-            write_vault(self.vault_key, updated)
+            self._commit_vault(updated)
         except (OSError, ValueError) as exc:
             self.status.set_text(str(exc) or "Could not update Archive.")
             return
@@ -5253,7 +5426,7 @@ class PasswordWindow:
             return
         try:
             updated = duplicate_entry(self.saved, current)
-            write_vault(self.vault_key, updated)
+            self._commit_vault(updated)
         except (OSError, ValueError) as exc:
             self.status.set_text(str(exc) or "Could not duplicate that entry.")
             return
@@ -5290,7 +5463,7 @@ class PasswordWindow:
             return
         try:
             updated = rename_entry(self.saved, current, new_name)
-            write_vault(self.vault_key, updated)
+            self._commit_vault(updated)
         except ValueError as exc:
             self.status.set_text(str(exc))
             if self.section == "saved":
@@ -5391,7 +5564,7 @@ class PasswordWindow:
             return
         try:
             updated = set_entry_category(self.saved, current, new_category)
-            write_vault(self.vault_key, updated)
+            self._commit_vault(updated)
         except ValueError as exc:
             self.status.set_text(str(exc))
             if self.section == "saved":
@@ -5512,7 +5685,7 @@ class PasswordWindow:
             return
         try:
             updated = set_entry_username(self.saved, current, new_username)
-            write_vault(self.vault_key, updated)
+            self._commit_vault(updated)
         except ValueError as exc:
             self.status.set_text(str(exc))
             if self.section == "saved":
@@ -5616,7 +5789,7 @@ class PasswordWindow:
             return
         try:
             updated = set_entry_url(self.saved, current, new_url)
-            write_vault(self.vault_key, updated)
+            self._commit_vault(updated)
         except ValueError as exc:
             self.status.set_text(str(exc))
             if self.section == "saved":
@@ -5721,7 +5894,7 @@ class PasswordWindow:
             return
         try:
             updated = set_entry_notes(self.saved, current, new_notes)
-            write_vault(self.vault_key, updated)
+            self._commit_vault(updated)
         except ValueError as exc:
             self.status.set_text(str(exc))
             if self.section == "saved":
@@ -5959,7 +6132,7 @@ class PasswordWindow:
         fresh = strong_replacement_password()
         try:
             updated = replace_entry_password(self.saved, item, fresh)
-            write_vault(self.vault_key, updated)
+            self._commit_vault(updated)
         except ValueError as exc:
             self.status.set_text(str(exc))
             if self.section == "saved":
@@ -6083,7 +6256,7 @@ class PasswordWindow:
             return
         try:
             updated = restore_entry_password(self.saved, current, index)
-            write_vault(self.vault_key, updated)
+            self._commit_vault(updated)
         except ValueError as exc:
             self.status.set_text(str(exc))
             if self.section == "saved":
@@ -6429,7 +6602,7 @@ class PasswordWindow:
     def _finish_merge(self, incoming: list[SavedPassword]) -> None:
         merged, splits = merge_saved(self.saved, incoming)
         self._backup_before("before-merge")
-        write_vault(self.vault_key, merged)
+        self._commit_vault(merged)
         self.saved = merged
         self.locked = False
         self.show_section("saved")
@@ -6725,7 +6898,7 @@ class PasswordWindow:
             return
         try:
             updated = touch_last_used(self.saved, current)
-            write_vault(self.vault_key, updated)
+            self._commit_vault(updated)
         except (OSError, ValueError):
             return
         self.saved = updated
@@ -6807,7 +6980,7 @@ class PasswordWindow:
             updated = self._prepare_new_save(label, fresh)
             if updated is None:
                 return
-            write_vault(self.vault_key, updated)
+            self._commit_vault(updated)
         except ValueError as exc:
             self._show_save_error(str(exc))
             self.status.set_text(str(exc))
@@ -6835,7 +7008,7 @@ class PasswordWindow:
             return
         try:
             updated = remove_entry(self.saved, current)
-            write_vault(self.vault_key, updated)
+            self._commit_vault(updated)
         except ValueError as exc:
             self.status.set_text(str(exc))
             return
@@ -6868,7 +7041,7 @@ class PasswordWindow:
             return
         try:
             updated = restore_removed_entry(self.saved, item)
-            write_vault(self.vault_key, updated)
+            self._commit_vault(updated)
         except (OSError, ValueError) as exc:
             self.status.set_text(str(exc) or "Could not restore that entry.")
             return
@@ -6925,7 +7098,7 @@ class PasswordWindow:
         created = replace(created, created=stamp, modified=stamp)
         try:
             updated = upsert_entry(self.saved, created)
-            write_vault(self.vault_key, updated)
+            self._commit_vault(updated)
         except ValueError as exc:
             self.status.set_text(str(exc))
             if self.section == "saved":
@@ -6969,7 +7142,7 @@ class PasswordWindow:
             )
         try:
             updated = upsert_entry(self.saved, edited, previous_name=item.name)
-            write_vault(self.vault_key, updated)
+            self._commit_vault(updated)
         except ValueError as exc:
             self.status.set_text(str(exc))
             self.manager_message.set_text(str(exc))
