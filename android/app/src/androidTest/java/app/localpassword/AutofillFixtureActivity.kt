@@ -13,7 +13,12 @@ import android.text.InputType
 class AutofillFixtureActivity : Activity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
-        val layout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        // Edge-to-edge (target SDK 35+) would put the first field under the status bar,
+        // where UI Automator cannot see it.
+        val layout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            fitsSystemWindows = true
+        }
         val username = EditText(this).apply {
             id = View.generateViewId()
             hint = "Fixture username"
