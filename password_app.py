@@ -1204,20 +1204,6 @@ def fetch_hibp_range(prefix: str, *, timeout: float = HIBP_TIMEOUT_SECONDS) -> s
         raise ValueError("The breach list timed out. Try again.") from exc
 
 
-def check_password_pwned(
-    password: str,
-    *,
-    fetch_range=fetch_hibp_range,
-) -> int:
-    """How many times this password appears in known breaches (0 means clear).
-
-    Uses Have I Been Pwned k-anonymity: only the first five characters of the
-    SHA-1 hash leave this computer. The password and full hash never do.
-    """
-    digest = password_sha1_hex(password)
-    return match_hibp_range(fetch_range(digest[:5]), digest[5:])
-
-
 def check_passwords_pwned(
     passwords: list[str],
     *,
@@ -1455,11 +1441,6 @@ def resolve_dark_mode(mode: str | None = None) -> bool:
     return False
 
 
-def load_dark_mode(path: Path | None = None) -> bool:
-    """True when the resolved theme is dark. Kept for older call sites and tests."""
-    return resolve_dark_mode(load_appearance_mode(path))
-
-
 def store_appearance_mode(mode: str, path: Path | None = None) -> None:
     """Remember light, dark, or system on this computer. The file holds no passwords."""
     chosen = mode.casefold().strip()
@@ -1481,11 +1462,6 @@ def store_appearance_mode(mode: str, path: Path | None = None) -> None:
     finally:
         os.close(descriptor)
     os.chmod(path, 0o600)
-
-
-def store_appearance(dark: bool, path: Path | None = None) -> None:
-    """Remember Dark on this computer. The file is readable only by this user."""
-    store_appearance_mode(THEME_DARK if dark else THEME_LIGHT, path=path)
 
 
 @dataclass(frozen=True)
@@ -1819,63 +1795,6 @@ def upsert_entry(existing: list[SavedPassword], item: SavedPassword, *, previous
     )
     kept = [entry for entry in existing if entry.name not in drop]
     return [stamped] + kept
-
-
-def units_for_bits(pool_size: int, bits: int = METER_CAP_BITS) -> int:
-    """How many independent choices it takes to reach this many bits."""
-    if pool_size < 2:
-        raise ValueError("Choose at least one character type.")
-    return math.ceil(bits / math.log2(pool_size))
-
-
-def length_for_bits(character_list: str, bits: int = METER_CAP_BITS) -> int:
-    needed = units_for_bits(len(generator.unique_characters(character_list)), bits)
-    if needed > generator.MAX_PASSWORD_LENGTH:
-        raise ValueError("These characters cannot reach 256 bits at the allowed length.")
-    return needed
-
-
-def words_for_bits(bits: int = METER_CAP_BITS) -> int:
-    needed = units_for_bits(len(generator.load_wordlist()), bits)
-    if needed > generator.MAX_WORD_COUNT:
-        raise ValueError("That many bits needs more words than the limit allows.")
-    return needed
-
-
-def saved_display(items: list[SavedPassword]) -> str:
-    """Show each name above its password."""
-    return "\n\n".join(f"{item.name}\n{item.password}" for item in items)
-
-
-def store_saved_passwords(passwords: list[SavedPassword], path: Path | None = None) -> Path:
-    """Write named passwords so only the current user can read the file."""
-    path = saved_passwords_path() if path is None else path
-    lines = [
-        json.dumps(
-            {"name": clean_name(item.name), "password": _password_line(item.password)},
-            ensure_ascii=False,
-        )
-        for item in passwords
-    ]
-    directory = path.parent
-    directory.mkdir(parents=True, exist_ok=True)
-    try:
-        os.chmod(directory, 0o700)
-    except OSError:
-        pass
-    if path.is_symlink():
-        raise ValueError("The saved password file is a symbolic link.")
-    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC
-    if hasattr(os, "O_NOFOLLOW"):
-        flags |= os.O_NOFOLLOW
-    descriptor = os.open(path, flags, 0o600)
-    try:
-        os.fchmod(descriptor, 0o600)
-        payload = "".join(f"{line}\n" for line in lines).encode("utf-8")
-        os.write(descriptor, payload)
-    finally:
-        os.close(descriptor)
-    return path
 
 
 @dataclass(frozen=True)
@@ -2561,10 +2480,6 @@ def _unique_entry_name(name: str, taken: dict[str, int], suffix: str) -> str:
     return candidate
 
 
-def _other_device_name(name: str, taken: dict[str, int]) -> str:
-    return _unique_entry_name(name, taken, " (other device)")
-
-
 CSV_NAME_KEYS = ("name", "title", "account", "entry")
 CSV_USERNAME_KEYS = ("username", "user", "login", "login_username", "email")
 CSV_PASSWORD_KEYS = ("password", "pass", "passwd", "login_password")
@@ -3080,10 +2995,6 @@ class PasswordWindow:
             store_appearance_mode(chosen)
         except OSError:
             pass
-
-    def on_toggle_dark(self, *_args) -> None:
-        """Legacy toggle: flips between light and dark (clears system)."""
-        self.set_theme_mode(THEME_LIGHT if self.dark else THEME_DARK)
 
     def _style_theme_buttons(self) -> None:
         buttons = getattr(self, "theme_buttons", None)

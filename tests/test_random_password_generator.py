@@ -57,10 +57,10 @@ class GeneratePasswordTests(unittest.TestCase):
 class StrengthTests(unittest.TestCase):
     def test_short_mixed_password_is_below_the_strong_line(self) -> None:
         self.assertFalse(generator.is_strong_password("Abcdef1!"))
-        self.assertEqual(generator.strength_label("Abcdef1!"), "Fair password")
+        self.assertEqual(generator.strength_tier(generator.password_strength_bits("Abcdef1!")), "Fair")
         self.assertEqual(len("Abcdefghijk1!"), 13)
         self.assertTrue(generator.is_strong_password("Abcdefghijk1!"))
-        self.assertEqual(generator.strength_label("Abcdefghijk1!"), "Strong password")
+        self.assertEqual(generator.strength_tier(generator.password_strength_bits("Abcdefghijk1!")), "Strong")
 
     def test_can_be_strong_follows_entropy(self) -> None:
         pool = string.ascii_letters + string.digits + string.punctuation
@@ -491,7 +491,7 @@ class PassphrasePolicyTests(unittest.TestCase):
             "zebra-quartz-mango-violin-cactus",
             "xK9#mQ2$vL",
             generator.generate_passphrase(4, wordlist=generator.load_wordlist()),
-            generator.generate_password(12, generator.default_character_list()),
+            generator.generate_password(12, string.digits + string.ascii_letters + generator.special_characters()),
         ):
             with self.subTest(strong=strong):
                 self.assertIsNone(generator.passphrase_problem(strong, self.words))

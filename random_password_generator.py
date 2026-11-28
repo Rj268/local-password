@@ -116,10 +116,6 @@ def special_characters(*, all_special: bool = False) -> str:
     return "".join(char for char in string.punctuation if char not in skip)
 
 
-def default_character_list() -> str:
-    return string.digits + string.ascii_letters + special_characters()
-
-
 def load_wordlist() -> tuple[str, ...]:
     """Load the EFF large passphrase wordlist. The file itself is unmodified."""
     global _WORDLIST
@@ -286,16 +282,6 @@ def strength_tier(entropy_bits: float) -> str:
     if entropy_bits < VERY_STRONG_ENTROPY_BITS:
         return "Strong"
     return "Very strong"
-
-
-def strength_label(
-    password: str,
-    pool_size: int | None = None,
-    *,
-    entropy_bits: float | None = None,
-) -> str:
-    bits = password_strength_bits(password, pool_size, entropy_bits=entropy_bits)
-    return f"{strength_tier(bits)} password"
 
 
 def describe_passwords(

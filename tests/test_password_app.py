@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import stat
 import string
@@ -155,22 +156,26 @@ class GenerateTests(unittest.TestCase):
         self.assertIn("Off", password_app.chip_label("Letters", False))
 
 
+def write_legacy_plaintext(items: list[password_app.SavedPassword], path: Path) -> None:
+    """Write the pre-vault saved.txt format; the app only reads and migrates it now."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lines = [json.dumps({"name": item.name, "password": item.password}, ensure_ascii=False) for item in items]
+    path.write_text("".join(f"{line}\n" for line in lines), encoding="utf-8")
+
+
 class SavedPasswordTests(unittest.TestCase):
-    def test_save_round_trip_keeps_the_name_and_is_private(self) -> None:
+    def test_legacy_named_file_loads_for_migration(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "local-password" / "saved.txt"
             saved = [
                 password_app.SavedPassword("Email", "first-secret"),
                 password_app.SavedPassword("Bank", 'say "hi"\\'),
             ]
-            password_app.store_saved_passwords(saved, path)
+            write_legacy_plaintext(saved, path)
             self.assertEqual(password_app.load_saved_passwords(path), saved)
-            file_mode = stat.S_IMODE(path.stat().st_mode)
-            directory_mode = stat.S_IMODE(path.parent.stat().st_mode)
-            if os.name != "nt":
-                self.assertEqual(file_mode & 0o077, 0)
-            if os.name != "nt":
-                self.assertEqual(directory_mode & 0o077, 0)
+
+    def test_no_plaintext_writer_ships(self) -> None:
+        self.assertFalse(hasattr(password_app, "store_saved_passwords"))
 
     def test_duplicate_save_preserves_original(self):
         original = password_app.SavedPassword("Email", "old", username="me", archived=True)
@@ -221,10 +226,6 @@ class SavedPasswordTests(unittest.TestCase):
                 ],
             )
 
-    def test_display_puts_the_name_above_the_password(self) -> None:
-        text = password_app.saved_display([password_app.SavedPassword("Email", "secret")])
-        self.assertEqual(text, "Email\nsecret")
-
     def test_symlink_is_refused(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             target = Path(directory) / "real.txt"
@@ -237,13 +238,10 @@ class SavedPasswordTests(unittest.TestCase):
                     self.skipTest("Windows symlink privilege is unavailable")
                 raise
             with self.assertRaises(ValueError):
-                password_app.store_saved_passwords(
-                    [password_app.SavedPassword("Email", "stolen")],
-                    link,
-                )
-            self.assertEqual(target.read_text(encoding="utf-8"), "keep\n")
-            with self.assertRaises(ValueError):
                 password_app.load_saved_passwords(link)
+            with self.assertRaises(ValueError):
+                password_app.erase_saved_file(link)
+            self.assertEqual(target.read_text(encoding="utf-8"), "keep\n")
 
     def test_missing_file_means_nothing_is_saved(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -289,7 +287,7 @@ class VaultTests(unittest.TestCase):
     def test_plaintext_file_can_be_erased(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             plain = Path(directory) / "saved.txt"
-            password_app.store_saved_passwords(self._items(), plain)
+            write_legacy_plaintext(self._items(), plain)
             vault = Path(directory) / "saved.vault"
             material = password_app.new_vault_key("a-long-secret", n=2**14)
             password_app.write_vault(material, password_app.load_saved_passwords(plain), vault)
@@ -519,8 +517,8 @@ class VaultTests(unittest.TestCase):
             return body
 
         self.assertEqual(
-            password_app.check_password_pwned("password", fetch_range=fake_fetch),
-            3861493,
+            password_app.check_passwords_pwned(["password"], fetch_range=fake_fetch),
+            {password_app.password_sha1_hex("password"): 3861493},
         )
         self.assertEqual(seen, [prefix])
         counts = password_app.check_passwords_pwned(
@@ -1147,8 +1145,7 @@ class EnterpriseEntropyTests(unittest.TestCase):
     def test_full_alphabet_reaches_256_bits_at_40_characters(self) -> None:
         pool = password_app.character_pool(digits=True, letters=True, symbols=True)
         alphabet = len(password_app.generator.unique_characters(pool))
-        length = password_app.length_for_bits(pool)
-        self.assertEqual(length, 40)
+        length = 40
         reached = password_app.generator.password_entropy_bits(length, alphabet)
         short = password_app.generator.password_entropy_bits(length - 1, alphabet)
         self.assertGreaterEqual(reached, 256)
@@ -1167,7 +1164,6 @@ class EnterpriseEntropyTests(unittest.TestCase):
         self.assertEqual(len(result.text), 40)
 
     def test_twenty_words_reach_256_bits(self) -> None:
-        self.assertEqual(password_app.words_for_bits(), 20)
         size = len(password_app.generator.load_wordlist())
         short = password_app.generator.passphrase_entropy_bits(19, size)
         reached = password_app.generator.passphrase_entropy_bits(20, size)
@@ -1186,21 +1182,25 @@ class EnterpriseEntropyTests(unittest.TestCase):
         self.assertEqual(len(result.text.split()), 20)
 
 
+def dark_mode() -> bool:
+    return password_app.resolve_dark_mode(password_app.load_appearance_mode())
+
+
 class AppearanceTests(unittest.TestCase):
     def test_dark_choice_stays_private_on_this_computer(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             previous = os.environ.get("XDG_DATA_HOME")
             os.environ["XDG_DATA_HOME"] = directory
             try:
-                self.assertFalse(password_app.load_dark_mode())
-                password_app.store_appearance(True)
+                self.assertFalse(dark_mode())
+                password_app.store_appearance_mode(password_app.THEME_DARK)
                 path = password_app.appearance_path()
                 self.assertEqual(path.read_text(encoding="utf-8"), "dark\n")
                 if os.name != "nt":
                     self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600)
-                self.assertTrue(password_app.load_dark_mode())
-                password_app.store_appearance(False)
-                self.assertFalse(password_app.load_dark_mode())
+                self.assertTrue(dark_mode())
+                password_app.store_appearance_mode(password_app.THEME_LIGHT)
+                self.assertFalse(dark_mode())
                 path.unlink()
                 try:
                     path.symlink_to(path.with_name("other"))
@@ -1209,8 +1209,8 @@ class AppearanceTests(unittest.TestCase):
                         self.skipTest("Windows symlink privilege is unavailable")
                     raise
                 with self.assertRaises(ValueError):
-                    password_app.store_appearance(True)
-                self.assertFalse(password_app.load_dark_mode())
+                    password_app.store_appearance_mode(password_app.THEME_DARK)
+                self.assertFalse(dark_mode())
             finally:
                 if previous is None:
                     os.environ.pop("XDG_DATA_HOME", None)
@@ -1289,10 +1289,10 @@ class AppearanceTests(unittest.TestCase):
                 window = password_app.PasswordWindow(Gtk, Gdk)
                 self.assertEqual(window.theme_mode, password_app.THEME_LIGHT)
                 self.assertFalse(window.window.get_style_context().has_class("dark"))
-                window.on_toggle_dark()
+                window.set_theme_mode(password_app.THEME_DARK)
                 self.assertEqual(window.theme_mode, password_app.THEME_DARK)
                 self.assertTrue(window.window.get_style_context().has_class("dark"))
-                self.assertTrue(password_app.load_dark_mode())
+                self.assertTrue(dark_mode())
                 self.assertEqual(password_app.load_appearance_mode(), password_app.THEME_DARK)
                 window.set_theme_mode(password_app.THEME_SYSTEM)
                 self.assertEqual(password_app.load_appearance_mode(), password_app.THEME_SYSTEM)
