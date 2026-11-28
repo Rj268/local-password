@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-Security and data-safety hardening. Not yet released.
+Security, data-safety, and performance work. Not yet released.
 
 - Desktop **Import vault** now asks for the imported vault's passphrase or recovery key and shows how many entries it holds before anything changes. A wrong secret leaves the current vault untouched.
 - Desktop keeps encrypted automatic backups in `backups/` next to the vault: one per day of changes (last 10), and one before every import, merge, or CSV import. **Settings → Restore backup** opens that folder. Backups stay sealed with the passphrase in use when they were made, and changing the passphrase removes them.
@@ -11,6 +11,11 @@ Security and data-safety hardening. Not yet released.
 - Send vault stops after three wrong pairing codes on desktop and Android, and tells the sender nothing was sent. Earlier versions accepted unlimited guesses during the two-minute offer.
 - New vault passphrases must pass a pattern-aware strength estimate (about 50 bits) on desktop and Android. Common passwords, keyboard runs, years, repeats, and l33t spellings of words count for what they really are. Both platforms show a live estimate while you type. Unlocking an existing vault is unaffected.
 - Android locks saved passwords after you leave the app even when app lock is off (default 5 minutes, adjustable under **Settings → Lock delay**). App lock keeps its immediate default, and a delay you already chose is kept.
+- Desktop Vault list stays responsive with large vaults. Health checks group reused passwords once per refresh instead of once per entry, search waits for a short pause in typing, the list shows 100 entries at a time with **Show more**, and details are built when you open them. Measured under Xvfb with 2,000 synthetic entries, a keystroke in search went from about 11 seconds to about 52 ms.
+- Desktop opens once per vault. A second launch says **Local Password is already open** and exits. A save now checks the vault file has not been replaced since it was opened (by another copy, a sync tool, or a restore); if it has, the change is not saved and the window shows the latest version, or locks if the file now needs a different passphrase.
+- Android applies every vault change through one writer: changes run one at a time on the latest saved list and encrypt off the main thread. Quick successive changes are all kept, and a change finishing after **Lock now** no longer unlocks the vault.
+- Removed the unused desktop plaintext writer and other dead code. Plaintext files from very early versions still migrate into the encrypted vault.
+- Development: tests run on every pull request for Linux desktop, the browser extension, Android unit tests and lint, and Windows (tests plus the PyInstaller build). Entry records, health checks, and breach lookups moved out of `password_app.py` into `vault_model.py`, `vault_health.py`, and `breach_check.py`.
 - Android build fixes: the entry date separator no longer shows garbled characters, and line endings in `gradlew.bat` and the release keystore script are normalized.
 
 ## 1.31.10
