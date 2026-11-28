@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import base64
 import csv
+import errno
 import hashlib
 import io
 import json
@@ -1835,6 +1836,16 @@ def vault_fingerprint(path: Path | None = None) -> str | None:
         return None
 
 
+# msvcrt reports a held lock as EACCES (non-blocking) or EDEADLOCK (after retrying).
+_LOCK_HELD_ERRNOS = frozenset(
+    {errno.EAGAIN, errno.EWOULDBLOCK, errno.EACCES, getattr(errno, "EDEADLOCK", errno.EDEADLK)}
+)
+# Some network and FUSE folders cannot lock at all; the app then runs as it did before locks.
+_LOCK_UNSUPPORTED_ERRNOS = frozenset(
+    {errno.ENOLCK, errno.EOPNOTSUPP, errno.ENOTSUP, errno.EINVAL, errno.ENOSYS}
+)
+
+
 def _lock_stream(stream, *, blocking: bool) -> None:
     """Take an OS lock on an open file. The OS drops it if the process exits."""
     if sys.platform == "win32":
@@ -1864,7 +1875,13 @@ def _unlock_stream(stream) -> None:
 def _vault_write_lock(path: Path):
     """Serialize check-and-replace of the vault file across processes."""
     with open(path.with_name(path.name + ".lock"), "a+b") as stream:
-        _lock_stream(stream, blocking=True)
+        try:
+            _lock_stream(stream, blocking=True)
+        except OSError as exc:
+            if exc.errno not in _LOCK_UNSUPPORTED_ERRNOS:
+                raise
+            yield
+            return
         try:
             yield
         finally:
@@ -1887,9 +1904,9 @@ class InstanceLock:
             return True
         try:
             _lock_stream(stream, blocking=False)
-        except OSError:
+        except OSError as exc:
             stream.close()
-            return False
+            return exc.errno not in _LOCK_HELD_ERRNOS
         self._stream = stream
         return True
 

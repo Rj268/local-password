@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import errno
 import os
 import subprocess
 import sys
@@ -99,6 +100,24 @@ class FingerprintTests(GuardTestCase):
         out, err = writer.communicate(timeout=30)
         self.assertEqual(out.strip(), "written", err)
 
+    def test_saves_still_work_where_folders_cannot_lock(self) -> None:
+        self.write("Mail")
+        seen = password_app.vault_fingerprint()
+        unsupported = OSError(errno.ENOLCK, "No locks available")
+        with patch("password_app._lock_stream", side_effect=unsupported):
+            self.write("Mail", "Bank", expect_fingerprint=seen)
+            self.assertEqual(self.names_on_disk(), ["Mail", "Bank"])
+            with self.assertRaises(password_app.VaultChangedError):
+                self.write("Mail", "Stale", expect_fingerprint=seen)
+        self.assertEqual(self.names_on_disk(), ["Mail", "Bank"])
+
+    def test_other_lock_failures_stop_the_save(self) -> None:
+        self.write("Mail")
+        with patch("password_app._lock_stream", side_effect=OSError(errno.EIO, "I/O error")):
+            with self.assertRaises(OSError):
+                self.write("Mail", "Bank")
+        self.assertEqual(self.names_on_disk(), ["Mail"])
+
 
 class InstanceLockTests(GuardTestCase):
     HOLD = """
@@ -143,6 +162,20 @@ class InstanceLockTests(GuardTestCase):
         self.assertTrue(lock.acquire())
         lock.release()
         self.assertEqual(password_app.instance_lock_path().parent.stat().st_mode & 0o777, 0o700)
+
+    def test_only_a_held_lock_counts_as_another_copy(self) -> None:
+        cases = [
+            (errno.EWOULDBLOCK, False),
+            (errno.EACCES, False),
+            (errno.ENOLCK, True),
+            (errno.EOPNOTSUPP, True),
+        ]
+        for code, opens in cases:
+            with self.subTest(errno=errno.errorcode[code]):
+                lock = password_app.InstanceLock(password_app.instance_lock_path())
+                with patch("password_app._lock_stream", side_effect=OSError(code, "lock")):
+                    self.assertIs(lock.acquire(), opens)
+                lock.release()
 
     def test_unusable_lock_location_does_not_block_launch(self) -> None:
         blocker = Path(self.directory.name) / "not-a-folder"
