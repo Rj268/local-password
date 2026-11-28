@@ -6430,6 +6430,17 @@ class PasswordWindow:
         copy.get_style_context().add_class("secondary")
         copy.connect("clicked", lambda *_args: self.on_copy_text(recovery_key))
         content.pack_start(copy, False, False, 0)
+        copy_warning = gtk.Label(
+            label=(
+                "Writing the key on paper is safer. Other apps and clipboard managers "
+                "can read what you copy until it is cleared."
+            ),
+            xalign=0,
+        )
+        copy_warning.set_line_wrap(True)
+        copy_warning.set_max_width_chars(42)
+        copy_warning.get_style_context().add_class("hint")
+        content.pack_start(copy_warning, False, False, 0)
         check = gtk.CheckButton(label="I wrote this down")
         check.connect("toggled", lambda widget: continue_button.set_sensitive(widget.get_active()))
         content.pack_start(check, False, False, 0)

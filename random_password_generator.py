@@ -349,40 +349,120 @@ def _windows_open_clipboard(user32, attempts: int = 12) -> bool:
     return False
 
 
-def copy_with_windows(password: str) -> bool:
-    """Copy with the Windows clipboard. The password is not a command argument."""
-    if sys.platform != "win32":
-        return False
-    import ctypes
+WINDOWS_CF_UNICODETEXT = 13
+WINDOWS_GMEM_MOVEABLE = 0x0002
+# Registered formats that keep a copy out of Win+V history and cloud clipboard sync.
+WINDOWS_CLIPBOARD_EXCLUSION_FORMATS = (
+    "ExcludeClipboardContentFromMonitorProcessing",
+    "CanIncludeInClipboardHistory",
+    "CanUploadToCloudClipboard",
+)
+_WINDOWS_CLIPBOARD_API: tuple | None = None
 
-    user32 = ctypes.WinDLL("user32", use_last_error=True)
-    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-    gmem_moveable = 0x0002
-    cf_unicodetext = 13
-    data = password.encode("utf-16-le") + b"\0\0"
-    if not _windows_open_clipboard(user32):
+
+def configure_windows_clipboard_api(ctypes_module, user32, kernel32) -> None:
+    """Declare Win32 signatures so 64-bit handles and pointers are not truncated to int."""
+    handle = ctypes_module.c_void_p
+    win_bool = ctypes_module.c_int
+    uint = ctypes_module.c_uint
+    for library, name, restype, argtypes in (
+        (user32, "OpenClipboard", win_bool, [handle]),
+        (user32, "CloseClipboard", win_bool, []),
+        (user32, "EmptyClipboard", win_bool, []),
+        (user32, "SetClipboardData", handle, [uint, handle]),
+        (user32, "GetClipboardData", handle, [uint]),
+        (user32, "RegisterClipboardFormatW", uint, [ctypes_module.c_wchar_p]),
+        (kernel32, "GlobalAlloc", handle, [uint, ctypes_module.c_size_t]),
+        (kernel32, "GlobalLock", handle, [handle]),
+        (kernel32, "GlobalUnlock", win_bool, [handle]),
+        (kernel32, "GlobalFree", handle, [handle]),
+    ):
+        function = getattr(library, name)
+        function.restype = restype
+        function.argtypes = argtypes
+
+
+def _windows_clipboard_api() -> tuple:
+    global _WINDOWS_CLIPBOARD_API
+    if _WINDOWS_CLIPBOARD_API is None:
+        import ctypes
+
+        user32 = ctypes.WinDLL("user32", use_last_error=True)
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        configure_windows_clipboard_api(ctypes, user32, kernel32)
+        _WINDOWS_CLIPBOARD_API = (ctypes, user32, kernel32)
+    return _WINDOWS_CLIPBOARD_API
+
+
+def _windows_set_clipboard_bytes(ctypes_module, user32, kernel32, format_id: int, data: bytes) -> bool:
+    """Hand one block of global memory to the open clipboard. Frees it on failure."""
+    handle = kernel32.GlobalAlloc(WINDOWS_GMEM_MOVEABLE, len(data))
+    if not handle:
         return False
-    handle = None
     try:
-        if not user32.EmptyClipboard():
-            return False
-        handle = kernel32.GlobalAlloc(gmem_moveable, len(data))
-        if not handle:
-            return False
         locked = kernel32.GlobalLock(handle)
         if not locked:
             return False
         try:
-            ctypes.memmove(locked, data, len(data))
+            ctypes_module.memmove(locked, data, len(data))
         finally:
             kernel32.GlobalUnlock(handle)
-        if not user32.SetClipboardData(cf_unicodetext, handle):
+        if not user32.SetClipboardData(format_id, handle):
             return False
         handle = None
         return True
     finally:
         if handle:
             kernel32.GlobalFree(handle)
+
+
+def copy_with_windows_api(password: str, ctypes_module, user32, kernel32) -> bool:
+    """Copy text with the given Win32 libraries and opt it out of clipboard history and sync."""
+    data = password.encode("utf-16-le") + b"\0\0"
+    if not _windows_open_clipboard(user32):
+        return False
+    try:
+        if not user32.EmptyClipboard():
+            return False
+        if not _windows_set_clipboard_bytes(
+            ctypes_module, user32, kernel32, WINDOWS_CF_UNICODETEXT, data
+        ):
+            return False
+        for name in WINDOWS_CLIPBOARD_EXCLUSION_FORMATS:
+            format_id = user32.RegisterClipboardFormatW(name)
+            if format_id:
+                # A DWORD 0 means "no" for the Can* formats; any data works for Exclude*.
+                _windows_set_clipboard_bytes(
+                    ctypes_module, user32, kernel32, format_id, b"\0\0\0\0"
+                )
+        return True
+    finally:
+        user32.CloseClipboard()
+
+
+def copy_with_windows(password: str) -> bool:
+    """Copy with the Windows clipboard. The password is not a command argument."""
+    if sys.platform != "win32":
+        return False
+    ctypes_module, user32, kernel32 = _windows_clipboard_api()
+    return copy_with_windows_api(password, ctypes_module, user32, kernel32)
+
+
+def read_windows_clipboard_text_api(ctypes_module, user32, kernel32) -> str | None:
+    if not _windows_open_clipboard(user32):
+        return None
+    try:
+        handle = user32.GetClipboardData(WINDOWS_CF_UNICODETEXT)
+        if not handle:
+            return None
+        locked = kernel32.GlobalLock(handle)
+        if not locked:
+            return None
+        try:
+            return ctypes_module.wstring_at(locked)
+        finally:
+            kernel32.GlobalUnlock(handle)
+    finally:
         user32.CloseClipboard()
 
 
@@ -390,35 +470,15 @@ def read_windows_clipboard_text() -> str | None:
     """Read Unicode text from the Windows clipboard, or None."""
     if sys.platform != "win32":
         return None
-    import ctypes
-
-    user32 = ctypes.WinDLL("user32", use_last_error=True)
-    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-    cf_unicodetext = 13
-    if not _windows_open_clipboard(user32):
-        return None
-    try:
-        handle = user32.GetClipboardData(cf_unicodetext)
-        if not handle:
-            return None
-        locked = kernel32.GlobalLock(handle)
-        if not locked:
-            return None
-        try:
-            return ctypes.wstring_at(locked)
-        finally:
-            kernel32.GlobalUnlock(handle)
-    finally:
-        user32.CloseClipboard()
+    ctypes_module, user32, kernel32 = _windows_clipboard_api()
+    return read_windows_clipboard_text_api(ctypes_module, user32, kernel32)
 
 
 def clear_windows_clipboard() -> bool:
     """Empty the Windows clipboard. Best-effort."""
     if sys.platform != "win32":
         return False
-    import ctypes
-
-    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    _ctypes_module, user32, _kernel32 = _windows_clipboard_api()
     if not _windows_open_clipboard(user32):
         return False
     try:
@@ -446,7 +506,8 @@ def _copy_with_xclip(password: str) -> bool:
 
 def copy_to_clipboard(password: str) -> bool:
     """Place the password on the clipboard. Nothing is written to disk."""
-    if _copy_with_pyperclip(password) or copy_with_windows(password) or _copy_with_xclip(password):
+    # Win32 first: only that path keeps the password out of clipboard history.
+    if copy_with_windows(password) or _copy_with_pyperclip(password) or _copy_with_xclip(password):
         print("Password copied.", file=sys.stderr)
         return True
     print("Could not copy to the clipboard.", file=sys.stderr)
