@@ -8,17 +8,25 @@ Local Password encrypts saved passwords on this computer. It is not a guarantee 
 - Passphrases and recovery keys are run through scrypt before they can unlock the vault.
 - LPV2 vaults can open with either the passphrase or a one-time recovery key. Neither is stored in plaintext.
 - Export vault writes the encrypted file. The passphrase is not inside that export.
+- Import vault on the desktop verifies the chosen file opens with its passphrase or recovery key before it offers to replace the current vault, and it saves an encrypted backup of the current vault first.
+- Desktop automatic backups (`backups/` beside the vault) are byte-for-byte copies of the encrypted vault, written atomically with owner-only permissions. They are never decrypted to make them. Changing the passphrase deletes them, so the old passphrase cannot open a lingering copy.
+- New vault passphrases must clear a pattern-aware strength estimate of about 50 bits on desktop and Android. The estimate counts common passwords, EFF words, keyboard runs, sequences, years, and repeats at their real cost. Together with scrypt, this protects a stolen vault file against offline guessing.
+- Send vault stops after three wrong pairing codes, so a guesser on the network has at most 3 chances in 1,000,000 per offer.
+- On Windows, copied passwords are marked so they are left out of clipboard history and cloud clipboard sync.
+- On Android, saved passwords lock after the lock delay when you leave the app, even when app lock is off.
 - Password health checks (weak, reused, stale) run only against entries already in the local vault.
 - Optional breach checks use Have I Been Pwned’s k-anonymity range API: only the first five characters of a SHA-1 password hash leave this computer. The password, full hash, vault file, and passphrase are never sent. Results stay in the current unlocked session.
 
 ## What is not guaranteed
 
 - Clipboard clearing is best-effort. Other apps or the operating system may keep a copy after Local Password clears its own clipboard contents.
-- Send vault / Receive vault move an encrypted file on the local network with a short pairing code. Being on the same Wi-Fi does not by itself make the transfer private from every other device on that network.
-- Auto-lock hides decrypted entries after idle time in this app session. It does not erase residual memory the operating system may still hold.
+- Send vault / Receive vault move an encrypted file on the local network with a short pairing code. Being on the same Wi-Fi does not by itself make the transfer private from every other device on that network. The pairing code itself travels unencrypted, so a device that answers a receiver's request first (for example by spoofing the offer broadcast) can learn the code. The vault stays encrypted with its passphrase either way. Replacing the code with a password-authenticated key exchange is planned.
+- A device on the network can hold a Send vault offer busy for a few seconds per connection without guessing codes. This can delay a transfer but cannot reveal the vault.
+- macOS and Linux do not yet mark copied passwords as concealed for clipboard managers.
+- Auto-lock hides decrypted entries after idle time in this app session. It does not erase residual memory the operating system may still hold. On the desktop, an open dialog is closed when auto-lock fires, and unsaved edits in it are discarded.
 - Lock on open is optional and off by default. When on, the app prompts for the passphrase at startup if a vault already exists.
 - Breach checks need a network request to api.pwnedpasswords.com when you choose Check breaches. Turning the machine offline simply means that check cannot run; the vault still works.
-- Strength labels estimate search-space size from length and alphabet (or word count). They are not a proof that a password is safe against every attacker.
+- Generator strength labels estimate search-space size from length and alphabet (or word count), which is accurate for generated passwords. The vault passphrase check uses a pattern-aware estimate instead. Neither is a proof that a password is safe against every attacker, and the passphrase estimate only knows the EFF word list and a short common-password list.
 - Losing both the passphrase and the recovery key makes the vault unrecoverable by design. There is no backdoor.
 - This project has not yet published an independent security audit. Treat that as an open item before relying on it for high-risk use.
 
