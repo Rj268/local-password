@@ -326,6 +326,225 @@ def strong_line_message() -> str:
     )
 
 
+# Vault passphrases protect a file that can be attacked offline, so new ones
+# must clear a pattern-aware estimate rather than length alone. The same rules
+# are implemented in android/vault/.../PassphrasePolicy.kt and checked against
+# shared vectors in android/vault/src/test/resources/passphrase_policy_vectors.json.
+PASSPHRASE_MIN_LENGTH = 8
+PASSPHRASE_MIN_BITS = 50
+PASSPHRASE_STRONG_BITS = 65
+PASSPHRASE_VERY_STRONG_BITS = 80
+MAX_PATTERN_LENGTH = 24
+MAX_ESTIMATE_LENGTH = 256
+COMMON_PASSWORDS = frozenset((
+    "000000", "00000000", "1111", "111111", "11111111", "112233", "121212", "123123",
+    "123321", "1234", "12345", "123456", "1234567", "12345678", "123456789", "1234567890",
+    "123qwe", "159753", "1q2w3e", "1q2w3e4r", "1q2w3e4r5t", "1qaz2wsx", "654321", "666666",
+    "696969", "88888888", "987654321", "a123456", "aa123456", "abc123", "abc12345", "abcd1234",
+    "abcdef", "admin", "admin123", "administrator", "america", "amanda", "andrew", "angel",
+    "apple", "april", "arsenal", "asd123", "asdfgh", "asdfghjkl", "ashley", "august",
+    "autumn", "baby", "babygirl", "barcelona", "baseball", "basketball", "batman", "blessed",
+    "buddy", "buster", "changeme", "charlie", "cheese", "chelsea", "chocolate", "coffee",
+    "computer", "cookie", "corvette", "cowboy", "daniel", "december", "default", "dragon",
+    "facebook", "family", "february", "ferrari", "flower", "football", "forever", "freedom",
+    "friday", "friends", "george", "ginger", "google", "guest", "harley", "heaven",
+    "hello", "hello123", "hockey", "hunter", "iloveu", "iloveyou", "internet", "january",
+    "jennifer", "jessica", "jesus", "jordan", "joshua", "july", "june", "killer",
+    "letmein", "letmein1", "linux", "liverpool", "localpassword", "login", "london", "love",
+    "loveme", "lovely", "lover", "madrid", "maggie", "march", "master", "matthew",
+    "michael", "microsoft", "monday", "money", "monkey", "mustang", "mypassword", "newyork",
+    "nicole", "november", "october", "paris", "pass", "pass123", "passpass", "password",
+    "password1", "password123", "pepper", "pokemon", "princess", "qazwsx", "qweasd", "qwer1234",
+    "qwerty", "qwerty1", "qwerty123", "qwertyuiop", "ranger", "robert", "root", "samsung",
+    "secret", "secret123", "september", "shadow", "soccer", "spiderman", "spring", "starwars",
+    "summer", "sunday", "sunshine", "superman", "temp", "temp123", "test", "test123",
+    "testing", "thomas", "tigger", "trustno1", "twitter", "vault", "welcome", "welcome1",
+    "whatever", "windows", "winter", "zaq12wsx", "zxcvbnm",
+))
+_LEET_TABLES = (
+    {"0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "@": "a", "$": "s", "!": "i"},
+    {"0": "o", "1": "l", "3": "e", "4": "a", "5": "s", "7": "t", "@": "a", "$": "s", "!": "i"},
+)
+KEYBOARD_ROWS = ("1234567890", "qwertyuiop", "asdfghjkl", "zxcvbnm", "!@#$%^&*()")
+_ASCII_LOWER = "abcdefghijklmnopqrstuvwxyz"
+_ASCII_UPPER = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+_ASCII_DIGITS = "0123456789"
+_WORD_VOCABULARY: frozenset[str] | None = None
+
+
+def _ascii_lower(text: str) -> str:
+    return "".join(chr(ord(char) + 32) if "A" <= char <= "Z" else char for char in text)
+
+
+def wordlist_vocabulary() -> frozenset[str]:
+    """EFF words as a set for the strength estimate. Empty if the list is unavailable."""
+    global _WORD_VOCABULARY
+    if _WORD_VOCABULARY is None:
+        try:
+            _WORD_VOCABULARY = frozenset(load_wordlist())
+        except ValueError:
+            return frozenset()
+    return _WORD_VOCABULARY
+
+
+def guess_pool_size(password: str) -> int:
+    """ASCII classes present plus each distinct other character, as an attacker's alphabet."""
+    size = 0
+    if any(char in _ASCII_LOWER for char in password):
+        size += 26
+    if any(char in _ASCII_UPPER for char in password):
+        size += 26
+    if any(char in _ASCII_DIGITS for char in password):
+        size += 10
+    if any(char in string.punctuation for char in password):
+        size += len(string.punctuation)
+    known = _ASCII_LOWER + _ASCII_UPPER + _ASCII_DIGITS + string.punctuation
+    return size + len({char for char in password if char not in known})
+
+
+def _case_bits(token: str) -> float:
+    upper = sum(1 for char in token if char in _ASCII_UPPER)
+    lower = sum(1 for char in token if char in _ASCII_LOWER)
+    if upper == 0:
+        return 0.0
+    if lower == 0 or (upper == 1 and token[0] in _ASCII_UPPER):
+        return 1.0
+    return float(min(upper, lower)) + 1.0
+
+
+def _dictionary_cost(token: str, words: frozenset[str]) -> float | None:
+    if len(token) < 3 or not token.isascii():
+        return None
+    lowered = _ascii_lower(token)
+    best: float | None = None
+    vocabularies = ((COMMON_PASSWORDS, math.log2(len(COMMON_PASSWORDS))),)
+    if len(words) > 1:
+        vocabularies += ((words, math.log2(len(words))),)
+    for table in (None,) + _LEET_TABLES:
+        candidate = lowered if table is None else "".join(table.get(char, char) for char in lowered)
+        substitutions = sum(1 for left, right in zip(lowered, candidate) if left != right)
+        if table is not None and substitutions == 0:
+            continue
+        for vocabulary, base in vocabularies:
+            if candidate in vocabulary:
+                cost = base + _case_bits(token) + substitutions
+                if best is None or cost < best:
+                    best = cost
+    return best
+
+
+def _sequence_cost(token: str) -> float | None:
+    if len(token) < 3:
+        return None
+    for alphabet in (_ASCII_LOWER, _ASCII_UPPER, _ASCII_DIGITS):
+        if all(char in alphabet for char in token):
+            step = ord(token[1]) - ord(token[0])
+            if step not in (1, -1):
+                return None
+            if any(ord(token[k + 1]) - ord(token[k]) != step for k in range(len(token) - 1)):
+                return None
+            descending = 1.0 if step == -1 else 0.0
+            return math.log2(len(alphabet)) + math.log2(len(token)) + descending
+    return None
+
+
+def _keyboard_cost(token: str) -> float | None:
+    if len(token) < 4:
+        return None
+    lowered = _ascii_lower(token)
+    for row in KEYBOARD_ROWS:
+        if lowered in row or lowered in row[::-1]:
+            return math.log2(len(KEYBOARD_ROWS) * 2 * 10) + math.log2(len(token)) + _case_bits(token)
+    return None
+
+
+def _year_cost(token: str) -> float | None:
+    if len(token) == 4 and all(char in _ASCII_DIGITS for char in token) and 1900 <= int(token) <= 2099:
+        return math.log2(200)
+    return None
+
+
+def _repeat_cost(token: str, text: str, start: int, char_bits: float) -> float | None:
+    if len(token) < 3:
+        return None
+    if all(char == token[0] for char in token):
+        return char_bits + math.log2(len(token))
+    if start > 0 and text.find(token, 0, start) != -1:
+        return math.log2(start) + math.log2(len(token))
+    return None
+
+
+def _pattern_cost(token: str, text: str, start: int, words: frozenset[str], char_bits: float) -> float | None:
+    best: float | None = None
+    for cost in (
+        _dictionary_cost(token, words),
+        _sequence_cost(token),
+        _keyboard_cost(token),
+        _year_cost(token),
+        _repeat_cost(token, text, start, char_bits),
+    ):
+        if cost is not None and (best is None or cost < best):
+            best = cost
+    return best
+
+
+def estimate_guess_bits(password: str, words: frozenset[str] | None = None) -> float:
+    """Pattern-aware strength estimate in bits for a human-chosen secret.
+
+    Finds the cheapest way to build the text from common passwords, EFF words
+    (with capitals and l33t substitutions), keyboard runs, alphabet or digit
+    sequences, years, and repeats, charging every other character as a random
+    pick from the alphabet in use. An estimate, not a guarantee.
+    """
+    text = password[:MAX_ESTIMATE_LENGTH]
+    if not text:
+        return 0.0
+    vocabulary = wordlist_vocabulary() if words is None else words
+    pool = guess_pool_size(text)
+    char_bits = math.log2(pool) if pool > 1 else 0.0
+    separator_bits = min(char_bits, math.log2(len(PASSPHRASE_SEPARATORS)))
+    best = [0.0] + [math.inf] * len(text)
+    for end in range(1, len(text) + 1):
+        step = separator_bits if text[end - 1] in PASSPHRASE_SEPARATORS else char_bits
+        best[end] = best[end - 1] + step
+        for start in range(max(0, end - MAX_PATTERN_LENGTH), end - 2):
+            cost = _pattern_cost(text[start:end], text, start, vocabulary, char_bits)
+            if cost is not None and best[start] + cost < best[end]:
+                best[end] = best[start] + cost
+    return best[len(text)]
+
+
+def passphrase_problem(passphrase: str, words: frozenset[str] | None = None) -> str | None:
+    """Why a new vault passphrase is not acceptable, or None when it is."""
+    if len(passphrase) < PASSPHRASE_MIN_LENGTH:
+        return f"Use at least {PASSPHRASE_MIN_LENGTH} characters for the passphrase."
+    if _ascii_lower(passphrase.strip()) in COMMON_PASSWORDS:
+        return "That passphrase is on lists of common passwords. Choose something else."
+    bits = estimate_guess_bits(passphrase, words)
+    if bits < PASSPHRASE_MIN_BITS:
+        return (
+            f"That passphrase is too easy to guess (about {round(bits)} bits; "
+            f"{PASSPHRASE_MIN_BITS} needed). Try four or more random words."
+        )
+    return None
+
+
+def passphrase_strength_label(passphrase: str, words: frozenset[str] | None = None) -> str:
+    """Short live feedback for a passphrase being chosen."""
+    if not passphrase:
+        return ""
+    bits = estimate_guess_bits(passphrase, words)
+    if len(passphrase) < PASSPHRASE_MIN_LENGTH or bits < PASSPHRASE_MIN_BITS:
+        tier = "Too weak"
+    elif bits < PASSPHRASE_STRONG_BITS:
+        tier = "Acceptable"
+    elif bits < PASSPHRASE_VERY_STRONG_BITS:
+        tier = "Strong"
+    else:
+        tier = "Very strong"
+    return f"{tier}: about {round(bits)} bits (estimate)."
+
+
 def _copy_with_pyperclip(password: str) -> bool:
     try:
         import pyperclip

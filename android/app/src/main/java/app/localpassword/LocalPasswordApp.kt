@@ -229,6 +229,7 @@ private fun LocalPasswordContent(model: PasswordModel) {
             confirm = true,
             busy = model.busy,
             error = model.error,
+            strength = model::passphraseStrength,
             onDismiss = { model.askNewPassphrase = false },
         ) { phrase, again -> model.createVault(phrase, again) }
     }
@@ -259,6 +260,7 @@ private fun LocalPasswordContent(model: PasswordModel) {
             confirm = true,
             busy = model.busy,
             error = model.error,
+            strength = model::passphraseStrength,
             onDismiss = { model.cancelChangePassphrase() },
         ) { phrase, again -> model.confirmChangeNew(phrase, again) }
     }
@@ -1407,11 +1409,13 @@ private fun PassphraseDialog(
     confirm: Boolean,
     busy: Boolean,
     error: String = "",
+    strength: ((String) -> String)? = null,
     onDismiss: () -> Unit,
     onSubmit: (String, String) -> Unit,
 ) {
     var phrase by remember { mutableStateOf("") }
     var again by remember { mutableStateOf("") }
+    val strengthText = remember(phrase) { strength?.invoke(phrase).orEmpty() }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
@@ -1434,6 +1438,19 @@ private fun PassphraseDialog(
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    )
+                }
+                if (strength != null) {
+                    if (strengthText.isNotEmpty()) {
+                        Text(
+                            strengthText,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        )
+                    }
+                    Text(
+                        "Four or more random words, such as a passphrase from Create, are strong and easy to type.",
+                        style = MaterialTheme.typography.bodySmall,
                     )
                 }
                 if (error.isNotEmpty()) {

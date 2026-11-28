@@ -174,6 +174,9 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     private var authenticationGeneration = 0
     private var pendingLockJob: kotlinx.coroutines.Job? = null
     private val words: List<String> by lazy { loadWords() }
+    private val wordSet: Set<String> by lazy { words.toSet() }
+
+    fun passphraseStrength(passphrase: String): String = PassphrasePolicy.strengthLabel(passphrase, wordSet)
 
     init {
         appLockEnabled = loadAppLockEnabled()
@@ -322,6 +325,11 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
             busy = true
             error = ""
             try {
+                val weakness = PassphrasePolicy.problem(passphrase, wordSet)
+                if (weakness != null) {
+                    error = weakness
+                    return@launch
+                }
                 if (passphrase != confirm) {
                     error = "Those passphrases do not match."
                     return@launch
@@ -664,6 +672,11 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
             busy = true
             error = ""
             try {
+                val weakness = PassphrasePolicy.problem(passphrase, wordSet)
+                if (weakness != null) {
+                    error = weakness
+                    return@launch
+                }
                 if (passphrase != confirm) {
                     error = "Those passphrases do not match."
                     return@launch

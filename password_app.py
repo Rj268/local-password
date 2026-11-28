@@ -41,7 +41,7 @@ import vault_sync
 
 METER_CAP_BITS = 256
 MAX_NAME_LENGTH = 80
-MIN_PASSPHRASE_LENGTH = 8
+MIN_PASSPHRASE_LENGTH = generator.PASSPHRASE_MIN_LENGTH
 PASSPHRASE_LOSS_WARNING = (
     "If you lose both this passphrase and the recovery key, your saved passwords cannot be recovered."
 )
@@ -6371,6 +6371,23 @@ class PasswordWindow:
             confirm_entry.set_input_purpose(gtk.InputPurpose.PASSWORD)
             confirm_entry.set_placeholder_text("Repeat the passphrase")
             content.pack_start(confirm_entry, False, False, 0)
+            strength = gtk.Label(label="", xalign=0)
+            strength.set_line_wrap(True)
+            strength.set_max_width_chars(42)
+            strength.get_style_context().add_class("hint")
+            content.pack_start(strength, False, False, 0)
+            entry.connect(
+                "changed",
+                lambda widget: strength.set_text(generator.passphrase_strength_label(widget.get_text())),
+            )
+            tip = gtk.Label(
+                label="Four or more random words, such as a passphrase from Create, are strong and easy to type.",
+                xalign=0,
+            )
+            tip.set_line_wrap(True)
+            tip.set_max_width_chars(42)
+            tip.get_style_context().add_class("hint")
+            content.pack_start(tip, False, False, 0)
         problem = gtk.Label(label="", xalign=0)
         problem.set_line_wrap(True)
         problem.get_style_context().add_class("danger")
@@ -6390,6 +6407,11 @@ class PasswordWindow:
                     f"Use at least {MIN_PASSPHRASE_LENGTH} characters for the passphrase."
                 )
                 continue
+            if confirm:
+                weakness = generator.passphrase_problem(first)
+                if weakness is not None:
+                    problem.set_text(weakness)
+                    continue
             if first != second:
                 problem.set_text("Those passphrases do not match.")
                 continue

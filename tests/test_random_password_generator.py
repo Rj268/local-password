@@ -406,3 +406,92 @@ class WindowsClipboardTests(unittest.TestCase):
         ), patch("sys.stderr", StringIO()):
             self.assertTrue(generator.copy_to_clipboard("secret"))
         self.assertEqual(order, ["windows"])
+
+
+VECTORS_PATH = Path(__file__).resolve().parents[1] / "android" / "vault" / "src" / "test" / "resources" / "passphrase_policy_vectors.json"
+
+
+class PassphrasePolicyTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        import json
+
+        cls.vectors = json.loads(VECTORS_PATH.read_text(encoding="utf-8"))
+        cls.words = generator.wordlist_vocabulary()
+
+    def test_eff_words_are_available_to_the_estimate(self) -> None:
+        self.assertEqual(len(self.words), 7776)
+
+    def test_common_and_patterned_passphrases_are_rejected(self) -> None:
+        for weak in (
+            "password",
+            "Password1",
+            "p4ssw0rd",
+            "P@ssw0rd2024!",
+            "letmein!",
+            "iloveyou2024",
+            "qwertyuiop123",
+            "abcdefghijkl",
+            "aaaaaaaaaaaaaaaaaaaa",
+            "Summer2026!Summer2026!",
+            "monkeymonkeymonkey",
+            "correct-battery-staple",
+        ):
+            with self.subTest(weak=weak):
+                self.assertIsNotNone(generator.passphrase_problem(weak, self.words))
+
+    def test_random_words_and_random_characters_are_accepted(self) -> None:
+        for strong in (
+            "correct battery staple tiger",
+            "zebra-quartz-mango-violin-cactus",
+            "xK9#mQ2$vL",
+            generator.generate_passphrase(4, wordlist=generator.load_wordlist()),
+            generator.generate_password(12, generator.default_character_list()),
+        ):
+            with self.subTest(strong=strong):
+                self.assertIsNone(generator.passphrase_problem(strong, self.words))
+
+    def test_messages_explain_what_to_do(self) -> None:
+        self.assertIn("at least 8", generator.passphrase_problem("short", self.words))
+        self.assertIn("common passwords", generator.passphrase_problem("password", self.words))
+        message = generator.passphrase_problem("correct-battery-staple", self.words)
+        self.assertIn("50 needed", message)
+        self.assertIn("random words", message)
+
+    def test_old_estimate_overrated_patterns_that_the_new_one_catches(self) -> None:
+        for patterned in ("P@ssw0rd2024!", "aaaaaaaaaaaaaaaaaaaa", "Summer2026!Summer2026!"):
+            with self.subTest(patterned=patterned):
+                self.assertGreaterEqual(generator.password_strength_bits(patterned), 75)
+                self.assertLess(generator.estimate_guess_bits(patterned, self.words), 35)
+
+    def test_estimate_is_bounded_for_very_long_input(self) -> None:
+        import time
+
+        started = time.perf_counter()
+        bits = generator.estimate_guess_bits("x" * 5000 + "word " * 2000, self.words)
+        self.assertLess(time.perf_counter() - started, 2.0)
+        self.assertGreater(bits, 0)
+
+    def test_live_label_tracks_the_gate(self) -> None:
+        self.assertEqual(generator.passphrase_strength_label(""), "")
+        self.assertTrue(generator.passphrase_strength_label("password", self.words).startswith("Too weak"))
+        self.assertTrue(
+            generator.passphrase_strength_label("zebra-quartz-mango-violin-cactus", self.words).startswith("Very strong")
+        )
+
+    def test_shared_vectors_match_this_implementation(self) -> None:
+        vectors = self.vectors
+        self.assertEqual(vectors["min_length"], generator.PASSPHRASE_MIN_LENGTH)
+        self.assertEqual(vectors["min_bits"], generator.PASSPHRASE_MIN_BITS)
+        self.assertEqual(vectors["max_pattern_length"], generator.MAX_PATTERN_LENGTH)
+        self.assertEqual(vectors["max_estimate_length"], generator.MAX_ESTIMATE_LENGTH)
+        self.assertEqual(vectors["keyboard_rows"], list(generator.KEYBOARD_ROWS))
+        self.assertEqual(set(vectors["common_passwords"]), set(generator.COMMON_PASSWORDS))
+        for case in vectors["cases"]:
+            with self.subTest(passphrase=case["passphrase"][:40]):
+                self.assertAlmostEqual(
+                    generator.estimate_guess_bits(case["passphrase"], self.words), case["bits"], places=9
+                )
+                self.assertEqual(
+                    generator.passphrase_problem(case["passphrase"], self.words) is None, case["accepted"]
+                )

@@ -1,0 +1,404 @@
+{
+  "about": "Shared vectors for random_password_generator.py and PassphrasePolicy.kt. Regenerate from Python only when the rules change on both platforms.",
+  "min_length": 8,
+  "min_bits": 50,
+  "max_pattern_length": 24,
+  "max_estimate_length": 256,
+  "keyboard_rows": [
+    "1234567890",
+    "qwertyuiop",
+    "asdfghjkl",
+    "zxcvbnm",
+    "!@#$%^&*()"
+  ],
+  "common_passwords": [
+    "000000",
+    "00000000",
+    "1111",
+    "111111",
+    "11111111",
+    "112233",
+    "121212",
+    "123123",
+    "123321",
+    "1234",
+    "12345",
+    "123456",
+    "1234567",
+    "12345678",
+    "123456789",
+    "1234567890",
+    "123qwe",
+    "159753",
+    "1q2w3e",
+    "1q2w3e4r",
+    "1q2w3e4r5t",
+    "1qaz2wsx",
+    "654321",
+    "666666",
+    "696969",
+    "88888888",
+    "987654321",
+    "a123456",
+    "aa123456",
+    "abc123",
+    "abc12345",
+    "abcd1234",
+    "abcdef",
+    "admin",
+    "admin123",
+    "administrator",
+    "amanda",
+    "america",
+    "andrew",
+    "angel",
+    "apple",
+    "april",
+    "arsenal",
+    "asd123",
+    "asdfgh",
+    "asdfghjkl",
+    "ashley",
+    "august",
+    "autumn",
+    "baby",
+    "babygirl",
+    "barcelona",
+    "baseball",
+    "basketball",
+    "batman",
+    "blessed",
+    "buddy",
+    "buster",
+    "changeme",
+    "charlie",
+    "cheese",
+    "chelsea",
+    "chocolate",
+    "coffee",
+    "computer",
+    "cookie",
+    "corvette",
+    "cowboy",
+    "daniel",
+    "december",
+    "default",
+    "dragon",
+    "facebook",
+    "family",
+    "february",
+    "ferrari",
+    "flower",
+    "football",
+    "forever",
+    "freedom",
+    "friday",
+    "friends",
+    "george",
+    "ginger",
+    "google",
+    "guest",
+    "harley",
+    "heaven",
+    "hello",
+    "hello123",
+    "hockey",
+    "hunter",
+    "iloveu",
+    "iloveyou",
+    "internet",
+    "january",
+    "jennifer",
+    "jessica",
+    "jesus",
+    "jordan",
+    "joshua",
+    "july",
+    "june",
+    "killer",
+    "letmein",
+    "letmein1",
+    "linux",
+    "liverpool",
+    "localpassword",
+    "login",
+    "london",
+    "love",
+    "lovely",
+    "loveme",
+    "lover",
+    "madrid",
+    "maggie",
+    "march",
+    "master",
+    "matthew",
+    "michael",
+    "microsoft",
+    "monday",
+    "money",
+    "monkey",
+    "mustang",
+    "mypassword",
+    "newyork",
+    "nicole",
+    "november",
+    "october",
+    "paris",
+    "pass",
+    "pass123",
+    "passpass",
+    "password",
+    "password1",
+    "password123",
+    "pepper",
+    "pokemon",
+    "princess",
+    "qazwsx",
+    "qweasd",
+    "qwer1234",
+    "qwerty",
+    "qwerty1",
+    "qwerty123",
+    "qwertyuiop",
+    "ranger",
+    "robert",
+    "root",
+    "samsung",
+    "secret",
+    "secret123",
+    "september",
+    "shadow",
+    "soccer",
+    "spiderman",
+    "spring",
+    "starwars",
+    "summer",
+    "sunday",
+    "sunshine",
+    "superman",
+    "temp",
+    "temp123",
+    "test",
+    "test123",
+    "testing",
+    "thomas",
+    "tigger",
+    "trustno1",
+    "twitter",
+    "vault",
+    "welcome",
+    "welcome1",
+    "whatever",
+    "windows",
+    "winter",
+    "zaq12wsx",
+    "zxcvbnm"
+  ],
+  "cases": [
+    {
+      "passphrase": "",
+      "bits": 0.0,
+      "accepted": false
+    },
+    {
+      "passphrase": "short",
+      "bits": 23.502198590705458,
+      "accepted": false
+    },
+    {
+      "passphrase": "password",
+      "bits": 7.499845887083206,
+      "accepted": false
+    },
+    {
+      "passphrase": "Password",
+      "bits": 8.499845887083206,
+      "accepted": false
+    },
+    {
+      "passphrase": "PASSWORD",
+      "bits": 8.499845887083206,
+      "accepted": false
+    },
+    {
+      "passphrase": "password1",
+      "bits": 7.499845887083206,
+      "accepted": false
+    },
+    {
+      "passphrase": "p4ssw0rd",
+      "bits": 9.499845887083206,
+      "accepted": false
+    },
+    {
+      "passphrase": "P@ssw0rd2024!",
+      "bits": 24.69829092853557,
+      "accepted": false
+    },
+    {
+      "passphrase": "Tr0ub4dor&3",
+      "bits": 72.10047736845401,
+      "accepted": true
+    },
+    {
+      "passphrase": "letmein!",
+      "bits": 13.357826882210777,
+      "accepted": false
+    },
+    {
+      "passphrase": "iloveyou2024",
+      "bits": 15.143702076857931,
+      "accepted": false
+    },
+    {
+      "passphrase": "hunter22",
+      "bits": 17.839695889967828,
+      "accepted": false
+    },
+    {
+      "passphrase": "qwertyuiop123",
+      "bits": 12.406736482691723,
+      "accepted": false
+    },
+    {
+      "passphrase": "1234567890",
+      "bits": 7.499845887083206,
+      "accepted": false
+    },
+    {
+      "passphrase": "abcdefghijkl",
+      "bits": 8.285402218862249,
+      "accepted": false
+    },
+    {
+      "passphrase": "zyxwvuts",
+      "bits": 8.70043971814109,
+      "accepted": false
+    },
+    {
+      "passphrase": "aaaaaaaaaaaaaaaaaaaa",
+      "bits": 9.022367813028454,
+      "accepted": false
+    },
+    {
+      "passphrase": "Summer2026!Summer2026!",
+      "bits": 29.617154165810163,
+      "accepted": false
+    },
+    {
+      "passphrase": "monkeymonkeymonkey",
+      "bits": 18.839695889967828,
+      "accepted": false
+    },
+    {
+      "passphrase": "dragon1987dragon",
+      "bits": 21.05059267246645,
+      "accepted": false
+    },
+    {
+      "passphrase": "correct battery staple",
+      "bits": 42.77443751081734,
+      "accepted": false
+    },
+    {
+      "passphrase": "correct-battery-staple",
+      "bits": 42.77443751081734,
+      "accepted": false
+    },
+    {
+      "passphrase": "correct battery staple tiger",
+      "bits": 57.69925001442312,
+      "accepted": true
+    },
+    {
+      "passphrase": "correct horse battery staple",
+      "bits": 68.54887502163469,
+      "accepted": true
+    },
+    {
+      "passphrase": "CorrectHorseBatteryStaple",
+      "bits": 70.2766361015228,
+      "accepted": true
+    },
+    {
+      "passphrase": "zebra-quartz-mango-violin-cactus",
+      "bits": 90.19800550341161,
+      "accepted": true
+    },
+    {
+      "passphrase": "xK9#mQ2$",
+      "bits": 52.436710813421094,
+      "accepted": true
+    },
+    {
+      "passphrase": "xK9#mQ2$vL",
+      "bits": 65.54588851677637,
+      "accepted": true
+    },
+    {
+      "passphrase": "qmzvbtrkwp",
+      "bits": 47.004397181410916,
+      "accepted": false
+    },
+    {
+      "passphrase": "qmzvbtrkwpxy",
+      "bits": 56.4052766176931,
+      "accepted": true
+    },
+    {
+      "passphrase": "MyDogRex2015!",
+      "bits": 66.63515585487346,
+      "accepted": true
+    },
+    {
+      "passphrase": "asdfghjkl;'",
+      "bits": 19.21580787733835,
+      "accepted": false
+    },
+    {
+      "passphrase": "!@#$%^&*()",
+      "bits": 9.965784284662087,
+      "accepted": false
+    },
+    {
+      "passphrase": "1qaz2wsx3edc",
+      "bits": 19.955173107387765,
+      "accepted": false
+    },
+    {
+      "passphrase": "contraseña-café-sol",
+      "bits": 104.41714012534479,
+      "accepted": true
+    },
+    {
+      "passphrase": "абвгдежзий кот",
+      "bits": 51.495613986748864,
+      "accepted": true
+    },
+    {
+      "passphrase": "🔒🔒🔒 secret words here",
+      "bits": 56.85375042375577,
+      "accepted": true
+    },
+    {
+      "passphrase": "naïve résumé déjà vu",
+      "bits": 89.4171401253448,
+      "accepted": true
+    },
+    {
+      "passphrase": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word ",
+      "bits": 138.201131820466,
+      "accepted": true
+    },
+    {
+      "passphrase": "a1b2c3d4e5f6g7h8",
+      "bits": 82.71880002307697,
+      "accepted": true
+    },
+    {
+      "passphrase": "Localpassword2026",
+      "bits": 16.14370207685793,
+      "accepted": false
+    }
+  ]
+}

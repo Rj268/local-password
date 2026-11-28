@@ -2014,3 +2014,62 @@ class VaultSafetyWindowTests(unittest.TestCase):
         w.on_add_password()
         self.assertIn("locked", w.status.get_text())
         self.assertEqual(password_app.vault_path().read_bytes(), self.before)
+
+
+@unittest.skipUnless(os.environ.get("DISPLAY"), "needs a graphical session")
+class NewPassphraseStrengthTests(unittest.TestCase):
+    def setUp(self):
+        import gi
+
+        gi.require_version("Gtk", "3.0")
+        gi.require_version("Gdk", "3.0")
+        from gi.repository import Gdk, Gtk
+
+        self.gtk = Gtk
+        password_app.install_styles(Gtk, Gdk)
+        self.window = password_app.PasswordWindow(Gtk, Gdk)
+
+    def tearDown(self):
+        self.window.window.destroy()
+        while self.gtk.events_pending():
+            self.gtk.main_iteration_do(False)
+
+    def _answer(self, attempts: list[str], *, confirm: bool):
+        gtk = self.gtk
+        pending = list(attempts)
+        seen: dict[str, list[str]] = {"problems": [], "strength": []}
+
+        def run(dialog):
+            labels = [w for w in _gtk_descendants(dialog.get_content_area()) if isinstance(w, gtk.Label)]
+            danger = [w.get_text() for w in labels if w.get_style_context().has_class("danger")]
+            if danger and danger[-1]:
+                seen["problems"].append(danger[-1])
+            if not pending:
+                return gtk.ResponseType.CANCEL
+            text = pending.pop(0)
+            for entry in [w for w in _gtk_descendants(dialog.get_content_area()) if isinstance(w, gtk.Entry)]:
+                entry.set_text(text)
+            seen["strength"].extend(
+                w.get_text() for w in labels if "bits (estimate)" in w.get_text()
+            )
+            return gtk.ResponseType.OK
+
+        with patch.object(gtk.Dialog, "run", run):
+            result = self.window._prompt_passphrase(confirm=confirm)
+        return result, seen
+
+    def test_weak_new_passphrase_is_refused_with_guidance(self):
+        result, seen = self._answer(["Password2024!"], confirm=True)
+        self.assertIsNone(result)
+        self.assertEqual(len(seen["problems"]), 1)
+        self.assertIn("too easy to guess", seen["problems"][0])
+        self.assertTrue(any(text.startswith("Too weak") for text in seen["strength"]))
+
+    def test_strong_new_passphrase_is_accepted_after_a_weak_one(self):
+        result, seen = self._answer(["letmein123", "zebra-quartz-mango-violin"], confirm=True)
+        self.assertEqual(result, "zebra-quartz-mango-violin")
+        self.assertEqual(len(seen["problems"]), 1)
+
+    def test_unlocking_does_not_apply_the_new_passphrase_rules(self):
+        result, _seen = self._answer(["password1"], confirm=False)
+        self.assertEqual(result, "password1")
