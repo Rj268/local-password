@@ -85,6 +85,8 @@ SAVED_SORT_NAME = "name"
 SAVED_SORT_RECENT = "recent"
 SAVED_SORT_CHANGED = "changed"
 SAVED_SORT_MODES = (SAVED_SORT_NAME, SAVED_SORT_RECENT, SAVED_SORT_CHANGED)
+SAVED_PAGE_SIZE = 100
+SEARCH_DEBOUNCE_MS = 150
 DEFAULT_CLIPBOARD_CLEAR_SECONDS = 30
 DEFAULT_AUTO_LOCK_SECONDS = 300
 CLIPBOARD_CLEAR_OPTIONS = (
@@ -652,8 +654,13 @@ def sorted_saved_entries(
     *,
     all_items: list[SavedPassword] | None = None,
     breach_counts: dict[str, int] | None = None,
+    health: HealthIndex | None = None,
 ) -> list[SavedPassword]:
-    """Order Saved rows by name, last used, or last changed."""
+    """Order Saved rows by name, last used, or last changed.
+
+    Name order puts entries needing attention first, judged against `all_items`
+    (or `health`, when the caller already built one for that list).
+    """
     pool = all_items if all_items is not None else items
     sort_mode = mode if mode in SAVED_SORT_MODES else SAVED_SORT_NAME
     if sort_mode == SAVED_SORT_RECENT:
@@ -668,10 +675,12 @@ def sorted_saved_entries(
         stamped.sort(key=lambda item: (item.modified, item.name.casefold()), reverse=True)
         plain.sort(key=lambda item: item.name.casefold())
         return stamped + plain
+    if health is None:
+        health = HealthIndex(pool, breach_counts=breach_counts)
     return sorted(
         items,
         key=lambda item: (
-            not entry_needs_attention(item, pool, breach_counts=breach_counts),
+            not health.needs_attention(item),
             not item.favorite,
             item.name.casefold(),
         ),
@@ -927,10 +936,10 @@ def reused_password_groups(items: list[SavedPassword]) -> dict[str, list[str]]:
 
 def reuse_warning_for(item: SavedPassword, items: list[SavedPassword]) -> str:
     """Short note when this entry's password is also used elsewhere."""
-    names = reused_password_groups(items).get(item.password)
-    if not names:
-        return ""
-    others = [name for name in names if name != item.name]
+    return _reuse_message(HealthIndex(items).reused_with(item))
+
+
+def _reuse_message(others: list[str]) -> str:
     if not others:
         return ""
     if len(others) == 1:
@@ -1059,21 +1068,66 @@ def stale_password_names(
     return [item.name for item in items if entry_is_stale(item, days=days, today=today)]
 
 
+class HealthIndex:
+    """Weak, reused, stale, and breached checks for one list of entries.
+
+    Reuse groups are built once, so checking every entry is linear rather than
+    quadratic. Build one per refresh and let it go out of scope: it refers to
+    the same passwords as the list it came from and must not outlive a lock.
+    """
+
+    def __init__(
+        self,
+        items: list[SavedPassword],
+        *,
+        today: date | None = None,
+        breach_counts: dict[str, int] | None = None,
+    ) -> None:
+        self.today = today or _parse_stamp_day(utc_now()) or date.today()
+        self.breach_counts = breach_counts or {}
+        self.groups = reused_password_groups(items)
+
+    def reused_with(self, item: SavedPassword) -> list[str]:
+        return [name for name in self.groups.get(item.password, ()) if name != item.name]
+
+    def reuse_warning(self, item: SavedPassword) -> str:
+        return _reuse_message(self.reused_with(item))
+
+    def breach_count(self, item: SavedPassword) -> int:
+        if not self.breach_counts:
+            return 0
+        return self.breach_counts.get(password_sha1_hex(item.password), 0)
+
+    def is_weak(self, item: SavedPassword) -> bool:
+        return entry_is_weak(item.password)
+
+    def is_stale(self, item: SavedPassword) -> bool:
+        return entry_is_stale(item, today=self.today)
+
+    def needs_attention(self, item: SavedPassword) -> bool:
+        return (
+            self.breach_count(item) > 0
+            or self.is_weak(item)
+            or bool(self.reused_with(item))
+            or self.is_stale(item)
+        )
+
+
 def entry_needs_attention(
     item: SavedPassword,
     items: list[SavedPassword],
     *,
     today: date | None = None,
     breach_counts: dict[str, int] | None = None,
+    health: HealthIndex | None = None,
 ) -> bool:
-    """True when the password is weak, reused, stale, or known-breached this session."""
-    if breach_counts and breach_counts.get(password_sha1_hex(item.password), 0) > 0:
-        return True
-    return (
-        entry_is_weak(item.password)
-        or bool(reuse_warning_for(item, items))
-        or entry_is_stale(item, today=today)
-    )
+    """True when the password is weak, reused, stale, or known-breached this session.
+
+    Pass `health`, built from `items`, when checking many entries of one list.
+    """
+    if health is None:
+        health = HealthIndex(items, today=today, breach_counts=breach_counts)
+    return health.needs_attention(item)
 
 
 def password_health_summary(
@@ -1088,21 +1142,17 @@ def password_health_summary(
     Breached counts use session results from an optional HIBP check.
     """
     active = active_saved_entries(items)
-    weak_count = len(weak_password_names(active))
-    reuse_count = len(reused_password_groups(active))
-    stale_count = len(stale_password_names(active, today=today))
-    breached_count = 0
-    if breach_counts:
-        breached_count = sum(
-            1
-            for item in active
-            if breach_counts.get(password_sha1_hex(item.password), 0) > 0
-        )
-    attention_count = sum(
-        1
-        for item in active
-        if entry_needs_attention(item, active, today=today, breach_counts=breach_counts)
-    )
+    health = HealthIndex(active, today=today, breach_counts=breach_counts)
+    weak_count = reuse_count = stale_count = breached_count = attention_count = 0
+    for item in active:
+        weak = health.is_weak(item)
+        stale = health.is_stale(item)
+        breached = health.breach_count(item) > 0
+        weak_count += weak
+        stale_count += stale
+        breached_count += breached
+        attention_count += weak or stale or breached or bool(health.reused_with(item))
+    reuse_count = len(health.groups)
     return weak_count, reuse_count, stale_count, breached_count, attention_count
 
 
@@ -2742,6 +2792,10 @@ class PasswordWindow:
         self._clipboard_clear_source = 0
         self._last_activity = time.monotonic()
         self._auto_lock_source = 0
+        self._search_source = 0
+        self._saved_view_key: tuple | None = None
+        self._saved_row_limit = SAVED_PAGE_SIZE
+        self._saved_more: list[SavedPassword] = []
         self._idle_lock_source = 0
         self._onboarding_scheduled = False
 
@@ -2917,6 +2971,24 @@ class PasswordWindow:
             return
         self._lock_saved()
         self._sync_note("Vault locked.")
+
+    def _on_search_changed(self, *_args) -> None:
+        from gi.repository import GLib
+
+        self._cancel_pending_search()
+        self._search_source = GLib.timeout_add(SEARCH_DEBOUNCE_MS, self._run_pending_search)
+
+    def _run_pending_search(self) -> bool:
+        self._search_source = 0
+        self._refresh_saved_rows()
+        return False
+
+    def _cancel_pending_search(self) -> None:
+        if self._search_source:
+            from gi.repository import GLib
+
+            GLib.source_remove(self._search_source)
+            self._search_source = 0
 
     def on_clear_search(self, *_args) -> None:
         self.find_entry.set_text("")
@@ -3679,6 +3751,7 @@ class PasswordWindow:
             self.dashboard_recent_label.set_text("Recently used")
         else:
             self.dashboard_recent_label.set_text("Recently changed")
+        health = HealthIndex(self.saved, breach_counts=self.breach_counts)
         for item in recently_used_entries(self.saved, 5):
             row = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=8)
             row.get_style_context().add_class("entry-card")
@@ -3702,17 +3775,16 @@ class PasswordWindow:
             used = gtk.Label(label=last_used_label(item), xalign=0)
             used.get_style_context().add_class("hint")
             text.pack_start(used, False, False, 0)
-            breach_count = self.breach_counts.get(password_sha1_hex(item.password), 0)
-            if breach_count > 0:
+            if health.breach_count(item) > 0:
                 badge = gtk.Label(label="Breached", xalign=1)
                 badge.get_style_context().add_class("danger")
-            elif entry_is_weak(item.password):
+            elif health.is_weak(item):
                 badge = gtk.Label(label="Weak", xalign=1)
                 badge.get_style_context().add_class("danger")
-            elif reuse_warning_for(item, self.saved):
+            elif health.reused_with(item):
                 badge = gtk.Label(label="Reused", xalign=1)
                 badge.get_style_context().add_class("danger")
-            elif entry_is_stale(item):
+            elif health.is_stale(item):
                 badge = gtk.Label(label="Stale", xalign=1)
                 badge.get_style_context().add_class("danger")
             else:
@@ -4181,7 +4253,7 @@ class PasswordWindow:
         self.expanded_entries = set()
         self.find_entry = gtk.Entry()
         self.find_entry.set_placeholder_text("Search name, username, URL, notes, category")
-        self.find_entry.connect("changed", lambda *_args: self._refresh_saved_rows())
+        self.find_entry.connect("changed", self._on_search_changed)
         page.pack_start(self.find_entry, False, False, 0)
 
         filter_row = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=8)
@@ -4726,12 +4798,16 @@ class PasswordWindow:
             self._suppress_category_change = False
 
     def _refresh_saved_rows(self) -> None:
+        self._cancel_pending_search()
         for child in list(self.saved_box.get_children()):
             self.saved_box.remove(child)
+        self._saved_more = []
         query = self.find_entry.get_text()
         self.vault_health.hide()
         if self.locked and self.vault_key is None:
             self.expanded_entries.clear()
+            self._saved_view_key = None
+            self._saved_row_limit = SAVED_PAGE_SIZE
             self.find_entry.hide()
             self.filter_row.hide()
             self.sort_row.hide()
@@ -4766,23 +4842,25 @@ class PasswordWindow:
         favorites_only = view == "favorites"
         archived_only = view == "archived"
         attention_only = self.needs_attention_only.get_active()
+        view_key = (query, category, view, attention_only, self.saved_sort_mode)
+        if view_key != self._saved_view_key:
+            self._saved_view_key = view_key
+            self._saved_row_limit = SAVED_PAGE_SIZE
         pool = [item for item in self.saved if item.archived] if archived_only else active_saved_entries(self.saved)
+        pool_health = HealthIndex(pool, breach_counts=self.breach_counts)
         matches = [
             item
             for item in pool
             if entry_matches(item, query)
             and (not favorites_only or item.favorite)
-            and (
-                not attention_only
-                or entry_needs_attention(item, pool, breach_counts=self.breach_counts)
-            )
+            and (not attention_only or pool_health.needs_attention(item))
             and (category == "all" or item.category == category)
         ]
         matches = sorted_saved_entries(
             matches,
             self.saved_sort_mode,
             all_items=pool,
-            breach_counts=self.breach_counts,
+            health=pool_health,
         )
         active = active_saved_entries(self.saved)
         archived_count = len(self.saved) - len(active)
@@ -4831,8 +4909,31 @@ class PasswordWindow:
         self.manager_message.hide()
         self._hide_clear_search()
         self.saved_scroll.show()
-        for item in matches:
+        shown = matches[: self._saved_row_limit]
+        self._saved_more = matches[self._saved_row_limit :]
+        for item in shown:
             self.saved_box.pack_start(self._saved_row(item), False, False, 0)
+        self._pack_show_more_button()
+        self.saved_box.show_all()
+
+    def _pack_show_more_button(self) -> None:
+        if not self._saved_more:
+            return
+        gtk = self.gtk
+        count = min(SAVED_PAGE_SIZE, len(self._saved_more))
+        button = gtk.Button(label=f"Show {count} more ({len(self._saved_more)} not shown)")
+        button.get_style_context().add_class("secondary")
+        button.set_halign(gtk.Align.CENTER)
+        button.connect("clicked", self.on_show_more_saved)
+        self.saved_box.pack_start(button, False, False, 0)
+
+    def on_show_more_saved(self, button) -> None:
+        self.saved_box.remove(button)
+        page, self._saved_more = self._saved_more[:SAVED_PAGE_SIZE], self._saved_more[SAVED_PAGE_SIZE:]
+        self._saved_row_limit += len(page)
+        for item in page:
+            self.saved_box.pack_start(self._saved_row(item), False, False, 0)
+        self._pack_show_more_button()
         self.saved_box.show_all()
 
     def _menu_action(self, menu, label: str, callback) -> None:
@@ -4950,10 +5051,20 @@ class PasswordWindow:
         header.pack_end(favorite, False, False, 0)
         shell.pack_start(header, False, False, 0)
         detail = gtk.Expander(label="View details")
-        detail.add(self._saved_detail_row(item))
-        detail.set_expanded(item.name in self.expanded_entries)
+
+        def fill_details() -> None:
+            if detail.get_child() is None:
+                body = self._saved_detail_row(item)
+                detail.add(body)
+                body.show_all()
+
+        if item.name in self.expanded_entries:
+            fill_details()
+            detail.set_expanded(True)
+
         def remember_expansion(widget, _param):
             if widget.get_expanded():
+                fill_details()
                 self.expanded_entries.add(item.name)
             else:
                 self.expanded_entries.discard(item.name)
@@ -5003,13 +5114,12 @@ class PasswordWindow:
         used.set_halign(gtk.Align.START)
         used.get_style_context().add_class("hint")
         text.pack_start(used, False, False, 0)
+        health = HealthIndex(self.saved, breach_counts=self.breach_counts)
         for warning in (
-            breach_warning_for(
-                self.breach_counts.get(password_sha1_hex(item.password), 0)
-            ),
+            breach_warning_for(health.breach_count(item)),
             strength_warning_for(item),
-            reuse_warning_for(item, self.saved),
-            stale_warning_for(item),
+            health.reuse_warning(item),
+            stale_warning_for(item, today=health.today),
         ):
             if not warning:
                 continue
@@ -5043,7 +5153,7 @@ class PasswordWindow:
             lambda *_args, entry=item: self.on_copy_saved_secret(entry, entry.password),
         )
         replace_btn = gtk.Button(label="Replace")
-        if entry_needs_attention(item, self.saved, breach_counts=self.breach_counts):
+        if health.needs_attention(item):
             replace_btn.get_style_context().add_class("primary")
             copy.get_style_context().remove_class("primary")
             copy.get_style_context().add_class("secondary")
