@@ -2226,7 +2226,7 @@ def list_vault_backups(path: Path | None = None) -> list[Path]:
             continue
         if candidate.is_symlink() or not candidate.is_file() or _backup_stamp(candidate) is None:
             continue
-        found.append(candidate)
+        found.append(directory / name)
     return sorted(found, key=lambda item: item.name, reverse=True)
 
 

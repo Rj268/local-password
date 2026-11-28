@@ -94,6 +94,9 @@ jobs:
             mingw-w64-ucrt-x86_64-pyinstaller
             mingw-w64-ucrt-x86_64-librsvg
       - name: Desktop tests with isolated data, including the real clipboard
+        env:
+          # GUI tests skip without DISPLAY; GTK's Windows backend ignores its value.
+          DISPLAY: windows
         run: |
           export LOCALAPPDATA="$(cygpath -w "$RUNNER_TEMP")\\data"
           mkdir -p "$(cygpath -u "$LOCALAPPDATA")"

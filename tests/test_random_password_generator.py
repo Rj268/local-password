@@ -115,7 +115,9 @@ class CommandLineTests(unittest.TestCase):
                 os.chdir(previous)
 
     def test_copy_flag(self) -> None:
-        with patch("pyperclip.copy") as copy, patch("sys.stdout", StringIO()), patch("sys.stderr", StringIO()):
+        with patch.object(generator, "copy_with_windows", return_value=False), patch.object(
+            generator, "_copy_with_pyperclip", return_value=True
+        ) as copy, patch("sys.stdout", StringIO()), patch("sys.stderr", StringIO()):
             generator.main(["--length", "12", "--copy"])
         copy.assert_called_once()
         self.assertEqual(len(copy.call_args.args[0]), 12)
@@ -272,7 +274,9 @@ class PoolAndEntropyTests(unittest.TestCase):
 
     def test_copy_message_says_copied(self) -> None:
         stderr = StringIO()
-        with patch("pyperclip.copy"), patch("sys.stdout", StringIO()), patch("sys.stderr", stderr):
+        with patch.object(generator, "copy_with_windows", return_value=False), patch.object(
+            generator, "_copy_with_pyperclip", return_value=True
+        ), patch("sys.stdout", StringIO()), patch("sys.stderr", stderr):
             generator.main(["--length", "12", "--copy"])
         self.assertIn("Password copied.", stderr.getvalue())
 
