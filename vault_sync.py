@@ -18,6 +18,12 @@ CODE_LENGTH = 6
 UDP_PORT = 39221
 MAX_VAULT_BYTES = 1_048_576
 OFFER_SECONDS = 120
+# Three guesses at a 6-digit code succeed with probability 3 in 1,000,000.
+MAX_WRONG_CODES = 3
+TOO_MANY_WRONG_CODES = (
+    "Too many wrong pairing codes, so the offer stopped. Nothing was sent. "
+    "Start a new offer to try again."
+)
 _HANDSHAKE = 4 + CODE_LENGTH
 
 
@@ -87,6 +93,7 @@ class VaultOffer:
         self.addresses = lan_addresses()
         self.sent = False
         self.error = ""
+        self.wrong_codes = 0
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self._tcp: socket.socket | None = None
@@ -184,6 +191,10 @@ class VaultOffer:
             return
         presented = data[4:].decode("ascii", "replace")
         if not hmac.compare_digest(presented, self.code):
+            self.wrong_codes += 1
+            if self.wrong_codes >= MAX_WRONG_CODES:
+                self.error = TOO_MANY_WRONG_CODES
+                self._stop.set()
             connection.sendall(b"NO")
             return
         connection.sendall(b"OK" + len(self.payload).to_bytes(4, "big") + self.payload)
