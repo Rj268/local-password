@@ -2259,6 +2259,8 @@ def write_vault(
     With auto_backup, the previous file is copied to backups/ when the newest
     backup is more than a day old. A failed backup never blocks the save.
     """
+    if material is None:
+        raise ValueError("Saved passwords are locked. Unlock them and try again.")
     path = vault_path() if path is None else path
     directory = path.parent
     directory.mkdir(parents=True, exist_ok=True)
@@ -2739,6 +2741,7 @@ class PasswordWindow:
         self._clipboard_clear_source = 0
         self._last_activity = time.monotonic()
         self._auto_lock_source = 0
+        self._idle_lock_source = 0
         self._onboarding_scheduled = False
 
         header = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=6)
@@ -2834,8 +2837,7 @@ class PasswordWindow:
         self._build_settings(self._scroll_page(settings_shell))
         self.apply_dark()
         self._build_manager(saved_inner)
-        self.window.connect("key-press-event", self._note_activity)
-        self.window.connect("button-press-event", self._note_activity)
+        self._track_activity(self.window)
         self._arm_auto_lock_timer()
 
     def set_theme_mode(self, mode: str) -> None:
@@ -2995,6 +2997,42 @@ class PasswordWindow:
         self._last_activity = time.monotonic()
         return False
 
+    def _track_activity(self, window) -> None:
+        """Count key presses, clicks, and scrolling anywhere in this window as activity."""
+        if getattr(window, "_lp_activity_controllers", None) is not None:
+            return
+        gtk = self.gtk
+        window.connect("key-press-event", self._note_activity)
+        window.connect("button-press-event", self._note_activity)
+        # Capture-phase controllers see clicks and scrolls that child widgets consume.
+        # GTK 3 does not keep controllers alive, so the window wrapper holds them.
+        controllers = []
+        try:
+            press = gtk.GestureMultiPress.new(window)
+            press.set_button(0)
+            press.set_propagation_phase(gtk.PropagationPhase.CAPTURE)
+            press.connect("pressed", self._note_activity)
+            controllers.append(press)
+        except (AttributeError, TypeError):
+            pass
+        scroll_class = getattr(gtk, "EventControllerScroll", None)
+        if scroll_class is not None:
+            try:
+                scroll = scroll_class.new(window, gtk.EventControllerScrollFlags.BOTH_AXES)
+                scroll.set_propagation_phase(gtk.PropagationPhase.CAPTURE)
+                scroll.connect("scroll", self._note_activity)
+                controllers.append(scroll)
+            except (AttributeError, TypeError):
+                pass
+        window._lp_activity_controllers = controllers
+
+    def _open_modal_windows(self) -> list:
+        return [
+            window
+            for window in self.gtk.Window.list_toplevels()
+            if window is not self.window and window.get_visible() and window.get_modal()
+        ]
+
     def _arm_auto_lock_timer(self) -> None:
         from gi.repository import GLib
 
@@ -3006,13 +3044,46 @@ class PasswordWindow:
         self._auto_lock_source = GLib.timeout_add_seconds(15, self._check_auto_lock)
 
     def _check_auto_lock(self) -> bool:
+        from gi.repository import GLib
+
         seconds = self.preferences.auto_lock_seconds
         if seconds <= 0 or self.vault_key is None:
             return True
-        if time.monotonic() - self._last_activity >= seconds:
-            self._lock_saved()
-            self.status.set_text("Saved passwords locked after sitting idle.")
+        for window in self._open_modal_windows():
+            self._track_activity(window)
+        if time.monotonic() - self._last_activity < seconds or self._idle_lock_source:
+            return True
+        if self._finish_idle_lock():
+            self._idle_lock_source = GLib.timeout_add(200, self._finish_idle_lock)
         return True
+
+    def _finish_idle_lock(self) -> bool:
+        """Lock once no dialog still depends on the unlocked vault.
+
+        Dialogs run nested main loops, and the code after them writes with the
+        vault key. Locking underneath them would lose the edit or crash, so they
+        are cancelled first and the lock waits until they have returned.
+        Returns True while it still has to wait.
+        """
+        if self.vault_key is None:
+            self._idle_lock_source = 0
+            return False
+        blocking = [
+            window
+            for window in self._open_modal_windows()
+            if not getattr(window, "_lp_lock_safe", False)
+        ]
+        if blocking:
+            for window in blocking:
+                if isinstance(window, self.gtk.Dialog):
+                    window.response(self.gtk.ResponseType.CANCEL)
+                else:
+                    window.close()
+            return True
+        self._idle_lock_source = 0
+        self._lock_saved()
+        self.status.set_text("Saved passwords locked after sitting idle.")
+        return False
 
     def _schedule_clipboard_clear(self, text: str) -> None:
         from gi.repository import GLib
@@ -3390,6 +3461,7 @@ class PasswordWindow:
         context.add_class("app")
         if self.dark:
             context.add_class("dark")
+        self._track_activity(dialog)
 
     def _card(self):
         outer = self.gtk.Box(orientation=self.gtk.Orientation.VERTICAL)
@@ -6060,6 +6132,8 @@ class PasswordWindow:
         gtk = self.gtk
         dialog = gtk.Dialog(title="Send vault", transient_for=self.window, modal=True)
         self._match_dialog(dialog)
+        # Sending reads only the encrypted file, so an idle lock may happen underneath.
+        dialog._lp_lock_safe = True
         dialog.add_button("Cancel", gtk.ResponseType.CANCEL)
         content = dialog.get_content_area()
         content.set_margin_top(16)

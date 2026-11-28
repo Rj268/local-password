@@ -1804,6 +1804,12 @@ class VaultBackupTests(unittest.TestCase):
         self.assertEqual(password_app.list_vault_backups(self.path), [])
         self.assertEqual(password_app.open_vault("a-new-passphrase", self.path)[1], items)
 
+    def test_locked_material_is_refused_without_touching_the_file(self):
+        password_app.write_vault(self.material, [password_app.SavedPassword("A", "secret-a")], self.path)
+        before = self.path.read_bytes()
+        with self.assertRaisesRegex(ValueError, "locked"):
+            password_app.write_vault(None, [password_app.SavedPassword("B", "secret-b")], self.path)
+        self.assertEqual(self.path.read_bytes(), before)
 
 
 @unittest.skipUnless(os.environ.get("DISPLAY"), "needs a graphical session")
@@ -1827,6 +1833,8 @@ class VaultSafetyWindowTests(unittest.TestCase):
         self.before = password_app.vault_path().read_bytes()
 
     def tearDown(self):
+        for window in self.window._open_modal_windows():
+            window.destroy()
         self.window.window.destroy()
         self._drain()
         self.environment.stop()
@@ -1921,3 +1929,88 @@ class VaultSafetyWindowTests(unittest.TestCase):
             self.window.on_restore_backup()
         run.assert_not_called()
         self.assertIn("No automatic backups yet", self.window.sync_status.get_text())
+
+    def _unlock_window(self, seconds: int = 60):
+        w = self.window
+        w.vault_key = self.material
+        w.saved = list(self.items)
+        w.locked = False
+        w.preferences = password_app.replace(w.preferences, auto_lock_seconds=seconds)
+
+    def test_idle_lock_cancels_an_open_editor_before_locking(self):
+        import time
+
+        from gi.repository import GLib
+
+        w = self.window
+        self._unlock_window()
+        seen: dict[str, object] = {}
+
+        def go_idle():
+            seen["dialogs"] = len(w._open_modal_windows())
+            w._last_activity = time.monotonic() - 120
+            w._check_auto_lock()
+            return False
+
+        def safety():
+            for window in w._open_modal_windows():
+                if isinstance(window, self.gtk.Dialog):
+                    window.response(self.gtk.ResponseType.CANCEL)
+            seen["safety"] = True
+            return False
+
+        GLib.timeout_add(300, go_idle)
+        guard = GLib.timeout_add_seconds(10, safety)
+        w.on_add_password()
+        self._drain(5, until=lambda: w.vault_key is None)
+        if "safety" not in seen:
+            GLib.source_remove(guard)
+        self.assertEqual(seen.get("dialogs"), 1)
+        self.assertNotIn("safety", seen)
+        self.assertIsNone(w.vault_key)
+        self.assertEqual(w.saved, [])
+        self.assertEqual(w.status.get_text(), "Saved passwords locked after sitting idle.")
+        self.assertEqual(password_app.vault_path().read_bytes(), self.before)
+
+    def test_typing_in_a_dialog_counts_as_activity(self):
+        from gi.repository import Gdk
+
+        w = self.window
+        dialog = self.gtk.Dialog(title="Test", transient_for=w.window, modal=True)
+        w._match_dialog(dialog)
+        w._last_activity = 0.0
+        event = Gdk.Event.new(Gdk.EventType.KEY_PRESS)
+        event.key.window = w.window.get_window()
+        dialog.emit("key-press-event", event)
+        self.assertGreater(w._last_activity, 0.0)
+        dialog.destroy()
+
+    def test_lock_safe_dialog_stays_open_while_the_vault_locks(self):
+        import time
+
+        w = self.window
+        self._unlock_window()
+        dialog = self.gtk.Dialog(title="Send vault", transient_for=w.window, modal=True)
+        w._match_dialog(dialog)
+        dialog._lp_lock_safe = True
+        dialog.show_all()
+        self._drain(0.2)
+        w._last_activity = time.monotonic() - 120
+        w._check_auto_lock()
+        self.assertIsNone(w.vault_key)
+        self.assertTrue(dialog.get_visible())
+        dialog.destroy()
+
+    def test_saving_after_the_vault_locked_reports_instead_of_crashing(self):
+        w = self.window
+        self._unlock_window()
+
+        def edit_then_lock(*_args, **_kwargs):
+            w._lock_saved()
+            return password_app.SavedPassword("New", "new-secret-value")
+
+        w._edit_entry_dialog = edit_then_lock
+        w._ensure_vault_key = lambda: True
+        w.on_add_password()
+        self.assertIn("locked", w.status.get_text())
+        self.assertEqual(password_app.vault_path().read_bytes(), self.before)
