@@ -98,7 +98,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     var unlocked by mutableStateOf(false)
     var appLocked by mutableStateOf(false)
     var appLockEnabled by mutableStateOf(false)
-    var autoLockSeconds by mutableIntStateOf(DEFAULT_AUTO_LOCK_SECONDS)
+    var autoLockSeconds by mutableIntStateOf(BackgroundLock.VAULT_LOCK_DEFAULT_SECONDS)
     var biometricEnabled by mutableStateOf(false)
     var askEnableBiometric by mutableStateOf(false)
     var biometricEnrollmentCipher by mutableStateOf<Cipher?>(null)
@@ -406,6 +406,24 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         if (appLocked) return
         // Keep the recovery-key dialog up until the user acknowledges it.
         if (recoveryKey != null) return
+        closeOpenVault()
+        appLocked = true
+        status = "Locked."
+        error = ""
+    }
+
+    /** Locks saved passwords but leaves the generator usable, for phones without app lock. */
+    fun lockVault(announce: String = "Saved passwords locked.") {
+        pendingLockJob?.cancel()
+        pendingLockJob = null
+        if (!unlocked && opened == null) return
+        if (recoveryKey != null) return
+        closeOpenVault()
+        status = announce
+        error = ""
+    }
+
+    private fun closeOpenVault() {
         cancelVaultImport()
         cancelBiometricEnrollment()
         biometricUnlockCipher = null
@@ -436,26 +454,31 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         askChangeNew = false
         askEnableBiometric = false
         askEnableAppLock = false
-        appLocked = true
-        status = "Locked."
-        error = ""
     }
 
     fun scheduleBackgroundLock() {
         authenticationGeneration++
         biometricUnlockCipher = null
         cancelBiometricEnrollment()
-        if (!appLockEnabled || appLocked) return
+        val lock: () -> Unit = when (BackgroundLock.action(appLockEnabled, appLocked, unlocked)) {
+            BackgroundLock.Action.NONE -> return
+            BackgroundLock.Action.LOCK_APP -> ::lockApp
+            BackgroundLock.Action.LOCK_VAULT -> { { lockVault("Saved passwords locked while you were away.") } }
+        }
         pendingLockJob?.cancel()
         val wait = autoLockSeconds.coerceAtLeast(0)
         if (wait == 0) {
-            lockApp()
+            lock()
             return
         }
         pendingLockJob = viewModelScope.launch {
             delay(wait * 1000L)
-            lockApp()
+            lock()
         }
+    }
+
+    fun lockNow() {
+        if (appLockEnabled) lockApp() else lockVault()
     }
 
     fun cancelBackgroundLock() {
@@ -464,10 +487,10 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun chooseAutoLockSeconds(seconds: Int) {
-        val next = AUTO_LOCK_OPTIONS.firstOrNull { it == seconds } ?: DEFAULT_AUTO_LOCK_SECONDS
-        autoLockSeconds = next
-        prefs().edit().putInt(PREF_AUTO_LOCK_SECONDS, next).apply()
-        status = when (next) {
+        if (seconds !in BackgroundLock.OPTIONS) return
+        autoLockSeconds = seconds
+        prefs().edit().putInt(PREF_AUTO_LOCK_SECONDS, seconds).apply()
+        status = when (seconds) {
             0 -> "Locks as soon as you leave the app."
             60 -> "Locks after 1 minute away."
             300 -> "Locks after 5 minutes away."
@@ -485,6 +508,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         if (unlocked && !lastUnlockSecret.isNullOrEmpty()) {
             prefs().edit().putBoolean(PREF_APP_LOCK, true).apply()
             appLockEnabled = true
+            autoLockSeconds = loadAutoLockSeconds()
             status = "App lock is on. Closing the app asks for your passphrase."
             return
         }
@@ -504,6 +528,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                 rememberUnlockSecret(secret)
                 prefs().edit().putBoolean(PREF_APP_LOCK, true).apply()
                 appLockEnabled = true
+                autoLockSeconds = loadAutoLockSeconds()
                 askEnableAppLock = false
                 status = "App lock is on. Closing the app asks for your passphrase."
             } catch (exc: VaultException) {
@@ -517,9 +542,10 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     fun disableAppLock() {
         prefs().edit().putBoolean(PREF_APP_LOCK, false).apply()
         appLockEnabled = false
+        autoLockSeconds = loadAutoLockSeconds()
         disableBiometric(announce = false)
         appLocked = false
-        status = "App lock is off. Saved passwords still need the passphrase when you open them."
+        status = "App lock is off. Saved passwords still lock after the delay you choose."
     }
 
     fun prepareBiometricUnlock(): Cipher? = try {
@@ -1674,8 +1700,9 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     private fun loadAppLockEnabled(): Boolean = prefs().getBoolean(PREF_APP_LOCK, false)
 
     private fun loadAutoLockSeconds(): Int {
-        val stored = prefs().getInt(PREF_AUTO_LOCK_SECONDS, DEFAULT_AUTO_LOCK_SECONDS)
-        return AUTO_LOCK_OPTIONS.firstOrNull { it == stored } ?: DEFAULT_AUTO_LOCK_SECONDS
+        val prefs = prefs()
+        val stored = if (prefs.contains(PREF_AUTO_LOCK_SECONDS)) prefs.getInt(PREF_AUTO_LOCK_SECONDS, 0) else null
+        return BackgroundLock.delaySeconds(stored, appLockEnabled)
     }
 
     private fun loadBiometricEnabled(): Boolean = prefs().getBoolean(PREF_BIOMETRIC, false)
@@ -1712,8 +1739,6 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         private const val PREF_AUTO_LOCK_SECONDS = "auto_lock_seconds"
         private const val PREF_BIOMETRIC = "biometric_unlock"
         private const val CLIPBOARD_TOKEN_KEY = "app.localpassword.clipboard.token"
-        const val DEFAULT_AUTO_LOCK_SECONDS = 0
-        val AUTO_LOCK_OPTIONS = listOf(0, 60, 300, 900)
     }
 }
 

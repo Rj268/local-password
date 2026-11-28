@@ -1160,11 +1160,11 @@ private fun SettingsPane(
 
         SettingsCard(
             title = "App lock",
-            description = "Copied passwords clear from the clipboard after 30 seconds. App lock protects the vault when you leave.",
+            description = "Copied passwords clear from the clipboard after 30 seconds. Saved passwords always lock after the delay below; app lock also hides the generator.",
         ) {
             SettingsSwitchRow(
                 label = "Lock the app",
-                supportingText = if (model.appLockEnabled) "The app asks you to unlock when the selected delay ends." else "The generator and vault stay open when you leave the app.",
+                supportingText = if (model.appLockEnabled) "The app asks you to unlock when the selected delay ends." else "The generator stays open. Saved passwords lock when the delay ends.",
                 checked = model.appLockEnabled,
                 enabled = !model.busy && (model.hasVault() || model.appLockEnabled),
             ) { enabled ->
@@ -1174,8 +1174,15 @@ private fun SettingsPane(
                 Text("Save your first password to create a vault and turn on app lock.", style = MaterialTheme.typography.bodyMedium, color = muted)
             }
         }
-        if (model.appLockEnabled) {
-            SettingsCard(title = "Lock delay", description = "Choose when the app locks after it leaves the screen.") {
+        if (model.appLockEnabled || model.hasVault()) {
+            SettingsCard(
+                title = "Lock delay",
+                description = if (model.appLockEnabled) {
+                    "Choose when the app locks after it leaves the screen."
+                } else {
+                    "Choose when saved passwords lock after the app leaves the screen. Opening them again needs your passphrase."
+                },
+            ) {
                 listOf(
                     0 to "Immediately",
                     60 to "1 min",
@@ -1188,7 +1195,7 @@ private fun SettingsPane(
                         onSelect = { model.chooseAutoLockSeconds(seconds) },
                     )
                 }
-                if (canBiometric && model.hasVault()) {
+                if (model.appLockEnabled && canBiometric && model.hasVault()) {
                     SettingsSwitchRow(
                         label = "Biometric unlock",
                         supportingText = "Use fingerprint or face first. Your passphrase remains available.",
@@ -1197,11 +1204,12 @@ private fun SettingsPane(
                     ) { enabled ->
                         if (enabled) model.requestEnableBiometric() else model.disableBiometric()
                     }
-                } else if (!canBiometric) {
+                } else if (model.appLockEnabled && !canBiometric) {
                     Text("Biometric unlock is not available on this device. You can still unlock with your passphrase or recovery key.", style = MaterialTheme.typography.bodyMedium, color = muted)
                 }
-                PrimaryActionButton("Lock now", enabled = model.hasVault() && !model.appLocked, fillMaxWidth = true) {
-                    model.lockApp()
+                val canLockNow = model.hasVault() && if (model.appLockEnabled) !model.appLocked else model.unlocked
+                PrimaryActionButton("Lock now", enabled = canLockNow, fillMaxWidth = true) {
+                    model.lockNow()
                 }
             }
         }
