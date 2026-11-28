@@ -631,7 +631,7 @@ class VaultTest {
         )
         assertEquals("", Vault.entryDatesLabel(bare))
         assertEquals("Created 2024-01-15", Vault.entryDatesLabel(createdOnly))
-        assertEquals("Created 2024-01-15 Ãƒâ€šÃ‚Â· Changed 2024-03-20", Vault.entryDatesLabel(both))
+        assertEquals("Created 2024-01-15 · Changed 2024-03-20", Vault.entryDatesLabel(both))
     }
 
     @Test

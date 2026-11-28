@@ -18,6 +18,8 @@ class VaultSyncTest {
             assertEquals("", offer.error)
             val got = VaultSync.receiveVault("12 34 56", "127.0.0.1:${offer.port}", 5_000)
             assertArrayEquals(payload, got)
+            val deadline = System.nanoTime() + 2_000_000_000L
+            while (!offer.sent && System.nanoTime() < deadline) Thread.sleep(10)
             assertTrue(offer.sent)
         } finally {
             offer.stop()

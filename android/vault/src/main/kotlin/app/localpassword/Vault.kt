@@ -246,7 +246,7 @@ object Vault {
         val changed = stampDate(item.modified)
         if (created.isNotEmpty()) bits.add("Created $created")
         if (changed.isNotEmpty()) bits.add("Changed $changed")
-        return bits.joinToString(" Ã‚Â· ")
+        return bits.joinToString(" · ")
     }
 
     fun activeSavedEntries(items: List<SavedPassword>): List<SavedPassword> =
