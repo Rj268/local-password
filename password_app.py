@@ -25,12 +25,10 @@ import sys
 import threading
 import tempfile
 import time
-import urllib.error
-import urllib.request
 import webbrowser
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
-from datetime import date, datetime, timezone
+from datetime import datetime, timezone
 from pathlib import Path
 
 from cryptography.exceptions import InvalidTag
@@ -39,6 +37,34 @@ from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
 
 import random_password_generator as generator
 import vault_sync
+
+# Moved names stay importable from password_app for existing callers.
+from breach_check import (
+    HIBP_RANGE_URL,
+    HIBP_TIMEOUT_SECONDS,
+    breach_warning_for,
+    check_passwords_pwned,
+    fetch_hibp_range,
+    match_hibp_range,
+    password_sha1_hex,
+)
+from vault_health import (
+    STALE_PASSWORD_DAYS,
+    HealthIndex,
+    entry_changed_day,
+    entry_is_stale,
+    entry_is_weak,
+    entry_needs_attention,
+    entry_strength_bits,
+    password_health_summary,
+    reuse_warning_for,
+    reused_password_groups,
+    stale_password_names,
+    stale_warning_for,
+    strength_warning_for,
+    weak_password_names,
+)
+from vault_model import PasswordRevision, SavedPassword, active_saved_entries, stamp_date, utc_now
 
 METER_CAP_BITS = 256
 MAX_NAME_LENGTH = 80
@@ -81,7 +107,6 @@ KNOWN_ENTRY_KEYS = frozenset(
     }
 )
 MAX_PASSWORD_HISTORY = 5
-STALE_PASSWORD_DAYS = 180
 SAVED_SORT_NAME = "name"
 SAVED_SORT_RECENT = "recent"
 SAVED_SORT_CHANGED = "changed"
@@ -103,6 +128,7 @@ AUTO_LOCK_OPTIONS = (
     (900, "15 minutes"),
 )
 APP_VERSION = "1.31.10"
+HIBP_USER_AGENT = f"LocalPassword/{APP_VERSION}"
 THEME_LIGHT = "light"
 THEME_DARK = "dark"
 THEME_SYSTEM = "system"
@@ -116,8 +142,6 @@ DEFAULT_CATEGORIES = (
     "Entertainment",
     "Other",
 )
-HIBP_RANGE_URL = "https://api.pwnedpasswords.com/range/{prefix}"
-HIBP_TIMEOUT_SECONDS = 15.0
 
 STYLES = """
 window.app {
@@ -576,36 +600,6 @@ def generate(
     )
 
 
-@dataclass(frozen=True)
-class PasswordRevision:
-    """One previous password kept after a replace or edit."""
-
-    password: str
-    replaced_at: str = ""
-
-
-@dataclass(frozen=True)
-class SavedPassword:
-    name: str
-    password: str
-    username: str = ""
-    url: str = ""
-    notes: str = ""
-    category: str = ""
-    favorite: bool = False
-    archived: bool = False
-    created: str = ""
-    modified: str = ""
-    last_used: str = ""
-    history: tuple[PasswordRevision, ...] = ()
-    extras: dict[str, object] = field(default_factory=dict)
-
-
-def utc_now() -> str:
-    """UTC timestamp for created/modified fields."""
-    return datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
-
-
 def clean_username(value: str) -> str:
     text = value.strip()
     if len(text) > MAX_USERNAME_LENGTH:
@@ -700,14 +694,6 @@ def touch_last_used(
     return [updated if entry.name == item.name else entry for entry in existing]
 
 
-def stamp_date(stamp: str) -> str:
-    """Return YYYY-MM-DD from an ISO timestamp, or empty when missing."""
-    text = stamp.strip()
-    if len(text) < 10:
-        return ""
-    return text[:10]
-
-
 def last_used_label(item: SavedPassword) -> str:
     """Short Saved-row / Dashboard line for when the entry was last copied."""
     day = stamp_date(item.last_used)
@@ -760,11 +746,6 @@ def toggle_entry_favorite(
 ) -> list[SavedPassword]:
     """Flip Favorite on one entry without changing the password or timestamps."""
     return set_entry_favorite(existing, item, not item.favorite)
-
-
-def active_saved_entries(items: list[SavedPassword]) -> list[SavedPassword]:
-    """Entries that are not archived."""
-    return [item for item in items if not item.archived]
 
 
 def set_entry_archived(
@@ -927,29 +908,6 @@ def restore_removed_entry(
     return [item] + list(existing)
 
 
-def reused_password_groups(items: list[SavedPassword]) -> dict[str, list[str]]:
-    """Map a password to the entry names that share it, only when reused."""
-    groups: dict[str, list[str]] = {}
-    for item in items:
-        groups.setdefault(item.password, []).append(item.name)
-    return {password: names for password, names in groups.items() if len(names) > 1}
-
-
-def reuse_warning_for(item: SavedPassword, items: list[SavedPassword]) -> str:
-    """Short note when this entry's password is also used elsewhere."""
-    return _reuse_message(HealthIndex(items).reused_with(item))
-
-
-def _reuse_message(others: list[str]) -> str:
-    if not others:
-        return ""
-    if len(others) == 1:
-        return f"Same password as {others[0]}."
-    if len(others) == 2:
-        return f"Same password as {others[0]} and {others[1]}."
-    return f"Same password as {len(others)} other saved entries."
-
-
 def browseable_url(url: str) -> str | None:
     """Return an http(s) URL to open, or None when the value is empty or unsafe."""
     text = url.strip()
@@ -990,249 +948,6 @@ def open_entry_url(url: str) -> bool:
     if target is None:
         return False
     return bool(webbrowser.open(target))
-
-
-def entry_strength_bits(password: str) -> float:
-    """Estimate search-space bits for a saved password from its character classes."""
-    return generator.password_strength_bits(password)
-
-
-def entry_is_weak(password: str) -> bool:
-    """True when the estimate stays under the strong line (about 75 bits)."""
-    return not generator.is_strong_password(password)
-
-
-def strength_warning_for(item: SavedPassword) -> str:
-    """Short note when this entry's password is under the strong line."""
-    if not entry_is_weak(item.password):
-        return ""
-    bits = entry_strength_bits(item.password)
-    tier = generator.strength_tier(bits)
-    return f"{tier} password (about {round(bits)} bits)."
-
-
-def weak_password_names(items: list[SavedPassword]) -> list[str]:
-    """Names of entries whose passwords stay under the strong line."""
-    return [item.name for item in items if entry_is_weak(item.password)]
-
-
-def _parse_stamp_day(stamp: str) -> date | None:
-    """Parse YYYY-MM-DD from an ISO stamp, or None when missing or invalid."""
-    day = stamp_date(stamp)
-    if not day:
-        return None
-    try:
-        return date.fromisoformat(day)
-    except ValueError:
-        return None
-
-
-def entry_changed_day(item: SavedPassword) -> date | None:
-    """Day the password was last changed, falling back to created."""
-    return _parse_stamp_day(item.modified) or _parse_stamp_day(item.created)
-
-
-def entry_is_stale(
-    item: SavedPassword,
-    *,
-    days: int = STALE_PASSWORD_DAYS,
-    today: date | None = None,
-) -> bool:
-    """True when the password has not been changed for at least `days`."""
-    changed = entry_changed_day(item)
-    if changed is None:
-        return False
-    ref = today or _parse_stamp_day(utc_now()) or date.today()
-    return (ref - changed).days >= days
-
-
-def stale_warning_for(
-    item: SavedPassword,
-    *,
-    days: int = STALE_PASSWORD_DAYS,
-    today: date | None = None,
-) -> str:
-    """Short note when this entry's password has not been changed recently."""
-    if not entry_is_stale(item, days=days, today=today):
-        return ""
-    day = stamp_date(item.modified) or stamp_date(item.created)
-    return f"Not changed since {day}."
-
-
-def stale_password_names(
-    items: list[SavedPassword],
-    *,
-    days: int = STALE_PASSWORD_DAYS,
-    today: date | None = None,
-) -> list[str]:
-    """Names of entries whose passwords are older than the stale window."""
-    return [item.name for item in items if entry_is_stale(item, days=days, today=today)]
-
-
-class HealthIndex:
-    """Weak, reused, stale, and breached checks for one list of entries.
-
-    Reuse groups are built once, so checking every entry is linear rather than
-    quadratic. Build one per refresh and let it go out of scope: it refers to
-    the same passwords as the list it came from and must not outlive a lock.
-    """
-
-    def __init__(
-        self,
-        items: list[SavedPassword],
-        *,
-        today: date | None = None,
-        breach_counts: dict[str, int] | None = None,
-    ) -> None:
-        self.today = today or _parse_stamp_day(utc_now()) or date.today()
-        self.breach_counts = breach_counts or {}
-        self.groups = reused_password_groups(items)
-
-    def reused_with(self, item: SavedPassword) -> list[str]:
-        return [name for name in self.groups.get(item.password, ()) if name != item.name]
-
-    def reuse_warning(self, item: SavedPassword) -> str:
-        return _reuse_message(self.reused_with(item))
-
-    def breach_count(self, item: SavedPassword) -> int:
-        if not self.breach_counts:
-            return 0
-        return self.breach_counts.get(password_sha1_hex(item.password), 0)
-
-    def is_weak(self, item: SavedPassword) -> bool:
-        return entry_is_weak(item.password)
-
-    def is_stale(self, item: SavedPassword) -> bool:
-        return entry_is_stale(item, today=self.today)
-
-    def needs_attention(self, item: SavedPassword) -> bool:
-        return (
-            self.breach_count(item) > 0
-            or self.is_weak(item)
-            or bool(self.reused_with(item))
-            or self.is_stale(item)
-        )
-
-
-def entry_needs_attention(
-    item: SavedPassword,
-    items: list[SavedPassword],
-    *,
-    today: date | None = None,
-    breach_counts: dict[str, int] | None = None,
-    health: HealthIndex | None = None,
-) -> bool:
-    """True when the password is weak, reused, stale, or known-breached this session.
-
-    Pass `health`, built from `items`, when checking many entries of one list.
-    """
-    if health is None:
-        health = HealthIndex(items, today=today, breach_counts=breach_counts)
-    return health.needs_attention(item)
-
-
-def password_health_summary(
-    items: list[SavedPassword],
-    *,
-    today: date | None = None,
-    breach_counts: dict[str, int] | None = None,
-) -> tuple[int, int, int, int, int]:
-    """Return (weak, reuse, stale, breached, attention) counts for active entries.
-
-    Archived entries are ignored so they do not keep Needs attention lit.
-    Breached counts use session results from an optional HIBP check.
-    """
-    active = active_saved_entries(items)
-    health = HealthIndex(active, today=today, breach_counts=breach_counts)
-    weak_count = reuse_count = stale_count = breached_count = attention_count = 0
-    for item in active:
-        weak = health.is_weak(item)
-        stale = health.is_stale(item)
-        breached = health.breach_count(item) > 0
-        weak_count += weak
-        stale_count += stale
-        breached_count += breached
-        attention_count += weak or stale or breached or bool(health.reused_with(item))
-    reuse_count = len(health.groups)
-    return weak_count, reuse_count, stale_count, breached_count, attention_count
-
-
-def password_sha1_hex(password: str) -> str:
-    """SHA-1 hex digest used only for HIBP k-anonymity range lookups."""
-    return hashlib.sha1(password.encode("utf-8"), usedforsecurity=False).hexdigest().upper()
-
-
-def match_hibp_range(body: str, suffix: str) -> int:
-    """Return breach count for a SHA-1 suffix in an HIBP range response, or 0."""
-    want = suffix.strip().upper()
-    for raw in body.splitlines():
-        line = raw.strip()
-        if not line or ":" not in line:
-            continue
-        found, count_text = line.split(":", 1)
-        if found.strip().upper() != want:
-            continue
-        try:
-            return max(0, int(count_text.strip()))
-        except ValueError:
-            return 1
-    return 0
-
-
-def fetch_hibp_range(prefix: str, *, timeout: float = HIBP_TIMEOUT_SECONDS) -> str:
-    """Fetch one HIBP password-hash range. Only a 5-character prefix is requested."""
-    clean = prefix.strip().upper()
-    if len(clean) != 5 or any(ch not in "0123456789ABCDEF" for ch in clean):
-        raise ValueError("The hash prefix for a breach check is invalid.")
-    url = HIBP_RANGE_URL.format(prefix=clean)
-    request = urllib.request.Request(
-        url,
-        headers={
-            "User-Agent": f"LocalPassword/{APP_VERSION}",
-            "Add-Padding": "true",
-        },
-        method="GET",
-    )
-    try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
-            return response.read().decode("utf-8")
-    except urllib.error.HTTPError as exc:
-        raise ValueError(f"Breach list request failed ({exc.code}).") from exc
-    except urllib.error.URLError as exc:
-        raise ValueError("Could not reach the breach list. Check the network and try again.") from exc
-    except TimeoutError as exc:
-        raise ValueError("The breach list timed out. Try again.") from exc
-
-
-def check_passwords_pwned(
-    passwords: list[str],
-    *,
-    fetch_range=fetch_hibp_range,
-) -> dict[str, int]:
-    """Map password SHA-1 hex → breach count for each distinct password."""
-    counts: dict[str, int] = {}
-    unique: dict[str, str] = {}
-    for password in passwords:
-        digest = password_sha1_hex(password)
-        unique.setdefault(digest, password)
-    # One range request per distinct prefix, then match each suffix locally.
-    by_prefix: dict[str, list[str]] = {}
-    for digest in unique:
-        by_prefix.setdefault(digest[:5], []).append(digest)
-    for prefix, digests in by_prefix.items():
-        body = fetch_range(prefix)
-        for digest in digests:
-            counts[digest] = match_hibp_range(body, digest[5:])
-    return counts
-
-
-def breach_warning_for(count: int) -> str:
-    """Short note when a password was found in known breaches."""
-    if count <= 0:
-        return ""
-    if count == 1:
-        return "Found in 1 known breach. Replace it."
-    return f"Found in {count:,} known breaches. Replace it."
 
 
 def strong_replacement_password() -> str:
@@ -5965,7 +5680,10 @@ class PasswordWindow:
             from gi.repository import GLib
 
             try:
-                results = check_passwords_pwned(passwords)
+                results = check_passwords_pwned(
+                    passwords,
+                    fetch_range=lambda prefix: fetch_hibp_range(prefix, user_agent=HIBP_USER_AGENT),
+                )
                 GLib.idle_add(self._breach_check_finished, results, None, focus_name)
             except ValueError as exc:
                 GLib.idle_add(self._breach_check_finished, None, str(exc), focus_name)

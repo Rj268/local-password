@@ -92,13 +92,13 @@ class HealthIndexTests(unittest.TestCase):
                 item.name.casefold(),
             ),
         )
-        with patch("password_app.utc_now", return_value=f"{TODAY.isoformat()}T12:00:00Z"):
+        with patch("vault_health.utc_now", return_value=f"{TODAY.isoformat()}T12:00:00Z"):
             ordered = password_app.sorted_saved_entries(self.items, password_app.SAVED_SORT_NAME)
         self.assertEqual([item.name for item in ordered], [item.name for item in expected])
 
     def test_summary_and_sort_group_reuse_once(self) -> None:
         real = password_app.reused_password_groups
-        with patch("password_app.reused_password_groups", side_effect=real) as groups:
+        with patch("vault_health.reused_password_groups", side_effect=real) as groups:
             password_app.password_health_summary(self.items, today=TODAY)
             self.assertEqual(groups.call_count, 1)
             groups.reset_mock()
@@ -230,8 +230,9 @@ class SavedListWindowTests(unittest.TestCase):
     def test_refresh_groups_reuse_a_bounded_number_of_times(self) -> None:
         self.show(400)
         real = password_app.reused_password_groups
-        with patch("password_app.reused_password_groups", side_effect=real) as groups:
+        with patch("vault_health.reused_password_groups", side_effect=real) as groups:
             self.window._refresh_saved_rows()
+        self.assertGreaterEqual(groups.call_count, 1)
         self.assertLessEqual(groups.call_count, 3)
 
 

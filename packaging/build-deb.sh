@@ -31,6 +31,9 @@ install -m 0644 \
   "$ROOT/password_app.py" \
   "$ROOT/random_password_generator.py" \
   "$ROOT/vault_sync.py" \
+  "$ROOT/vault_model.py" \
+  "$ROOT/vault_health.py" \
+  "$ROOT/breach_check.py" \
   "$ROOT/eff_large_wordlist.txt" \
   "$ROOT/eff_large_wordlist.LICENSE.txt" \
   "$ROOT/packaging/local-password.svg" \
