@@ -7,6 +7,7 @@ import stat
 import string
 import tempfile
 import unittest
+from datetime import timedelta
 from pathlib import Path
 from unittest.mock import patch
 
@@ -1697,3 +1698,226 @@ class AtomicVaultTests(unittest.TestCase):
                 password_app.open_vault_bytes("test-passphrase", bytes(blob))
             with self.assertRaisesRegex(ValueError, "contents could not be verified"):
                 password_app.open_vault_bytes(recovery, bytes(blob))
+
+
+def _backup_material(passphrase: str = "backup-passphrase"):
+    return password_app.new_vault_key(passphrase, password_app.new_recovery_key(), n=2**14)
+
+
+class VaultBackupTests(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.path = Path(self.directory.name) / "saved.vault"
+        self.material = _backup_material()
+
+    def tearDown(self):
+        self.directory.cleanup()
+
+    def test_first_change_keeps_an_encrypted_copy_of_the_previous_file(self):
+        password_app.write_vault(self.material, [password_app.SavedPassword("One", "first-secret")], self.path)
+        self.assertEqual(password_app.list_vault_backups(self.path), [])
+        first = self.path.read_bytes()
+        password_app.write_vault(self.material, [password_app.SavedPassword("Two", "second-secret")], self.path)
+        backups = password_app.list_vault_backups(self.path)
+        self.assertEqual(len(backups), 1)
+        self.assertEqual(backups[0].read_bytes(), first)
+        self.assertEqual(
+            password_app.open_vault("backup-passphrase", backups[0])[1],
+            [password_app.SavedPassword("One", "first-secret")],
+        )
+        if os.name == "posix":
+            self.assertEqual(stat.S_IMODE(backups[0].stat().st_mode), 0o600)
+            self.assertEqual(stat.S_IMODE(backups[0].parent.stat().st_mode), 0o700)
+
+    def test_automatic_backup_runs_at_most_once_per_interval(self):
+        password_app.write_vault(self.material, [password_app.SavedPassword("A", "secret-a")], self.path)
+        for index in range(5):
+            password_app.write_vault(
+                self.material, [password_app.SavedPassword(f"E{index}", f"secret-{index}")], self.path
+            )
+        self.assertEqual(len(password_app.list_vault_backups(self.path)), 1)
+
+    def test_a_day_old_backup_triggers_a_new_one(self):
+        password_app.write_vault(self.material, [password_app.SavedPassword("A", "secret-a")], self.path)
+        old = password_app.datetime.now(password_app.timezone.utc) - timedelta(days=2)
+        password_app.backup_vault_file(self.path, now=old)
+        password_app.write_vault(
+            self.material, [password_app.SavedPassword("B", "secret-b")], self.path, auto_backup=False
+        )
+        second = self.path.read_bytes()
+        password_app.write_vault(self.material, [password_app.SavedPassword("C", "secret-c")], self.path)
+        backups = password_app.list_vault_backups(self.path)
+        self.assertEqual(len(backups), 2)
+        self.assertEqual(backups[0].read_bytes(), second)
+
+    def test_rotation_keeps_only_the_newest_copies(self):
+        start = password_app.datetime(2026, 1, 1, tzinfo=password_app.timezone.utc)
+        for day in range(password_app.MAX_VAULT_BACKUPS + 3):
+            password_app.write_vault(
+                self.material,
+                [password_app.SavedPassword("Entry", f"secret-{day}")],
+                self.path,
+                auto_backup=False,
+            )
+            password_app.backup_vault_file(self.path, now=start + timedelta(days=day))
+        backups = password_app.list_vault_backups(self.path)
+        self.assertEqual(len(backups), password_app.MAX_VAULT_BACKUPS)
+        self.assertIn("20260113T", backups[0].name)
+        self.assertIn("20260104T", backups[-1].name)
+
+    def test_identical_bytes_are_not_copied_twice(self):
+        password_app.write_vault(self.material, [password_app.SavedPassword("A", "secret-a")], self.path)
+        first = password_app.backup_vault_file(self.path, reason="before-import")
+        second = password_app.backup_vault_file(self.path, reason="before-import")
+        self.assertEqual(first, second)
+        self.assertTrue(first.name.endswith("-before-import.vault"))
+
+    def test_missing_vault_has_nothing_to_back_up(self):
+        self.assertIsNone(password_app.backup_vault_file(self.path))
+
+    def test_symbolic_link_backup_folder_is_refused(self):
+        if not hasattr(os, "symlink"):
+            self.skipTest("symbolic links are unavailable")
+        password_app.write_vault(self.material, [password_app.SavedPassword("A", "secret-a")], self.path)
+        elsewhere = Path(self.directory.name) / "elsewhere"
+        elsewhere.mkdir()
+        os.symlink(elsewhere, password_app.vault_backup_directory(self.path))
+        with self.assertRaisesRegex(ValueError, "symbolic link"):
+            password_app.backup_vault_file(self.path)
+        self.assertEqual(list(elsewhere.iterdir()), [])
+
+    def test_a_failed_backup_never_blocks_the_save(self):
+        password_app.write_vault(self.material, [password_app.SavedPassword("A", "secret-a")], self.path)
+        with patch("password_app.backup_vault_file", side_effect=OSError("disk full")):
+            password_app.write_vault(self.material, [password_app.SavedPassword("B", "secret-b")], self.path)
+        self.assertEqual(
+            password_app.open_vault("backup-passphrase", self.path)[1],
+            [password_app.SavedPassword("B", "secret-b")],
+        )
+
+    def test_changing_the_passphrase_removes_backups_sealed_with_the_old_one(self):
+        items = [password_app.SavedPassword("A", "secret-a")]
+        password_app.write_vault(self.material, items, self.path)
+        password_app.write_vault(self.material, items + [password_app.SavedPassword("B", "secret-b")], self.path)
+        self.assertEqual(len(password_app.list_vault_backups(self.path)), 1)
+        password_app.change_vault_credentials(items, "a-new-passphrase", path=self.path, n=2**14)
+        self.assertEqual(password_app.list_vault_backups(self.path), [])
+        self.assertEqual(password_app.open_vault("a-new-passphrase", self.path)[1], items)
+
+
+
+@unittest.skipUnless(os.environ.get("DISPLAY"), "needs a graphical session")
+class VaultSafetyWindowTests(unittest.TestCase):
+    def setUp(self):
+        import gi
+
+        gi.require_version("Gtk", "3.0")
+        gi.require_version("Gdk", "3.0")
+        from gi.repository import Gdk, Gtk
+
+        self.gtk = Gtk
+        self.directory = tempfile.TemporaryDirectory()
+        self.environment = patch.dict(os.environ, {"XDG_DATA_HOME": self.directory.name})
+        self.environment.start()
+        password_app.install_styles(Gtk, Gdk)
+        self.window = password_app.PasswordWindow(Gtk, Gdk)
+        self.material = _backup_material("current-passphrase")
+        self.items = [password_app.SavedPassword("Email", "current-secret")]
+        password_app.write_vault(self.material, self.items)
+        self.before = password_app.vault_path().read_bytes()
+
+    def tearDown(self):
+        self.window.window.destroy()
+        self._drain()
+        self.environment.stop()
+        self.directory.cleanup()
+
+    def _drain(self, seconds: float = 0.0, until=None):
+        import time
+
+        deadline = time.monotonic() + seconds
+        while True:
+            while self.gtk.events_pending():
+                self.gtk.main_iteration_do(False)
+            if until is not None and until():
+                return
+            if time.monotonic() >= deadline:
+                return
+            time.sleep(0.01)
+
+    def _write_import(self, blob: bytes) -> Path:
+        source = Path(self.directory.name) / "incoming.vault"
+        source.write_bytes(blob)
+        return source
+
+    def _import(self, source: Path, secrets: list, *, confirm=True):
+        gtk = self.gtk
+        answers = iter(secrets)
+        prompts: list[str] = []
+
+        def prompt(**kwargs):
+            prompts.append(kwargs.get("message") or "")
+            return next(answers, None)
+
+        def run(dialog):
+            if isinstance(dialog, gtk.FileChooserDialog):
+                return gtk.ResponseType.OK
+            return gtk.ResponseType.OK if confirm else gtk.ResponseType.CANCEL
+
+        self.window._prompt_passphrase = prompt
+        with patch.object(gtk.Dialog, "run", run), patch.object(
+            gtk.FileChooserDialog, "get_filename", return_value=str(source)
+        ):
+            self.window.on_import_vault()
+        return prompts
+
+    def test_damaged_vault_with_a_valid_header_never_replaces_the_current_one(self):
+        source = self._write_import(b"LPV2" + os.urandom(44))
+        prompts = self._import(source, ["any-passphrase"])
+        self.assertEqual(len(prompts), 2)
+        self.assertIn("damaged", prompts[1])
+        self.assertEqual(password_app.vault_path().read_bytes(), self.before)
+        self.assertEqual(password_app.list_vault_backups(), [])
+        self.assertIn("not changed", self.window.sync_status.get_text())
+
+    def test_wrong_passphrase_then_cancel_keeps_the_current_vault(self):
+        other = _backup_material("other-passphrase")
+        scratch = Path(self.directory.name) / "other.vault"
+        password_app.write_vault(other, [password_app.SavedPassword("Bank", "bank-secret")], scratch)
+        source = self._write_import(scratch.read_bytes())
+        prompts = self._import(source, ["not-the-passphrase"])
+        self.assertIn("did not unlock", prompts[1])
+        self.assertEqual(password_app.vault_path().read_bytes(), self.before)
+        self.assertEqual(password_app.list_vault_backups(), [])
+
+    def test_declining_the_replacement_keeps_the_current_vault(self):
+        other = _backup_material("other-passphrase")
+        scratch = Path(self.directory.name) / "other.vault"
+        password_app.write_vault(other, [password_app.SavedPassword("Bank", "bank-secret")], scratch)
+        self._import(self._write_import(scratch.read_bytes()), ["other-passphrase"], confirm=False)
+        self.assertEqual(password_app.vault_path().read_bytes(), self.before)
+        self.assertEqual(password_app.list_vault_backups(), [])
+
+    def test_verified_import_backs_up_the_current_vault_then_unlocks_the_new_one(self):
+        other = _backup_material("other-passphrase")
+        scratch = Path(self.directory.name) / "other.vault"
+        incoming = [password_app.SavedPassword("Bank", "bank-secret")]
+        password_app.write_vault(other, incoming, scratch)
+        blob = scratch.read_bytes()
+        self._import(self._write_import(blob), ["other-passphrase"])
+        self.assertEqual(password_app.vault_path().read_bytes(), blob)
+        backups = password_app.list_vault_backups()
+        self.assertEqual(len(backups), 1)
+        self.assertTrue(backups[0].name.endswith("-before-import.vault"))
+        self.assertEqual(backups[0].read_bytes(), self.before)
+        self.assertEqual(password_app.open_vault("current-passphrase", backups[0])[1], self.items)
+        self.assertEqual(self.window.saved, incoming)
+        self.assertIsNotNone(self.window.vault_key)
+        self.assertFalse(self.window.locked)
+        self.assertIn(backups[0].name, self.window.sync_status.get_text())
+
+    def test_restore_backup_without_backups_explains_instead_of_opening_a_picker(self):
+        with patch.object(self.gtk.Dialog, "run") as run:
+            self.window.on_restore_backup()
+        run.assert_not_called()
+        self.assertIn("No automatic backups yet", self.window.sync_status.get_text())

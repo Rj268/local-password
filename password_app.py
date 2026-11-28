@@ -53,6 +53,11 @@ SCRYPT_P = 1
 VAULT_MAGIC = b"LPV1"
 VAULT_MAGIC_V2 = b"LPV2"
 WRAP_LEN = 60
+MAX_VAULT_BACKUPS = 10
+VAULT_BACKUP_INTERVAL_SECONDS = 24 * 60 * 60
+VAULT_BACKUP_PREFIX = "saved-"
+VAULT_BACKUP_SUFFIX = ".vault"
+VAULT_BACKUP_STAMP_FORMAT = "%Y%m%dT%H%M%S%fZ"
 MAX_USERNAME_LENGTH = 200
 MAX_URL_LENGTH = 500
 MAX_NOTES_LENGTH = 2000
@@ -2143,8 +2148,117 @@ def _atomic_write_vault(path: Path, blob: bytes) -> None:
             pass
 
 
-def write_vault(material: VaultKey, items: list[SavedPassword], path: Path | None = None) -> Path:
-    """Encrypt saved passwords. A later read needs the passphrase or the recovery key."""
+def vault_backup_directory(path: Path | None = None) -> Path:
+    path = vault_path() if path is None else path
+    return path.parent / "backups"
+
+
+def _backup_stamp(candidate: Path) -> datetime | None:
+    stem = candidate.name[len(VAULT_BACKUP_PREFIX):-len(VAULT_BACKUP_SUFFIX)]
+    try:
+        return datetime.strptime(stem.split("-", 1)[0], VAULT_BACKUP_STAMP_FORMAT).replace(
+            tzinfo=timezone.utc
+        )
+    except ValueError:
+        return None
+
+
+def list_vault_backups(path: Path | None = None) -> list[Path]:
+    """Encrypted vault backups, newest first."""
+    directory = vault_backup_directory(path)
+    if directory.is_symlink() or not directory.is_dir():
+        return []
+    found = []
+    for candidate in directory.iterdir():
+        name = candidate.name
+        if not (name.startswith(VAULT_BACKUP_PREFIX) and name.endswith(VAULT_BACKUP_SUFFIX)):
+            continue
+        if candidate.is_symlink() or not candidate.is_file() or _backup_stamp(candidate) is None:
+            continue
+        found.append(candidate)
+    return sorted(found, key=lambda item: item.name, reverse=True)
+
+
+def backup_vault_file(
+    path: Path | None = None,
+    *,
+    reason: str = "auto",
+    now: datetime | None = None,
+    keep: int = MAX_VAULT_BACKUPS,
+) -> Path | None:
+    """Copy the encrypted vault file into backups/ and prune the oldest copies.
+
+    The bytes are copied unchanged, so a backup opens with the passphrase or
+    recovery key that sealed it. Returns None when there is no vault file.
+    """
+    path = vault_path() if path is None else path
+    if path.is_symlink():
+        raise ValueError("The saved password file is a symbolic link.")
+    if not path.is_file():
+        return None
+    blob = path.read_bytes()
+    directory = vault_backup_directory(path)
+    if directory.is_symlink():
+        raise ValueError("The vault backup folder is a symbolic link.")
+    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    try:
+        os.chmod(directory, 0o700)
+    except OSError:
+        pass
+    existing = list_vault_backups(path)
+    if existing and existing[0].read_bytes() == blob:
+        return existing[0]
+    moment = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    tag = re.sub(r"[^a-z0-9]+", "-", reason.casefold()).strip("-") or "auto"
+    target = directory / (
+        f"{VAULT_BACKUP_PREFIX}{moment.strftime(VAULT_BACKUP_STAMP_FORMAT)}-{tag}{VAULT_BACKUP_SUFFIX}"
+    )
+    _atomic_write_vault(target, blob)
+    for stale in list_vault_backups(path)[max(1, keep):]:
+        try:
+            stale.unlink()
+        except OSError:
+            pass
+    return target
+
+
+def _backup_due(path: Path, now: datetime | None = None) -> bool:
+    if not path.is_file() or path.is_symlink():
+        return False
+    backups = list_vault_backups(path)
+    if not backups:
+        return True
+    newest = _backup_stamp(backups[0])
+    if newest is None:
+        return True
+    moment = now or datetime.now(timezone.utc)
+    return (moment - newest).total_seconds() >= VAULT_BACKUP_INTERVAL_SECONDS
+
+
+def remove_vault_backups(path: Path | None = None) -> int:
+    """Delete every automatic backup. Used after the passphrase changes."""
+    removed = 0
+    for backup in list_vault_backups(path):
+        try:
+            backup.unlink()
+            removed += 1
+        except OSError:
+            pass
+    return removed
+
+
+def write_vault(
+    material: VaultKey,
+    items: list[SavedPassword],
+    path: Path | None = None,
+    *,
+    auto_backup: bool = True,
+) -> Path:
+    """Encrypt saved passwords. A later read needs the passphrase or the recovery key.
+
+    With auto_backup, the previous file is copied to backups/ when the newest
+    backup is more than a day old. A failed backup never blocks the save.
+    """
     path = vault_path() if path is None else path
     directory = path.parent
     directory.mkdir(parents=True, exist_ok=True)
@@ -2170,6 +2284,11 @@ def write_vault(material: VaultKey, items: list[SavedPassword], path: Path | Non
         body = b""
     nonce = os.urandom(12)
     ciphertext = AESGCM(material.key).encrypt(nonce, _encode_saved(items), associated)
+    if auto_backup and _backup_due(path):
+        try:
+            backup_vault_file(path)
+        except (OSError, ValueError):
+            pass
     _atomic_write_vault(path, header + body + nonce + ciphertext)
     return path
 
@@ -2184,12 +2303,14 @@ def change_vault_credentials(
 ) -> tuple[VaultKey, str]:
     """Seal the vault under a new passphrase and recovery key.
 
-    The previous passphrase and recovery key stop opening the file.
+    The previous passphrase and recovery key stop opening the file. Automatic
+    backups sealed with them are removed once the new file is written.
     Returns the new key material and the recovery key to show once.
     """
     recovery = new_recovery_key() if recovery_key is None else require_recovery_key(recovery_key)
     material = new_vault_key(new_passphrase, recovery, n=n)
-    write_vault(material, items, path)
+    write_vault(material, items, path, auto_backup=False)
+    remove_vault_backups(path)
     return material, recovery
 
 
@@ -2993,7 +3114,8 @@ class PasswordWindow:
         if self.section == "dashboard":
             self._refresh_dashboard()
         self._sync_note(
-            "Passphrase changed. The old passphrase and recovery key no longer open this vault."
+            "Passphrase changed. The old passphrase and recovery key no longer open this vault, "
+            "and backups sealed with them were removed."
         )
 
     def on_export_vault(self, *_args) -> None:
@@ -3033,31 +3155,28 @@ class PasswordWindow:
             return
         self._sync_note(f"Exported the encrypted vault to {path.name}.")
 
-    def on_import_vault(self, *_args) -> None:
+    def on_restore_backup(self, *_args) -> None:
+        """Pick an automatic backup and import it through the verified import flow."""
+        self._note_activity()
+        folder = vault_backup_directory()
+        if not list_vault_backups():
+            self._sync_note("No automatic backups yet. One is kept each day you change the vault.")
+            return
+        self.on_import_vault(start_folder=folder, title="Restore backup")
+
+    def on_import_vault(self, *_args, start_folder: Path | None = None, title: str = "Import vault") -> None:
+        """Replace the vault only after the chosen file unlocks and the current file is backed up."""
         gtk = self.gtk
-        if vault_path().is_file():
-            confirm = gtk.MessageDialog(
-                transient_for=self.window,
-                modal=True,
-                message_type=gtk.MessageType.WARNING,
-                buttons=gtk.ButtonsType.OK_CANCEL,
-                text="Replace the vault on this computer?",
-            )
-            confirm.format_secondary_text(
-                "Import copies an encrypted vault file onto this computer and locks the vault. "
-                "The current vault file is replaced."
-            )
-            answer = confirm.run()
-            confirm.destroy()
-            if answer != gtk.ResponseType.OK:
-                return
+        self._note_activity()
         dialog = gtk.FileChooserDialog(
-            title="Import vault",
+            title=title,
             transient_for=self.window,
             action=gtk.FileChooserAction.OPEN,
         )
         dialog.add_button("Cancel", gtk.ResponseType.CANCEL)
-        dialog.add_button("Import", gtk.ResponseType.OK)
+        dialog.add_button("Continue", gtk.ResponseType.OK)
+        if start_folder is not None and start_folder.is_dir():
+            dialog.set_current_folder(str(start_folder))
         response = dialog.run()
         source = dialog.get_filename()
         dialog.destroy()
@@ -3069,16 +3188,71 @@ class PasswordWindow:
             self._sync_note("Could not read that vault file.")
             return
         if not is_vault_blob(blob):
-            self._sync_note("That file is not a Local Password vault.")
+            self._sync_note("That file is not a Local Password vault. Nothing was replaced.")
             return
+        message = (
+            "Enter the passphrase or recovery key for the vault you are importing. "
+            "Nothing on this computer changes until it unlocks."
+        )
+        while True:
+            secret = self._prompt_passphrase(confirm=False, message=message)
+            if secret is None:
+                self._sync_note("Import cancelled. The vault on this computer was not changed.")
+                return
+            try:
+                material, items = open_vault_bytes(secret, blob)
+            except ValueError as exc:
+                message = f"{exc} Try again, or cancel to keep the current vault."
+                continue
+            break
+        current = vault_path()
+        backup: Path | None = None
+        if current.exists():
+            count = len(items)
+            confirm = gtk.MessageDialog(
+                transient_for=self.window,
+                modal=True,
+                message_type=gtk.MessageType.WARNING,
+                buttons=gtk.ButtonsType.OK_CANCEL,
+                text="Replace the vault on this computer?",
+            )
+            confirm.format_secondary_text(
+                f"The chosen vault unlocked and holds {count} entr{'y' if count == 1 else 'ies'}. "
+                "The current vault is copied to Backups first, so you can restore it later."
+            )
+            answer = confirm.run()
+            confirm.destroy()
+            if answer != gtk.ResponseType.OK:
+                self._sync_note("Import cancelled. The vault on this computer was not changed.")
+                return
+            try:
+                backup = backup_vault_file(current, reason="before-import")
+            except (OSError, ValueError):
+                self._sync_note("Could not back up the current vault, so nothing was replaced.")
+                return
         try:
             store_vault_blob(blob)
         except (OSError, ValueError) as exc:
             self._sync_note(str(exc) if isinstance(exc, ValueError) else "Could not import that vault.")
             return
-        self._prepare_saved()
+        self.removed_entry = None
+        self.undo_remove_button.hide()
+        self.revealed_names.clear()
+        self.breach_counts.clear()
+        kept = f" The previous vault was saved as {backup.name}." if backup is not None else ""
+        if not material.recovery_wrap:
+            self._prepare_saved()
+            self.show_section("saved")
+            self._sync_note("Vault imported. Unlock it to add a recovery key." + kept)
+            return
+        self.vault_key = material
+        self.saved = items
+        self.locked = False
+        self.showing_saved = False
+        self._update_lock_button()
         self.show_section("saved")
-        self._sync_note("Vault imported. Unlock with the same passphrase or recovery key.")
+        self._refresh_saved_rows()
+        self._sync_note("Vault imported and unlocked." + kept)
 
     def on_import_csv(self, *_args) -> None:
         gtk = self.gtk
@@ -3118,6 +3292,7 @@ class PasswordWindow:
             incoming = parse_password_csv(text)
             before = len(self.saved)
             updated, splits = merge_entries(self.saved, incoming, conflict_suffix=" (imported)")
+            self._backup_before("before-csv-import")
             write_vault(self.vault_key, updated)
         except ValueError as exc:
             self._sync_note(str(exc))
@@ -3797,6 +3972,21 @@ class PasswordWindow:
         self.export_button.connect("clicked", self.on_export_vault)
         self.import_button.connect("clicked", self.on_import_vault)
         files.pack_start(file_row, False, False, 0)
+        backup_hint = gtk.Label(
+            label=(
+                f"An encrypted backup is kept each day you change the vault (last {MAX_VAULT_BACKUPS}), "
+                "and before an import replaces it."
+            ),
+            xalign=0,
+        )
+        backup_hint.set_line_wrap(True)
+        backup_hint.get_style_context().add_class("hint")
+        files.pack_start(backup_hint, False, False, 0)
+        self.restore_backup_button = gtk.Button(label="Restore backup")
+        self.restore_backup_button.get_style_context().add_class("secondary")
+        self.restore_backup_button.set_halign(gtk.Align.START)
+        self.restore_backup_button.connect("clicked", self.on_restore_backup)
+        files.pack_start(self.restore_backup_button, False, False, 0)
         csv_row = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=8)
         self.import_csv_button = gtk.Button(label="Import CSV")
         self.export_csv_button = gtk.Button(label="Export CSV")
@@ -6045,8 +6235,15 @@ class PasswordWindow:
             self._finish_merge(incoming)
             return
 
+    def _backup_before(self, reason: str) -> None:
+        try:
+            backup_vault_file(reason=reason)
+        except (OSError, ValueError):
+            pass
+
     def _finish_merge(self, incoming: list[SavedPassword]) -> None:
         merged, splits = merge_saved(self.saved, incoming)
+        self._backup_before("before-merge")
         write_vault(self.vault_key, merged)
         self.saved = merged
         self.locked = False
