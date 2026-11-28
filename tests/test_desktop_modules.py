@@ -111,8 +111,10 @@ class FetchRangeTests(unittest.TestCase):
         self.assertEqual(opener.requests, [])
 
     def test_failures_become_short_messages(self) -> None:
+        http_error = urllib.error.HTTPError("u", 503, "busy", {}, io.BytesIO())
+        self.addCleanup(http_error.close)
         cases = [
-            (urllib.error.HTTPError("u", 503, "busy", {}, None), "Breach list request failed (503)."),
+            (http_error, "Breach list request failed (503)."),
             (urllib.error.URLError("offline"), "Could not reach the breach list. Check the network and try again."),
             (TimeoutError(), "The breach list timed out. Try again."),
         ]
