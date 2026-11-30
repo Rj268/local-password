@@ -37,7 +37,10 @@ fun CreatePane(model: PasswordModel) {
             style = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Monospace),
             color = colors.onPrimaryContainer,
             modifier = Modifier.fillMaxWidth().background(colors.primaryContainer, MaterialTheme.shapes.medium)
-                .padding(AppSpacing.large),
+                .padding(AppSpacing.large)
+                .semantics {
+                    if (model.current.isNotEmpty() && !model.showGenerated) contentDescription = "Generated password hidden"
+                },
         )
         if (model.current.isNotEmpty()) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(AppSpacing.small)) {

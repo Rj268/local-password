@@ -156,13 +156,13 @@ window.app {
 }
 .brand {
   font-family: "Segoe UI", "DejaVu Sans", sans-serif;
-  font-size: 22px;
+  font-size: 16.5pt;
   font-weight: 700;
   color: #202522;
 }
 .section-title {
   font-family: "Segoe UI", "DejaVu Sans", sans-serif;
-  font-size: 28px;
+  font-size: 21pt;
   font-weight: 700;
   color: #202522;
 }
@@ -179,20 +179,20 @@ window.app {
 }
 .eyebrow {
   color: #08775B;
-  font-size: 11px;
+  font-size: 8.25pt;
   font-weight: 700;
   letter-spacing: 1.2px;
 }
 .title {
   font-family: "Segoe UI", "DejaVu Sans", sans-serif;
-  font-size: 28px;
+  font-size: 21pt;
   font-weight: 700;
 }
 .lede, .hint, .footer, .caption {
   color: #5F6661;
 }
 .vault-status {
-  font-size: 13px;
+  font-size: 9.75pt;
   font-weight: 600;
   color: #5F6661;
 }
@@ -204,13 +204,13 @@ window.app {
 }
 .stat-value {
   font-family: "Segoe UI", "DejaVu Sans", sans-serif;
-  font-size: 32px;
+  font-size: 24pt;
   font-weight: 700;
   color: #202522;
 }
 .stat-label {
   color: #5F6661;
-  font-size: 13px;
+  font-size: 9.75pt;
 }
 .saved-name {
   font-weight: 700;
@@ -218,17 +218,17 @@ window.app {
 }
 .recovery-key, .pairing-code {
   font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace;
-  font-size: 16px;
+  font-size: 12pt;
   font-weight: 700;
   color: #202522;
 }
 .pairing-code {
-  font-size: 28px;
+  font-size: 21pt;
 }
 .strength.strong, .strength.very-strong { color: #08775B; font-weight: 700; }
 .strength.fair { color: #8A6A12; font-weight: 700; }
 .strength.weak, .strength.very-weak { color: #A15C12; font-weight: 700; }
-.bits { font-size: 14px; color: #5F6661; }
+.bits { font-size: 10.5pt; color: #5F6661; }
 .slab {
   background-color: #1A1F1D;
   border-radius: 10px;
@@ -237,7 +237,7 @@ window.app {
   color: #F5F4EF;
   background-color: #1A1F1D;
   font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace;
-  font-size: 16px;
+  font-size: 12pt;
 }
 button.mode, button.chip, button.primary, button.secondary, button.nav {
   background-image: none;
@@ -422,7 +422,7 @@ window.app.dark progressbar.weak progress {
   background-color: #C9843A;
 }
 
-.card-title { font-size: 21px; font-weight: 600; color: #123D30; }
+.card-title { font-size: 15.75pt; font-weight: 600; color: #123D30; }
 .health-summary { background-color: #E3F3EA; color: #245542; border-radius: 14px; padding: 14px; }
 .settings-block { background-color: #F3F8F3; border: 1px solid #DDE7DF; border-radius: 16px; padding: 16px; }
 .slab, .slab text { background-color: #D6F2E5; color: #124535; }
@@ -450,6 +450,18 @@ window.app.dark combobox button {
   color: #DCEFE3;
 }
 window.app.dark combobox button label { color: #DCEFE3; }
+button:focus, entry:focus, spinbutton:focus, switch:focus, scale:focus, checkbutton:focus,
+textview:focus, expander title:focus, combobox button:focus {
+  outline-color: #08775B;
+  outline-style: solid;
+  outline-width: 2px;
+  outline-offset: 1px;
+}
+window.app.dark button:focus, window.app.dark entry:focus, window.app.dark spinbutton:focus,
+window.app.dark switch:focus, window.app.dark scale:focus, window.app.dark checkbutton:focus,
+window.app.dark textview:focus, window.app.dark expander title:focus, window.app.dark combobox button:focus {
+  outline-color: #8CE2BD;
+}
 """
 
 
@@ -465,6 +477,22 @@ class Generated:
 def chip_label(name: str, active: bool) -> str:
     state = "On" if active else "Off"
     return f"{name}    {state}"
+
+
+def set_accessible_name(widget, name: str, description: str | None = None) -> None:
+    """Name a control for screen readers when its visible text is a symbol, or missing."""
+    accessible = widget.get_accessible()
+    if accessible is None:
+        return
+    accessible.set_name(name)
+    if description is not None:
+        accessible.set_description(description)
+
+
+def label_control(label, control) -> None:
+    """Tie a visible caption to its control, so screen readers announce the caption."""
+    label.set_mnemonic_widget(control)
+    set_accessible_name(control, label.get_text())
 
 
 def _flag(value: object, name: str) -> bool:
@@ -3721,6 +3749,7 @@ class PasswordWindow:
         )
         self.length_scale.set_adjustment(self.length.get_adjustment())
         self.length_scale.set_draw_value(False)
+        set_accessible_name(self.length_scale, "Password length")
         self.character_box.pack_start(self.length_scale, False, False, 0)
         self.uppercase = self._switch_row(self.character_box, "Uppercase (A–Z)", True)
         self.lowercase = self._switch_row(self.character_box, "Lowercase (a–z)", True)
@@ -3734,6 +3763,7 @@ class PasswordWindow:
         self.exclude_entry = gtk.Entry()
         self.exclude_entry.set_placeholder_text("e.g. $!@")
         self.exclude_entry.set_max_length(generator.MAX_EXCLUDE_LENGTH)
+        label_control(exclude_label, self.exclude_entry)
         exclude_hint = gtk.Label(
             label="Characters a site rejects. Exclude ambiguous drops 0/O/1/l lookalikes.",
             xalign=0,
@@ -3808,6 +3838,7 @@ class PasswordWindow:
 
         self.meter = gtk.ProgressBar()
         self.meter.set_fraction(0)
+        set_accessible_name(self.meter, "Strength meter")
         caption = gtk.Label(
             label="Search-space estimate. Strong starts at about 75 bits.",
             xalign=0,
@@ -3833,6 +3864,7 @@ class PasswordWindow:
         self.view.set_top_margin(14)
         self.view.set_bottom_margin(14)
         self.view.get_style_context().add_class("slab")
+        set_accessible_name(self.view, "Generated password")
         self.view.connect("realize", lambda *_: self.view.drag_source_unset())
         scroller = gtk.ScrolledWindow()
         scroller.set_policy(gtk.PolicyType.NEVER, gtk.PolicyType.AUTOMATIC)
@@ -3846,6 +3878,7 @@ class PasswordWindow:
         self.name_entry = gtk.Entry()
         self.name_entry.set_placeholder_text("Email, bank, router")
         self.name_entry.set_max_length(MAX_NAME_LENGTH)
+        label_control(name_label, self.name_entry)
         self.name_entry.connect("activate", self.on_save)
         name_box.pack_start(name_label, False, False, 0)
         name_box.pack_start(self.name_entry, False, False, 0)
@@ -3953,6 +3986,7 @@ class PasswordWindow:
             self.clipboard_clear_combo.append(str(seconds), label)
         self.clipboard_clear_combo.set_active_id(str(self.preferences.clipboard_clear_seconds))
         self.clipboard_clear_combo.connect("changed", self._on_clipboard_clear_changed)
+        label_control(clear_caption, self.clipboard_clear_combo)
         clear_row.pack_start(self.clipboard_clear_combo, False, False, 0)
         security.pack_start(clear_row, False, False, 0)
 
@@ -3965,6 +3999,7 @@ class PasswordWindow:
             self.auto_lock_combo.append(str(seconds), label)
         self.auto_lock_combo.set_active_id(str(self.preferences.auto_lock_seconds))
         self.auto_lock_combo.connect("changed", self._on_auto_lock_changed)
+        label_control(lock_caption, self.auto_lock_combo)
         lock_row.pack_start(self.auto_lock_combo, False, False, 0)
         security.pack_start(lock_row, False, False, 0)
 
@@ -4149,6 +4184,7 @@ class PasswordWindow:
         self.find_entry = gtk.Entry()
         self.find_entry.set_placeholder_text("Search name, username, URL, notes, category")
         self.find_entry.connect("changed", self._on_search_changed)
+        set_accessible_name(self.find_entry, "Search saved passwords")
         page.pack_start(self.find_entry, False, False, 0)
 
         filter_row = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=8)
@@ -4160,11 +4196,13 @@ class PasswordWindow:
         self.saved_view_combo.append("favorites", "Favorites")
         self.saved_view_combo.append("archived", "Archived")
         self.saved_view_combo.set_active_id("all")
+        set_accessible_name(self.saved_view_combo, "Show")
         self.saved_view_combo.connect("changed", lambda *_args: self._refresh_saved_rows())
         filter_row.pack_start(self.saved_view_combo, False, False, 0)
         self.category_combo = gtk.ComboBoxText()
         self.category_combo.append("all", "All categories")
         self.category_combo.set_active_id("all")
+        set_accessible_name(self.category_combo, "Category")
         self._suppress_category_change = False
         self.category_combo.connect("changed", self._on_category_filter_changed)
         self.category_combo.set_hexpand(True)
@@ -4174,6 +4212,7 @@ class PasswordWindow:
         self.sort_combo.append(SAVED_SORT_RECENT, "Sort: Recent")
         self.sort_combo.append(SAVED_SORT_CHANGED, "Sort: Changed")
         self.sort_combo.set_active_id(SAVED_SORT_NAME)
+        set_accessible_name(self.sort_combo, "Sort")
         self.saved_sort_mode = SAVED_SORT_NAME
         self._suppress_sort_change = False
         self.sort_combo.connect("changed", self._on_sort_combo_changed)
@@ -4233,6 +4272,7 @@ class PasswordWindow:
         line = self.gtk.Box(orientation=self.gtk.Orientation.HORIZONTAL, spacing=8)
         label = self.gtk.Label(label=caption, xalign=0)
         label.set_hexpand(True)
+        label_control(label, control)
         line.pack_start(label, True, True, 0)
         line.pack_start(control, False, False, 0)
         row.pack_start(line, False, False, 0)
@@ -4248,6 +4288,7 @@ class PasswordWindow:
         switch.set_active(active)
         switch.set_valign(gtk.Align.CENTER)
         switch.set_tooltip_text(label)
+        label_control(caption, switch)
         row.pack_start(caption, True, True, 0)
         row.pack_end(switch, False, False, 0)
         parent.pack_start(row, False, False, 0)
@@ -4277,6 +4318,7 @@ class PasswordWindow:
             (self.mode_characters, characters),
             (self.mode_words, not characters),
         ):
+            set_accessible_name(button, button.get_label(), "Selected" if selected else "")
             style = button.get_style_context()
             if selected:
                 style.add_class("on")
@@ -4291,6 +4333,9 @@ class PasswordWindow:
 
     def _style_separator_buttons(self) -> None:
         for value, button in self.separator_buttons.items():
+            set_accessible_name(
+                button, f"{button.get_label()} separator", "Selected" if value == self.separator else ""
+            )
             style = button.get_style_context()
             if value == self.separator:
                 style.add_class("on")
@@ -4520,6 +4565,7 @@ class PasswordWindow:
         name = gtk.Entry()
         name.set_placeholder_text("Name this one")
         name.set_max_length(MAX_NAME_LENGTH)
+        set_accessible_name(name, "Name this one")
         note = gtk.Label(label="", xalign=0)
         note.set_line_wrap(True)
         note.get_style_context().add_class("hint")
@@ -4942,10 +4988,15 @@ class PasswordWindow:
         favorite = gtk.Button(label="★" if item.favorite else "☆")
         favorite.get_style_context().add_class("secondary")
         favorite.set_tooltip_text("Remove favorite" if item.favorite else "Add favorite")
+        set_accessible_name(
+            favorite,
+            f"Remove {item.name} from favorites" if item.favorite else f"Add {item.name} to favorites",
+        )
         favorite.connect("clicked", lambda *_: self.on_toggle_favorite(item))
         header.pack_end(favorite, False, False, 0)
         shell.pack_start(header, False, False, 0)
         detail = gtk.Expander(label="View details")
+        set_accessible_name(detail, f"View details for {item.name}")
 
         def fill_details() -> None:
             if detail.get_child() is None:
@@ -4991,6 +5042,8 @@ class PasswordWindow:
         name = gtk.Label(label=title, xalign=0)
         name.set_halign(gtk.Align.START)
         name.get_style_context().add_class("saved-name")
+        if item.favorite:
+            set_accessible_name(name, f"Favorite: {title[2:]}")
         meta_bits = [part for part in (item.username, item.category, item.url) if part]
         text.pack_start(name, False, False, 0)
         if meta_bits:
@@ -5029,6 +5082,8 @@ class PasswordWindow:
         secret.set_selectable(shown)
         secret.set_halign(gtk.Align.START)
         secret.get_style_context().add_class("hint")
+        if not shown:
+            set_accessible_name(secret, "Password hidden")
         text.pack_start(secret, False, False, 0)
         if item.notes.strip():
             notes = gtk.Label(label=item.notes, xalign=0)
@@ -5061,6 +5116,14 @@ class PasswordWindow:
         more = gtk.MenuButton(label="Manage")
         more.get_style_context().add_class("secondary")
         more.set_popup(self._saved_row_more_menu(item))
+        for button, spoken in (
+            (show, f"{'Hide' if shown else 'Show'} password for {item.name}"),
+            (copy, f"Copy password for {item.name}"),
+            (replace_btn, f"Replace password for {item.name}"),
+            (edit, f"Edit {item.name}"),
+            (more, f"Manage {item.name}"),
+        ):
+            set_accessible_name(button, spoken)
         actions.pack_start(show, False, False, 0)
         actions.pack_start(copy, False, False, 0)
         actions.pack_start(edit, False, False, 0)
@@ -5239,6 +5302,7 @@ class PasswordWindow:
         name_entry = gtk.Entry()
         name_entry.set_text(item.name)
         name_entry.set_activates_default(True)
+        label_control(caption, name_entry)
         content.pack_start(name_entry, False, False, 0)
         problem = gtk.Label(label="", xalign=0)
         problem.set_line_wrap(True)
@@ -5346,6 +5410,7 @@ class PasswordWindow:
         category_entry = gtk.Entry()
         category_entry.set_text(item.category)
         category_entry.set_activates_default(True)
+        label_control(caption, category_entry)
         content.pack_start(category_entry, False, False, 0)
         presets = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=6)
         presets.set_homogeneous(False)
@@ -5464,6 +5529,7 @@ class PasswordWindow:
         username_entry = gtk.Entry()
         username_entry.set_text(item.username)
         username_entry.set_activates_default(True)
+        label_control(caption, username_entry)
         content.pack_start(username_entry, False, False, 0)
         problem = gtk.Label(label="", xalign=0)
         problem.set_line_wrap(True)
@@ -5568,6 +5634,7 @@ class PasswordWindow:
         url_entry = gtk.Entry()
         url_entry.set_text(item.url)
         url_entry.set_activates_default(True)
+        label_control(caption, url_entry)
         url_entry.set_placeholder_text("https://example.com")
         content.pack_start(url_entry, False, False, 0)
         problem = gtk.Label(label="", xalign=0)
@@ -5677,6 +5744,7 @@ class PasswordWindow:
         view.set_wrap_mode(gtk.WrapMode.WORD_CHAR)
         view.get_buffer().set_text(item.notes)
         view.set_size_request(-1, 96)
+        label_control(caption, view)
         content.pack_start(view, False, False, 0)
         problem = gtk.Label(label="", xalign=0)
         problem.set_line_wrap(True)
@@ -6232,9 +6300,11 @@ class PasswordWindow:
         code_entry = gtk.Entry()
         code_entry.set_placeholder_text("6-digit code")
         code_entry.set_max_length(6)
+        set_accessible_name(code_entry, "6-digit code")
         content.pack_start(code_entry, False, False, 0)
         address_entry = gtk.Entry()
         address_entry.set_placeholder_text("Optional address, such as 192.168.1.20:12345")
+        set_accessible_name(address_entry, "Optional address")
         content.pack_start(address_entry, False, False, 0)
         problem = gtk.Label(label="", xalign=0)
         problem.set_line_wrap(True)
@@ -6376,6 +6446,7 @@ class PasswordWindow:
         entry.set_visibility(False)
         entry.set_input_purpose(gtk.InputPurpose.PASSWORD)
         entry.set_placeholder_text("Passphrase" if confirm else "Passphrase or recovery key")
+        set_accessible_name(entry, "Passphrase" if confirm else "Passphrase or recovery key", message)
         content.pack_start(entry, False, False, 0)
         confirm_entry = None
         if confirm:
@@ -6383,6 +6454,7 @@ class PasswordWindow:
             confirm_entry.set_visibility(False)
             confirm_entry.set_input_purpose(gtk.InputPurpose.PASSWORD)
             confirm_entry.set_placeholder_text("Repeat the passphrase")
+            set_accessible_name(confirm_entry, "Repeat the passphrase")
             content.pack_start(confirm_entry, False, False, 0)
             strength = gtk.Label(label="", xalign=0)
             strength.set_line_wrap(True)
@@ -6702,9 +6774,11 @@ class PasswordWindow:
         area = dialog.get_content_area()
         area.set_spacing(12)
         area.set_border_width(20)
-        area.pack_start(gtk.Label(label="Name this password", xalign=0), False, False, 0)
+        caption = gtk.Label(label="Name this password", xalign=0)
+        area.pack_start(caption, False, False, 0)
         entry = gtk.Entry()
         entry.set_placeholder_text("Email, bank, router")
+        label_control(caption, entry)
         entry.set_max_length(MAX_NAME_LENGTH)
         entry.set_activates_default(True)
         area.pack_start(entry, False, False, 0)
@@ -6953,11 +7027,13 @@ class PasswordWindow:
                 view.set_wrap_mode(gtk.WrapMode.WORD_CHAR)
                 view.get_buffer().set_text(value)
                 view.set_size_request(-1, 72)
+                label_control(label, view)
                 box.pack_start(view, False, False, 0)
                 content.pack_start(box, False, False, 0)
                 return view
             entry = gtk.Entry()
             entry.set_text(value)
+            label_control(label, entry)
             if password:
                 entry.set_visibility(False)
                 entry.set_input_purpose(gtk.InputPurpose.PASSWORD)

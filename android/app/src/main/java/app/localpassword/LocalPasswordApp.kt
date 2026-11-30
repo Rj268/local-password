@@ -594,7 +594,8 @@ fun CredentialDetailsContent(
         if (model.revealed == item.name) {
             Text(item.password, color = ink, fontFamily = FontFamily.Monospace)
         } else {
-            Text("••••••••••••", color = muted, fontFamily = FontFamily.Monospace)
+            Text("••••••••••••", color = muted, fontFamily = FontFamily.Monospace,
+                modifier = Modifier.semantics { contentDescription = "Password hidden" })
         }
         if (item.notes.isNotBlank()) {
             Text(item.notes, color = muted, fontSize = 13.sp)

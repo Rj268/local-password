@@ -26,6 +26,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.RadioButton
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
@@ -382,16 +386,17 @@ private fun AutofillAuthenticationScreen(
             }
             items(accounts, key = { it.name }) { account ->
                 val selected = account.name == selectedName
-                Card(onClick = { selectedName = account.name },
-                    modifier = Modifier.fillMaxWidth(),
+                Card(modifier = Modifier.fillMaxWidth()
+                        .selectable(selected = selected, role = Role.RadioButton, onClick = { selectedName = account.name }),
                     colors = CardDefaults.cardColors(containerColor = if (selected)
                         MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer)) {
                     Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(selected = selected, onClick = { selectedName = account.name })
+                        RadioButton(selected = selected, onClick = null)
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(account.username.ifBlank { account.name }, style = MaterialTheme.typography.titleMedium)
                             if (account.username.isNotBlank()) Text(account.name, style = MaterialTheme.typography.bodySmall)
-                            Text("••••••••••••", style = MaterialTheme.typography.bodyLarge)
+                            Text("••••••••••••", style = MaterialTheme.typography.bodyLarge,
+                                modifier = Modifier.semantics { contentDescription = "Password hidden" })
                             if (account.url.isNotBlank()) Text(account.url, style = MaterialTheme.typography.bodySmall)
                         }
                     }
