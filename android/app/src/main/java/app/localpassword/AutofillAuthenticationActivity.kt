@@ -7,7 +7,6 @@ import android.os.Bundle
 import android.view.WindowManager
 import android.view.autofill.AutofillManager
 import android.view.autofill.AutofillValue
-import android.net.Uri
 import androidx.activity.compose.setContent
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
@@ -61,7 +60,6 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.Locale
 
 /** Authentication UI shown only after Android's Autofill UI launches our protected dataset. */
 class AutofillAuthenticationActivity : FragmentActivity() {
@@ -236,7 +234,7 @@ class AutofillAuthenticationActivity : FragmentActivity() {
                 }
                 if (generation != authenticationGeneration) return@launch
                 val matches = siteName?.let { domain ->
-                    active.filter { entry -> sameSite(entry.url, domain) }
+                    active.filter { entry -> SiteMatch.sameSite(entry.url, domain) }
                 }
                 allAccounts = active
                 accounts = if (matches == null) active else matches
@@ -260,17 +258,6 @@ class AutofillAuthenticationActivity : FragmentActivity() {
                 busy = false
             }
         }
-    }
-
-    private fun sameSite(savedUrl: String, requestedDomain: String): Boolean {
-        val savedHost = host(savedUrl) ?: return false
-        val targetHost = host(requestedDomain) ?: return false
-        return savedHost == targetHost
-    }
-
-    private fun host(value: String): String? {
-        val candidate = value.trim().let { if (it.contains("://")) it else "https://$it" }
-        return Uri.parse(candidate).host?.lowercase(Locale.ROOT)?.trimEnd('.')
     }
 
     @Suppress("DEPRECATION") // The RemoteViews dataset presentation is required on API 26+.

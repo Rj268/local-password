@@ -41,6 +41,31 @@ class BrowserBridgeTests(unittest.TestCase):
         self.assertFalse(bridge.matches(SavedPassword('test', 'synthetic',
             url='https://example.com', archived=True), 'https://example.com'))
 
+    def test_www_and_bare_domain_are_one_site(self):
+        for url, origin, expected in (
+            ('https://www.example.com/login', 'https://example.com', True),
+            ('https://example.com', 'https://www.example.com', True),
+            ('https://WWW.Example.com:443', 'https://www.example.com', True),
+            ('https://www.example.com:8443', 'https://example.com:8443', True),
+            ('https://www.example.com:8443', 'https://example.com', False),
+            ('https://www.example.com', 'https://login.example.com', False),
+            ('https://login.example.com', 'https://www.example.com', False),
+            ('https://www.com', 'https://com', False),
+            ('https://wwwexample.com', 'https://example.com', False),
+            ('https://www.example.com.attacker.test', 'https://example.com', False),
+            ('http://www.example.com', 'https://example.com', False)):
+            with self.subTest(url=url, origin=origin):
+                self.assertEqual(bridge.matches(SavedPassword('test', 'synthetic', url=url), origin), expected)
+
+    def test_saved_url_without_a_scheme_is_https(self):
+        for url, expected in (
+            ('example.com', True), ('example.com/login', True), (' www.example.com ', True),
+            ('example.com:443', True), ('example.com:8443', False), ('login.example.com', False),
+            ('user@example.com', False), ('example.com\nother', False)):
+            with self.subTest(url=url):
+                self.assertEqual(bridge.matches(SavedPassword('test', 'synthetic', url=url),
+                                                'https://example.com'), expected)
+
     def test_protocol_accepts_only_minimal_canonical_fill_request(self):
         self.assertEqual(bridge.read_message(self.request()), 'https://example.com')
         for changes in ({'action': 'export'}, {'version': True}, {'origin': 'https://example.com/login'},

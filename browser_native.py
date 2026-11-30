@@ -23,11 +23,28 @@ def https_origin(value: str) -> str:
     return 'https://' + host + (f':{port}' if port is not None and port != 443 else '')
 
 
+def saved_origin(url: str) -> str:
+    """Origin of a saved URL; one typed without a scheme is taken as https."""
+    value = url.strip()
+    if '://' not in value:
+        value = 'https://' + value
+    return https_origin(value)
+
+
+def site_key(origin: str) -> str:
+    """Treat www.example.com and example.com as one site. Other subdomains stay
+    separate: telling a shared suffix (co.uk) from a site needs the Public Suffix List."""
+    host = origin[len('https://'):]
+    if host.startswith('www.') and '.' in host[4:].split(':')[0]:
+        host = host[4:]
+    return host
+
+
 def matches(item, origin: str) -> bool:
     if item.archived or not item.url:
         return False
     try:
-        return https_origin(item.url) == origin
+        return site_key(saved_origin(item.url)) == site_key(origin)
     except (ValueError, UnicodeError):
         return False
 
