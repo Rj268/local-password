@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -35,7 +36,7 @@ fun AppShell(section: String, onSectionChange: (String) -> Unit, detailKey: Stri
         contentWindowInsets = WindowInsets.safeDrawing,
         bottomBar = {
             NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
-                listOf("create" to "Create", "saved" to "Vault", "settings" to "Settings").forEach { (route, label) ->
+                listOf("create" to stringResource(R.string.create), "saved" to stringResource(R.string.vault), "settings" to stringResource(R.string.settings)).forEach { (route, label) ->
                     NavigationBarItem(
                         selected = section == route,
                         onClick = { onSectionChange(route) },
@@ -55,17 +56,17 @@ fun AppShell(section: String, onSectionChange: (String) -> Unit, detailKey: Stri
                 .verticalScroll(scroll).padding(AppSpacing.page),
             verticalArrangement = Arrangement.spacedBy(AppSpacing.large),
         ) {
-            Text("Local Password", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            Text(stringResource(R.string.local_password), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             Text(
-                when (section) { "create" -> "Create"; "saved" -> "Vault"; else -> "Settings" },
+                when (section) { "create" -> stringResource(R.string.create); "saved" -> stringResource(R.string.vault); else -> stringResource(R.string.settings) },
                 style = MaterialTheme.typography.headlineLarge,
                 modifier = Modifier.semantics { heading() },
             )
             Text(
                 when (section) {
-                    "create" -> "Make a password. Save it when you’re ready."
-                    "saved" -> "Your saved passwords and account details."
-                    else -> "Appearance, app lock, and vault transfers."
+                    "create" -> stringResource(R.string.make_a_password_save_it_when)
+                    "saved" -> stringResource(R.string.your_saved_passwords_and_account_details)
+                    else -> stringResource(R.string.appearance_app_lock_and_vault_transfers)
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

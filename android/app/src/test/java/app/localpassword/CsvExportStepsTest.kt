@@ -23,7 +23,7 @@ class CsvExportStepsTest {
 
     @Test
     fun everyListedManagerHasAFixture() {
-        assertEquals(exports.keys, CSV_EXPORT_STEPS.map { it.first }.toSet())
+        assertEquals(exports.keys, CSV_EXPORT_STEPS.map { it.manager }.toSet())
     }
 
     @Test

@@ -68,6 +68,6 @@ internal class VaultWriter(
     companion object {
         /** The entry named [name] in [items], as the latest change left it. */
         fun entryNamed(items: List<SavedPassword>, name: String): SavedPassword =
-            items.firstOrNull { it.name == name } ?: throw VaultException("That saved password is gone.")
+            items.firstOrNull { it.name == name } ?: throw VaultException(VaultText.text("That saved password is gone."))
     }
 }

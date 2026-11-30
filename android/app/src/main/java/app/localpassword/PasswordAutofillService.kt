@@ -42,7 +42,7 @@ class PasswordAutofillService : AutofillService() {
                 flags,
             )
             val presentation = RemoteViews(packageName, R.layout.autofill_suggestion).apply {
-                setTextViewText(R.id.autofill_label, fields.webDomain?.let { "Use saved password for $it?\nLocal Password" } ?: "Use saved password?\nLocal Password")
+                setTextViewText(R.id.autofill_label, fields.webDomain?.let { getString(R.string.use_saved_password_for_local_password, it) } ?: getString(R.string.use_saved_password_local_password))
             }
             @Suppress("DEPRECATION") // RemoteViews constructor supports API 26+, our minimum SDK.
             val lockedDataset = Dataset.Builder(presentation)
@@ -54,13 +54,13 @@ class PasswordAutofillService : AutofillService() {
                 .build()
             callback.onSuccess(FillResponse.Builder().addDataset(lockedDataset).build())
         } catch (_: Exception) {
-            callback.onFailure("Local Password could not prepare Autofill for this screen.")
+            callback.onFailure(getString(R.string.local_password_could_not_prepare_autofill))
         }
     }
 
     override fun onSaveRequest(request: SaveRequest, callback: SaveCallback) {
         // No SaveInfo is offered until we implement a user-authenticated save flow.
-        callback.onFailure("Saving new logins through Autofill is not available yet.")
+        callback.onFailure(getString(R.string.saving_new_logins_through_autofill_is))
     }
 
     companion object {
