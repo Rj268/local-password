@@ -7,9 +7,23 @@ from datetime import date
 
 import random_password_generator as generator
 from breach_check import password_sha1_hex
+from i18n import _, ngettext
 from vault_model import SavedPassword, active_saved_entries, stamp_date, utc_now
 
 STALE_PASSWORD_DAYS = 180
+
+_TIER_LABELS = {
+    "Very weak": _("Very weak"),
+    "Weak": _("Weak"),
+    "Fair": _("Fair"),
+    "Strong": _("Strong"),
+    "Very strong": _("Very strong"),
+}
+
+
+def tier_label(tier: str) -> str:
+    """Display text for a strength tier; the English tier stays the key for styles and logic."""
+    return _TIER_LABELS.get(tier, tier)
 
 
 def reused_password_groups(items: list[SavedPassword]) -> dict[str, list[str]]:
@@ -29,10 +43,12 @@ def _reuse_message(others: list[str]) -> str:
     if not others:
         return ""
     if len(others) == 1:
-        return f"Same password as {others[0]}."
+        return _("Same password as {name}.").format(name=others[0])
     if len(others) == 2:
-        return f"Same password as {others[0]} and {others[1]}."
-    return f"Same password as {len(others)} other saved entries."
+        return _("Same password as {first} and {second}.").format(first=others[0], second=others[1])
+    return ngettext(
+        "Same password as {count} other saved entry.", "Same password as {count} other saved entries.", len(others)
+    ).format(count=len(others))
 
 
 # Random passwords can contain short words or runs by chance, which costs a
@@ -88,10 +104,10 @@ def strength_warning_for(item: SavedPassword) -> str:
     bits, patterned = _entry_strength(item)
     if bits >= generator.STRONG_ENTROPY_BITS:
         return ""
-    tier = generator.strength_tier(bits)
+    tier = tier_label(generator.strength_tier(bits))
     if patterned:
-        return f"{tier} password (about {round(bits)} bits): it follows a common password or pattern."
-    return f"{tier} password (about {round(bits)} bits)."
+        return _("{tier} password (about {bits} bits): it follows a common password or pattern.").format(tier=tier, bits=round(bits))
+    return _("{tier} password (about {bits} bits).").format(tier=tier, bits=round(bits))
 
 
 def weak_password_names(items: list[SavedPassword]) -> list[str]:
@@ -139,7 +155,7 @@ def stale_warning_for(
     if not entry_is_stale(item, days=days, today=today):
         return ""
     day = stamp_date(item.modified) or stamp_date(item.created)
-    return f"Not changed since {day}."
+    return _("Not changed since {day}.").format(day=day)
 
 
 def stale_password_names(

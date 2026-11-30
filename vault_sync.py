@@ -13,6 +13,8 @@ import socket
 import threading
 import time
 
+from i18n import _
+
 MAGIC = b"LPS1"
 CODE_LENGTH = 6
 UDP_PORT = 39221
@@ -21,8 +23,8 @@ OFFER_SECONDS = 120
 # Three guesses at a 6-digit code succeed with probability 3 in 1,000,000.
 MAX_WRONG_CODES = 3
 TOO_MANY_WRONG_CODES = (
-    "Too many wrong pairing codes, so the offer stopped. Nothing was sent. "
-    "Start a new offer to try again."
+    _("Too many wrong pairing codes, so the offer stopped. Nothing was sent. "
+    "Start a new offer to try again.")
 )
 _HANDSHAKE = 4 + CODE_LENGTH
 
@@ -34,7 +36,7 @@ def new_pairing_code() -> str:
 def normalize_code(code: str) -> str:
     digits = "".join(character for character in code if character.isdigit())
     if len(digits) != CODE_LENGTH:
-        raise ValueError("The pairing code is 6 digits.")
+        raise ValueError(_("The pairing code is 6 digits."))
     return digits
 
 
@@ -70,14 +72,14 @@ def _read_exact(connection: socket.socket, size: int) -> bytes | None:
 def _split_address(address: str) -> tuple[str, int]:
     text = address.strip()
     if ":" not in text:
-        raise ValueError("The other device's address needs a port, such as 192.168.1.20:12345.")
+        raise ValueError(_("The other device's address needs a port, such as 192.168.1.20:12345."))
     host, port_text = text.rsplit(":", 1)
     try:
         port = int(port_text)
     except ValueError as exc:
-        raise ValueError("The other device's address needs a port, such as 192.168.1.20:12345.") from exc
+        raise ValueError(_("The other device's address needs a port, such as 192.168.1.20:12345.")) from exc
     if not host or port < 1 or port > 65535:
-        raise ValueError("The other device's address needs a port, such as 192.168.1.20:12345.")
+        raise ValueError(_("The other device's address needs a port, such as 192.168.1.20:12345."))
     return host, port
 
 
@@ -86,7 +88,7 @@ class VaultOffer:
 
     def __init__(self, payload: bytes, code: str | None = None) -> None:
         if not payload.startswith(b"LPV") or len(payload) > MAX_VAULT_BYTES:
-            raise ValueError("The saved password file is damaged.")
+            raise ValueError(_("The saved password file is damaged."))
         self.payload = payload
         self.code = normalize_code(code) if code is not None else new_pairing_code()
         self.port = 0
@@ -106,7 +108,7 @@ class VaultOffer:
         while self.port == 0 and not self.error and time.monotonic() < deadline:
             time.sleep(0.01)
         if self.port == 0 and not self.error:
-            self.error = "Could not offer the vault on this network."
+            self.error = _("Could not offer the vault on this network.")
 
     def stop(self) -> None:
         self._stop.set()
@@ -123,7 +125,7 @@ class VaultOffer:
         if self.addresses:
             return ", ".join(f"{ip}:{self.port}" for ip in self.addresses)
         if self.port:
-            return f"port {self.port}"
+            return _("port {port}").format(port=self.port)
         return ""
 
     def _serve(self) -> None:
@@ -147,7 +149,7 @@ class VaultOffer:
                     self._beacon()
                     next_beacon = now + 0.4
                 try:
-                    readable, _, _ = select.select([tcp], [], [], 0.2)
+                    readable, _writable, _failed = select.select([tcp], [], [], 0.2)
                 except OSError:
                     break
                 if not readable:
@@ -162,7 +164,7 @@ class VaultOffer:
                     connection.close()
         except OSError:
             if not self._stop.is_set():
-                self.error = "Could not offer the vault on this network."
+                self.error = _("Could not offer the vault on this network.")
         finally:
             try:
                 tcp.close()
@@ -214,7 +216,7 @@ def receive_vault(code: str, address: str | None = None, timeout: float = 90) ->
         udp.bind(("", UDP_PORT))
     except OSError as exc:
         udp.close()
-        raise ValueError("Could not listen for the other device.") from exc
+        raise ValueError(_("Could not listen for the other device.")) from exc
     udp.settimeout(0.5)
     try:
         while time.monotonic() < deadline:
@@ -228,7 +230,7 @@ def receive_vault(code: str, address: str | None = None, timeout: float = 90) ->
             return _pull(sender[0], port, pairing, deadline)
     finally:
         udp.close()
-    raise ValueError("No device is offering a vault.")
+    raise ValueError(_("No device is offering a vault."))
 
 
 def _pull(host: str, port: int, code: str, deadline: float) -> bytes:
@@ -236,22 +238,22 @@ def _pull(host: str, port: int, code: str, deadline: float) -> bytes:
     try:
         connection = socket.create_connection((host, port), timeout=min(5.0, remaining))
     except OSError as exc:
-        raise ValueError("Could not reach the other device.") from exc
+        raise ValueError(_("Could not reach the other device.")) from exc
     try:
         connection.settimeout(min(10.0, remaining))
         connection.sendall(MAGIC + code.encode("ascii"))
         marker = _read_exact(connection, 2)
         if marker != b"OK":
-            raise ValueError("That pairing code was refused.")
+            raise ValueError(_("That pairing code was refused."))
         length_bytes = _read_exact(connection, 4)
         if length_bytes is None:
-            raise ValueError("The other device closed the connection.")
+            raise ValueError(_("The other device closed the connection."))
         length = int.from_bytes(length_bytes, "big")
         if length < 48 or length > MAX_VAULT_BYTES:
-            raise ValueError("The saved password file is damaged.")
+            raise ValueError(_("The saved password file is damaged."))
         blob = _read_exact(connection, length)
         if blob is None or not blob.startswith(b"LPV"):
-            raise ValueError("The saved password file is damaged.")
+            raise ValueError(_("The saved password file is damaged."))
         return blob
     finally:
         connection.close()
