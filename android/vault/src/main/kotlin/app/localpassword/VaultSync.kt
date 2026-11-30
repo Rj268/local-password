@@ -26,8 +26,8 @@ object VaultSync {
     private const val OFFER_SECONDS = 120
     // Three guesses at a 6-digit code succeed with probability 3 in 1,000,000.
     const val MAX_WRONG_CODES = 3
-    const val TOO_MANY_WRONG_CODES =
-        "Too many wrong pairing codes, so the offer stopped. Nothing was sent. Start a new offer to try again."
+    val TOO_MANY_WRONG_CODES: String
+        get() = VaultText.text("Too many wrong pairing codes, so the offer stopped. Nothing was sent. Start a new offer to try again.")
     private val random = SecureRandom()
 
     fun newPairingCode(): String {
@@ -39,7 +39,7 @@ object VaultSync {
     fun normalizeCode(code: String): String {
         val digits = code.filter { it.isDigit() }
         if (digits.length != CODE_LENGTH) {
-            throw VaultException("The pairing code is 6 digits.")
+            throw VaultException(VaultText.text("The pairing code is 6 digits."))
         }
         return digits
     }
@@ -74,7 +74,7 @@ object VaultSync {
         init {
             val magic = if (payload.size >= 3) payload.copyOfRange(0, 3) else ByteArray(0)
             if (!magic.contentEquals("LPV".toByteArray(Charsets.US_ASCII)) || payload.size > MAX_VAULT_BYTES) {
-                throw VaultException("The saved password file is damaged.")
+                throw VaultException(VaultText.text("The saved password file is damaged."))
             }
         }
 
@@ -88,7 +88,7 @@ object VaultSync {
                 Thread.sleep(10)
             }
             if (port == 0 && error.isEmpty()) {
-                error = "Could not offer the vault on this network."
+                error = VaultText.text("Could not offer the vault on this network.")
             }
         }
 
@@ -109,7 +109,7 @@ object VaultSync {
             if (addresses.isNotEmpty()) {
                 return addresses.joinToString(", ") { "$it:$port" }
             }
-            if (port != 0) return "port $port"
+            if (port != 0) return VaultText.text("port %1\$s", port)
             return ""
         }
 
@@ -141,13 +141,13 @@ object VaultSync {
                         }
                     } catch (_: SocketTimeoutException) {
                     } catch (_: IOException) {
-                        if (!stop.get()) error = "Could not offer the vault on this network."
+                        if (!stop.get()) error = VaultText.text("Could not offer the vault on this network.")
                         break
                     }
                 }
             } catch (_: IOException) {
                 if (!stop.get() && error.isEmpty()) {
-                    error = "Could not offer the vault on this network."
+                    error = VaultText.text("Could not offer the vault on this network.")
                 }
             } finally {
                 try {
@@ -223,7 +223,7 @@ object VaultSync {
             udp.bind(InetSocketAddress(UDP_PORT))
         } catch (exc: IOException) {
             udp.close()
-            throw VaultException("Could not listen for the other device.")
+            throw VaultException(VaultText.text("Could not listen for the other device."))
         }
         udp.soTimeout = 500
         try {
@@ -245,7 +245,7 @@ object VaultSync {
         } finally {
             udp.close()
         }
-        throw VaultException("No device is offering a vault.")
+        throw VaultException(VaultText.text("No device is offering a vault."))
     }
 
     private fun pull(host: String, port: Int, code: String, deadline: Long): ByteArray {
@@ -258,28 +258,28 @@ object VaultSync {
             connection.getOutputStream().flush()
             val marker = readExact(connection.getInputStream(), 2)
             if (marker == null || !marker.contentEquals("OK".toByteArray(Charsets.US_ASCII))) {
-                throw VaultException("That pairing code was refused.")
+                throw VaultException(VaultText.text("That pairing code was refused."))
             }
             val lengthBytes = readExact(connection.getInputStream(), 4)
-                ?: throw VaultException("The other device closed the connection.")
+                ?: throw VaultException(VaultText.text("The other device closed the connection."))
             val length = ((lengthBytes[0].toInt() and 0xff) shl 24) or
                 ((lengthBytes[1].toInt() and 0xff) shl 16) or
                 ((lengthBytes[2].toInt() and 0xff) shl 8) or
                 (lengthBytes[3].toInt() and 0xff)
             if (length < 48 || length > MAX_VAULT_BYTES) {
-                throw VaultException("The saved password file is damaged.")
+                throw VaultException(VaultText.text("The saved password file is damaged."))
             }
             val blob = readExact(connection.getInputStream(), length)
-                ?: throw VaultException("The saved password file is damaged.")
+                ?: throw VaultException(VaultText.text("The saved password file is damaged."))
             val magic = blob.copyOfRange(0, 3)
             if (!magic.contentEquals("LPV".toByteArray(Charsets.US_ASCII))) {
-                throw VaultException("The saved password file is damaged.")
+                throw VaultException(VaultText.text("The saved password file is damaged."))
             }
             return blob
         } catch (exc: VaultException) {
             throw exc
         } catch (_: IOException) {
-            throw VaultException("Could not reach the other device.")
+            throw VaultException(VaultText.text("Could not reach the other device."))
         } finally {
             connection.close()
         }
@@ -289,12 +289,12 @@ object VaultSync {
         val text = address.trim()
         val split = text.lastIndexOf(':')
         if (split <= 0 || split == text.lastIndex) {
-            throw VaultException("The other device's address needs a port, such as 192.168.1.20:12345.")
+            throw VaultException(VaultText.text("The other device's address needs a port, such as 192.168.1.20:12345."))
         }
         val host = text.substring(0, split)
         val port = text.substring(split + 1).toIntOrNull()
         if (host.isEmpty() || port == null || port < 1 || port > 65535) {
-            throw VaultException("The other device's address needs a port, such as 192.168.1.20:12345.")
+            throw VaultException(VaultText.text("The other device's address needs a port, such as 192.168.1.20:12345."))
         }
         return host to port
     }

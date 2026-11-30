@@ -19,7 +19,7 @@ object Generator {
 
     fun characterPool(digits: Boolean, letters: Boolean, symbols: Boolean): String {
         if (!digits && !letters && !symbols) {
-            throw VaultException("Choose at least one character type.")
+            throw VaultException(VaultText.text("Choose at least one character type."))
         }
         val parts = StringBuilder()
         if (digits) parts.append("0123456789")
@@ -30,10 +30,10 @@ object Generator {
 
     fun password(length: Int, pool: String): String {
         if (length < 1 || length > 1024) {
-            throw VaultException("Password length must be between 1 and 1024.")
+            throw VaultException(VaultText.text("Password length must be between 1 and 1024."))
         }
         val unique = unique(pool)
-        if (unique.isEmpty()) throw VaultException("Choose at least one character type.")
+        if (unique.isEmpty()) throw VaultException(VaultText.text("Choose at least one character type."))
         val groups = groups(unique)
         val chars = ArrayList<Char>(length)
         if (length >= groups.size) {
@@ -46,9 +46,9 @@ object Generator {
 
     fun passphrase(wordCount: Int, words: List<String>): String {
         if (wordCount < 1 || wordCount > 20) {
-            throw VaultException("Word count must be between 1 and 20.")
+            throw VaultException(VaultText.text("Word count must be between 1 and 20."))
         }
-        if (words.isEmpty()) throw VaultException("The passphrase word list is empty.")
+        if (words.isEmpty()) throw VaultException(VaultText.text("The passphrase word list is empty."))
         return List(wordCount) { words[random.nextInt(words.size)] }.joinToString(" ")
     }
 
@@ -65,7 +65,7 @@ object Generator {
 
     fun meterFraction(bits: Double): Float = min(bits / METER_CAP_BITS, 1.0).toFloat()
 
-    fun bitsLabel(bits: Double): String = "about ${bits.roundToInt()} bits"
+    fun bitsLabel(bits: Double): String = VaultText.text("about %1\$s bits", bits.roundToInt())
 
     fun isStrong(bits: Double): Boolean = bits >= STRONG_ENTROPY_BITS
 
@@ -90,6 +90,14 @@ object Generator {
         entropyBits < STRONG_ENTROPY_BITS -> "Fair"
         entropyBits < VERY_STRONG_ENTROPY_BITS -> "Strong"
         else -> "Very strong"
+    }
+
+    fun strengthTierLabel(entropyBits: Double): String = when (strengthTier(entropyBits)) {
+        "Very weak" -> VaultText.text("Very weak")
+        "Weak" -> VaultText.text("Weak")
+        "Fair" -> VaultText.text("Fair")
+        "Strong" -> VaultText.text("Strong")
+        else -> VaultText.text("Very strong")
     }
 
     fun isWeakPassword(password: String): Boolean = !isStrong(passwordStrengthBits(password))

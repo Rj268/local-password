@@ -56,15 +56,14 @@ object PassphrasePolicy {
     /** Why a new vault passphrase is not acceptable, or null when it is. */
     fun problem(passphrase: String, words: Set<String>): String? {
         if (passphrase.codePointCount(0, passphrase.length) < MIN_LENGTH) {
-            return "Use at least $MIN_LENGTH characters for the passphrase."
+            return VaultText.text("Use at least %1\$s characters for the passphrase.", MIN_LENGTH)
         }
         if (asciiLower(passphrase.trim()) in COMMON_PASSWORDS) {
-            return "That passphrase is on lists of common passwords. Choose something else."
+            return VaultText.text("That passphrase is on lists of common passwords. Choose something else.")
         }
         val bits = estimateBits(passphrase, words)
         if (bits < MIN_BITS) {
-            return "That passphrase is too easy to guess (about ${bits.roundToInt()} bits; $MIN_BITS needed). " +
-                "Try four or more random words."
+            return VaultText.text("That passphrase is too easy to guess (about %1\$s bits; %2\$s needed). Try four or more random words.", bits.roundToInt(), MIN_BITS)
         }
         return null
     }
@@ -75,12 +74,12 @@ object PassphrasePolicy {
         val bits = estimateBits(passphrase, words)
         val short = passphrase.codePointCount(0, passphrase.length) < MIN_LENGTH
         val tier = when {
-            short || bits < MIN_BITS -> "Too weak"
-            bits < STRONG_BITS -> "Acceptable"
-            bits < VERY_STRONG_BITS -> "Strong"
-            else -> "Very strong"
+            short || bits < MIN_BITS -> VaultText.text("Too weak")
+            bits < STRONG_BITS -> VaultText.text("Acceptable")
+            bits < VERY_STRONG_BITS -> VaultText.text("Strong")
+            else -> VaultText.text("Very strong")
         }
-        return "$tier: about ${bits.roundToInt()} bits (estimate)."
+        return VaultText.text("%1\$s: about %2\$s bits (estimate).", tier, bits.roundToInt())
     }
 
     /**

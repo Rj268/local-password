@@ -22,7 +22,8 @@ object RecoveryCheck {
         }
     }
 
-    fun prompt(positions: List<Int>): String =
-        "To check you have the recovery key, type " +
-            positions.joinToString(" and ") { "word ${it + 1}" } + " from what you wrote down."
+    fun prompt(positions: List<Int>): String = VaultText.text(
+        "To check you have the recovery key, type %1\$s from what you wrote down.",
+        positions.joinToString(VaultText.text(" and ")) { VaultText.text("word %1\$s", it + 1) },
+    )
 }
