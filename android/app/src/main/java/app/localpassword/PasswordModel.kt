@@ -114,6 +114,12 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     var askChangeCurrent by mutableStateOf(false)
     var askChangeNew by mutableStateOf(false)
     var recoveryKey by mutableStateOf<String?>(null)
+        private set
+    /** Words of the recovery key being asked back; null while the key itself is shown. */
+    var recoveryCheckPositions by mutableStateOf<List<Int>?>(null)
+        private set
+    var recoveryCheckError by mutableStateOf("")
+        private set
     var error by mutableStateOf("")
     var appearance by mutableStateOf(prefs().getString("appearance", "light") ?: "light")
         private set
@@ -258,6 +264,35 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private fun showRecoveryKey(recovery: String) {
+        recoveryKey = recovery
+        recoveryCheckPositions = null
+        recoveryCheckError = ""
+    }
+
+    fun startRecoveryCheck() {
+        if (recoveryKey == null) return
+        recoveryCheckPositions = RecoveryCheck.positions()
+        recoveryCheckError = ""
+    }
+
+    fun showRecoveryKeyAgain() {
+        recoveryCheckPositions = null
+        recoveryCheckError = ""
+    }
+
+    fun confirmRecoveryWords(answers: List<String>) {
+        val key = recoveryKey ?: return
+        val positions = recoveryCheckPositions ?: return
+        if (RecoveryCheck.matches(key, positions, answers)) {
+            recoveryKey = null
+            recoveryCheckPositions = null
+            recoveryCheckError = ""
+        } else {
+            recoveryCheckError = "Those words do not match the recovery key. Check what you wrote, or show the key again."
+        }
+    }
+
     fun copy(text: String) {
         val clipboard = getApplication<Application>().getSystemService(ClipboardManager::class.java)
         val token = UUID.randomUUID().toString()
@@ -345,7 +380,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                 val recovery = Generator.recoveryKey(words)
                 val created = writer.rekey { Vault.create(passphrase, recovery, listOf(item)) }
                 askNewPassphrase = false
-                recoveryKey = recovery
+                showRecoveryKey(recovery)
                 status = "Saved."
                 if (created.published) {
                     appLocked = false
@@ -722,7 +757,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                 // Re-enrollment must authorize encryption of the new secret.
                 val hadBiometrics = biometricEnabled
                 disableBiometric(announce = false)
-                recoveryKey = recovery
+                showRecoveryKey(recovery)
                 status = "Passphrase changed. Write down the new recovery key — the old one no longer works."
                 if (hadBiometrics) status += " Enable biometric unlock again in Settings."
                 if (rekeyed.published) {

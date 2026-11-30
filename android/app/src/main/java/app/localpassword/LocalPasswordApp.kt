@@ -53,6 +53,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,6 +65,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -323,7 +325,8 @@ private fun LocalPasswordContent(model: PasswordModel) {
         ) { phrase, _ -> model.mergeWithIncomingPassphrase(phrase) }
     }
     val recovery = model.recoveryKey
-    if (recovery != null) {
+    val checkPositions = model.recoveryCheckPositions
+    if (recovery != null && checkPositions == null) {
         AlertDialog(
             onDismissRequest = {},
             title = { Text("Write down this recovery key") },
@@ -336,16 +339,51 @@ private fun LocalPasswordContent(model: PasswordModel) {
                         fontSize = 16.sp,
                     )
                     Text(
-                        "It opens your saved passwords if you forget the passphrase. It is shown once and is not stored.",
+                        "It opens your saved passwords if you forget the passphrase. It is shown once and is not stored. Next, you type two of its words back.",
                         color = Muted,
                     )
                 }
             },
             confirmButton = {
-                TextButton(onClick = { model.recoveryKey = null }) { Text("I wrote it down") }
+                TextButton(onClick = model::startRecoveryCheck) { Text("Next") }
             },
             dismissButton = {
                 TextButton(onClick = { model.copy(recovery) }) { Text("Copy") }
+            },
+        )
+    }
+    if (recovery != null && checkPositions != null) {
+        val answers = remember(checkPositions) { mutableStateListOf(*Array(checkPositions.size) { "" }) }
+        AlertDialog(
+            onDismissRequest = {},
+            title = { Text("Check your recovery key") },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(RecoveryCheck.prompt(checkPositions))
+                    checkPositions.forEachIndexed { index, position ->
+                        OutlinedTextField(
+                            value = answers[index],
+                            onValueChange = { answers[index] = it },
+                            label = { Text("Word ${position + 1}") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(
+                                autoCorrectEnabled = false,
+                                keyboardType = KeyboardType.Password,
+                                imeAction = if (index == checkPositions.lastIndex) ImeAction.Done else ImeAction.Next,
+                            ),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    if (model.recoveryCheckError.isNotEmpty()) {
+                        Text(model.recoveryCheckError, color = Danger, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { model.confirmRecoveryWords(answers.toList()) }) { Text("Confirm") }
+            },
+            dismissButton = {
+                TextButton(onClick = model::showRecoveryKeyAgain) { Text("Show key again") }
             },
         )
     }

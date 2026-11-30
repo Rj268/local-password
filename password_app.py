@@ -29,7 +29,7 @@ import time
 import webbrowser
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 from cryptography.exceptions import InvalidTag
@@ -1576,6 +1576,41 @@ def new_recovery_key() -> str:
     """Eight random words. This key is shown once and is not stored."""
     words = generator.load_wordlist()
     return " ".join(secrets.choice(words) for _ in range(RECOVERY_WORD_COUNT))
+
+
+RECOVERY_CHECK_WORDS = 2
+
+
+def recovery_check_positions() -> tuple[int, ...]:
+    """Pick which words of the recovery key to ask back, as 0-based positions in order."""
+    chosen = secrets.SystemRandom().sample(range(RECOVERY_WORD_COUNT), RECOVERY_CHECK_WORDS)
+    return tuple(sorted(chosen))
+
+
+def recovery_words_match(recovery_key: str, positions: tuple[int, ...], answers: list[str]) -> bool:
+    """True when each answer is the recovery-key word at its position, ignoring case and spaces."""
+    words = normalize_recovery_key(recovery_key).split()
+    if len(answers) != len(positions):
+        return False
+    return all(
+        0 <= position < len(words) and normalize_recovery_key(answer) == words[position]
+        for position, answer in zip(positions, answers)
+    )
+
+
+def recovery_sheet_text(recovery_key: str, created: date | None = None) -> str:
+    """The text of a printable recovery sheet. It holds the key, so keep the paper safe."""
+    created = created or date.today()
+    words = normalize_recovery_key(recovery_key).split()
+    numbered = "\n".join(f"  {index:>2}. {word}" for index, word in enumerate(words, start=1))
+    return (
+        "Local Password recovery key\n"
+        f"Created {created.isoformat()}\n\n"
+        f"{numbered}\n\n"
+        "This key opens your saved passwords if you forget the passphrase.\n"
+        "Anyone with this sheet and your vault file can open the vault.\n"
+        "Keep it somewhere safe and private. Changing the passphrase replaces this key.\n"
+    )
 
 
 def require_recovery_key(recovery_key: str) -> str:
@@ -6504,19 +6539,24 @@ class PasswordWindow:
             return first
 
     def _confirm_recovery_key(self, recovery_key: str) -> bool:
-        """Show the recovery key once. Saving continues only after it is written down."""
+        """Show the recovery key once. Saving continues only after two of its words are typed back."""
         gtk = self.gtk
+        back_response = 1
         dialog = gtk.Dialog(title="Local Password", transient_for=self.window, modal=True)
         self._match_dialog(dialog)
         dialog.add_button("Cancel", gtk.ResponseType.CANCEL)
-        continue_button = dialog.add_button("Continue", gtk.ResponseType.OK)
-        continue_button.set_sensitive(False)
-        content = dialog.get_content_area()
-        content.set_margin_top(16)
-        content.set_margin_bottom(16)
-        content.set_margin_start(16)
-        content.set_margin_end(16)
-        content.set_spacing(8)
+        back_button = dialog.add_button("Back", back_response)
+        continue_button = dialog.add_button("Next", gtk.ResponseType.OK)
+        dialog.set_default_response(gtk.ResponseType.OK)
+        outer = dialog.get_content_area()
+        outer.set_margin_top(16)
+        outer.set_margin_bottom(16)
+        outer.set_margin_start(16)
+        outer.set_margin_end(16)
+        stack = gtk.Stack()
+        outer.pack_start(stack, True, True, 0)
+        content = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=8)
+        stack.add_named(content, "key")
         label = gtk.Label(
             label=(
                 "Write down this recovery key. It opens your saved passwords if you forget the passphrase. "
@@ -6533,10 +6573,17 @@ class PasswordWindow:
         key.set_max_width_chars(42)
         key.get_style_context().add_class("recovery-key")
         content.pack_start(key, False, False, 0)
+        key_actions = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=8)
+        key_actions.set_homogeneous(True)
+        print_button = gtk.Button(label="Print recovery sheet")
+        print_button.get_style_context().add_class("secondary")
+        print_button.connect("clicked", lambda *_args: self._print_recovery_sheet(recovery_key))
+        key_actions.pack_start(print_button, True, True, 0)
         copy = gtk.Button(label="Copy recovery key")
         copy.get_style_context().add_class("secondary")
         copy.connect("clicked", lambda *_args: self.on_copy_text(recovery_key))
-        content.pack_start(copy, False, False, 0)
+        key_actions.pack_start(copy, True, True, 0)
+        content.pack_start(key_actions, False, False, 0)
         copy_warning = gtk.Label(
             label=(
                 "Writing the key on paper is safer. Other apps and clipboard managers "
@@ -6548,13 +6595,99 @@ class PasswordWindow:
         copy_warning.set_max_width_chars(42)
         copy_warning.get_style_context().add_class("hint")
         content.pack_start(copy_warning, False, False, 0)
-        check = gtk.CheckButton(label="I wrote this down")
-        check.connect("toggled", lambda widget: continue_button.set_sensitive(widget.get_active()))
-        content.pack_start(check, False, False, 0)
+
+        positions = recovery_check_positions()
+        check_page = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=8)
+        stack.add_named(check_page, "check")
+        ordinals = " and ".join(f"word {position + 1}" for position in positions)
+        ask = gtk.Label(
+            label=f"To check you have the recovery key, type {ordinals} from what you wrote down.",
+            xalign=0,
+        )
+        ask.set_line_wrap(True)
+        ask.set_max_width_chars(42)
+        check_page.pack_start(ask, False, False, 0)
+        answers = []
+        for position in positions:
+            caption = gtk.Label(label=f"Word {position + 1}", xalign=0)
+            answer = gtk.Entry()
+            answer.set_activates_default(True)
+            answer.set_input_hints(gtk.InputHints.NO_SPELLCHECK | gtk.InputHints.LOWERCASE)
+            label_control(caption, answer)
+            check_page.pack_start(caption, False, False, 0)
+            check_page.pack_start(answer, False, False, 0)
+            answers.append(answer)
+        problem = gtk.Label(label="", xalign=0)
+        problem.set_line_wrap(True)
+        problem.set_max_width_chars(42)
+        problem.get_style_context().add_class("danger")
+        check_page.pack_start(problem, False, False, 0)
+        for answer in answers:
+            answer.connect("changed", lambda *_args: problem.set_text(""))
+
+        def show_page(name: str) -> None:
+            stack.set_visible_child_name(name)
+            back_button.set_visible(name == "check")
+            continue_button.set_label("Continue" if name == "check" else "Next")
+            if name == "check":
+                answers[0].grab_focus()
+
         dialog.show_all()
-        response = dialog.run()
-        dialog.destroy()
-        return response == gtk.ResponseType.OK and check.get_active()
+        show_page("key")
+        while True:
+            response = dialog.run()
+            if response == back_response:
+                show_page("key")
+                continue
+            if response != gtk.ResponseType.OK:
+                dialog.destroy()
+                return False
+            if stack.get_visible_child_name() == "key":
+                for answer in answers:
+                    answer.set_text("")
+                show_page("check")
+                continue
+            if recovery_words_match(recovery_key, positions, [answer.get_text() for answer in answers]):
+                dialog.destroy()
+                return True
+            problem.set_text("Those words do not match the recovery key. Check what you wrote, or go Back to see it.")
+
+    def _print_recovery_sheet(self, recovery_key: str, export_to: Path | None = None) -> bool:
+        """Print the recovery sheet. No copy is written to disk unless the user prints to a file."""
+        gtk = self.gtk
+        sheet = recovery_sheet_text(recovery_key)
+        operation = gtk.PrintOperation()
+        operation.set_n_pages(1)
+        operation.set_unit(gtk.Unit.POINTS)
+        operation.set_job_name("Local Password recovery key")
+
+        def draw_page(_operation, context, _page_number) -> None:
+            import gi
+
+            gi.require_version("Pango", "1.0")
+            gi.require_version("PangoCairo", "1.0")
+            from gi.repository import Pango, PangoCairo
+
+            layout = context.create_pango_layout()
+            layout.set_font_description(Pango.FontDescription.from_string("Monospace 12"))
+            layout.set_width(int(context.get_width() * Pango.SCALE))
+            layout.set_wrap(Pango.WrapMode.WORD_CHAR)
+            layout.set_text(sheet, -1)
+            cairo_context = context.get_cairo_context()
+            cairo_context.move_to(36, 36)
+            PangoCairo.show_layout(cairo_context, layout)
+
+        operation.connect("draw-page", draw_page)
+        try:
+            if export_to is not None:
+                operation.set_export_filename(str(export_to))
+                result = operation.run(gtk.PrintOperationAction.EXPORT, None)
+            else:
+                result = operation.run(gtk.PrintOperationAction.PRINT_DIALOG, self.window)
+        except Exception:
+            self._sync_note("Could not print the recovery sheet. Write the key down instead.")
+            return False
+        return result == gtk.PrintOperationResult.APPLY
 
     def _ensure_vault_key(self) -> bool:
         if self.vault_key is not None:
