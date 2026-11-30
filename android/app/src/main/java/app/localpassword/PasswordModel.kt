@@ -110,6 +110,8 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     var saved by mutableStateOf<List<SavedPassword>>(emptyList())
     var revealed by mutableStateOf<String?>(null)
     var askNewPassphrase by mutableStateOf(false)
+    // Parsed entries from a CSV chosen before any vault exists; createVault seals these instead.
+    private var pendingCsvItems: List<SavedPassword>? = null
     var askUnlock by mutableStateOf(false)
     var askChangeCurrent by mutableStateOf(false)
     var askChangeNew by mutableStateOf(false)
@@ -346,6 +348,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
             return
         }
         if (!hasVault()) {
+            pendingCsvItems = null
             askNewPassphrase = true
             return
         }
@@ -354,6 +357,11 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
             return
         }
         persist(opened!!)
+    }
+
+    fun cancelNewVault() {
+        askNewPassphrase = false
+        pendingCsvItems = null
     }
 
     fun createVault(passphrase: String, confirm: String) {
@@ -370,18 +378,22 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                     error = "Those passphrases do not match."
                     return@launch
                 }
-                val now = Vault.utcNow()
-                val item = SavedPassword(
-                    name = Vault.cleanName(name),
-                    password = current,
-                    created = now,
-                    modified = now,
-                )
+                val imported = pendingCsvItems
+                val items = imported ?: run {
+                    val now = Vault.utcNow()
+                    listOf(SavedPassword(name = Vault.cleanName(name), password = current, created = now, modified = now))
+                }
                 val recovery = Generator.recoveryKey(words)
-                val created = writer.rekey { Vault.create(passphrase, recovery, listOf(item)) }
+                val created = writer.rekey { Vault.create(passphrase, recovery, items) }
                 askNewPassphrase = false
+                pendingCsvItems = null
                 showRecoveryKey(recovery)
-                status = "Saved."
+                if (imported != null) {
+                    section = "saved"
+                    status = "Imported ${imported.size} entr${if (imported.size == 1) "y" else "ies"} from the CSV."
+                } else {
+                    status = "Saved."
+                }
                 if (created.published) {
                     appLocked = false
                     rememberUnlockSecret(passphrase)
@@ -484,6 +496,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         editingNotes = null
         askUnlock = false
         askNewPassphrase = false
+        pendingCsvItems = null
         askChangeCurrent = false
         askChangeNew = false
         askEnableBiometric = false
@@ -1380,6 +1393,24 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun importCsv(text: String) {
+        if (!hasVault()) {
+            viewModelScope.launch {
+                busy = true
+                error = ""
+                try {
+                    val incoming = withContext(Dispatchers.Default) { Vault.parsePasswordCsv(text) }
+                    pendingCsvItems = Vault.mergeEntries(emptyList(), incoming, conflictSuffix = " (imported)").first
+                    status = "Choose a passphrase to create the vault for ${incoming.size} imported " +
+                        "entr${if (incoming.size == 1) "y" else "ies"}."
+                    askNewPassphrase = true
+                } catch (exc: VaultException) {
+                    error = exc.message ?: "Could not import that CSV file."
+                } finally {
+                    busy = false
+                }
+            }
+            return
+        }
         val currentOpen = opened
         if (currentOpen == null || !unlocked) {
             error = "Unlock the vault before importing a CSV."

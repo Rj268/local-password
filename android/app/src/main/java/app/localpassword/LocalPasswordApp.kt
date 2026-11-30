@@ -149,6 +149,7 @@ private fun LocalPasswordContent(model: PasswordModel) {
             model.error = exc.message ?: "Could not read that CSV file. Your vault was not changed."
         }
     }
+    val launchCsvImport = { importCsv.launch(arrayOf("text/*", "text/csv", "*/*")) }
     val exportVault = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
         val bytes = model.exportBytes() ?: return@rememberLauncherForActivityResult
@@ -205,13 +206,13 @@ private fun LocalPasswordContent(model: PasswordModel) {
                     if (model.section == "create") {
                         CreatePane(model)
                     } else if (model.section == "saved") {
-                        SavedPane(model)
+                        SavedPane(model, onImportCsv = launchCsvImport)
                     } else {
                         SettingsPane(
                             model,
                             muted,
                             onImport = { importVault.launch(arrayOf("*/*")) },
-                            onImportCsv = { importCsv.launch(arrayOf("text/*", "text/csv", "*/*")) },
+                            onImportCsv = launchCsvImport,
                             onExportCsv = { exportCsv.launch("local-password.csv") },
                             onExport = { exportVault.launch("saved.vault") },
                         )
@@ -232,7 +233,7 @@ private fun LocalPasswordContent(model: PasswordModel) {
             busy = model.busy,
             error = model.error,
             strength = model::passphraseStrength,
-            onDismiss = { model.askNewPassphrase = false },
+            onDismiss = model::cancelNewVault,
         ) { phrase, again -> model.createVault(phrase, again) }
     }
     if (model.askUnlock) {

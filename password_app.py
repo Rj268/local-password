@@ -2335,6 +2335,21 @@ CSV_URL_KEYS = ("url", "website", "web site", "login_uri", "uri", "href")
 CSV_NOTES_KEYS = ("notes", "note", "comments", "extra")
 CSV_CATEGORY_KEYS = ("category", "folder", "group", "grouping")
 
+# Each manager's CSV export uses columns the keys above already read; tests pin those headers.
+CSV_EXPORT_STEPS = (
+    ("Chrome or Edge", "Open password settings, then choose Export passwords."),
+    ("Firefox", "Open Passwords (about:logins), open its menu, then choose Export passwords."),
+    ("Bitwarden", "Choose Tools, then Export vault, with the .csv file format."),
+    ("1Password", "Choose File, then Export, with the CSV format."),
+    ("LastPass", "Open Advanced options, then choose Export."),
+    ("KeePassXC", "Choose Database, then Export, then CSV file."),
+)
+ONBOARDING_IMPORT_RESPONSE = 2
+CSV_EXPORT_NOTE = (
+    "If a menu has moved, look for Export in that app's settings. "
+    "The export file is not encrypted, so delete it after importing."
+)
+
 
 def _csv_cell(row: dict[str, str], keys: tuple[str, ...]) -> str:
     lowered = {str(key).strip().casefold(): value for key, value in row.items() if key is not None}
@@ -2976,6 +2991,8 @@ class PasswordWindow:
         self._match_dialog(dialog)
         skip = dialog.add_button("Skip", gtk.ResponseType.CANCEL)
         skip.get_style_context().add_class("secondary")
+        import_button = dialog.add_button("Import passwords", ONBOARDING_IMPORT_RESPONSE)
+        import_button.get_style_context().add_class("secondary")
         start = dialog.add_button("Get started", gtk.ResponseType.OK)
         start.get_style_context().add_class("primary")
         dialog.set_default_response(gtk.ResponseType.OK)
@@ -2996,18 +3013,22 @@ class PasswordWindow:
             "The first save asks for a passphrase and shows a recovery key once. Write that key down.",
             "Saved passwords stay encrypted. Unlock with the passphrase or recovery key.",
             "Use Create for passwords, Vault to search and manage, and Settings for backups.",
+            "Moving from another password manager? Import passwords reads its CSV export.",
         ):
             label = gtk.Label(label=line, xalign=0)
             label.set_line_wrap(True)
             label.get_style_context().add_class("hint")
             content.pack_start(label, False, False, 0)
+        content.pack_start(self._csv_export_help(), False, False, 0)
         dialog.show_all()
-        dialog.run()
+        response = dialog.run()
         dialog.destroy()
         try:
             store_onboarding_done()
         except OSError:
             pass
+        if response == ONBOARDING_IMPORT_RESPONSE:
+            self.on_import_csv()
 
     def _note_activity(self, *_args) -> bool:
         self._last_activity = time.monotonic()
@@ -3356,12 +3377,26 @@ class PasswordWindow:
         self._refresh_saved_rows()
         self._sync_note("Vault imported and unlocked." + kept)
 
+    def _csv_export_help(self, expanded: bool = False):
+        gtk = self.gtk
+        expander = gtk.Expander(label="How to export from another password manager")
+        expander.set_expanded(expanded)
+        body = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=6)
+        body.set_margin_top(6)
+        for manager, steps in CSV_EXPORT_STEPS:
+            line = gtk.Label(label=f"{manager}: {steps}", xalign=0)
+            line.set_line_wrap(True)
+            line.set_selectable(True)
+            body.pack_start(line, False, False, 0)
+        note = gtk.Label(label=CSV_EXPORT_NOTE, xalign=0)
+        note.set_line_wrap(True)
+        note.get_style_context().add_class("hint")
+        body.pack_start(note, False, False, 0)
+        expander.add(body)
+        return expander
+
     def on_import_csv(self, *_args) -> None:
         gtk = self.gtk
-        if self.vault_key is None:
-            if not self._ensure_vault_key():
-                self._sync_note("Unlock the vault before importing a CSV.")
-                return
         dialog = gtk.FileChooserDialog(
             title="Import CSV",
             transient_for=self.window,
@@ -3374,6 +3409,9 @@ class PasswordWindow:
         filt.add_pattern("*.csv")
         filt.add_pattern("*.txt")
         dialog.add_filter(filt)
+        help_box = self._csv_export_help()
+        help_box.show_all()
+        dialog.set_extra_widget(help_box)
         response = dialog.run()
         source = dialog.get_filename()
         dialog.destroy()
@@ -3392,6 +3430,13 @@ class PasswordWindow:
             return
         try:
             incoming = parse_password_csv(text)
+        except ValueError as exc:
+            self._sync_note(str(exc))
+            return
+        if self.vault_key is None and not self._ensure_vault_key():
+            self._sync_note("Nothing was imported. Unlock or create the vault to import a CSV.")
+            return
+        try:
             before = len(self.saved)
             updated, splits = merge_entries(self.saved, incoming, conflict_suffix=" (imported)")
             self._backup_before("before-csv-import")
@@ -3613,6 +3658,11 @@ class PasswordWindow:
         actions.pack_start(self.dashboard_generate, False, False, 0)
         actions.pack_start(self.dashboard_add, False, False, 0)
         actions.pack_start(self.dashboard_open_saved, False, False, 0)
+        self.dashboard_import = gtk.Button(label="Import passwords")
+        self.dashboard_import.get_style_context().add_class("secondary")
+        self.dashboard_import.set_no_show_all(True)
+        self.dashboard_import.connect("clicked", self.on_import_csv)
+        actions.pack_start(self.dashboard_import, False, False, 0)
         page.pack_start(actions, False, False, 0)
 
         self.dashboard_recent_label = gtk.Label(label="Recently used", xalign=0)
@@ -3643,6 +3693,7 @@ class PasswordWindow:
             # One unlock path (header). Hide empty stats and the extra unlock CTA.
             self.dashboard_stats.hide()
             self.dashboard_open_saved.hide()
+            self.dashboard_import.hide()
             self.dashboard_recent_label.hide()
             self.dashboard_empty.hide()
             self.dashboard_recent.hide()
@@ -3662,13 +3713,16 @@ class PasswordWindow:
             )
             self.dashboard_lock_value.set_text("No vault" if not vault_path().is_file() else "Empty")
             self.dashboard_empty.set_text(
-                "No passwords are saved yet. Generate one, or Add password for an account "
-                "you already have. A passphrase will lock the vault."
+                "No passwords are saved yet. Generate one, Add password for an account "
+                "you already have, or Import passwords from another password manager's CSV export. "
+                "A passphrase will lock the vault."
             )
             self.dashboard_empty.show()
+            self.dashboard_import.show()
             self.dashboard_recent_label.hide()
             self.dashboard_recent.hide()
             return
+        self.dashboard_import.hide()
         weak_count, reuse_count, stale_count, breached_count, attention_count = (
             password_health_summary(self.saved, breach_counts=self.breach_counts)
         )
@@ -4277,6 +4331,18 @@ class PasswordWindow:
         message_row.pack_start(self.undo_remove_button, False, False, 0)
         page.pack_start(message_row, False, False, 0)
 
+        self.import_panel = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=8)
+        self.import_panel.set_no_show_all(True)
+        import_button = gtk.Button(label="Import passwords")
+        import_button.get_style_context().add_class("primary")
+        import_button.set_halign(gtk.Align.START)
+        import_button.connect("clicked", self.on_import_csv)
+        self.import_panel.pack_start(import_button, False, False, 0)
+        self.import_panel.pack_start(self._csv_export_help(expanded=True), False, False, 0)
+        for child in self.import_panel.get_children():
+            child.show_all()
+        page.pack_start(self.import_panel, False, False, 0)
+
         self.saved_box = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=8)
         self.saved_scroll = gtk.ScrolledWindow()
         self.saved_scroll.set_policy(gtk.PolicyType.NEVER, gtk.PolicyType.AUTOMATIC)
@@ -4780,6 +4846,7 @@ class PasswordWindow:
         self._saved_more = []
         query = self.find_entry.get_text()
         self.vault_health.hide()
+        self.import_panel.hide()
         if self.locked and self.vault_key is None:
             self.expanded_entries.clear()
             self._saved_view_key = None
@@ -4808,9 +4875,11 @@ class PasswordWindow:
             self.saved_heading.set_text("Saved")
             self.saved_heading.show()
             self.manager_message.set_text(
-                "Nothing saved yet. Generate a password, or Add password for an account you already use."
+                "Nothing saved yet. Generate a password, Add password for an account you already use, "
+                "or import the CSV export from another password manager."
             )
             self.manager_message.show()
+            self.import_panel.show()
             return
         self._refresh_category_filter()
         category = self.category_combo.get_active_id() or "all"
