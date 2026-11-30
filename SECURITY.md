@@ -15,7 +15,7 @@ Local Password encrypts saved passwords on this computer. It is not a guarantee 
 - On Windows, copied passwords are marked so they are left out of clipboard history and cloud clipboard sync.
 - On Android, saved passwords lock after the lock delay when you leave the app, even when app lock is off.
 - The desktop app has no code path that writes saved passwords unencrypted. A plaintext file left by very early versions is only read, to move it into the encrypted vault.
-- Only one desktop copy of the app opens a given vault at a time. Every save also checks that the vault file is the one this window opened, so a second copy, a sync tool, or a restored file is not silently overwritten. If the file now opens with a different passphrase, the window locks.
+- Only one desktop copy of the app opens a given vault at a time. Every save, passphrase change, recovery-key upgrade, and first-vault creation also checks that the vault file is still the one this window read, so a second copy, a sync tool, or a restored file is not silently overwritten. If the file now opens with a different passphrase, the window locks. Import vault and Restore backup replace the file on purpose, after you confirm and after a backup of the current file is saved.
 - Android applies vault changes one at a time on top of the latest saved list, and a change that finishes after you lock does not unlock the vault again.
 - Password health checks (weak, reused, stale) run only against entries already in the local vault.
 - Optional breach checks use Have I Been Pwned’s k-anonymity range API: only the first five characters of a SHA-1 password hash leave this computer. The password, full hash, vault file, and passphrase are never sent. Results stay in the current unlocked session.

@@ -83,6 +83,45 @@ class FingerprintTests(GuardTestCase):
             self.write("Second", expect_fingerprint=None)
         self.assertEqual(self.names_on_disk(), ["First"])
 
+    def test_passphrase_change_refuses_a_changed_file_and_keeps_backups(self) -> None:
+        self.write("Mail")
+        seen = password_app.vault_fingerprint()
+        backup = password_app.backup_vault_file(self.path)
+        self.write("Mail", "Elsewhere")
+        after_sync = self.path.read_bytes()
+        with self.assertRaises(password_app.VaultChangedError):
+            password_app.change_vault_credentials(
+                [password_app.SavedPassword("Mail", "x")],
+                "another horse battery staple",
+                path=self.path,
+                n=FAST_N,
+                expect_fingerprint=seen,
+            )
+        self.assertEqual(self.path.read_bytes(), after_sync)
+        self.assertEqual(password_app.list_vault_backups(self.path), [backup])
+
+    def test_passphrase_change_with_a_matching_fingerprint(self) -> None:
+        self.write("Mail")
+        password_app.backup_vault_file(self.path)
+        items = password_app.items_from_same_vault(self.path.read_bytes(), self.material)
+        password_app.change_vault_credentials(
+            items,
+            "another horse battery staple",
+            path=self.path,
+            n=FAST_N,
+            expect_fingerprint=password_app.vault_fingerprint(),
+        )
+        self.assertEqual(password_app.open_vault("another horse battery staple")[1], items)
+        self.assertEqual(password_app.list_vault_backups(self.path), [])
+
+    def test_received_vault_does_not_replace_one_that_appeared(self) -> None:
+        other = password_app.new_vault_key("other horse battery", password_app.new_recovery_key(), n=FAST_N)
+        received = password_app.write_vault(other, [], Path(self.directory.name) / "sent.vault").read_bytes()
+        self.write("Mail")
+        with self.assertRaises(password_app.VaultChangedError):
+            password_app.store_vault_blob(received, expect_fingerprint=None)
+        self.assertEqual(self.names_on_disk(), ["Mail"])
+
     def test_writes_wait_for_another_process_holding_the_write_lock(self) -> None:
         self.write("Mail")
         with password_app._vault_write_lock(self.path):
@@ -251,6 +290,109 @@ class TwoWindowTests(GuardTestCase):
             self.first.on_toggle_favorite(self.entry(self.first, "Mail"))
         self.assertTrue(self.entry(self.first, "Mail").favorite)
         self.assertNotIn("changed by another", self.first.status.get_text())
+
+
+@unittest.skipUnless(os.environ.get("DISPLAY"), "needs a graphical session")
+class DialogWriteTests(GuardTestCase):
+    """A sync tool writes the vault while one of the window's dialogs is open."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        import gi
+
+        gi.require_version("Gtk", "3.0")
+        gi.require_version("Gdk", "3.0")
+        from gi.repository import Gdk, Gtk
+
+        self.gtk = Gtk
+        password_app.install_styles(Gtk, Gdk)
+        self.window = password_app.PasswordWindow(Gtk, Gdk)
+
+    def tearDown(self) -> None:
+        self.window._cancel_pending_search()
+        self.window.window.destroy()
+        while self.gtk.events_pending():
+            self.gtk.main_iteration_do(False)
+        super().tearDown()
+
+    def stored(self) -> dict:
+        _material, items = password_app.open_vault("correct horse battery")
+        return {item.name: item for item in items}
+
+    def sync_writes(self, material, *names: str, answer: bool = True):
+        def confirm(_recovery_key: str) -> bool:
+            items = [password_app.SavedPassword(name, f"Synthetic-{name}-Value-42!") for name in names]
+            password_app.write_vault(material, items, auto_backup=False)
+            return answer
+
+        return patch.object(self.window, "_confirm_recovery_key", side_effect=confirm)
+
+    def test_passphrase_change_keeps_a_change_made_during_the_dialogs(self) -> None:
+        self.write("Mail")
+        backup = password_app.backup_vault_file(self.path, reason="before-import")
+        with patch.object(
+            self.window,
+            "_prompt_passphrase",
+            side_effect=["correct horse battery", "another horse battery staple"],
+        ), self.sync_writes(self.material, "Mail", "From laptop"):
+            self.window.on_change_passphrase()
+        self.assertEqual(sorted(self.stored()), ["From laptop", "Mail"])
+        self.assertEqual(password_app.list_vault_backups(self.path), [backup])
+        self.assertIn("The passphrase was not changed", self.window.sync_status.get_text())
+
+    def test_unlocked_window_shows_the_change_after_a_refused_passphrase_change(self) -> None:
+        self.write("Mail")
+        self.window.saved = list(self.stored().values())
+        self.window.vault_key = self.material
+        self.window.locked = False
+        with patch.object(
+            self.window,
+            "_prompt_passphrase",
+            side_effect=["correct horse battery", "another horse battery staple"],
+        ), self.sync_writes(self.material, "Mail", "From laptop"):
+            self.window.on_change_passphrase()
+        self.assertEqual(sorted(item.name for item in self.window.saved), ["From laptop", "Mail"])
+        self.window.on_toggle_favorite(next(item for item in self.window.saved if item.name == "Mail"))
+        self.assertTrue(self.stored()["Mail"].favorite)
+        self.assertIn("From laptop", self.stored())
+
+    def test_first_vault_is_not_written_over_one_that_appeared(self) -> None:
+        with patch.object(self.window, "_prompt_passphrase", return_value="new horse battery staple"), self.sync_writes(
+            self.material, "From laptop"
+        ):
+            self.assertFalse(self.window._ensure_vault_key())
+        self.assertEqual(list(self.stored()), ["From laptop"])
+        self.assertIsNone(self.window.vault_key)
+        self.assertIn("created a vault here", self.window.status.get_text())
+
+    def legacy_vault(self):
+        legacy = password_app.new_vault_key("correct horse battery", n=FAST_N)
+        password_app.write_vault(legacy, [password_app.SavedPassword("Mail", "old")], auto_backup=False)
+        return legacy
+
+    def test_recovery_key_upgrade_keeps_a_change_made_during_the_dialog(self) -> None:
+        legacy = self.legacy_vault()
+        with patch.object(self.window, "_prompt_passphrase", return_value="correct horse battery"), self.sync_writes(
+            legacy, "Mail", "From laptop"
+        ):
+            self.assertFalse(self.window._ensure_vault_key())
+        self.assertEqual(sorted(self.stored()), ["From laptop", "Mail"])
+        self.assertFalse(self.path.read_bytes().startswith(password_app.VAULT_MAGIC_V2))
+        self.assertIsNone(self.window.vault_key)
+        self.assertIn("recovery key was not added", self.window.status.get_text())
+
+    def test_declined_upgrade_does_not_hide_a_change_made_during_the_dialog(self) -> None:
+        legacy = self.legacy_vault()
+        with patch.object(self.window, "_prompt_passphrase", return_value="correct horse battery"), self.sync_writes(
+            legacy, "Mail", "From laptop", answer=False
+        ):
+            self.assertTrue(self.window._ensure_vault_key())
+        before = self.path.read_bytes()
+        self.window.on_toggle_favorite(next(item for item in self.window.saved if item.name == "Mail"))
+        self.assertEqual(self.path.read_bytes(), before)
+        self.assertEqual(sorted(self.stored()), ["From laptop", "Mail"])
+        self.assertIsNone(self.window.vault_key)
+        self.assertIn("so it was locked", self.window.status.get_text())
 
 
 @unittest.skipUnless(os.environ.get("DISPLAY"), "needs a graphical session")

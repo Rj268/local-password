@@ -2147,13 +2147,15 @@ def change_vault_credentials(
     recovery_key: str | None = None,
     path: Path | None = None,
     n: int = SCRYPT_N,
+    expect_fingerprint: object = _ANY_FINGERPRINT,
 ) -> tuple[VaultKey, str]:
     """Seal the vault under a new passphrase and recovery key.
 
     The previous passphrase and recovery key stop opening the file. Automatic
     backups sealed with them are removed once the new file is written; backups
-    of other vaults are kept. Returns the new key material and the recovery key
-    to show once.
+    of other vaults are kept. With expect_fingerprint, raises VaultChangedError
+    and changes nothing when the file on disk differs. Returns the new key
+    material and the recovery key to show once.
     """
     path = vault_path() if path is None else path
     recovery = new_recovery_key() if recovery_key is None else require_recovery_key(recovery_key)
@@ -2162,7 +2164,11 @@ def change_vault_credentials(
         previous = path.read_bytes() if path.is_file() and not path.is_symlink() else None
     except OSError:
         previous = None
-    write_vault(material, items, path, auto_backup=False)
+    if expect_fingerprint is not _ANY_FINGERPRINT:
+        seen = None if previous is None else hashlib.sha256(previous).hexdigest()
+        if seen != expect_fingerprint:
+            raise VaultChangedError(VAULT_CHANGED_MESSAGE)
+    write_vault(material, items, path, auto_backup=False, expect_fingerprint=expect_fingerprint)
     if previous is not None:
         remove_vault_backups(path, sealed_like=previous)
     return material, recovery
@@ -2353,8 +2359,17 @@ def format_password_csv(items: list[SavedPassword]) -> str:
     return buffer.getvalue()
 
 
-def store_vault_blob(blob: bytes, path: Path | None = None) -> Path:
-    """Write a vault received from another device without changing its bytes."""
+def store_vault_blob(
+    blob: bytes,
+    path: Path | None = None,
+    *,
+    expect_fingerprint: object = _ANY_FINGERPRINT,
+) -> Path:
+    """Write a vault received from another device without changing its bytes.
+
+    With expect_fingerprint (a vault_fingerprint value, or None for no file),
+    raises VaultChangedError instead of writing when the file on disk differs.
+    """
     if not blob.startswith((VAULT_MAGIC, VAULT_MAGIC_V2)):
         raise ValueError("The saved password file is damaged.")
     path = vault_path() if path is None else path
@@ -2363,6 +2378,8 @@ def store_vault_blob(blob: bytes, path: Path | None = None) -> Path:
     if path.is_symlink():
         raise ValueError("The saved password file is a symbolic link.")
     with _vault_write_lock(path):
+        if expect_fingerprint is not _ANY_FINGERPRINT and vault_fingerprint(path) != expect_fingerprint:
+            raise VaultChangedError(VAULT_CHANGED_MESSAGE)
         _atomic_write_vault(path, blob)
     return path
 
@@ -3083,13 +3100,15 @@ class PasswordWindow:
         if current is None:
             return
         try:
-            _material, items = open_vault(current)
+            blob = read_vault_blob()
+            _material, items = open_vault_bytes(current, blob)
         except ValueError as exc:
             self._sync_note(str(exc))
             return
         except OSError:
             self._sync_note("Could not read the vault on this computer.")
             return
+        opened_fingerprint = hashlib.sha256(blob).hexdigest()
         new_phrase = self._prompt_passphrase(
             confirm=True,
             message="Choose a new passphrase to lock saved passwords. It is not stored.",
@@ -3105,7 +3124,20 @@ class PasswordWindow:
                 items,
                 new_phrase,
                 recovery_key=recovery,
+                expect_fingerprint=opened_fingerprint,
             )
+        except VaultChangedError:
+            note = (
+                "The vault was changed by another Local Password window or another app while "
+                "the new passphrase was chosen. The passphrase was not changed. Try again."
+            )
+            if self.vault_key is not None:
+                try:
+                    self._reload_changed_vault()
+                except VaultChangedError:
+                    note += " The vault was locked; unlock it to load the latest version."
+            self._sync_note(note)
+            return
         except ValueError as exc:
             self._sync_note(str(exc))
             return
@@ -6250,13 +6282,17 @@ class PasswordWindow:
     def _merge_or_store(self, blob: bytes) -> None:
         path = vault_path()
         if not path.is_file():
-            store_vault_blob(blob, path)
-            self._prepare_saved()
-            self.show_section("saved")
-            self._sync_note(
-                "Vault received. The passphrase was not sent. Unlock with the same passphrase."
-            )
-            return
+            try:
+                store_vault_blob(blob, path, expect_fingerprint=None)
+            except VaultChangedError:
+                pass
+            else:
+                self._prepare_saved()
+                self.show_section("saved")
+                self._sync_note(
+                    "Vault received. The passphrase was not sent. Unlock with the same passphrase."
+                )
+                return
         if not self._ensure_vault_key():
             self._sync_note("Unlock this computer's vault before merging. Nothing was replaced.")
             return
@@ -6459,13 +6495,28 @@ class PasswordWindow:
                 if phrase is None:
                     self.status.set_text("Not saved. Saved passwords stay locked.")
                     return False
-                material, items = open_vault(phrase)
+                blob = read_vault_blob()
+                material, items = open_vault_bytes(phrase, blob)
+                opened_fingerprint = hashlib.sha256(blob).hexdigest()
+                rewritten = False
                 if not material.recovery_wrap:
                     recovery = new_recovery_key()
                     if self._confirm_recovery_key(recovery):
                         material = new_vault_key(phrase, recovery, n=material.n)
-                        write_vault(material, items)
+                        try:
+                            write_vault(material, items, expect_fingerprint=opened_fingerprint)
+                        except VaultChangedError:
+                            self.status.set_text(
+                                "The vault was changed by another Local Password window or another app "
+                                "while the recovery key was shown, so that recovery key was not added. "
+                                "Nothing was saved. Unlock again to load the latest version."
+                            )
+                            return False
+                        rewritten = True
                 self.vault_key = material
+                if not rewritten:
+                    # The setter fingerprints the file as it is now; the items came from blob.
+                    self._vault_fingerprint = opened_fingerprint
                 self.saved = items
                 self.locked = False
                 return True
@@ -6479,7 +6530,15 @@ class PasswordWindow:
                 return False
             items = load_saved_passwords(plain) if plain.exists() and plain.is_file() else []
             material = new_vault_key(phrase, recovery)
-            write_vault(material, items)
+            try:
+                write_vault(material, items, expect_fingerprint=None)
+            except VaultChangedError:
+                self.status.set_text(
+                    "Another Local Password window or another app created a vault here while the "
+                    "passphrase was chosen, so this one was not created. Nothing was saved. "
+                    "Unlock the existing vault to continue."
+                )
+                return False
             if plain.exists():
                 erase_saved_file(plain)
             self.vault_key = material
