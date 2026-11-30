@@ -4,6 +4,7 @@ import os
 import re
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 import password_app
@@ -98,6 +99,8 @@ class ContrastTests(unittest.TestCase):
     def test_font_sizes_follow_system_text_scaling(self) -> None:
         # GTK 3 scales pt and em sizes with the text scaling factor, but not px.
         self.assertEqual(re.findall(r"font-size:\s*[0-9.]+px", password_app.STYLES), [])
+        bridge = (Path(__file__).resolve().parents[1] / "browser_native.py").read_text(encoding="utf-8")
+        self.assertEqual(re.findall(r"font-size:\s*[0-9.]+px", bridge), [])
 
 
 @unittest.skipUnless(os.environ.get("DISPLAY"), "needs a graphical session")
