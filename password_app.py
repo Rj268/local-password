@@ -189,12 +189,12 @@ window.app {
   font-weight: 700;
 }
 .lede, .hint, .footer, .caption {
-  color: #737B75;
+  color: #5F6661;
 }
 .vault-status {
   font-size: 13px;
   font-weight: 600;
-  color: #737B75;
+  color: #5F6661;
 }
 .vault-status.unlocked {
   color: #08775B;
@@ -209,7 +209,7 @@ window.app {
   color: #202522;
 }
 .stat-label {
-  color: #737B75;
+  color: #5F6661;
   font-size: 13px;
 }
 .saved-name {
@@ -228,7 +228,7 @@ window.app {
 .strength.strong, .strength.very-strong { color: #08775B; font-weight: 700; }
 .strength.fair { color: #8A6A12; font-weight: 700; }
 .strength.weak, .strength.very-weak { color: #A15C12; font-weight: 700; }
-.bits { font-size: 14px; color: #737B75; }
+.bits { font-size: 14px; color: #5F6661; }
 .slab {
   background-color: #1A1F1D;
   border-radius: 10px;
@@ -253,11 +253,11 @@ button.nav {
 }
 button.mode.off, button.chip.off, button.secondary, button.nav.off {
   background-color: #F8F8F5;
-  color: #737B75;
+  color: #5F6661;
   border-color: #E2E4DF;
 }
 button.mode.off label, button.chip.off label, button.secondary label, button.nav.off label {
-  color: #737B75;
+  color: #5F6661;
 }
 button.mode.on, button.chip.on, button.primary, button.nav.on {
   background-color: #08775B;
