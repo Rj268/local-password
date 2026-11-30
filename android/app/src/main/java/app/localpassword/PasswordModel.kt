@@ -189,6 +189,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     private var pendingLockJob: kotlinx.coroutines.Job? = null
     private val words: List<String> by lazy { loadWords() }
     private val wordSet: Set<String> by lazy { words.toSet() }
+    private val healthStrength: StrengthCheck by lazy { StrengthCheck(wordSet) }
 
     fun passphraseStrength(passphrase: String): String = PassphrasePolicy.strengthLabel(passphrase, wordSet)
 
@@ -1242,7 +1243,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                 item.name, item.username, item.url, item.notes, item.category,
             ).any { it.lowercase(Locale.getDefault()).contains(needle) }
             val matchesFavorite = !favoritesOnly || item.favorite
-            val matchesAttention = !needsAttentionOnly || healthReview.matches(item, pool)
+            val matchesAttention = !needsAttentionOnly || healthReview.matches(item, pool, strength = healthStrength)
             val matchesCategory = categoryFilter == "all" || item.category == categoryFilter
             matchesQuery && matchesFavorite && matchesAttention && matchesCategory
         }
@@ -1278,13 +1279,13 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
 
     fun reuseWarning(item: SavedPassword): String = Vault.reuseWarningFor(item, saved)
 
-    fun strengthWarning(item: SavedPassword): String = Vault.strengthWarningFor(item)
+    fun strengthWarning(item: SavedPassword): String = Vault.strengthWarningFor(item, healthStrength)
 
     fun reusedPasswordCount(): Int = Vault.reusedPasswordGroups(saved).size
 
-    fun weakPasswordCount(): Int = Vault.weakPasswordNames(saved).size
+    fun weakPasswordCount(): Int = Vault.weakPasswordNames(saved, healthStrength).size
 
-    fun passwordHealthSummary(): PasswordHealth = Vault.passwordHealthSummary(saved)
+    fun passwordHealthSummary(): PasswordHealth = Vault.passwordHealthSummary(saved, strength = healthStrength)
 
     fun staleWarning(item: SavedPassword): String = Vault.staleWarningFor(item)
 

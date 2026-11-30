@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import weakref
 from datetime import date
 
 import random_password_generator as generator
@@ -34,28 +35,68 @@ def _reuse_message(others: list[str]) -> str:
     return f"Same password as {len(others)} other saved entries."
 
 
+# Random passwords can contain short words or runs by chance, which costs a
+# 12-character one up to about 20 of its 79 bits, so the pattern estimate only
+# overrides the character-class one when it finds the password easy to guess.
+# The line is the one a new vault passphrase must clear.
+PATTERN_WEAK_BITS = generator.PASSPHRASE_MIN_BITS
+
+
+def _strength(password: str) -> tuple[float, bool]:
+    """Bits for the health checks, and whether a guessable pattern set them."""
+    charset = generator.password_strength_bits(password)
+    pattern = generator.estimate_guess_bits(password)
+    if pattern < PATTERN_WEAK_BITS and pattern < charset:
+        return pattern, True
+    return charset, False
+
+
+# The pattern estimate costs about half a millisecond, and every refresh checks
+# every entry. Results are kept per entry object (entries are frozen) and hold no
+# password text; each one is dropped when its entry is freed, as on lock.
+_strength_by_entry: dict[int, tuple[weakref.ref, tuple[float, bool]]] = {}
+
+
+def _entry_strength(item: SavedPassword) -> tuple[float, bool]:
+    key = id(item)
+    cached = _strength_by_entry.get(key)
+    if cached is not None and cached[0]() is item:
+        return cached[1]
+    result = _strength(item.password)
+    _strength_by_entry[key] = (weakref.ref(item, lambda _ref, key=key: _strength_by_entry.pop(key, None)), result)
+    return result
+
+
 def entry_strength_bits(password: str) -> float:
-    """Estimate search-space bits for a saved password from its character classes."""
-    return generator.password_strength_bits(password)
+    """Estimate bits for a saved password from its character classes, lowered when
+    it is built from a common password, word, keyboard run, sequence, year or repeat."""
+    return _strength(password)[0]
 
 
 def entry_is_weak(password: str) -> bool:
     """True when the estimate stays under the strong line (about 75 bits)."""
-    return not generator.is_strong_password(password)
+    return entry_strength_bits(password) < generator.STRONG_ENTROPY_BITS
+
+
+def saved_entry_is_weak(item: SavedPassword) -> bool:
+    """entry_is_weak for a saved entry, reusing the estimate while the entry lives."""
+    return _entry_strength(item)[0] < generator.STRONG_ENTROPY_BITS
 
 
 def strength_warning_for(item: SavedPassword) -> str:
     """Short note when this entry's password is under the strong line."""
-    if not entry_is_weak(item.password):
+    bits, patterned = _entry_strength(item)
+    if bits >= generator.STRONG_ENTROPY_BITS:
         return ""
-    bits = entry_strength_bits(item.password)
     tier = generator.strength_tier(bits)
+    if patterned:
+        return f"{tier} password (about {round(bits)} bits): it follows a common password or pattern."
     return f"{tier} password (about {round(bits)} bits)."
 
 
 def weak_password_names(items: list[SavedPassword]) -> list[str]:
     """Names of entries whose passwords stay under the strong line."""
-    return [item.name for item in items if entry_is_weak(item.password)]
+    return [item.name for item in items if saved_entry_is_weak(item)]
 
 
 def _parse_stamp_day(stamp: str) -> date | None:
@@ -142,7 +183,7 @@ class HealthIndex:
         return self.breach_counts.get(password_sha1_hex(item.password), 0)
 
     def is_weak(self, item: SavedPassword) -> bool:
-        return entry_is_weak(item.password)
+        return saved_entry_is_weak(item)
 
     def is_stale(self, item: SavedPassword) -> bool:
         return entry_is_stale(item, today=self.today)

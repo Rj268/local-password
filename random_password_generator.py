@@ -358,8 +358,21 @@ _ASCII_DIGITS = "0123456789"
 _WORD_VOCABULARY: frozenset[str] | None = None
 
 
+_ASCII_LOWER_TABLE = str.maketrans(_ASCII_UPPER, _ASCII_LOWER)
+_LEET_TRANSLATIONS = tuple(str.maketrans(table) for table in _LEET_TABLES)
+_COMMON_LONGEST = max(len(word) for word in COMMON_PASSWORDS)
+_longest_word_cache: tuple[frozenset[str], int] | None = None
+
+
 def _ascii_lower(text: str) -> str:
-    return "".join(chr(ord(char) + 32) if "A" <= char <= "Z" else char for char in text)
+    return text.translate(_ASCII_LOWER_TABLE)
+
+
+def _longest_word(words: frozenset[str]) -> int:
+    global _longest_word_cache
+    if _longest_word_cache is None or _longest_word_cache[0] is not words:
+        _longest_word_cache = (words, max((len(word) for word in words), default=0))
+    return _longest_word_cache[1]
 
 
 def wordlist_vocabulary() -> frozenset[str]:
@@ -401,18 +414,22 @@ def _case_bits(token: str) -> float:
 def _dictionary_cost(token: str, words: frozenset[str]) -> float | None:
     if len(token) < 3 or not token.isascii():
         return None
-    lowered = _ascii_lower(token)
-    best: float | None = None
     vocabularies = ((COMMON_PASSWORDS, math.log2(len(COMMON_PASSWORDS))),)
+    longest = _COMMON_LONGEST
     if len(words) > 1:
         vocabularies += ((words, math.log2(len(words))),)
-    for table in (None,) + _LEET_TABLES:
-        candidate = lowered if table is None else "".join(table.get(char, char) for char in lowered)
-        substitutions = sum(1 for left, right in zip(lowered, candidate) if left != right)
-        if table is not None and substitutions == 0:
+        longest = max(longest, _longest_word(words))
+    if len(token) > longest:
+        return None
+    lowered = _ascii_lower(token)
+    best: float | None = None
+    for translation in (None,) + _LEET_TRANSLATIONS:
+        candidate = lowered if translation is None else lowered.translate(translation)
+        if translation is not None and candidate == lowered:
             continue
         for vocabulary, base in vocabularies:
             if candidate in vocabulary:
+                substitutions = sum(1 for left, right in zip(lowered, candidate) if left != right)
                 cost = base + _case_bits(token) + substitutions
                 if best is None or cost < best:
                     best = cost
