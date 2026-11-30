@@ -6,6 +6,9 @@
 2. Skim or skip the short welcome.
 3. Open **Create**, choose **Generate password**, then **Save to Vault** and give it a name.
 4. Choose a passphrase. It must pass a strength check: common passwords, keyboard runs, and short patterns are refused. Four random words (the Words mode in **Create** makes them) pass; five or more are stronger. Write down the recovery key shown once.
+5. Next, type the two words of the recovery key that the app asks for. This checks you wrote it down; **Back** (desktop) or **Show key again** (Android) shows the key again. On the desktop, **Print recovery sheet** prints it instead.
+
+Coming from another password manager? Choose **Import passwords** in the welcome dialog or on the empty Vault page. **How to export from another password manager** lists where to find the CSV export in Chrome or Edge, Firefox, Bitwarden, 1Password, LastPass, and KeePassXC. The export file is not encrypted: delete it after importing.
 
 ## Every day
 
@@ -14,6 +17,8 @@
 - **Lock** — Hides the vault until you unlock with the passphrase or recovery key.
 - **Settings → Lock on open** — Optional. When on, the app asks for the passphrase as soon as it starts.
 - **One window per vault** (desktop) — Opening Local Password again while it is open shows **Local Password is already open**; switch to the window you already have. If another app such as a sync tool replaces the vault file while it is open, your next change is not saved: the window shows the latest version so you can make the change again.
+- **Password health** — Weak means the password is short or follows a common pattern, such as a well-known password, a word with a year, a keyboard run, or a repeat. It is a local estimate, not a guarantee.
+- **Autofill** (Android and the browser extension) — Offers logins whose saved website matches the site, counting `www.example.com` and `example.com` as the same. Other subdomains, such as `login.example.com`, need their own entry.
 - **Vault → Check breaches** — Optional. Asks a public leak list whether a password appeared in known breaches. Only a short hash prefix is sent — not the password or vault. The password-health summary above search is calculated locally.
 
 ## Backup

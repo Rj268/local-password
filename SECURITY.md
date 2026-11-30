@@ -17,7 +17,8 @@ Local Password encrypts saved passwords on this computer. It is not a guarantee 
 - The desktop app has no code path that writes saved passwords unencrypted. A plaintext file left by very early versions is only read, to move it into the encrypted vault.
 - Only one desktop copy of the app opens a given vault at a time. Every save, passphrase change, recovery-key upgrade, and first-vault creation also checks that the vault file is still the one this window read, so a second copy, a sync tool, or a restored file is not silently overwritten. If the file now opens with a different passphrase, the window locks. Import vault and Restore backup replace the file on purpose, after you confirm and after a backup of the current file is saved.
 - Android applies vault changes one at a time on top of the latest saved list, and a change that finishes after you lock does not unlock the vault again.
-- Password health checks (weak, reused, stale) run only against entries already in the local vault.
+- Password health checks (weak, reused, stale) run only against entries already in the local vault. The weak check also applies the pattern-aware estimate and flags a saved password it puts under about 50 bits. Results are cached per entry in memory while the vault is open and hold no password text.
+- Autofill on Android and the browser extension fill a login only when its saved site is the requested site, with `www.` and the bare domain treated as one site and a saved address without a scheme read as `https://`. The browser extension also requires the same port and an https saved address.
 - Optional breach checks use Have I Been Pwned’s k-anonymity range API: only the first five characters of a SHA-1 password hash leave this computer. The password, full hash, vault file, and passphrase are never sent. Results stay in the current unlocked session.
 
 ## What is not guaranteed
@@ -30,7 +31,9 @@ Local Password encrypts saved passwords on this computer. It is not a guarantee 
 - The one-copy check uses operating-system file locks in the vault folder. On network or synced folders that cannot lock, a second copy can open; the check before each save still refuses to overwrite a changed file. The check covers copies under the same user account and data folder only.
 - Lock on open is optional and off by default. When on, the app prompts for the passphrase at startup if a vault already exists.
 - Breach checks need a network request to api.pwnedpasswords.com when you choose Check breaches. Turning the machine offline simply means that check cannot run; the vault still works.
-- Generator strength labels estimate search-space size from length and alphabet (or word count), which is accurate for generated passwords. The vault passphrase check uses a pattern-aware estimate instead. Neither is a proof that a password is safe against every attacker, and the passphrase estimate only knows the EFF word list and a short common-password list.
+- Generator strength labels estimate search-space size from length and alphabet (or word count), which is accurate for generated passwords. The vault passphrase check and the saved-password health check use a pattern-aware estimate instead. None is a proof that a password is safe against every attacker. The pattern estimate only knows the EFF word list, a short common-password list, keyboard rows, sequences, years, and repeats; for example, it misses keyboard zig-zags such as `1q2w3e4r5t6y`.
+- Autofill site matching does not use the Public Suffix List, so it does not treat other subdomains (`login.example.com`) as the same site as `example.com`; save a separate entry for them.
+- The printed recovery sheet is as sensitive as the key itself. The print dialog may offer printing to a file; a file written that way is not encrypted.
 - Losing both the passphrase and the recovery key makes the vault unrecoverable by design. There is no backdoor.
 - This project has not yet published an independent security audit. Treat that as an open item before relying on it for high-risk use.
 

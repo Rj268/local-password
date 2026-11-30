@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-Security, data-safety, and performance work. Not yet released.
+Security, data-safety, performance, and accessibility work. Not yet released.
 
 - Desktop **Import vault** now asks for the imported vault's passphrase or recovery key and shows how many entries it holds before anything changes. A wrong secret leaves the current vault untouched.
 - Desktop keeps encrypted automatic backups in `backups/` next to the vault: one per day of changes (last 10), and one before every import, merge, or CSV import (a separate last 10). **Settings → Restore backup** opens that folder. Backups stay sealed with the passphrase in use when they were made. Changing the passphrase removes this vault's backups and keeps backups of a vault that an import replaced.
@@ -17,6 +17,11 @@ Security, data-safety, and performance work. Not yet released.
 - Removed the unused desktop plaintext writer and other dead code. Plaintext files from very early versions still migrate into the encrypted vault.
 - Development: tests run on every pull request for Linux desktop, the browser extension, Android unit tests and lint, and Windows (tests plus the PyInstaller build). Entry records, health checks, and breach lookups moved out of `password_app.py` into `vault_model.py`, `vault_health.py`, and `breach_check.py`.
 - Android build fixes: the entry date separator no longer shows garbled characters, and line endings in `gradlew.bat` and the release keystore script are normalized.
+- After showing a new recovery key, desktop and Android hide it and ask for two of its words, so the key cannot be skipped by ticking a box. **Back** (desktop) or **Show key again** (Android) shows it again. Desktop also offers **Print recovery sheet**, which prints the numbered words through the system print dialog without saving a copy.
+- **Import passwords** now appears in the welcome dialog, on the empty dashboard and on the empty Vault page, with export steps for Chrome or Edge, Firefox, Bitwarden, 1Password, LastPass, and KeePassXC. Android can import a CSV before anything is saved: it asks for a new passphrase and creates the vault with the imported entries. Desktop now reads the chosen file before asking to unlock or create the vault, so cancelling or choosing an unusable file no longer creates an empty vault.
+- Password health now catches passwords built from common passwords, words, keyboard runs, years and repeats. `P@ssw0rd2024!` used to rate Strong (85 bits) and now rates Very weak (about 25 bits), with a note that it follows a common pattern. Random passwords the generator calls strong are unaffected. On desktop, the first refresh after unlocking a 1,000-entry vault takes about 0.4 s longer; later refreshes are unchanged.
+- Android Autofill and the browser extension treat `www.example.com` and `example.com` as the same site, and a saved address typed without `https://` now matches. Other subdomains still need their own entry.
+- Accessibility: light-theme hint text now meets WCAG AA contrast (4.5:1). Desktop controls have screen-reader names and labels (including per-entry buttons such as **Copy password for Mail**), keyboard focus shows a 2-pixel outline, and text follows the system text size. On Android, masked passwords read as "Password hidden" and the Autofill account list reads as one selectable choice per login.
 
 ## 1.31.10
 
