@@ -19,9 +19,20 @@ To make these required, enable branch protection for `main` in the repository se
 - `vault_health.py` — weak, reused, stale, and breached checks. `HealthIndex` groups reused passwords once per list so checking every entry stays linear.
 - `breach_check.py` — the Have I Been Pwned range client; the only desktop module that calls that service.
 - `vault_sync.py` — Send vault / Receive vault.
+- `i18n.py` — looks up translations of on-screen text; see [Translations](#translations).
 - `random_password_generator.py` — the generator and command line.
 
 `password_app` re-exports the names that moved, so `password_app.SavedPassword` and similar still work. New files must be added to `packaging/build-deb.sh` and `packaging/linux/verify-package.py`; the PyInstaller builds list them as hidden imports.
+
+## Translations
+
+On-screen text in the desktop modules goes through `_()` or, when it depends on a count, `ngettext()` from `i18n.py`. The English text is the message id. Pass whole sentences with named fields, such as `_("Saved {name}.").format(name=name)`, so translators can reorder them; do not build sentences by joining pieces.
+
+- `python3 tools/extract_messages.py` rewrites `po/local-password.pot` from the source. The tests fail when the template is out of date, when a `.format()` call does not fill exactly the fields of its message, or when a literal reaches a label, button, title, placeholder, tooltip or accessible name without `_()`.
+- `LOCAL_PASSWORD_PSEUDO_LOCALE=1 python3 password_app.py` shows every translated string accented, bracketed and about 30% longer, so untranslated text and clipped layouts stand out.
+- A translation is compiled with `msgfmt` to `locale/<language>/LC_MESSAGES/local-password.mo` next to `i18n.py` and picked by `LANGUAGE`, `LC_ALL`, `LC_MESSAGES` or `LANG`. No translations ship yet, and the packages do not install a `locale` folder.
+
+On Android, on-screen text lives in `android/app/src/main/res/values/strings.xml` and is read with `stringResource()` or `getString()`; counts use `<plurals>`. Debug builds enable the `en-XA` and `ar-XB` pseudo-locales (Settings > System > Languages, after enabling Developer options).
 
 ## Linux
 
