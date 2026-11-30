@@ -1799,10 +1799,65 @@ class VaultBackupTests(unittest.TestCase):
         items = [password_app.SavedPassword("A", "secret-a")]
         password_app.write_vault(self.material, items, self.path)
         password_app.write_vault(self.material, items + [password_app.SavedPassword("B", "secret-b")], self.path)
-        self.assertEqual(len(password_app.list_vault_backups(self.path)), 1)
+        password_app.backup_vault_file(self.path, reason="before-merge")
+        self.assertEqual(len(password_app.list_vault_backups(self.path)), 2)
         password_app.change_vault_credentials(items, "a-new-passphrase", path=self.path, n=2**14)
         self.assertEqual(password_app.list_vault_backups(self.path), [])
         self.assertEqual(password_app.open_vault("a-new-passphrase", self.path)[1], items)
+
+    def test_changing_the_passphrase_keeps_the_backup_of_a_vault_an_import_replaced(self):
+        replaced = [password_app.SavedPassword("Old bank", "secret-old")]
+        password_app.write_vault(self.material, replaced, self.path)
+        kept = password_app.backup_vault_file(self.path, reason="before-import")
+        imported = _backup_material("imported-passphrase")
+        items = [password_app.SavedPassword("Email", "secret-email")]
+        password_app.write_vault(imported, items, self.path, auto_backup=False)
+        password_app.backup_vault_file(
+            self.path, now=password_app.datetime.now(password_app.timezone.utc) + timedelta(seconds=1)
+        )
+        self.assertEqual(len(password_app.list_vault_backups(self.path)), 2)
+
+        password_app.change_vault_credentials(items, "a-new-passphrase", path=self.path, n=2**14)
+
+        self.assertEqual(password_app.list_vault_backups(self.path), [kept])
+        self.assertEqual(password_app.open_vault("backup-passphrase", kept)[1], replaced)
+
+    def test_changing_the_passphrase_keeps_backups_of_a_legacy_vault(self):
+        legacy = password_app.new_vault_key("legacy-passphrase", n=2**14)
+        password_app.write_vault(legacy, [password_app.SavedPassword("Old", "secret-old")], self.path)
+        kept = password_app.backup_vault_file(self.path, reason="before-import")
+        items = [password_app.SavedPassword("A", "secret-a")]
+        password_app.write_vault(self.material, items, self.path, auto_backup=False)
+        password_app.change_vault_credentials(items, "a-new-passphrase", path=self.path, n=2**14)
+        self.assertEqual(password_app.list_vault_backups(self.path), [kept])
+
+    def test_daily_and_event_backups_are_pruned_separately(self):
+        start = password_app.datetime(2026, 1, 1, tzinfo=password_app.timezone.utc)
+        for day in range(3):
+            password_app.write_vault(
+                self.material, [password_app.SavedPassword("Entry", f"daily-{day}")], self.path, auto_backup=False
+            )
+            password_app.backup_vault_file(self.path, now=start + timedelta(days=day))
+        for merge in range(password_app.MAX_VAULT_BACKUPS + 2):
+            password_app.write_vault(
+                self.material, [password_app.SavedPassword("Entry", f"merge-{merge}")], self.path, auto_backup=False
+            )
+            password_app.backup_vault_file(
+                self.path, reason="before-merge", now=start + timedelta(days=5, minutes=merge)
+            )
+        backups = password_app.list_vault_backups(self.path)
+        daily = [backup for backup in backups if backup.name.endswith("-auto.vault")]
+        merges = [backup for backup in backups if backup.name.endswith("-before-merge.vault")]
+        self.assertEqual(len(daily), 3)
+        self.assertEqual(len(merges), password_app.MAX_VAULT_BACKUPS)
+
+    def test_an_event_backup_does_not_postpone_the_daily_one(self):
+        password_app.write_vault(self.material, [password_app.SavedPassword("A", "secret-a")], self.path)
+        password_app.backup_vault_file(self.path, reason="before-merge")
+        password_app.write_vault(self.material, [password_app.SavedPassword("B", "secret-b")], self.path)
+        names = [backup.name for backup in password_app.list_vault_backups(self.path)]
+        self.assertEqual(sum(name.endswith("-auto.vault") for name in names), 1)
+        self.assertEqual(sum(name.endswith("-before-merge.vault") for name in names), 1)
 
     def test_locked_material_is_refused_without_touching_the_file(self):
         password_app.write_vault(self.material, [password_app.SavedPassword("A", "secret-a")], self.path)

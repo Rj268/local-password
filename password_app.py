@@ -87,6 +87,7 @@ VAULT_BACKUP_INTERVAL_SECONDS = 24 * 60 * 60
 VAULT_BACKUP_PREFIX = "saved-"
 VAULT_BACKUP_SUFFIX = ".vault"
 VAULT_BACKUP_STAMP_FORMAT = "%Y%m%dT%H%M%S%fZ"
+VAULT_BACKUP_DAILY_TAG = "auto"
 MAX_USERNAME_LENGTH = 200
 MAX_URL_LENGTH = 500
 MAX_NOTES_LENGTH = 2000
@@ -1961,6 +1962,13 @@ def _backup_stamp(candidate: Path) -> datetime | None:
         return None
 
 
+def _is_daily_backup(candidate: Path) -> bool:
+    """Daily backups are tagged "auto"; others were taken before an import, merge, or CSV import."""
+    stem = candidate.name[len(VAULT_BACKUP_PREFIX):-len(VAULT_BACKUP_SUFFIX)]
+    parts = stem.split("-", 1)
+    return len(parts) == 1 or parts[1] == VAULT_BACKUP_DAILY_TAG
+
+
 def list_vault_backups(path: Path | None = None) -> list[Path]:
     """Encrypted vault backups, newest first."""
     directory = vault_backup_directory(path)
@@ -1980,14 +1988,17 @@ def list_vault_backups(path: Path | None = None) -> list[Path]:
 def backup_vault_file(
     path: Path | None = None,
     *,
-    reason: str = "auto",
+    reason: str = VAULT_BACKUP_DAILY_TAG,
     now: datetime | None = None,
     keep: int = MAX_VAULT_BACKUPS,
 ) -> Path | None:
     """Copy the encrypted vault file into backups/ and prune the oldest copies.
 
     The bytes are copied unchanged, so a backup opens with the passphrase or
-    recovery key that sealed it. Returns None when there is no vault file.
+    recovery key that sealed it. Daily backups and backups taken before an
+    import, merge, or CSV import are pruned separately, `keep` of each, so a
+    busy day of merges cannot push out the daily history. Returns None when
+    there is no vault file.
     """
     path = vault_path() if path is None else path
     if path.is_symlink():
@@ -2003,16 +2014,18 @@ def backup_vault_file(
         os.chmod(directory, 0o700)
     except OSError:
         pass
-    existing = list_vault_backups(path)
+    tag = re.sub(r"[^a-z0-9]+", "-", reason.casefold()).strip("-") or VAULT_BACKUP_DAILY_TAG
+    daily = tag == VAULT_BACKUP_DAILY_TAG
+    existing = [backup for backup in list_vault_backups(path) if _is_daily_backup(backup) == daily]
     if existing and existing[0].read_bytes() == blob:
         return existing[0]
     moment = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
-    tag = re.sub(r"[^a-z0-9]+", "-", reason.casefold()).strip("-") or "auto"
     target = directory / (
         f"{VAULT_BACKUP_PREFIX}{moment.strftime(VAULT_BACKUP_STAMP_FORMAT)}-{tag}{VAULT_BACKUP_SUFFIX}"
     )
     _atomic_write_vault(target, blob)
-    for stale in list_vault_backups(path)[max(1, keep):]:
+    same_kind = [backup for backup in list_vault_backups(path) if _is_daily_backup(backup) == daily]
+    for stale in same_kind[max(1, keep):]:
         try:
             stale.unlink()
         except OSError:
@@ -2023,7 +2036,7 @@ def backup_vault_file(
 def _backup_due(path: Path, now: datetime | None = None) -> bool:
     if not path.is_file() or path.is_symlink():
         return False
-    backups = list_vault_backups(path)
+    backups = [backup for backup in list_vault_backups(path) if _is_daily_backup(backup)]
     if not backups:
         return True
     newest = _backup_stamp(backups[0])
@@ -2033,10 +2046,37 @@ def _backup_due(path: Path, now: datetime | None = None) -> bool:
     return (moment - newest).total_seconds() >= VAULT_BACKUP_INTERVAL_SECONDS
 
 
-def remove_vault_backups(path: Path | None = None) -> int:
-    """Delete every automatic backup. Used after the passphrase changes."""
+def _vault_key_section(blob: bytes) -> bytes | None:
+    """The header and key wraps, identical in every file sealed with the same key material."""
+    if blob.startswith(VAULT_MAGIC_V2):
+        size = 48 + WRAP_LEN + WRAP_LEN
+    elif blob.startswith(VAULT_MAGIC):
+        size = 32
+    else:
+        return None
+    return blob[:size] if len(blob) > size else None
+
+
+def remove_vault_backups(path: Path | None = None, *, sealed_like: bytes | None = None) -> int:
+    """Delete automatic backups. Used after the passphrase changes.
+
+    With sealed_like (the bytes of a vault file), only backups sealed with that
+    file's key material are deleted: the copies of this vault that its retired
+    passphrase and recovery key would still open. Backups of other vaults, such
+    as the one an import replaced, are kept.
+    """
+    section = None if sealed_like is None else _vault_key_section(sealed_like)
+    if sealed_like is not None and section is None:
+        return 0
     removed = 0
     for backup in list_vault_backups(path):
+        if section is not None:
+            try:
+                with open(backup, "rb") as stream:
+                    if stream.read(len(section)) != section:
+                        continue
+            except OSError:
+                continue
         try:
             backup.unlink()
             removed += 1
@@ -2111,13 +2151,20 @@ def change_vault_credentials(
     """Seal the vault under a new passphrase and recovery key.
 
     The previous passphrase and recovery key stop opening the file. Automatic
-    backups sealed with them are removed once the new file is written.
-    Returns the new key material and the recovery key to show once.
+    backups sealed with them are removed once the new file is written; backups
+    of other vaults are kept. Returns the new key material and the recovery key
+    to show once.
     """
+    path = vault_path() if path is None else path
     recovery = new_recovery_key() if recovery_key is None else require_recovery_key(recovery_key)
     material = new_vault_key(new_passphrase, recovery, n=n)
+    try:
+        previous = path.read_bytes() if path.is_file() and not path.is_symlink() else None
+    except OSError:
+        previous = None
     write_vault(material, items, path, auto_backup=False)
-    remove_vault_backups(path)
+    if previous is not None:
+        remove_vault_backups(path, sealed_like=previous)
     return material, recovery
 
 
@@ -3075,7 +3122,7 @@ class PasswordWindow:
             self._refresh_dashboard()
         self._sync_note(
             "Passphrase changed. The old passphrase and recovery key no longer open this vault, "
-            "and backups sealed with them were removed."
+            "and its backups sealed with them were removed. Backups of other vaults were kept."
         )
 
     def on_export_vault(self, *_args) -> None:
@@ -3936,7 +3983,7 @@ class PasswordWindow:
         backup_hint = gtk.Label(
             label=(
                 f"An encrypted backup is kept each day you change the vault (last {MAX_VAULT_BACKUPS}), "
-                "and before an import replaces it."
+                f"and before each import, merge, or CSV import (also the last {MAX_VAULT_BACKUPS})."
             ),
             xalign=0,
         )
