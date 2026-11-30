@@ -19,7 +19,7 @@
 
 - **Settings → Export vault** copies the encrypted file. Keep it private.
 - **Import vault** first asks for the passphrase or recovery key of the file you chose and tells you how many entries it holds. Only then does it offer to replace the vault on this computer, and it saves an encrypted copy of the current vault before replacing it.
-- **Automatic backups** (desktop) — An encrypted copy of the vault is kept in the `backups` folder next to it, once per day you make changes (the last 10 are kept), and before every import, merge, or CSV import. **Settings → Restore backup** opens that folder; restoring works like Import vault. Backups open with the passphrase that was in use when they were made, so changing the passphrase removes them. Export a fresh copy afterwards if you want one.
+- **Automatic backups** (desktop) — An encrypted copy of the vault is kept in the `backups` folder next to it, once per day you make changes (the last 10 are kept), and before every import, merge, or CSV import (a separate last 10). **Settings → Restore backup** opens that folder; restoring works like Import vault. Backups open with the passphrase that was in use when they were made, so changing the passphrase removes this vault's backups. Backups of a vault that an import replaced are kept. Export a fresh copy afterwards if you want one.
 - Send / Receive vault moves that encrypted file to another device on the same Wi-Fi. The passphrase is not sent. After three wrong pairing codes the offer stops and nothing is sent; start a new offer to try again.
 
 ## Android lock
