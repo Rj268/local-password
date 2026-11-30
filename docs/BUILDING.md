@@ -32,7 +32,7 @@ On-screen text in the desktop modules goes through `_()` or, when it depends on 
 - `LOCAL_PASSWORD_PSEUDO_LOCALE=1 python3 password_app.py` shows every translated string accented, bracketed and about 30% longer, so untranslated text and clipped layouts stand out.
 - A translation is compiled with `msgfmt` to `locale/<language>/LC_MESSAGES/local-password.mo` next to `i18n.py` and picked by `LANGUAGE`, `LC_ALL`, `LC_MESSAGES` or `LANG`. No translations ship yet, and the packages do not install a `locale` folder.
 
-On Android, on-screen text lives in `android/app/src/main/res/values/strings.xml` and is read with `stringResource()` or `getString()`; counts use `<plurals>`. Debug builds enable the `en-XA` and `ar-XB` pseudo-locales (Settings > System > Languages, after enabling Developer options).
+On Android, on-screen text lives in `android/app/src/main/res/values/strings.xml` and is read with `stringResource()` in composables, `LocalResources.current.getString()` inside their callbacks, and `getString()` elsewhere; counts use `<plurals>`. The `vault` module has no Android resources, so its messages go through `VaultText.text()` with the English text as the id; `VaultStrings.kt` in the app maps each one to a `vault_*` resource. `StringResourcesTest` fails when app code shows a literal, when a vault message has no resource with the same English, or when a call passes the wrong number of format arguments. Debug builds enable the `en-XA` and `ar-XB` pseudo-locales: pick them under the app's language in Android Settings, or run `adb shell cmd locale set-app-locales <package> --locales en-XA`.
 
 ## Linux
 
