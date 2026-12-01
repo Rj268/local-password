@@ -12,7 +12,7 @@ command = [sys.executable, '-m', 'PyInstaller', '--noconfirm', '--clean', '--con
            '--workpath', str(root / 'build/browser-host'), '--specpath', str(root / 'build/browser-host'),
            '--paths', str(root), '--hidden-import', 'password_app', '--hidden-import', 'vault_sync',
            '--hidden-import', 'vault_model', '--hidden-import', 'vault_health', '--hidden-import', 'breach_check',
-           '--hidden-import', 'i18n',
+           '--hidden-import', 'totp', '--hidden-import', 'browser_bridge', '--hidden-import', 'i18n',
            '--hidden-import', 'gi.repository.Gtk', '--hidden-import', 'gi.repository.Gdk',
            '--hidden-import', 'gi.repository.GLib', '--hidden-import', 'cairo']
 if sys.platform == 'win32':

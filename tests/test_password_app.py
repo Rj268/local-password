@@ -7,12 +7,14 @@ import os
 import stat
 import string
 import tempfile
+import unicodedata
 import unittest
 from datetime import timedelta
 from pathlib import Path
 from unittest.mock import patch
 
 import password_app
+from browser_bridge import BrowserSession
 
 
 class GenerateTests(unittest.TestCase):
@@ -299,6 +301,41 @@ class VaultTests(unittest.TestCase):
     def test_short_passphrase_is_refused(self) -> None:
         with self.assertRaises(ValueError):
             password_app.new_vault_key("short")
+
+    def test_composed_and_decomposed_passphrases_open_the_same_vault(self) -> None:
+        composed = unicodedata.normalize("NFC", "contraseña-café")
+        decomposed = unicodedata.normalize("NFD", composed)
+        self.assertNotEqual(composed, decomposed)
+        with tempfile.TemporaryDirectory() as directory:
+            for typed_at_creation in (composed, decomposed):
+                path = Path(directory) / "saved.vault"
+                material = password_app.new_vault_key(typed_at_creation, password_app.new_recovery_key(), n=2**14)
+                password_app.write_vault(material, self._items(), path, auto_backup=False)
+                for typed_at_unlock in (composed, decomposed):
+                    _key, items = password_app.open_vault(typed_at_unlock, path)
+                    self.assertEqual(items, self._items())
+                blob = path.read_bytes()
+                header = blob[:48]
+                kek = password_app._derive_key(composed, material.salt, 2**14, 8, 1)
+                wrap = blob[48 : 48 + password_app.WRAP_LEN]
+                self.assertEqual(password_app._unwrap_dek(kek, wrap, header), material.key)
+
+    def test_vault_sealed_from_a_decomposed_passphrase_still_opens(self) -> None:
+        fixture = Path(__file__).resolve().parents[1] / "android" / "vault" / "src" / "test" / "resources" / "decomposed-passphrase.vault"
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "saved.vault"
+            path.write_bytes(fixture.read_bytes())
+            for form in ("NFC", "NFD"):
+                _key, items = password_app.open_vault(unicodedata.normalize(form, "contraseña-café"), path)
+                self.assertEqual([item.name for item in items], ["Café"])
+            _key, items = password_app.open_vault("alpha bravo charlie delta echo foxtrot golf hotel", path)
+            self.assertEqual([item.name for item in items], ["Café"])
+            with self.assertRaises(ValueError):
+                password_app.open_vault("contrasena-cafe", path)
+
+    def test_ascii_passphrases_derive_once(self) -> None:
+        self.assertEqual(password_app.passphrase_forms("plain-ascii-passphrase"), ["plain-ascii-passphrase"])
+        self.assertEqual(len(password_app.passphrase_forms(unicodedata.normalize("NFD", "café-crème"))), 2)
 
     def test_recovery_key_opens_the_vault_without_being_stored(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -823,7 +860,7 @@ class VaultTests(unittest.TestCase):
             ),
         ]
         text = password_app.format_password_csv(items)
-        self.assertTrue(text.startswith("name,username,password,url,notes,category\n"))
+        self.assertTrue(text.startswith("name,username,password,url,notes,category,totp\n"))
         self.assertIn('"Quoted, Name"', text)
         self.assertIn('"pass,word"', text)
         back = password_app.parse_password_csv(text)
@@ -835,6 +872,37 @@ class VaultTests(unittest.TestCase):
         self.assertEqual(back[1].password, "pass,word")
         with self.assertRaises(ValueError):
             password_app.format_password_csv([])
+
+    def test_two_factor_keys_import_from_each_manager_and_export(self) -> None:
+        key = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
+        link = f"otpauth://totp/Site:me?secret={key}&issuer=Site"
+        for header, value, stored in (
+            ("login_totp", key.lower(), key),
+            ("OTPAuth", link, link),
+            ("TOTP", "gezd gnbv gy3t qojq gezd gnbv gy3t qojq", key),
+            ("totp", "not-a-key", "not-a-key"),
+        ):
+            with self.subTest(header=header):
+                items = password_app.parse_password_csv(f"name,password,{header}\nSite,secret,{value}\n")
+                self.assertEqual(items[0].extras, {"totp": stored})
+        plain = password_app.parse_password_csv("name,password\nSite,secret\n")
+        self.assertEqual(plain[0].extras, {})
+        item = password_app.SavedPassword("Site", "secret", extras={"totp": key})
+        back = password_app.parse_password_csv(password_app.format_password_csv([item]))
+        self.assertEqual(back[0].extras, {"totp": key})
+
+    def test_two_factor_key_survives_the_vault_and_merges(self) -> None:
+        key = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "saved.vault"
+            material = password_app.new_vault_key("passphrase-here", password_app.new_recovery_key(), n=2**14)
+            password_app.write_vault(material, [password_app.SavedPassword("Site", "secret", extras={"totp": key})], path)
+            _key, loaded = password_app.open_vault("passphrase-here", path)
+        self.assertEqual(loaded[0].extras, {"totp": key})
+        merged, _splits = password_app.merge_entries(
+            [password_app.SavedPassword("Site", "secret")], loaded, conflict_suffix=" (imported)"
+        )
+        self.assertEqual(merged[0].extras, {"totp": key})
 
     def test_change_vault_credentials_keeps_items_and_retires_old_secrets(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -1427,6 +1495,69 @@ class DesktopMirrorTests(unittest.TestCase):
             return self.gtk.ResponseType.CANCEL
         with patch.object(self.gtk.Dialog, "run", inspect):
             self.assertIsNone(self.window._edit_entry_dialog(password_app.SavedPassword("Example", "test")))
+
+    def _totp_field(self, dialog):
+        return next(
+            child for child in _gtk_descendants(dialog)
+            if isinstance(child, self.gtk.Entry) and child.get_accessible().get_name() == "Two-factor key (TOTP)"
+        )
+
+    def test_editor_saves_a_two_factor_key_after_an_unreadable_one_is_fixed(self):
+        answers = iter(["not-a-key", "gezd gnbv gy3t qojq gezd gnbv gy3t qojq"])
+        problems = []
+
+        def type_key(dialog):
+            field = self._totp_field(dialog)
+            self.assertFalse(field.get_visibility())
+            problems.extend(
+                child.get_text() for child in _gtk_descendants(dialog)
+                if isinstance(child, self.gtk.Label) and "not recognized" in child.get_text()
+            )
+            field.set_text(next(answers))
+            return self.gtk.ResponseType.OK
+
+        with patch.object(self.gtk.Dialog, "run", type_key):
+            edited = self.window._edit_entry_dialog(password_app.SavedPassword("Site", "secret", extras={"other": 1}))
+        self.assertEqual(len(problems), 1)
+        self.assertEqual(edited.extras, {"other": 1, "totp": "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"})
+
+        def clear_key(dialog):
+            self.assertEqual(self._totp_field(dialog).get_text(), "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ")
+            self._totp_field(dialog).set_text("")
+            return self.gtk.ResponseType.OK
+
+        with patch.object(self.gtk.Dialog, "run", clear_key):
+            cleared = self.window._edit_entry_dialog(edited)
+        self.assertEqual(cleared.extras, {"other": 1})
+
+    def test_details_show_and_copy_the_current_one_time_code(self):
+        import totp
+
+        key = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
+        item = password_app.SavedPassword("Site", "secret", extras={"totp": key})
+        before = totp.totp_code(totp.parse_totp(key))[0]
+        row = self.window._saved_detail_row(item)
+        after = totp.totp_code(totp.parse_totp(key))[0]
+        texts = [child.get_text() for child in _gtk_descendants(row) if isinstance(child, self.gtk.Label)]
+        shown = [text for text in texts if text.startswith("One-time code")]
+        self.assertEqual(len(shown), 1)
+        self.assertTrue(any(totp.grouped_code(code) in shown[0] for code in (before, after)), shown)
+        button = next(
+            child for child in _gtk_descendants(row)
+            if isinstance(child, self.gtk.Button) and child.get_label() == "Copy code"
+        )
+        self.assertEqual(button.get_accessible().get_name(), "Copy one-time code for Site")
+        with patch.object(self.window, "on_copy_text") as copied:
+            button.clicked()
+        self.assertIn(copied.call_args[0][0], {before, after, totp.totp_code(totp.parse_totp(key))[0]})
+        row.destroy()
+
+    def test_details_flag_an_unreadable_two_factor_key(self):
+        row = self.window._saved_detail_row(password_app.SavedPassword("Site", "secret", extras={"totp": "nope"}))
+        texts = [child.get_text() for child in _gtk_descendants(row) if isinstance(child, self.gtk.Label)]
+        self.assertTrue(any("could not be read" in text for text in texts))
+        self.assertFalse(any(text.startswith("One-time code") for text in texts))
+        row.destroy()
 
     def test_slider_and_switches_control_generated_passwords(self):
         w = self.window
@@ -2204,3 +2335,169 @@ class NewPassphraseStrengthTests(unittest.TestCase):
     def test_unlocking_does_not_apply_the_new_passphrase_rules(self):
         result, _seen = self._answer(["password1"], confirm=False)
         self.assertEqual(result, "password1")
+
+
+@unittest.skipUnless(os.environ.get("DISPLAY"), "needs a graphical session")
+class BrowserFillWindowTests(unittest.TestCase):
+    """The running app answers browser fills; one unlock covers a short session."""
+
+    ORIGIN = "https://example.com"
+
+    def setUp(self):
+        import gi
+
+        gi.require_version("Gtk", "3.0")
+        gi.require_version("Gdk", "3.0")
+        from gi.repository import Gdk, Gtk
+
+        self.gtk = Gtk
+        self.directory = tempfile.TemporaryDirectory()
+        self.environment = patch.dict(os.environ, {"XDG_DATA_HOME": self.directory.name})
+        self.environment.start()
+        password_app.install_styles(Gtk, Gdk)
+        self.items = [
+            password_app.SavedPassword("Example", "synthetic-example", username="synthetic-user", url="https://example.com/login"),
+            password_app.SavedPassword("Other", "synthetic-other", url="https://other.example"),
+        ]
+        password_app.write_vault(_backup_material("browser-passphrase"), self.items)
+        self.window = password_app.PasswordWindow(Gtk, Gdk)
+        self.now = [1000.0]
+        self.window._browser_session = BrowserSession(clock=lambda: self.now[0])
+        self.prompts: list[str] = []
+        self.answers = iter(())
+        self.chosen: list[list[str]] = []
+
+        def prompt(**kwargs):
+            self.prompts.append(kwargs.get("message") or "")
+            return next(self.answers, None)
+
+        def choose(origin, candidates):
+            self.chosen.append([item.name for item in candidates])
+            return candidates[0]
+
+        self.window._prompt_passphrase = prompt
+        self.window._choose_browser_login = choose
+
+    def tearDown(self):
+        self.window.stop_browser_bridge()
+        for window in self.window._open_modal_windows():
+            window.destroy()
+        self.window.window.destroy()
+        while self.gtk.events_pending():
+            self.gtk.main_iteration_do(False)
+        self.environment.stop()
+        self.directory.cleanup()
+
+    def _fill(self, *passphrases):
+        self.answers = iter(passphrases)
+        return self.window.answer_browser_request(self.ORIGIN)
+
+    def _approved(self):
+        return {"ok": True, "origin": self.ORIGIN, "username": "synthetic-user", "password": "synthetic-example"}
+
+    def test_two_fills_take_one_unlock(self):
+        self.assertIsNone(self.window.vault_key)
+        self.assertEqual(self._fill("browser-passphrase"), self._approved())
+        self.assertEqual(self._fill(), self._approved())
+        self.assertEqual(len(self.prompts), 1)
+        self.assertIn(self.ORIGIN, self.prompts[0])
+        self.assertEqual(self.chosen, [["Example"], ["Example"]])
+        self.assertIsNotNone(self.window.vault_key)
+        self.assertFalse(self.window.locked)
+
+    def test_an_unlocked_window_still_asks_once_for_the_browser(self):
+        self.window._prompt_passphrase = lambda **_kwargs: "browser-passphrase"
+        self.assertTrue(self.window._ensure_vault_key())
+        self.window._prompt_passphrase = lambda **kwargs: self.prompts.append("") or next(self.answers, None)
+        self.assertEqual(self._fill("browser-passphrase"), self._approved())
+        self.assertEqual(self._fill(), self._approved())
+        self.assertEqual(len(self.prompts), 1)
+
+    def test_the_session_runs_out(self):
+        self._fill("browser-passphrase")
+        self.now[0] += password_app.BrowserSession().seconds - 1
+        self.assertEqual(self._fill(), self._approved())
+        self.now[0] += 1
+        self.assertEqual(self._fill(), {"ok": False, "error": "cancelled"})
+        self.assertEqual(self._fill("browser-passphrase"), self._approved())
+        self.assertEqual(len(self.prompts), 3)
+
+    def test_locking_ends_the_session(self):
+        self._fill("browser-passphrase")
+        self.window._lock_saved()
+        self.assertFalse(self.window._browser_session.active)
+        self.assertEqual(self._fill(), {"ok": False, "error": "cancelled"})
+        self.assertEqual(len(self.prompts), 2)
+
+    def test_a_wrong_passphrase_releases_nothing(self):
+        self.assertEqual(self._fill("wrong-passphrase"), {"ok": False, "error": "unlock_failed"})
+        self.assertIsNone(self.window.vault_key)
+        self.assertFalse(self.window._browser_session.active)
+        self.assertEqual(self.chosen, [])
+
+    def test_no_match_is_reported_without_offering_logins(self):
+        self.answers = iter(["browser-passphrase"])
+        result = self.window.answer_browser_request("https://unknown.example")
+        self.assertEqual(result, {"ok": False, "error": "no_matching_login"})
+        self.assertEqual(self.chosen, [])
+        self.assertIn("https://unknown.example", self.window.status.get_text())
+
+    def test_declining_the_login_releases_nothing(self):
+        self.window._choose_browser_login = lambda origin, candidates: None
+        self.assertEqual(self._fill("browser-passphrase"), {"ok": False, "error": "cancelled"})
+
+    def test_the_chooser_offers_the_matches_and_needs_approval(self):
+        del self.window._choose_browser_login
+        self.window._browser_session.start()
+        seen = {}
+
+        def run(dialog, response):
+            texts = []
+            stack = list(dialog.get_content_area().get_children())
+            while stack:
+                child = stack.pop()
+                if isinstance(child, self.gtk.Label):
+                    texts.append(child.get_text())
+                if isinstance(child, self.gtk.ComboBoxText):
+                    seen["active"] = child.get_active_text()
+                if isinstance(child, self.gtk.Container):
+                    stack.extend(child.get_children())
+            seen["texts"] = texts
+            return response
+
+        matches = self.items[:1]
+        with patch.object(self.gtk.Dialog, "run", lambda dialog: run(dialog, self.gtk.ResponseType.OK)):
+            self.assertIs(self.window._choose_browser_login(self.ORIGIN, matches), matches[0])
+        self.assertEqual(seen["active"], "Example — synthetic-user")
+        self.assertIn(self.ORIGIN, seen["texts"])
+        self.assertTrue(any("10 minutes" in text for text in seen["texts"]))
+        self.assertTrue(any("will not be submitted" in text for text in seen["texts"]))
+        with patch.object(self.gtk.Dialog, "run", lambda dialog: run(dialog, self.gtk.ResponseType.CANCEL)):
+            self.assertIsNone(self.window._choose_browser_login(self.ORIGIN, matches))
+
+    def test_two_host_requests_through_the_bridge_take_one_unlock(self):
+        import threading
+
+        import browser_native
+
+        self.answers = iter(["browser-passphrase"])
+        self.assertTrue(self.window.start_browser_bridge())
+        results = []
+
+        def host():
+            for _ in range(2):
+                results.append(browser_native.answer(self.ORIGIN))
+
+        def never(origin):
+            raise AssertionError("the host asked for the passphrase itself")
+
+        with patch.object(browser_native, "choose_login", never):
+            thread = threading.Thread(target=host)
+            thread.start()
+            while thread.is_alive():
+                self.gtk.main_iteration_do(False)
+            thread.join()
+        self.assertEqual(results, [self._approved(), self._approved()])
+        self.assertEqual(len(self.prompts), 1)
+        self.window.stop_browser_bridge()
+        self.assertFalse((password_app.vault_path().parent / ".browser-bridge.key").exists())

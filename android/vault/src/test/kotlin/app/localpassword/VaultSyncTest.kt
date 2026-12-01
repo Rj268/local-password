@@ -27,6 +27,47 @@ class VaultSyncTest {
     }
 
     @Test
+    fun aThreeMegabyteVaultTransfers() {
+        val payload = "LPV2".toByteArray(Charsets.US_ASCII) + ByteArray(3 * 1024 * 1024) { it.toByte() }
+        val offer = VaultSync.Offer(payload, "123456")
+        offer.start()
+        try {
+            assertArrayEquals(payload, VaultSync.receiveVault("123456", "127.0.0.1:${offer.port}", 10_000))
+        } finally {
+            offer.stop()
+        }
+    }
+
+    @Test
+    fun anOversizedVaultIsRefusedAsTooLargeNotDamaged() {
+        val payload = "LPV2".toByteArray(Charsets.US_ASCII) + ByteArray(VaultSync.MAX_VAULT_BYTES)
+        val error = assertThrows<VaultException> { VaultSync.Offer(payload, "123456") }
+        assertTrue(error.message!!.contains("too large to send"))
+        assertTrue(error.message!!.contains("16 MB"))
+    }
+
+    @Test
+    fun receivingAnOversizedVaultSaysItIsTooLarge() {
+        java.net.ServerSocket(0, 1, java.net.InetAddress.getByName("127.0.0.1")).use { server ->
+            val answer = Thread {
+                server.accept().use { connection ->
+                    connection.getInputStream().readNBytes(10)
+                    val length = VaultSync.MAX_VAULT_BYTES + 1
+                    connection.getOutputStream().write(
+                        "OK".toByteArray(Charsets.US_ASCII) +
+                            byteArrayOf((length ushr 24).toByte(), (length ushr 16).toByte(), (length ushr 8).toByte(), length.toByte()),
+                    )
+                }
+            }.also { it.start() }
+            val error = assertThrows<VaultException> {
+                VaultSync.receiveVault("123456", "127.0.0.1:${server.localPort}", 5_000)
+            }
+            assertTrue(error.message!!.contains("too large to receive"))
+            answer.join(5_000)
+        }
+    }
+
+    @Test
     fun aWrongCodeIsRefused() {
         val payload = "LPV2".toByteArray(Charsets.US_ASCII) + ByteArray(60)
         val offer = VaultSync.Offer(payload, "123456")

@@ -26,6 +26,49 @@ class VaultSyncTests(unittest.TestCase):
         finally:
             offer.stop()
 
+    def test_a_three_megabyte_vault_transfers(self) -> None:
+        payload = b"LPV2" + bytes(range(256)) * (3 * 1024 * 4)
+        self.assertGreater(len(payload), 3 * 1024 * 1024)
+        offer = vault_sync.VaultOffer(payload, "123456")
+        offer.start()
+        try:
+            received = vault_sync.receive_vault("123456", f"127.0.0.1:{offer.port}", timeout=10)
+            self.assertEqual(received, payload)
+        finally:
+            offer.stop()
+
+    def test_an_oversized_vault_is_refused_as_too_large_not_damaged(self) -> None:
+        payload = b"LPV2" + b"\x00" * vault_sync.MAX_VAULT_BYTES
+        with self.assertRaises(ValueError) as caught:
+            vault_sync.VaultOffer(payload, "123456")
+        self.assertIn("too large to send", str(caught.exception))
+        self.assertIn("16 MB", str(caught.exception))
+        self.assertNotIn("damaged", str(caught.exception))
+
+    def test_receiving_an_oversized_vault_says_it_is_too_large(self) -> None:
+        server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        server.bind(("127.0.0.1", 0))
+        server.listen(1)
+        port = server.getsockname()[1]
+
+        def answer() -> None:
+            connection, _address = server.accept()
+            with connection:
+                connection.recv(10)
+                connection.sendall(b"OK" + (vault_sync.MAX_VAULT_BYTES + 1).to_bytes(4, "big"))
+
+        import threading
+
+        thread = threading.Thread(target=answer, daemon=True)
+        thread.start()
+        try:
+            with self.assertRaises(ValueError) as caught:
+                vault_sync.receive_vault("123456", f"127.0.0.1:{port}", timeout=5)
+            self.assertIn("too large to receive", str(caught.exception))
+        finally:
+            thread.join(timeout=5)
+            server.close()
+
     def test_wrong_code_is_refused(self) -> None:
         payload = b"LPV2" + b"\x00" * 60
         offer = vault_sync.VaultOffer(payload, "123456")

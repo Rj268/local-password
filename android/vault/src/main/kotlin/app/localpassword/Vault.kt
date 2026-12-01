@@ -5,6 +5,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.security.GeneralSecurityException
 import java.security.SecureRandom
+import java.text.Normalizer
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -89,15 +90,28 @@ object Vault {
             .joinToString(" ") { it.lowercase(Locale.ROOT) }
     }
 
+    /**
+     * The byte forms of a passphrase to try at unlock, in order. Accented text can
+     * arrive composed (NFC) or decomposed (NFD) depending on the keyboard. New keys
+     * use NFC; older vaults used the text as typed, so both forms and the exact input
+     * are tried. Matches passphrase_forms() on the computer.
+     */
+    fun passphraseForms(secret: String): List<String> = listOf(
+        Normalizer.normalize(secret, Normalizer.Form.NFC),
+        Normalizer.normalize(secret, Normalizer.Form.NFD),
+        secret,
+    ).distinct()
+
     fun create(passphrase: String, recoveryKey: String, items: List<SavedPassword>): Pair<ByteArray, OpenVault> {
         requirePassphrase(passphrase)
+        val composed = Normalizer.normalize(passphrase, Normalizer.Form.NFC)
         val normalized = requireRecoveryKey(recoveryKey)
         val n = SCRYPT_N
         val salt = randomBytes(16)
         val recoverySalt = randomBytes(16)
         val header = headerV2(n, SCRYPT_R, SCRYPT_P, salt, recoverySalt)
         val dek = randomBytes(32)
-        val passphraseWrap = wrap(derive(passphrase, salt, n, SCRYPT_R, SCRYPT_P), dek, header)
+        val passphraseWrap = wrap(derive(composed, salt, n, SCRYPT_R, SCRYPT_P), dek, header)
         val recoveryWrap = wrap(derive(normalized, recoverySalt, n, SCRYPT_R, SCRYPT_P), dek, header)
         val opened = OpenVault(items, dek, n, SCRYPT_R, SCRYPT_P, salt, recoverySalt, passphraseWrap, recoveryWrap)
         return seal(opened, items) to opened.copy(items = items)
@@ -522,6 +536,7 @@ object Vault {
                             category = csvCell(row, CSV_CATEGORY_KEYS),
                             created = now,
                             modified = now,
+                            extras = Totp.imported(csvCell(row, CSV_TOTP_KEYS)),
                         ),
                     ),
                 )
@@ -536,7 +551,7 @@ object Vault {
     fun formatPasswordCsv(items: List<SavedPassword>): String {
         if (items.isEmpty()) throw VaultException(VaultText.text("There are no saved passwords to export."))
         val out = StringBuilder()
-        out.append(csvRow(listOf("name", "username", "password", "url", "notes", "category")))
+        out.append(csvRow(listOf("name", "username", "password", "url", "notes", "category", "totp")))
         for (item in items) {
             out.append(
                 csvRow(
@@ -547,6 +562,7 @@ object Vault {
                         item.url,
                         item.notes,
                         item.category,
+                        Totp.text(item),
                     ),
                 ),
             )
@@ -624,6 +640,8 @@ object Vault {
     private val CSV_URL_KEYS = setOf("url", "website", "web site", "login_uri", "uri", "href")
     private val CSV_NOTES_KEYS = setOf("notes", "note", "comments", "extra")
     private val CSV_CATEGORY_KEYS = setOf("category", "folder", "group", "grouping")
+    // Bitwarden login_totp, 1Password OTPAuth, KeePassXC TOTP, LastPass totp.
+    private val CSV_TOTP_KEYS = setOf("totp", "login_totp", "otpauth", "otp")
 
     fun seal(opened: OpenVault, items: List<SavedPassword>): ByteArray {
         val checked = items.map { normalizeEntry(it) }
@@ -876,7 +894,9 @@ object Vault {
         val ciphertext = blob.copyOfRange(48 + WRAP_LEN * 2 + 12, blob.size)
         val header = blob.copyOfRange(0, 48)
         val associated = header + passphraseWrap + recoveryWrap
-        val dek = unlockDek(secret, passphraseSalt, passphraseWrap, n, r, p, header)
+        val dek = passphraseForms(secret).firstNotNullOfOrNull { form ->
+            unlockDek(form, passphraseSalt, passphraseWrap, n, r, p, header)
+        }
             ?: unlockDek(normalizeRecoveryKey(secret), recoverySalt, recoveryWrap, n, r, p, header)
             ?: throw VaultException(VaultText.text("That passphrase or recovery key did not unlock the saved passwords."))
         val raw = try {
@@ -909,13 +929,13 @@ object Vault {
         val nonce = blob.copyOfRange(32, 44)
         val ciphertext = blob.copyOfRange(44, blob.size)
         val header = blob.copyOfRange(0, 32)
-        val dek = try {
-            val key = derive(passphrase, salt, n, r, p)
-            decrypt(key, nonce, ciphertext, header)
-            key
-        } catch (exc: VaultException) {
-            throw VaultException(VaultText.text("That passphrase did not unlock the saved passwords."))
-        }
+        val dek = passphraseForms(passphrase).firstNotNullOfOrNull { form ->
+            try {
+                derive(form, salt, n, r, p).also { decrypt(it, nonce, ciphertext, header) }
+            } catch (_: VaultException) {
+                null
+            }
+        } ?: throw VaultException(VaultText.text("That passphrase did not unlock the saved passwords."))
         val raw = decrypt(dek, nonce, ciphertext, header)
         return OpenVault(decodeSaved(raw), dek, n, r, p, salt, ByteArray(0), ByteArray(0), ByteArray(0))
     }
@@ -1066,7 +1086,8 @@ object Vault {
             obj.put("history", history)
         }
         for ((key, value) in item.extras) {
-            if (key !in KNOWN_ENTRY_KEYS) obj.put(key, value)
+            // Android's org.json writes a Kotlin List as its toString() unless it is wrapped.
+            if (key !in KNOWN_ENTRY_KEYS && value != null) obj.put(key, JSONObject.wrap(value))
         }
         return obj
     }

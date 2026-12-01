@@ -127,4 +127,12 @@ EOF
 ./gradlew -I /tmp/reviewtest.init.gradle :app:connectedDebugAndroidTest
 ```
 
-`BiometricDeviceTest` waits for two fingerprint confirmations. On an emulator, send them with `adb emu finger touch 1` while the prompt is showing. The autofill test temporarily switches the device's Autofill provider and restores it afterwards.
+`BiometricDeviceTest` waits for two fingerprint confirmations. On an emulator, send them with `adb emu finger touch 1` while the prompt is showing. The autofill tests (`SecurityDeviceTest`, `AutofillSaveDeviceTest`) temporarily switch the device's Autofill provider and restore it afterwards. `BrowserTrustDeviceTest` checks the installed Chrome against the bundled browser list, so run it on an image with Google Play.
+
+Autofill trusts the website a form reports only from the browsers in `app/src/main/assets/trusted_browsers.json`, a copy of Google's privileged-browser list with release signing certificates only. Refresh it before a release and commit both files it changes:
+
+```bash
+python3 tools/update_trusted_browsers.py   # downloads the list; or pass a saved copy of apps.json
+```
+
+The script also rewrites the matching `<queries>` block in `AndroidManifest.xml`, which Android 11 and later need to see those browsers. `TrustedBrowsersTest` fails if the two disagree.

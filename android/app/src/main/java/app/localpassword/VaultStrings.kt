@@ -79,7 +79,10 @@ internal val VAULT_TEXT: Map<String, Int> = mapOf(
     "That pairing code was refused." to R.string.vault_that_pairing_code_was_refused,
     "The other device closed the connection." to R.string.vault_the_other_device_closed_the_connection,
     "Could not reach the other device." to R.string.vault_could_not_reach_the_other_device,
+    "That two-factor key was not recognized. Paste the setup key or the otpauth:// link the site shows." to R.string.vault_that_two_factor_key_was_not_recognized,
     "The other device's address needs a port, such as 192.168.1.20:12345." to R.string.vault_the_other_device_s_address_needs,
+    "This vault is larger than %1\$s MB, too large to send over the network. Use Export vault and copy the file to the other device instead." to R.string.vault_this_vault_is_larger_than_mb,
+    "The other device's vault is larger than %1\$s MB, too large to receive over the network. Use Export vault on that device and copy the file here instead." to R.string.vault_the_other_device_s_vault_is_larger,
 )
 
 // Keyed by the singular English text.

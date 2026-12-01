@@ -18,8 +18,11 @@ from i18n import _
 MAGIC = b"LPS1"
 CODE_LENGTH = 6
 UDP_PORT = 39221
-MAX_VAULT_BYTES = 1_048_576
+# About 6,000 entries with full notes and history. 1.31.10 and earlier stop at 1 MiB.
+MAX_VAULT_BYTES = 16 * 1024 * 1024
+MAX_VAULT_MEGABYTES = MAX_VAULT_BYTES // (1024 * 1024)
 OFFER_SECONDS = 120
+SEND_SECONDS = 60
 # Three guesses at a 6-digit code succeed with probability 3 in 1,000,000.
 MAX_WRONG_CODES = 3
 TOO_MANY_WRONG_CODES = (
@@ -27,6 +30,20 @@ TOO_MANY_WRONG_CODES = (
     "Start a new offer to try again.")
 )
 _HANDSHAKE = 4 + CODE_LENGTH
+
+
+def too_large_to_send() -> str:
+    return _(
+        "This vault is larger than {limit} MB, too large to send over the network. "
+        "Use Export vault and copy the file to the other device instead."
+    ).format(limit=MAX_VAULT_MEGABYTES)
+
+
+def too_large_to_receive() -> str:
+    return _(
+        "The other device's vault is larger than {limit} MB, too large to receive over the "
+        "network. Use Export vault on that device and copy the file here instead."
+    ).format(limit=MAX_VAULT_MEGABYTES)
 
 
 def new_pairing_code() -> str:
@@ -87,8 +104,10 @@ class VaultOffer:
     """Share one vault until another device presents the pairing code."""
 
     def __init__(self, payload: bytes, code: str | None = None) -> None:
-        if not payload.startswith(b"LPV") or len(payload) > MAX_VAULT_BYTES:
+        if not payload.startswith(b"LPV"):
             raise ValueError(_("The saved password file is damaged."))
+        if len(payload) > MAX_VAULT_BYTES:
+            raise ValueError(too_large_to_send())
         self.payload = payload
         self.code = normalize_code(code) if code is not None else new_pairing_code()
         self.port = 0
@@ -199,6 +218,8 @@ class VaultOffer:
                 self._stop.set()
             connection.sendall(b"NO")
             return
+        # sendall's timeout covers the whole payload, so allow a slow network for a large vault.
+        connection.settimeout(SEND_SECONDS)
         connection.sendall(b"OK" + len(self.payload).to_bytes(4, "big") + self.payload)
         self.sent = True
 
@@ -249,7 +270,9 @@ def _pull(host: str, port: int, code: str, deadline: float) -> bytes:
         if length_bytes is None:
             raise ValueError(_("The other device closed the connection."))
         length = int.from_bytes(length_bytes, "big")
-        if length < 48 or length > MAX_VAULT_BYTES:
+        if length > MAX_VAULT_BYTES:
+            raise ValueError(too_large_to_receive())
+        if length < 48:
             raise ValueError(_("The saved password file is damaged."))
         blob = _read_exact(connection, length)
         if blob is None or not blob.startswith(b"LPV"):

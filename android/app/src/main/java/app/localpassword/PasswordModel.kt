@@ -186,6 +186,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         },
         read = { VaultFileStore.read(getApplication()) },
         write = { bytes -> VaultFileStore.write(getApplication(), bytes) },
+        latest = { open, blob -> Vault.itemsFromSameVault(blob, open) },
     )
     private var offer: VaultSync.Offer? = null
     private var incomingBlob: ByteArray? = null
@@ -542,6 +543,12 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     fun cancelBackgroundLock() {
         pendingLockJob?.cancel()
         pendingLockJob = null
+    }
+
+    /** Picks up logins saved from Autofill while this screen was in the background. */
+    fun refreshFromFile() {
+        if (opened == null) return
+        viewModelScope.launch { writer.refresh() }
     }
 
     fun chooseAutoLockSeconds(seconds: Int) {
@@ -1213,15 +1220,18 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                 writer.update { items ->
                     val latest = VaultWriter.entryNamed(items, previous.name)
                     val now = Vault.utcNow()
-                    val base = latest.copy(
-                        name = updated.name,
-                        username = updated.username,
-                        url = updated.url,
-                        notes = updated.notes,
-                        category = updated.category,
-                        favorite = updated.favorite,
-                        archived = updated.archived,
-                        created = latest.created.ifEmpty { now },
+                    val base = Totp.withKey(
+                        latest.copy(
+                            name = updated.name,
+                            username = updated.username,
+                            url = updated.url,
+                            notes = updated.notes,
+                            category = updated.category,
+                            favorite = updated.favorite,
+                            archived = updated.archived,
+                            created = latest.created.ifEmpty { now },
+                        ),
+                        Totp.text(updated),
                     )
                     stamped = if (updated.password != latest.password) {
                         Vault.withChangedPassword(base, updated.password)

@@ -66,6 +66,8 @@ MSYS2_ARG_CONV_EXCL='*' python -m PyInstaller --noconfirm --windowed --onedir --
   --hidden-import vault_model \
   --hidden-import vault_health \
   --hidden-import breach_check \
+  --hidden-import totp \
+  --hidden-import browser_bridge \
   --hidden-import i18n \
   --add-data "$WINROOT/eff_large_wordlist.txt;." \
   --add-data "$WINROOT/eff_large_wordlist.LICENSE.txt;." \

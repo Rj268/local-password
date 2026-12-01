@@ -51,6 +51,9 @@ import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.ui.res.pluralStringResource
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -193,7 +196,10 @@ private fun LocalPasswordContent(model: PasswordModel) {
                         model.scheduleBackgroundLock()
                     }
                 }
-                Lifecycle.Event.ON_START -> model.cancelBackgroundLock()
+                Lifecycle.Event.ON_START -> {
+                    model.cancelBackgroundLock()
+                    model.refreshFromFile()
+                }
                 else -> Unit
             }
         }
@@ -644,6 +650,9 @@ fun CredentialDetailsContent(
         if (item.notes.isNotBlank()) {
             Text(item.notes, color = muted, fontSize = 13.sp)
         }
+        if (Totp.text(item).isNotEmpty()) {
+            OneTimeCode(model, item, ink)
+        }
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalArrangement = Arrangement.spacedBy(0.dp),
@@ -722,6 +731,36 @@ fun CredentialDetailsContent(
                     Text(stringResource(R.string.notes))
                 }
             }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun OneTimeCode(model: PasswordModel, item: SavedPassword, ink: Color) {
+    val config = remember(item) { Totp.of(item) }
+    if (config == null) {
+        Text(stringResource(R.string.the_two_factor_key_could_not_be_read), color = Danger, fontSize = 13.sp)
+        return
+    }
+    var now by remember { mutableLongStateOf(System.currentTimeMillis() / 1000) }
+    LaunchedEffect(config) {
+        while (true) {
+            now = System.currentTimeMillis() / 1000
+            delay(1000 - System.currentTimeMillis() % 1000)
+        }
+    }
+    val (code, left) = Totp.code(config, now)
+    val copyLabel = stringResource(R.string.copy_one_time_code_for, item.name)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.Center) {
+        Text(
+            pluralStringResource(R.plurals.one_time_code_changes_in, left, Totp.grouped(code), left),
+            color = ink,
+            fontFamily = FontFamily.Monospace,
+            modifier = Modifier.align(Alignment.CenterVertically),
+        )
+        TextButton(onClick = { model.copySavedSecret(item, code) }, modifier = Modifier.semantics { contentDescription = copyLabel }) {
+            Text(stringResource(R.string.copy_code), color = Green)
         }
     }
 }
@@ -1109,6 +1148,7 @@ private fun EditEntryDialog(
     var notes by remember(item) { mutableStateOf(item.notes) }
     var favorite by remember(item) { mutableStateOf(item.favorite) }
     var archived by remember(item) { mutableStateOf(item.archived) }
+    var totp by remember(item) { mutableStateOf(Totp.text(item)) }
     var showPassword by remember(item) { mutableStateOf(false) }
     val history = item.history
     AlertDialog(
@@ -1130,6 +1170,15 @@ private fun EditEntryDialog(
                 TextButton(onClick = { showPassword = !showPassword }) { Text(if (showPassword) stringResource(R.string.hide_password) else stringResource(R.string.show_password)) }
                 OutlinedTextField(value = category, onValueChange = { category = it }, label = { Text(stringResource(R.string.category)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text(stringResource(R.string.notes)) }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(
+                    value = totp,
+                    onValueChange = { totp = it.take(Totp.MAX_LENGTH) },
+                    label = { Text(stringResource(R.string.two_factor_key_totp)) },
+                    supportingText = { Text(stringResource(R.string.two_factor_key_hint)) },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 TextButton(onClick = { favorite = !favorite }) {
                     Text(if (favorite) stringResource(R.string.favorite_on) else stringResource(R.string.favorite_off), color = if (favorite) Green else Muted)
                 }
@@ -1156,6 +1205,7 @@ private fun EditEntryDialog(
                             favorite = favorite,
                             archived = archived,
                             history = history,
+                            extras = item.extras + (Totp.KEY to totp),
                         ),
                     )
                 },

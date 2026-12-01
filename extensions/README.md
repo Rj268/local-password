@@ -4,13 +4,21 @@ Chrome and Brave use the Chromium folder; Firefox uses its own manifest.
 This preview has not been submitted to browser stores or added to release 1.31.8.
 Its interface is English. "Local" here means on-device storage, not translated UI.
 
-Click the toolbar button, then **Choose saved login**. A separate Local Password
-window asks for the vault passphrase or recovery key and lets you approve one
-matching account. Only that account's username and password reach the extension.
+Click the toolbar button, then **Choose saved login**. If the Local Password
+desktop app is open, it asks for the vault passphrase or recovery key and lets
+you approve one matching account. For the next 10 minutes, or until the vault
+locks, later fills ask only for that approval. Entering the passphrase for the
+browser also unlocks the app's window. If the app is not open, a separate Local
+Password window asks for the passphrase every time. Only the approved account's
+username and password reach the extension.
+
 The vault stays on the computer. There is no cloud service, telemetry, browser
 credential storage, local web server, automatic form submission, or background
-page scanning. Every request unlocks independently; the bridge does not reuse
-the desktop window's unlocked session. No vault writes are made by this preview.
+page scanning. The native host reaches the open app through a local socket in
+the vault folder (a named pipe on Windows), not the network. Both sides prove
+they hold a random key that the app writes to the vault folder, readable only by
+you, each time it starts and deletes when it quits. No vault writes are made by
+this preview.
 
 If a request window is stuck or missing, reopen the popup and select **Cancel
 pending request**. Native connections also expire after two minutes. Cancelling

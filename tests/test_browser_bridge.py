@@ -1,0 +1,151 @@
+import json
+import os
+import sys
+import tempfile
+import threading
+import unittest
+from pathlib import Path
+from unittest import mock
+
+import browser_bridge as bridge
+
+
+class BrowserSessionTests(unittest.TestCase):
+    def test_a_session_lasts_its_window_and_ends_on_lock(self):
+        now = [100.0]
+        session = bridge.BrowserSession(seconds=600, clock=lambda: now[0])
+        self.assertFalse(session.active)
+        session.start()
+        now[0] += 599
+        self.assertTrue(session.active)
+        self.assertEqual(session.seconds_left, 1)
+        now[0] += 1
+        self.assertFalse(session.active)
+        session.start()
+        session.end()
+        self.assertFalse(session.active)
+
+    def test_the_default_window_is_ten_minutes(self):
+        self.assertEqual(bridge.BROWSER_SESSION_SECONDS, 600)
+
+
+class ProtocolTests(unittest.TestCase):
+    def test_requests_must_be_canonical_https_fills(self):
+        good = json.dumps({"version": 1, "action": "fill", "origin": "https://example.com"}).encode()
+        self.assertEqual(bridge.parse_request(good), "https://example.com")
+        for message in (
+            {"version": 1, "action": "fill", "origin": "http://example.com"},
+            {"version": 1, "action": "fill", "origin": "https://Example.com"},
+            {"version": 1, "action": "fill", "origin": "https://example.com/login"},
+            {"version": 2, "action": "fill", "origin": "https://example.com"},
+            {"version": 1, "action": "save", "origin": "https://example.com"},
+            {"version": 1, "action": "fill", "origin": "https://example.com", "extra": 1},
+            {"version": True, "action": "fill", "origin": "https://example.com"},
+        ):
+            with self.subTest(message=message), self.assertRaises(ValueError):
+                bridge.parse_request(json.dumps(message).encode())
+
+    def test_only_well_formed_replies_for_the_same_origin_pass(self):
+        origin = "https://example.com"
+        good = {"ok": True, "origin": origin, "username": "ana", "password": "pw"}
+        self.assertEqual(bridge.check_response(good, origin), good)
+        self.assertEqual(bridge.check_response({"ok": False, "error": "cancelled"}, origin), {"ok": False, "error": "cancelled"})
+        for reply in (
+            dict(good, origin="https://evil.example"),
+            dict(good, password=""),
+            dict(good, extra=1),
+            {"ok": False, "error": "something else"},
+            "not a dict",
+        ):
+            with self.subTest(reply=reply):
+                self.assertEqual(bridge.check_response(reply, origin), {"ok": False, "error": "request_failed"})
+
+    def test_a_long_folder_falls_back_to_the_runtime_directory(self):
+        with tempfile.TemporaryDirectory() as runtime:
+            folder = Path("/" + "x" * 120)
+            with mock.patch.dict(os.environ, {"XDG_RUNTIME_DIR": runtime}):
+                if sys.platform != "win32":
+                    self.assertTrue(bridge.address(folder).startswith(runtime))
+            with mock.patch.dict(os.environ, {"XDG_RUNTIME_DIR": ""}):
+                if sys.platform != "win32":
+                    self.assertIsNone(bridge.address(folder))
+
+
+class BridgeRoundTripTests(unittest.TestCase):
+    def setUp(self):
+        self.folder = Path(tempfile.mkdtemp())
+        self.addCleanup(lambda: __import__("shutil").rmtree(self.folder, ignore_errors=True))
+        self.calls = []
+
+    def serve(self, handle):
+        server = bridge.BridgeServer(self.folder, handle)
+        self.assertTrue(server.start())
+        self.addCleanup(server.stop)
+        return server
+
+    def test_nothing_listening_means_the_host_unlocks_on_its_own(self):
+        self.assertIsNone(bridge.request_fill(self.folder, "https://example.com"))
+
+    def test_two_fills_reach_the_running_app(self):
+        def handle(origin):
+            self.calls.append(origin)
+            return {"ok": True, "origin": origin, "username": "ana", "password": f"pw-{len(self.calls)}"}
+
+        server = self.serve(handle)
+        if sys.platform != "win32":
+            self.assertEqual(oct(server.key_path.stat().st_mode & 0o777), "0o600")
+        first = bridge.request_fill(self.folder, "https://example.com")
+        second = bridge.request_fill(self.folder, "https://example.com")
+        self.assertEqual(first["password"], "pw-1")
+        self.assertEqual(second["password"], "pw-2")
+        self.assertEqual(self.calls, ["https://example.com"] * 2)
+
+    def test_a_client_without_the_key_is_refused(self):
+        self.serve(lambda origin: self.calls.append(origin))
+        server_key = (self.folder / bridge.KEY_NAME).read_text()
+        (self.folder / bridge.KEY_NAME).write_text("00" * 32)
+        self.assertIsNone(bridge.request_fill(self.folder, "https://example.com"))
+        self.assertEqual(self.calls, [])
+        (self.folder / bridge.KEY_NAME).write_text(server_key)
+        self.assertEqual(bridge.request_fill(self.folder, "https://example.com"), {"ok": False, "error": "request_failed"})
+        self.assertEqual(self.calls, ["https://example.com"])
+
+    def test_a_second_request_while_one_is_open_is_busy(self):
+        release = threading.Event()
+        entered = threading.Event()
+
+        def handle(origin):
+            entered.set()
+            release.wait(10)
+            return {"ok": False, "error": "cancelled"}
+
+        self.serve(handle)
+        results = []
+        worker = threading.Thread(target=lambda: results.append(bridge.request_fill(self.folder, "https://example.com")))
+        worker.start()
+        self.assertTrue(entered.wait(10))
+        self.assertEqual(bridge.request_fill(self.folder, "https://example.com"), {"ok": False, "error": "busy"})
+        release.set()
+        worker.join(10)
+        self.assertEqual(results, [{"ok": False, "error": "cancelled"}])
+
+    def test_a_reply_that_takes_too_long_times_out(self):
+        release = threading.Event()
+        self.addCleanup(release.set)
+        self.serve(lambda origin: release.wait(10))
+        self.assertEqual(
+            bridge.request_fill(self.folder, "https://example.com", wait_seconds=0.2),
+            {"ok": False, "error": "timed_out"},
+        )
+
+    def test_stopping_removes_the_key_and_the_channel(self):
+        server = self.serve(lambda origin: {"ok": False, "error": "cancelled"})
+        server.stop()
+        self.assertFalse(server.key_path.exists())
+        self.assertIsNone(bridge.request_fill(self.folder, "https://example.com"))
+        if sys.platform != "win32":
+            self.assertFalse(Path(server.address).exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

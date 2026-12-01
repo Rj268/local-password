@@ -26,6 +26,7 @@ import sys
 import threading
 import tempfile
 import time
+import unicodedata
 import webbrowser
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
@@ -38,6 +39,8 @@ from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
 
 import random_password_generator as generator
 import vault_sync
+from browser_bridge import BridgeServer, BrowserSession
+from totp import MAX_TOTP_LENGTH, TOTP_KEY, clean_totp, entry_totp, grouped_code, totp_code
 from i18n import _, ngettext
 
 # Moved names stay importable from password_app for existing callers.
@@ -1623,9 +1626,25 @@ def require_recovery_key(recovery_key: str) -> str:
     return normalized
 
 
+def passphrase_forms(secret: str) -> list[str]:
+    """The byte forms of a passphrase to try at unlock, in order.
+
+    The same accented text can arrive composed (NFC) or decomposed (NFD)
+    depending on the keyboard and system. New keys use NFC. Vaults sealed
+    before that used the text as typed, which was almost always one of the
+    two, so trying both plus the exact input keeps them opening.
+    """
+    forms: list[str] = []
+    for form in (unicodedata.normalize("NFC", secret), unicodedata.normalize("NFD", secret), secret):
+        if form not in forms:
+            forms.append(form)
+    return forms
+
+
 def new_vault_key(passphrase: str, recovery_key: str | None = None, *, n: int = SCRYPT_N) -> VaultKey:
     """Derive a key. The passphrase and recovery key are not kept."""
     require_passphrase(passphrase)
+    passphrase = unicodedata.normalize("NFC", passphrase)
     salt = os.urandom(16)
     if recovery_key is None:
         return VaultKey(_derive_key(passphrase, salt, n, SCRYPT_R, SCRYPT_P), salt, n, SCRYPT_R, SCRYPT_P)
@@ -2337,6 +2356,8 @@ CSV_PASSWORD_KEYS = ("password", "pass", "passwd", "login_password")
 CSV_URL_KEYS = ("url", "website", "web site", "login_uri", "uri", "href")
 CSV_NOTES_KEYS = ("notes", "note", "comments", "extra")
 CSV_CATEGORY_KEYS = ("category", "folder", "group", "grouping")
+# Bitwarden login_totp, 1Password OTPAuth, KeePassXC TOTP, LastPass totp.
+CSV_TOTP_KEYS = ("totp", "login_totp", "otpauth", "otp")
 
 # Each manager's CSV export uses columns the keys above already read; tests pin those headers.
 CSV_EXPORT_STEPS = (
@@ -2417,6 +2438,7 @@ def parse_password_csv(text: str) -> list[SavedPassword]:
                     category=clean_category(_csv_cell(row, CSV_CATEGORY_KEYS)),
                     created=now,
                     modified=now,
+                    extras=_imported_totp(_csv_cell(row, CSV_TOTP_KEYS)),
                 )
             )
         except ValueError:
@@ -2426,16 +2448,31 @@ def parse_password_csv(text: str) -> list[SavedPassword]:
     return items
 
 
+def _imported_totp(text: str) -> dict[str, object]:
+    """Keep an imported two-factor key. One that cannot be read is kept as written, for fixing in Edit."""
+    if not text:
+        return {}
+    try:
+        return {TOTP_KEY: clean_totp(text)}
+    except ValueError:
+        return {TOTP_KEY: text[:MAX_TOTP_LENGTH]}
+
+
+def entry_totp_text(item: SavedPassword) -> str:
+    value = item.extras.get(TOTP_KEY)
+    return value if isinstance(value, str) else ""
+
+
 def format_password_csv(items: list[SavedPassword]) -> str:
     """Write vault entries as a portable plaintext CSV other managers can import."""
     if not items:
         raise ValueError(_("There are no saved passwords to export."))
     buffer = io.StringIO()
     writer = csv.writer(buffer, lineterminator="\n")
-    writer.writerow(["name", "username", "password", "url", "notes", "category"])
+    writer.writerow(["name", "username", "password", "url", "notes", "category", "totp"])
     for item in items:
         writer.writerow(
-            [item.name, item.username, item.password, item.url, item.notes, item.category]
+            [item.name, item.username, item.password, item.url, item.notes, item.category, entry_totp_text(item)]
         )
     return buffer.getvalue()
 
@@ -2481,14 +2518,16 @@ def _open_vault_v1(passphrase: str, blob: bytes) -> tuple[VaultKey, list[SavedPa
     nonce = blob[32:44]
     ciphertext = blob[44:]
     header = blob[:32]
-    try:
-        key = _derive_key(passphrase, salt, n, r, p)
-        raw = AESGCM(key).decrypt(nonce, ciphertext, header)
-    except InvalidTag as exc:
-        raise ValueError(_("That passphrase did not unlock the saved passwords.")) from exc
-    except ValueError as exc:
-        raise ValueError(_("The saved password file is damaged.")) from exc
-    return VaultKey(key, salt, n, r, p), _decode_saved(raw)
+    for form in passphrase_forms(passphrase):
+        try:
+            key = _derive_key(form, salt, n, r, p)
+            raw = AESGCM(key).decrypt(nonce, ciphertext, header)
+        except InvalidTag:
+            continue
+        except ValueError as exc:
+            raise ValueError(_("The saved password file is damaged.")) from exc
+        return VaultKey(key, salt, n, r, p), _decode_saved(raw)
+    raise ValueError(_("That passphrase did not unlock the saved passwords."))
 
 
 def _open_vault_v2(secret: str, blob: bytes) -> tuple[VaultKey, list[SavedPassword]]:
@@ -2506,7 +2545,11 @@ def _open_vault_v2(secret: str, blob: bytes) -> tuple[VaultKey, list[SavedPasswo
     ciphertext = blob[48 + WRAP_LEN + WRAP_LEN + 12:]
     header = blob[:48]
     associated = header + passphrase_wrap + recovery_wrap
-    dek = _unlock_dek(secret, passphrase_salt, passphrase_wrap, n, r, p, header)
+    dek = None
+    for form in passphrase_forms(secret):
+        dek = _unlock_dek(form, passphrase_salt, passphrase_wrap, n, r, p, header)
+        if dek is not None:
+            break
     if dek is None:
         dek = _unlock_dek(
             normalize_recovery_key(secret),
@@ -2669,11 +2712,15 @@ def main() -> None:
 
     window = PasswordWindow(Gtk, Gdk)
     window.window.connect("destroy", Gtk.main_quit)
+    window.start_browser_bridge()
     window.window.show_all()
     window.show_section(window.section)
     GLib.idle_add(window.maybe_show_onboarding)
     GLib.idle_add(window.maybe_prompt_lock_on_open)
-    Gtk.main()
+    try:
+        Gtk.main()
+    finally:
+        window.stop_browser_bridge()
 
 
 class PasswordWindow:
@@ -2687,6 +2734,8 @@ class PasswordWindow:
     def vault_key(self, material: VaultKey | None) -> None:
         # Every unlock, create, import, and re-key sets the key right after it
         # reads or writes the file, so the fingerprint is taken here.
+        if material is None:
+            self._browser_session.end()
         self._vault_key = material
         self._vault_fingerprint: str | None = None
         if material is not None:
@@ -2732,6 +2781,8 @@ class PasswordWindow:
         self.gdk = gdk
         self.mode = "characters"
         self.current = ""
+        self._browser_session = BrowserSession()
+        self._browser_bridge: BridgeServer | None = None
 
         self.window = gtk.Window(title=_("Local Password"))
         self.window.set_default_size(1040, 720)
@@ -5347,6 +5398,15 @@ class PasswordWindow:
             notes.set_halign(gtk.Align.START)
             notes.get_style_context().add_class("hint")
             text.pack_start(notes, False, False, 0)
+        otp = entry_totp(item.extras)
+        if otp is None and entry_totp_text(item):
+            unreadable = gtk.Label(
+                label=_("The two-factor key could not be read. Use Edit to fix or clear it."), xalign=0
+            )
+            unreadable.set_line_wrap(True)
+            unreadable.set_halign(gtk.Align.START)
+            unreadable.get_style_context().add_class("danger")
+            text.pack_start(unreadable, False, False, 0)
         text.set_hexpand(True)
         actions = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=6)
         show = gtk.Button(label=_("Hide") if shown else _("Show"))
@@ -5385,6 +5445,20 @@ class PasswordWindow:
             set_accessible_name(button, spoken)
         actions.pack_start(show, False, False, 0)
         actions.pack_start(copy, False, False, 0)
+        if otp is not None:
+            code_label = gtk.Label(xalign=0)
+            code_label.set_halign(gtk.Align.START)
+            code_label.get_style_context().add_class("hint")
+            text.pack_start(code_label, False, False, 0)
+            copy_code = gtk.Button(label=_("Copy code"))
+            copy_code.get_style_context().add_class("secondary")
+            set_accessible_name(copy_code, _("Copy one-time code for {name}").format(name=item.name))
+            copy_code.connect(
+                "clicked",
+                lambda *_args, entry=item, config=otp: self.on_copy_saved_secret(entry, totp_code(config)[0]),
+            )
+            actions.pack_start(copy_code, False, False, 0)
+            self._keep_code_current(code_label, otp)
         actions.pack_start(edit, False, False, 0)
         actions.pack_start(replace_btn, False, False, 0)
         actions.pack_start(more, False, False, 0)
@@ -5392,6 +5466,25 @@ class PasswordWindow:
         row.pack_start(actions, False, False, 0)
         shell.pack_start(row, False, False, 0)
         return shell
+
+    def _keep_code_current(self, label, config) -> None:
+        """Show the entry's one-time code and refresh it every second while the label is on screen."""
+        from gi.repository import GLib
+
+        def show() -> bool:
+            code, left = totp_code(config)
+            label.set_text(
+                ngettext(
+                    "One-time code {code}, changes in {left} second",
+                    "One-time code {code}, changes in {left} seconds",
+                    left,
+                ).format(code=grouped_code(code), left=left)
+            )
+            return True
+
+        show()
+        source = GLib.timeout_add_seconds(1, show)
+        label.connect("destroy", lambda *_args: GLib.source_remove(source))
 
     def on_open_url(self, item: SavedPassword) -> None:
         self._note_activity()
@@ -7035,6 +7128,138 @@ class PasswordWindow:
             self.status.set_text(_("Could not lock the saved passwords."))
             return False
 
+    def start_browser_bridge(self) -> bool:
+        """Let the browser host ask this window for logins while it runs."""
+        self._browser_bridge = BridgeServer(vault_path().parent, self._browser_request_from_thread)
+        return self._browser_bridge.start()
+
+    def stop_browser_bridge(self) -> None:
+        bridge = self._browser_bridge
+        if bridge is not None:
+            bridge.stop()
+            self._browser_bridge = None
+
+    def _browser_request_from_thread(self, origin: str) -> dict:
+        from gi.repository import GLib
+
+        done = threading.Event()
+        reply: dict = {"ok": False, "error": "request_failed"}
+
+        def run() -> bool:
+            nonlocal reply
+            try:
+                reply = self.answer_browser_request(origin)
+            finally:
+                done.set()
+            return False
+
+        GLib.idle_add(run)
+        done.wait()
+        return reply
+
+    def answer_browser_request(self, origin: str) -> dict:
+        """Ask the user to approve one login for [origin]. Runs on the GTK main loop.
+
+        The passphrase is asked when the vault is locked or the browser session has
+        run out; otherwise only the choice of login is. The form is never submitted.
+        """
+        from browser_native import matches
+
+        self._note_activity()
+        self.window.present()
+        if not vault_path().exists():
+            return {"ok": False, "error": "no_matching_login"}
+        session = self._browser_session
+        if self.vault_key is None or not session.active:
+            phrase = self._prompt_passphrase(
+                confirm=False,
+                message=_("A browser asks for a saved login for {origin}. Enter the passphrase or the recovery key.").format(origin=origin),
+            )
+            if phrase is None:
+                return {"ok": False, "error": "cancelled"}
+            try:
+                blob = read_vault_blob()
+                material, items = open_vault_bytes(phrase, blob)
+            except (ValueError, OSError):
+                self.status.set_text(_("The vault could not be unlocked for the browser. Check your passphrase or recovery key, then try again from the browser."))
+                return {"ok": False, "error": "unlock_failed"}
+            finally:
+                del phrase
+            if self.vault_key is None:
+                self.vault_key = material
+                self._vault_fingerprint = hashlib.sha256(blob).hexdigest()
+                self.saved = items
+                self.locked = False
+                self.revealed_names.clear()
+                self._clear_stale_lock_status()
+                self._update_lock_button()
+                self._refresh_saved_rows()
+                if self.section == "dashboard":
+                    self._refresh_dashboard()
+            session.start()
+        candidates = [item for item in self.saved if matches(item, origin)]
+        if not candidates:
+            self.status.set_text(_("No saved login matches {origin}. Add its full HTTPS URL to the entry.").format(origin=origin))
+            return {"ok": False, "error": "no_matching_login"}
+        item = self._choose_browser_login(origin, candidates)
+        if item is None:
+            return {"ok": False, "error": "cancelled"}
+        return {"ok": True, "origin": origin, "username": item.username, "password": item.password}
+
+    def _choose_browser_login(self, origin: str, candidates: list[SavedPassword]) -> SavedPassword | None:
+        gtk = self.gtk
+        dialog = gtk.Dialog(title=_("Local Password"), transient_for=self.window, modal=True)
+        self._match_dialog(dialog)
+        dialog.add_button(_("Cancel"), gtk.ResponseType.CANCEL)
+        fill = dialog.add_button(_("Fill selected login"), gtk.ResponseType.OK)
+        fill.get_style_context().add_class("primary")
+        dialog.set_default_response(gtk.ResponseType.OK)
+        content = dialog.get_content_area()
+        for side in ("top", "bottom", "start", "end"):
+            getattr(content, f"set_margin_{side}")(16)
+        content.set_spacing(8)
+        heading = gtk.Label(label=_("Choose a saved login"), xalign=0)
+        heading.get_style_context().add_class("section-title")
+        content.pack_start(heading, False, False, 0)
+        site = gtk.Label(label=origin, xalign=0)
+        site.set_line_wrap(True)
+        site.set_max_width_chars(48)
+        content.pack_start(site, False, False, 0)
+        selector = gtk.ComboBoxText()
+        for item in candidates:
+            selector.append_text(item.name + (" — " + item.username if item.username else ""))
+        selector.set_active(0)
+        set_accessible_name(selector, _("Saved account"))
+        content.pack_start(selector, False, False, 0)
+        note = gtk.Label(
+            label=_("Fill this login into the site shown above? The form will not be submitted."),
+            xalign=0,
+        )
+        note.set_line_wrap(True)
+        note.set_max_width_chars(48)
+        content.pack_start(note, False, False, 0)
+        minutes = max(1, self._browser_session.seconds_left // 60)
+        session = gtk.Label(
+            label=ngettext(
+                "Browser fills ask only for this approval for the next {minutes} minute, or until the vault locks.",
+                "Browser fills ask only for this approval for the next {minutes} minutes, or until the vault locks.",
+                minutes,
+            ).format(minutes=minutes),
+            xalign=0,
+        )
+        session.set_line_wrap(True)
+        session.set_max_width_chars(48)
+        session.get_style_context().add_class("hint")
+        content.pack_start(session, False, False, 0)
+        dialog.show_all()
+        selector.grab_focus()
+        response = dialog.run()
+        index = selector.get_active()
+        dialog.destroy()
+        if response != gtk.ResponseType.OK or not 0 <= index < len(candidates):
+            return None
+        return candidates[index]
+
     def _clear_stale_lock_status(self) -> None:
         """Drop Generate status text that still says locked after a successful unlock."""
         if self.status.get_text() in (
@@ -7461,6 +7686,16 @@ class PasswordWindow:
         reveal = gtk.CheckButton(label=_("Show password"))
         reveal.connect("toggled", lambda button: password_entry.set_visibility(button.get_active()))
         content.pack_start(reveal, False, False, 0)
+        totp_entry = field(_("Two-factor key (TOTP)"), entry_totp_text(item), password=True)
+        totp_entry.set_max_length(MAX_TOTP_LENGTH)
+        totp_hint = gtk.Label(
+            label=_("Optional. Paste the setup key or otpauth:// link a site shows when you turn on "
+            "two-factor sign-in, and this entry shows its one-time codes."),
+            xalign=0,
+        )
+        totp_hint.set_line_wrap(True)
+        totp_hint.get_style_context().add_class("hint")
+        content.pack_start(totp_hint, False, False, 0)
         category_entry = field(_("Category"), item.category)
         presets = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=6)
         for label in DEFAULT_CATEGORIES:
@@ -7499,6 +7734,12 @@ class PasswordWindow:
                 raw_password = password_entry.get_text()
                 if require_password and not raw_password.strip():
                     raise ValueError(_("Enter a password to save."))
+                extras = dict(item.extras)
+                totp_text = clean_totp(totp_entry.get_text())
+                if totp_text:
+                    extras[TOTP_KEY] = totp_text
+                else:
+                    extras.pop(TOTP_KEY, None)
                 edited = SavedPassword(
                     clean_name(name_entry.get_text()),
                     _password_line(raw_password),
@@ -7512,7 +7753,7 @@ class PasswordWindow:
                     modified=item.modified,
                     last_used=item.last_used,
                     history=item.history,
-                    extras=dict(item.extras),
+                    extras=extras,
                 )
             except ValueError as exc:
                 problem.set_text(str(exc))

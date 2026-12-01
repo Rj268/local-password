@@ -1,4 +1,9 @@
-"""One-shot native messaging bridge. Unlock and account approval stay on device."""
+"""One-shot native messaging bridge. Unlock and account approval stay on device.
+
+When the desktop app is running, the request goes to it (see browser_bridge), so one
+unlock there covers several fills for a short while. Otherwise this host asks for
+the passphrase itself, every time.
+"""
 from __future__ import annotations
 
 import json
@@ -193,6 +198,17 @@ def choose_login(origin):
     return {'ok': True, 'origin': origin, 'username': item.username, 'password': item.password}
 
 
+def answer(origin):
+    """The running app's reply, or this host's own unlock window when no app is listening."""
+    import browser_bridge
+    from password_app import vault_path
+
+    response = browser_bridge.request_fill(vault_path().parent, origin)
+    if response is not None:
+        return response
+    return choose_login(origin)
+
+
 def main():
     # Browser pipes must be binary on Windows. Never log secrets or raw requests.
     if sys.platform == 'win32':
@@ -204,7 +220,7 @@ def main():
     try:
         origin = read_message(sys.stdin.buffer)
         with redirect_stdout(sys.stderr):
-            response = choose_login(origin)
+            response = answer(origin)
     except Exception:
         response = {'ok': False, 'error': 'request_failed'}
     write_message(output, response)
