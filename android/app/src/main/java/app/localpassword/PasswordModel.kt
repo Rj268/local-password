@@ -6,6 +6,8 @@ import android.content.ClipboardManager
 import android.content.SharedPreferences
 import android.os.PersistableBundle
 import android.net.wifi.WifiManager
+import androidx.annotation.PluralsRes
+import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -23,6 +25,14 @@ import java.util.Locale
 import java.util.UUID
 
 class PasswordModel(app: Application) : AndroidViewModel(app) {
+    private fun text(@StringRes id: Int, vararg args: Any): String = getApplication<Application>().getString(id, *args)
+    private fun plural(@PluralsRes id: Int, count: Int, vararg args: Any): String =
+        getApplication<Application>().resources.getQuantityString(id, count, count, *args)
+
+    init {
+        installVaultText(app)
+    }
+
     var section by mutableStateOf("create")
     var wordsMode by mutableStateOf(false)
     var length by mutableIntStateOf(16)
@@ -83,7 +93,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
             askSaveName = false
             requestSave()
         } catch (exc: VaultException) {
-            error = exc.message ?: "Name this password."
+            error = exc.message ?: text(R.string.name_this_password)
         }
     }
     var symbols by mutableStateOf(true)
@@ -91,9 +101,9 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     var bitsLabel by mutableStateOf("")
     var strength by mutableStateOf("")
     var fraction by mutableFloatStateOf(0f)
-    var note by mutableStateOf("The bar fills toward 256 bits. Strong starts at 75.")
+    var note by mutableStateOf(text(R.string.the_bar_fills_toward_256_bits))
     var name by mutableStateOf("")
-    var status by mutableStateOf("Generate a password. Name it, then save it.")
+    var status by mutableStateOf(text(R.string.generate_a_password_name_it_then))
     var busy by mutableStateOf(false)
     var unlocked by mutableStateOf(false)
     var appLocked by mutableStateOf(false)
@@ -153,8 +163,8 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         val pending = pendingSaveReplacement ?: return
         if (opened == null) return
         pendingSaveReplacement = null
-        replace({ "Password replaced. Update the website separately." }) { items ->
-            if (items.none { it == pending.first }) throw VaultException("This entry changed. Try saving again.")
+        replace({ text(R.string.password_replaced_update_the_website_separately) }) { items ->
+            if (items.none { it == pending.first }) throw VaultException(text(R.string.this_entry_changed_try_saving_again))
             Vault.replaceEntryPassword(items, pending.first, pending.second)
         }
     }
@@ -201,12 +211,12 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         getApplication<Application>().deleteSharedPreferences("local-password-secure")
         if (loadBiometricEnabled() && !biometricEnabled) {
             prefs().edit().putBoolean(PREF_BIOMETRIC, false).apply()
-            error = "Biometric protection was upgraded. Unlock with your passphrase or recovery key, then enable biometrics again."
+            error = text(R.string.biometric_protection_was_upgraded_unlock_with)
         }
         // App lock is opt-in. A vault passphrase alone does not lock the whole app.
         if (hasVault() && appLockEnabled) {
             appLocked = true
-            status = "Unlock to open Local Password."
+            status = text(R.string.unlock_to_open_local_password)
         }
     }
 
@@ -235,7 +245,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                     if (useWords) {
                         val text = Generator.passphrase(count, wordlist)
                         val bits = Generator.passphraseBits(count, wordlist.size)
-                        Made(text, bits, if (Generator.isStrong(bits)) "" else "Add words to reach a strong passphrase.")
+                        Made(text, bits, if (Generator.isStrong(bits)) "" else text(R.string.add_words_to_reach_a_strong))
                     } else {
                         val pool = options.pool()
                         val text = Generator.password(size, pool)
@@ -246,7 +256,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                             if (Generator.isStrong(bits)) {
                                 ""
                             } else {
-                                "These options stay under 75 bits. Add length or more character types to reach a strong password."
+                                text(R.string.these_options_stay_under_75_bits)
                             },
                         )
                     }
@@ -256,11 +266,11 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                 bitsLabel = Generator.bitsLabel(made.bits)
                 strength = if (Generator.isStrong(made.bits)) "Strong" else "Weak"
                 fraction = Generator.meterFraction(made.bits)
-                note = made.note.ifEmpty { "The bar fills toward 256 bits. Strong starts at 75." }
-                status = "Name it, then save it."
+                note = made.note.ifEmpty { text(R.string.the_bar_fills_toward_256_bits) }
+                status = text(R.string.name_it_then_save_it)
                 error = ""
             } catch (exc: VaultException) {
-                error = exc.message ?: "Could not generate a password."
+                error = exc.message ?: text(R.string.could_not_generate_a_password)
             } finally {
                 if (version == generationVersion) generating = false
             }
@@ -292,7 +302,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
             recoveryCheckPositions = null
             recoveryCheckError = ""
         } else {
-            recoveryCheckError = "Those words do not match the recovery key. Check what you wrote, or show the key again."
+            recoveryCheckError = text(R.string.those_words_do_not_match_the)
         }
     }
 
@@ -306,7 +316,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         }
         clipboardToken = token
         clipboard.setPrimaryClip(clip)
-        status = "Copied. Clipboard clear is scheduled for 30 seconds; Android may restrict clearing while this app is in the background."
+        status = text(R.string.copied_clipboard_clear_is_scheduled_for)
         val generation = ++clipboardGeneration
         viewModelScope.launch {
             delay(30_000)
@@ -339,13 +349,13 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     fun requestSave() {
         error = ""
         if (current.isEmpty()) {
-            status = "Generate a password first."
+            status = text(R.string.generate_a_password_first)
             return
         }
         try {
             Vault.cleanName(name)
         } catch (exc: VaultException) {
-            error = exc.message ?: "Name this password."
+            error = exc.message ?: text(R.string.name_this_password)
             return
         }
         if (!hasVault()) {
@@ -376,7 +386,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                     return@launch
                 }
                 if (passphrase != confirm) {
-                    error = "Those passphrases do not match."
+                    error = text(R.string.those_passphrases_do_not_match)
                     return@launch
                 }
                 val imported = pendingCsvItems
@@ -391,9 +401,9 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                 showRecoveryKey(recovery)
                 if (imported != null) {
                     section = "saved"
-                    status = "Imported ${imported.size} entr${if (imported.size == 1) "y" else "ies"} from the CSV."
+                    status = plural(R.plurals.imported_entries_from_csv, imported.size)
                 } else {
-                    status = "Saved."
+                    status = text(R.string.saved)
                 }
                 if (created.published) {
                     appLocked = false
@@ -402,7 +412,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                     created.vault.dek.fill(0)
                 }
             } catch (exc: VaultException) {
-                error = exc.message ?: "Not saved."
+                error = exc.message ?: text(R.string.not_saved)
             } finally {
                 busy = false
             }
@@ -429,14 +439,14 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                 rememberUnlockSecret(secret)
                 val waiting = incomingBlob
                 if (waiting != null) {
-                    status = "Unlocked."
+                    status = text(R.string.unlocked)
                     mergeInto(fresh, waiting)
                 } else {
-                    status = "Unlocked."
+                    status = text(R.string.unlocked)
                     if (thenSave) persist(fresh)
                 }
             } catch (exc: VaultException) {
-                error = exc.message ?: "That passphrase or recovery key did not unlock the saved passwords."
+                error = exc.message ?: text(R.string.that_passphrase_or_recovery_key_did)
             } finally {
                 busy = false
             }
@@ -455,12 +465,12 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         if (recoveryKey != null) return
         closeOpenVault()
         appLocked = true
-        status = "Locked."
+        status = text(R.string.locked)
         error = ""
     }
 
     /** Locks saved passwords but leaves the generator usable, for phones without app lock. */
-    fun lockVault(announce: String = "Saved passwords locked.") {
+    fun lockVault(announce: String = text(R.string.saved_passwords_locked)) {
         pendingLockJob?.cancel()
         pendingLockJob = null
         if (!unlocked && opened == null) return
@@ -511,7 +521,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         val lock: () -> Unit = when (BackgroundLock.action(appLockEnabled, appLocked, unlocked)) {
             BackgroundLock.Action.NONE -> return
             BackgroundLock.Action.LOCK_APP -> ::lockApp
-            BackgroundLock.Action.LOCK_VAULT -> { { lockVault("Saved passwords locked while you were away.") } }
+            BackgroundLock.Action.LOCK_VAULT -> { { lockVault(text(R.string.saved_passwords_locked_while_you_were)) } }
         }
         pendingLockJob?.cancel()
         val wait = autoLockSeconds.coerceAtLeast(0)
@@ -539,25 +549,25 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         autoLockSeconds = seconds
         prefs().edit().putInt(PREF_AUTO_LOCK_SECONDS, seconds).apply()
         status = when (seconds) {
-            0 -> "Locks as soon as you leave the app."
-            60 -> "Locks after 1 minute away."
-            300 -> "Locks after 5 minutes away."
-            900 -> "Locks after 15 minutes away."
-            else -> "Lock delay updated."
+            0 -> text(R.string.locks_as_soon_as_you_leave)
+            60 -> text(R.string.locks_after_1_minute_away)
+            300 -> text(R.string.locks_after_5_minutes_away)
+            900 -> text(R.string.locks_after_15_minutes_away)
+            else -> text(R.string.lock_delay_updated)
         }
     }
 
     fun requestEnableAppLock() {
         error = ""
         if (!hasVault()) {
-            error = "Save a password first. App lock needs a vault passphrase."
+            error = text(R.string.save_a_password_first_app_lock)
             return
         }
         if (unlocked && !lastUnlockSecret.isNullOrEmpty()) {
             prefs().edit().putBoolean(PREF_APP_LOCK, true).apply()
             appLockEnabled = true
             autoLockSeconds = loadAutoLockSeconds()
-            status = "App lock is on. Closing the app asks for your passphrase."
+            status = text(R.string.app_lock_is_on_closing_the)
             return
         }
         askEnableAppLock = true
@@ -578,9 +588,9 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                 appLockEnabled = true
                 autoLockSeconds = loadAutoLockSeconds()
                 askEnableAppLock = false
-                status = "App lock is on. Closing the app asks for your passphrase."
+                status = text(R.string.app_lock_is_on_closing_the)
             } catch (exc: VaultException) {
-                error = exc.message ?: "That passphrase or recovery key did not unlock the saved passwords."
+                error = exc.message ?: text(R.string.that_passphrase_or_recovery_key_did)
             } finally {
                 busy = false
             }
@@ -593,14 +603,14 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         autoLockSeconds = loadAutoLockSeconds()
         disableBiometric(announce = false)
         appLocked = false
-        status = "App lock is off. Saved passwords still lock after the delay you choose."
+        status = text(R.string.app_lock_is_off_saved_passwords)
     }
 
     fun prepareBiometricUnlock(): Cipher? = try {
         biometricStore.decryptionCipher().also { biometricUnlockCipher = it }
     } catch (_: Exception) {
         disableBiometric(announce = false)
-        error = "Biometric setup is unavailable or changed. Use your passphrase or recovery key, then enable biometrics again."
+        error = text(R.string.biometric_setup_is_unavailable_or_changed)
         null
     }
 
@@ -608,7 +618,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         val expected = biometricUnlockCipher
         biometricUnlockCipher = null
         if (cipher == null || cipher !== expected) {
-            error = "Biometric authorization was not provided. Use your passphrase."
+            error = text(R.string.biometric_authorization_was_not_provided_use)
             return false
         }
         return try {
@@ -616,7 +626,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
             unlock(secret, thenSave = false)
             true
         } catch (_: Exception) {
-            error = "Biometric decryption failed. Use your passphrase or recovery key."
+            error = text(R.string.biometric_decryption_failed_use_your_passphrase)
             false
         }
     }
@@ -627,7 +637,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
             biometricEnrollmentCipher = biometricStore.encryptionCipher()
         } catch (_: Exception) {
             cancelBiometricEnrollment()
-            error = "Could not prepare biometric protection. Your passphrase still works."
+            error = text(R.string.could_not_prepare_biometric_protection_your)
         }
     }
 
@@ -642,10 +652,10 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
             biometricStore.save(cipher, secret)
             biometricEnabled = true
             prefs().edit().putBoolean(PREF_BIOMETRIC, true).apply()
-            status = "Biometric unlock is on."
+            status = text(R.string.biometric_unlock_is_on)
         } catch (_: Exception) {
             disableBiometric(announce = false)
-            error = "Could not save biometric protection. Your passphrase still works."
+            error = text(R.string.could_not_save_biometric_protection_your)
         } finally {
             biometricEnrollmentCipher = null
             biometricEnrollmentSecret = null
@@ -662,7 +672,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     fun requestEnableBiometric() {
         error = ""
         if (!appLockEnabled) {
-            error = "Turn on App lock first."
+            error = text(R.string.turn_on_app_lock_first)
             return
         }
         if (!unlocked || lastUnlockSecret.isNullOrEmpty()) {
@@ -685,7 +695,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                 askEnableBiometric = false
                 beginBiometricEnrollment(secret)
             } catch (exc: VaultException) {
-                error = exc.message ?: "That passphrase or recovery key did not unlock the saved passwords."
+                error = exc.message ?: text(R.string.that_passphrase_or_recovery_key_did)
             } finally {
                 busy = false
             }
@@ -699,7 +709,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         biometricEnabled = false
         prefs().edit().putBoolean(PREF_BIOMETRIC, false).apply()
         if (announce) {
-            status = "Biometric unlock is off."
+            status = text(R.string.biometric_unlock_is_off)
         }
     }
 
@@ -708,7 +718,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     fun requestChangePassphrase() {
         error = ""
         if (!hasVault()) {
-            error = "Save a password first. There is no vault to re-lock yet."
+            error = text(R.string.save_a_password_first_there_is)
             return
         }
         askChangeCurrent = true
@@ -728,7 +738,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                 askChangeCurrent = false
                 askChangeNew = true
             } catch (exc: VaultException) {
-                error = exc.message ?: "That passphrase or recovery key did not unlock the saved passwords."
+                error = exc.message ?: text(R.string.that_passphrase_or_recovery_key_did)
             } finally {
                 busy = false
             }
@@ -752,17 +762,17 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                     return@launch
                 }
                 if (passphrase != confirm) {
-                    error = "Those passphrases do not match."
+                    error = text(R.string.those_passphrases_do_not_match)
                     return@launch
                 }
                 val fallback = changeItems
                 if (fallback == null && opened == null) {
-                    error = "Unlock the vault before changing the passphrase."
+                    error = text(R.string.unlock_the_vault_before_changing_the)
                     return@launch
                 }
                 val recovery = Generator.recoveryKey(words)
                 val rekeyed = writer.rekey { latest ->
-                    val items = latest ?: fallback ?: throw VaultException("Unlock the vault before changing the passphrase.")
+                    val items = latest ?: fallback ?: throw VaultException(text(R.string.unlock_the_vault_before_changing_the))
                     Vault.create(passphrase, recovery, items)
                 }
                 askChangeNew = false
@@ -772,8 +782,8 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                 val hadBiometrics = biometricEnabled
                 disableBiometric(announce = false)
                 showRecoveryKey(recovery)
-                status = "Passphrase changed. Write down the new recovery key — the old one no longer works."
-                if (hadBiometrics) status += " Enable biometric unlock again in Settings."
+                status = text(R.string.passphrase_changed_write_down_the_new)
+                if (hadBiometrics) status += text(R.string.enable_biometric_unlock_again_in_settings)
                 if (rekeyed.published) {
                     appLocked = false
                     rememberUnlockSecret(passphrase)
@@ -781,7 +791,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                     rekeyed.vault.dek.fill(0)
                 }
             } catch (exc: VaultException) {
-                error = exc.message ?: "Could not rewrite the vault with the new passphrase."
+                error = exc.message ?: text(R.string.could_not_rewrite_the_vault_with)
             } finally {
                 busy = false
             }
@@ -807,9 +817,9 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                 } ?: return@launch
                 lastRemoved = removed
                 if (revealed == item.name) revealed = null
-                status = "Removed \"${item.name}\". Undo to put it back."
+                status = text(R.string.removed_undo_to_put_it_back, item.name)
             } catch (exc: VaultException) {
-                error = exc.message ?: "Could not remove the saved password."
+                error = exc.message ?: text(R.string.could_not_remove_the_saved_password)
             } finally {
                 busy = false
             }
@@ -831,9 +841,9 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                     Vault.restoreRemovedEntry(items, item)
                 } ?: return@launch
                 lastRemoved = null
-                status = "Restored \"${next.first().name}\"."
+                status = text(R.string.restored, next.first().name)
             } catch (exc: VaultException) {
-                error = exc.message ?: "Could not restore that entry."
+                error = exc.message ?: text(R.string.could_not_restore_that_entry)
             } finally {
                 busy = false
             }
@@ -862,9 +872,9 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                 } ?: return@launch
                 revealed = item.name
                 copy(fresh)
-                status = "Replaced the password for ${item.name} and copied it. The old one is under Previous."
+                status = text(R.string.replaced_the_password_for_and_copied, item.name)
             } catch (exc: VaultException) {
-                error = exc.message ?: "Could not save the new password."
+                error = exc.message ?: text(R.string.could_not_save_the_new_password)
             } finally {
                 busy = false
             }
@@ -882,14 +892,14 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     fun copyPrevious(secret: String) {
         historyFor = null
         copy(secret)
-        status = "Copied a previous password."
+        status = text(R.string.copied_a_previous_password)
     }
 
     fun restorePrevious(index: Int) {
         val item = historyFor ?: return
         val currentOpen = opened ?: return
         val current = currentOpen.items.firstOrNull { it.name == item.name } ?: run {
-            error = "That saved password is gone."
+            error = text(R.string.that_saved_password_is_gone)
             historyFor = null
             return
         }
@@ -901,16 +911,16 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                 val next = writer.update { items ->
                     val latest = VaultWriter.entryNamed(items, current.name)
                     if (latest.history != current.history) {
-                        throw VaultException("That saved password changed. Open Previous again.")
+                        throw VaultException(text(R.string.that_saved_password_changed_open_previous))
                     }
                     Vault.restoreEntryPassword(items, latest, index)
                 } ?: return@launch
                 val restored = next.first { it.name == current.name }
                 revealed = restored.name
                 copy(restored.password)
-                status = "Restored the previous password for ${restored.name} and copied it."
+                status = text(R.string.restored_the_previous_password_for_and, restored.name)
             } catch (exc: VaultException) {
-                error = exc.message ?: "Could not restore that password."
+                error = exc.message ?: text(R.string.could_not_restore_that_password)
             } finally {
                 busy = false
             }
@@ -920,7 +930,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     fun toggleFavorite(item: SavedPassword) {
         val currentOpen = opened ?: return
         val current = currentOpen.items.firstOrNull { it.name == item.name } ?: run {
-            error = "That saved password is gone."
+            error = text(R.string.that_saved_password_is_gone)
             return
         }
         viewModelScope.launch {
@@ -932,12 +942,12 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                 } ?: return@launch
                 val stamped = next.first { it.name == current.name }
                 status = if (stamped.favorite) {
-                    "Favorited ${stamped.name}."
+                    text(R.string.favorited, stamped.name)
                 } else {
-                    "Cleared favorite on ${stamped.name}."
+                    text(R.string.cleared_favorite_on, stamped.name)
                 }
             } catch (exc: VaultException) {
-                error = exc.message ?: "Could not update Favorite."
+                error = exc.message ?: text(R.string.could_not_update_favorite)
             } finally {
                 busy = false
             }
@@ -947,7 +957,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     fun duplicateEntry(item: SavedPassword) {
         val currentOpen = opened ?: return
         val current = currentOpen.items.firstOrNull { it.name == item.name } ?: run {
-            error = "That saved password is gone."
+            error = text(R.string.that_saved_password_is_gone)
             return
         }
         viewModelScope.launch {
@@ -957,9 +967,9 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                 val next = writer.update { items ->
                     Vault.duplicateEntry(items, VaultWriter.entryNamed(items, current.name))
                 } ?: return@launch
-                status = "Duplicated as ${next.first().name}."
+                status = text(R.string.duplicated_as, next.first().name)
             } catch (exc: VaultException) {
-                error = exc.message ?: "Could not duplicate that entry."
+                error = exc.message ?: text(R.string.could_not_duplicate_that_entry)
             } finally {
                 busy = false
             }
@@ -993,7 +1003,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
             try {
                 val label = withContext(Dispatchers.Default) { Vault.cleanName(newName) }
                 if (label == current.name) {
-                    status = "${current.name} already uses that name."
+                    status = text(R.string.already_uses_that_name, current.name)
                     renaming = null
                     return@launch
                 }
@@ -1003,9 +1013,9 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                 if (selectedEntryName == current.name) selectedEntryName = label
                 if (revealed == current.name) revealed = label
                 renaming = null
-                status = "Renamed to $label."
+                status = text(R.string.renamed_to, label)
             } catch (exc: VaultException) {
-                error = exc.message ?: "Could not rename that entry."
+                error = exc.message ?: text(R.string.could_not_rename_that_entry)
             } finally {
                 busy = false
             }
@@ -1032,9 +1042,9 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                 val label = withContext(Dispatchers.Default) { Vault.cleanCategory(category) }
                 if (label == current.category) {
                     status = if (current.category.isNotEmpty()) {
-                        "${current.name} already uses that category."
+                        text(R.string.already_uses_that_category, current.name)
                     } else {
-                        "${current.name} has no category."
+                        text(R.string.has_no_category, current.name)
                     }
                     categorizing = null
                     return@launch
@@ -1045,12 +1055,12 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                 categorizing = null
                 val stamped = next.first { it.name == current.name }
                 status = if (stamped.category.isNotEmpty()) {
-                    "Set category on ${stamped.name} to ${stamped.category}."
+                    text(R.string.set_category_on_to, stamped.name, stamped.category)
                 } else {
-                    "Cleared category on ${stamped.name}."
+                    text(R.string.cleared_category_on, stamped.name)
                 }
             } catch (exc: VaultException) {
-                error = exc.message ?: "Could not update that category."
+                error = exc.message ?: text(R.string.could_not_update_that_category)
             } finally {
                 busy = false
             }
@@ -1077,9 +1087,9 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                 val label = withContext(Dispatchers.Default) { Vault.cleanUsername(username) }
                 if (label == current.username) {
                     status = if (current.username.isNotEmpty()) {
-                        "${current.name} already uses that username."
+                        text(R.string.already_uses_that_username, current.name)
                     } else {
-                        "${current.name} has no username."
+                        text(R.string.has_no_username, current.name)
                     }
                     editingUsername = null
                     return@launch
@@ -1090,12 +1100,12 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                 editingUsername = null
                 val stamped = next.first { it.name == current.name }
                 status = if (stamped.username.isNotEmpty()) {
-                    "Set username on ${stamped.name} to ${stamped.username}."
+                    text(R.string.set_username_on_to, stamped.name, stamped.username)
                 } else {
-                    "Cleared username on ${stamped.name}."
+                    text(R.string.cleared_username_on, stamped.name)
                 }
             } catch (exc: VaultException) {
-                error = exc.message ?: "Could not update that username."
+                error = exc.message ?: text(R.string.could_not_update_that_username)
             } finally {
                 busy = false
             }
@@ -1122,9 +1132,9 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                 val label = withContext(Dispatchers.Default) { Vault.cleanUrl(url) }
                 if (label == current.url) {
                     status = if (current.url.isNotEmpty()) {
-                        "${current.name} already uses that URL."
+                        text(R.string.already_uses_that_url, current.name)
                     } else {
-                        "${current.name} has no URL."
+                        text(R.string.has_no_url, current.name)
                     }
                     editingUrl = null
                     return@launch
@@ -1135,12 +1145,12 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                 editingUrl = null
                 val stamped = next.first { it.name == current.name }
                 status = if (stamped.url.isNotEmpty()) {
-                    "Set URL on ${stamped.name}."
+                    text(R.string.set_url_on, stamped.name)
                 } else {
-                    "Cleared URL on ${stamped.name}."
+                    text(R.string.cleared_url_on, stamped.name)
                 }
             } catch (exc: VaultException) {
-                error = exc.message ?: "Could not update that URL."
+                error = exc.message ?: text(R.string.could_not_update_that_url)
             } finally {
                 busy = false
             }
@@ -1167,9 +1177,9 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                 val label = withContext(Dispatchers.Default) { Vault.cleanNotes(notes) }
                 if (label == current.notes) {
                     status = if (current.notes.isNotEmpty()) {
-                        "${current.name} already uses those notes."
+                        text(R.string.already_uses_those_notes, current.name)
                     } else {
-                        "${current.name} has no notes."
+                        text(R.string.has_no_notes, current.name)
                     }
                     editingNotes = null
                     return@launch
@@ -1180,12 +1190,12 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                 editingNotes = null
                 val stamped = next.first { it.name == current.name }
                 status = if (stamped.notes.isNotEmpty()) {
-                    "Updated notes on ${stamped.name}."
+                    text(R.string.updated_notes_on, stamped.name)
                 } else {
-                    "Cleared notes on ${stamped.name}."
+                    text(R.string.cleared_notes_on, stamped.name)
                 }
             } catch (exc: VaultException) {
-                error = exc.message ?: "Could not update those notes."
+                error = exc.message ?: text(R.string.could_not_update_those_notes)
             } finally {
                 busy = false
             }
@@ -1219,16 +1229,16 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                         Vault.normalizeEntry(base.copy(modified = now))
                     }
                     if (stamped.name != previous.name && items.any { it.name != previous.name && it.name.equals(stamped.name, ignoreCase = true) }) {
-                        throw VaultException("Another saved password already uses that name.")
+                        throw VaultException(text(R.string.another_saved_password_already_uses_that))
                     }
                     listOf(stamped) + items.filter { it.name != previous.name }
                 } ?: return@launch
                 if (selectedEntryName == previous.name) selectedEntryName = stamped.name
                 if (revealed == previous.name) revealed = stamped.name
                 editing = null
-                status = "Updated ${stamped.name}."
+                status = text(R.string.updated, stamped.name)
             } catch (exc: VaultException) {
-                error = exc.message ?: "Not saved."
+                error = exc.message ?: text(R.string.not_saved)
             } finally {
                 busy = false
             }
@@ -1253,7 +1263,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     fun toggleArchived(item: SavedPassword) {
         val currentOpen = opened ?: return
         val current = currentOpen.items.firstOrNull { it.name == item.name } ?: run {
-            error = "That saved password is gone."
+            error = text(R.string.that_saved_password_is_gone)
             return
         }
         viewModelScope.launch {
@@ -1265,12 +1275,12 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                 } ?: return@launch
                 val stamped = next.first { it.name == current.name }
                 status = if (stamped.archived) {
-                    "Archived ${stamped.name}."
+                    text(R.string.archived, stamped.name)
                 } else {
-                    "Unarchived ${stamped.name}."
+                    text(R.string.unarchived, stamped.name)
                 }
             } catch (exc: VaultException) {
-                error = exc.message ?: "Could not update Archive."
+                error = exc.message ?: text(R.string.could_not_update_archive)
             } finally {
                 busy = false
             }
@@ -1291,17 +1301,17 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
 
     fun openUrl(url: String) {
         val target = Vault.browseableUrl(url) ?: run {
-            error = "That URL could not be opened."
+            error = text(R.string.that_url_could_not_be_opened)
             return
         }
         try {
             val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(target))
             intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
             getApplication<Application>().startActivity(intent)
-            status = "Opening $target."
+            status = text(R.string.opening, target)
             error = ""
         } catch (_: Exception) {
-            error = "That URL could not be opened."
+            error = text(R.string.that_url_could_not_be_opened)
         }
     }
 
@@ -1310,7 +1320,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
 
     fun beginVaultImport(bytes: ByteArray, source: String = "backup") {
         if (busy || bytes.size < 48 || (!bytes.startsWithMagic("LPV2") && !bytes.startsWithMagic("LPV1"))) {
-            error = "That file is not a Local Password vault."
+            error = text(R.string.that_file_is_not_a_local)
             return
         }
         pendingImportBlob?.fill(0)
@@ -1337,7 +1347,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         pendingImportBlob = null
         askImportOverwrite = false
         askImportPassphrase = false
-        status = "Vault import cancelled. Your existing vault was kept."
+        status = text(R.string.vault_import_cancelled_your_existing_vault)
         error = ""
     }
 
@@ -1379,12 +1389,12 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                 pendingImportBlob?.fill(0)
                 pendingImportBlob = null
                 status = if (pendingImportSource == "Wi-Fi transfer") {
-                    "Received vault verified and opened. The passphrase was not sent."
+                    text(R.string.received_vault_verified_and_opened_the)
                 } else {
-                    "Backup verified and imported."
+                    text(R.string.backup_verified_and_imported)
                 }
             } catch (exc: VaultException) {
-                error = exc.message ?: "That passphrase or recovery key did not unlock the imported vault."
+                error = exc.message ?: text(R.string.that_passphrase_or_recovery_key_did_2)
             } finally {
                 imported?.dek?.fill(0)
                 blob.fill(0)
@@ -1401,11 +1411,10 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                 try {
                     val incoming = withContext(Dispatchers.Default) { Vault.parsePasswordCsv(text) }
                     pendingCsvItems = Vault.mergeEntries(emptyList(), incoming, conflictSuffix = " (imported)").first
-                    status = "Choose a passphrase to create the vault for ${incoming.size} imported " +
-                        "entr${if (incoming.size == 1) "y" else "ies"}."
+                    status = plural(R.plurals.choose_passphrase_for_imported_entries, incoming.size)
                     askNewPassphrase = true
                 } catch (exc: VaultException) {
-                    error = exc.message ?: "Could not import that CSV file."
+                    error = exc.message ?: text(R.string.could_not_import_that_csv_file)
                 } finally {
                     busy = false
                 }
@@ -1414,7 +1423,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         }
         val currentOpen = opened
         if (currentOpen == null || !unlocked) {
-            error = "Unlock the vault before importing a CSV."
+            error = text(R.string.unlock_the_vault_before_importing_a)
             askUnlock = true
             return
         }
@@ -1434,12 +1443,12 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                 section = "saved"
                 val added = next.size - before
                 status = if (splits > 0) {
-                    "Imported $added new entr${if (added == 1) "y" else "ies"} ($splits renamed to avoid clashes)."
+                    plural(R.plurals.imported_new_entries_renamed, added, splits)
                 } else {
-                    "Imported $added new entr${if (added == 1) "y" else "ies"} from the CSV."
+                    plural(R.plurals.imported_new_entries_from_csv, added)
                 }
             } catch (exc: VaultException) {
-                error = exc.message ?: "Could not import that CSV file."
+                error = exc.message ?: text(R.string.could_not_import_that_csv_file)
             } finally {
                 busy = false
             }
@@ -1449,17 +1458,17 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     fun exportCsvText(): String? {
         val currentOpen = opened
         if (currentOpen == null || !unlocked) {
-            error = "Unlock the vault before exporting a CSV."
+            error = text(R.string.unlock_the_vault_before_exporting_a)
             askUnlock = true
             return null
         }
         return try {
             Vault.formatPasswordCsv(currentOpen.items).also {
-                status = "CSV is ready. The file is plaintext — delete it when you are done."
+                status = text(R.string.csv_is_ready_the_file_is)
                 error = ""
             }
         } catch (exc: VaultException) {
-            error = exc.message ?: "Could not export a CSV."
+            error = exc.message ?: text(R.string.could_not_export_a_csv)
             null
         }
     }
@@ -1467,7 +1476,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     fun sendVault() {
         if (busy || offerCode != null) return
         if (!hasVault()) {
-            error = "Save a password on this phone first."
+            error = text(R.string.save_a_password_on_this_phone)
             return
         }
         viewModelScope.launch {
@@ -1480,7 +1489,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                 }
                 if (started.error.isNotEmpty() || started.port == 0) {
                     started.stop()
-                    error = started.error.ifEmpty { "Could not offer the vault on this network." }
+                    error = started.error.ifEmpty { text(R.string.could_not_offer_the_vault_on) }
                     return@launch
                 }
                 offer?.stop()
@@ -1489,7 +1498,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                 offerWhere = started.where()
                 watchOffer(started)
             } catch (exc: VaultException) {
-                error = exc.message ?: "Could not offer the vault on this network."
+                error = exc.message ?: text(R.string.could_not_offer_the_vault_on)
             } finally {
                 busy = false
             }
@@ -1504,9 +1513,9 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         offerCode = null
         offerWhere = ""
         status = if (sent) {
-            "The encrypted vault was sent. The passphrase stayed on this phone."
+            text(R.string.the_encrypted_vault_was_sent_the)
         } else {
-            "The offer was cancelled. Nothing was sent."
+            text(R.string.the_offer_was_cancelled_nothing_was)
         }
     }
 
@@ -1515,14 +1524,14 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         try {
             VaultSync.normalizeCode(code)
         } catch (exc: VaultException) {
-            error = exc.message ?: "The pairing code is 6 digits."
+            error = exc.message ?: text(R.string.the_pairing_code_is_6_digits)
             return
         }
         askReceive = false
         error = ""
         viewModelScope.launch {
             busy = true
-            status = "Looking for the other device."
+            status = text(R.string.looking_for_the_other_device)
             try {
                 val blob = withContext(Dispatchers.IO) {
                     withMulticastLock {
@@ -1531,7 +1540,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                 }
                 applyReceived(blob)
             } catch (exc: VaultException) {
-                error = exc.message ?: "Could not receive the vault."
+                error = exc.message ?: text(R.string.could_not_receive_the_vault)
             } finally {
                 busy = false
             }
@@ -1550,7 +1559,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                 askIncomingPassphrase = false
                 finishMerge(foreign.items)
             } catch (exc: VaultException) {
-                error = exc.message ?: "That passphrase or recovery key did not unlock the saved passwords."
+                error = exc.message ?: text(R.string.that_passphrase_or_recovery_key_did)
             } finally {
                 busy = false
             }
@@ -1560,7 +1569,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     fun dismissIncoming() {
         askIncomingPassphrase = false
         incomingBlob = null
-        status = "Nothing was merged."
+        status = text(R.string.nothing_was_merged)
     }
 
     override fun onCleared() {
@@ -1577,11 +1586,11 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
             }
             if (offer !== started) return@launch
             if (started.sent) {
-                status = "The encrypted vault was sent. The passphrase stayed on this phone."
+                status = text(R.string.the_encrypted_vault_was_sent_the)
             } else if (started.error.isNotEmpty()) {
                 error = started.error
             } else {
-                status = "The offer ended. Nothing was sent."
+                status = text(R.string.the_offer_ended_nothing_was_sent)
             }
             offerCode = null
             offerWhere = ""
@@ -1592,7 +1601,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun applyReceived(blob: ByteArray) {
         if (!hasVault()) {
-            beginVaultImport(blob, source = "Wi-Fi transfer")
+            beginVaultImport(blob, source = text(R.string.wi_fi_transfer))
             return
         }
         val current = opened
@@ -1600,7 +1609,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
             incomingBlob = blob
             askUnlock = true
             section = "saved"
-            status = "Unlock this phone's vault to merge. The passphrase is not sent."
+            status = text(R.string.unlock_this_phone_s_vault_to)
             return
         }
         mergeInto(current, blob)
@@ -1615,7 +1624,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         }
         incomingBlob = blob
         askIncomingPassphrase = true
-        status = "This vault uses a different passphrase. Enter it to merge. It is not sent."
+        status = text(R.string.this_vault_uses_a_different_passphrase)
     }
 
     private fun finishMerge(incoming: List<SavedPassword>) {
@@ -1623,10 +1632,10 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         val done = {
             val extra = when (splits) {
                 0 -> ""
-                1 -> " One name differed, so both copies were kept."
-                else -> " $splits names differed, so both copies were kept."
+                1 -> text(R.string.one_name_differed_so_both_copies)
+                else -> text(R.string.names_differed_so_both_copies_were, splits)
             }
-            "Passwords arrived. The passphrase was not sent.$extra"
+            text(R.string.passwords_arrived_the_passphrase_was_not, extra)
         }
         replace(done) { items ->
             val (merged, renamed) = Vault.mergeSaved(items, incoming)
@@ -1658,13 +1667,13 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
 
     fun exportBytes(): ByteArray? {
         if (!hasVault()) {
-            error = "Save a password on this phone first."
+            error = text(R.string.save_a_password_on_this_phone)
             return null
         }
         return try {
             VaultFileStore.read(getApplication())
         } catch (exc: VaultException) {
-            error = exc.message ?: "Could not read the vault backup."
+            error = exc.message ?: text(R.string.could_not_read_the_vault_backup)
             null
         }
     }
@@ -1678,7 +1687,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
             return
         }
         val item = SavedPassword(name = label, password = current, created = now, modified = now)
-        replace({ "Saved." }) { items -> Vault.addEntry(items, item) }
+        replace({ text(R.string.saved) }) { items -> Vault.addEntry(items, item) }
     }
 
     private fun replace(done: () -> String, change: (List<SavedPassword>) -> List<SavedPassword>) {
@@ -1689,7 +1698,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                 status = done()
                 error = ""
             } catch (exc: VaultException) {
-                error = exc.message ?: "Not saved."
+                error = exc.message ?: text(R.string.not_saved)
             } finally {
                 busy = false
             }

@@ -41,6 +41,9 @@ android {
     }
 
     buildTypes {
+        debug {
+            isPseudoLocalesEnabled = true
+        }
         release {
             isMinifyEnabled = false
             if (keystorePropertiesFile.exists()) {

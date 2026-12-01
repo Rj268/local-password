@@ -38,6 +38,7 @@ from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
 
 import random_password_generator as generator
 import vault_sync
+from i18n import _, ngettext
 
 # Moved names stay importable from password_app for existing callers.
 from breach_check import (
@@ -63,6 +64,7 @@ from vault_health import (
     stale_password_names,
     stale_warning_for,
     strength_warning_for,
+    tier_label,
     weak_password_names,
 )
 from vault_model import PasswordRevision, SavedPassword, active_saved_entries, stamp_date, utc_now
@@ -70,9 +72,9 @@ from vault_model import PasswordRevision, SavedPassword, active_saved_entries, s
 METER_CAP_BITS = 256
 MAX_NAME_LENGTH = 80
 MIN_PASSPHRASE_LENGTH = generator.PASSPHRASE_MIN_LENGTH
-PASSPHRASE_TIP = "Tip: four random words, such as a passphrase from Create, pass. Five or more are stronger."
+PASSPHRASE_TIP = _("Tip: four random words, such as a passphrase from Create, pass. Five or more are stronger.")
 PASSPHRASE_LOSS_WARNING = (
-    "If you lose both this passphrase and the recovery key, your saved passwords cannot be recovered."
+    _("If you lose both this passphrase and the recovery key, your saved passwords cannot be recovered.")
 )
 RECOVERY_WORD_COUNT = 8
 # scrypt memory is 128 * N * r bytes. 2**15 is 32 MB, slow enough to resist guessing.
@@ -118,16 +120,16 @@ SEARCH_DEBOUNCE_MS = 150
 DEFAULT_CLIPBOARD_CLEAR_SECONDS = 30
 DEFAULT_AUTO_LOCK_SECONDS = 300
 CLIPBOARD_CLEAR_OPTIONS = (
-    (0, "Off"),
-    (15, "15 seconds"),
-    (30, "30 seconds"),
-    (60, "1 minute"),
+    (0, _("Off")),
+    (15, _("15 seconds")),
+    (30, _("30 seconds")),
+    (60, _("1 minute")),
 )
 AUTO_LOCK_OPTIONS = (
-    (0, "Off"),
-    (60, "1 minute"),
-    (300, "5 minutes"),
-    (900, "15 minutes"),
+    (0, _("Off")),
+    (60, _("1 minute")),
+    (300, _("5 minutes")),
+    (900, _("15 minutes")),
 )
 APP_VERSION = "1.31.10"
 HIBP_USER_AGENT = f"LocalPassword/{APP_VERSION}"
@@ -136,13 +138,13 @@ THEME_DARK = "dark"
 THEME_SYSTEM = "system"
 THEME_OPTIONS = (THEME_LIGHT, THEME_DARK, THEME_SYSTEM)
 DEFAULT_CATEGORIES = (
-    "Personal",
-    "Work",
-    "Banking",
-    "Social Media",
-    "Shopping",
-    "Entertainment",
-    "Other",
+    _("Personal"),
+    _("Work"),
+    _("Banking"),
+    _("Social Media"),
+    _("Shopping"),
+    _("Entertainment"),
+    _("Other"),
 )
 
 STYLES = """
@@ -475,7 +477,7 @@ class Generated:
 
 
 def chip_label(name: str, active: bool) -> str:
-    state = "On" if active else "Off"
+    state = _("On") if active else _("Off")
     return f"{name}    {state}"
 
 
@@ -497,15 +499,15 @@ def label_control(label, control) -> None:
 
 def _flag(value: object, name: str) -> bool:
     if not isinstance(value, bool):
-        raise ValueError(f"{name} must be true or false.")
+        raise ValueError(_("{name} must be true or false.").format(name=name))
     return value
 
 
 def _count(count: object) -> int:
     if isinstance(count, bool) or not isinstance(count, int):
-        raise ValueError("Count must be an integer.")
+        raise ValueError(_("Count must be an integer."))
     if count < 1 or count > generator.MAX_PASSWORD_COUNT:
-        raise ValueError(f"Count must be between 1 and {generator.MAX_PASSWORD_COUNT}.")
+        raise ValueError(_("Count must be between 1 and {MAX_PASSWORD_COUNT}.").format(MAX_PASSWORD_COUNT=generator.MAX_PASSWORD_COUNT))
     return count
 
 
@@ -523,19 +525,19 @@ def character_pool(
 
     ``letters=True`` turns on both uppercase and lowercase for older callers.
     """
-    digits = _flag(digits, "Digits")
-    symbols = _flag(symbols, "Symbols")
-    exclude_ambiguous = _flag(exclude_ambiguous, "Exclude ambiguous")
+    digits = _flag(digits, _("Digits"))
+    symbols = _flag(symbols, _("Symbols"))
+    exclude_ambiguous = _flag(exclude_ambiguous, _("Exclude ambiguous"))
     exclude = generator.clean_exclude_characters(exclude)
     if letters is not None:
-        letters = _flag(letters, "Letters")
+        letters = _flag(letters, _("Letters"))
         uppercase = letters
         lowercase = letters
     else:
-        uppercase = _flag(uppercase, "Uppercase")
-        lowercase = _flag(lowercase, "Lowercase")
+        uppercase = _flag(uppercase, _("Uppercase"))
+        lowercase = _flag(lowercase, _("Lowercase"))
     if not (digits or uppercase or lowercase or symbols):
-        raise ValueError("Choose at least one character type.")
+        raise ValueError(_("Choose at least one character type."))
     parts: list[str] = []
     if digits:
         parts.append(string.digits)
@@ -574,7 +576,7 @@ def generate(
         word_count = generator.require_word_count(words)
         wordlist = generator.load_wordlist()
         separator = generator.require_separator(separator)
-        capitalize = _flag(capitalize, "Capitalize")
+        capitalize = _flag(capitalize, _("Capitalize"))
         passwords = [
             generator.generate_passphrase(
                 word_count,
@@ -586,13 +588,15 @@ def generate(
         ]
         exact = generator.passphrase_entropy_bits(word_count, len(wordlist))
         note = (
-            "Word passphrases are easier to type than random characters of similar strength. "
-            "Capital letters and a fixed separator do not add search-space bits."
+            _("Word passphrases are easier to type than random characters of similar strength. "
+            "Capital letters and a fixed separator do not add search-space bits.")
         )
         if exact < generator.STRONG_ENTROPY_BITS:
             note = (
-                f"These options stay under {generator.STRONG_ENTROPY_BITS} bits. "
-                "Add words to reach a strong passphrase."
+                _(
+                    "These options stay under {STRONG_ENTROPY_BITS} bits. Add words to reach "
+                    "a strong passphrase."
+                ).format(STRONG_ENTROPY_BITS=generator.STRONG_ENTROPY_BITS)
             )
     elif mode == "characters":
         exclude = generator.clean_exclude_characters(exclude)
@@ -611,20 +615,19 @@ def generate(
         note = "" if generator.can_be_strong(length, pool) else generator.strong_line_message()
         extras: list[str] = []
         if exclude_ambiguous:
-            extras.append("ambiguous characters (0, O, o, 1, l, I, |)")
+            extras.append(_("ambiguous characters (0, O, o, 1, l, I, |)"))
         if exclude:
-            extras.append(f"extra characters ({exclude})")
+            extras.append(_("extra characters ({exclude})").format(exclude=exclude))
         if extras and note == "":
-            note = "Left out " + " and ".join(extras) + "."
+            note = _("Left out {items}.").format(items=_(" and ").join(extras))
     else:
-        raise ValueError("Mode must be characters or passphrase.")
+        raise ValueError(_("Mode must be characters or passphrase."))
 
     bits = round(exact)
-    each = "" if count == 1 else " each"
     return Generated(
         text="\n".join(passwords),
         label=generator.strength_tier(exact),
-        bits_label=f"about {bits} bits{each}",
+        bits_label=(_("about {bits} bits") if count == 1 else _("about {bits} bits each")).format(bits=bits),
         fraction=min(exact / METER_CAP_BITS, 1.0),
         note=note,
     )
@@ -633,28 +636,28 @@ def generate(
 def clean_username(value: str) -> str:
     text = value.strip()
     if len(text) > MAX_USERNAME_LENGTH:
-        raise ValueError(f"The username must be {MAX_USERNAME_LENGTH} characters or fewer.")
+        raise ValueError(_("The username must be {MAX_USERNAME_LENGTH} characters or fewer.").format(MAX_USERNAME_LENGTH=MAX_USERNAME_LENGTH))
     return text
 
 
 def clean_url(value: str) -> str:
     text = value.strip()
     if len(text) > MAX_URL_LENGTH:
-        raise ValueError(f"The URL must be {MAX_URL_LENGTH} characters or fewer.")
+        raise ValueError(_("The URL must be {MAX_URL_LENGTH} characters or fewer.").format(MAX_URL_LENGTH=MAX_URL_LENGTH))
     return text
 
 
 def clean_notes(value: str) -> str:
     text = value.replace("\r\n", "\n").replace("\r", "\n").strip()
     if len(text) > MAX_NOTES_LENGTH:
-        raise ValueError(f"Notes must be {MAX_NOTES_LENGTH} characters or fewer.")
+        raise ValueError(_("Notes must be {MAX_NOTES_LENGTH} characters or fewer.").format(MAX_NOTES_LENGTH=MAX_NOTES_LENGTH))
     return text
 
 
 def clean_category(value: str) -> str:
     text = " ".join(value.strip().split())
     if len(text) > MAX_CATEGORY_LENGTH:
-        raise ValueError(f"The category must be {MAX_CATEGORY_LENGTH} characters or fewer.")
+        raise ValueError(_("The category must be {MAX_CATEGORY_LENGTH} characters or fewer.").format(MAX_CATEGORY_LENGTH=MAX_CATEGORY_LENGTH))
     return text
 
 
@@ -728,8 +731,8 @@ def last_used_label(item: SavedPassword) -> str:
     """Short Saved-row / Dashboard line for when the entry was last copied."""
     day = stamp_date(item.last_used)
     if day:
-        return f"Last used {day}"
-    return "Not used yet"
+        return _("Last used {day}").format(day=day)
+    return _("Not used yet")
 
 
 def entry_dates_label(item: SavedPassword) -> str:
@@ -738,9 +741,9 @@ def entry_dates_label(item: SavedPassword) -> str:
     created = stamp_date(item.created)
     changed = stamp_date(item.modified)
     if created:
-        bits.append(f"Created {created}")
+        bits.append(_("Created {created}").format(created=created))
     if changed:
-        bits.append(f"Changed {changed}")
+        bits.append(_("Changed {changed}").format(changed=changed))
     return " · ".join(bits)
 
 
@@ -805,7 +808,7 @@ def duplicate_entry(
     """Copy a saved entry under a new name. History and last-used stay on the original."""
     taken = {entry.name: index for index, entry in enumerate(existing)}
     if item.name not in taken:
-        raise ValueError("That saved password is gone.")
+        raise ValueError(_("That saved password is gone."))
     stamp = when or utc_now()
     label = _unique_entry_name(item.name, taken, " (copy)")
     fresh = SavedPassword(
@@ -836,12 +839,12 @@ def rename_entry(
     """Rename one saved entry. Refuses a name already used by another row."""
     taken = {entry.name for entry in existing}
     if item.name not in taken:
-        raise ValueError("That saved password is gone.")
+        raise ValueError(_("That saved password is gone."))
     label = clean_name(new_name)
     if label == item.name:
         return list(existing)
     if any(label.casefold() == name.casefold() for name in taken if name != item.name):
-        raise ValueError("Another saved password already uses that name.")
+        raise ValueError(_("Another saved password already uses that name."))
     stamp = when or utc_now()
     renamed = replace(item, name=label, modified=stamp)
     return [renamed] + [entry for entry in existing if entry.name != item.name]
@@ -856,7 +859,7 @@ def set_entry_category(
 ) -> list[SavedPassword]:
     """Set or clear category on one entry without opening Edit."""
     if all(entry.name != item.name for entry in existing):
-        raise ValueError("That saved password is gone.")
+        raise ValueError(_("That saved password is gone."))
     label = clean_category(category)
     if label == item.category:
         return list(existing)
@@ -874,7 +877,7 @@ def set_entry_username(
 ) -> list[SavedPassword]:
     """Set or clear username on one entry without opening Edit."""
     if all(entry.name != item.name for entry in existing):
-        raise ValueError("That saved password is gone.")
+        raise ValueError(_("That saved password is gone."))
     label = clean_username(username)
     if label == item.username:
         return list(existing)
@@ -892,7 +895,7 @@ def set_entry_url(
 ) -> list[SavedPassword]:
     """Set or clear website URL on one entry without opening Edit."""
     if all(entry.name != item.name for entry in existing):
-        raise ValueError("That saved password is gone.")
+        raise ValueError(_("That saved password is gone."))
     label = clean_url(url)
     if label == item.url:
         return list(existing)
@@ -910,7 +913,7 @@ def set_entry_notes(
 ) -> list[SavedPassword]:
     """Set or clear notes on one entry without opening Edit."""
     if all(entry.name != item.name for entry in existing):
-        raise ValueError("That saved password is gone.")
+        raise ValueError(_("That saved password is gone."))
     label = clean_notes(notes)
     if label == item.notes:
         return list(existing)
@@ -922,7 +925,7 @@ def set_entry_notes(
 def remove_entry(existing: list[SavedPassword], item: SavedPassword) -> list[SavedPassword]:
     """Drop one saved entry by name."""
     if all(entry.name != item.name for entry in existing):
-        raise ValueError("That saved password is gone.")
+        raise ValueError(_("That saved password is gone."))
     return [entry for entry in existing if entry.name != item.name]
 
 
@@ -965,10 +968,10 @@ def optional_copy_fields(item: SavedPassword) -> list[tuple[str, str]]:
     fields: list[tuple[str, str]] = []
     url = item.url.strip()
     if url:
-        fields.append(("Copy URL", url))
+        fields.append((_("Copy URL"), url))
     notes = item.notes.strip()
     if notes:
-        fields.append(("Copy notes", item.notes))
+        fields.append((_("Copy notes"), item.notes))
     return fields
 
 
@@ -1046,11 +1049,11 @@ def restore_entry_password(
 ) -> list[SavedPassword]:
     """Put a previous password back and keep the current one in history."""
     if index < 0 or index >= len(item.history):
-        raise ValueError("That previous password is gone.")
+        raise ValueError(_("That previous password is gone."))
     revision = item.history[index]
     secret = _password_line(revision.password)
     if secret == item.password:
-        raise ValueError("That is already the current password.")
+        raise ValueError(_("That is already the current password."))
     stamped = with_changed_password(item, secret)
     # Drop the restored revision from history so it is not listed twice.
     trimmed = tuple(
@@ -1105,7 +1108,7 @@ def load_onboarding_done(path: Path | None = None) -> bool:
 def store_onboarding_done(path: Path | None = None) -> None:
     path = onboarding_path() if path is None else path
     if path.is_symlink():
-        raise ValueError("The onboarding file is a link.")
+        raise ValueError(_("The onboarding file is a link."))
     directory = path.parent
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
     os.chmod(directory, 0o700)
@@ -1190,10 +1193,10 @@ def store_appearance_mode(mode: str, path: Path | None = None) -> None:
     """Remember light, dark, or system on this computer. The file holds no passwords."""
     chosen = mode.casefold().strip()
     if chosen not in THEME_OPTIONS:
-        raise ValueError("Choose light, dark, or system.")
+        raise ValueError(_("Choose light, dark, or system."))
     path = appearance_path() if path is None else path
     if path.is_symlink():
-        raise ValueError("The appearance file is a link.")
+        raise ValueError(_("The appearance file is a link."))
     directory = path.parent
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
     os.chmod(directory, 0o700)
@@ -1277,7 +1280,7 @@ def store_preferences(prefs: Preferences, path: Path | None = None) -> None:
     """Remember clipboard, auto-lock, and security toggles. Holds no passwords."""
     path = preferences_path() if path is None else path
     if path.is_symlink():
-        raise ValueError("The preferences file is a link.")
+        raise ValueError(_("The preferences file is a link."))
     directory = path.parent
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
     os.chmod(directory, 0o700)
@@ -1315,12 +1318,12 @@ def is_vault_blob(blob: bytes) -> bool:
 def read_vault_blob(path: Path | None = None) -> bytes:
     path = vault_path() if path is None else path
     if path.is_symlink():
-        raise ValueError("The saved password file is a symbolic link.")
+        raise ValueError(_("The saved password file is a symbolic link."))
     if not path.is_file():
-        raise ValueError("There is no vault on this computer yet.")
+        raise ValueError(_("There is no vault on this computer yet."))
     blob = path.read_bytes()
     if not is_vault_blob(blob):
-        raise ValueError("The saved password file is damaged.")
+        raise ValueError(_("The saved password file is damaged."))
     return blob
 
 
@@ -1341,14 +1344,14 @@ def scrub_icon_themes(root: Path) -> tuple[int, int]:
     image-missing.svg. PNG icons stay. A one-pixel PNG fills that fallback.
     """
     if not root.is_dir():
-        raise FileNotFoundError(f"Icon root is not a directory: {root}")
+        raise FileNotFoundError(_("Icon root is not a directory: {root}").format(root=root))
     icon_dirs: list[Path] = []
     for dirpath, _dirnames, _filenames in os.walk(root, followlinks=True):
         current = Path(dirpath)
         if current.name.lower() == "icons":
             icon_dirs.append(current)
     if not icon_dirs:
-        raise FileNotFoundError(f"No icons directory under {root}")
+        raise FileNotFoundError(_("No icons directory under {root}").format(root=root))
 
     themes = 0
     removed = 0
@@ -1387,9 +1390,9 @@ def scrub_icon_themes(root: Path) -> tuple[int, int]:
                 removed += 1
     remaining = [svg for icons in icon_dirs for svg in icons.rglob("*.svg")]
     if themes == 0:
-        raise FileNotFoundError(f"No index.theme under {root}")
+        raise FileNotFoundError(_("No index.theme under {root}").format(root=root))
     if remaining:
-        raise RuntimeError(f"SVG icons remain: {remaining[0]}")
+        raise RuntimeError(_("SVG icons remain: {value}").format(value=remaining[0]))
     return themes, removed
 
 
@@ -1424,26 +1427,26 @@ def repair_bundled_icons() -> None:
 def clean_name(name: str) -> str:
     """Collapse a purpose label to one short line."""
     if "\n" in name or "\r" in name:
-        raise ValueError("The name must be a single line.")
+        raise ValueError(_("The name must be a single line."))
     cleaned = " ".join(name.split())
     if not cleaned:
-        raise ValueError("Name this password so you can recognize it later.")
+        raise ValueError(_("Name this password so you can recognize it later."))
     if len(cleaned) > MAX_NAME_LENGTH:
-        raise ValueError(f"The name must be {MAX_NAME_LENGTH} characters or fewer.")
+        raise ValueError(_("The name must be {MAX_NAME_LENGTH} characters or fewer.").format(MAX_NAME_LENGTH=MAX_NAME_LENGTH))
     return cleaned
 
 
 def _password_line(password: str) -> str:
     if not password or "\n" in password or "\r" in password:
-        raise ValueError("A saved password must be a single line.")
+        raise ValueError(_("A saved password must be a single line."))
     return password
 
 
 def _legacy_name(used: set[str]) -> str:
-    name = "Untitled"
+    name = _("Untitled")
     number = 2
     while name in used:
-        name = f"Untitled {number}"
+        name = _("Untitled {number}").format(number=number)
         number += 1
     return name
 
@@ -1467,11 +1470,11 @@ def load_saved_passwords(path: Path | None = None) -> list[SavedPassword]:
     """
     path = saved_passwords_path() if path is None else path
     if path.is_symlink():
-        raise ValueError("The saved password file is a symbolic link.")
+        raise ValueError(_("The saved password file is a symbolic link."))
     if not path.exists():
         return []
     if not path.is_file():
-        raise ValueError("The saved password file is not a regular file.")
+        raise ValueError(_("The saved password file is not a regular file."))
     used: set[str] = set()
     saved: list[SavedPassword] = []
     for line in path.read_text(encoding="utf-8").splitlines():
@@ -1494,13 +1497,13 @@ def remember_named(
     """Create entries without replacing any saved password."""
     label = clean_name(name)
     if not passwords:
-        raise ValueError("There is no password to save.")
+        raise ValueError(_("There is no password to save."))
     names = [label] if len(passwords) == 1 else [f"{label} {i}" for i in range(1, len(passwords) + 1)]
     for entry_name in names:
         clean_name(entry_name)
     taken = {entry.name.casefold() for entry in existing}
     if not replace_existing and any(entry_name.casefold() in taken for entry_name in names):
-        raise ValueError("A saved password already uses that name. Choose a different name, or use Edit in Vault to update it. Nothing was replaced.")
+        raise ValueError(_("A saved password already uses that name. Choose a different name, or use Edit in Vault to update it. Nothing was replaced."))
     now = utc_now()
     fresh = [SavedPassword(n, _password_line(p), created=now, modified=now) for n, p in zip(names, passwords)]
     if replace_existing:
@@ -1516,9 +1519,9 @@ def upsert_entry(existing: list[SavedPassword], item: SavedPassword, *, previous
     """Insert or replace one vault entry. Renames drop the old name."""
     label = clean_name(item.name)
     if any(entry.name.casefold() == label.casefold() and entry.name != previous_name for entry in existing):
-        raise ValueError("A saved password already uses that name. Choose a different name. Nothing was replaced.")
+        raise ValueError(_("A saved password already uses that name. Choose a different name. Nothing was replaced."))
     if previous_name is not None and not any(entry.name == previous_name for entry in existing):
-        raise ValueError("That saved password is gone.")
+        raise ValueError(_("That saved password is gone."))
     now = utc_now()
     drop = {label}
     if previous_name:
@@ -1562,7 +1565,7 @@ def vault_path() -> Path:
 def require_passphrase(passphrase: str) -> str:
     if len(passphrase) < MIN_PASSPHRASE_LENGTH:
         raise ValueError(
-            f"Use at least {MIN_PASSPHRASE_LENGTH} characters for the passphrase."
+            _("Use at least {MIN_PASSPHRASE_LENGTH} characters for the passphrase.").format(MIN_PASSPHRASE_LENGTH=MIN_PASSPHRASE_LENGTH)
         )
     return passphrase
 
@@ -1604,19 +1607,19 @@ def recovery_sheet_text(recovery_key: str, created: date | None = None) -> str:
     words = normalize_recovery_key(recovery_key).split()
     numbered = "\n".join(f"  {index:>2}. {word}" for index, word in enumerate(words, start=1))
     return (
-        "Local Password recovery key\n"
-        f"Created {created.isoformat()}\n\n"
-        f"{numbered}\n\n"
-        "This key opens your saved passwords if you forget the passphrase.\n"
-        "Anyone with this sheet and your vault file can open the vault.\n"
-        "Keep it somewhere safe and private. Changing the passphrase replaces this key.\n"
+        _(
+            "Local Password recovery key\nCreated {value}\n\n{numbered}\n\nThis key opens "
+            "your saved passwords if you forget the passphrase.\nAnyone with this "
+            "sheet and your vault file can open the vault.\nKeep it somewhere safe "
+            "and private. Changing the passphrase replaces this key.\n"
+        ).format(value=created.isoformat(), numbered=numbered)
     )
 
 
 def require_recovery_key(recovery_key: str) -> str:
     normalized = normalize_recovery_key(recovery_key)
     if len(normalized.split()) != RECOVERY_WORD_COUNT:
-        raise ValueError("The recovery key is not complete.")
+        raise ValueError(_("The recovery key is not complete."))
     return normalized
 
 
@@ -1641,7 +1644,7 @@ def new_vault_key(passphrase: str, recovery_key: str | None = None, *, n: int = 
 
 def _derive_key(passphrase: str, salt: bytes, n: int, r: int, p: int) -> bytes:
     if r != SCRYPT_R or p != SCRYPT_P or n < 2**14 or n > 2**16 or n & (n - 1):
-        raise ValueError("The saved password file is damaged.")
+        raise ValueError(_("The saved password file is damaged."))
     kdf = Scrypt(salt=salt, length=32, n=n, r=r, p=p)
     return kdf.derive(passphrase.encode("utf-8"))
 
@@ -1688,23 +1691,23 @@ def _history_from_json(value: object) -> tuple[PasswordRevision, ...]:
     if value is None:
         return ()
     if not isinstance(value, list):
-        raise ValueError("The saved password file is damaged.")
+        raise ValueError(_("The saved password file is damaged."))
     revisions: list[PasswordRevision] = []
     for entry in value:
         if not isinstance(entry, dict):
-            raise ValueError("The saved password file is damaged.")
+            raise ValueError(_("The saved password file is damaged."))
         password = entry.get("password")
         replaced_at = entry.get("replaced_at", "")
         if not isinstance(password, str):
-            raise ValueError("The saved password file is damaged.")
+            raise ValueError(_("The saved password file is damaged."))
         if replaced_at is None:
             replaced_at = ""
         if not isinstance(replaced_at, str):
-            raise ValueError("The saved password file is damaged.")
+            raise ValueError(_("The saved password file is damaged."))
         try:
             secret = _password_line(password)
         except ValueError as exc:
-            raise ValueError("The saved password file is damaged.") from exc
+            raise ValueError(_("The saved password file is damaged.")) from exc
         if any(secret == kept.password for kept in revisions):
             continue
         revisions.append(PasswordRevision(secret, replaced_at.strip()))
@@ -1715,7 +1718,7 @@ def _history_from_json(value: object) -> tuple[PasswordRevision, ...]:
 
 def _entry_from_json(entry: dict) -> SavedPassword:
     if not isinstance(entry.get("name"), str) or not isinstance(entry.get("password"), str):
-        raise ValueError("The saved password file is damaged.")
+        raise ValueError(_("The saved password file is damaged."))
     username = entry.get("username", "")
     url = entry.get("url", "")
     notes = entry.get("notes", "")
@@ -1740,13 +1743,13 @@ def _entry_from_json(entry: dict) -> SavedPassword:
     if last_used is None:
         last_used = ""
     if not isinstance(username, str) or not isinstance(url, str) or not isinstance(notes, str):
-        raise ValueError("The saved password file is damaged.")
+        raise ValueError(_("The saved password file is damaged."))
     if not isinstance(category, str) or not isinstance(created, str) or not isinstance(modified, str):
-        raise ValueError("The saved password file is damaged.")
+        raise ValueError(_("The saved password file is damaged."))
     if not isinstance(last_used, str):
-        raise ValueError("The saved password file is damaged.")
+        raise ValueError(_("The saved password file is damaged."))
     if not isinstance(favorite, bool) or not isinstance(archived, bool):
-        raise ValueError("The saved password file is damaged.")
+        raise ValueError(_("The saved password file is damaged."))
     history = _history_from_json(entry.get("history"))
     extras = {
         key: value
@@ -1779,18 +1782,18 @@ def _decode_saved(raw: bytes) -> list[SavedPassword]:
     try:
         parsed = json.loads(raw.decode("utf-8"))
     except (UnicodeError, json.JSONDecodeError) as exc:
-        raise ValueError("The saved password file is damaged.") from exc
+        raise ValueError(_("The saved password file is damaged.")) from exc
     if not isinstance(parsed, list):
-        raise ValueError("The saved password file is damaged.")
+        raise ValueError(_("The saved password file is damaged."))
     saved: list[SavedPassword] = []
     used: set[str] = set()
     for entry in parsed:
         if not isinstance(entry, dict):
-            raise ValueError("The saved password file is damaged.")
+            raise ValueError(_("The saved password file is damaged."))
         try:
             item = _entry_from_json(entry)
         except ValueError as exc:
-            raise ValueError("The saved password file is damaged.") from exc
+            raise ValueError(_("The saved password file is damaged.")) from exc
         if item.name in used:
             continue
         used.add(item.name)
@@ -1873,14 +1876,14 @@ def _wrap_dek(kek: bytes, dek: bytes, header: bytes) -> bytes:
 
 def _unwrap_dek(kek: bytes, wrapped: bytes, header: bytes) -> bytes:
     if len(wrapped) != WRAP_LEN:
-        raise ValueError("The saved password file is damaged.")
+        raise ValueError(_("The saved password file is damaged."))
     nonce, ciphertext = wrapped[:12], wrapped[12:]
     return AESGCM(kek).decrypt(nonce, ciphertext, header)
 
 
 VAULT_CHANGED_MESSAGE = (
-    "The vault was changed by another Local Password window or another app since it was "
-    "opened here. Your change was not saved. The latest version is shown; make the change again."
+    _("The vault was changed by another Local Password window or another app since it was "
+    "opened here. Your change was not saved. The latest version is shown; make the change again.")
 )
 
 
@@ -1992,7 +1995,7 @@ def instance_lock_path() -> Path:
 def _atomic_write_vault(path: Path, blob: bytes) -> None:
     """Commit complete encrypted bytes; failed writes leave the existing vault intact."""
     if path.is_symlink():
-        raise ValueError("The saved password file is a symbolic link.")
+        raise ValueError(_("The saved password file is a symbolic link."))
     descriptor, temporary = tempfile.mkstemp(prefix=".vault-", suffix=".tmp", dir=path.parent)
     try:
         with os.fdopen(descriptor, "wb") as stream:
@@ -2001,7 +2004,7 @@ def _atomic_write_vault(path: Path, blob: bytes) -> None:
             os.fsync(stream.fileno())
         # Recheck before replacement, including dangling symbolic links.
         if path.is_symlink():
-            raise ValueError("The saved password file is a symbolic link.")
+            raise ValueError(_("The saved password file is a symbolic link."))
         os.replace(temporary, path)
     finally:
         try:
@@ -2065,13 +2068,13 @@ def backup_vault_file(
     """
     path = vault_path() if path is None else path
     if path.is_symlink():
-        raise ValueError("The saved password file is a symbolic link.")
+        raise ValueError(_("The saved password file is a symbolic link."))
     if not path.is_file():
         return None
     blob = path.read_bytes()
     directory = vault_backup_directory(path)
     if directory.is_symlink():
-        raise ValueError("The vault backup folder is a symbolic link.")
+        raise ValueError(_("The vault backup folder is a symbolic link."))
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
     try:
         os.chmod(directory, 0o700)
@@ -2165,7 +2168,7 @@ def write_vault(
     raises VaultChangedError instead of writing when the file on disk differs.
     """
     if material is None:
-        raise ValueError("Saved passwords are locked. Unlock them and try again.")
+        raise ValueError(_("Saved passwords are locked. Unlock them and try again."))
     path = vault_path() if path is None else path
     directory = path.parent
     directory.mkdir(parents=True, exist_ok=True)
@@ -2174,7 +2177,7 @@ def write_vault(
     except OSError:
         pass
     if path.is_symlink():
-        raise ValueError("The saved password file is a symbolic link.")
+        raise ValueError(_("The saved password file is a symbolic link."))
     if material.recovery_wrap:
         header = _v2_header(material.n, material.r, material.p, material.salt, material.recovery_salt)
         associated = header + material.passphrase_wrap + material.recovery_wrap
@@ -2241,21 +2244,21 @@ def open_vault(secret: str, path: Path | None = None) -> tuple[VaultKey, list[Sa
     """Unlock saved passwords. A wrong passphrase or recovery key raises ValueError."""
     path = vault_path() if path is None else path
     if path.is_symlink():
-        raise ValueError("The saved password file is a symbolic link.")
+        raise ValueError(_("The saved password file is a symbolic link."))
     if not path.is_file():
-        raise ValueError("The saved password file is damaged.")
+        raise ValueError(_("The saved password file is damaged."))
     return open_vault_bytes(secret, path.read_bytes())
 
 
 def open_vault_bytes(secret: str, blob: bytes) -> tuple[VaultKey, list[SavedPassword]]:
     """Unlock a vault that is already in memory."""
     if len(secret) < MIN_PASSPHRASE_LENGTH:
-        raise ValueError("That passphrase or recovery key did not unlock the saved passwords.")
+        raise ValueError(_("That passphrase or recovery key did not unlock the saved passwords."))
     if blob.startswith(VAULT_MAGIC_V2):
         return _open_vault_v2(secret, blob)
     if blob.startswith(VAULT_MAGIC):
         return _open_vault_v1(secret, blob)
-    raise ValueError("The saved password file is damaged.")
+    raise ValueError(_("The saved password file is damaged."))
 
 
 def items_from_same_vault(blob: bytes, material: VaultKey) -> list[SavedPassword] | None:
@@ -2279,7 +2282,7 @@ def merge_saved(
     local: list[SavedPassword], incoming: list[SavedPassword]
 ) -> tuple[list[SavedPassword], int]:
     """Keep every name. A different password for the same name is stored beside it."""
-    return merge_entries(local, incoming, conflict_suffix=" (other device)")
+    return merge_entries(local, incoming, conflict_suffix=_(" (other device)"))
 
 
 def merge_entries(
@@ -2337,17 +2340,17 @@ CSV_CATEGORY_KEYS = ("category", "folder", "group", "grouping")
 
 # Each manager's CSV export uses columns the keys above already read; tests pin those headers.
 CSV_EXPORT_STEPS = (
-    ("Chrome or Edge", "Open password settings, then choose Export passwords."),
-    ("Firefox", "Open Passwords (about:logins), open its menu, then choose Export passwords."),
-    ("Bitwarden", "Choose Tools, then Export vault, with the .csv file format."),
-    ("1Password", "Choose File, then Export, with the CSV format."),
-    ("LastPass", "Open Advanced options, then choose Export."),
-    ("KeePassXC", "Choose Database, then Export, then CSV file."),
+    (_("Chrome or Edge"), _("Open password settings, then choose Export passwords.")),
+    (_("Firefox"), _("Open Passwords (about:logins), open its menu, then choose Export passwords.")),
+    (_("Bitwarden"), _("Choose Tools, then Export vault, with the .csv file format.")),
+    ("1Password", _("Choose File, then Export, with the CSV format.")),
+    ("LastPass", _("Open Advanced options, then choose Export.")),
+    ("KeePassXC", _("Choose Database, then Export, then CSV file.")),
 )
 ONBOARDING_IMPORT_RESPONSE = 2
 CSV_EXPORT_NOTE = (
-    "If a menu has moved, look for Export in that app's settings. "
-    "The export file is not encrypted, so delete it after importing."
+    _("If a menu has moved, look for Export in that app's settings. "
+    "The export file is not encrypted, so delete it after importing.")
 )
 
 
@@ -2367,15 +2370,15 @@ def parse_password_csv(text: str) -> list[SavedPassword]:
     """Read common password-manager CSV exports into vault entries."""
     raw = text.lstrip("\ufeff")
     if not raw.strip():
-        raise ValueError("That CSV file is empty.")
+        raise ValueError(_("That CSV file is empty."))
     reader = csv.DictReader(io.StringIO(raw))
     if reader.fieldnames is None:
-        raise ValueError("That CSV file has no header row.")
+        raise ValueError(_("That CSV file has no header row."))
     headers = {str(name).strip().casefold() for name in reader.fieldnames if name}
     if not headers:
-        raise ValueError("That CSV file has no header row.")
+        raise ValueError(_("That CSV file has no header row."))
     if not any(key in headers for key in CSV_PASSWORD_KEYS):
-        raise ValueError("That CSV file needs a password column.")
+        raise ValueError(_("That CSV file needs a password column."))
     now = utc_now()
     items: list[SavedPassword] = []
     used: set[str] = set()
@@ -2394,12 +2397,12 @@ def parse_password_csv(text: str) -> list[SavedPassword]:
         if not name:
             url = _csv_cell(row, CSV_URL_KEYS)
             unnamed += 1
-            name = url if url else f"Imported {unnamed}"
+            name = url if url else _("Imported {unnamed}").format(unnamed=unnamed)
         try:
             label = clean_name(name)
         except ValueError:
             unnamed += 1
-            label = clean_name(f"Imported {unnamed}")
+            label = clean_name(_("Imported {unnamed}").format(unnamed=unnamed))
         if label in used:
             label = _unique_entry_name(label, {label: 0, **{n: 0 for n in used}}, " (imported)")
         used.add(label)
@@ -2419,14 +2422,14 @@ def parse_password_csv(text: str) -> list[SavedPassword]:
         except ValueError:
             continue
     if not items:
-        raise ValueError("No password rows were found in that CSV file.")
+        raise ValueError(_("No password rows were found in that CSV file."))
     return items
 
 
 def format_password_csv(items: list[SavedPassword]) -> str:
     """Write vault entries as a portable plaintext CSV other managers can import."""
     if not items:
-        raise ValueError("There are no saved passwords to export.")
+        raise ValueError(_("There are no saved passwords to export."))
     buffer = io.StringIO()
     writer = csv.writer(buffer, lineterminator="\n")
     writer.writerow(["name", "username", "password", "url", "notes", "category"])
@@ -2443,10 +2446,6 @@ IMPORT_REPLACE = "replace"
 IMPORT_REPLACE_RESPONSE = 1
 
 
-def _entry_count(count: int, singular: str = "entry", plural: str = "entries") -> str:
-    return f"{count} {singular if count == 1 else plural}"
-
-
 def store_vault_blob(
     blob: bytes,
     path: Path | None = None,
@@ -2459,12 +2458,12 @@ def store_vault_blob(
     raises VaultChangedError instead of writing when the file on disk differs.
     """
     if not blob.startswith((VAULT_MAGIC, VAULT_MAGIC_V2)):
-        raise ValueError("The saved password file is damaged.")
+        raise ValueError(_("The saved password file is damaged."))
     path = vault_path() if path is None else path
     directory = path.parent
     directory.mkdir(parents=True, exist_ok=True)
     if path.is_symlink():
-        raise ValueError("The saved password file is a symbolic link.")
+        raise ValueError(_("The saved password file is a symbolic link."))
     with _vault_write_lock(path):
         if expect_fingerprint is not _ANY_FINGERPRINT and vault_fingerprint(path) != expect_fingerprint:
             raise VaultChangedError(VAULT_CHANGED_MESSAGE)
@@ -2474,7 +2473,7 @@ def store_vault_blob(
 
 def _open_vault_v1(passphrase: str, blob: bytes) -> tuple[VaultKey, list[SavedPassword]]:
     if len(blob) < 44 + 16:
-        raise ValueError("The saved password file is damaged.")
+        raise ValueError(_("The saved password file is damaged."))
     n = int.from_bytes(blob[4:8], "big")
     r = int.from_bytes(blob[8:12], "big")
     p = int.from_bytes(blob[12:16], "big")
@@ -2486,16 +2485,16 @@ def _open_vault_v1(passphrase: str, blob: bytes) -> tuple[VaultKey, list[SavedPa
         key = _derive_key(passphrase, salt, n, r, p)
         raw = AESGCM(key).decrypt(nonce, ciphertext, header)
     except InvalidTag as exc:
-        raise ValueError("That passphrase did not unlock the saved passwords.") from exc
+        raise ValueError(_("That passphrase did not unlock the saved passwords.")) from exc
     except ValueError as exc:
-        raise ValueError("The saved password file is damaged.") from exc
+        raise ValueError(_("The saved password file is damaged.")) from exc
     return VaultKey(key, salt, n, r, p), _decode_saved(raw)
 
 
 def _open_vault_v2(secret: str, blob: bytes) -> tuple[VaultKey, list[SavedPassword]]:
     fixed = 48 + WRAP_LEN + WRAP_LEN + 12
     if len(blob) < fixed + 16:
-        raise ValueError("The saved password file is damaged.")
+        raise ValueError(_("The saved password file is damaged."))
     n = int.from_bytes(blob[4:8], "big")
     r = int.from_bytes(blob[8:12], "big")
     p = int.from_bytes(blob[12:16], "big")
@@ -2519,11 +2518,11 @@ def _open_vault_v2(secret: str, blob: bytes) -> tuple[VaultKey, list[SavedPasswo
             header,
         )
     if dek is None:
-        raise ValueError("That passphrase or recovery key did not unlock the saved passwords.")
+        raise ValueError(_("That passphrase or recovery key did not unlock the saved passwords."))
     try:
         raw = AESGCM(dek).decrypt(nonce, ciphertext, associated)
     except InvalidTag as exc:
-        raise ValueError("The vault unlocked, but its contents could not be verified. Keep this file and restore an encrypted backup.") from exc
+        raise ValueError(_("The vault unlocked, but its contents could not be verified. Keep this file and restore an encrypted backup.")) from exc
     material = VaultKey(
         dek,
         passphrase_salt,
@@ -2552,7 +2551,7 @@ def _unlock_dek(
     except InvalidTag:
         return None
     except ValueError as exc:
-        raise ValueError("The saved password file is damaged.") from exc
+        raise ValueError(_("The saved password file is damaged.")) from exc
 
 
 def erase_saved_file(path: Path) -> None:
@@ -2560,7 +2559,7 @@ def erase_saved_file(path: Path) -> None:
     if not path.exists():
         return
     if path.is_symlink() or not path.is_file():
-        raise ValueError("The saved password file is a symbolic link.")
+        raise ValueError(_("The saved password file is a symbolic link."))
     size = path.stat().st_size
     flags = os.O_WRONLY
     if hasattr(os, "O_NOFOLLOW"):
@@ -2632,13 +2631,13 @@ def show_already_running(gtk) -> None:
         modal=True,
         message_type=gtk.MessageType.INFO,
         buttons=gtk.ButtonsType.OK,
-        text="Local Password is already open",
+        text=_("Local Password is already open"),
     )
     dialog.format_secondary_text(
-        "Switch to the window that is already open. A second copy could overwrite "
-        "changes made in the first."
+        _("Switch to the window that is already open. A second copy could overwrite "
+        "changes made in the first.")
     )
-    dialog.set_title("Local Password")
+    dialog.set_title(_("Local Password"))
     dialog.run()
     dialog.destroy()
 
@@ -2654,7 +2653,7 @@ def main() -> None:
 
     if Gdk.Display.get_default() is None:
         print(
-            "Local Password needs a graphical session. There is no page to open.",
+            _("Local Password needs a graphical session. There is no page to open."),
             file=sys.stderr,
         )
         raise SystemExit(1)
@@ -2718,8 +2717,8 @@ class PasswordWindow:
             self._lock_saved()
             self._refresh_saved_rows()
             raise VaultChangedError(
-                "The vault was changed by another Local Password window or another app, "
-                "so it was locked. Unlock it to load the latest version. Your change was not saved."
+                _("The vault was changed by another Local Password window or another app, "
+                "so it was locked. Unlock it to load the latest version. Your change was not saved.")
             )
         self.saved = latest
         self._vault_fingerprint = hashlib.sha256(blob).hexdigest()
@@ -2734,7 +2733,7 @@ class PasswordWindow:
         self.mode = "characters"
         self.current = ""
 
-        self.window = gtk.Window(title="Local Password")
+        self.window = gtk.Window(title=_("Local Password"))
         self.window.set_default_size(1040, 720)
         self.window.set_size_request(760, 580)
         self.window.get_style_context().add_class("app")
@@ -2778,16 +2777,16 @@ class PasswordWindow:
         logo = self._brand_logo()
         if logo is not None:
             brand_row.pack_start(logo, False, False, 0)
-        brand = gtk.Label(label="Local Password", xalign=0)
+        brand = gtk.Label(label=_("Local Password"), xalign=0)
         brand.get_style_context().add_class("brand")
         brand_row.pack_start(brand, False, False, 0)
         brand_row.set_hexpand(True)
         top.pack_start(brand_row, True, True, 0)
 
         status_box = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=8)
-        self.vault_status = gtk.Label(label="No vault yet", xalign=1)
+        self.vault_status = gtk.Label(label=_("No vault yet"), xalign=1)
         self.vault_status.get_style_context().add_class("vault-status")
-        self.header_lock_button = gtk.Button(label="Unlock")
+        self.header_lock_button = gtk.Button(label=_("Unlock"))
         self.header_lock_button.get_style_context().add_class("secondary")
         self.header_lock_button.set_no_show_all(True)
         self.header_lock_button.hide()
@@ -2797,7 +2796,7 @@ class PasswordWindow:
         top.pack_start(status_box, False, False, 0)
         header.pack_start(top, False, False, 0)
 
-        self.page_title = gtk.Label(label="Dashboard", xalign=0)
+        self.page_title = gtk.Label(label=_("Dashboard"), xalign=0)
         self.page_title.get_style_context().add_class("section-title")
         header.pack_start(self.page_title, False, False, 0)
         self.page_subtitle = gtk.Label(xalign=0)
@@ -2807,10 +2806,10 @@ class PasswordWindow:
 
         nav = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=6)
         nav.set_homogeneous(True)
-        self.dashboard_tab = gtk.Button(label="Dashboard")
-        self.create_tab = gtk.Button(label="Create")
-        self.saved_tab = gtk.Button(label="Vault")
-        self.settings_tab = gtk.Button(label="Settings")
+        self.dashboard_tab = gtk.Button(label=_("Dashboard"))
+        self.create_tab = gtk.Button(label=_("Create"))
+        self.saved_tab = gtk.Button(label=_("Vault"))
+        self.settings_tab = gtk.Button(label=_("Settings"))
         self.dashboard_tab.set_no_show_all(True)
         for button in (
             self.create_tab,
@@ -2897,7 +2896,7 @@ class PasswordWindow:
         try:
             store_preferences(self.preferences)
         except OSError:
-            self._sync_note("Could not save that setting on this computer.")
+            self._sync_note(_("Could not save that setting on this computer."))
 
     def _on_clipboard_clear_changed(self, *_args) -> None:
         active = self.clipboard_clear_combo.get_active_id()
@@ -2935,10 +2934,10 @@ class PasswordWindow:
         """Lock the vault immediately from Settings when it is unlocked."""
         self._note_activity()
         if self.vault_key is None:
-            self._sync_note("The vault is already locked, or there is no vault yet.")
+            self._sync_note(_("The vault is already locked, or there is no vault yet."))
             return
         self._lock_saved()
-        self._sync_note("Vault locked.")
+        self._sync_note(_("Vault locked."))
 
     def _on_search_changed(self, *_args) -> None:
         from gi.repository import GLib
@@ -2997,13 +2996,13 @@ class PasswordWindow:
 
     def _show_onboarding(self) -> None:
         gtk = self.gtk
-        dialog = gtk.Dialog(title="Welcome to Local Password", transient_for=self.window, modal=True)
+        dialog = gtk.Dialog(title=_("Welcome to Local Password"), transient_for=self.window, modal=True)
         self._match_dialog(dialog)
-        skip = dialog.add_button("Skip", gtk.ResponseType.CANCEL)
+        skip = dialog.add_button(_("Skip"), gtk.ResponseType.CANCEL)
         skip.get_style_context().add_class("secondary")
-        import_button = dialog.add_button("Import passwords", ONBOARDING_IMPORT_RESPONSE)
+        import_button = dialog.add_button(_("Import passwords"), ONBOARDING_IMPORT_RESPONSE)
         import_button.get_style_context().add_class("secondary")
-        start = dialog.add_button("Get started", gtk.ResponseType.OK)
+        start = dialog.add_button(_("Get started"), gtk.ResponseType.OK)
         start.get_style_context().add_class("primary")
         dialog.set_default_response(gtk.ResponseType.OK)
         content = dialog.get_content_area()
@@ -3015,15 +3014,15 @@ class PasswordWindow:
             content.set_margin_end,
         ):
             setter(18)
-        title = gtk.Label(label="Passwords stay on this computer", xalign=0)
+        title = gtk.Label(label=_("Passwords stay on this computer"), xalign=0)
         title.get_style_context().add_class("section-title")
         content.pack_start(title, False, False, 0)
         for line in (
-            "Generate a strong password or word passphrase, then save it under a name.",
-            "The first save asks for a passphrase and shows a recovery key once. Write that key down.",
-            "Saved passwords stay encrypted. Unlock with the passphrase or recovery key.",
-            "Use Create for passwords, Vault to search and manage, and Settings for backups.",
-            "Moving from another password manager? Import passwords reads its CSV export.",
+            _("Generate a strong password or word passphrase, then save it under a name."),
+            _("The first save asks for a passphrase and shows a recovery key once. Write that key down."),
+            _("Saved passwords stay encrypted. Unlock with the passphrase or recovery key."),
+            _("Use Create for passwords, Vault to search and manage, and Settings for backups."),
+            _("Moving from another password manager? Import passwords reads its CSV export."),
         ):
             label = gtk.Label(label=line, xalign=0)
             label.set_line_wrap(True)
@@ -3129,7 +3128,7 @@ class PasswordWindow:
             return True
         self._idle_lock_source = 0
         self._lock_saved()
-        self.status.set_text("Saved passwords locked after sitting idle.")
+        self.status.set_text(_("Saved passwords locked after sitting idle."))
         return False
 
     def _schedule_clipboard_clear(self, text: str) -> None:
@@ -3185,11 +3184,11 @@ class PasswordWindow:
         """Replace the vault passphrase and show a fresh recovery key once."""
         self._note_activity()
         if not vault_path().is_file():
-            self._sync_note("Save a password first. There is no vault to re-lock yet.")
+            self._sync_note(_("Save a password first. There is no vault to re-lock yet."))
             return
         current = self._prompt_passphrase(
             confirm=False,
-            message="Enter the current passphrase or recovery key.",
+            message=_("Enter the current passphrase or recovery key."),
         )
         if current is None:
             return
@@ -3200,18 +3199,18 @@ class PasswordWindow:
             self._sync_note(str(exc))
             return
         except OSError:
-            self._sync_note("Could not read the vault on this computer.")
+            self._sync_note(_("Could not read the vault on this computer."))
             return
         opened_fingerprint = hashlib.sha256(blob).hexdigest()
         new_phrase = self._prompt_passphrase(
             confirm=True,
-            message="Choose a new passphrase to lock saved passwords. It is not stored.",
+            message=_("Choose a new passphrase to lock saved passwords. It is not stored."),
         )
         if new_phrase is None:
             return
         recovery = new_recovery_key()
         if not self._confirm_recovery_key(recovery):
-            self._sync_note("Passphrase not changed. Write down the recovery key to finish.")
+            self._sync_note(_("Passphrase not changed. Write down the recovery key to finish."))
             return
         try:
             material, _shown = change_vault_credentials(
@@ -3222,21 +3221,21 @@ class PasswordWindow:
             )
         except VaultChangedError:
             note = (
-                "The vault was changed by another Local Password window or another app while "
-                "the new passphrase was chosen. The passphrase was not changed. Try again."
+                _("The vault was changed by another Local Password window or another app while "
+                "the new passphrase was chosen. The passphrase was not changed. Try again.")
             )
             if self.vault_key is not None:
                 try:
                     self._reload_changed_vault()
                 except VaultChangedError:
-                    note += " The vault was locked; unlock it to load the latest version."
+                    note += _(" The vault was locked; unlock it to load the latest version.")
             self._sync_note(note)
             return
         except ValueError as exc:
             self._sync_note(str(exc))
             return
         except OSError:
-            self._sync_note("Could not rewrite the vault with the new passphrase.")
+            self._sync_note(_("Could not rewrite the vault with the new passphrase."))
             return
         self.vault_key = material
         self.saved = items
@@ -3247,8 +3246,8 @@ class PasswordWindow:
         if self.section == "dashboard":
             self._refresh_dashboard()
         self._sync_note(
-            "Passphrase changed. The old passphrase and recovery key no longer open this vault, "
-            "and its backups sealed with them were removed. Backups of other vaults were kept."
+            _("Passphrase changed. The old passphrase and recovery key no longer open this vault, "
+            "and its backups sealed with them were removed. Backups of other vaults were kept.")
         )
 
     def on_export_vault(self, *_args) -> None:
@@ -3259,15 +3258,15 @@ class PasswordWindow:
             self._sync_note(str(exc))
             return
         except OSError:
-            self._sync_note("Could not read the vault on this computer.")
+            self._sync_note(_("Could not read the vault on this computer."))
             return
         dialog = gtk.FileChooserDialog(
-            title="Export vault",
+            title=_("Export vault"),
             transient_for=self.window,
             action=gtk.FileChooserAction.SAVE,
         )
-        dialog.add_button("Cancel", gtk.ResponseType.CANCEL)
-        dialog.add_button("Export", gtk.ResponseType.OK)
+        dialog.add_button(_("Cancel"), gtk.ResponseType.CANCEL)
+        dialog.add_button(_("Export"), gtk.ResponseType.OK)
         dialog.set_current_name("saved.vault")
         dialog.set_do_overwrite_confirmation(True)
         response = dialog.run()
@@ -3284,24 +3283,24 @@ class PasswordWindow:
                 except OSError:
                     pass
         except OSError:
-            self._sync_note("Could not write that export file.")
+            self._sync_note(_("Could not write that export file."))
             return
-        self._sync_note(f"Exported the encrypted vault to {path.name}.")
+        self._sync_note(_("Exported the encrypted vault to {name}.").format(name=path.name))
 
     def on_restore_backup(self, *_args) -> None:
         """Pick an automatic backup and import it through the verified import flow."""
         self._note_activity()
         folder = vault_backup_directory()
         if not list_vault_backups():
-            self._sync_note("No automatic backups yet. One is kept each day you change the vault.")
+            self._sync_note(_("No automatic backups yet. One is kept each day you change the vault."))
             return
-        self.on_import_vault(start_folder=folder, title="Restore backup", offer_merge=False)
+        self.on_import_vault(start_folder=folder, title=_("Restore backup"), offer_merge=False)
 
     def on_import_vault(
         self,
         *_args,
         start_folder: Path | None = None,
-        title: str = "Import vault",
+        title: str = _("Import vault"),
         offer_merge: bool = True,
     ) -> None:
         """Bring in a vault file only after it unlocks, backing up the current vault first.
@@ -3317,8 +3316,8 @@ class PasswordWindow:
             transient_for=self.window,
             action=gtk.FileChooserAction.OPEN,
         )
-        dialog.add_button("Cancel", gtk.ResponseType.CANCEL)
-        dialog.add_button("Continue", gtk.ResponseType.OK)
+        dialog.add_button(_("Cancel"), gtk.ResponseType.CANCEL)
+        dialog.add_button(_("Continue"), gtk.ResponseType.OK)
         if start_folder is not None and start_folder.is_dir():
             dialog.set_current_folder(str(start_folder))
         response = dialog.run()
@@ -3329,24 +3328,24 @@ class PasswordWindow:
         try:
             blob = Path(source).read_bytes()
         except OSError:
-            self._sync_note("Could not read that vault file.")
+            self._sync_note(_("Could not read that vault file."))
             return
         if not is_vault_blob(blob):
-            self._sync_note("That file is not a Local Password vault. Nothing was replaced.")
+            self._sync_note(_("That file is not a Local Password vault. Nothing was replaced."))
             return
         message = (
-            "Enter the passphrase or recovery key for the vault you are importing. "
-            "Nothing on this computer changes until it unlocks."
+            _("Enter the passphrase or recovery key for the vault you are importing. "
+            "Nothing on this computer changes until it unlocks.")
         )
         while True:
             secret = self._prompt_passphrase(confirm=False, message=message)
             if secret is None:
-                self._sync_note("Import cancelled. The vault on this computer was not changed.")
+                self._sync_note(_("Import cancelled. The vault on this computer was not changed."))
                 return
             try:
                 material, items = open_vault_bytes(secret, blob)
             except ValueError as exc:
-                message = f"{exc} Try again, or cancel to keep the current vault."
+                message = _("{exc} Try again, or cancel to keep the current vault.").format(exc=exc)
                 continue
             break
         current = vault_path()
@@ -3354,7 +3353,7 @@ class PasswordWindow:
         if current.exists() and offer_merge:
             choice = self._choose_import_action(len(items))
             if choice is None:
-                self._sync_note("Import cancelled. The vault on this computer was not changed.")
+                self._sync_note(_("Import cancelled. The vault on this computer was not changed."))
                 return
             if choice == IMPORT_MERGE:
                 self._merge_imported(items)
@@ -3366,37 +3365,42 @@ class PasswordWindow:
                 modal=True,
                 message_type=gtk.MessageType.WARNING,
                 buttons=gtk.ButtonsType.OK_CANCEL,
-                text="Replace the vault on this computer?",
+                text=_("Replace the vault on this computer?"),
             )
             confirm.format_secondary_text(
-                f"The chosen vault unlocked and holds {count} entr{'y' if count == 1 else 'ies'}. "
-                "The current vault is copied to Backups first, so you can restore it later."
+                ngettext(
+                    "The chosen vault unlocked and holds {count} entry. The current "
+                    "vault is copied to Backups first, so you can restore it later.",
+                    "The chosen vault unlocked and holds {count} entries. The current "
+                    "vault is copied to Backups first, so you can restore it later.",
+                    count,
+                ).format(count=count)
             )
             answer = confirm.run()
             confirm.destroy()
             if answer != gtk.ResponseType.OK:
-                self._sync_note("Import cancelled. The vault on this computer was not changed.")
+                self._sync_note(_("Import cancelled. The vault on this computer was not changed."))
                 return
         if current.exists():
             try:
                 backup = backup_vault_file(current, reason="before-import")
             except (OSError, ValueError):
-                self._sync_note("Could not back up the current vault, so nothing was replaced.")
+                self._sync_note(_("Could not back up the current vault, so nothing was replaced."))
                 return
         try:
             store_vault_blob(blob)
         except (OSError, ValueError) as exc:
-            self._sync_note(str(exc) if isinstance(exc, ValueError) else "Could not import that vault.")
+            self._sync_note(str(exc) if isinstance(exc, ValueError) else _("Could not import that vault."))
             return
         self.removed_entry = None
         self.undo_remove_button.hide()
         self.revealed_names.clear()
         self.breach_counts.clear()
-        kept = f" The previous vault was saved as {backup.name}." if backup is not None else ""
+        kept = _(" The previous vault was saved as {name}.").format(name=backup.name) if backup is not None else ""
         if not material.recovery_wrap:
             self._prepare_saved()
             self.show_section("saved")
-            self._sync_note("Vault imported. Unlock it to add a recovery key." + kept)
+            self._sync_note(_("Vault imported. Unlock it to add a recovery key.") + kept)
             return
         self.vault_key = material
         self.saved = items
@@ -3405,11 +3409,11 @@ class PasswordWindow:
         self._update_lock_button()
         self.show_section("saved")
         self._refresh_saved_rows()
-        self._sync_note("Vault imported and unlocked." + kept)
+        self._sync_note(_("Vault imported and unlocked.") + kept)
 
     def _csv_export_help(self, expanded: bool = False):
         gtk = self.gtk
-        expander = gtk.Expander(label="How to export from another password manager")
+        expander = gtk.Expander(label=_("How to export from another password manager"))
         expander.set_expanded(expanded)
         body = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=6)
         body.set_margin_top(6)
@@ -3434,20 +3438,31 @@ class PasswordWindow:
             modal=True,
             message_type=gtk.MessageType.QUESTION,
             buttons=gtk.ButtonsType.NONE,
-            text="Add the imported passwords to this vault?",
+            text=_("Add the imported passwords to this vault?"),
         )
-        summary = f"The chosen vault unlocked and holds {_entry_count(incoming_count)}."
+        summary = ngettext(
+            "The chosen vault unlocked and holds {count} entry.",
+            "The chosen vault unlocked and holds {count} entries.",
+            incoming_count,
+        ).format(count=incoming_count)
         if here is not None:
-            summary += f" This vault holds {_entry_count(here)}."
+            summary += " " + ngettext(
+                "This vault holds {count} entry.",
+                "This vault holds {count} entries.",
+                here,
+            ).format(count=here)
         dialog.format_secondary_text(
             summary
-            + "\n\nMerge keeps everything. If a name has a different password, the imported one is kept beside it."
-            + "\n\nReplace makes the imported file this computer's vault, with its passphrase."
-            + "\n\nEither way, the current vault is copied to Backups first."
+            + "\n\n"
+            + _("Merge keeps everything. If a name has a different password, the imported one is kept beside it.")
+            + "\n\n"
+            + _("Replace makes the imported file this computer's vault, with its passphrase.")
+            + "\n\n"
+            + _("Either way, the current vault is copied to Backups first.")
         )
-        dialog.add_button("Cancel", gtk.ResponseType.CANCEL)
-        dialog.add_button("Replace this vault", IMPORT_REPLACE_RESPONSE)
-        dialog.add_button("Merge", gtk.ResponseType.OK)
+        dialog.add_button(_("Cancel"), gtk.ResponseType.CANCEL)
+        dialog.add_button(_("Replace this vault"), IMPORT_REPLACE_RESPONSE)
+        dialog.add_button(_("Merge"), gtk.ResponseType.OK)
         dialog.set_default_response(gtk.ResponseType.OK)
         response = dialog.run()
         dialog.destroy()
@@ -3460,25 +3475,27 @@ class PasswordWindow:
     def _merge_imported(self, incoming: list[SavedPassword]) -> None:
         """Merge imported entries into this computer's vault after backing it up."""
         if not self._ensure_vault_key(
-            "Now enter the passphrase or recovery key for the vault on this computer, "
-            "so the imported passwords can be added to it."
+            _(
+                "Now enter the passphrase or recovery key for the vault on this computer, "
+                "so the imported passwords can be added to it."
+            )
         ):
-            self._sync_note("Unlock this computer's vault to merge. Nothing was changed.")
+            self._sync_note(_("Unlock this computer's vault to merge. Nothing was changed."))
             return
         before = len(self.saved)
         merged, splits = merge_entries(self.saved, incoming, conflict_suffix=" (imported)")
         try:
             backup = backup_vault_file(vault_path(), reason="before-import")
         except (OSError, ValueError):
-            self._sync_note("Could not back up the current vault, so nothing was merged.")
+            self._sync_note(_("Could not back up the current vault, so nothing was merged."))
             return
         try:
             self._commit_vault(merged)
         except VaultChangedError as exc:
-            self._sync_note(f"{exc} Nothing was merged.")
+            self._sync_note(_("{problem} Nothing was merged.").format(problem=exc))
             return
         except (OSError, ValueError):
-            self._sync_note("Could not save the merged vault. The vault on this computer was not changed.")
+            self._sync_note(_("Could not save the merged vault. The vault on this computer was not changed."))
             return
         self.saved = merged
         self.locked = False
@@ -3488,23 +3505,30 @@ class PasswordWindow:
         self._update_lock_button()
         self.show_section("saved")
         self._refresh_saved_rows()
-        note = f"Merged {_entry_count(len(merged) - before, 'new entry', 'new entries')}"
+        added = len(merged) - before
         if splits:
-            note += f" ({splits} kept beside an existing name with a different password)"
-        note += "."
+            note = ngettext(
+                "Merged {added} new entry ({splits} kept beside an existing name with a different password).",
+                "Merged {added} new entries ({splits} kept beside an existing name with a different password).",
+                added,
+            ).format(added=added, splits=splits)
+        else:
+            note = ngettext(
+                "Merged {added} new entry.", "Merged {added} new entries.", added
+            ).format(added=added)
         if backup is not None:
-            note += f" The previous vault was saved as {backup.name}."
+            note += " " + _("The previous vault was saved as {name}.").format(name=backup.name)
         self._sync_note(note)
 
     def on_import_csv(self, *_args) -> None:
         gtk = self.gtk
         dialog = gtk.FileChooserDialog(
-            title="Import CSV",
+            title=_("Import CSV"),
             transient_for=self.window,
             action=gtk.FileChooserAction.OPEN,
         )
-        dialog.add_button("Cancel", gtk.ResponseType.CANCEL)
-        dialog.add_button("Import", gtk.ResponseType.OK)
+        dialog.add_button(_("Cancel"), gtk.ResponseType.CANCEL)
+        dialog.add_button(_("Import"), gtk.ResponseType.OK)
         filt = gtk.FileFilter()
         filt.set_name("CSV files")
         filt.add_pattern("*.csv")
@@ -3524,10 +3548,10 @@ class PasswordWindow:
             try:
                 text = Path(source).read_text(encoding="latin-1")
             except OSError:
-                self._sync_note("Could not read that CSV file.")
+                self._sync_note(_("Could not read that CSV file."))
                 return
         except OSError:
-            self._sync_note("Could not read that CSV file.")
+            self._sync_note(_("Could not read that CSV file."))
             return
         try:
             incoming = parse_password_csv(text)
@@ -3535,7 +3559,7 @@ class PasswordWindow:
             self._sync_note(str(exc))
             return
         if self.vault_key is None and not self._ensure_vault_key():
-            self._sync_note("Nothing was imported. Unlock or create the vault to import a CSV.")
+            self._sync_note(_("Nothing was imported. Unlock or create the vault to import a CSV."))
             return
         try:
             before = len(self.saved)
@@ -3546,7 +3570,7 @@ class PasswordWindow:
             self._sync_note(str(exc))
             return
         except OSError:
-            self._sync_note("Could not save the imported passwords.")
+            self._sync_note(_("Could not save the imported passwords."))
             return
         self.saved = updated
         self.locked = False
@@ -3555,9 +3579,15 @@ class PasswordWindow:
         self._refresh_dashboard()
         self.show_section("saved")
         if splits:
-            note = f"Imported {added} new entr{'y' if added == 1 else 'ies'} ({splits} renamed to avoid clashes)."
+            note = ngettext(
+                "Imported {added} new entry ({splits} renamed to avoid clashes).",
+                "Imported {added} new entries ({splits} renamed to avoid clashes).",
+                added,
+            ).format(added=added, splits=splits)
         else:
-            note = f"Imported {added} new entr{'y' if added == 1 else 'ies'} from the CSV."
+            note = ngettext(
+                "Imported {added} new entry from the CSV.", "Imported {added} new entries from the CSV.", added
+            ).format(added=added)
         self._sync_note(note)
         self.manager_message.set_text(note)
         self.manager_message.show()
@@ -3566,33 +3596,33 @@ class PasswordWindow:
         gtk = self.gtk
         if self.vault_key is None:
             if not self._ensure_vault_key():
-                self._sync_note("Unlock the vault before exporting a CSV.")
+                self._sync_note(_("Unlock the vault before exporting a CSV."))
                 return
         if not self.saved:
-            self._sync_note("There are no saved passwords to export.")
+            self._sync_note(_("There are no saved passwords to export."))
             return
         confirm = gtk.MessageDialog(
             transient_for=self.window,
             modal=True,
             message_type=gtk.MessageType.WARNING,
             buttons=gtk.ButtonsType.OK_CANCEL,
-            text="Export passwords as plaintext CSV?",
+            text=_("Export passwords as plaintext CSV?"),
         )
         confirm.format_secondary_text(
-            "The CSV file is not encrypted. Anyone who can open that file can read every password. "
-            "Delete it when you are done moving the entries."
+            _("The CSV file is not encrypted. Anyone who can open that file can read every password. "
+            "Delete it when you are done moving the entries.")
         )
         answer = confirm.run()
         confirm.destroy()
         if answer != gtk.ResponseType.OK:
             return
         dialog = gtk.FileChooserDialog(
-            title="Export CSV",
+            title=_("Export CSV"),
             transient_for=self.window,
             action=gtk.FileChooserAction.SAVE,
         )
-        dialog.add_button("Cancel", gtk.ResponseType.CANCEL)
-        dialog.add_button("Export", gtk.ResponseType.OK)
+        dialog.add_button(_("Cancel"), gtk.ResponseType.CANCEL)
+        dialog.add_button(_("Export"), gtk.ResponseType.OK)
         dialog.set_current_name("local-password.csv")
         dialog.set_do_overwrite_confirmation(True)
         filt = gtk.FileFilter()
@@ -3620,9 +3650,11 @@ class PasswordWindow:
             self._sync_note(str(exc))
             return
         except OSError:
-            self._sync_note("Could not write that CSV file.")
+            self._sync_note(_("Could not write that CSV file."))
             return
-        note = f"Exported {len(self.saved)} entr{'y' if len(self.saved) == 1 else 'ies'} to {path.name}."
+        note = ngettext(
+            "Exported {saved} entry to {name}.", "Exported {saved} entries to {name}.", len(self.saved)
+        ).format(saved=len(self.saved), name=path.name)
         self._sync_note(note)
 
     def apply_dark(self) -> None:
@@ -3690,18 +3722,18 @@ class PasswordWindow:
 
     def _build_dashboard(self, page) -> None:
         gtk = self.gtk
-        eyebrow = gtk.Label(label="ON THIS COMPUTER", xalign=0)
+        eyebrow = gtk.Label(label=_("ON THIS COMPUTER"), xalign=0)
         eyebrow.get_style_context().add_class("eyebrow")
         page.pack_start(eyebrow, False, False, 0)
 
-        self.dashboard_welcome = gtk.Label(label="Welcome to Local Password", xalign=0)
+        self.dashboard_welcome = gtk.Label(label=_("Welcome to Local Password"), xalign=0)
         self.dashboard_welcome.get_style_context().add_class("section-title")
         page.pack_start(self.dashboard_welcome, False, False, 0)
 
         self.dashboard_lede = gtk.Label(
             label=(
-                "Generate a strong password, save it under a name, and keep the vault locked "
-                "when you step away. Everything stays on this computer."
+                _("Generate a strong password, save it under a name, and keep the vault locked "
+                "when you step away. Everything stays on this computer.")
             ),
             xalign=0,
         )
@@ -3716,7 +3748,7 @@ class PasswordWindow:
         saved_card.get_style_context().add_class("entry-card")
         self.dashboard_count = gtk.Label(label="0", xalign=0)
         self.dashboard_count.get_style_context().add_class("stat-value")
-        saved_caption = gtk.Label(label="Saved passwords", xalign=0)
+        saved_caption = gtk.Label(label=_("Saved passwords"), xalign=0)
         saved_caption.get_style_context().add_class("stat-label")
         saved_inner.pack_start(self.dashboard_count, False, False, 0)
         saved_inner.pack_start(saved_caption, False, False, 0)
@@ -3727,7 +3759,7 @@ class PasswordWindow:
         favorite_card.get_style_context().add_class("entry-card")
         self.dashboard_favorites = gtk.Label(label="0", xalign=0)
         self.dashboard_favorites.get_style_context().add_class("stat-value")
-        favorite_caption = gtk.Label(label="Favorites", xalign=0)
+        favorite_caption = gtk.Label(label=_("Favorites"), xalign=0)
         favorite_caption.get_style_context().add_class("stat-label")
         favorite_inner.pack_start(self.dashboard_favorites, False, False, 0)
         favorite_inner.pack_start(favorite_caption, False, False, 0)
@@ -3736,9 +3768,9 @@ class PasswordWindow:
         status_card, status_inner = self._card()
         status_card.get_style_context().remove_class("card")
         status_card.get_style_context().add_class("entry-card")
-        self.dashboard_lock_value = gtk.Label(label="No vault", xalign=0)
+        self.dashboard_lock_value = gtk.Label(label=_("No vault"), xalign=0)
         self.dashboard_lock_value.get_style_context().add_class("stat-value")
-        lock_caption = gtk.Label(label="Vault status", xalign=0)
+        lock_caption = gtk.Label(label=_("Vault status"), xalign=0)
         lock_caption.get_style_context().add_class("stat-label")
         status_inner.pack_start(self.dashboard_lock_value, False, False, 0)
         status_inner.pack_start(lock_caption, False, False, 0)
@@ -3747,34 +3779,34 @@ class PasswordWindow:
         page.pack_start(stats, False, False, 0)
 
         actions = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=8)
-        self.dashboard_generate = gtk.Button(label="Generate password")
+        self.dashboard_generate = gtk.Button(label=_("Generate password"))
         self.dashboard_generate.get_style_context().add_class("primary")
         self.dashboard_generate.connect("clicked", lambda *_: self.show_section("generate"))
-        self.dashboard_add = gtk.Button(label="Add password")
+        self.dashboard_add = gtk.Button(label=_("Add password"))
         self.dashboard_add.get_style_context().add_class("secondary")
         self.dashboard_add.connect("clicked", self.on_add_password)
-        self.dashboard_open_saved = gtk.Button(label="Open Saved")
+        self.dashboard_open_saved = gtk.Button(label=_("Open Saved"))
         self.dashboard_open_saved.get_style_context().add_class("secondary")
         self.dashboard_open_saved.connect("clicked", lambda *_: self.show_section("saved"))
         actions.pack_start(self.dashboard_generate, False, False, 0)
         actions.pack_start(self.dashboard_add, False, False, 0)
         actions.pack_start(self.dashboard_open_saved, False, False, 0)
-        self.dashboard_import = gtk.Button(label="Import passwords")
+        self.dashboard_import = gtk.Button(label=_("Import passwords"))
         self.dashboard_import.get_style_context().add_class("secondary")
         self.dashboard_import.set_no_show_all(True)
         self.dashboard_import.connect("clicked", self.on_import_csv)
         actions.pack_start(self.dashboard_import, False, False, 0)
         page.pack_start(actions, False, False, 0)
 
-        self.dashboard_recent_label = gtk.Label(label="Recently used", xalign=0)
+        self.dashboard_recent_label = gtk.Label(label=_("Recently used"), xalign=0)
         self.dashboard_recent_label.get_style_context().add_class("eyebrow")
         page.pack_start(self.dashboard_recent_label, False, False, 0)
         self.dashboard_recent = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=8)
         page.pack_start(self.dashboard_recent, False, False, 0)
         self.dashboard_empty = gtk.Label(
             label=(
-                "No passwords are saved yet. Open Generate, create one, give it a name, "
-                "then Save. A passphrase will lock the vault."
+                _("No passwords are saved yet. Open Generate, create one, give it a name, "
+                "then Save. A passphrase will lock the vault.")
             ),
             xalign=0,
         )
@@ -3787,9 +3819,9 @@ class PasswordWindow:
         for child in list(self.dashboard_recent.get_children()):
             self.dashboard_recent.remove(child)
         if self.locked and self.vault_key is None:
-            self.dashboard_welcome.set_text("Your vault is locked")
+            self.dashboard_welcome.set_text(_("Your vault is locked"))
             self.dashboard_lede.set_text(
-                "Unlock from the header. Generate still works while the vault stays locked."
+                _("Unlock from the header. Generate still works while the vault stays locked.")
             )
             # One unlock path (header). Hide empty stats and the extra unlock CTA.
             self.dashboard_stats.hide()
@@ -3807,16 +3839,16 @@ class PasswordWindow:
         self.dashboard_count.set_text(str(count))
         self.dashboard_favorites.set_text(str(favorites))
         if count == 0:
-            self.dashboard_welcome.set_text("Welcome to Local Password")
+            self.dashboard_welcome.set_text(_("Welcome to Local Password"))
             self.dashboard_lede.set_text(
-                "Generate a strong password, save it under a name, and keep the vault locked "
-                "when you step away. Everything stays on this computer."
+                _("Generate a strong password, save it under a name, and keep the vault locked "
+                "when you step away. Everything stays on this computer.")
             )
-            self.dashboard_lock_value.set_text("No vault" if not vault_path().is_file() else "Empty")
+            self.dashboard_lock_value.set_text(_("No vault") if not vault_path().is_file() else _("Empty"))
             self.dashboard_empty.set_text(
-                "No passwords are saved yet. Generate one, Add password for an account "
+                _("No passwords are saved yet. Generate one, Add password for an account "
                 "you already have, or Import passwords from another password manager's CSV export. "
-                "A passphrase will lock the vault."
+                "A passphrase will lock the vault.")
             )
             self.dashboard_empty.show()
             self.dashboard_import.show()
@@ -3827,43 +3859,56 @@ class PasswordWindow:
         weak_count, reuse_count, stale_count, breached_count, attention_count = (
             password_health_summary(self.saved, breach_counts=self.breach_counts)
         )
-        self.dashboard_welcome.set_text("Ready when you are")
+        self.dashboard_welcome.set_text(_("Ready when you are"))
         if attention_count:
             parts = []
             if weak_count:
                 parts.append(
-                    f"{weak_count} weak password{'s' if weak_count != 1 else ''}"
+                    ngettext("{weak_count} weak password", "{weak_count} weak passwords", weak_count).format(
+                        weak_count=weak_count
+                    )
                 )
             if reuse_count:
                 parts.append(
-                    f"{reuse_count} reused password{'s' if reuse_count != 1 else ''}"
+                    ngettext("{reuse_count} reused password", "{reuse_count} reused passwords", reuse_count).format(
+                        reuse_count=reuse_count
+                    )
                 )
             if stale_count:
                 parts.append(
-                    f"{stale_count} stale password{'s' if stale_count != 1 else ''}"
+                    ngettext("{stale_count} stale password", "{stale_count} stale passwords", stale_count).format(
+                        stale_count=stale_count
+                    )
                 )
             if breached_count:
                 parts.append(
-                    f"{breached_count} found in known breaches"
+                    _("{breached_count} found in known breaches").format(breached_count=breached_count)
                 )
-            detail = " and ".join(parts) if parts else f"{attention_count} needing attention"
-            verb = "needs" if attention_count == 1 else "need"
+            detail = (
+                _(" and ").join(parts)
+                if parts
+                else _("{attention_count} needing attention").format(attention_count=attention_count)
+            )
             self.dashboard_lede.set_text(
-                f"Open Saved to review health. {detail} {verb} attention."
+                ngettext(
+                    "Open Saved to review health. {detail} needs attention.",
+                    "Open Saved to review health. {detail} need attention.",
+                    attention_count,
+                ).format(detail=detail)
             )
         else:
             self.dashboard_lede.set_text(
-                "Open Saved to copy a password or username, or Generate to make another. "
-                "Saved passwords look strong, unique, and recently changed."
+                _("Open Saved to copy a password or username, or Generate to make another. "
+                "Saved passwords look strong, unique, and recently changed.")
             )
-        self.dashboard_lock_value.set_text("Unlocked")
+        self.dashboard_lock_value.set_text(_("Unlocked"))
         self.dashboard_empty.hide()
         self.dashboard_recent_label.show()
         self.dashboard_recent.show()
         if any(item.last_used for item in self.saved):
-            self.dashboard_recent_label.set_text("Recently used")
+            self.dashboard_recent_label.set_text(_("Recently used"))
         else:
-            self.dashboard_recent_label.set_text("Recently changed")
+            self.dashboard_recent_label.set_text(_("Recently changed"))
         health = HealthIndex(self.saved, breach_counts=self.breach_counts)
         for item in recently_used_entries(self.saved, 5):
             row = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=8)
@@ -3889,16 +3934,16 @@ class PasswordWindow:
             used.get_style_context().add_class("hint")
             text.pack_start(used, False, False, 0)
             if health.breach_count(item) > 0:
-                badge = gtk.Label(label="Breached", xalign=1)
+                badge = gtk.Label(label=_("Breached"), xalign=1)
                 badge.get_style_context().add_class("danger")
             elif health.is_weak(item):
-                badge = gtk.Label(label="Weak", xalign=1)
+                badge = gtk.Label(label=_("Weak"), xalign=1)
                 badge.get_style_context().add_class("danger")
             elif health.reused_with(item):
-                badge = gtk.Label(label="Reused", xalign=1)
+                badge = gtk.Label(label=_("Reused"), xalign=1)
                 badge.get_style_context().add_class("danger")
             elif health.is_stale(item):
-                badge = gtk.Label(label="Stale", xalign=1)
+                badge = gtk.Label(label=_("Stale"), xalign=1)
                 badge.get_style_context().add_class("danger")
             else:
                 badge = gtk.Label(label="••••••••", xalign=1)
@@ -3910,13 +3955,13 @@ class PasswordWindow:
 
     def _build_controls(self, controls) -> None:
         gtk = self.gtk
-        heading = gtk.Label(label="Generator options", xalign=0)
+        heading = gtk.Label(label=_("Generator options"), xalign=0)
         heading.get_style_context().add_class("card-title")
         controls.pack_start(heading, False, False, 0)
         mode_row = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=8)
         mode_row.set_homogeneous(True)
-        self.mode_characters = gtk.Button(label="Characters")
-        self.mode_words = gtk.Button(label="Words")
+        self.mode_characters = gtk.Button(label=_("Characters"))
+        self.mode_words = gtk.Button(label=_("Words"))
         for button in (self.mode_characters, self.mode_words):
             button.get_style_context().add_class("mode")
             mode_row.pack_start(button, True, True, 0)
@@ -3931,7 +3976,7 @@ class PasswordWindow:
         )
         self.length.set_value(16)
         self.length.set_numeric(True)
-        self.character_box.pack_start(self._labeled("Password length", self.length), False, False, 0)
+        self.character_box.pack_start(self._labeled(_("Password length"), self.length), False, False, 0)
 
         self.length_scale = gtk.Scale.new_with_range(
             gtk.Orientation.HORIZONTAL,
@@ -3939,23 +3984,23 @@ class PasswordWindow:
         )
         self.length_scale.set_adjustment(self.length.get_adjustment())
         self.length_scale.set_draw_value(False)
-        set_accessible_name(self.length_scale, "Password length")
+        set_accessible_name(self.length_scale, _("Password length"))
         self.character_box.pack_start(self.length_scale, False, False, 0)
-        self.uppercase = self._switch_row(self.character_box, "Uppercase (A–Z)", True)
-        self.lowercase = self._switch_row(self.character_box, "Lowercase (a–z)", True)
-        self.digits = self._switch_row(self.character_box, "Numbers (0–9)", True)
-        self.symbols = self._switch_row(self.character_box, "Symbols", True)
+        self.uppercase = self._switch_row(self.character_box, _("Uppercase (A–Z)"), True)
+        self.lowercase = self._switch_row(self.character_box, _("Lowercase (a–z)"), True)
+        self.digits = self._switch_row(self.character_box, _("Numbers (0–9)"), True)
+        self.symbols = self._switch_row(self.character_box, _("Symbols"), True)
         self.ambiguous = self._switch_row(
-            self.character_box, "Exclude ambiguous characters", False
+            self.character_box, _("Exclude ambiguous characters"), False
         )
         exclude_box = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=4)
-        exclude_label = gtk.Label(label="Also exclude", xalign=0)
+        exclude_label = gtk.Label(label=_("Also exclude"), xalign=0)
         self.exclude_entry = gtk.Entry()
-        self.exclude_entry.set_placeholder_text("e.g. $!@")
+        self.exclude_entry.set_placeholder_text(_("e.g. $!@"))
         self.exclude_entry.set_max_length(generator.MAX_EXCLUDE_LENGTH)
         label_control(exclude_label, self.exclude_entry)
         exclude_hint = gtk.Label(
-            label="Characters a site rejects. Exclude ambiguous drops 0/O/1/l lookalikes.",
+            label=_("Characters a site rejects. Exclude ambiguous drops 0/O/1/l lookalikes."),
             xalign=0,
         )
         exclude_hint.set_line_wrap(True)
@@ -3973,15 +4018,15 @@ class PasswordWindow:
         )
         self.words.set_value(generator.DEFAULT_WORD_COUNT)
         self.words.set_numeric(True)
-        self.word_box.pack_start(self._labeled("Words", self.words), False, False, 0)
+        self.word_box.pack_start(self._labeled(_("Words"), self.words), False, False, 0)
         sep_row = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=8)
         sep_row.set_homogeneous(True)
         self.separator_buttons: dict[str, object] = {}
         for label, value in (
-            ("Space", " "),
-            ("Hyphen", "-"),
-            ("Underscore", "_"),
-            ("Period", "."),
+            (_("Space"), " "),
+            (_("Hyphen"), "-"),
+            (_("Underscore"), "_"),
+            (_("Period"), "."),
         ):
             button = gtk.Button(label=label)
             button.get_style_context().add_class("mode")
@@ -3993,11 +4038,11 @@ class PasswordWindow:
             self.separator_buttons[value] = button
         self.separator = " "
         self.word_box.pack_start(sep_row, False, False, 0)
-        self.capitalize = self._chip("Capitalize words", False)
+        self.capitalize = self._chip(_("Capitalize words"), False)
         self.capitalize.set_halign(gtk.Align.START)
         self.word_box.pack_start(self.capitalize, False, False, 0)
         word_hint = gtk.Label(
-            label="Six words are about 78 bits; five stay under the strong line.",
+            label=_("Six words are about 78 bits; five stay under the strong line."),
             xalign=0,
         )
         word_hint.set_line_wrap(True)
@@ -4008,29 +4053,29 @@ class PasswordWindow:
         self.count = gtk.SpinButton.new_with_range(1, generator.MAX_PASSWORD_COUNT, 1)
         self.count.set_value(1)
         self.count.set_numeric(True)
-        controls.pack_start(self._labeled("Number of passwords", self.count), False, False, 0)
+        controls.pack_start(self._labeled(_("Number of passwords"), self.count), False, False, 0)
 
         self._style_mode_buttons()
 
     def _build_result(self, result) -> None:
         gtk = self.gtk
-        heading = gtk.Label(label="Generated password", xalign=0)
+        heading = gtk.Label(label=_("Generated password"), xalign=0)
         heading.get_style_context().add_class("card-title")
         result.pack_start(heading, False, False, 0)
         head = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=12)
-        self.strength = gtk.Label(label="Ready when you are", xalign=0)
+        self.strength = gtk.Label(label=_("Ready when you are"), xalign=0)
         self.strength.get_style_context().add_class("strength")
         self.strength.set_hexpand(True)
-        self.bits = gtk.Label(label="Waiting to generate", xalign=1)
+        self.bits = gtk.Label(label=_("Waiting to generate"), xalign=1)
         self.bits.get_style_context().add_class("bits")
         head.pack_start(self.strength, True, True, 0)
         head.pack_start(self.bits, False, False, 0)
 
         self.meter = gtk.ProgressBar()
         self.meter.set_fraction(0)
-        set_accessible_name(self.meter, "Strength meter")
+        set_accessible_name(self.meter, _("Strength meter"))
         caption = gtk.Label(
-            label="Search-space estimate. Strong starts at about 75 bits.",
+            label=_("Search-space estimate. Strong starts at about 75 bits."),
             xalign=0,
         )
         caption.set_line_wrap(True)
@@ -4045,7 +4090,7 @@ class PasswordWindow:
 
         self.buffer = gtk.TextBuffer()
         self.view = gtk.TextView.new_with_buffer(self.buffer)
-        self.buffer.set_text("Your next password starts here.")
+        self.buffer.set_text(_("Your next password starts here."))
         self.view.set_editable(False)
         self.view.set_cursor_visible(False)
         self.view.set_wrap_mode(gtk.WrapMode.WORD_CHAR)
@@ -4054,7 +4099,7 @@ class PasswordWindow:
         self.view.set_top_margin(14)
         self.view.set_bottom_margin(14)
         self.view.get_style_context().add_class("slab")
-        set_accessible_name(self.view, "Generated password")
+        set_accessible_name(self.view, _("Generated password"))
         self.view.connect("realize", lambda *_: self.view.drag_source_unset())
         scroller = gtk.ScrolledWindow()
         scroller.set_policy(gtk.PolicyType.NEVER, gtk.PolicyType.AUTOMATIC)
@@ -4064,9 +4109,9 @@ class PasswordWindow:
         scroller.add(self.view)
 
         name_box = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=4)
-        name_label = gtk.Label(label="Name", xalign=0)
+        name_label = gtk.Label(label=_("Name"), xalign=0)
         self.name_entry = gtk.Entry()
-        self.name_entry.set_placeholder_text("Email, bank, router")
+        self.name_entry.set_placeholder_text(_("Email, bank, router"))
         self.name_entry.set_max_length(MAX_NAME_LENGTH)
         label_control(name_label, self.name_entry)
         self.name_entry.connect("activate", self.on_save)
@@ -4075,19 +4120,19 @@ class PasswordWindow:
 
         actions = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=8)
         actions.set_homogeneous(True)
-        self.reveal_button = gtk.Button(label="Show")
+        self.reveal_button = gtk.Button(label=_("Show"))
         self.reveal_button.get_style_context().add_class("secondary")
         self.reveal_button.set_sensitive(False)
         self.reveal_button.connect("clicked", self.on_toggle_result_reveal)
-        self.copy_button = gtk.Button(label="Copy")
+        self.copy_button = gtk.Button(label=_("Copy"))
         self.copy_button.get_style_context().add_class("secondary")
         self.copy_button.set_sensitive(False)
         self.copy_button.connect("clicked", self.on_copy)
-        self.regenerate_button = gtk.Button(label="Regenerate")
+        self.regenerate_button = gtk.Button(label=_("Regenerate"))
         self.regenerate_button.get_style_context().add_class("secondary")
         self.regenerate_button.set_sensitive(False)
         self.regenerate_button.connect("clicked", self.on_regenerate)
-        self.save_button = gtk.Button(label="Save to Vault")
+        self.save_button = gtk.Button(label=_("Save to Vault"))
         self.save_button.get_style_context().add_class("secondary")
         self.save_button.set_sensitive(False)
         self.save_button.connect("clicked", self.on_save_to_vault)
@@ -4117,7 +4162,7 @@ class PasswordWindow:
         self.batch_scroll.hide()
         self.batch_scroll.add(self.batch_box)
         result.pack_start(self.batch_scroll, True, True, 0)
-        self.generate_button = gtk.Button(label="Generate password")
+        self.generate_button = gtk.Button(label=_("Generate password"))
         self.generate_button.get_style_context().add_class("primary")
         self.generate_button.connect("clicked", self.on_generate)
         result.pack_start(self.generate_button, False, False, 0)
@@ -4125,7 +4170,7 @@ class PasswordWindow:
         self.batch: list[str] = []
 
         self.status = gtk.Label(
-            label="Generate a password. Name it, then save it.",
+            label=_("Generate a password. Name it, then save it."),
             xalign=0,
         )
         self.status.set_line_wrap(True)
@@ -4134,15 +4179,15 @@ class PasswordWindow:
 
     def _build_settings(self, page) -> None:
         gtk = self.gtk
-        appearance = gtk.Label(label="APPEARANCE", xalign=0)
+        appearance = gtk.Label(label=_("APPEARANCE"), xalign=0)
         appearance.get_style_context().add_class("eyebrow")
         page.pack_start(appearance, False, False, 0)
         theme_row = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=8)
         self.theme_buttons: dict[str, object] = {}
         for mode, label in (
-            (THEME_LIGHT, "Light"),
-            (THEME_DARK, "Dark"),
-            (THEME_SYSTEM, "System"),
+            (THEME_LIGHT, _("Light")),
+            (THEME_DARK, _("Dark")),
+            (THEME_SYSTEM, _("System")),
         ):
             button = gtk.Button(label=label)
             button.get_style_context().add_class("mode")
@@ -4156,11 +4201,11 @@ class PasswordWindow:
 
         security = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=10)
         security.get_style_context().add_class("settings-block")
-        security_label = gtk.Label(label="SECURITY", xalign=0)
+        security_label = gtk.Label(label=_("SECURITY"), xalign=0)
         security_label.get_style_context().add_class("eyebrow")
         security.pack_start(security_label, False, False, 0)
         security_hint = gtk.Label(
-            label="Clipboard clear is best-effort. Optional breach checks are in Vault.",
+            label=_("Clipboard clear is best-effort. Optional breach checks are in Vault."),
             xalign=0,
         )
         security_hint.set_line_wrap(True)
@@ -4168,7 +4213,7 @@ class PasswordWindow:
         security.pack_start(security_hint, False, False, 0)
 
         clear_row = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=8)
-        clear_caption = gtk.Label(label="Clear clipboard", xalign=0)
+        clear_caption = gtk.Label(label=_("Clear clipboard"), xalign=0)
         clear_caption.set_hexpand(True)
         clear_row.pack_start(clear_caption, True, True, 0)
         self.clipboard_clear_combo = gtk.ComboBoxText()
@@ -4181,7 +4226,7 @@ class PasswordWindow:
         security.pack_start(clear_row, False, False, 0)
 
         lock_row = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=8)
-        lock_caption = gtk.Label(label="Auto-lock", xalign=0)
+        lock_caption = gtk.Label(label=_("Auto-lock"), xalign=0)
         lock_caption.set_hexpand(True)
         lock_row.pack_start(lock_caption, True, True, 0)
         self.auto_lock_combo = gtk.ComboBoxText()
@@ -4194,22 +4239,22 @@ class PasswordWindow:
         security.pack_start(lock_row, False, False, 0)
 
         self.confirm_reveal_button = self._switch_row(
-            security, "Confirm before reveal", self.preferences.confirm_before_reveal
+            security, _("Confirm before reveal"), self.preferences.confirm_before_reveal
         )
         self.confirm_reveal_button.connect("notify::active", lambda button, _: self._on_confirm_reveal_toggled(button))
 
         self.lock_on_open_button = self._switch_row(
-            security, "Lock on open", self.preferences.lock_on_open
+            security, _("Lock on open"), self.preferences.lock_on_open
         )
         self.lock_on_open_button.connect("notify::active", lambda button, _: self._on_lock_on_open_toggled(button))
 
-        self.lock_now_button = gtk.Button(label="Lock vault now")
+        self.lock_now_button = gtk.Button(label=_("Lock vault now"))
         self.lock_now_button.get_style_context().add_class("secondary")
         self.lock_now_button.set_halign(gtk.Align.START)
         self.lock_now_button.connect("clicked", self.on_lock_now)
         security.pack_start(self.lock_now_button, False, False, 0)
 
-        self.change_passphrase_button = gtk.Button(label="Change passphrase")
+        self.change_passphrase_button = gtk.Button(label=_("Change passphrase"))
         self.change_passphrase_button.get_style_context().add_class("secondary")
         self.change_passphrase_button.set_halign(gtk.Align.START)
         self.change_passphrase_button.connect("clicked", self.on_change_passphrase)
@@ -4218,19 +4263,19 @@ class PasswordWindow:
 
         files = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=10)
         files.get_style_context().add_class("settings-block")
-        files_label = gtk.Label(label="VAULT FILE", xalign=0)
+        files_label = gtk.Label(label=_("VAULT FILE"), xalign=0)
         files_label.get_style_context().add_class("eyebrow")
         files.pack_start(files_label, False, False, 0)
         files_hint = gtk.Label(
-            label="Vault exports stay encrypted. CSV export is plaintext — keep it private.",
+            label=_("Vault exports stay encrypted. CSV export is plaintext — keep it private."),
             xalign=0,
         )
         files_hint.set_line_wrap(True)
         files_hint.get_style_context().add_class("hint")
         files.pack_start(files_hint, False, False, 0)
         file_row = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=8)
-        self.export_button = gtk.Button(label="Export vault")
-        self.import_button = gtk.Button(label="Import vault")
+        self.export_button = gtk.Button(label=_("Export vault"))
+        self.import_button = gtk.Button(label=_("Import vault"))
         for button in (self.export_button, self.import_button):
             button.get_style_context().add_class("secondary")
             file_row.pack_start(button, True, True, 0)
@@ -4239,22 +4284,25 @@ class PasswordWindow:
         files.pack_start(file_row, False, False, 0)
         backup_hint = gtk.Label(
             label=(
-                f"An encrypted backup is kept each day you change the vault (last {MAX_VAULT_BACKUPS}), "
-                f"and before each import, merge, or CSV import (also the last {MAX_VAULT_BACKUPS})."
+                _(
+                    "An encrypted backup is kept each day you change the vault (last "
+                    "{MAX_VAULT_BACKUPS}), and before each import, merge, or CSV import "
+                    "(also the last {MAX_VAULT_BACKUPS})."
+                ).format(MAX_VAULT_BACKUPS=MAX_VAULT_BACKUPS)
             ),
             xalign=0,
         )
         backup_hint.set_line_wrap(True)
         backup_hint.get_style_context().add_class("hint")
         files.pack_start(backup_hint, False, False, 0)
-        self.restore_backup_button = gtk.Button(label="Restore backup")
+        self.restore_backup_button = gtk.Button(label=_("Restore backup"))
         self.restore_backup_button.get_style_context().add_class("secondary")
         self.restore_backup_button.set_halign(gtk.Align.START)
         self.restore_backup_button.connect("clicked", self.on_restore_backup)
         files.pack_start(self.restore_backup_button, False, False, 0)
         csv_row = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=8)
-        self.import_csv_button = gtk.Button(label="Import CSV")
-        self.export_csv_button = gtk.Button(label="Export CSV")
+        self.import_csv_button = gtk.Button(label=_("Import CSV"))
+        self.export_csv_button = gtk.Button(label=_("Export CSV"))
         for button in (self.import_csv_button, self.export_csv_button):
             button.get_style_context().add_class("secondary")
             csv_row.pack_start(button, True, True, 0)
@@ -4265,19 +4313,19 @@ class PasswordWindow:
 
         transfer = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=10)
         transfer.get_style_context().add_class("settings-block")
-        transfer_label = gtk.Label(label="VAULT TRANSFER", xalign=0)
+        transfer_label = gtk.Label(label=_("VAULT TRANSFER"), xalign=0)
         transfer_label.get_style_context().add_class("eyebrow")
         transfer.pack_start(transfer_label, False, False, 0)
         sync_hint = gtk.Label(
-            label="Moves the encrypted vault on the same Wi-Fi. The passphrase stays here.",
+            label=_("Moves the encrypted vault on the same Wi-Fi. The passphrase stays here."),
             xalign=0,
         )
         sync_hint.set_line_wrap(True)
         sync_hint.get_style_context().add_class("hint")
         transfer.pack_start(sync_hint, False, False, 0)
         sync_row = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=8)
-        self.send_button = gtk.Button(label="Send vault")
-        self.receive_button = gtk.Button(label="Receive vault")
+        self.send_button = gtk.Button(label=_("Send vault"))
+        self.receive_button = gtk.Button(label=_("Receive vault"))
         for button in (self.send_button, self.receive_button):
             button.get_style_context().add_class("secondary")
             sync_row.pack_start(button, True, True, 0)
@@ -4292,17 +4340,17 @@ class PasswordWindow:
 
         about = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=10)
         about.get_style_context().add_class("settings-block")
-        about_label = gtk.Label(label="ABOUT", xalign=0)
+        about_label = gtk.Label(label=_("ABOUT"), xalign=0)
         about_label.get_style_context().add_class("eyebrow")
         about.pack_start(about_label, False, False, 0)
-        about_title = gtk.Label(label=f"Local Password {APP_VERSION}", xalign=0)
+        about_title = gtk.Label(label=_("Local Password {APP_VERSION}").format(APP_VERSION=APP_VERSION), xalign=0)
         about_title.get_style_context().add_class("saved-name")
         about.pack_start(about_title, False, False, 0)
         about_body = gtk.Label(
             label=(
-                "A local password manager and generator for this computer. "
+                _("A local password manager and generator for this computer. "
                 "Passwords stay in an encrypted vault you unlock with a passphrase "
-                "or recovery key. No account, analytics, or advertising telemetry."
+                "or recovery key. No account, analytics, or advertising telemetry.")
             ),
             xalign=0,
         )
@@ -4311,9 +4359,9 @@ class PasswordWindow:
         about.pack_start(about_body, False, False, 0)
         about_privacy = gtk.Label(
             label=(
-                "Privacy: the vault stays on this device. Optional breach checks send "
+                _("Privacy: the vault stays on this device. Optional breach checks send "
                 "only a short password-hash prefix to Have I Been Pwned — never the "
-                "password or vault. Full text: PRIVACY.md. Limits: SECURITY.md."
+                "password or vault. Full text: PRIVACY.md. Limits: SECURITY.md.")
             ),
             xalign=0,
         )
@@ -4322,9 +4370,9 @@ class PasswordWindow:
         about.pack_start(about_privacy, False, False, 0)
         about_credit = gtk.Label(
             label=(
-                "Passphrases use the EFF large wordlist, created by Joseph Bonneau "
+                _("Passphrases use the EFF large wordlist, created by Joseph Bonneau "
                 "and the Electronic Frontier Foundation, under CC BY 3.0 US. "
-                "The EFF does not endorse this project."
+                "The EFF does not endorse this project.")
             ),
             xalign=0,
         )
@@ -4335,13 +4383,13 @@ class PasswordWindow:
 
     def _build_manager(self, page) -> None:
         gtk = self.gtk
-        self.saved_heading = gtk.Label(label="Saved passwords", xalign=0)
+        self.saved_heading = gtk.Label(label=_("Saved passwords"), xalign=0)
         self.saved_heading.get_style_context().add_class("section-title")
         page.pack_start(self.saved_heading, False, False, 0)
         saved_lede = gtk.Label(
             label=(
-                "Passwords stay masked until you show them. "
-                "Flags mark weak, reused, stale, or breached ones."
+                _("Passwords stay masked until you show them. "
+                "Flags mark weak, reused, stale, or breached ones.")
             ),
             xalign=0,
         )
@@ -4350,13 +4398,13 @@ class PasswordWindow:
         page.pack_start(saved_lede, False, False, 0)
 
         saved_actions = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=8)
-        self.add_password_button = gtk.Button(label="Add password")
+        self.add_password_button = gtk.Button(label=_("Add password"))
         self.add_password_button.get_style_context().add_class("secondary")
         self.add_password_button.connect("clicked", self.on_add_password)
-        self.saved_generate_button = gtk.Button(label="Generate password")
+        self.saved_generate_button = gtk.Button(label=_("Generate password"))
         self.saved_generate_button.get_style_context().add_class("primary")
         self.saved_generate_button.connect("clicked", lambda *_: self.show_section("generate"))
-        self.check_breaches_button = gtk.Button(label="Check breaches")
+        self.check_breaches_button = gtk.Button(label=_("Check breaches"))
         self.check_breaches_button.get_style_context().add_class("secondary")
         self.check_breaches_button.connect("clicked", self.on_check_breaches)
         saved_actions.pack_start(self.saved_generate_button, False, False, 0)
@@ -4372,37 +4420,37 @@ class PasswordWindow:
         page.pack_start(self.vault_health, False, False, 0)
         self.expanded_entries = set()
         self.find_entry = gtk.Entry()
-        self.find_entry.set_placeholder_text("Search name, username, URL, notes, category")
+        self.find_entry.set_placeholder_text(_("Search name, username, URL, notes, category"))
         self.find_entry.connect("changed", self._on_search_changed)
-        set_accessible_name(self.find_entry, "Search saved passwords")
+        set_accessible_name(self.find_entry, _("Search saved passwords"))
         page.pack_start(self.find_entry, False, False, 0)
 
         filter_row = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=8)
-        self.needs_attention_only = self._chip("Needs attention", False)
+        self.needs_attention_only = self._chip(_("Needs attention"), False)
         self.needs_attention_only.connect("toggled", lambda *_args: self._refresh_saved_rows())
         filter_row.pack_start(self.needs_attention_only, False, False, 0)
         self.saved_view_combo = gtk.ComboBoxText()
-        self.saved_view_combo.append("all", "All")
-        self.saved_view_combo.append("favorites", "Favorites")
-        self.saved_view_combo.append("archived", "Archived")
+        self.saved_view_combo.append("all", _("All"))
+        self.saved_view_combo.append("favorites", _("Favorites"))
+        self.saved_view_combo.append("archived", _("Archived"))
         self.saved_view_combo.set_active_id("all")
-        set_accessible_name(self.saved_view_combo, "Show")
+        set_accessible_name(self.saved_view_combo, _("Show"))
         self.saved_view_combo.connect("changed", lambda *_args: self._refresh_saved_rows())
         filter_row.pack_start(self.saved_view_combo, False, False, 0)
         self.category_combo = gtk.ComboBoxText()
-        self.category_combo.append("all", "All categories")
+        self.category_combo.append("all", _("All categories"))
         self.category_combo.set_active_id("all")
-        set_accessible_name(self.category_combo, "Category")
+        set_accessible_name(self.category_combo, _("Category"))
         self._suppress_category_change = False
         self.category_combo.connect("changed", self._on_category_filter_changed)
         self.category_combo.set_hexpand(True)
         filter_row.pack_start(self.category_combo, True, True, 0)
         self.sort_combo = gtk.ComboBoxText()
-        self.sort_combo.append(SAVED_SORT_NAME, "Sort: Name")
-        self.sort_combo.append(SAVED_SORT_RECENT, "Sort: Recent")
-        self.sort_combo.append(SAVED_SORT_CHANGED, "Sort: Changed")
+        self.sort_combo.append(SAVED_SORT_NAME, _("Sort: Name"))
+        self.sort_combo.append(SAVED_SORT_RECENT, _("Sort: Recent"))
+        self.sort_combo.append(SAVED_SORT_CHANGED, _("Sort: Changed"))
         self.sort_combo.set_active_id(SAVED_SORT_NAME)
-        set_accessible_name(self.sort_combo, "Sort")
+        set_accessible_name(self.sort_combo, _("Sort"))
         self.saved_sort_mode = SAVED_SORT_NAME
         self._suppress_sort_change = False
         self.sort_combo.connect("changed", self._on_sort_combo_changed)
@@ -4418,13 +4466,13 @@ class PasswordWindow:
         self.manager_message.set_hexpand(True)
         self.manager_message.get_style_context().add_class("hint")
         message_row.pack_start(self.manager_message, True, True, 0)
-        self.clear_search_button = gtk.Button(label="Clear search")
+        self.clear_search_button = gtk.Button(label=_("Clear search"))
         self.clear_search_button.get_style_context().add_class("secondary")
         self.clear_search_button.set_no_show_all(True)
         self.clear_search_button.hide()
         self.clear_search_button.connect("clicked", self.on_clear_search)
         message_row.pack_start(self.clear_search_button, False, False, 0)
-        self.undo_remove_button = gtk.Button(label="Undo")
+        self.undo_remove_button = gtk.Button(label=_("Undo"))
         self.undo_remove_button.get_style_context().add_class("secondary")
         self.undo_remove_button.set_no_show_all(True)
         self.undo_remove_button.hide()
@@ -4434,7 +4482,7 @@ class PasswordWindow:
 
         self.import_panel = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=8)
         self.import_panel.set_no_show_all(True)
-        import_button = gtk.Button(label="Import passwords")
+        import_button = gtk.Button(label=_("Import passwords"))
         import_button.get_style_context().add_class("primary")
         import_button.set_halign(gtk.Align.START)
         import_button.connect("clicked", self.on_import_csv)
@@ -4452,7 +4500,7 @@ class PasswordWindow:
         self.saved_scroll.add(self.saved_box)
         page.pack_start(self.saved_scroll, True, True, 0)
 
-        self.lock_button = gtk.Button(label="Unlock")
+        self.lock_button = gtk.Button(label=_("Unlock"))
         self.lock_button.get_style_context().add_class("primary")
         self.lock_button.set_no_show_all(True)
         self.lock_button.hide()
@@ -4520,7 +4568,7 @@ class PasswordWindow:
             (self.mode_characters, characters),
             (self.mode_words, not characters),
         ):
-            set_accessible_name(button, button.get_label(), "Selected" if selected else "")
+            set_accessible_name(button, button.get_label(), _("Selected") if selected else "")
             style = button.get_style_context()
             if selected:
                 style.add_class("on")
@@ -4536,7 +4584,7 @@ class PasswordWindow:
     def _style_separator_buttons(self) -> None:
         for value, button in self.separator_buttons.items():
             set_accessible_name(
-                button, f"{button.get_label()} separator", "Selected" if value == self.separator else ""
+                button, _("{label} separator").format(label=button.get_label()), _("Selected") if value == self.separator else ""
             )
             style = button.get_style_context()
             if value == self.separator:
@@ -4604,10 +4652,10 @@ class PasswordWindow:
             "settings": self.settings_view,
         }
         titles = {
-            "dashboard": "Dashboard",
-            "generate": "Create",
-            "saved": "Vault",
-            "settings": "Settings",
+            "dashboard": _("Dashboard"),
+            "generate": _("Create"),
+            "saved": _("Vault"),
+            "settings": _("Settings"),
         }
         for name, view in views.items():
             if name == section:
@@ -4618,10 +4666,10 @@ class PasswordWindow:
                 view.hide()
         self.page_title.set_text(titles[section])
         self.page_subtitle.set_text({
-            "generate": "Make a password. Save it when you’re ready.",
-            "saved": "Your saved passwords and account details.",
-            "settings": "Make Local Password work for you.",
-            "dashboard": "Your vault on this computer.",
+            "generate": _("Make a password. Save it when you’re ready."),
+            "saved": _("Your saved passwords and account details."),
+            "settings": _("Make Local Password work for you."),
+            "dashboard": _("Your vault on this computer."),
         }[section])
         if section == "saved":
             self._refresh_saved_rows()
@@ -4678,7 +4726,7 @@ class PasswordWindow:
     def _apply_generated(self, result: Generated) -> None:
         passwords = [line for line in result.text.splitlines() if line]
         self.batch = passwords
-        self.generate_button.set_label("Generate another" if len(passwords) == 1 else "Generate passwords")
+        self.generate_button.set_label(_("Generate another") if len(passwords) == 1 else _("Generate passwords"))
         self.save_button.set_no_show_all(len(passwords) > 1)
         self.save_button.set_visible(len(passwords) == 1)
         self.current = result.text
@@ -4690,7 +4738,7 @@ class PasswordWindow:
             self._show_batch(passwords)
         else:
             self._show_single()
-        self.strength.set_text(result.label)
+        self.strength.set_text(tier_label(result.label))
         self._paint_strength(result.label)
         self.bits.set_text(result.bits_label)
         self.meter.set_fraction(result.fraction)
@@ -4700,9 +4748,9 @@ class PasswordWindow:
         self.reveal_button.set_sensitive(True)
         self.regenerate_button.set_sensitive(True)
         if len(passwords) > 1:
-            self.status.set_text("Name the ones you want to keep. The rest are gone when you close.")
+            self.status.set_text(_("Name the ones you want to keep. The rest are gone when you close."))
         else:
-            self.status.set_text("Name it, then save it. Otherwise it is gone when you close.")
+            self.status.set_text(_("Name it, then save it. Otherwise it is gone when you close."))
 
     def _masked_text(self, text: str) -> str:
         return "\n".join("•" * max(len(line), 8) for line in text.splitlines())
@@ -4710,14 +4758,14 @@ class PasswordWindow:
     def _refresh_result_display(self) -> None:
         if not self.current:
             self.buffer.set_text("")
-            self.reveal_button.set_label("Hide")
+            self.reveal_button.set_label(_("Hide"))
             return
         if self.result_revealed:
             self.buffer.set_text(self.current)
-            self.reveal_button.set_label("Hide")
+            self.reveal_button.set_label(_("Hide"))
         else:
             self.buffer.set_text(self._masked_text(self.current))
-            self.reveal_button.set_label("Show")
+            self.reveal_button.set_label(_("Show"))
 
     def on_toggle_result_reveal(self, *_args) -> None:
         if not self.current:
@@ -4760,14 +4808,14 @@ class PasswordWindow:
         secret.get_style_context().add_class("saved-name")
         bits = entry_strength_bits(password)
         tier = generator.strength_tier(bits)
-        strength = gtk.Label(label=f"{tier} · about {round(bits)} bits", xalign=0)
+        strength = gtk.Label(label=_("{tier} · about {bits} bits").format(tier=tier_label(tier), bits=round(bits)), xalign=0)
         strength.get_style_context().add_class("strength")
         key = tier.casefold().replace(" ", "-")
         strength.get_style_context().add_class(key)
         name = gtk.Entry()
-        name.set_placeholder_text("Name this one")
+        name.set_placeholder_text(_("Name this one"))
         name.set_max_length(MAX_NAME_LENGTH)
-        set_accessible_name(name, "Name this one")
+        set_accessible_name(name, _("Name this one"))
         note = gtk.Label(label="", xalign=0)
         note.set_line_wrap(True)
         note.get_style_context().add_class("hint")
@@ -4779,7 +4827,7 @@ class PasswordWindow:
         def paint_strength() -> None:
             value = entry_strength_bits(state["password"])
             label = generator.strength_tier(value)
-            strength.set_text(f"{label} · about {round(value)} bits")
+            strength.set_text(_("{label} · about {value} bits").format(label=tier_label(label), value=round(value)))
             style = strength.get_style_context()
             for old in (
                 "very-weak",
@@ -4795,11 +4843,11 @@ class PasswordWindow:
             if state["revealed"]:
                 secret.set_text(state["password"])
                 secret.set_selectable(True)
-                show.set_label("Hide")
+                show.set_label(_("Hide"))
             else:
                 secret.set_text(self._masked_text(state["password"]))
                 secret.set_selectable(False)
-                show.set_label("Show")
+                show.set_label(_("Show"))
 
         def toggle_show(*_args) -> None:
             state["revealed"] = not state["revealed"]
@@ -4821,19 +4869,19 @@ class PasswordWindow:
             self.current = "\n".join(self.batch)
             paint_secret()
             paint_strength()
-            note.set_text("Regenerated.")
-            self.status.set_text("Regenerated one password. Name and save the ones you want.")
+            note.set_text(_("Regenerated."))
+            self.status.set_text(_("Regenerated one password. Name and save the ones you want."))
 
-        show = gtk.Button(label="Show")
+        show = gtk.Button(label=_("Show"))
         show.get_style_context().add_class("secondary")
         show.connect("clicked", toggle_show)
-        copy = gtk.Button(label="Copy")
+        copy = gtk.Button(label=_("Copy"))
         copy.get_style_context().add_class("primary")
         copy.connect("clicked", lambda *_args: self.on_copy_text(current_password()))
-        again = gtk.Button(label="Regenerate")
+        again = gtk.Button(label=_("Regenerate"))
         again.get_style_context().add_class("secondary")
         again.connect("clicked", regenerate_one)
-        save = gtk.Button(label="Save")
+        save = gtk.Button(label=_("Save"))
         save.get_style_context().add_class("secondary")
         save.connect(
             "clicked",
@@ -4873,14 +4921,14 @@ class PasswordWindow:
             self.status.set_text(str(exc))
             return
         except OSError:
-            row_status.set_text("Could not save the password.")
-            self.status.set_text("Could not save the password.")
+            row_status.set_text(_("Could not save the password."))
+            self.status.set_text(_("Could not save the password."))
             return
         self.saved = updated
         self.locked = False
         self._update_lock_button()
-        row_status.set_text(f"Saved as {label}.")
-        self.status.set_text(f"Saved as {label}. The others stay unsaved until you save them.")
+        row_status.set_text(_("Saved as {label}.").format(label=label))
+        self.status.set_text(_("Saved as {label}. The others stay unsaved until you save them.").format(label=label))
 
     def on_copy(self, _button) -> None:
         if not self.current:
@@ -4897,10 +4945,10 @@ class PasswordWindow:
         plain = saved_passwords_path()
         try:
             if vault.is_symlink() or (plain.is_symlink() and not vault.exists()):
-                raise ValueError("The saved password file is a symbolic link.")
+                raise ValueError(_("The saved password file is a symbolic link."))
             if vault.exists() or (plain.exists() and plain.is_file()):
                 self.locked = True
-                self.status.set_text("Saved passwords are locked.")
+                self.status.set_text(_("Saved passwords are locked."))
         except ValueError as exc:
             self.locked = True
             self.status.set_text(str(exc))
@@ -4930,7 +4978,7 @@ class PasswordWindow:
         self._suppress_category_change = True
         try:
             self.category_combo.remove_all()
-            self.category_combo.append("all", "All categories")
+            self.category_combo.append("all", _("All categories"))
             for category in categories:
                 self.category_combo.append(category, category)
             if current != "all" and current in categories:
@@ -4958,10 +5006,10 @@ class PasswordWindow:
             self.saved_actions_row.hide()
             self.saved_scroll.hide()
             self._hide_clear_search()
-            self.saved_heading.set_text("Saved")
+            self.saved_heading.set_text(_("Saved"))
             self.saved_heading.show()
             self.manager_message.set_text(
-                "Saved passwords are locked. The passphrase or the recovery key opens all of them. "
+                _("Saved passwords are locked. The passphrase or the recovery key opens all of them. ")
                 + PASSPHRASE_LOSS_WARNING
             )
             self.manager_message.show()
@@ -4973,11 +5021,11 @@ class PasswordWindow:
         if not self.saved:
             self.saved_scroll.hide()
             self._hide_clear_search()
-            self.saved_heading.set_text("Saved")
+            self.saved_heading.set_text(_("Saved"))
             self.saved_heading.show()
             self.manager_message.set_text(
-                "Nothing saved yet. Generate a password, Add password for an account you already use, "
-                "or import the CSV export from another password manager."
+                _("Nothing saved yet. Generate a password, Add password for an account you already use, "
+                "or import the CSV export from another password manager.")
             )
             self.manager_message.show()
             self.import_panel.show()
@@ -5014,37 +5062,40 @@ class PasswordWindow:
             self.saved, breach_counts=self.breach_counts
         )
         self.vault_health.set_text(
-            f"Password health · {weak_count} potentially weak · {reuse_count} reuse groups · {stale_count} older entries\n"
-            "Local estimates, not a breach check. Reuse means identical passwords. "
-            "Older means unchanged for 180 days; age alone does not mean unsafe."
+            _(
+                "Password health · {weak_count} potentially weak · {reuse_count} reuse "
+                "groups · {stale_count} older entries\nLocal estimates, not a breach "
+                "check. Reuse means identical passwords. Older means unchanged for 180 "
+                "days; age alone does not mean unsafe."
+            ).format(weak_count=weak_count, reuse_count=reuse_count, stale_count=stale_count)
         )
         self.vault_health.show()
         if archived_only:
             count = archived_count
-            heading = "1 archived" if count == 1 else f"{count} archived"
+            heading = ngettext("{count} archived", "{count} archived", count).format(count=count)
         else:
             count = len(active)
-            heading = "1 saved" if count == 1 else f"{count} saved"
+            heading = ngettext("{count} saved", "{count} saved", count).format(count=count)
             if weak_count:
-                heading += f" · {weak_count} weak"
+                heading += _(" · {weak_count} weak").format(weak_count=weak_count)
             if reuse_count:
-                heading += f" · {reuse_count} reused"
+                heading += _(" · {reuse_count} reused").format(reuse_count=reuse_count)
             if stale_count:
-                heading += f" · {stale_count} stale"
+                heading += _(" · {stale_count} stale").format(stale_count=stale_count)
             if breached_count:
-                heading += f" · {breached_count} breached"
+                heading += _(" · {breached_count} breached").format(breached_count=breached_count)
             if archived_count:
-                heading += f" · {archived_count} archived"
+                heading += _(" · {archived_count} archived").format(archived_count=archived_count)
         self.saved_heading.set_text(heading)
         self.saved_heading.show()
         if not matches:
             self.saved_scroll.hide()
             if archived_only:
-                self.manager_message.set_text("No archived password matches that search.")
+                self.manager_message.set_text(_("No archived password matches that search."))
             elif attention_only:
-                self.manager_message.set_text("No saved password needs attention for that filter.")
+                self.manager_message.set_text(_("No saved password needs attention for that filter."))
             else:
-                self.manager_message.set_text("No saved password matches that search.")
+                self.manager_message.set_text(_("No saved password matches that search."))
             self.manager_message.show()
             if query.strip():
                 self._show_clear_search()
@@ -5067,7 +5118,7 @@ class PasswordWindow:
             return
         gtk = self.gtk
         count = min(SAVED_PAGE_SIZE, len(self._saved_more))
-        button = gtk.Button(label=f"Show {count} more ({len(self._saved_more)} not shown)")
+        button = gtk.Button(label=_("Show {count} more ({saved_more} not shown)").format(count=count, saved_more=len(self._saved_more)))
         button.get_style_context().add_class("secondary")
         button.set_halign(gtk.Align.CENTER)
         button.connect("clicked", self.on_show_more_saved)
@@ -5094,14 +5145,14 @@ class PasswordWindow:
         if login_text:
             self._menu_action(
                 menu,
-                "Copy login",
+                _("Copy login"),
                 lambda *_args, entry=item, text=login_text: self.on_copy_saved_secret(
                     entry, text
                 ),
             )
             self._menu_action(
                 menu,
-                "Copy username",
+                _("Copy username"),
                 lambda *_args, entry=item: self.on_copy_saved_secret(entry, entry.username),
             )
         for label, value in optional_copy_fields(item):
@@ -5113,68 +5164,68 @@ class PasswordWindow:
             if label == "Copy URL" and browseable_url(item.url):
                 self._menu_action(
                     menu,
-                    "Open URL",
+                    _("Open URL"),
                     lambda *_args, entry=item: self.on_open_url(entry),
                 )
         self._menu_action(
             menu,
-            "Check breach",
+            _("Check breach"),
             lambda *_args, entry=item: self.on_check_breach_one(entry),
         )
         if item.history:
             self._menu_action(
                 menu,
-                f"Previous ({len(item.history)})",
+                _("Previous ({history})").format(history=len(item.history)),
                 lambda *_args, entry=item: self.on_previous_passwords(entry),
             )
         self._menu_action(
             menu,
-            "Unfavorite" if item.favorite else "Favorite",
+            _("Unfavorite") if item.favorite else _("Favorite"),
             lambda *_args, entry=item: self.on_toggle_favorite(entry),
         )
         self._menu_action(
             menu,
-            "Unarchive" if item.archived else "Archive",
+            _("Unarchive") if item.archived else _("Archive"),
             lambda *_args, entry=item: self.on_toggle_archived(entry),
         )
         self._menu_action(
             menu,
-            "Duplicate",
+            _("Duplicate"),
             lambda *_args, entry=item: self.on_duplicate_entry(entry),
         )
         self._menu_action(
             menu,
-            "Rename",
+            _("Rename"),
             lambda *_args, entry=item: self.on_rename_entry(entry),
         )
         self._menu_action(
             menu,
-            "Category",
+            _("Category"),
             lambda *_args, entry=item: self.on_set_category(entry),
         )
         self._menu_action(
             menu,
-            "Username",
+            _("Username"),
             lambda *_args, entry=item: self.on_set_username(entry),
         )
         self._menu_action(
             menu,
-            "URL",
+            _("URL"),
             lambda *_args, entry=item: self.on_set_url(entry),
         )
         self._menu_action(
             menu,
-            "Notes",
+            _("Notes"),
             lambda *_args, entry=item: self.on_set_notes(entry),
         )
         self._menu_action(
             menu,
-            "Edit",
+            _("Edit"),
             lambda *_args, entry=item: self.on_edit_entry(entry),
         )
         self._menu_action(
             menu,
-            "Remove",
+            _("Remove"),
             lambda *_args, label=item.name: self.on_remove(label),
         )
         menu.show_all()
@@ -5192,16 +5243,16 @@ class PasswordWindow:
         header.pack_start(name, True, True, 0)
         favorite = gtk.Button(label="★" if item.favorite else "☆")
         favorite.get_style_context().add_class("secondary")
-        favorite.set_tooltip_text("Remove favorite" if item.favorite else "Add favorite")
+        favorite.set_tooltip_text(_("Remove favorite") if item.favorite else _("Add favorite"))
         set_accessible_name(
             favorite,
-            f"Remove {item.name} from favorites" if item.favorite else f"Add {item.name} to favorites",
+            _("Remove {name} from favorites").format(name=item.name) if item.favorite else _("Add {name} to favorites").format(name=item.name),
         )
         favorite.connect("clicked", lambda *_: self.on_toggle_favorite(item))
         header.pack_end(favorite, False, False, 0)
         shell.pack_start(header, False, False, 0)
-        detail = gtk.Expander(label="View details")
-        set_accessible_name(detail, f"View details for {item.name}")
+        detail = gtk.Expander(label=_("View details"))
+        set_accessible_name(detail, _("View details for {name}").format(name=item.name))
 
         def fill_details() -> None:
             if detail.get_child() is None:
@@ -5243,12 +5294,12 @@ class PasswordWindow:
         if item.favorite:
             title = f"★ {title}"
         if item.archived:
-            title = f"{title} (archived)"
+            title = _("{title} (archived)").format(title=title)
         name = gtk.Label(label=title, xalign=0)
         name.set_halign(gtk.Align.START)
         name.get_style_context().add_class("saved-name")
         if item.favorite:
-            set_accessible_name(name, f"Favorite: {title[2:]}")
+            set_accessible_name(name, _("Favorite: {value}").format(value=title[2:]))
         meta_bits = [part for part in (item.username, item.category, item.url) if part]
         text.pack_start(name, False, False, 0)
         if meta_bits:
@@ -5288,7 +5339,7 @@ class PasswordWindow:
         secret.set_halign(gtk.Align.START)
         secret.get_style_context().add_class("hint")
         if not shown:
-            set_accessible_name(secret, "Password hidden")
+            set_accessible_name(secret, _("Password hidden"))
         text.pack_start(secret, False, False, 0)
         if item.notes.strip():
             notes = gtk.Label(label=item.notes, xalign=0)
@@ -5298,16 +5349,16 @@ class PasswordWindow:
             text.pack_start(notes, False, False, 0)
         text.set_hexpand(True)
         actions = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=6)
-        show = gtk.Button(label="Hide" if shown else "Show")
+        show = gtk.Button(label=_("Hide") if shown else _("Show"))
         show.get_style_context().add_class("secondary")
         show.connect("clicked", lambda *_args, label=item.name: self.on_toggle_reveal(label))
-        copy = gtk.Button(label="Copy password")
+        copy = gtk.Button(label=_("Copy password"))
         copy.get_style_context().add_class("primary")
         copy.connect(
             "clicked",
             lambda *_args, entry=item: self.on_copy_saved_secret(entry, entry.password),
         )
-        replace_btn = gtk.Button(label="Replace")
+        replace_btn = gtk.Button(label=_("Replace"))
         if health.needs_attention(item):
             replace_btn.get_style_context().add_class("primary")
             copy.get_style_context().remove_class("primary")
@@ -5315,18 +5366,21 @@ class PasswordWindow:
         else:
             replace_btn.get_style_context().add_class("secondary")
         replace_btn.connect("clicked", lambda *_args, entry=item: self.on_replace_password(entry))
-        edit = gtk.Button(label="Edit")
+        edit = gtk.Button(label=_("Edit"))
         edit.get_style_context().add_class("secondary")
         edit.connect("clicked", lambda *_args, entry=item: self.on_edit_entry(entry))
-        more = gtk.MenuButton(label="Manage")
+        more = gtk.MenuButton(label=_("Manage"))
         more.get_style_context().add_class("secondary")
         more.set_popup(self._saved_row_more_menu(item))
         for button, spoken in (
-            (show, f"{'Hide' if shown else 'Show'} password for {item.name}"),
-            (copy, f"Copy password for {item.name}"),
-            (replace_btn, f"Replace password for {item.name}"),
-            (edit, f"Edit {item.name}"),
-            (more, f"Manage {item.name}"),
+            (
+                show,
+                (_("Hide password for {name}") if shown else _("Show password for {name}")).format(name=item.name),
+            ),
+            (copy, _("Copy password for {name}").format(name=item.name)),
+            (replace_btn, _("Replace password for {name}").format(name=item.name)),
+            (edit, _("Edit {name}").format(name=item.name)),
+            (more, _("Manage {name}").format(name=item.name)),
         ):
             set_accessible_name(button, spoken)
         actions.pack_start(show, False, False, 0)
@@ -5342,9 +5396,9 @@ class PasswordWindow:
     def on_open_url(self, item: SavedPassword) -> None:
         self._note_activity()
         if open_entry_url(item.url):
-            message = f"Opening {item.url.strip()}."
+            message = _("Opening {value}.").format(value=item.url.strip())
         else:
-            message = "That URL could not be opened."
+            message = _("That URL could not be opened.")
         self.status.set_text(message)
         if self.section == "saved":
             self.manager_message.set_text(message)
@@ -5354,21 +5408,21 @@ class PasswordWindow:
         """Star or clear Favorite on a Saved row without opening Edit."""
         self._note_activity()
         if self.vault_key is None:
-            self.status.set_text("Saved passwords are locked.")
+            self.status.set_text(_("Saved passwords are locked."))
             return
         current = next((entry for entry in self.saved if entry.name == item.name), None)
         if current is None:
-            self.status.set_text("That saved password is gone.")
+            self.status.set_text(_("That saved password is gone."))
             return
         try:
             updated = toggle_entry_favorite(self.saved, current)
             self._commit_vault(updated)
         except (OSError, ValueError) as exc:
-            self.status.set_text(str(exc) or "Could not update Favorite.")
+            self.status.set_text(str(exc) or _("Could not update Favorite."))
             return
         self.saved = updated
         stamped = next(entry for entry in updated if entry.name == current.name)
-        message = f"Favorited {stamped.name}." if stamped.favorite else f"Cleared favorite on {stamped.name}."
+        message = _("Favorited {name}.").format(name=stamped.name) if stamped.favorite else _("Cleared favorite on {name}.").format(name=stamped.name)
         self.status.set_text(message)
         if self.section == "saved":
             self.manager_message.set_text(message)
@@ -5381,21 +5435,21 @@ class PasswordWindow:
         """Archive or unarchive a Saved row without opening Edit."""
         self._note_activity()
         if self.vault_key is None:
-            self.status.set_text("Saved passwords are locked.")
+            self.status.set_text(_("Saved passwords are locked."))
             return
         current = next((entry for entry in self.saved if entry.name == item.name), None)
         if current is None:
-            self.status.set_text("That saved password is gone.")
+            self.status.set_text(_("That saved password is gone."))
             return
         try:
             updated = toggle_entry_archived(self.saved, current)
             self._commit_vault(updated)
         except (OSError, ValueError) as exc:
-            self.status.set_text(str(exc) or "Could not update Archive.")
+            self.status.set_text(str(exc) or _("Could not update Archive."))
             return
         self.saved = updated
         stamped = next(entry for entry in updated if entry.name == current.name)
-        message = f"Archived {stamped.name}." if stamped.archived else f"Unarchived {stamped.name}."
+        message = _("Archived {name}.").format(name=stamped.name) if stamped.archived else _("Unarchived {name}.").format(name=stamped.name)
         self.status.set_text(message)
         if self.section == "saved":
             self.manager_message.set_text(message)
@@ -5408,21 +5462,21 @@ class PasswordWindow:
         """Copy a Saved row under a new name ending in (copy)."""
         self._note_activity()
         if self.vault_key is None:
-            self.status.set_text("Saved passwords are locked.")
+            self.status.set_text(_("Saved passwords are locked."))
             return
         current = next((entry for entry in self.saved if entry.name == item.name), None)
         if current is None:
-            self.status.set_text("That saved password is gone.")
+            self.status.set_text(_("That saved password is gone."))
             return
         try:
             updated = duplicate_entry(self.saved, current)
             self._commit_vault(updated)
         except (OSError, ValueError) as exc:
-            self.status.set_text(str(exc) or "Could not duplicate that entry.")
+            self.status.set_text(str(exc) or _("Could not duplicate that entry."))
             return
         self.saved = updated
         fresh = updated[0]
-        message = f"Duplicated as {fresh.name}."
+        message = _("Duplicated as {name}.").format(name=fresh.name)
         self.status.set_text(message)
         if self.section == "saved":
             self.manager_message.set_text(message)
@@ -5435,17 +5489,17 @@ class PasswordWindow:
         """Change only the name on a Saved row without opening Edit."""
         self._note_activity()
         if self.vault_key is None:
-            self.status.set_text("Saved passwords are locked.")
+            self.status.set_text(_("Saved passwords are locked."))
             return
         current = next((entry for entry in self.saved if entry.name == item.name), None)
         if current is None:
-            self.status.set_text("That saved password is gone.")
+            self.status.set_text(_("That saved password is gone."))
             return
         new_name = self._rename_entry_dialog(current)
         if new_name is None:
             return
         if new_name == current.name:
-            message = f"{current.name} already uses that name."
+            message = _("{name} already uses that name.").format(name=current.name)
             self.status.set_text(message)
             if self.section == "saved":
                 self.manager_message.set_text(message)
@@ -5461,7 +5515,7 @@ class PasswordWindow:
                 self.manager_message.show()
             return
         except OSError:
-            message = "Could not rename that entry."
+            message = _("Could not rename that entry.")
             self.status.set_text(message)
             if self.section == "saved":
                 self.manager_message.set_text(message)
@@ -5472,7 +5526,7 @@ class PasswordWindow:
             self.revealed_names.discard(current.name)
             self.revealed_names.add(stamped.name)
         self.saved = updated
-        message = f"Renamed to {stamped.name}."
+        message = _("Renamed to {name}.").format(name=stamped.name)
         self.status.set_text(message)
         if self.section == "saved":
             self.manager_message.set_text(message)
@@ -5483,10 +5537,10 @@ class PasswordWindow:
 
     def _rename_entry_dialog(self, item: SavedPassword) -> str | None:
         gtk = self.gtk
-        dialog = gtk.Dialog(title="Rename saved password", transient_for=self.window, modal=True)
+        dialog = gtk.Dialog(title=_("Rename saved password"), transient_for=self.window, modal=True)
         self._match_dialog(dialog)
-        dialog.add_button("Cancel", gtk.ResponseType.CANCEL)
-        save = dialog.add_button("Rename", gtk.ResponseType.OK)
+        dialog.add_button(_("Cancel"), gtk.ResponseType.CANCEL)
+        save = dialog.add_button(_("Rename"), gtk.ResponseType.OK)
         save.get_style_context().add_class("primary")
         dialog.set_default_response(gtk.ResponseType.OK)
         content = dialog.get_content_area()
@@ -5498,11 +5552,11 @@ class PasswordWindow:
             content.set_margin_end,
         ):
             setter(16)
-        hint = gtk.Label(label=f'Rename "{item.name}". Other fields stay the same.', xalign=0)
+        hint = gtk.Label(label=_("Rename \"{name}\". Other fields stay the same.").format(name=item.name), xalign=0)
         hint.set_line_wrap(True)
         hint.get_style_context().add_class("hint")
         content.pack_start(hint, False, False, 0)
-        caption = gtk.Label(label="Name", xalign=0)
+        caption = gtk.Label(label=_("Name"), xalign=0)
         content.pack_start(caption, False, False, 0)
         name_entry = gtk.Entry()
         name_entry.set_text(item.name)
@@ -5534,20 +5588,20 @@ class PasswordWindow:
         """Set or clear category on a Saved row without opening Edit."""
         self._note_activity()
         if self.vault_key is None:
-            self.status.set_text("Saved passwords are locked.")
+            self.status.set_text(_("Saved passwords are locked."))
             return
         current = next((entry for entry in self.saved if entry.name == item.name), None)
         if current is None:
-            self.status.set_text("That saved password is gone.")
+            self.status.set_text(_("That saved password is gone."))
             return
         new_category = self._category_entry_dialog(current)
         if new_category is None:
             return
         if new_category == current.category:
             if current.category:
-                message = f"{current.name} already uses that category."
+                message = _("{name} already uses that category.").format(name=current.name)
             else:
-                message = f"{current.name} has no category."
+                message = _("{name} has no category.").format(name=current.name)
             self.status.set_text(message)
             if self.section == "saved":
                 self.manager_message.set_text(message)
@@ -5563,7 +5617,7 @@ class PasswordWindow:
                 self.manager_message.show()
             return
         except OSError:
-            message = "Could not update that category."
+            message = _("Could not update that category.")
             self.status.set_text(message)
             if self.section == "saved":
                 self.manager_message.set_text(message)
@@ -5572,9 +5626,9 @@ class PasswordWindow:
         self.saved = updated
         stamped = next(entry for entry in updated if entry.name == current.name)
         if stamped.category:
-            message = f"Set category on {stamped.name} to {stamped.category}."
+            message = _("Set category on {name} to {category}.").format(name=stamped.name, category=stamped.category)
         else:
-            message = f"Cleared category on {stamped.name}."
+            message = _("Cleared category on {name}.").format(name=stamped.name)
         self.status.set_text(message)
         if self.section == "saved":
             self.manager_message.set_text(message)
@@ -5585,10 +5639,10 @@ class PasswordWindow:
 
     def _category_entry_dialog(self, item: SavedPassword) -> str | None:
         gtk = self.gtk
-        dialog = gtk.Dialog(title="Category", transient_for=self.window, modal=True)
+        dialog = gtk.Dialog(title=_("Category"), transient_for=self.window, modal=True)
         self._match_dialog(dialog)
-        dialog.add_button("Cancel", gtk.ResponseType.CANCEL)
-        save = dialog.add_button("Save", gtk.ResponseType.OK)
+        dialog.add_button(_("Cancel"), gtk.ResponseType.CANCEL)
+        save = dialog.add_button(_("Save"), gtk.ResponseType.OK)
         save.get_style_context().add_class("primary")
         dialog.set_default_response(gtk.ResponseType.OK)
         content = dialog.get_content_area()
@@ -5602,15 +5656,17 @@ class PasswordWindow:
             setter(16)
         hint = gtk.Label(
             label=(
-                f'Category for "{item.name}". Pick a preset or type your own. '
-                "Leave blank to clear. Other fields stay the same."
+                _(
+                    "Category for \"{name}\". Pick a preset or type your own. Leave blank to "
+                    "clear. Other fields stay the same."
+                ).format(name=item.name)
             ),
             xalign=0,
         )
         hint.set_line_wrap(True)
         hint.get_style_context().add_class("hint")
         content.pack_start(hint, False, False, 0)
-        caption = gtk.Label(label="Category", xalign=0)
+        caption = gtk.Label(label=_("Category"), xalign=0)
         content.pack_start(caption, False, False, 0)
         category_entry = gtk.Entry()
         category_entry.set_text(item.category)
@@ -5656,20 +5712,20 @@ class PasswordWindow:
         """Set or clear username on a Saved row without opening Edit."""
         self._note_activity()
         if self.vault_key is None:
-            self.status.set_text("Saved passwords are locked.")
+            self.status.set_text(_("Saved passwords are locked."))
             return
         current = next((entry for entry in self.saved if entry.name == item.name), None)
         if current is None:
-            self.status.set_text("That saved password is gone.")
+            self.status.set_text(_("That saved password is gone."))
             return
         new_username = self._username_entry_dialog(current)
         if new_username is None:
             return
         if new_username == current.username:
             if current.username:
-                message = f"{current.name} already uses that username."
+                message = _("{name} already uses that username.").format(name=current.name)
             else:
-                message = f"{current.name} has no username."
+                message = _("{name} has no username.").format(name=current.name)
             self.status.set_text(message)
             if self.section == "saved":
                 self.manager_message.set_text(message)
@@ -5685,7 +5741,7 @@ class PasswordWindow:
                 self.manager_message.show()
             return
         except OSError:
-            message = "Could not update that username."
+            message = _("Could not update that username.")
             self.status.set_text(message)
             if self.section == "saved":
                 self.manager_message.set_text(message)
@@ -5694,9 +5750,9 @@ class PasswordWindow:
         self.saved = updated
         stamped = next(entry for entry in updated if entry.name == current.name)
         if stamped.username:
-            message = f"Set username on {stamped.name} to {stamped.username}."
+            message = _("Set username on {name} to {username}.").format(name=stamped.name, username=stamped.username)
         else:
-            message = f"Cleared username on {stamped.name}."
+            message = _("Cleared username on {name}.").format(name=stamped.name)
         self.status.set_text(message)
         if self.section == "saved":
             self.manager_message.set_text(message)
@@ -5707,10 +5763,10 @@ class PasswordWindow:
 
     def _username_entry_dialog(self, item: SavedPassword) -> str | None:
         gtk = self.gtk
-        dialog = gtk.Dialog(title="Username", transient_for=self.window, modal=True)
+        dialog = gtk.Dialog(title=_("Username"), transient_for=self.window, modal=True)
         self._match_dialog(dialog)
-        dialog.add_button("Cancel", gtk.ResponseType.CANCEL)
-        save = dialog.add_button("Save", gtk.ResponseType.OK)
+        dialog.add_button(_("Cancel"), gtk.ResponseType.CANCEL)
+        save = dialog.add_button(_("Save"), gtk.ResponseType.OK)
         save.get_style_context().add_class("primary")
         dialog.set_default_response(gtk.ResponseType.OK)
         content = dialog.get_content_area()
@@ -5723,13 +5779,13 @@ class PasswordWindow:
         ):
             setter(16)
         hint = gtk.Label(
-            label=f'Username for "{item.name}". Leave blank to clear. Other fields stay the same.',
+            label=_("Username for \"{name}\". Leave blank to clear. Other fields stay the same.").format(name=item.name),
             xalign=0,
         )
         hint.set_line_wrap(True)
         hint.get_style_context().add_class("hint")
         content.pack_start(hint, False, False, 0)
-        caption = gtk.Label(label="Username", xalign=0)
+        caption = gtk.Label(label=_("Username"), xalign=0)
         content.pack_start(caption, False, False, 0)
         username_entry = gtk.Entry()
         username_entry.set_text(item.username)
@@ -5761,20 +5817,20 @@ class PasswordWindow:
         """Set or clear website URL on a Saved row without opening Edit."""
         self._note_activity()
         if self.vault_key is None:
-            self.status.set_text("Saved passwords are locked.")
+            self.status.set_text(_("Saved passwords are locked."))
             return
         current = next((entry for entry in self.saved if entry.name == item.name), None)
         if current is None:
-            self.status.set_text("That saved password is gone.")
+            self.status.set_text(_("That saved password is gone."))
             return
         new_url = self._url_entry_dialog(current)
         if new_url is None:
             return
         if new_url == current.url:
             if current.url:
-                message = f"{current.name} already uses that URL."
+                message = _("{name} already uses that URL.").format(name=current.name)
             else:
-                message = f"{current.name} has no URL."
+                message = _("{name} has no URL.").format(name=current.name)
             self.status.set_text(message)
             if self.section == "saved":
                 self.manager_message.set_text(message)
@@ -5790,7 +5846,7 @@ class PasswordWindow:
                 self.manager_message.show()
             return
         except OSError:
-            message = "Could not update that URL."
+            message = _("Could not update that URL.")
             self.status.set_text(message)
             if self.section == "saved":
                 self.manager_message.set_text(message)
@@ -5799,9 +5855,9 @@ class PasswordWindow:
         self.saved = updated
         stamped = next(entry for entry in updated if entry.name == current.name)
         if stamped.url:
-            message = f"Set URL on {stamped.name}."
+            message = _("Set URL on {name}.").format(name=stamped.name)
         else:
-            message = f"Cleared URL on {stamped.name}."
+            message = _("Cleared URL on {name}.").format(name=stamped.name)
         self.status.set_text(message)
         if self.section == "saved":
             self.manager_message.set_text(message)
@@ -5812,10 +5868,10 @@ class PasswordWindow:
 
     def _url_entry_dialog(self, item: SavedPassword) -> str | None:
         gtk = self.gtk
-        dialog = gtk.Dialog(title="Website URL", transient_for=self.window, modal=True)
+        dialog = gtk.Dialog(title=_("Website URL"), transient_for=self.window, modal=True)
         self._match_dialog(dialog)
-        dialog.add_button("Cancel", gtk.ResponseType.CANCEL)
-        save = dialog.add_button("Save", gtk.ResponseType.OK)
+        dialog.add_button(_("Cancel"), gtk.ResponseType.CANCEL)
+        save = dialog.add_button(_("Save"), gtk.ResponseType.OK)
         save.get_style_context().add_class("primary")
         dialog.set_default_response(gtk.ResponseType.OK)
         content = dialog.get_content_area()
@@ -5828,13 +5884,13 @@ class PasswordWindow:
         ):
             setter(16)
         hint = gtk.Label(
-            label=f'Website for "{item.name}". Leave blank to clear. Other fields stay the same.',
+            label=_("Website for \"{name}\". Leave blank to clear. Other fields stay the same.").format(name=item.name),
             xalign=0,
         )
         hint.set_line_wrap(True)
         hint.get_style_context().add_class("hint")
         content.pack_start(hint, False, False, 0)
-        caption = gtk.Label(label="URL", xalign=0)
+        caption = gtk.Label(label=_("URL"), xalign=0)
         content.pack_start(caption, False, False, 0)
         url_entry = gtk.Entry()
         url_entry.set_text(item.url)
@@ -5867,20 +5923,20 @@ class PasswordWindow:
         """Set or clear notes on a Saved row without opening Edit."""
         self._note_activity()
         if self.vault_key is None:
-            self.status.set_text("Saved passwords are locked.")
+            self.status.set_text(_("Saved passwords are locked."))
             return
         current = next((entry for entry in self.saved if entry.name == item.name), None)
         if current is None:
-            self.status.set_text("That saved password is gone.")
+            self.status.set_text(_("That saved password is gone."))
             return
         new_notes = self._notes_entry_dialog(current)
         if new_notes is None:
             return
         if new_notes == current.notes:
             if current.notes:
-                message = f"{current.name} already uses those notes."
+                message = _("{name} already uses those notes.").format(name=current.name)
             else:
-                message = f"{current.name} has no notes."
+                message = _("{name} has no notes.").format(name=current.name)
             self.status.set_text(message)
             if self.section == "saved":
                 self.manager_message.set_text(message)
@@ -5896,7 +5952,7 @@ class PasswordWindow:
                 self.manager_message.show()
             return
         except OSError:
-            message = "Could not update those notes."
+            message = _("Could not update those notes.")
             self.status.set_text(message)
             if self.section == "saved":
                 self.manager_message.set_text(message)
@@ -5905,9 +5961,9 @@ class PasswordWindow:
         self.saved = updated
         stamped = next(entry for entry in updated if entry.name == current.name)
         if stamped.notes:
-            message = f"Updated notes on {stamped.name}."
+            message = _("Updated notes on {name}.").format(name=stamped.name)
         else:
-            message = f"Cleared notes on {stamped.name}."
+            message = _("Cleared notes on {name}.").format(name=stamped.name)
         self.status.set_text(message)
         if self.section == "saved":
             self.manager_message.set_text(message)
@@ -5918,10 +5974,10 @@ class PasswordWindow:
 
     def _notes_entry_dialog(self, item: SavedPassword) -> str | None:
         gtk = self.gtk
-        dialog = gtk.Dialog(title="Notes", transient_for=self.window, modal=True)
+        dialog = gtk.Dialog(title=_("Notes"), transient_for=self.window, modal=True)
         self._match_dialog(dialog)
-        dialog.add_button("Cancel", gtk.ResponseType.CANCEL)
-        save = dialog.add_button("Save", gtk.ResponseType.OK)
+        dialog.add_button(_("Cancel"), gtk.ResponseType.CANCEL)
+        save = dialog.add_button(_("Save"), gtk.ResponseType.OK)
         save.get_style_context().add_class("primary")
         dialog.set_default_response(gtk.ResponseType.OK)
         content = dialog.get_content_area()
@@ -5935,15 +5991,17 @@ class PasswordWindow:
             setter(16)
         hint = gtk.Label(
             label=(
-                f'Notes for "{item.name}". Leave blank to clear. '
-                "Notes do not reveal the password. Other fields stay the same."
+                _(
+                    "Notes for \"{name}\". Leave blank to clear. Notes do not reveal the "
+                    "password. Other fields stay the same."
+                ).format(name=item.name)
             ),
             xalign=0,
         )
         hint.set_line_wrap(True)
         hint.get_style_context().add_class("hint")
         content.pack_start(hint, False, False, 0)
-        caption = gtk.Label(label="Notes", xalign=0)
+        caption = gtk.Label(label=_("Notes"), xalign=0)
         content.pack_start(caption, False, False, 0)
         view = gtk.TextView()
         view.set_wrap_mode(gtk.WrapMode.WORD_CHAR)
@@ -5975,10 +6033,10 @@ class PasswordWindow:
 
     def _confirm_breach_check(self, *, one: bool) -> bool:
         gtk = self.gtk
-        title = "Check one password for breaches?" if one else "Check saved passwords for breaches?"
+        title = _("Check one password for breaches?") if one else _("Check saved passwords for breaches?")
         dialog = gtk.Dialog(title=title, transient_for=self.window, modal=True)
-        dialog.add_button("Cancel", gtk.ResponseType.CANCEL)
-        dialog.add_button("Check", gtk.ResponseType.OK)
+        dialog.add_button(_("Cancel"), gtk.ResponseType.CANCEL)
+        dialog.add_button(_("Check"), gtk.ResponseType.OK)
         dialog.set_default_response(gtk.ResponseType.OK)
         content = dialog.get_content_area()
         content.set_spacing(10)
@@ -5991,10 +6049,10 @@ class PasswordWindow:
             setter(16)
         body = gtk.Label(
             label=(
-                "This asks Have I Been Pwned whether a password appears in known leaks. "
+                _("This asks Have I Been Pwned whether a password appears in known leaks. "
                 "Only the first five characters of a SHA-1 hash leave this computer — "
                 "never the password, the full hash, or your vault. "
-                "Results stay in this session until you lock or check again."
+                "Results stay in this session until you lock or check again.")
             ),
             xalign=0,
         )
@@ -6009,14 +6067,14 @@ class PasswordWindow:
     def on_check_breaches(self, *_args) -> None:
         self._note_activity()
         if self.vault_key is None:
-            self.status.set_text("Unlock saved passwords before checking for breaches.")
+            self.status.set_text(_("Unlock saved passwords before checking for breaches."))
             return
         if self._breach_check_running:
-            self.status.set_text("A breach check is already running.")
+            self.status.set_text(_("A breach check is already running."))
             return
         active = active_saved_entries(self.saved)
         if not active:
-            self.status.set_text("Nothing saved to check yet.")
+            self.status.set_text(_("Nothing saved to check yet."))
             return
         if not self._confirm_breach_check(one=False):
             return
@@ -6026,10 +6084,10 @@ class PasswordWindow:
     def on_check_breach_one(self, item: SavedPassword) -> None:
         self._note_activity()
         if self.vault_key is None:
-            self.status.set_text("Unlock saved passwords before checking for breaches.")
+            self.status.set_text(_("Unlock saved passwords before checking for breaches."))
             return
         if self._breach_check_running:
-            self.status.set_text("A breach check is already running.")
+            self.status.set_text(_("A breach check is already running."))
             return
         if not self._confirm_breach_check(one=True):
             return
@@ -6040,9 +6098,9 @@ class PasswordWindow:
     ) -> None:
         self._breach_check_running = True
         self.check_breaches_button.set_sensitive(False)
-        self.status.set_text("Checking for breaches…")
+        self.status.set_text(_("Checking for breaches…"))
         if self.section == "saved":
-            self.manager_message.set_text("Checking for breaches…")
+            self.manager_message.set_text(_("Checking for breaches…"))
             self.manager_message.show()
 
         def worker() -> None:
@@ -6060,7 +6118,7 @@ class PasswordWindow:
                 GLib.idle_add(
                     self._breach_check_finished,
                     None,
-                    "Could not finish the breach check.",
+                    _("Could not finish the breach check."),
                     focus_name,
                 )
 
@@ -6093,13 +6151,16 @@ class PasswordWindow:
             digest = next(iter(results))
             count = results[digest]
             if count > 0:
-                message = f"{focus_name}: {breach_warning_for(count)}"
+                message = _("{focus_name}: {warning}").format(focus_name=focus_name, warning=breach_warning_for(count))
             else:
-                message = f"{focus_name}: not found in known breaches."
+                message = _("{focus_name}: not found in known breaches.").format(focus_name=focus_name)
         elif hits == 0:
             message = (
-                f"Checked {checked} distinct password{'s' if checked != 1 else ''}. "
-                "None were found in known breaches."
+                ngettext(
+                    "Checked {checked} distinct password. None were found in known breaches.",
+                    "Checked {checked} distinct passwords. None were found in known breaches.",
+                    checked,
+                ).format(checked=checked)
             )
         else:
             sample = ", ".join(hit_names[:5])
@@ -6107,8 +6168,13 @@ class PasswordWindow:
                 sample += "…"
             named = f" ({sample})" if hit_names else ""
             message = (
-                f"Checked {checked} distinct password{'s' if checked != 1 else ''}. "
-                f"{hits} found in known breaches{named}. Replace those passwords."
+                ngettext(
+                    "Checked {checked} distinct password. {hits} found in known breaches{named}. "
+                    "Replace those passwords.",
+                    "Checked {checked} distinct passwords. {hits} found in known breaches{named}. "
+                    "Replace those passwords.",
+                    checked,
+                ).format(checked=checked, hits=hits, named=named)
             )
         self.status.set_text(message)
         self._refresh_saved_rows()
@@ -6122,7 +6188,7 @@ class PasswordWindow:
     def on_replace_password(self, item: SavedPassword) -> None:
         self._note_activity()
         if self.vault_key is None:
-            self.status.set_text("Saved passwords are locked.")
+            self.status.set_text(_("Saved passwords are locked."))
             return
         if not self._confirm_replace_password(item):
             return
@@ -6138,7 +6204,7 @@ class PasswordWindow:
                 self.manager_message.show()
             return
         except OSError:
-            message = "Could not save the new password."
+            message = _("Could not save the new password.")
             self.status.set_text(message)
             if self.section == "saved":
                 self.manager_message.set_text(message)
@@ -6154,13 +6220,20 @@ class PasswordWindow:
         seconds = self.preferences.clipboard_clear_seconds
         if seconds:
             message = (
-                f"Replaced the password for {item.name} and copied it. "
-                f"The old one is under Previous. Clipboard clears in {seconds} seconds."
+                ngettext(
+                    "Replaced the password for {name} and copied it. The old one is under "
+                    "Previous. Clipboard clears in {seconds} second.",
+                    "Replaced the password for {name} and copied it. The old one is under "
+                    "Previous. Clipboard clears in {seconds} seconds.",
+                    seconds,
+                ).format(name=item.name, seconds=seconds)
             )
         else:
             message = (
-                f"Replaced the password for {item.name} and copied it. "
-                "The old one is under Previous."
+                _(
+                    "Replaced the password for {name} and copied it. The old one is under "
+                    "Previous."
+                ).format(name=item.name)
             )
         self.status.set_text(message)
         if self.section == "saved":
@@ -6170,15 +6243,15 @@ class PasswordWindow:
     def on_previous_passwords(self, item: SavedPassword) -> None:
         self._note_activity()
         if self.vault_key is None:
-            self.status.set_text("Saved passwords are locked.")
+            self.status.set_text(_("Saved passwords are locked."))
             return
         if not item.history:
-            self.status.set_text("There is no previous password for that entry.")
+            self.status.set_text(_("There is no previous password for that entry."))
             return
         gtk = self.gtk
-        dialog = gtk.Dialog(title="Previous passwords", transient_for=self.window, modal=True)
+        dialog = gtk.Dialog(title=_("Previous passwords"), transient_for=self.window, modal=True)
         self._match_dialog(dialog)
-        dialog.add_button("Close", gtk.ResponseType.CLOSE)
+        dialog.add_button(_("Close"), gtk.ResponseType.CLOSE)
         content = dialog.get_content_area()
         content.set_spacing(10)
         for setter in (
@@ -6190,8 +6263,10 @@ class PasswordWindow:
             setter(16)
         intro = gtk.Label(
             label=(
-                f'Earlier passwords for "{item.name}". Copy one, or Restore to make it current again. '
-                f"Up to {MAX_PASSWORD_HISTORY} are kept."
+                _(
+                    "Earlier passwords for \"{name}\". Copy one, or Restore to make it current "
+                    "again. Up to {MAX_PASSWORD_HISTORY} are kept."
+                ).format(name=item.name, MAX_PASSWORD_HISTORY=MAX_PASSWORD_HISTORY)
             ),
             xalign=0,
         )
@@ -6213,15 +6288,15 @@ class PasswordWindow:
             detail = gtk.Label(xalign=0)
             when = revision.replaced_at.strip()
             if when:
-                detail.set_text(f"Replaced {when}")
+                detail.set_text(_("Replaced {when}").format(when=when))
             else:
-                detail.set_text(f"Previous {index + 1}")
+                detail.set_text(_("Previous {value}").format(value=index + 1))
             detail.set_line_wrap(True)
             row.pack_start(detail, True, True, 0)
-            copy_btn = gtk.Button(label="Copy")
+            copy_btn = gtk.Button(label=_("Copy"))
             copy_btn.get_style_context().add_class("secondary")
             copy_btn.connect("clicked", choose_copy, revision.password)
-            restore_btn = gtk.Button(label="Restore")
+            restore_btn = gtk.Button(label=_("Restore"))
             restore_btn.get_style_context().add_class("secondary")
             restore_btn.connect("clicked", choose_restore, index)
             row.pack_start(copy_btn, False, False, 0)
@@ -6235,7 +6310,7 @@ class PasswordWindow:
             return
         if action[0] == "copy":
             self.on_copy_text(str(action[1]))
-            message = "Copied a previous password."
+            message = _("Copied a previous password.")
             self.status.set_text(message)
             if self.section == "saved":
                 self.manager_message.set_text(message)
@@ -6246,11 +6321,11 @@ class PasswordWindow:
 
     def _restore_previous(self, item: SavedPassword, index: int) -> None:
         if self.vault_key is None:
-            self.status.set_text("Saved passwords are locked.")
+            self.status.set_text(_("Saved passwords are locked."))
             return
         current = next((entry for entry in self.saved if entry.name == item.name), None)
         if current is None:
-            self.status.set_text("That saved password is gone.")
+            self.status.set_text(_("That saved password is gone."))
             return
         try:
             updated = restore_entry_password(self.saved, current, index)
@@ -6262,7 +6337,7 @@ class PasswordWindow:
                 self.manager_message.show()
             return
         except OSError:
-            message = "Could not restore that password."
+            message = _("Could not restore that password.")
             self.status.set_text(message)
             if self.section == "saved":
                 self.manager_message.set_text(message)
@@ -6275,7 +6350,7 @@ class PasswordWindow:
         if self.section == "dashboard":
             self._refresh_dashboard()
         self.on_copy_text(restored.password)
-        message = f"Restored the previous password for {restored.name} and copied it."
+        message = _("Restored the previous password for {name} and copied it.").format(name=restored.name)
         self.status.set_text(message)
         if self.section == "saved":
             self.manager_message.set_text(message)
@@ -6283,10 +6358,10 @@ class PasswordWindow:
 
     def _confirm_replace_password(self, item: SavedPassword) -> bool:
         gtk = self.gtk
-        dialog = gtk.Dialog(title="Replace password", transient_for=self.window, modal=True)
+        dialog = gtk.Dialog(title=_("Replace password"), transient_for=self.window, modal=True)
         self._match_dialog(dialog)
-        dialog.add_button("Cancel", gtk.ResponseType.CANCEL)
-        replace = dialog.add_button("Replace", gtk.ResponseType.OK)
+        dialog.add_button(_("Cancel"), gtk.ResponseType.CANCEL)
+        replace = dialog.add_button(_("Replace"), gtk.ResponseType.OK)
         replace.get_style_context().add_class("primary")
         content = dialog.get_content_area()
         content.set_spacing(8)
@@ -6308,9 +6383,11 @@ class PasswordWindow:
             reason = f" {reuse}"
         label = gtk.Label(
             label=(
-                f'Replace the password for "{item.name}" with a new strong password?'
-                f"{reason} The new password is saved and copied. The old one stays under Previous. "
-                "Update the site next."
+                _(
+                    "Replace the password for \"{name}\" with a new strong password?{reason} "
+                    "The new password is saved and copied. The old one stays under Previous. "
+                    "Update the site next."
+                ).format(name=item.name, reason=reason)
             ),
             xalign=0,
         )
@@ -6338,10 +6415,10 @@ class PasswordWindow:
             modal=True,
             message_type=gtk.MessageType.QUESTION,
             buttons=gtk.ButtonsType.OK_CANCEL,
-            text="Show this password?",
+            text=_("Show this password?"),
         )
         dialog.format_secondary_text(
-            f'"{name}" will be visible on screen until you hide it or lock the vault.'
+            _("\"{name}\" will be visible on screen until you hide it or lock the vault.").format(name=name)
         )
         self._match_dialog(dialog)
         answer = dialog.run()
@@ -6357,28 +6434,28 @@ class PasswordWindow:
         if self.vault_key is not None:
             # Header Lock is enough when unlocked; keep the page clear.
             self.lock_button.hide()
-            self.header_lock_button.set_label("Lock")
+            self.header_lock_button.set_label(_("Lock"))
             header.remove_class("primary")
             header.add_class("secondary")
             self.header_lock_button.show()
-            self.vault_status.set_text("Vault unlocked")
+            self.vault_status.set_text(_("Vault unlocked"))
             status.add_class("unlocked")
             return
         if self.locked:
-            self.lock_button.set_label("Unlock")
+            self.lock_button.set_label(_("Unlock"))
             style.add_class("primary")
             style.remove_class("secondary")
             self.lock_button.show()
-            self.header_lock_button.set_label("Unlock")
+            self.header_lock_button.set_label(_("Unlock"))
             header.add_class("primary")
             header.remove_class("secondary")
             self.header_lock_button.show()
-            self.vault_status.set_text("Vault locked")
+            self.vault_status.set_text(_("Vault locked"))
             status.add_class("locked")
             return
         self.lock_button.hide()
         self.header_lock_button.hide()
-        self.vault_status.set_text("No vault yet")
+        self.vault_status.set_text(_("No vault yet"))
 
     def _sync_note(self, text: str) -> bool:
         self.sync_status.set_text(text)
@@ -6394,7 +6471,7 @@ class PasswordWindow:
         """Offer the encrypted vault until another device presents the pairing code."""
         path = vault_path()
         if not path.is_file():
-            self._sync_note("Save a password on this computer first.")
+            self._sync_note(_("Save a password on this computer first."))
             return
         try:
             offer = vault_sync.VaultOffer(path.read_bytes())
@@ -6404,7 +6481,7 @@ class PasswordWindow:
             return
         if offer.error or offer.port == 0:
             offer.stop()
-            self._sync_note(offer.error or "Could not offer the vault on this network.")
+            self._sync_note(offer.error or _("Could not offer the vault on this network."))
             return
         self._show_offer(offer)
 
@@ -6412,11 +6489,11 @@ class PasswordWindow:
         from gi.repository import GLib
 
         gtk = self.gtk
-        dialog = gtk.Dialog(title="Send vault", transient_for=self.window, modal=True)
+        dialog = gtk.Dialog(title=_("Send vault"), transient_for=self.window, modal=True)
         self._match_dialog(dialog)
         # Sending reads only the encrypted file, so an idle lock may happen underneath.
         dialog._lp_lock_safe = True
-        dialog.add_button("Cancel", gtk.ResponseType.CANCEL)
+        dialog.add_button(_("Cancel"), gtk.ResponseType.CANCEL)
         content = dialog.get_content_area()
         content.set_margin_top(16)
         content.set_margin_bottom(16)
@@ -6425,9 +6502,9 @@ class PasswordWindow:
         content.set_spacing(8)
         label = gtk.Label(
             label=(
-                "On the other device, choose Receive vault and enter this code. "
+                _("On the other device, choose Receive vault and enter this code. "
                 "Both devices need the same Wi-Fi. The passphrase stays on this computer. "
-                "The first time, Windows may ask to allow this app on private networks."
+                "The first time, Windows may ask to allow this app on private networks.")
             ),
             xalign=0,
         )
@@ -6441,14 +6518,14 @@ class PasswordWindow:
         where = offer.where()
         if where:
             address = gtk.Label(
-                label=f"If the code is not found, enter this address: {where}",
+                label=_("If the code is not found, enter this address: {where}").format(where=where),
                 xalign=0,
             )
             address.set_line_wrap(True)
             address.set_max_width_chars(42)
             address.set_selectable(True)
             content.pack_start(address, False, False, 0)
-        limit = gtk.Label(label="The offer lasts two minutes.", xalign=0)
+        limit = gtk.Label(label=_("The offer lasts two minutes."), xalign=0)
         limit.get_style_context().add_class("hint")
         content.pack_start(limit, False, False, 0)
         dialog.show_all()
@@ -6470,21 +6547,21 @@ class PasswordWindow:
         offer.stop()
         dialog.destroy()
         if sent:
-            self._sync_note("The encrypted vault was sent. The passphrase stayed on this computer.")
+            self._sync_note(_("The encrypted vault was sent. The passphrase stayed on this computer."))
         elif problem:
             self._sync_note(problem)
         else:
-            self._sync_note("The offer was cancelled. Nothing was sent.")
+            self._sync_note(_("The offer was cancelled. Nothing was sent."))
 
     def on_receive_vault(self, *_args) -> None:
         """Pull an encrypted vault from a device that is offering one."""
         from gi.repository import GLib
 
         gtk = self.gtk
-        dialog = gtk.Dialog(title="Receive vault", transient_for=self.window, modal=True)
+        dialog = gtk.Dialog(title=_("Receive vault"), transient_for=self.window, modal=True)
         self._match_dialog(dialog)
-        dialog.add_button("Cancel", gtk.ResponseType.CANCEL)
-        dialog.add_button("Receive", gtk.ResponseType.OK)
+        dialog.add_button(_("Cancel"), gtk.ResponseType.CANCEL)
+        dialog.add_button(_("Receive"), gtk.ResponseType.OK)
         dialog.set_default_response(gtk.ResponseType.OK)
         content = dialog.get_content_area()
         content.set_margin_top(16)
@@ -6494,8 +6571,8 @@ class PasswordWindow:
         content.set_spacing(8)
         label = gtk.Label(
             label=(
-                "Enter the 6-digit code from the other device. "
-                "Both devices need the same Wi-Fi. The passphrase is not sent."
+                _("Enter the 6-digit code from the other device. "
+                "Both devices need the same Wi-Fi. The passphrase is not sent.")
             ),
             xalign=0,
         )
@@ -6503,13 +6580,13 @@ class PasswordWindow:
         label.set_max_width_chars(42)
         content.pack_start(label, False, False, 0)
         code_entry = gtk.Entry()
-        code_entry.set_placeholder_text("6-digit code")
+        code_entry.set_placeholder_text(_("6-digit code"))
         code_entry.set_max_length(6)
-        set_accessible_name(code_entry, "6-digit code")
+        set_accessible_name(code_entry, _("6-digit code"))
         content.pack_start(code_entry, False, False, 0)
         address_entry = gtk.Entry()
-        address_entry.set_placeholder_text("Optional address, such as 192.168.1.20:12345")
-        set_accessible_name(address_entry, "Optional address")
+        address_entry.set_placeholder_text(_("Optional address, such as 192.168.1.20:12345"))
+        set_accessible_name(address_entry, _("Optional address"))
         content.pack_start(address_entry, False, False, 0)
         problem = gtk.Label(label="", xalign=0)
         problem.set_line_wrap(True)
@@ -6533,7 +6610,7 @@ class PasswordWindow:
             address = address_entry.get_text().strip()
             dialog.destroy()
             break
-        self._sync_note("Looking for the other device.")
+        self._sync_note(_("Looking for the other device."))
 
         def work() -> None:
             try:
@@ -6551,7 +6628,7 @@ class PasswordWindow:
         except ValueError as exc:
             self._sync_note(str(exc))
         except OSError:
-            self._sync_note("Could not save the vault from the other device.")
+            self._sync_note(_("Could not save the vault from the other device."))
         return False
 
     def _merge_or_store(self, blob: bytes) -> None:
@@ -6559,19 +6636,19 @@ class PasswordWindow:
         if not path.is_file():
             # Keep a received vault only once it unlocks here. Otherwise a device
             # that answered the pairing broadcast first could plant its own vault.
-            message = (
+            message = _(
                 "Enter the passphrase or recovery key for the vault you received. "
                 "Nothing is saved until it unlocks."
             )
             while True:
                 secret = self._prompt_passphrase(confirm=False, message=message)
                 if secret is None:
-                    self._sync_note("Nothing was saved from the other device.")
+                    self._sync_note(_("Nothing was saved from the other device."))
                     return
                 try:
                     material, items = open_vault_bytes(secret, blob)
                 except ValueError as exc:
-                    message = f"{exc} Try again, or cancel to save nothing."
+                    message = _("{problem} Try again, or cancel to save nothing.").format(problem=exc)
                     continue
                 break
             try:
@@ -6585,7 +6662,7 @@ class PasswordWindow:
                     self._prepare_saved()
                     self.show_section("saved")
                     self._sync_note(
-                        "Vault received. Unlock it to add a recovery key. The passphrase was not sent."
+                        _("Vault received. Unlock it to add a recovery key. The passphrase was not sent.")
                     )
                     return
                 self.vault_key = material
@@ -6595,10 +6672,10 @@ class PasswordWindow:
                 self._update_lock_button()
                 self.show_section("saved")
                 self._refresh_saved_rows()
-                self._sync_note("Vault received and unlocked. The passphrase was not sent.")
+                self._sync_note(_("Vault received and unlocked. The passphrase was not sent."))
                 return
         if not self._ensure_vault_key():
-            self._sync_note("Unlock this computer's vault before merging. Nothing was replaced.")
+            self._sync_note(_("Unlock this computer's vault before merging. Nothing was replaced."))
             return
         incoming = items_from_same_vault(blob, self.vault_key)
         if incoming is None:
@@ -6611,12 +6688,12 @@ class PasswordWindow:
             secret = self._prompt_passphrase(
                 confirm=False,
                 message=(
-                    "This vault uses a different passphrase. Enter it to merge the passwords. "
-                    "It is not sent."
+                    _("This vault uses a different passphrase. Enter it to merge the passwords. "
+                    "It is not sent.")
                 ),
             )
             if secret is None:
-                self._sync_note("Nothing was merged.")
+                self._sync_note(_("Nothing was merged."))
                 return
             try:
                 _material, incoming = open_vault_bytes(secret, blob)
@@ -6641,20 +6718,22 @@ class PasswordWindow:
         self.show_section("saved")
         self._refresh_saved_rows()
         self._update_lock_button()
-        if splits == 1:
-            extra = " One name differed, so both copies were kept."
-        elif splits:
-            extra = f" {splits} names differed, so both copies were kept."
+        if splits:
+            extra = ngettext(
+                " {splits} name differed, so both copies were kept.",
+                " {splits} names differed, so both copies were kept.",
+                splits,
+            ).format(splits=splits)
         else:
             extra = ""
-        self._sync_note("Passwords arrived. The passphrase was not sent." + extra)
+        self._sync_note(_("Passwords arrived. The passphrase was not sent.") + extra)
 
     def _prompt_passphrase(self, *, confirm: bool, message: str | None = None) -> str | None:
         gtk = self.gtk
-        dialog = gtk.Dialog(title="Local Password", transient_for=self.window, modal=True)
+        dialog = gtk.Dialog(title=_("Local Password"), transient_for=self.window, modal=True)
         self._match_dialog(dialog)
-        dialog.add_button("Cancel", gtk.ResponseType.CANCEL)
-        dialog.add_button("Continue", gtk.ResponseType.OK)
+        dialog.add_button(_("Cancel"), gtk.ResponseType.CANCEL)
+        dialog.add_button(_("Continue"), gtk.ResponseType.OK)
         dialog.set_default_response(gtk.ResponseType.OK)
         content = dialog.get_content_area()
         content.set_margin_top(16)
@@ -6663,9 +6742,9 @@ class PasswordWindow:
         content.set_margin_end(16)
         content.set_spacing(8)
         if message is None and confirm:
-            message = "Choose a passphrase to lock saved passwords. It is not stored."
+            message = _("Choose a passphrase to lock saved passwords. It is not stored.")
         elif message is None:
-            message = "Enter the passphrase or the recovery key."
+            message = _("Enter the passphrase or the recovery key.")
         label = gtk.Label(label=message, xalign=0)
         label.set_line_wrap(True)
         label.set_max_width_chars(42)
@@ -6679,16 +6758,16 @@ class PasswordWindow:
         entry = gtk.Entry()
         entry.set_visibility(False)
         entry.set_input_purpose(gtk.InputPurpose.PASSWORD)
-        entry.set_placeholder_text("Passphrase" if confirm else "Passphrase or recovery key")
-        set_accessible_name(entry, "Passphrase" if confirm else "Passphrase or recovery key", message)
+        entry.set_placeholder_text(_("Passphrase") if confirm else _("Passphrase or recovery key"))
+        set_accessible_name(entry, _("Passphrase") if confirm else _("Passphrase or recovery key"), message)
         content.pack_start(entry, False, False, 0)
         confirm_entry = None
         if confirm:
             confirm_entry = gtk.Entry()
             confirm_entry.set_visibility(False)
             confirm_entry.set_input_purpose(gtk.InputPurpose.PASSWORD)
-            confirm_entry.set_placeholder_text("Repeat the passphrase")
-            set_accessible_name(confirm_entry, "Repeat the passphrase")
+            confirm_entry.set_placeholder_text(_("Repeat the passphrase"))
+            set_accessible_name(confirm_entry, _("Repeat the passphrase"))
             content.pack_start(confirm_entry, False, False, 0)
             strength = gtk.Label(label="", xalign=0)
             strength.set_line_wrap(True)
@@ -6723,7 +6802,7 @@ class PasswordWindow:
             second = confirm_entry.get_text() if confirm_entry is not None else first
             if len(first) < MIN_PASSPHRASE_LENGTH:
                 problem.set_text(
-                    f"Use at least {MIN_PASSPHRASE_LENGTH} characters for the passphrase."
+                    _("Use at least {MIN_PASSPHRASE_LENGTH} characters for the passphrase.").format(MIN_PASSPHRASE_LENGTH=MIN_PASSPHRASE_LENGTH)
                 )
                 continue
             if confirm:
@@ -6732,7 +6811,7 @@ class PasswordWindow:
                     problem.set_text(weakness)
                     continue
             if first != second:
-                problem.set_text("Those passphrases do not match.")
+                problem.set_text(_("Those passphrases do not match."))
                 continue
             dialog.destroy()
             return first
@@ -6741,11 +6820,11 @@ class PasswordWindow:
         """Show the recovery key once. Saving continues only after two of its words are typed back."""
         gtk = self.gtk
         back_response = 1
-        dialog = gtk.Dialog(title="Local Password", transient_for=self.window, modal=True)
+        dialog = gtk.Dialog(title=_("Local Password"), transient_for=self.window, modal=True)
         self._match_dialog(dialog)
-        dialog.add_button("Cancel", gtk.ResponseType.CANCEL)
-        back_button = dialog.add_button("Back", back_response)
-        continue_button = dialog.add_button("Next", gtk.ResponseType.OK)
+        dialog.add_button(_("Cancel"), gtk.ResponseType.CANCEL)
+        back_button = dialog.add_button(_("Back"), back_response)
+        continue_button = dialog.add_button(_("Next"), gtk.ResponseType.OK)
         dialog.set_default_response(gtk.ResponseType.OK)
         outer = dialog.get_content_area()
         outer.set_margin_top(16)
@@ -6758,8 +6837,8 @@ class PasswordWindow:
         stack.add_named(content, "key")
         label = gtk.Label(
             label=(
-                "Write down this recovery key. It opens your saved passwords if you forget the passphrase. "
-                "It will not be shown again."
+                _("Write down this recovery key. It opens your saved passwords if you forget the passphrase. "
+                "It will not be shown again.")
             ),
             xalign=0,
         )
@@ -6774,19 +6853,19 @@ class PasswordWindow:
         content.pack_start(key, False, False, 0)
         key_actions = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=8)
         key_actions.set_homogeneous(True)
-        print_button = gtk.Button(label="Print recovery sheet")
+        print_button = gtk.Button(label=_("Print recovery sheet"))
         print_button.get_style_context().add_class("secondary")
         print_button.connect("clicked", lambda *_args: self._print_recovery_sheet(recovery_key))
         key_actions.pack_start(print_button, True, True, 0)
-        copy = gtk.Button(label="Copy recovery key")
+        copy = gtk.Button(label=_("Copy recovery key"))
         copy.get_style_context().add_class("secondary")
         copy.connect("clicked", lambda *_args: self.on_copy_text(recovery_key))
         key_actions.pack_start(copy, True, True, 0)
         content.pack_start(key_actions, False, False, 0)
         copy_warning = gtk.Label(
             label=(
-                "Writing the key on paper is safer. Other apps and clipboard managers "
-                "can read what you copy until it is cleared."
+                _("Writing the key on paper is safer. Other apps and clipboard managers "
+                "can read what you copy until it is cleared.")
             ),
             xalign=0,
         )
@@ -6798,9 +6877,9 @@ class PasswordWindow:
         positions = recovery_check_positions()
         check_page = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=8)
         stack.add_named(check_page, "check")
-        ordinals = " and ".join(f"word {position + 1}" for position in positions)
+        ordinals = _(" and ").join(_("word {number}").format(number=position + 1) for position in positions)
         ask = gtk.Label(
-            label=f"To check you have the recovery key, type {ordinals} from what you wrote down.",
+            label=_("To check you have the recovery key, type {ordinals} from what you wrote down.").format(ordinals=ordinals),
             xalign=0,
         )
         ask.set_line_wrap(True)
@@ -6808,7 +6887,7 @@ class PasswordWindow:
         check_page.pack_start(ask, False, False, 0)
         answers = []
         for position in positions:
-            caption = gtk.Label(label=f"Word {position + 1}", xalign=0)
+            caption = gtk.Label(label=_("Word {value}").format(value=position + 1), xalign=0)
             answer = gtk.Entry()
             answer.set_activates_default(True)
             answer.set_input_hints(gtk.InputHints.NO_SPELLCHECK | gtk.InputHints.LOWERCASE)
@@ -6827,7 +6906,7 @@ class PasswordWindow:
         def show_page(name: str) -> None:
             stack.set_visible_child_name(name)
             back_button.set_visible(name == "check")
-            continue_button.set_label("Continue" if name == "check" else "Next")
+            continue_button.set_label(_("Continue") if name == "check" else _("Next"))
             if name == "check":
                 answers[0].grab_focus()
 
@@ -6849,7 +6928,7 @@ class PasswordWindow:
             if recovery_words_match(recovery_key, positions, [answer.get_text() for answer in answers]):
                 dialog.destroy()
                 return True
-            problem.set_text("Those words do not match the recovery key. Check what you wrote, or go Back to see it.")
+            problem.set_text(_("Those words do not match the recovery key. Check what you wrote, or go Back to see it."))
 
     def _print_recovery_sheet(self, recovery_key: str, export_to: Path | None = None) -> bool:
         """Print the recovery sheet. No copy is written to disk unless the user prints to a file."""
@@ -6858,7 +6937,7 @@ class PasswordWindow:
         operation = gtk.PrintOperation()
         operation.set_n_pages(1)
         operation.set_unit(gtk.Unit.POINTS)
-        operation.set_job_name("Local Password recovery key")
+        operation.set_job_name(_("Local Password recovery key"))
 
         def draw_page(_operation, context, _page_number) -> None:
             import gi
@@ -6884,7 +6963,7 @@ class PasswordWindow:
             else:
                 result = operation.run(gtk.PrintOperationAction.PRINT_DIALOG, self.window)
         except Exception:
-            self._sync_note("Could not print the recovery sheet. Write the key down instead.")
+            self._sync_note(_("Could not print the recovery sheet. Write the key down instead."))
             return False
         return result == gtk.PrintOperationResult.APPLY
 
@@ -6897,7 +6976,7 @@ class PasswordWindow:
             if vault.exists():
                 phrase = self._prompt_passphrase(confirm=False, message=message)
                 if phrase is None:
-                    self.status.set_text("Not saved. Saved passwords stay locked.")
+                    self.status.set_text(_("Not saved. Saved passwords stay locked."))
                     return False
                 blob = read_vault_blob()
                 material, items = open_vault_bytes(phrase, blob)
@@ -6911,9 +6990,9 @@ class PasswordWindow:
                             write_vault(material, items, expect_fingerprint=opened_fingerprint)
                         except VaultChangedError:
                             self.status.set_text(
-                                "The vault was changed by another Local Password window or another app "
+                                _("The vault was changed by another Local Password window or another app "
                                 "while the recovery key was shown, so that recovery key was not added. "
-                                "Nothing was saved. Unlock again to load the latest version."
+                                "Nothing was saved. Unlock again to load the latest version.")
                             )
                             return False
                         rewritten = True
@@ -6926,11 +7005,11 @@ class PasswordWindow:
                 return True
             phrase = self._prompt_passphrase(confirm=True)
             if phrase is None:
-                self.status.set_text("Not saved. A passphrase is what locks it.")
+                self.status.set_text(_("Not saved. A passphrase is what locks it."))
                 return False
             recovery = new_recovery_key()
             if not self._confirm_recovery_key(recovery):
-                self.status.set_text("Not saved. Write down the recovery key to finish.")
+                self.status.set_text(_("Not saved. Write down the recovery key to finish."))
                 return False
             items = load_saved_passwords(plain) if plain.exists() and plain.is_file() else []
             material = new_vault_key(phrase, recovery)
@@ -6938,9 +7017,9 @@ class PasswordWindow:
                 write_vault(material, items, expect_fingerprint=None)
             except VaultChangedError:
                 self.status.set_text(
-                    "Another Local Password window or another app created a vault here while the "
+                    _("Another Local Password window or another app created a vault here while the "
                     "passphrase was chosen, so this one was not created. Nothing was saved. "
-                    "Unlock the existing vault to continue."
+                    "Unlock the existing vault to continue.")
                 )
                 return False
             if plain.exists():
@@ -6953,17 +7032,17 @@ class PasswordWindow:
             self.status.set_text(str(exc))
             return False
         except OSError:
-            self.status.set_text("Could not lock the saved passwords.")
+            self.status.set_text(_("Could not lock the saved passwords."))
             return False
 
     def _clear_stale_lock_status(self) -> None:
         """Drop Generate status text that still says locked after a successful unlock."""
         if self.status.get_text() in (
-            "Saved passwords are locked.",
-            "Saved passwords locked after sitting idle.",
-            "The saved password file is damaged.",
+            _("Saved passwords are locked."),
+            _("Saved passwords locked after sitting idle."),
+            _("The saved password file is damaged."),
         ):
-            self.status.set_text("Generate a password. Name it, then save it.")
+            self.status.set_text(_("Generate a password. Name it, then save it."))
 
     def on_lock_toggle(self, _button) -> None:
         if self.vault_key is not None:
@@ -6996,13 +7075,13 @@ class PasswordWindow:
             self.current = ""
             self.buffer.set_text("")
             self.copy_button.set_sensitive(False)
-            self.strength.set_text("Result")
-            self.bits.set_text("Waiting to generate")
+            self.strength.set_text(_("Result"))
+            self.bits.set_text(_("Waiting to generate"))
             self.meter.set_fraction(0)
             self.showing_saved = False
             self.save_ready = False
             self.save_button.set_sensitive(False)
-        self.status.set_text("Saved passwords are locked.")
+        self.status.set_text(_("Saved passwords are locked."))
         self._update_lock_button()
         if self.section == "dashboard":
             self._refresh_dashboard()
@@ -7032,11 +7111,13 @@ class PasswordWindow:
             self._schedule_clipboard_clear(text)
             seconds = self.preferences.clipboard_clear_seconds
             if seconds:
-                message = f"Copied. Clipboard clears in {seconds} seconds."
+                message = ngettext(
+                    "Copied. Clipboard clears in {seconds} second.", "Copied. Clipboard clears in {seconds} seconds.", seconds
+                ).format(seconds=seconds)
             else:
-                message = "Copied."
+                message = _("Copied.")
         else:
-            message = "Copy failed."
+            message = _("Copy failed.")
         self.status.set_text(message)
         if self.section == "saved" and self.vault_key is not None:
             self.manager_message.set_text(message)
@@ -7071,11 +7152,11 @@ class PasswordWindow:
         if conflicts:
             dialog = self.gtk.MessageDialog(transient_for=self.window, modal=True,
                 message_type=self.gtk.MessageType.WARNING, buttons=self.gtk.ButtonsType.NONE,
-                text="Replace existing password?")
-            dialog.format_secondary_text("Already saved: " + ", ".join(conflicts) +
-                "\n\nReplace only the password with the generated value? Account details stay unchanged. The old password stays under Previous. Update the website separately.")
-            dialog.add_button("Cancel", self.gtk.ResponseType.CANCEL)
-            dialog.add_button("Replace password", self.gtk.ResponseType.OK)
+                text=_("Replace existing password?"))
+            dialog.format_secondary_text(_("Already saved: ") + ", ".join(conflicts) +
+                _("\n\nReplace only the password with the generated value? Account details stay unchanged. The old password stays under Previous. Update the website separately."))
+            dialog.add_button(_("Cancel"), self.gtk.ResponseType.CANCEL)
+            dialog.add_button(_("Replace password"), self.gtk.ResponseType.OK)
             dialog.set_default_response(self.gtk.ResponseType.CANCEL)
             self._match_dialog(dialog)
             confirmed = dialog.run() == self.gtk.ResponseType.OK
@@ -7087,7 +7168,7 @@ class PasswordWindow:
     def _show_save_error(self, message: str) -> None:
         dialog = self.gtk.MessageDialog(transient_for=self.window, modal=True,
             message_type=self.gtk.MessageType.WARNING, buttons=self.gtk.ButtonsType.CLOSE,
-            text="Password not saved")
+            text=_("Password not saved"))
         dialog.format_secondary_text(message)
         self._match_dialog(dialog)
         dialog.run()
@@ -7097,19 +7178,19 @@ class PasswordWindow:
         if not self.save_ready or not self.current or self.showing_saved:
             return
         gtk = self.gtk
-        dialog = gtk.Dialog(title="Save to Vault", transient_for=self.window, modal=True)
+        dialog = gtk.Dialog(title=_("Save to Vault"), transient_for=self.window, modal=True)
         self._match_dialog(dialog)
-        dialog.add_button("Cancel", gtk.ResponseType.CANCEL)
-        dialog.add_button("Save", gtk.ResponseType.OK)
+        dialog.add_button(_("Cancel"), gtk.ResponseType.CANCEL)
+        dialog.add_button(_("Save"), gtk.ResponseType.OK)
         dialog.set_default_response(gtk.ResponseType.OK)
         dialog.set_default_size(400, -1)
         area = dialog.get_content_area()
         area.set_spacing(12)
         area.set_border_width(20)
-        caption = gtk.Label(label="Name this password", xalign=0)
+        caption = gtk.Label(label=_("Name this password"), xalign=0)
         area.pack_start(caption, False, False, 0)
         entry = gtk.Entry()
-        entry.set_placeholder_text("Email, bank, router")
+        entry.set_placeholder_text(_("Email, bank, router"))
         label_control(caption, entry)
         entry.set_max_length(MAX_NAME_LENGTH)
         entry.set_activates_default(True)
@@ -7124,7 +7205,7 @@ class PasswordWindow:
 
     def on_save(self, _button) -> None:
         if not self.save_ready or not self.current or self.showing_saved:
-            self.status.set_text("Generate a password. Name it, then save it.")
+            self.status.set_text(_("Generate a password. Name it, then save it."))
             return
         fresh = [line for line in self.current.splitlines() if line]
         try:
@@ -7144,23 +7225,23 @@ class PasswordWindow:
             self.status.set_text(str(exc))
             return
         except OSError:
-            self.status.set_text("Could not save the password.")
+            self.status.set_text(_("Could not save the password."))
             return
         self.saved = updated
         self.locked = False
         self.find_entry.set_text("")
-        self.status.set_text(f"Saved as {label}.")
+        self.status.set_text(_("Saved as {label}.").format(label=label))
         self.show_section("saved")
-        self.manager_message.set_text(f"Saved as {label}.")
+        self.manager_message.set_text(_("Saved as {label}.").format(label=label))
         self.manager_message.show()
 
     def on_remove(self, name: str) -> None:
         if self.vault_key is None:
-            self.status.set_text("Saved passwords are locked.")
+            self.status.set_text(_("Saved passwords are locked."))
             return
         current = next((entry for entry in self.saved if entry.name == name), None)
         if current is None:
-            self.status.set_text("That saved password is gone.")
+            self.status.set_text(_("That saved password is gone."))
             return
         if not self._confirm_remove(name):
             return
@@ -7171,14 +7252,14 @@ class PasswordWindow:
             self.status.set_text(str(exc))
             return
         except OSError:
-            self.status.set_text("Could not remove the saved password.")
+            self.status.set_text(_("Could not remove the saved password."))
             return
         self.saved = updated
         self.removed_entry = current
         self.revealed_names.discard(name)
         self.showing_saved = False
         self._refresh_saved_rows()
-        message = f'Removed "{current.name}". Undo to put it back.'
+        message = _("Removed \"{name}\". Undo to put it back.").format(name=current.name)
         self.status.set_text(message)
         self.manager_message.set_text(message)
         self.manager_message.show()
@@ -7190,24 +7271,24 @@ class PasswordWindow:
         """Restore the last removed Saved entry."""
         self._note_activity()
         if self.vault_key is None:
-            self.status.set_text("Saved passwords are locked.")
+            self.status.set_text(_("Saved passwords are locked."))
             return
         item = self.removed_entry
         if item is None:
-            self.status.set_text("Nothing to undo.")
+            self.status.set_text(_("Nothing to undo."))
             self.undo_remove_button.hide()
             return
         try:
             updated = restore_removed_entry(self.saved, item)
             self._commit_vault(updated)
         except (OSError, ValueError) as exc:
-            self.status.set_text(str(exc) or "Could not restore that entry.")
+            self.status.set_text(str(exc) or _("Could not restore that entry."))
             return
         self.saved = updated
         restored = updated[0]
         self.removed_entry = None
         self.undo_remove_button.hide()
-        message = f'Restored "{restored.name}".'
+        message = _("Restored \"{name}\".").format(name=restored.name)
         self.status.set_text(message)
         self.manager_message.set_text(message)
         self.manager_message.show()
@@ -7217,10 +7298,10 @@ class PasswordWindow:
 
     def _confirm_remove(self, name: str) -> bool:
         gtk = self.gtk
-        dialog = gtk.Dialog(title="Remove saved password", transient_for=self.window, modal=True)
+        dialog = gtk.Dialog(title=_("Remove saved password"), transient_for=self.window, modal=True)
         self._match_dialog(dialog)
-        dialog.add_button("Cancel", gtk.ResponseType.CANCEL)
-        remove = dialog.add_button("Remove", gtk.ResponseType.OK)
+        dialog.add_button(_("Cancel"), gtk.ResponseType.CANCEL)
+        remove = dialog.add_button(_("Remove"), gtk.ResponseType.OK)
         remove.get_style_context().add_class("primary")
         content = dialog.get_content_area()
         content.set_spacing(8)
@@ -7232,7 +7313,7 @@ class PasswordWindow:
         ):
             setter(16)
         label = gtk.Label(
-            label=f'Remove "{name}" from this computer? You can Undo in Vault.',
+            label=_("Remove \"{name}\" from this computer? You can Undo in Vault.").format(name=name),
             xalign=0,
         )
         label.set_line_wrap(True)
@@ -7249,7 +7330,7 @@ class PasswordWindow:
         if not self._ensure_vault_key():
             return
         blank = SavedPassword("", "")
-        created = self._edit_entry_dialog(blank, title="Add password", require_password=True)
+        created = self._edit_entry_dialog(blank, title=_("Add password"), require_password=True)
         if created is None:
             return
         stamp = utc_now()
@@ -7264,12 +7345,12 @@ class PasswordWindow:
                 self.manager_message.show()
             return
         except OSError:
-            self.status.set_text("Could not save the password.")
+            self.status.set_text(_("Could not save the password."))
             return
         self.saved = updated
         self.locked = False
         self._update_lock_button()
-        message = f"Saved {created.name}."
+        message = _("Saved {name}.").format(name=created.name)
         self.status.set_text(message)
         self.show_section("saved")
         self.manager_message.set_text(message)
@@ -7277,7 +7358,7 @@ class PasswordWindow:
 
     def on_edit_entry(self, item: SavedPassword) -> None:
         if self.vault_key is None:
-            self.status.set_text("Saved passwords are locked.")
+            self.status.set_text(_("Saved passwords are locked."))
             return
         edited = self._edit_entry_dialog(item)
         if edited is None:
@@ -7307,15 +7388,15 @@ class PasswordWindow:
             self.manager_message.show()
             return
         except OSError:
-            self.status.set_text("Could not save the changes.")
+            self.status.set_text(_("Could not save the changes."))
             return
         if item.name in self.revealed_names and edited.name != item.name:
             self.revealed_names.discard(item.name)
             self.revealed_names.add(edited.name)
         self.saved = updated
         self._refresh_saved_rows()
-        self.status.set_text(f"Updated {edited.name}.")
-        self.manager_message.set_text(f"Updated {edited.name}.")
+        self.status.set_text(_("Updated {name}.").format(name=edited.name))
+        self.manager_message.set_text(_("Updated {name}.").format(name=edited.name))
         self.manager_message.show()
         if self.section == "dashboard":
             self._refresh_dashboard()
@@ -7324,14 +7405,14 @@ class PasswordWindow:
         self,
         item: SavedPassword,
         *,
-        title: str = "Edit saved password",
+        title: str = _("Edit saved password"),
         require_password: bool = False,
     ) -> SavedPassword | None:
         gtk = self.gtk
         dialog = gtk.Dialog(title=title, transient_for=self.window, modal=True)
         self._match_dialog(dialog)
-        dialog.add_button("Cancel", gtk.ResponseType.CANCEL)
-        save = dialog.add_button("Save", gtk.ResponseType.OK)
+        dialog.add_button(_("Cancel"), gtk.ResponseType.CANCEL)
+        save = dialog.add_button(_("Save"), gtk.ResponseType.OK)
         save.get_style_context().add_class("primary")
         dialog.set_default_response(gtk.ResponseType.OK)
         dialog.set_default_size(620, 680)
@@ -7373,14 +7454,14 @@ class PasswordWindow:
             content.pack_start(box, False, False, 0)
             return entry
 
-        name_entry = field("Name", item.name)
-        username_entry = field("Username", item.username)
-        url_entry = field("URL", item.url)
-        password_entry = field("Password", item.password, password=True)
-        reveal = gtk.CheckButton(label="Show password")
+        name_entry = field(_("Name"), item.name)
+        username_entry = field(_("Username"), item.username)
+        url_entry = field(_("URL"), item.url)
+        password_entry = field(_("Password"), item.password, password=True)
+        reveal = gtk.CheckButton(label=_("Show password"))
         reveal.connect("toggled", lambda button: password_entry.set_visibility(button.get_active()))
         content.pack_start(reveal, False, False, 0)
-        category_entry = field("Category", item.category)
+        category_entry = field(_("Category"), item.category)
         presets = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=6)
         for label in DEFAULT_CATEGORIES:
             chip = gtk.Button(label=label)
@@ -7394,11 +7475,11 @@ class PasswordWindow:
         scroller.set_policy(gtk.PolicyType.AUTOMATIC, gtk.PolicyType.NEVER)
         scroller.add(presets)
         content.pack_start(scroller, False, False, 0)
-        notes_view = field("Notes", item.notes, multiline=True)
-        favorite = gtk.CheckButton(label="Favorite")
+        notes_view = field(_("Notes"), item.notes, multiline=True)
+        favorite = gtk.CheckButton(label=_("Favorite"))
         favorite.set_active(item.favorite)
         content.pack_start(favorite, False, False, 0)
-        archived = gtk.CheckButton(label="Archived")
+        archived = gtk.CheckButton(label=_("Archived"))
         archived.set_active(item.archived)
         content.pack_start(archived, False, False, 0)
         problem = gtk.Label(label="", xalign=0)
@@ -7417,7 +7498,7 @@ class PasswordWindow:
             try:
                 raw_password = password_entry.get_text()
                 if require_password and not raw_password.strip():
-                    raise ValueError("Enter a password to save.")
+                    raise ValueError(_("Enter a password to save."))
                 edited = SavedPassword(
                     clean_name(name_entry.get_text()),
                     _password_line(raw_password),
@@ -7439,7 +7520,7 @@ class PasswordWindow:
             if any(
                 entry.name.casefold() == edited.name.casefold() and entry.name != item.name for entry in self.saved
             ):
-                problem.set_text("Another saved password already uses that name.")
+                problem.set_text(_("Another saved password already uses that name."))
                 continue
             dialog.destroy()
             return edited

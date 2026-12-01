@@ -10,6 +10,8 @@ import android.view.autofill.AutofillValue
 import androidx.activity.compose.setContent
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import kotlinx.coroutines.CancellationException
@@ -72,7 +74,7 @@ class AutofillAuthenticationActivity : FragmentActivity() {
     private var allAccounts = emptyList<SavedPassword>()
     private var showAllAccounts by mutableStateOf(false)
     private var siteName: String? = null
-    private var requestingAppName by mutableStateOf("the requesting app")
+    private var requestingAppName by mutableStateOf("")
     private var showAccountFallback by mutableStateOf(false)
     private var authenticationGeneration = 0
     private val biometricStore by lazy { BiometricSecretStore(this) }
@@ -115,32 +117,33 @@ class AutofillAuthenticationActivity : FragmentActivity() {
                             check(result.cryptoObject?.cipher === cipher)
                             unlockAndLoad(biometricStore.decrypt(cipher))
                         } catch (_: Exception) {
-                            error = "Biometric unlock is unavailable. Use your passphrase or recovery key."
+                            error = getString(R.string.biometric_unlock_is_unavailable_use_your)
                         }
                     }
 
                     override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
                         if (generation != authenticationGeneration || activePrompt == null) return
                         activePrompt = null
-                        status = "Use your passphrase or recovery key, or try biometrics again."
+                        status = getString(R.string.use_your_passphrase_or_recovery_key)
                     }
                 })
             activePrompt = prompt
             error = ""
             prompt.authenticate(BiometricPrompt.PromptInfo.Builder()
-                .setTitle("Unlock Local Password")
-                .setSubtitle(siteName?.let { "Use a saved password for $it" } ?: "Choose a saved login")
+                .setTitle(getString(R.string.unlock_local_password))
+                .setSubtitle(siteName?.let { getString(R.string.use_a_saved_password_for, it) } ?: getString(R.string.choose_a_saved_login))
                 .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
-                .setNegativeButtonText("Use passphrase")
+                .setNegativeButtonText(getString(R.string.use_passphrase))
                 .build(), BiometricPrompt.CryptoObject(cipher))
         } catch (_: Exception) {
             activePrompt = null
-            error = "Biometric unlock is unavailable. Use your passphrase or recovery key."
+            error = getString(R.string.biometric_unlock_is_unavailable_use_your)
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        installVaultText(this)
         window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
         val structure = if (Build.VERSION.SDK_INT >= 33) {
             intent.getParcelableExtra(AutofillManager.EXTRA_ASSIST_STRUCTURE, AssistStructure::class.java)
@@ -149,12 +152,12 @@ class AutofillAuthenticationActivity : FragmentActivity() {
             intent.getParcelableExtra(AutofillManager.EXTRA_ASSIST_STRUCTURE)
         }
         if (structure == null) {
-            finishCancelled("Android did not provide the sign-in form.")
+            finishCancelled(getString(R.string.android_did_not_provide_the_sign))
             return
         }
         target = AutofillTargetFields.from(structure)
         if (target.passwordId == null) {
-            finishCancelled("This screen does not have a supported password field.")
+            finishCancelled(getString(R.string.this_screen_does_not_have_a))
             return
         }
         siteName = target.webDomain
@@ -165,7 +168,7 @@ class AutofillAuthenticationActivity : FragmentActivity() {
             } catch (_: Exception) {
                 packageName
             }
-        } ?: "the requesting app"
+        } ?: getString(R.string.the_requesting_app)
         val appearance = getSharedPreferences("local-password", MODE_PRIVATE)
             .getString("appearance", "light") ?: "light"
         setContent {
@@ -220,7 +223,7 @@ class AutofillAuthenticationActivity : FragmentActivity() {
         lifecycleScope.launch {
             busy = true
             error = ""
-            status = "Unlocking vault…"
+            status = getString(R.string.unlocking_vault)
             var encryptedBlob: ByteArray? = null
             try {
                 encryptedBlob = withContext(Dispatchers.IO) { VaultFileStore.read(this@AutofillAuthenticationActivity) }
@@ -241,17 +244,17 @@ class AutofillAuthenticationActivity : FragmentActivity() {
                 showAccountFallback = matches != null && matches.isEmpty() && active.isNotEmpty()
                 enteredSecret = ""
                 status = if (accounts.isNullOrEmpty()) {
-                    if (active.isEmpty()) "No saved passwords are available to fill."
-                    else "No saved login matches $siteName."
+                    if (active.isEmpty()) getString(R.string.no_saved_passwords_are_available_to)
+                    else getString(R.string.no_saved_login_matches, siteName)
                 } else {
-                    "Choose a saved login to fill."
+                    getString(R.string.choose_a_saved_login_to_fill)
                 }
             } catch (exc: CancellationException) {
                 throw exc
             } catch (exc: Exception) {
                 if (generation != authenticationGeneration) return@launch
-                error = if (exc is VaultException) exc.message ?: "Could not unlock the vault."
-                    else "Could not open the vault. Try your passphrase or recovery key."
+                error = if (exc is VaultException) exc.message ?: getString(R.string.could_not_unlock_the_vault)
+                    else getString(R.string.could_not_open_the_vault_try)
                 status = ""
             } finally {
                 encryptedBlob?.fill(0)
@@ -262,9 +265,9 @@ class AutofillAuthenticationActivity : FragmentActivity() {
 
     @Suppress("DEPRECATION") // The RemoteViews dataset presentation is required on API 26+.
     private fun fill(item: SavedPassword) {
-        val passwordId = target.passwordId ?: return finishCancelled("Password field is unavailable.")
+        val passwordId = target.passwordId ?: return finishCancelled(getString(R.string.password_field_is_unavailable))
         val presentation = android.widget.RemoteViews(packageName, R.layout.autofill_suggestion).apply {
-            setTextViewText(R.id.autofill_label, "${item.name} · Local Password")
+            setTextViewText(R.id.autofill_label, getString(R.string.local_password_2, item.name))
         }
         try {
             val dataset = android.service.autofill.Dataset.Builder(presentation).apply {
@@ -278,7 +281,7 @@ class AutofillAuthenticationActivity : FragmentActivity() {
             allAccounts = emptyList()
             finish()
         } catch (_: Exception) {
-            error = "Android could not fill this sign-in form."
+            error = getString(R.string.android_could_not_fill_this_sign)
         }
     }
 
@@ -308,6 +311,7 @@ private fun AutofillAuthenticationScreen(
     onSelect: (SavedPassword) -> Unit,
     onCancel: () -> Unit,
 ) {
+    val resources = LocalResources.current
     var selectedName by remember(accounts, showAllAccounts) {
         mutableStateOf(accounts?.singleOrNull()?.takeIf { !showAllAccounts }?.name)
     }
@@ -317,17 +321,17 @@ private fun AutofillAuthenticationScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            Text("Local Password", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
-            Text("Use saved password?", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.local_password), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.use_saved_password), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
             Text(
-                if (siteName != null) "For $siteName"
-                else "For $requestingAppName",
+                if (siteName != null) stringResource(R.string.for_name, siteName)
+                else stringResource(R.string.for_name, requestingAppName),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                if (siteName != null) "Site reported by $requestingAppName. Check it matches the page you opened."
-                else "Check the app before choosing a login.",
+                if (siteName != null) stringResource(R.string.site_reported_by_check_it_matches, requestingAppName)
+                else stringResource(R.string.check_the_app_before_choosing_a),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -337,14 +341,14 @@ private fun AutofillAuthenticationScreen(
                 if (biometricAvailable) {
                     Button(onClick = onBiometricUnlock, enabled = !busy,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                        Text("Unlock with biometrics")
+                        Text(stringResource(R.string.unlock_with_biometrics))
                     }
-                    Text("Or use your passphrase or recovery key.", style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(R.string.or_use_your_passphrase_or_recovery), style = MaterialTheme.typography.bodyMedium)
                 }
                 OutlinedTextField(
                     value = secret,
                     onValueChange = onSecretChange,
-                    label = { Text("Passphrase or recovery key") },
+                    label = { Text(stringResource(R.string.passphrase_or_recovery_key)) },
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -354,7 +358,7 @@ private fun AutofillAuthenticationScreen(
                 if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
                 if (status.isNotEmpty()) Text(status, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Button(onClick = onUnlock, enabled = !busy && secret.isNotBlank(), modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                    Text(if (busy) "Unlocking…" else "Unlock and choose login")
+                    Text(if (busy) stringResource(R.string.unlocking) else stringResource(R.string.unlock_and_choose_login))
                 }
             }
         } else {
@@ -362,12 +366,12 @@ private fun AutofillAuthenticationScreen(
                 Text(status, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
                 if (showAccountFallback && !showAllAccounts) {
-                    TextButton(onClick = onShowAll) { Text("Show all saved logins") }
+                    TextButton(onClick = onShowAll) { Text(stringResource(R.string.show_all_saved_logins)) }
                 }
             }
             if (showAllAccounts) {
                 item {
-                    Text("These logins do not match this site. Check the saved website before filling.",
+                    Text(stringResource(R.string.these_logins_do_not_match_this),
                         color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
                 }
             }
@@ -383,7 +387,7 @@ private fun AutofillAuthenticationScreen(
                             Text(account.username.ifBlank { account.name }, style = MaterialTheme.typography.titleMedium)
                             if (account.username.isNotBlank()) Text(account.name, style = MaterialTheme.typography.bodySmall)
                             Text("••••••••••••", style = MaterialTheme.typography.bodyLarge,
-                                modifier = Modifier.semantics { contentDescription = "Password hidden" })
+                                modifier = Modifier.semantics { contentDescription = resources.getString(R.string.password_hidden) })
                             if (account.url.isNotBlank()) Text(account.url, style = MaterialTheme.typography.bodySmall)
                         }
                     }
@@ -393,15 +397,15 @@ private fun AutofillAuthenticationScreen(
                 item {
                     Button(onClick = { selectedAccount?.let(onSelect) }, enabled = selectedAccount != null,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
-                        Text("Fill login")
+                        Text(stringResource(R.string.fill_login))
                     }
-                    Text("Fills the form. You choose when to sign in.", style = MaterialTheme.typography.bodySmall,
+                    Text(stringResource(R.string.fills_the_form_you_choose_when), style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
         item {
-            TextButton(onClick = onCancel, enabled = !busy) { Text("Cancel") }
+            TextButton(onClick = onCancel, enabled = !busy) { Text(stringResource(R.string.cancel)) }
         }
     }
 }

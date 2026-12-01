@@ -21,7 +21,7 @@ internal object VaultFileStore {
         try {
             AtomicFile(file(context)).openRead().use { it.readBytes() }
         } catch (_: IOException) {
-            throw VaultException("Could not read the saved vault file.")
+            throw VaultException(context.getString(R.string.could_not_read_the_saved_vault_file))
         }
     }
 
@@ -42,7 +42,7 @@ internal object VaultFileStore {
             if (!matches) throw IOException("Vault commit verification failed")
         } catch (_: IOException) {
             stream?.let(atomicFile::failWrite)
-            throw VaultException("Could not confirm the vault was saved. Reopen the vault before making further changes.")
+            throw VaultException(context.getString(R.string.could_not_confirm_the_vault_was_saved))
         }
     }
 

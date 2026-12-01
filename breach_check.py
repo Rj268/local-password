@@ -9,6 +9,8 @@ import hashlib
 import urllib.error
 import urllib.request
 
+from i18n import _, ngettext
+
 HIBP_RANGE_URL = "https://api.pwnedpasswords.com/range/{prefix}"
 HIBP_TIMEOUT_SECONDS = 15.0
 HIBP_USER_AGENT = "LocalPassword"
@@ -45,7 +47,7 @@ def fetch_hibp_range(
     """Fetch one HIBP password-hash range. Only a 5-character prefix is requested."""
     clean = prefix.strip().upper()
     if len(clean) != 5 or any(ch not in "0123456789ABCDEF" for ch in clean):
-        raise ValueError("The hash prefix for a breach check is invalid.")
+        raise ValueError(_("The hash prefix for a breach check is invalid."))
     url = HIBP_RANGE_URL.format(prefix=clean)
     request = urllib.request.Request(
         url,
@@ -59,11 +61,11 @@ def fetch_hibp_range(
         with urllib.request.urlopen(request, timeout=timeout) as response:
             return response.read().decode("utf-8")
     except urllib.error.HTTPError as exc:
-        raise ValueError(f"Breach list request failed ({exc.code}).") from exc
+        raise ValueError(_("Breach list request failed ({code}).").format(code=exc.code)) from exc
     except urllib.error.URLError as exc:
-        raise ValueError("Could not reach the breach list. Check the network and try again.") from exc
+        raise ValueError(_("Could not reach the breach list. Check the network and try again.")) from exc
     except TimeoutError as exc:
-        raise ValueError("The breach list timed out. Try again.") from exc
+        raise ValueError(_("The breach list timed out. Try again.")) from exc
 
 
 def check_passwords_pwned(
@@ -92,6 +94,6 @@ def breach_warning_for(count: int) -> str:
     """Short note when a password was found in known breaches."""
     if count <= 0:
         return ""
-    if count == 1:
-        return "Found in 1 known breach. Replace it."
-    return f"Found in {count:,} known breaches. Replace it."
+    return ngettext(
+        "Found in {count:,} known breach. Replace it.", "Found in {count:,} known breaches. Replace it.", count
+    ).format(count=count)

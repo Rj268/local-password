@@ -7,6 +7,8 @@ import struct
 import sys
 from urllib.parse import urlsplit
 
+from i18n import _
+
 MAX_MESSAGE = 16 * 1024
 
 
@@ -87,7 +89,7 @@ def choose_login(origin):
     import password_app as app
 
     app.set_windows_app_id()
-    dialog = Gtk.Dialog(title='Local Password')
+    dialog = Gtk.Dialog(title=_('Local Password'))
     for icon in app._icon_candidates():
         if icon.is_file() and icon.suffix == '.png':
             dialog.set_icon_from_file(str(icon))
@@ -98,11 +100,11 @@ def choose_login(origin):
     dialog.set_default_size(480, 320)
     dialog.set_resizable(False)
     dialog.set_border_width(18)
-    dialog.add_button('Cancel', Gtk.ResponseType.CANCEL)
-    unlock = dialog.add_button('Unlock vault', Gtk.ResponseType.OK)
+    dialog.add_button(_('Cancel'), Gtk.ResponseType.CANCEL)
+    unlock = dialog.add_button(_('Unlock vault'), Gtk.ResponseType.OK)
     unlock.get_style_context().add_class('suggested-action')
     box = dialog.get_content_area()
-    heading = Gtk.Label(label='Unlock to use a saved login')
+    heading = Gtk.Label(label=_('Unlock to use a saved login'))
     heading.get_style_context().add_class('request-title')
     heading.set_xalign(0)
     heading.set_line_wrap(True)
@@ -112,17 +114,17 @@ def choose_login(origin):
     site.set_line_wrap(True)
     site.set_max_width_chars(48)
     box.pack_start(site, False, False, 8)
-    field_label = Gtk.Label(label='Vault passphrase or recovery key')
+    field_label = Gtk.Label(label=_('Vault passphrase or recovery key'))
     field_label.set_xalign(0)
     box.pack_start(field_label, False, False, 4)
     secret = Gtk.Entry()
     secret.get_accessible().set_name('Vault passphrase or recovery key')
     secret.set_visibility(False)
-    secret.set_placeholder_text('Vault passphrase or recovery key')
+    secret.set_placeholder_text(_('Vault passphrase or recovery key'))
     secret.set_activates_default(True)
     dialog.set_default_response(Gtk.ResponseType.OK)
     box.pack_start(secret, False, False, 8)
-    status = Gtk.Label(label='Unlock your vault, then choose an account for this site.')
+    status = Gtk.Label(label=_('Unlock your vault, then choose an account for this site.'))
     status.set_line_wrap(True)
     status.set_xalign(0)
     status.set_max_width_chars(48)
@@ -135,7 +137,7 @@ def choose_login(origin):
     secret.set_text('')
     secret.set_sensitive(False)
     unlock.set_sensitive(False)
-    status.set_text('Unlocking your local vault…')
+    status.set_text(_('Unlocking your local vault…'))
     # The expensive key derivation must not freeze the approval window.
     executor = concurrent.futures.ThreadPoolExecutor(max_workers=1)
     future = executor.submit(app.open_vault, passphrase)
@@ -157,29 +159,29 @@ def choose_login(origin):
         status.set_text(text)
         secret.hide()
         field_label.hide()
-        unlock.set_label('Close')
+        unlock.set_label(_('Close'))
         unlock.set_sensitive(True)
         dialog.run()
         dialog.destroy()
     try:
-        _, items = future.result()
+        _key, items = future.result()
     except Exception:
-        show_problem('The vault could not be unlocked. Check your passphrase or recovery key, then try again from the browser.')
+        show_problem(_('The vault could not be unlocked. Check your passphrase or recovery key, then try again from the browser.'))
         return {'ok': False, 'error': 'unlock_failed'}
     candidates = [item for item in items if matches(item, origin)]
     if not candidates:
-        show_problem('No saved login matches this exact site. Add its full HTTPS URL to the entry in your desktop vault.')
+        show_problem(_('No saved login matches this exact site. Add its full HTTPS URL to the entry in your desktop vault.'))
         return {'ok': False, 'error': 'no_matching_login'}
     secret.destroy()
-    field_label.set_text('Saved account')
-    heading.set_text('Choose a saved login')
+    field_label.set_text(_('Saved account'))
+    heading.set_text(_('Choose a saved login'))
     selector = Gtk.ComboBoxText()
     for item in candidates:
         selector.append_text(item.name + (' — ' + item.username if item.username else ''))
     selector.set_active(0)
     box.pack_start(selector, False, False, 10)
-    status.set_text('Fill this login into the site shown above? The form will not be submitted.')
-    unlock.set_label('Fill selected login')
+    status.set_text(_('Fill this login into the site shown above? The form will not be submitted.'))
+    unlock.set_label(_('Fill selected login'))
     unlock.set_sensitive(True)
     dialog.show_all()
     response = dialog.run()

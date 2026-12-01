@@ -1,0 +1,88 @@
+package app.localpassword
+
+import android.content.Context
+
+/** Shows the vault module's English messages from string resources, so they follow the app language. */
+internal class AndroidVaultMessages(context: Context) : VaultMessages {
+    private val context = context.applicationContext
+
+    override fun text(english: String): String =
+        VAULT_TEXT[english]?.let(context::getString) ?: english
+
+    override fun plural(one: String, other: String, count: Int): String =
+        VAULT_PLURALS[one]?.let { context.resources.getQuantityString(it, count) } ?: super.plural(one, other, count)
+}
+
+internal fun installVaultText(context: Context) {
+    if (VaultText.messages !is AndroidVaultMessages) VaultText.messages = AndroidVaultMessages(context)
+}
+
+// Keyed by the exact English text in the vault module; VaultTextCatalogTest keeps this in step with it.
+internal val VAULT_TEXT: Map<String, Int> = mapOf(
+    "These exclusions leave no characters. Enable a character type or remove an exclusion." to R.string.vault_these_exclusions_leave_no_characters_enable,
+    "Choose at least one character type." to R.string.vault_choose_at_least_one_character_type,
+    "Password length must be between 1 and 1024." to R.string.vault_password_length_must_be_between_1,
+    "Word count must be between 1 and 20." to R.string.vault_word_count_must_be_between_1,
+    "The passphrase word list is empty." to R.string.vault_the_passphrase_word_list_is_empty,
+    "about %1\$s bits" to R.string.vault_about_bits,
+    "Very weak" to R.string.vault_very_weak,
+    "Weak" to R.string.vault_weak,
+    "Fair" to R.string.vault_fair,
+    "Strong" to R.string.vault_strong,
+    "Very strong" to R.string.vault_very_strong,
+    "Use at least %1\$s characters for the passphrase." to R.string.vault_use_at_least_characters_for_the,
+    "That passphrase is on lists of common passwords. Choose something else." to R.string.vault_that_passphrase_is_on_lists_of,
+    "That passphrase is too easy to guess (about %1\$s bits; %2\$s needed). Try four or more random words." to R.string.vault_that_passphrase_is_too_easy_to,
+    "Too weak" to R.string.vault_too_weak,
+    "Acceptable" to R.string.vault_acceptable,
+    "%1\$s: about %2\$s bits (estimate)." to R.string.vault_about_bits_estimate,
+    "To check you have the recovery key, type %1\$s from what you wrote down." to R.string.vault_to_check_you_have_the_recovery,
+    " and " to R.string.vault_and,
+    "word %1\$s" to R.string.vault_word,
+    "That passphrase or recovery key did not unlock the saved passwords." to R.string.vault_that_passphrase_or_recovery_key_did,
+    "The saved password file is damaged." to R.string.vault_the_saved_password_file_is_damaged,
+    "Last used %1\$s" to R.string.vault_last_used,
+    "Not used yet" to R.string.vault_not_used_yet,
+    "Created %1\$s" to R.string.vault_created,
+    "Changed %1\$s" to R.string.vault_changed,
+    "That saved password is gone." to R.string.vault_that_saved_password_is_gone,
+    "A saved password already uses that name. Choose a different name, or use Edit in Vault to update it. Nothing was replaced." to R.string.vault_a_saved_password_already_uses_that,
+    "Another saved password already uses that name." to R.string.vault_another_saved_password_already_uses_that,
+    "That CSV file is empty." to R.string.vault_that_csv_file_is_empty,
+    "That CSV file has no header row." to R.string.vault_that_csv_file_has_no_header,
+    "That CSV file needs a password column." to R.string.vault_that_csv_file_needs_a_password,
+    "No password rows were found in that CSV file." to R.string.vault_no_password_rows_were_found_in,
+    "There are no saved passwords to export." to R.string.vault_there_are_no_saved_passwords_to,
+    "Same password as %1\$s." to R.string.vault_same_password_as,
+    "Same password as %1\$s and %2\$s." to R.string.vault_same_password_as_and,
+    "%1\$s password (about %2\$s bits): it follows a common password or pattern." to R.string.vault_password_about_bits_it_follows_a,
+    "%1\$s password (about %2\$s bits)." to R.string.vault_password_about_bits,
+    "Not changed since %1\$s." to R.string.vault_not_changed_since,
+    "That previous password is gone." to R.string.vault_that_previous_password_is_gone,
+    "That is already the current password." to R.string.vault_that_is_already_the_current_password,
+    "The username must be 200 characters or fewer." to R.string.vault_the_username_must_be_200_characters,
+    "The URL must be 500 characters or fewer." to R.string.vault_the_url_must_be_500_characters,
+    "Notes must be 2000 characters or fewer." to R.string.vault_notes_must_be_2000_characters_or,
+    "The category must be 40 characters or fewer." to R.string.vault_the_category_must_be_40_characters,
+    "That passphrase did not unlock the saved passwords." to R.string.vault_that_passphrase_did_not_unlock_the,
+    "The recovery key is not complete." to R.string.vault_the_recovery_key_is_not_complete,
+    "The name must be a single line." to R.string.vault_the_name_must_be_a_single,
+    "Name this password so you can recognize it later." to R.string.vault_name_this_password_so_you_can,
+    "The name must be 80 characters or fewer." to R.string.vault_the_name_must_be_80_characters,
+    "A saved password must be a single line." to R.string.vault_a_saved_password_must_be_a,
+    "Too many wrong pairing codes, so the offer stopped. Nothing was sent. Start a new offer to try again." to R.string.vault_too_many_wrong_pairing_codes_so,
+    "The pairing code is 6 digits." to R.string.vault_the_pairing_code_is_6_digits,
+    "Could not offer the vault on this network." to R.string.vault_could_not_offer_the_vault_on,
+    "port %1\$s" to R.string.vault_port,
+    "Could not listen for the other device." to R.string.vault_could_not_listen_for_the_other,
+    "No device is offering a vault." to R.string.vault_no_device_is_offering_a_vault,
+    "That pairing code was refused." to R.string.vault_that_pairing_code_was_refused,
+    "The other device closed the connection." to R.string.vault_the_other_device_closed_the_connection,
+    "Could not reach the other device." to R.string.vault_could_not_reach_the_other_device,
+    "The other device's address needs a port, such as 192.168.1.20:12345." to R.string.vault_the_other_device_s_address_needs,
+)
+
+// Keyed by the singular English text.
+internal val VAULT_PLURALS: Map<String, Int> = mapOf(
+    "Same password as %1\$s other saved entry." to R.plurals.vault_same_password_as_other_saved_entries,
+)
