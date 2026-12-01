@@ -1,5 +1,5 @@
 Local Password — Android privacy information
-Updated 16 October 2026
+Updated 1 December 2026
 
 Local Password stores passwords, usernames, websites, notes, and password history inside an encrypted vault on your device. Theme and app-lock preferences are stored locally. This Android build has no advertising, analytics, cloud account, crash telemetry, or online breach-check service.
 
@@ -8,6 +8,8 @@ If you enable biometric unlock, an encrypted vault unlock secret is stored local
 When you choose Autofill, Android provides information about the requesting form. After you unlock and select a login, the chosen credentials are sent to that form. Check the destination before choosing an entry. No form information is sent to a Local Password server.
 
 Encrypted backup and Wi-Fi transfer move the encrypted vault to a destination you choose. CSV export contains plaintext credentials, notes, and other exported fields. Your chosen document provider may store exported files in the cloud. The app cannot delete copies retained by other apps or providers.
+
+If you choose a sync folder, this phone writes its encrypted vault there as a file named with a random device ID, and reads the files your other devices write. The app or service that shares the folder can see those files' names, sizes, and change times, not their contents. The passphrase and recovery key are never written there. Turning sync off leaves this phone's file in the folder until you delete it.
 
 Copy sends data to Android's clipboard. Other apps and the operating system may retain it. Automatic clipboard clearing is best-effort and subject to Android's background restrictions. Opening a saved website or project link uses your browser, which connects to that website under its own privacy policy.
 
