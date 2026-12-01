@@ -14,7 +14,7 @@ Local Password encrypts saved passwords on this computer. It is not a guarantee 
 ## What is not guaranteed
 
 - Clipboard clearing is best-effort. Other apps or the operating system may keep a copy after Local Password clears its own clipboard contents.
-- Send vault / Receive vault move an encrypted file on the local network with a short pairing code. Being on the same Wi-Fi does not by itself make the transfer private from every other device on that network.
+- Send vault / Receive vault move an encrypted file on the local network with a short pairing code. Being on the same Wi-Fi does not by itself make the transfer private from every other device on that network. An offer stops after five wrong pairing codes. The code is still sent in plain text, so another device on the network that answers first can learn it; an encrypted pairing exchange is planned.
 - Auto-lock hides decrypted entries after idle time in this app session. It does not erase residual memory the operating system may still hold.
 - Lock on open is optional and off by default. When on, the app prompts for the passphrase at startup if a vault already exists.
 - Breach checks need a network request to api.pwnedpasswords.com when you choose Check breaches. Turning the machine offline simply means that check cannot run; the vault still works.

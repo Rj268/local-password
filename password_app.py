@@ -74,6 +74,8 @@ KNOWN_ENTRY_KEYS = frozenset(
     }
 )
 MAX_PASSWORD_HISTORY = 5
+# Encrypted copies kept in backups/ before a vault is replaced or merged.
+VAULT_BACKUP_LIMIT = 5
 STALE_PASSWORD_DAYS = 180
 SAVED_SORT_NAME = "name"
 SAVED_SORT_RECENT = "recent"
@@ -81,6 +83,8 @@ SAVED_SORT_CHANGED = "changed"
 SAVED_SORT_MODES = (SAVED_SORT_NAME, SAVED_SORT_RECENT, SAVED_SORT_CHANGED)
 DEFAULT_CLIPBOARD_CLEAR_SECONDS = 30
 DEFAULT_AUTO_LOCK_SECONDS = 300
+# Wait this long after the last keystroke before rebuilding the Vault list.
+SEARCH_REFRESH_DELAY_MS = 150
 CLIPBOARD_CLEAR_OPTIONS = (
     (0, "Off"),
     (15, "15 seconds"),
@@ -662,10 +666,13 @@ def sorted_saved_entries(
         stamped.sort(key=lambda item: (item.modified, item.name.casefold()), reverse=True)
         plain.sort(key=lambda item: item.name.casefold())
         return stamped + plain
+    groups = reused_password_groups(pool)
     return sorted(
         items,
         key=lambda item: (
-            not entry_needs_attention(item, pool, breach_counts=breach_counts),
+            not entry_needs_attention(
+                item, pool, breach_counts=breach_counts, reuse_groups=groups
+            ),
             not item.favorite,
             item.name.casefold(),
         ),
@@ -919,9 +926,20 @@ def reused_password_groups(items: list[SavedPassword]) -> dict[str, list[str]]:
     return {password: names for password, names in groups.items() if len(names) > 1}
 
 
-def reuse_warning_for(item: SavedPassword, items: list[SavedPassword]) -> str:
-    """Short note when this entry's password is also used elsewhere."""
-    names = reused_password_groups(items).get(item.password)
+def reuse_warning_for(
+    item: SavedPassword,
+    items: list[SavedPassword],
+    *,
+    groups: dict[str, list[str]] | None = None,
+) -> str:
+    """Short note when this entry's password is also used elsewhere.
+
+    Pass ``groups`` from ``reused_password_groups(items)`` when checking many
+    entries, so the grouping is built once instead of once per entry.
+    """
+    if groups is None:
+        groups = reused_password_groups(items)
+    names = groups.get(item.password)
     if not names:
         return ""
     others = [name for name in names if name != item.name]
@@ -1059,13 +1077,18 @@ def entry_needs_attention(
     *,
     today: date | None = None,
     breach_counts: dict[str, int] | None = None,
+    reuse_groups: dict[str, list[str]] | None = None,
 ) -> bool:
-    """True when the password is weak, reused, stale, or known-breached this session."""
+    """True when the password is weak, reused, stale, or known-breached this session.
+
+    ``reuse_groups`` is ``reused_password_groups(items)``, precomputed by callers
+    that check every entry.
+    """
     if breach_counts and breach_counts.get(password_sha1_hex(item.password), 0) > 0:
         return True
     return (
         entry_is_weak(item.password)
-        or bool(reuse_warning_for(item, items))
+        or bool(reuse_warning_for(item, items, groups=reuse_groups))
         or entry_is_stale(item, today=today)
     )
 
@@ -1083,7 +1106,8 @@ def password_health_summary(
     """
     active = active_saved_entries(items)
     weak_count = len(weak_password_names(active))
-    reuse_count = len(reused_password_groups(active))
+    groups = reused_password_groups(active)
+    reuse_count = len(groups)
     stale_count = len(stale_password_names(active, today=today))
     breached_count = 0
     if breach_counts:
@@ -1095,7 +1119,9 @@ def password_health_summary(
     attention_count = sum(
         1
         for item in active
-        if entry_needs_attention(item, active, today=today, breach_counts=breach_counts)
+        if entry_needs_attention(
+            item, active, today=today, breach_counts=breach_counts, reuse_groups=groups
+        )
     )
     return weak_count, reuse_count, stale_count, breached_count, attention_count
 
@@ -2382,8 +2408,83 @@ def format_password_csv(items: list[SavedPassword]) -> str:
     return buffer.getvalue()
 
 
-def store_vault_blob(blob: bytes, path: Path | None = None) -> Path:
-    """Write a vault received from another device without changing its bytes."""
+def vault_backup_directory(path: Path | None = None) -> Path:
+    """Folder beside the vault that keeps recent encrypted copies."""
+    path = vault_path() if path is None else path
+    return path.parent / "backups"
+
+
+def vault_backups(path: Path | None = None) -> list[Path]:
+    """Encrypted backups of this vault, oldest first."""
+    directory = vault_backup_directory(path)
+    if directory.is_symlink() or not directory.is_dir():
+        return []
+    return sorted(
+        candidate
+        for candidate in directory.glob("saved-*.vault")
+        if candidate.is_file() and not candidate.is_symlink()
+    )
+
+
+def backup_vault_file(
+    path: Path | None = None,
+    *,
+    keep: int = VAULT_BACKUP_LIMIT,
+    now: datetime | None = None,
+) -> Path | None:
+    """Copy the current encrypted vault into backups/ before it is replaced or merged.
+
+    The copy keeps the vault's exact bytes, so it opens with the passphrase or
+    recovery key that opened the vault at that time. Only the newest ``keep``
+    copies stay. Returns None when there is no vault to copy.
+    """
+    path = vault_path() if path is None else path
+    if path.is_symlink():
+        raise ValueError("The saved password file is a symbolic link.")
+    if not path.is_file():
+        return None
+    blob = path.read_bytes()
+    directory = vault_backup_directory(path)
+    if directory.is_symlink():
+        raise ValueError("The vault backup folder is a symbolic link.")
+    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    try:
+        os.chmod(directory, 0o700)
+    except OSError:
+        pass
+    moment = (now or datetime.now(timezone.utc)).strftime("%Y%m%dT%H%M%S%fZ")
+    target = directory / f"saved-{moment}.vault"
+    number = 2
+    while target.exists() or target.is_symlink():
+        # "_" sorts after "." so a same-moment copy still sorts as newer.
+        target = directory / f"saved-{moment}_{number}.vault"
+        number += 1
+    _atomic_write_vault(target, blob)
+    existing = vault_backups(path)
+    for old in existing[: max(0, len(existing) - max(1, keep))]:
+        try:
+            old.unlink()
+        except OSError:
+            pass
+    return target
+
+
+IMPORT_MERGE = "merge"
+IMPORT_REPLACE = "replace"
+# GTK reserves negative response ids; a custom button needs a positive one.
+IMPORT_REPLACE_RESPONSE = 1
+IMPORT_CANCELLED_NOTE = "Nothing was imported. Your vault was not changed."
+
+
+def _entry_count(count: int, singular: str = "password", plural: str = "passwords") -> str:
+    return f"{count} {singular if count == 1 else plural}"
+
+
+def store_vault_blob(blob: bytes, path: Path | None = None, *, backup: bool = True) -> Path:
+    """Write a vault from another device or file without changing its bytes.
+
+    An existing vault is copied to backups/ first, so a replacement can be undone.
+    """
     if not blob.startswith((VAULT_MAGIC, VAULT_MAGIC_V2)):
         raise ValueError("The saved password file is damaged.")
     path = vault_path() if path is None else path
@@ -2391,6 +2492,8 @@ def store_vault_blob(blob: bytes, path: Path | None = None) -> Path:
     directory.mkdir(parents=True, exist_ok=True)
     if path.is_symlink():
         raise ValueError("The saved password file is a symbolic link.")
+    if backup:
+        backup_vault_file(path)
     _atomic_write_vault(path, blob)
     return path
 
@@ -2619,6 +2722,9 @@ class PasswordWindow:
         self._last_activity = time.monotonic()
         self._auto_lock_source = 0
         self._onboarding_scheduled = False
+        self._search_refresh_source = 0
+        self._reuse_groups: dict[str, list[str]] = {}
+        self._reuse_groups_source: list[SavedPassword] | None = None
 
         header = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=6)
         header.get_style_context().add_class("header-bar")
@@ -3034,23 +3140,13 @@ class PasswordWindow:
         self._sync_note(f"Exported the encrypted vault to {path.name}.")
 
     def on_import_vault(self, *_args) -> None:
+        """Bring in an encrypted vault file without losing the one on this computer.
+
+        The file must unlock before anything is written. With a vault already
+        here, the default is to merge; replacing is an explicit choice. Either
+        way, the current vault is copied to backups/ first.
+        """
         gtk = self.gtk
-        if vault_path().is_file():
-            confirm = gtk.MessageDialog(
-                transient_for=self.window,
-                modal=True,
-                message_type=gtk.MessageType.WARNING,
-                buttons=gtk.ButtonsType.OK_CANCEL,
-                text="Replace the vault on this computer?",
-            )
-            confirm.format_secondary_text(
-                "Import copies an encrypted vault file onto this computer and locks the vault. "
-                "The current vault file is replaced."
-            )
-            answer = confirm.run()
-            confirm.destroy()
-            if answer != gtk.ResponseType.OK:
-                return
         dialog = gtk.FileChooserDialog(
             title="Import vault",
             transient_for=self.window,
@@ -3071,14 +3167,127 @@ class PasswordWindow:
         if not is_vault_blob(blob):
             self._sync_note("That file is not a Local Password vault.")
             return
-        try:
-            store_vault_blob(blob)
-        except (OSError, ValueError) as exc:
-            self._sync_note(str(exc) if isinstance(exc, ValueError) else "Could not import that vault.")
+        prompt = (
+            "Enter the passphrase or recovery key for the vault you are importing. "
+            "It is not stored."
+        )
+        if not vault_path().is_file():
+            opened = self._unlock_incoming_vault(blob, prompt)
+            if opened is None:
+                self._sync_note(IMPORT_CANCELLED_NOTE)
+                return
+            try:
+                store_vault_blob(blob)
+            except (OSError, ValueError) as exc:
+                self._sync_note(str(exc) if isinstance(exc, ValueError) else "Could not import that vault.")
+                return
+            material, items = opened
+            self._adopt_vault(material, items)
+            self._sync_note(
+                f"Vault imported and unlocked with {_entry_count(len(items))}. "
+                "Use that vault's passphrase or recovery key from now on."
+            )
             return
-        self._prepare_saved()
+        if not self._ensure_vault_key():
+            self._sync_note("Unlock this computer's vault before importing. Nothing was changed.")
+            return
+        incoming_material: VaultKey | None = self.vault_key
+        incoming = items_from_same_vault(blob, self.vault_key)
+        if incoming is None:
+            opened = self._unlock_incoming_vault(blob, prompt)
+            if opened is None:
+                self._sync_note(IMPORT_CANCELLED_NOTE)
+                return
+            incoming_material, incoming = opened
+        action = self._choose_import_action(len(incoming))
+        if action is None:
+            self._sync_note(IMPORT_CANCELLED_NOTE)
+            return
+        try:
+            if action == IMPORT_REPLACE:
+                store_vault_blob(blob)
+                self._adopt_vault(incoming_material, incoming)
+                note = (
+                    "Vault replaced. The previous vault was saved in backups. "
+                    "Use the imported vault's passphrase or recovery key from now on."
+                )
+            else:
+                before = len(self.saved)
+                merged, splits = merge_entries(self.saved, incoming, conflict_suffix=" (imported)")
+                backup_vault_file()
+                write_vault(self.vault_key, merged)
+                self._adopt_vault(self.vault_key, merged)
+                note = f"Merged {_entry_count(len(merged) - before, 'new entry', 'new entries')}"
+                if splits:
+                    note += f" ({splits} kept beside an existing name with a different password)"
+                note += ". The previous vault was saved in backups."
+        except ValueError as exc:
+            self._sync_note(str(exc))
+            return
+        except OSError:
+            self._sync_note("Could not import that vault. Your vault was not changed.")
+            return
+        self._sync_note(note)
+
+    def _unlock_incoming_vault(
+        self, blob: bytes, message: str
+    ) -> tuple[VaultKey, list[SavedPassword]] | None:
+        """Ask for a vault file's passphrase until it opens. None means the person cancelled."""
+        problem = ""
+        while True:
+            secret = self._prompt_passphrase(
+                confirm=False,
+                message=f"{problem} {message}".strip(),
+            )
+            if secret is None:
+                return None
+            try:
+                return open_vault_bytes(secret, blob)
+            except ValueError as exc:
+                problem = str(exc)
+
+    def _choose_import_action(self, incoming_count: int) -> str | None:
+        """Merge is the default. Replace is explicit. None means cancel."""
+        gtk = self.gtk
+        dialog = gtk.MessageDialog(
+            transient_for=self.window,
+            modal=True,
+            message_type=gtk.MessageType.QUESTION,
+            buttons=gtk.ButtonsType.NONE,
+            text="Add the imported passwords to this vault?",
+        )
+        dialog.format_secondary_text(
+            f"The imported file has {_entry_count(incoming_count)}. "
+            f"This vault has {_entry_count(len(self.saved))}.\n\n"
+            "Merge keeps everything. If a name has a different password, the imported one is kept beside it.\n\n"
+            "Replace makes the imported file this computer's vault, with its passphrase.\n\n"
+            "Either way, an encrypted backup of the current vault is saved first."
+        )
+        self._match_dialog(dialog)
+        dialog.add_button("Cancel", gtk.ResponseType.CANCEL)
+        dialog.add_button("Replace this vault", IMPORT_REPLACE_RESPONSE)
+        dialog.add_button("Merge", gtk.ResponseType.OK)
+        dialog.set_default_response(gtk.ResponseType.OK)
+        response = dialog.run()
+        dialog.destroy()
+        if response == gtk.ResponseType.OK:
+            return IMPORT_MERGE
+        if response == IMPORT_REPLACE_RESPONSE:
+            return IMPORT_REPLACE
+        return None
+
+    def _adopt_vault(self, material: VaultKey | None, items: list[SavedPassword]) -> None:
+        """Show an unlocked vault that was just imported, received, or merged."""
+        self.vault_key = material
+        self.saved = items
+        self.locked = False
+        self.removed_entry = None
+        self.undo_remove_button.hide()
+        self.revealed_names.clear()
+        self.breach_counts.clear()
+        self._clear_stale_lock_status()
         self.show_section("saved")
-        self._sync_note("Vault imported. Unlock with the same passphrase or recovery key.")
+        self._update_lock_button()
 
     def on_import_csv(self, *_args) -> None:
         gtk = self.gtk
@@ -3118,6 +3327,7 @@ class PasswordWindow:
             incoming = parse_password_csv(text)
             before = len(self.saved)
             updated, splits = merge_entries(self.saved, incoming, conflict_suffix=" (imported)")
+            backup_vault_file()
             write_vault(self.vault_key, updated)
         except ValueError as exc:
             self._sync_note(str(exc))
@@ -3461,7 +3671,7 @@ class PasswordWindow:
             elif entry_is_weak(item.password):
                 badge = gtk.Label(label="Weak", xalign=1)
                 badge.get_style_context().add_class("danger")
-            elif reuse_warning_for(item, self.saved):
+            elif reuse_warning_for(item, self.saved, groups=self._saved_reuse_groups()):
                 badge = gtk.Label(label="Reused", xalign=1)
                 badge.get_style_context().add_class("danger")
             elif entry_is_stale(item):
@@ -3918,7 +4128,7 @@ class PasswordWindow:
         self.expanded_entries = set()
         self.find_entry = gtk.Entry()
         self.find_entry.set_placeholder_text("Search name, username, URL, notes, category")
-        self.find_entry.connect("changed", lambda *_args: self._refresh_saved_rows())
+        self.find_entry.connect("changed", self._on_search_changed)
         page.pack_start(self.find_entry, False, False, 0)
 
         filter_row = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=8)
@@ -4462,7 +4672,37 @@ class PasswordWindow:
         finally:
             self._suppress_category_change = False
 
+    def _saved_reuse_groups(self) -> dict[str, list[str]]:
+        """Reused-password groups for ``self.saved``, rebuilt only when the list changes.
+
+        Every change replaces ``self.saved`` with a new list, so identity is a safe key.
+        """
+        if self._reuse_groups_source is not self.saved:
+            self._reuse_groups = reused_password_groups(self.saved)
+            self._reuse_groups_source = self.saved
+        return self._reuse_groups
+
+    def _on_search_changed(self, *_args) -> None:
+        """Refresh once typing pauses instead of rebuilding every row per keystroke."""
+        from gi.repository import GLib
+
+        if self._search_refresh_source:
+            GLib.source_remove(self._search_refresh_source)
+        self._search_refresh_source = GLib.timeout_add(
+            SEARCH_REFRESH_DELAY_MS, self._run_search_refresh
+        )
+
+    def _run_search_refresh(self) -> bool:
+        self._search_refresh_source = 0
+        self._refresh_saved_rows()
+        return False
+
     def _refresh_saved_rows(self) -> None:
+        if self._search_refresh_source:
+            from gi.repository import GLib
+
+            GLib.source_remove(self._search_refresh_source)
+            self._search_refresh_source = 0
         for child in list(self.saved_box.get_children()):
             self.saved_box.remove(child)
         query = self.find_entry.get_text()
@@ -4504,6 +4744,7 @@ class PasswordWindow:
         archived_only = view == "archived"
         attention_only = self.needs_attention_only.get_active()
         pool = [item for item in self.saved if item.archived] if archived_only else active_saved_entries(self.saved)
+        pool_groups = reused_password_groups(pool) if attention_only else None
         matches = [
             item
             for item in pool
@@ -4511,7 +4752,9 @@ class PasswordWindow:
             and (not favorites_only or item.favorite)
             and (
                 not attention_only
-                or entry_needs_attention(item, pool, breach_counts=self.breach_counts)
+                or entry_needs_attention(
+                    item, pool, breach_counts=self.breach_counts, reuse_groups=pool_groups
+                )
             )
             and (category == "all" or item.category == category)
         ]
@@ -4745,7 +4988,7 @@ class PasswordWindow:
                 self.breach_counts.get(password_sha1_hex(item.password), 0)
             ),
             strength_warning_for(item),
-            reuse_warning_for(item, self.saved),
+            reuse_warning_for(item, self.saved, groups=self._saved_reuse_groups()),
             stale_warning_for(item),
         ):
             if not warning:
@@ -4780,7 +5023,12 @@ class PasswordWindow:
             lambda *_args, entry=item: self.on_copy_saved_secret(entry, entry.password),
         )
         replace_btn = gtk.Button(label="Replace")
-        if entry_needs_attention(item, self.saved, breach_counts=self.breach_counts):
+        if entry_needs_attention(
+            item,
+            self.saved,
+            breach_counts=self.breach_counts,
+            reuse_groups=self._saved_reuse_groups(),
+        ):
             replace_btn.get_style_context().add_class("primary")
             copy.get_style_context().remove_class("primary")
             copy.get_style_context().add_class("secondary")
@@ -6009,12 +6257,19 @@ class PasswordWindow:
     def _merge_or_store(self, blob: bytes) -> None:
         path = vault_path()
         if not path.is_file():
-            store_vault_blob(blob, path)
-            self._prepare_saved()
-            self.show_section("saved")
-            self._sync_note(
-                "Vault received. The passphrase was not sent. Unlock with the same passphrase."
+            # Only keep a received vault the person can open; anything else is
+            # either a mistake or a vault planted by another device.
+            opened = self._unlock_incoming_vault(
+                blob,
+                "Enter the passphrase or recovery key for the vault you received. "
+                "It was not sent.",
             )
+            if opened is None:
+                self._sync_note("Nothing was saved from the other device.")
+                return
+            store_vault_blob(blob, path)
+            self._adopt_vault(*opened)
+            self._sync_note("Vault received and unlocked. The passphrase was not sent.")
             return
         if not self._ensure_vault_key():
             self._sync_note("Unlock this computer's vault before merging. Nothing was replaced.")
@@ -6047,6 +6302,7 @@ class PasswordWindow:
 
     def _finish_merge(self, incoming: list[SavedPassword]) -> None:
         merged, splits = merge_saved(self.saved, incoming)
+        backup_vault_file()
         write_vault(self.vault_key, merged)
         self.saved = merged
         self.locked = False

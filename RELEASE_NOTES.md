@@ -1,5 +1,16 @@
 # Release notes
 
+## Unreleased
+
+- Desktop **Import vault** no longer replaces your vault silently. The imported file must unlock first; with a vault already on this computer, **Merge** is the default and **Replace this vault** is an explicit choice.
+- An encrypted backup of the current vault is saved in `backups/` (newest five kept) before Import, Receive, or CSV import changes it.
+- Receiving a vault on a computer with no vault now asks for that vault's passphrase before saving it.
+- Send vault stops after five wrong pairing codes on desktop and Android, so the 6-digit code cannot be guessed within the two-minute offer.
+- Android: **App lock is on by default**, with a 1-minute lock delay. Anyone who turned it off keeps it off. Turning it off also forgets the remembered passphrase.
+- Windows: copied passwords are kept out of clipboard history (Win+V) and cloud clipboard sync, and the clipboard code now uses 64-bit-safe handles.
+- Vault search waits for a pause in typing, and password-health checks no longer slow down sharply as the vault grows.
+- Tests now run on every push and pull request for desktop (Linux and Windows), Android, and the browser extension.
+
 ## 1.31.10
 
 Available on [GitHub Releases](https://github.com/Rj268/local-password/releases/tag/v1.31.10) for Windows, macOS, Linux, and Android. Android is also available on [Zapstore](https://zapstore.dev/apps/app.localpassword). The Intel macOS 12 DMG is experimental and still needs testing on an actual Monterey Mac.

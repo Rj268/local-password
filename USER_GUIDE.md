@@ -18,8 +18,9 @@
 ## Backup
 
 - **Settings → Export vault** copies the encrypted file. Keep it private.
-- **Import vault** replaces the vault on this computer after a warning.
-- Send / Receive vault moves that encrypted file to another device on the same Wi-Fi. The passphrase is not sent.
+- **Import vault** asks for the imported file's passphrase or recovery key first, so a file you cannot open is never written. With a vault already on this computer, **Merge** (the default) keeps every entry from both; **Replace this vault** is a separate, explicit choice.
+- Before Import, Receive, or a CSV import changes the vault, an encrypted copy of the current vault is saved in the `backups` folder beside `saved.vault`. The newest five are kept. Each opens with the passphrase or recovery key the vault had at that time; to restore one, choose it with **Import vault**.
+- Send / Receive vault moves that encrypted file to another device on the same Wi-Fi. The passphrase is not sent. After five wrong pairing codes, the offer stops.
 
 ## Privacy
 
