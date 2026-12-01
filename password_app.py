@@ -2437,6 +2437,16 @@ def format_password_csv(items: list[SavedPassword]) -> str:
     return buffer.getvalue()
 
 
+IMPORT_MERGE = "merge"
+IMPORT_REPLACE = "replace"
+# GTK reserves negative response ids; a custom button needs a positive one.
+IMPORT_REPLACE_RESPONSE = 1
+
+
+def _entry_count(count: int, singular: str = "entry", plural: str = "entries") -> str:
+    return f"{count} {singular if count == 1 else plural}"
+
+
 def store_vault_blob(
     blob: bytes,
     path: Path | None = None,
@@ -3285,10 +3295,21 @@ class PasswordWindow:
         if not list_vault_backups():
             self._sync_note("No automatic backups yet. One is kept each day you change the vault.")
             return
-        self.on_import_vault(start_folder=folder, title="Restore backup")
+        self.on_import_vault(start_folder=folder, title="Restore backup", offer_merge=False)
 
-    def on_import_vault(self, *_args, start_folder: Path | None = None, title: str = "Import vault") -> None:
-        """Replace the vault only after the chosen file unlocks and the current file is backed up."""
+    def on_import_vault(
+        self,
+        *_args,
+        start_folder: Path | None = None,
+        title: str = "Import vault",
+        offer_merge: bool = True,
+    ) -> None:
+        """Bring in a vault file only after it unlocks, backing up the current vault first.
+
+        With a vault already here, Import merges by default and replacing is an
+        explicit choice. Restore backup (``offer_merge=False``) replaces, since
+        going back to an earlier copy is the point.
+        """
         gtk = self.gtk
         self._note_activity()
         dialog = gtk.FileChooserDialog(
@@ -3330,7 +3351,15 @@ class PasswordWindow:
             break
         current = vault_path()
         backup: Path | None = None
-        if current.exists():
+        if current.exists() and offer_merge:
+            choice = self._choose_import_action(len(items))
+            if choice is None:
+                self._sync_note("Import cancelled. The vault on this computer was not changed.")
+                return
+            if choice == IMPORT_MERGE:
+                self._merge_imported(items)
+                return
+        if current.exists() and not offer_merge:
             count = len(items)
             confirm = gtk.MessageDialog(
                 transient_for=self.window,
@@ -3348,6 +3377,7 @@ class PasswordWindow:
             if answer != gtk.ResponseType.OK:
                 self._sync_note("Import cancelled. The vault on this computer was not changed.")
                 return
+        if current.exists():
             try:
                 backup = backup_vault_file(current, reason="before-import")
             except (OSError, ValueError):
@@ -3394,6 +3424,77 @@ class PasswordWindow:
         body.pack_start(note, False, False, 0)
         expander.add(body)
         return expander
+
+    def _choose_import_action(self, incoming_count: int) -> str | None:
+        """Merge is the default. Replace is an explicit button. None means cancel."""
+        gtk = self.gtk
+        here = len(self.saved) if self.vault_key is not None else None
+        dialog = gtk.MessageDialog(
+            transient_for=self.window,
+            modal=True,
+            message_type=gtk.MessageType.QUESTION,
+            buttons=gtk.ButtonsType.NONE,
+            text="Add the imported passwords to this vault?",
+        )
+        summary = f"The chosen vault unlocked and holds {_entry_count(incoming_count)}."
+        if here is not None:
+            summary += f" This vault holds {_entry_count(here)}."
+        dialog.format_secondary_text(
+            summary
+            + "\n\nMerge keeps everything. If a name has a different password, the imported one is kept beside it."
+            + "\n\nReplace makes the imported file this computer's vault, with its passphrase."
+            + "\n\nEither way, the current vault is copied to Backups first."
+        )
+        dialog.add_button("Cancel", gtk.ResponseType.CANCEL)
+        dialog.add_button("Replace this vault", IMPORT_REPLACE_RESPONSE)
+        dialog.add_button("Merge", gtk.ResponseType.OK)
+        dialog.set_default_response(gtk.ResponseType.OK)
+        response = dialog.run()
+        dialog.destroy()
+        if response == gtk.ResponseType.OK:
+            return IMPORT_MERGE
+        if response == IMPORT_REPLACE_RESPONSE:
+            return IMPORT_REPLACE
+        return None
+
+    def _merge_imported(self, incoming: list[SavedPassword]) -> None:
+        """Merge imported entries into this computer's vault after backing it up."""
+        if not self._ensure_vault_key(
+            "Now enter the passphrase or recovery key for the vault on this computer, "
+            "so the imported passwords can be added to it."
+        ):
+            self._sync_note("Unlock this computer's vault to merge. Nothing was changed.")
+            return
+        before = len(self.saved)
+        merged, splits = merge_entries(self.saved, incoming, conflict_suffix=" (imported)")
+        try:
+            backup = backup_vault_file(vault_path(), reason="before-import")
+        except (OSError, ValueError):
+            self._sync_note("Could not back up the current vault, so nothing was merged.")
+            return
+        try:
+            self._commit_vault(merged)
+        except VaultChangedError as exc:
+            self._sync_note(f"{exc} Nothing was merged.")
+            return
+        except (OSError, ValueError):
+            self._sync_note("Could not save the merged vault. The vault on this computer was not changed.")
+            return
+        self.saved = merged
+        self.locked = False
+        self.removed_entry = None
+        self.undo_remove_button.hide()
+        self.revealed_names.clear()
+        self._update_lock_button()
+        self.show_section("saved")
+        self._refresh_saved_rows()
+        note = f"Merged {_entry_count(len(merged) - before, 'new entry', 'new entries')}"
+        if splits:
+            note += f" ({splits} kept beside an existing name with a different password)"
+        note += "."
+        if backup is not None:
+            note += f" The previous vault was saved as {backup.name}."
+        self._sync_note(note)
 
     def on_import_csv(self, *_args) -> None:
         gtk = self.gtk
@@ -6456,16 +6557,45 @@ class PasswordWindow:
     def _merge_or_store(self, blob: bytes) -> None:
         path = vault_path()
         if not path.is_file():
+            # Keep a received vault only once it unlocks here. Otherwise a device
+            # that answered the pairing broadcast first could plant its own vault.
+            message = (
+                "Enter the passphrase or recovery key for the vault you received. "
+                "Nothing is saved until it unlocks."
+            )
+            while True:
+                secret = self._prompt_passphrase(confirm=False, message=message)
+                if secret is None:
+                    self._sync_note("Nothing was saved from the other device.")
+                    return
+                try:
+                    material, items = open_vault_bytes(secret, blob)
+                except ValueError as exc:
+                    message = f"{exc} Try again, or cancel to save nothing."
+                    continue
+                break
             try:
+                # Refuse if another window or app created a vault meanwhile;
+                # then this falls through to the merge path below.
                 store_vault_blob(blob, path, expect_fingerprint=None)
             except VaultChangedError:
                 pass
             else:
-                self._prepare_saved()
+                if not material.recovery_wrap:
+                    self._prepare_saved()
+                    self.show_section("saved")
+                    self._sync_note(
+                        "Vault received. Unlock it to add a recovery key. The passphrase was not sent."
+                    )
+                    return
+                self.vault_key = material
+                self.saved = items
+                self.locked = False
+                self.showing_saved = False
+                self._update_lock_button()
                 self.show_section("saved")
-                self._sync_note(
-                    "Vault received. The passphrase was not sent. Unlock with the same passphrase."
-                )
+                self._refresh_saved_rows()
+                self._sync_note("Vault received and unlocked. The passphrase was not sent.")
                 return
         if not self._ensure_vault_key():
             self._sync_note("Unlock this computer's vault before merging. Nothing was replaced.")
@@ -6758,14 +6888,14 @@ class PasswordWindow:
             return False
         return result == gtk.PrintOperationResult.APPLY
 
-    def _ensure_vault_key(self) -> bool:
+    def _ensure_vault_key(self, message: str | None = None) -> bool:
         if self.vault_key is not None:
             return True
         vault = vault_path()
         plain = saved_passwords_path()
         try:
             if vault.exists():
-                phrase = self._prompt_passphrase(confirm=False)
+                phrase = self._prompt_passphrase(confirm=False, message=message)
                 if phrase is None:
                     self.status.set_text("Not saved. Saved passwords stay locked.")
                     return False
