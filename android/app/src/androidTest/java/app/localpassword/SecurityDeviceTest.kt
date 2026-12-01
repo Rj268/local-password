@@ -60,15 +60,19 @@ class SecurityDeviceTest {
             shell("am start -W -n ${instrumentation.context.packageName}/${AutofillFixtureActivity::class.java.name}")
             assertTrue(device.wait(Until.hasObject(By.text("Request Autofill")), 15000))
             device.findObject(By.text("Request Autofill")).click()
-            assertTrue("Autofill suggestion", device.wait(Until.hasObject(By.text("Unlock Local Password")), 15000))
-            device.findObject(By.text("Unlock Local Password")).click()
+            val suggestion = By.textStartsWith("Use saved password")
+            assertTrue("Autofill suggestion", device.wait(Until.hasObject(suggestion), 15000))
+            device.findObject(suggestion).click()
             assertTrue("Authentication activity", device.wait(Until.hasObject(By.text("Unlock and choose login")), 15000))
             device.findObject(By.clazz("android.widget.EditText")).text = secret
             device.findObject(By.text("Unlock and choose login")).click()
             assertTrue("Account chooser", device.wait(Until.hasObject(By.text("Fixture login")), 20000))
             device.findObject(By.text("Fixture login")).click()
-            assertTrue("Username filled", device.wait(Until.hasObject(By.text("fixture@example.test")), 15000))
-            assertTrue("Password filled", device.wait(Until.hasObject(By.text("Synthetic-Password-42!")), 15000))
+            assertTrue("Fill button", device.wait(Until.hasObject(By.text("Fill login").enabled(true)), 15000))
+            device.findObject(By.text("Fill login")).click()
+            val fixture = instrumentation.context.packageName
+            assertTrue("Username filled", device.wait(Until.hasObject(By.pkg(fixture).text("fixture@example.test")), 15000))
+            assertTrue("Password filled", device.wait(Until.hasObject(By.pkg(fixture).text("Synthetic-Password-42!")), 15000))
         } finally {
             if (previous == "null" || previous.isBlank()) shell("settings delete secure autofill_service")
             else shell("settings put secure autofill_service $previous")

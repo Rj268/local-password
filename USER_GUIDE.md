@@ -5,7 +5,7 @@
 1. Open Local Password.
 2. Skim or skip the short welcome.
 3. Open **Create**, choose **Generate password**, then **Save to Vault** and give it a name.
-4. Choose a passphrase (at least 8 characters). Write down the recovery key shown once.
+4. Choose a passphrase. It must pass a strength check: common passwords, keyboard runs, and short patterns are refused. Four random words (the Words mode in **Create** makes them) pass; five or more are stronger. Write down the recovery key shown once.
 
 ## Every day
 
@@ -18,8 +18,14 @@
 ## Backup
 
 - **Settings → Export vault** copies the encrypted file. Keep it private.
-- **Import vault** replaces the vault on this computer after a warning.
-- Send / Receive vault moves that encrypted file to another device on the same Wi-Fi. The passphrase is not sent.
+- **Import vault** first asks for the passphrase or recovery key of the file you chose and tells you how many entries it holds. With a vault already on this computer, **Merge** is the default: it keeps every entry from both, and a name with a different password is kept beside the existing one. **Replace this vault** is a separate choice. Either way, an encrypted copy of the current vault is saved first.
+- **Automatic backups** (desktop) — An encrypted copy of the vault is kept in the `backups` folder next to it, once per day you make changes (the last 10 are kept), and before every import, merge, or CSV import (a separate last 10). **Settings → Restore backup** opens that folder; restoring works like Import vault. Backups open with the passphrase that was in use when they were made, so changing the passphrase removes this vault's backups. Backups of a vault that an import replaced are kept. Export a fresh copy afterwards if you want one.
+- Send / Receive vault moves that encrypted file to another device on the same Wi-Fi. The passphrase is not sent. On a computer with no vault yet, a received vault is saved only after its passphrase or recovery key unlocks it. After three wrong pairing codes the offer stops and nothing is sent; start a new offer to try again.
+
+## Android lock
+
+- Saved passwords lock after you leave the app, 5 minutes by default. Choose Immediately, 1, 5, or 15 minutes under **Settings → Lock delay**; **Lock now** locks right away. The generator stays usable.
+- **Lock the app** (optional) hides the whole app, including the generator, and enables biometric unlock. With it on, the lock delay starts at Immediately unless you chose another.
 
 ## Privacy
 

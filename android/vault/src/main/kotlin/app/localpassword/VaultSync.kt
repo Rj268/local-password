@@ -24,6 +24,10 @@ object VaultSync {
     const val UDP_PORT = 39221
     private const val MAX_VAULT_BYTES = 1_048_576
     private const val OFFER_SECONDS = 120
+    // Three guesses at a 6-digit code succeed with probability 3 in 1,000,000.
+    const val MAX_WRONG_CODES = 3
+    const val TOO_MANY_WRONG_CODES =
+        "Too many wrong pairing codes, so the offer stopped. Nothing was sent. Start a new offer to try again."
     private val random = SecureRandom()
 
     fun newPairingCode(): String {
@@ -58,6 +62,8 @@ object VaultSync {
         @Volatile var port: Int = 0
         @Volatile var sent: Boolean = false
         @Volatile var error: String = ""
+        @Volatile var wrongCodes: Int = 0
+            private set
         val addresses: List<String> = lanAddresses()
 
         private val stop = AtomicBoolean(false)
@@ -180,6 +186,11 @@ object VaultSync {
             }
             val presented = data.copyOfRange(4, 4 + CODE_LENGTH)
             if (!MessageDigest.isEqual(presented, code.toByteArray(Charsets.US_ASCII))) {
+                wrongCodes += 1
+                if (wrongCodes >= MAX_WRONG_CODES) {
+                    error = TOO_MANY_WRONG_CODES
+                    stop.set(true)
+                }
                 connection.getOutputStream().write("NO".toByteArray(Charsets.US_ASCII))
                 return
             }

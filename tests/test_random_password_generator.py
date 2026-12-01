@@ -279,3 +279,219 @@ class PoolAndEntropyTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class _FakeFunction:
+    def __init__(self, name: str, calls: list, result) -> None:
+        self.name = name
+        self.calls = calls
+        self.result = result
+        self.restype = None
+        self.argtypes = None
+
+    def __call__(self, *args):
+        self.calls.append((self.name, args))
+        return self.result(*args) if callable(self.result) else self.result
+
+
+class _FakeLibrary:
+    def __init__(self, calls: list, results: dict) -> None:
+        for name, result in results.items():
+            setattr(self, name, _FakeFunction(name, calls, result))
+
+
+def _fake_windows(*, formats=True, set_data=True):
+    import ctypes
+    from types import SimpleNamespace
+
+    calls: list = []
+    memory: dict[int, bytes] = {}
+    handles = iter(range(0x7FF0_0000_1000, 0x7FF0_0000_9000, 0x100))
+    format_ids = {name: 0xC000 + index for index, name in enumerate(generator.WINDOWS_CLIPBOARD_EXCLUSION_FORMATS)}
+    user32 = _FakeLibrary(calls, {
+        "OpenClipboard": 1,
+        "CloseClipboard": 1,
+        "EmptyClipboard": 1,
+        "SetClipboardData": (lambda _fmt, handle: handle) if set_data else 0,
+        "GetClipboardData": 0,
+        "RegisterClipboardFormatW": (lambda name: format_ids[name]) if formats else 0,
+    })
+    kernel32 = _FakeLibrary(calls, {
+        "GlobalAlloc": lambda _flags, _size: next(handles),
+        "GlobalLock": lambda handle: handle,
+        "GlobalUnlock": 1,
+        "GlobalFree": 0,
+    })
+
+    def memmove(address, data, size):
+        memory[address] = bytes(data[:size])
+
+    fake_ctypes = SimpleNamespace(
+        c_void_p=ctypes.c_void_p,
+        c_int=ctypes.c_int,
+        c_uint=ctypes.c_uint,
+        c_size_t=ctypes.c_size_t,
+        c_wchar_p=ctypes.c_wchar_p,
+        memmove=memmove,
+        wstring_at=lambda address: memory[address].decode("utf-16-le").rstrip("\0"),
+    )
+    return fake_ctypes, user32, kernel32, calls, memory, format_ids
+
+
+class WindowsClipboardTests(unittest.TestCase):
+    def test_handles_and_pointers_are_declared_pointer_sized(self) -> None:
+        import ctypes
+
+        fake_ctypes, user32, kernel32, *_ = _fake_windows()
+        generator.configure_windows_clipboard_api(fake_ctypes, user32, kernel32)
+        for function in (
+            kernel32.GlobalAlloc,
+            kernel32.GlobalLock,
+            kernel32.GlobalFree,
+            user32.SetClipboardData,
+            user32.GetClipboardData,
+        ):
+            self.assertIs(function.restype, ctypes.c_void_p, function.name)
+        self.assertEqual(kernel32.GlobalAlloc.argtypes, [ctypes.c_uint, ctypes.c_size_t])
+        self.assertEqual(user32.SetClipboardData.argtypes, [ctypes.c_uint, ctypes.c_void_p])
+        self.assertEqual(kernel32.GlobalLock.argtypes, [ctypes.c_void_p])
+        self.assertEqual(kernel32.GlobalUnlock.argtypes, [ctypes.c_void_p])
+        self.assertEqual(user32.OpenClipboard.argtypes, [ctypes.c_void_p])
+        self.assertIs(user32.RegisterClipboardFormatW.restype, ctypes.c_uint)
+
+    def test_copy_sets_text_and_opts_out_of_history_and_cloud_sync(self) -> None:
+        fake_ctypes, user32, kernel32, calls, memory, format_ids = _fake_windows()
+        self.assertTrue(generator.copy_with_windows_api("Synthetic-only-7!", fake_ctypes, user32, kernel32))
+        placed = {args[0]: memory[args[1]] for name, args in calls if name == "SetClipboardData"}
+        self.assertEqual(
+            placed[generator.WINDOWS_CF_UNICODETEXT],
+            "Synthetic-only-7!".encode("utf-16-le") + b"\0\0",
+        )
+        for name in generator.WINDOWS_CLIPBOARD_EXCLUSION_FORMATS:
+            self.assertEqual(placed[format_ids[name]], b"\0\0\0\0", name)
+        handles = [args[1] for name, args in calls if name == "SetClipboardData"]
+        self.assertTrue(all(handle > 0xFFFF_FFFF for handle in handles))
+        names = [name for name, _args in calls]
+        self.assertEqual(names[0], "OpenClipboard")
+        self.assertEqual(names[1], "EmptyClipboard")
+        self.assertEqual(names[-1], "CloseClipboard")
+        self.assertNotIn("GlobalFree", names)
+
+    def test_copy_still_succeeds_when_exclusion_formats_are_unavailable(self) -> None:
+        fake_ctypes, user32, kernel32, calls, _memory, _ids = _fake_windows(formats=False)
+        self.assertTrue(generator.copy_with_windows_api("secret", fake_ctypes, user32, kernel32))
+        set_calls = [args for name, args in calls if name == "SetClipboardData"]
+        self.assertEqual([args[0] for args in set_calls], [generator.WINDOWS_CF_UNICODETEXT])
+
+    def test_rejected_clipboard_data_is_freed_and_reported(self) -> None:
+        fake_ctypes, user32, kernel32, calls, _memory, _ids = _fake_windows(set_data=False)
+        self.assertFalse(generator.copy_with_windows_api("secret", fake_ctypes, user32, kernel32))
+        names = [name for name, _args in calls]
+        self.assertIn("GlobalFree", names)
+        self.assertEqual(names[-1], "CloseClipboard")
+
+    def test_read_back_uses_the_declared_pointer(self) -> None:
+        fake_ctypes, user32, kernel32, _calls, memory, _ids = _fake_windows()
+        address = 0x7FF0_0000_F000
+        memory[address] = "round-trip".encode("utf-16-le") + b"\0\0"
+        user32.GetClipboardData.result = address
+        self.assertEqual(
+            generator.read_windows_clipboard_text_api(fake_ctypes, user32, kernel32), "round-trip"
+        )
+
+    def test_command_line_copy_prefers_the_windows_path(self) -> None:
+        order: list[str] = []
+        with patch.object(generator, "copy_with_windows", side_effect=lambda _p: order.append("windows") or True), patch.object(
+            generator, "_copy_with_pyperclip", side_effect=lambda _p: order.append("pyperclip") or True
+        ), patch("sys.stderr", StringIO()):
+            self.assertTrue(generator.copy_to_clipboard("secret"))
+        self.assertEqual(order, ["windows"])
+
+
+VECTORS_PATH = Path(__file__).resolve().parents[1] / "android" / "vault" / "src" / "test" / "resources" / "passphrase_policy_vectors.json"
+
+
+class PassphrasePolicyTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        import json
+
+        cls.vectors = json.loads(VECTORS_PATH.read_text(encoding="utf-8"))
+        cls.words = generator.wordlist_vocabulary()
+
+    def test_eff_words_are_available_to_the_estimate(self) -> None:
+        self.assertEqual(len(self.words), 7776)
+
+    def test_common_and_patterned_passphrases_are_rejected(self) -> None:
+        for weak in (
+            "password",
+            "Password1",
+            "p4ssw0rd",
+            "P@ssw0rd2024!",
+            "letmein!",
+            "iloveyou2024",
+            "qwertyuiop123",
+            "abcdefghijkl",
+            "aaaaaaaaaaaaaaaaaaaa",
+            "Summer2026!Summer2026!",
+            "monkeymonkeymonkey",
+            "correct-battery-staple",
+        ):
+            with self.subTest(weak=weak):
+                self.assertIsNotNone(generator.passphrase_problem(weak, self.words))
+
+    def test_random_words_and_random_characters_are_accepted(self) -> None:
+        for strong in (
+            "correct battery staple tiger",
+            "zebra-quartz-mango-violin-cactus",
+            "xK9#mQ2$vL",
+            generator.generate_passphrase(4, wordlist=generator.load_wordlist()),
+            generator.generate_password(12, generator.default_character_list()),
+        ):
+            with self.subTest(strong=strong):
+                self.assertIsNone(generator.passphrase_problem(strong, self.words))
+
+    def test_messages_explain_what_to_do(self) -> None:
+        self.assertIn("at least 8", generator.passphrase_problem("short", self.words))
+        self.assertIn("common passwords", generator.passphrase_problem("password", self.words))
+        message = generator.passphrase_problem("correct-battery-staple", self.words)
+        self.assertIn("50 needed", message)
+        self.assertIn("random words", message)
+
+    def test_old_estimate_overrated_patterns_that_the_new_one_catches(self) -> None:
+        for patterned in ("P@ssw0rd2024!", "aaaaaaaaaaaaaaaaaaaa", "Summer2026!Summer2026!"):
+            with self.subTest(patterned=patterned):
+                self.assertGreaterEqual(generator.password_strength_bits(patterned), 75)
+                self.assertLess(generator.estimate_guess_bits(patterned, self.words), 35)
+
+    def test_estimate_is_bounded_for_very_long_input(self) -> None:
+        import time
+
+        started = time.perf_counter()
+        bits = generator.estimate_guess_bits("x" * 5000 + "word " * 2000, self.words)
+        self.assertLess(time.perf_counter() - started, 2.0)
+        self.assertGreater(bits, 0)
+
+    def test_live_label_tracks_the_gate(self) -> None:
+        self.assertEqual(generator.passphrase_strength_label(""), "")
+        self.assertTrue(generator.passphrase_strength_label("password", self.words).startswith("Too weak"))
+        self.assertTrue(
+            generator.passphrase_strength_label("zebra-quartz-mango-violin-cactus", self.words).startswith("Very strong")
+        )
+
+    def test_shared_vectors_match_this_implementation(self) -> None:
+        vectors = self.vectors
+        self.assertEqual(vectors["min_length"], generator.PASSPHRASE_MIN_LENGTH)
+        self.assertEqual(vectors["min_bits"], generator.PASSPHRASE_MIN_BITS)
+        self.assertEqual(vectors["max_pattern_length"], generator.MAX_PATTERN_LENGTH)
+        self.assertEqual(vectors["max_estimate_length"], generator.MAX_ESTIMATE_LENGTH)
+        self.assertEqual(vectors["keyboard_rows"], list(generator.KEYBOARD_ROWS))
+        self.assertEqual(set(vectors["common_passwords"]), set(generator.COMMON_PASSWORDS))
+        for case in vectors["cases"]:
+            with self.subTest(passphrase=case["passphrase"][:40]):
+                self.assertAlmostEqual(
+                    generator.estimate_guess_bits(case["passphrase"], self.words), case["bits"], places=9
+                )
+                self.assertEqual(
+                    generator.passphrase_problem(case["passphrase"], self.words) is None, case["accepted"]
+                )

@@ -77,3 +77,20 @@ cd android
 ```
 
 Copy the APK from `app/build/outputs/apk/debug/` to the phone and allow installation from that source. The vault on the phone stays in the app's private storage until you export it.
+
+### Device tests
+
+The instrumented tests in `app/src/androidTest` refuse to run unless the app is installed as `app.localpassword.reviewtest`, so they can never seed or read a real vault. Use an emulator or a spare device with a screen lock and one enrolled fingerprint, and pass the suffix through a throwaway Gradle init script:
+
+```bash
+cat > /tmp/reviewtest.init.gradle <<'EOF'
+allprojects { p ->
+    p.plugins.withId('com.android.application') {
+        p.android.buildTypes.debug.applicationIdSuffix = '.reviewtest'
+    }
+}
+EOF
+./gradlew -I /tmp/reviewtest.init.gradle :app:connectedDebugAndroidTest
+```
+
+`BiometricDeviceTest` waits for two fingerprint confirmations. On an emulator, send them with `adb emu finger touch 1` while the prompt is showing. The autofill test temporarily switches the device's Autofill provider and restores it afterwards.

@@ -41,7 +41,8 @@ import vault_sync
 
 METER_CAP_BITS = 256
 MAX_NAME_LENGTH = 80
-MIN_PASSPHRASE_LENGTH = 8
+MIN_PASSPHRASE_LENGTH = generator.PASSPHRASE_MIN_LENGTH
+PASSPHRASE_TIP = "Tip: four random words, such as a passphrase from Create, pass. Five or more are stronger."
 PASSPHRASE_LOSS_WARNING = (
     "If you lose both this passphrase and the recovery key, your saved passwords cannot be recovered."
 )
@@ -53,6 +54,12 @@ SCRYPT_P = 1
 VAULT_MAGIC = b"LPV1"
 VAULT_MAGIC_V2 = b"LPV2"
 WRAP_LEN = 60
+MAX_VAULT_BACKUPS = 10
+VAULT_BACKUP_INTERVAL_SECONDS = 24 * 60 * 60
+VAULT_BACKUP_PREFIX = "saved-"
+VAULT_BACKUP_SUFFIX = ".vault"
+VAULT_BACKUP_STAMP_FORMAT = "%Y%m%dT%H%M%S%fZ"
+VAULT_BACKUP_DAILY_TAG = "auto"
 MAX_USERNAME_LENGTH = 200
 MAX_URL_LENGTH = 500
 MAX_NOTES_LENGTH = 2000
@@ -2143,8 +2150,158 @@ def _atomic_write_vault(path: Path, blob: bytes) -> None:
             pass
 
 
-def write_vault(material: VaultKey, items: list[SavedPassword], path: Path | None = None) -> Path:
-    """Encrypt saved passwords. A later read needs the passphrase or the recovery key."""
+def vault_backup_directory(path: Path | None = None) -> Path:
+    path = vault_path() if path is None else path
+    return path.parent / "backups"
+
+
+def _backup_stamp(candidate: Path) -> datetime | None:
+    stem = candidate.name[len(VAULT_BACKUP_PREFIX):-len(VAULT_BACKUP_SUFFIX)]
+    try:
+        return datetime.strptime(stem.split("-", 1)[0], VAULT_BACKUP_STAMP_FORMAT).replace(
+            tzinfo=timezone.utc
+        )
+    except ValueError:
+        return None
+
+
+def _is_daily_backup(candidate: Path) -> bool:
+    """Daily backups are tagged "auto"; others were taken before an import, merge, or CSV import."""
+    stem = candidate.name[len(VAULT_BACKUP_PREFIX):-len(VAULT_BACKUP_SUFFIX)]
+    parts = stem.split("-", 1)
+    return len(parts) == 1 or parts[1] == VAULT_BACKUP_DAILY_TAG
+
+
+def list_vault_backups(path: Path | None = None) -> list[Path]:
+    """Encrypted vault backups, newest first."""
+    directory = vault_backup_directory(path)
+    if directory.is_symlink() or not directory.is_dir():
+        return []
+    found = []
+    for candidate in directory.iterdir():
+        name = candidate.name
+        if not (name.startswith(VAULT_BACKUP_PREFIX) and name.endswith(VAULT_BACKUP_SUFFIX)):
+            continue
+        if candidate.is_symlink() or not candidate.is_file() or _backup_stamp(candidate) is None:
+            continue
+        found.append(candidate)
+    return sorted(found, key=lambda item: item.name, reverse=True)
+
+
+def backup_vault_file(
+    path: Path | None = None,
+    *,
+    reason: str = VAULT_BACKUP_DAILY_TAG,
+    now: datetime | None = None,
+    keep: int = MAX_VAULT_BACKUPS,
+) -> Path | None:
+    """Copy the encrypted vault file into backups/ and prune the oldest copies.
+
+    The bytes are copied unchanged, so a backup opens with the passphrase or
+    recovery key that sealed it. Daily backups and backups taken before an
+    import, merge, or CSV import are pruned separately, `keep` of each, so a
+    busy day of merges cannot push out the daily history. Returns None when
+    there is no vault file.
+    """
+    path = vault_path() if path is None else path
+    if path.is_symlink():
+        raise ValueError("The saved password file is a symbolic link.")
+    if not path.is_file():
+        return None
+    blob = path.read_bytes()
+    directory = vault_backup_directory(path)
+    if directory.is_symlink():
+        raise ValueError("The vault backup folder is a symbolic link.")
+    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    try:
+        os.chmod(directory, 0o700)
+    except OSError:
+        pass
+    tag = re.sub(r"[^a-z0-9]+", "-", reason.casefold()).strip("-") or VAULT_BACKUP_DAILY_TAG
+    daily = tag == VAULT_BACKUP_DAILY_TAG
+    existing = [backup for backup in list_vault_backups(path) if _is_daily_backup(backup) == daily]
+    if existing and existing[0].read_bytes() == blob:
+        return existing[0]
+    moment = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    target = directory / (
+        f"{VAULT_BACKUP_PREFIX}{moment.strftime(VAULT_BACKUP_STAMP_FORMAT)}-{tag}{VAULT_BACKUP_SUFFIX}"
+    )
+    _atomic_write_vault(target, blob)
+    same_kind = [backup for backup in list_vault_backups(path) if _is_daily_backup(backup) == daily]
+    for stale in same_kind[max(1, keep):]:
+        try:
+            stale.unlink()
+        except OSError:
+            pass
+    return target
+
+
+def _backup_due(path: Path, now: datetime | None = None) -> bool:
+    if not path.is_file() or path.is_symlink():
+        return False
+    backups = [backup for backup in list_vault_backups(path) if _is_daily_backup(backup)]
+    if not backups:
+        return True
+    newest = _backup_stamp(backups[0])
+    if newest is None:
+        return True
+    moment = now or datetime.now(timezone.utc)
+    return (moment - newest).total_seconds() >= VAULT_BACKUP_INTERVAL_SECONDS
+
+
+def _vault_key_section(blob: bytes) -> bytes | None:
+    """The header and key wraps, identical in every file sealed with the same key material."""
+    if blob.startswith(VAULT_MAGIC_V2):
+        size = 48 + WRAP_LEN + WRAP_LEN
+    elif blob.startswith(VAULT_MAGIC):
+        size = 32
+    else:
+        return None
+    return blob[:size] if len(blob) > size else None
+
+
+def remove_vault_backups(path: Path | None = None, *, sealed_like: bytes | None = None) -> int:
+    """Delete automatic backups. Used after the passphrase changes.
+
+    With sealed_like (the bytes of a vault file), only backups sealed with that
+    file's key material are deleted: the copies of this vault that its retired
+    passphrase and recovery key would still open. Backups of other vaults, such
+    as the one an import replaced, are kept.
+    """
+    section = None if sealed_like is None else _vault_key_section(sealed_like)
+    if sealed_like is not None and section is None:
+        return 0
+    removed = 0
+    for backup in list_vault_backups(path):
+        if section is not None:
+            try:
+                with open(backup, "rb") as stream:
+                    if stream.read(len(section)) != section:
+                        continue
+            except OSError:
+                continue
+        try:
+            backup.unlink()
+            removed += 1
+        except OSError:
+            pass
+    return removed
+
+
+def write_vault(
+    material: VaultKey,
+    items: list[SavedPassword],
+    path: Path | None = None,
+    *,
+    auto_backup: bool = True,
+) -> Path:
+    """Encrypt saved passwords. A later read needs the passphrase or the recovery key.
+
+    With auto_backup, the previous file is copied to backups/ when the newest
+    backup is more than a day old. A failed backup never blocks the save.
+    """
+    if material is None:
+        raise ValueError("Saved passwords are locked. Unlock them and try again.")
     path = vault_path() if path is None else path
     directory = path.parent
     directory.mkdir(parents=True, exist_ok=True)
@@ -2170,6 +2327,11 @@ def write_vault(material: VaultKey, items: list[SavedPassword], path: Path | Non
         body = b""
     nonce = os.urandom(12)
     ciphertext = AESGCM(material.key).encrypt(nonce, _encode_saved(items), associated)
+    if auto_backup and _backup_due(path):
+        try:
+            backup_vault_file(path)
+        except (OSError, ValueError):
+            pass
     _atomic_write_vault(path, header + body + nonce + ciphertext)
     return path
 
@@ -2184,12 +2346,21 @@ def change_vault_credentials(
 ) -> tuple[VaultKey, str]:
     """Seal the vault under a new passphrase and recovery key.
 
-    The previous passphrase and recovery key stop opening the file.
-    Returns the new key material and the recovery key to show once.
+    The previous passphrase and recovery key stop opening the file. Automatic
+    backups sealed with them are removed once the new file is written; backups
+    of other vaults are kept. Returns the new key material and the recovery key
+    to show once.
     """
+    path = vault_path() if path is None else path
     recovery = new_recovery_key() if recovery_key is None else require_recovery_key(recovery_key)
     material = new_vault_key(new_passphrase, recovery, n=n)
-    write_vault(material, items, path)
+    try:
+        previous = path.read_bytes() if path.is_file() and not path.is_symlink() else None
+    except OSError:
+        previous = None
+    write_vault(material, items, path, auto_backup=False)
+    if previous is not None:
+        remove_vault_backups(path, sealed_like=previous)
     return material, recovery
 
 
@@ -2380,6 +2551,16 @@ def format_password_csv(items: list[SavedPassword]) -> str:
             [item.name, item.username, item.password, item.url, item.notes, item.category]
         )
     return buffer.getvalue()
+
+
+IMPORT_MERGE = "merge"
+IMPORT_REPLACE = "replace"
+# GTK reserves negative response ids; a custom button needs a positive one.
+IMPORT_REPLACE_RESPONSE = 1
+
+
+def _entry_count(count: int, singular: str = "entry", plural: str = "entries") -> str:
+    return f"{count} {singular if count == 1 else plural}"
 
 
 def store_vault_blob(blob: bytes, path: Path | None = None) -> Path:
@@ -2618,6 +2799,7 @@ class PasswordWindow:
         self._clipboard_clear_source = 0
         self._last_activity = time.monotonic()
         self._auto_lock_source = 0
+        self._idle_lock_source = 0
         self._onboarding_scheduled = False
 
         header = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=6)
@@ -2713,8 +2895,7 @@ class PasswordWindow:
         self._build_settings(self._scroll_page(settings_shell))
         self.apply_dark()
         self._build_manager(saved_inner)
-        self.window.connect("key-press-event", self._note_activity)
-        self.window.connect("button-press-event", self._note_activity)
+        self._track_activity(self.window)
         self._arm_auto_lock_timer()
 
     def set_theme_mode(self, mode: str) -> None:
@@ -2874,6 +3055,42 @@ class PasswordWindow:
         self._last_activity = time.monotonic()
         return False
 
+    def _track_activity(self, window) -> None:
+        """Count key presses, clicks, and scrolling anywhere in this window as activity."""
+        if getattr(window, "_lp_activity_controllers", None) is not None:
+            return
+        gtk = self.gtk
+        window.connect("key-press-event", self._note_activity)
+        window.connect("button-press-event", self._note_activity)
+        # Capture-phase controllers see clicks and scrolls that child widgets consume.
+        # GTK 3 does not keep controllers alive, so the window wrapper holds them.
+        controllers = []
+        try:
+            press = gtk.GestureMultiPress.new(window)
+            press.set_button(0)
+            press.set_propagation_phase(gtk.PropagationPhase.CAPTURE)
+            press.connect("pressed", self._note_activity)
+            controllers.append(press)
+        except (AttributeError, TypeError):
+            pass
+        scroll_class = getattr(gtk, "EventControllerScroll", None)
+        if scroll_class is not None:
+            try:
+                scroll = scroll_class.new(window, gtk.EventControllerScrollFlags.BOTH_AXES)
+                scroll.set_propagation_phase(gtk.PropagationPhase.CAPTURE)
+                scroll.connect("scroll", self._note_activity)
+                controllers.append(scroll)
+            except (AttributeError, TypeError):
+                pass
+        window._lp_activity_controllers = controllers
+
+    def _open_modal_windows(self) -> list:
+        return [
+            window
+            for window in self.gtk.Window.list_toplevels()
+            if window is not self.window and window.get_visible() and window.get_modal()
+        ]
+
     def _arm_auto_lock_timer(self) -> None:
         from gi.repository import GLib
 
@@ -2885,13 +3102,46 @@ class PasswordWindow:
         self._auto_lock_source = GLib.timeout_add_seconds(15, self._check_auto_lock)
 
     def _check_auto_lock(self) -> bool:
+        from gi.repository import GLib
+
         seconds = self.preferences.auto_lock_seconds
         if seconds <= 0 or self.vault_key is None:
             return True
-        if time.monotonic() - self._last_activity >= seconds:
-            self._lock_saved()
-            self.status.set_text("Saved passwords locked after sitting idle.")
+        for window in self._open_modal_windows():
+            self._track_activity(window)
+        if time.monotonic() - self._last_activity < seconds or self._idle_lock_source:
+            return True
+        if self._finish_idle_lock():
+            self._idle_lock_source = GLib.timeout_add(200, self._finish_idle_lock)
         return True
+
+    def _finish_idle_lock(self) -> bool:
+        """Lock once no dialog still depends on the unlocked vault.
+
+        Dialogs run nested main loops, and the code after them writes with the
+        vault key. Locking underneath them would lose the edit or crash, so they
+        are cancelled first and the lock waits until they have returned.
+        Returns True while it still has to wait.
+        """
+        if self.vault_key is None:
+            self._idle_lock_source = 0
+            return False
+        blocking = [
+            window
+            for window in self._open_modal_windows()
+            if not getattr(window, "_lp_lock_safe", False)
+        ]
+        if blocking:
+            for window in blocking:
+                if isinstance(window, self.gtk.Dialog):
+                    window.response(self.gtk.ResponseType.CANCEL)
+                else:
+                    window.close()
+            return True
+        self._idle_lock_source = 0
+        self._lock_saved()
+        self.status.set_text("Saved passwords locked after sitting idle.")
+        return False
 
     def _schedule_clipboard_clear(self, text: str) -> None:
         from gi.repository import GLib
@@ -2993,7 +3243,8 @@ class PasswordWindow:
         if self.section == "dashboard":
             self._refresh_dashboard()
         self._sync_note(
-            "Passphrase changed. The old passphrase and recovery key no longer open this vault."
+            "Passphrase changed. The old passphrase and recovery key no longer open this vault, "
+            "and its backups sealed with them were removed. Backups of other vaults were kept."
         )
 
     def on_export_vault(self, *_args) -> None:
@@ -3033,31 +3284,39 @@ class PasswordWindow:
             return
         self._sync_note(f"Exported the encrypted vault to {path.name}.")
 
-    def on_import_vault(self, *_args) -> None:
+    def on_restore_backup(self, *_args) -> None:
+        """Pick an automatic backup and import it through the verified import flow."""
+        self._note_activity()
+        folder = vault_backup_directory()
+        if not list_vault_backups():
+            self._sync_note("No automatic backups yet. One is kept each day you change the vault.")
+            return
+        self.on_import_vault(start_folder=folder, title="Restore backup", offer_merge=False)
+
+    def on_import_vault(
+        self,
+        *_args,
+        start_folder: Path | None = None,
+        title: str = "Import vault",
+        offer_merge: bool = True,
+    ) -> None:
+        """Bring in a vault file only after it unlocks, backing up the current vault first.
+
+        With a vault already here, Import merges by default and replacing is an
+        explicit choice. Restore backup (``offer_merge=False``) replaces, since
+        going back to an earlier copy is the point.
+        """
         gtk = self.gtk
-        if vault_path().is_file():
-            confirm = gtk.MessageDialog(
-                transient_for=self.window,
-                modal=True,
-                message_type=gtk.MessageType.WARNING,
-                buttons=gtk.ButtonsType.OK_CANCEL,
-                text="Replace the vault on this computer?",
-            )
-            confirm.format_secondary_text(
-                "Import copies an encrypted vault file onto this computer and locks the vault. "
-                "The current vault file is replaced."
-            )
-            answer = confirm.run()
-            confirm.destroy()
-            if answer != gtk.ResponseType.OK:
-                return
+        self._note_activity()
         dialog = gtk.FileChooserDialog(
-            title="Import vault",
+            title=title,
             transient_for=self.window,
             action=gtk.FileChooserAction.OPEN,
         )
         dialog.add_button("Cancel", gtk.ResponseType.CANCEL)
-        dialog.add_button("Import", gtk.ResponseType.OK)
+        dialog.add_button("Continue", gtk.ResponseType.OK)
+        if start_folder is not None and start_folder.is_dir():
+            dialog.set_current_folder(str(start_folder))
         response = dialog.run()
         source = dialog.get_filename()
         dialog.destroy()
@@ -3069,16 +3328,148 @@ class PasswordWindow:
             self._sync_note("Could not read that vault file.")
             return
         if not is_vault_blob(blob):
-            self._sync_note("That file is not a Local Password vault.")
+            self._sync_note("That file is not a Local Password vault. Nothing was replaced.")
             return
+        message = (
+            "Enter the passphrase or recovery key for the vault you are importing. "
+            "Nothing on this computer changes until it unlocks."
+        )
+        while True:
+            secret = self._prompt_passphrase(confirm=False, message=message)
+            if secret is None:
+                self._sync_note("Import cancelled. The vault on this computer was not changed.")
+                return
+            try:
+                material, items = open_vault_bytes(secret, blob)
+            except ValueError as exc:
+                message = f"{exc} Try again, or cancel to keep the current vault."
+                continue
+            break
+        current = vault_path()
+        backup: Path | None = None
+        if current.exists() and offer_merge:
+            choice = self._choose_import_action(len(items))
+            if choice is None:
+                self._sync_note("Import cancelled. The vault on this computer was not changed.")
+                return
+            if choice == IMPORT_MERGE:
+                self._merge_imported(items)
+                return
+        if current.exists() and not offer_merge:
+            count = len(items)
+            confirm = gtk.MessageDialog(
+                transient_for=self.window,
+                modal=True,
+                message_type=gtk.MessageType.WARNING,
+                buttons=gtk.ButtonsType.OK_CANCEL,
+                text="Replace the vault on this computer?",
+            )
+            confirm.format_secondary_text(
+                f"The chosen vault unlocked and holds {count} entr{'y' if count == 1 else 'ies'}. "
+                "The current vault is copied to Backups first, so you can restore it later."
+            )
+            answer = confirm.run()
+            confirm.destroy()
+            if answer != gtk.ResponseType.OK:
+                self._sync_note("Import cancelled. The vault on this computer was not changed.")
+                return
+        if current.exists():
+            try:
+                backup = backup_vault_file(current, reason="before-import")
+            except (OSError, ValueError):
+                self._sync_note("Could not back up the current vault, so nothing was replaced.")
+                return
         try:
             store_vault_blob(blob)
         except (OSError, ValueError) as exc:
             self._sync_note(str(exc) if isinstance(exc, ValueError) else "Could not import that vault.")
             return
-        self._prepare_saved()
+        self.removed_entry = None
+        self.undo_remove_button.hide()
+        self.revealed_names.clear()
+        self.breach_counts.clear()
+        kept = f" The previous vault was saved as {backup.name}." if backup is not None else ""
+        if not material.recovery_wrap:
+            self._prepare_saved()
+            self.show_section("saved")
+            self._sync_note("Vault imported. Unlock it to add a recovery key." + kept)
+            return
+        self.vault_key = material
+        self.saved = items
+        self.locked = False
+        self.showing_saved = False
+        self._update_lock_button()
         self.show_section("saved")
-        self._sync_note("Vault imported. Unlock with the same passphrase or recovery key.")
+        self._refresh_saved_rows()
+        self._sync_note("Vault imported and unlocked." + kept)
+
+    def _choose_import_action(self, incoming_count: int) -> str | None:
+        """Merge is the default. Replace is an explicit button. None means cancel."""
+        gtk = self.gtk
+        here = len(self.saved) if self.vault_key is not None else None
+        dialog = gtk.MessageDialog(
+            transient_for=self.window,
+            modal=True,
+            message_type=gtk.MessageType.QUESTION,
+            buttons=gtk.ButtonsType.NONE,
+            text="Add the imported passwords to this vault?",
+        )
+        summary = f"The chosen vault unlocked and holds {_entry_count(incoming_count)}."
+        if here is not None:
+            summary += f" This vault holds {_entry_count(here)}."
+        dialog.format_secondary_text(
+            summary
+            + "\n\nMerge keeps everything. If a name has a different password, the imported one is kept beside it."
+            + "\n\nReplace makes the imported file this computer's vault, with its passphrase."
+            + "\n\nEither way, the current vault is copied to Backups first."
+        )
+        dialog.add_button("Cancel", gtk.ResponseType.CANCEL)
+        dialog.add_button("Replace this vault", IMPORT_REPLACE_RESPONSE)
+        dialog.add_button("Merge", gtk.ResponseType.OK)
+        dialog.set_default_response(gtk.ResponseType.OK)
+        response = dialog.run()
+        dialog.destroy()
+        if response == gtk.ResponseType.OK:
+            return IMPORT_MERGE
+        if response == IMPORT_REPLACE_RESPONSE:
+            return IMPORT_REPLACE
+        return None
+
+    def _merge_imported(self, incoming: list[SavedPassword]) -> None:
+        """Merge imported entries into this computer's vault after backing it up."""
+        if not self._ensure_vault_key(
+            "Now enter the passphrase or recovery key for the vault on this computer, "
+            "so the imported passwords can be added to it."
+        ):
+            self._sync_note("Unlock this computer's vault to merge. Nothing was changed.")
+            return
+        before = len(self.saved)
+        merged, splits = merge_entries(self.saved, incoming, conflict_suffix=" (imported)")
+        try:
+            backup = backup_vault_file(vault_path(), reason="before-import")
+        except (OSError, ValueError):
+            self._sync_note("Could not back up the current vault, so nothing was merged.")
+            return
+        try:
+            write_vault(self.vault_key, merged)
+        except (OSError, ValueError):
+            self._sync_note("Could not save the merged vault. The vault on this computer was not changed.")
+            return
+        self.saved = merged
+        self.locked = False
+        self.removed_entry = None
+        self.undo_remove_button.hide()
+        self.revealed_names.clear()
+        self._update_lock_button()
+        self.show_section("saved")
+        self._refresh_saved_rows()
+        note = f"Merged {_entry_count(len(merged) - before, 'new entry', 'new entries')}"
+        if splits:
+            note += f" ({splits} kept beside an existing name with a different password)"
+        note += "."
+        if backup is not None:
+            note += f" The previous vault was saved as {backup.name}."
+        self._sync_note(note)
 
     def on_import_csv(self, *_args) -> None:
         gtk = self.gtk
@@ -3118,6 +3509,7 @@ class PasswordWindow:
             incoming = parse_password_csv(text)
             before = len(self.saved)
             updated, splits = merge_entries(self.saved, incoming, conflict_suffix=" (imported)")
+            self._backup_before("before-csv-import")
             write_vault(self.vault_key, updated)
         except ValueError as exc:
             self._sync_note(str(exc))
@@ -3215,6 +3607,7 @@ class PasswordWindow:
         context.add_class("app")
         if self.dark:
             context.add_class("dark")
+        self._track_activity(dialog)
 
     def _card(self):
         outer = self.gtk.Box(orientation=self.gtk.Orientation.VERTICAL)
@@ -3797,6 +4190,21 @@ class PasswordWindow:
         self.export_button.connect("clicked", self.on_export_vault)
         self.import_button.connect("clicked", self.on_import_vault)
         files.pack_start(file_row, False, False, 0)
+        backup_hint = gtk.Label(
+            label=(
+                f"An encrypted backup is kept each day you change the vault (last {MAX_VAULT_BACKUPS}), "
+                f"and before each import, merge, or CSV import (also the last {MAX_VAULT_BACKUPS})."
+            ),
+            xalign=0,
+        )
+        backup_hint.set_line_wrap(True)
+        backup_hint.get_style_context().add_class("hint")
+        files.pack_start(backup_hint, False, False, 0)
+        self.restore_backup_button = gtk.Button(label="Restore backup")
+        self.restore_backup_button.get_style_context().add_class("secondary")
+        self.restore_backup_button.set_halign(gtk.Align.START)
+        self.restore_backup_button.connect("clicked", self.on_restore_backup)
+        files.pack_start(self.restore_backup_button, False, False, 0)
         csv_row = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=8)
         self.import_csv_button = gtk.Button(label="Import CSV")
         self.export_csv_button = gtk.Button(label="Export CSV")
@@ -5870,6 +6278,8 @@ class PasswordWindow:
         gtk = self.gtk
         dialog = gtk.Dialog(title="Send vault", transient_for=self.window, modal=True)
         self._match_dialog(dialog)
+        # Sending reads only the encrypted file, so an idle lock may happen underneath.
+        dialog._lp_lock_safe = True
         dialog.add_button("Cancel", gtk.ResponseType.CANCEL)
         content = dialog.get_content_area()
         content.set_margin_top(16)
@@ -6009,12 +6419,37 @@ class PasswordWindow:
     def _merge_or_store(self, blob: bytes) -> None:
         path = vault_path()
         if not path.is_file():
-            store_vault_blob(blob, path)
-            self._prepare_saved()
-            self.show_section("saved")
-            self._sync_note(
-                "Vault received. The passphrase was not sent. Unlock with the same passphrase."
+            # Keep a received vault only once it unlocks here. Otherwise a device
+            # that answered the pairing broadcast first could plant its own vault.
+            message = (
+                "Enter the passphrase or recovery key for the vault you received. "
+                "Nothing is saved until it unlocks."
             )
+            while True:
+                secret = self._prompt_passphrase(confirm=False, message=message)
+                if secret is None:
+                    self._sync_note("Nothing was saved from the other device.")
+                    return
+                try:
+                    material, items = open_vault_bytes(secret, blob)
+                except ValueError as exc:
+                    message = f"{exc} Try again, or cancel to save nothing."
+                    continue
+                break
+            store_vault_blob(blob, path)
+            if not material.recovery_wrap:
+                self._prepare_saved()
+                self.show_section("saved")
+                self._sync_note("Vault received. Unlock it to add a recovery key. The passphrase was not sent.")
+                return
+            self.vault_key = material
+            self.saved = items
+            self.locked = False
+            self.showing_saved = False
+            self._update_lock_button()
+            self.show_section("saved")
+            self._refresh_saved_rows()
+            self._sync_note("Vault received and unlocked. The passphrase was not sent.")
             return
         if not self._ensure_vault_key():
             self._sync_note("Unlock this computer's vault before merging. Nothing was replaced.")
@@ -6045,8 +6480,15 @@ class PasswordWindow:
             self._finish_merge(incoming)
             return
 
+    def _backup_before(self, reason: str) -> None:
+        try:
+            backup_vault_file(reason=reason)
+        except (OSError, ValueError):
+            pass
+
     def _finish_merge(self, incoming: list[SavedPassword]) -> None:
         merged, splits = merge_saved(self.saved, incoming)
+        self._backup_before("before-merge")
         write_vault(self.vault_key, merged)
         self.saved = merged
         self.locked = False
@@ -6100,10 +6542,27 @@ class PasswordWindow:
             confirm_entry.set_input_purpose(gtk.InputPurpose.PASSWORD)
             confirm_entry.set_placeholder_text("Repeat the passphrase")
             content.pack_start(confirm_entry, False, False, 0)
+            strength = gtk.Label(label="", xalign=0)
+            strength.set_line_wrap(True)
+            strength.set_max_width_chars(42)
+            strength.get_style_context().add_class("hint")
+            content.pack_start(strength, False, False, 0)
+            entry.connect(
+                "changed",
+                lambda widget: strength.set_text(generator.passphrase_strength_label(widget.get_text())),
+            )
+            tip = gtk.Label(label=PASSPHRASE_TIP, xalign=0)
+            tip.set_line_wrap(True)
+            tip.set_max_width_chars(42)
+            tip.get_style_context().add_class("hint")
+            content.pack_start(tip, False, False, 0)
         problem = gtk.Label(label="", xalign=0)
         problem.set_line_wrap(True)
         problem.get_style_context().add_class("danger")
         content.pack_start(problem, False, False, 0)
+        for field in (entry, confirm_entry):
+            if field is not None:
+                field.connect("changed", lambda *_args: problem.set_text(""))
         dialog.show_all()
         entry.grab_focus()
         entry.connect("activate", lambda *_args: dialog.response(gtk.ResponseType.OK))
@@ -6119,6 +6578,11 @@ class PasswordWindow:
                     f"Use at least {MIN_PASSPHRASE_LENGTH} characters for the passphrase."
                 )
                 continue
+            if confirm:
+                weakness = generator.passphrase_problem(first)
+                if weakness is not None:
+                    problem.set_text(weakness)
+                    continue
             if first != second:
                 problem.set_text("Those passphrases do not match.")
                 continue
@@ -6159,6 +6623,17 @@ class PasswordWindow:
         copy.get_style_context().add_class("secondary")
         copy.connect("clicked", lambda *_args: self.on_copy_text(recovery_key))
         content.pack_start(copy, False, False, 0)
+        copy_warning = gtk.Label(
+            label=(
+                "Writing the key on paper is safer. Other apps and clipboard managers "
+                "can read what you copy until it is cleared."
+            ),
+            xalign=0,
+        )
+        copy_warning.set_line_wrap(True)
+        copy_warning.set_max_width_chars(42)
+        copy_warning.get_style_context().add_class("hint")
+        content.pack_start(copy_warning, False, False, 0)
         check = gtk.CheckButton(label="I wrote this down")
         check.connect("toggled", lambda widget: continue_button.set_sensitive(widget.get_active()))
         content.pack_start(check, False, False, 0)
@@ -6167,14 +6642,14 @@ class PasswordWindow:
         dialog.destroy()
         return response == gtk.ResponseType.OK and check.get_active()
 
-    def _ensure_vault_key(self) -> bool:
+    def _ensure_vault_key(self, message: str | None = None) -> bool:
         if self.vault_key is not None:
             return True
         vault = vault_path()
         plain = saved_passwords_path()
         try:
             if vault.exists():
-                phrase = self._prompt_passphrase(confirm=False)
+                phrase = self._prompt_passphrase(confirm=False, message=message)
                 if phrase is None:
                     self.status.set_text("Not saved. Saved passwords stay locked.")
                     return False
