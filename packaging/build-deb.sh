@@ -80,16 +80,23 @@ Section: utils
 Priority: optional
 Architecture: all
 Depends: python3 (>= 3.10), python3-gi, python3-gi-cairo, gir1.2-gtk-3.0, python3-cryptography, xclip
-Maintainer: Local Password <local-password@localhost>
-Description: Local password generator and encrypted vault
- Generate passwords and word passphrases in Create, manage saved logins in
- Vault, and choose appearance, auto-lock, clipboard clearing and backups
- in Settings. Password generation and encrypted storage work offline.
- Save keeps a named password, locked with a passphrase, after the window closes.
- A recovery key is shown once. Either it or the passphrase opens saved passwords.
- If both are lost, the saved passwords cannot be recovered.
- Each generated password can be saved on its own.
- Send vault opens a port only while another device pulls the encrypted file.
+Maintainer: Ronnie Samuel <79293620+Rj268@users.noreply.github.com>
+Homepage: https://github.com/Rj268/local-password
+Description: Password manager with an encrypted vault on this computer
+ Generate passwords and word passphrases and keep logins in an encrypted
+ vault on your own devices. With the browser extension, a login is filled
+ only after you approve it. There is no account and no telemetry; the
+ optional breach check sends only a short hash prefix.
+ .
+ A passphrase locks the vault, and a recovery key is shown once. Either
+ one opens it; if both are lost, the saved passwords cannot be recovered.
+ Encrypted backups are kept automatically.
+ .
+ To use the vault on several devices, choose a folder that Syncthing,
+ Dropbox or a similar app shares: each device writes its own encrypted
+ file there and merges the others'. Send vault moves the encrypted file
+ over the local network instead, opening a port only while another
+ device pulls it.
 EOF
 
 cat > "$PKG/DEBIAN/postinst" <<'EOF'
