@@ -69,8 +69,13 @@ not validated by this preview.
 
 Use synthetic test entries before real accounts. Test approval/cancellation,
 wrong passphrase, wrong site/subdomain/port, archived entries, navigation during
-unlock, and pages with multiple or embedded login forms. Both packaged-host
-and real-browser checks remain required before public distribution.
+unlock, and pages with multiple or embedded login forms.
+
+A real fill has been run on Linux in Chrome 157 and Firefox 161 with the store
+packages and the open desktop app: popup, unlock, choosing one of two matching
+logins, fill without submit. Both runs used `browser_native.py` from source as
+the host. The PyInstaller host from `build_native_host.py`, Brave, Windows and
+macOS still need the same check before public distribution.
 
 ## Safari
 

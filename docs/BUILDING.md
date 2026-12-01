@@ -46,6 +46,8 @@ sh packaging/build-deb.sh
 
 GUI tests require a display or Xvfb. The package workflow validates Ubuntu 22.04 and 24.04. Native Wayland clipboard behavior needs separate testing.
 
+The package uses the last commit's time for file dates (or `SOURCE_DATE_EPOCH` if set), so the same commit builds the same `.deb`. Before a release, `python3 packaging/linux/verify-package.py` checks its file list and `lintian -I --pedantic dist/local-password_VERSION_all.deb` should print nothing. The only override, in `usr/share/lintian/overrides/local-password`, covers the wordlist and its license, which the app reads at run time from `usr/share/local-password/`.
+
 ## Windows
 
 The window is ready to build on Windows. Saved passwords go in `%LOCALAPPDATA%\local-password\saved.vault`. Copy uses the Windows clipboard. Build on Windows using MSYS2 UCRT64. The packaged application bundles Python and GTK; users do not need to install Python separately.
@@ -142,4 +144,5 @@ The script also rewrites the matching `<queries>` block in `AndroidManifest.xml`
 
 - `python3 extensions/build.py` writes the unpacked extension folders and development ZIPs to `dist/extensions/`, and byte-identical store ZIPs to `dist/extensions/store/`. Pass `--output DIR` to build elsewhere. Bump `VERSION` in that script for each store upload.
 - `site/` is the static project website (English and Spanish). Preview it with `python3 -m http.server 8000 --bind 127.0.0.1 --directory site`.
-- `tests/test_store_packages.py` and `tests/test_site.py` run with the desktop tests and check package contents, store length limits, and that the site loads only its own files.
+- `tests/test_store_packages.py` and `tests/test_site.py` run with the desktop tests and check package contents, store length limits, store image sizes, and that the site loads only its own files.
+- Store screenshots and the Play feature graphic are committed; [STORE_LISTINGS.md](STORE_LISTINGS.md) says how they were made and how to redo them.

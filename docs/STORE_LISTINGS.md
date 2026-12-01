@@ -51,15 +51,46 @@ ID stays `browser@localpassword.app`.
 - **Source code:** the ZIP is the source. Nothing is bundled, minified or
   generated except `manifest.json`, which `extensions/build.py` writes.
 - **Categories:** Privacy & Security.
-- Only Chrome has had manual fill testing so far. Test the package in Firefox
-  and Brave before submitting.
+- **Platforms:** desktop Firefox only. The extension needs the desktop app,
+  which does not run on Android. The package needs Firefox 140 or later
+  because of `data_collection_permissions`.
+- `npx addons-linter dist/extensions/store/local-password-firefox-VERSION.zip`
+  reports no errors and one warning, which is about Firefox for Android
+  (`KEY_FIREFOX_ANDROID_UNSUPPORTED_BY_MIN_VERSION`). Leaving Android unticked
+  on upload is the answer to it.
+
+### Screenshots
+
+`extensions/store/screenshots/` holds three 1280 × 800 screenshots for both
+stores: the popup on a sign-in page, the desktop app asking which login to
+fill, and the filled form, not submitted. They come from a real fill in
+Chrome 157 on Linux with the desktop app, on a demo page served from this
+computer (`accounts.example.test`) and a vault with synthetic entries only.
+The same fill was run in Firefox 161 with the store package loaded as a
+temporary add-on. Brave has not been tried.
 
 ## Google Play
 
 `android/fastlane/metadata/android/` uses the fastlane `supply` layout, which
 F-Droid also reads. It contains the title, short and full descriptions for
-`en-US` and `es-419`, and the 512 × 512 icon. Add
-`changelogs/VERSION_CODE.txt` (500 characters at most) for each release.
+`en-US` and `es-419`, the 512 × 512 icon, a 1024 × 500 feature graphic for
+each language, and four 1080 × 1920 phone screenshots in `en-US` (Play shows
+them for Spanish too). Add `changelogs/VERSION_CODE.txt` (500 characters at
+most) for each release.
+
+The app blocks screenshots (`FLAG_SECURE`). The phone screenshots come from a
+local debug build with that line commented out, never committed, run with a
+vault of synthetic entries and the screen set to 1080 × 1920 so it stays
+within Play's 2:1 limit. To redo the feature graphic after a text change:
+
+```bash
+google-chrome --headless=new --hide-scrollbars --window-size=1024,500 \
+  --screenshot=featureGraphic.png "file://$PWD/tools/feature_graphic.html?lang=en"
+```
+
+Use `?lang=es` for `es-419`. Save the result as a 24-bit PNG without alpha;
+`tests/test_store_packages.py` checks the sizes and format of every store
+image.
 
 ### Data safety answers
 
@@ -75,11 +106,9 @@ F-Droid also reads. It contains the title, short and full descriptions for
 
 ### Still needed before submission
 
-- A feature graphic (1024 × 500) and at least two phone screenshots. The app
-  blocks screenshots (`FLAG_SECURE`), so capture them from a build made for that
-  purpose, with synthetic entries only.
-- Store screenshots for the extension, taken from a real sign-in with the
-  desktop app.
+- A support email address that someone reads. Play and the Chrome Web Store
+  both show one on the listing; the GitHub no-reply address used for the
+  Debian package cannot receive mail.
 - Check Play's current target API level (the app targets 36) and the
   closed-testing rule for new personal developer accounts.
 - The content rating questionnaire (no user-generated content, ads or
