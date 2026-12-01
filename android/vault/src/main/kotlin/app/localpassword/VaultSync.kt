@@ -22,8 +22,20 @@ object VaultSync {
     private val MAGIC = "LPS1".toByteArray(Charsets.US_ASCII)
     private const val CODE_LENGTH = 6
     const val UDP_PORT = 39221
-    private const val MAX_VAULT_BYTES = 1_048_576
+    // About 6,000 entries with full notes and history. 1.31.10 and earlier stop at 1 MiB.
+    const val MAX_VAULT_BYTES = 16 * 1024 * 1024
+    private const val MAX_VAULT_MEGABYTES = MAX_VAULT_BYTES / (1024 * 1024)
     private const val OFFER_SECONDS = 120
+
+    fun tooLargeToSend(): String = VaultText.text(
+        "This vault is larger than %1\$s MB, too large to send over the network. Use Export vault and copy the file to the other device instead.",
+        MAX_VAULT_MEGABYTES,
+    )
+
+    fun tooLargeToReceive(): String = VaultText.text(
+        "The other device's vault is larger than %1\$s MB, too large to receive over the network. Use Export vault on that device and copy the file here instead.",
+        MAX_VAULT_MEGABYTES,
+    )
     // Three guesses at a 6-digit code succeed with probability 3 in 1,000,000.
     const val MAX_WRONG_CODES = 3
     val TOO_MANY_WRONG_CODES: String
@@ -73,9 +85,10 @@ object VaultSync {
 
         init {
             val magic = if (payload.size >= 3) payload.copyOfRange(0, 3) else ByteArray(0)
-            if (!magic.contentEquals("LPV".toByteArray(Charsets.US_ASCII)) || payload.size > MAX_VAULT_BYTES) {
+            if (!magic.contentEquals("LPV".toByteArray(Charsets.US_ASCII))) {
                 throw VaultException(VaultText.text("The saved password file is damaged."))
             }
+            if (payload.size > MAX_VAULT_BYTES) throw VaultException(tooLargeToSend())
         }
 
         fun start() {
@@ -266,7 +279,9 @@ object VaultSync {
                 ((lengthBytes[1].toInt() and 0xff) shl 16) or
                 ((lengthBytes[2].toInt() and 0xff) shl 8) or
                 (lengthBytes[3].toInt() and 0xff)
-            if (length < 48 || length > MAX_VAULT_BYTES) {
+            // A length above 2 GiB reads as negative.
+            if (length < 0 || length > MAX_VAULT_BYTES) throw VaultException(tooLargeToReceive())
+            if (length < 48) {
                 throw VaultException(VaultText.text("The saved password file is damaged."))
             }
             val blob = readExact(connection.getInputStream(), length)

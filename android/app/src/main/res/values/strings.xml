@@ -492,6 +492,8 @@
     <string name="vault_that_pairing_code_was_refused">That pairing code was refused.</string>
     <string name="vault_the_other_device_closed_the_connection">The other device closed the connection.</string>
     <string name="vault_could_not_reach_the_other_device">Could not reach the other device.</string>
+    <string name="vault_this_vault_is_larger_than_mb">This vault is larger than %1$s MB, too large to send over the network. Use Export vault and copy the file to the other device instead.</string>
+    <string name="vault_the_other_device_s_vault_is_larger">The other device\'s vault is larger than %1$s MB, too large to receive over the network. Use Export vault on that device and copy the file here instead.</string>
     <string name="vault_the_other_device_s_address_needs">The other device\'s address needs a port, such as 192.168.1.20:12345.</string>
     <plurals name="vault_same_password_as_other_saved_entries">
         <item quantity="one">Same password as %1$s other saved entry.</item>
