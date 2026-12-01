@@ -1963,10 +1963,15 @@ class VaultSafetyWindowTests(unittest.TestCase):
                 ("Email (imported)", "different-secret"),
             ],
         )
-        backups = password_app.list_vault_backups()
-        self.assertEqual(len(backups), 1)
-        self.assertTrue(backups[0].name.endswith("-before-import.vault"))
-        self.assertEqual(backups[0].read_bytes(), self.before)
+        # Saving the merge may also take the day's first automatic backup; the
+        # copy that matters here is the one made just before the import.
+        before_import = [
+            backup
+            for backup in password_app.list_vault_backups()
+            if backup.name.endswith("-before-import.vault")
+        ]
+        self.assertEqual(len(before_import), 1)
+        self.assertEqual(before_import[0].read_bytes(), self.before)
         self.assertEqual(sorted(item.name for item in self.window.saved), ["Bank", "Email", "Email (imported)"])
         self.assertIn("Merged 2 new entries", self.window.sync_status.get_text())
 
