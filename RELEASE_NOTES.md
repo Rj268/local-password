@@ -5,6 +5,8 @@
 Security, data-safety, and performance work. Not yet released.
 
 - Desktop **Import vault** now asks for the imported vault's passphrase or recovery key and shows how many entries it holds before anything changes. A wrong secret leaves the current vault untouched.
+- Desktop **Import vault** merges into the current vault by default. **Replace this vault** is an explicit choice. **Restore backup** still replaces, after confirmation.
+- Desktop **Receive vault** on a computer with no vault saves the received vault only after it unlocks, so another device on the network cannot plant one.
 - Desktop keeps encrypted automatic backups in `backups/` next to the vault: one per day of changes (last 10), and one before every import, merge, or CSV import (a separate last 10). **Settings → Restore backup** opens that folder. Backups stay sealed with the passphrase in use when they were made. Changing the passphrase removes this vault's backups and keeps backups of a vault that an import replaced.
 - Desktop auto-lock now counts typing and clicks in dialogs as activity. When it fires with a dialog open, it closes the dialog and locks instead of waiting. A save that races a lock now reports the vault is locked instead of crashing.
 - Windows: clipboard calls declare their 64-bit signatures, and copied passwords are excluded from clipboard history (Win+V) and cloud clipboard sync.
