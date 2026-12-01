@@ -1913,7 +1913,8 @@ class VaultSafetyWindowTests(unittest.TestCase):
         source.write_bytes(blob)
         return source
 
-    def _import(self, source: Path, secrets: list, *, confirm=True):
+    def _import(self, source: Path, secrets: list, *, confirm=True, response=None, offer_merge=True):
+        """Run Import with scripted answers. ``response`` overrides the answer to non-file dialogs."""
         gtk = self.gtk
         answers = iter(secrets)
         prompts: list[str] = []
@@ -1925,14 +1926,81 @@ class VaultSafetyWindowTests(unittest.TestCase):
         def run(dialog):
             if isinstance(dialog, gtk.FileChooserDialog):
                 return gtk.ResponseType.OK
+            if response is not None:
+                return response
             return gtk.ResponseType.OK if confirm else gtk.ResponseType.CANCEL
 
         self.window._prompt_passphrase = prompt
         with patch.object(gtk.Dialog, "run", run), patch.object(
             gtk.FileChooserDialog, "get_filename", return_value=str(source)
         ):
-            self.window.on_import_vault()
+            self.window.on_import_vault(offer_merge=offer_merge)
         return prompts
+
+    def _other_vault(self, items=None) -> bytes:
+        other = _backup_material("other-passphrase")
+        scratch = Path(self.directory.name) / "other.vault"
+        password_app.write_vault(
+            other, items or [password_app.SavedPassword("Bank", "bank-secret")], scratch
+        )
+        return scratch.read_bytes()
+
+    def test_import_merges_by_default_after_backing_up(self):
+        blob = self._other_vault(
+            [
+                password_app.SavedPassword("Bank", "bank-secret"),
+                password_app.SavedPassword("Email", "different-secret"),
+            ]
+        )
+        prompts = self._import(self._write_import(blob), ["other-passphrase", "current-passphrase"])
+        self.assertIn("vault on this computer", prompts[1])
+        _key, items = password_app.open_vault("current-passphrase")
+        self.assertEqual(
+            sorted((item.name, item.password) for item in items),
+            [
+                ("Bank", "bank-secret"),
+                ("Email", "current-secret"),
+                ("Email (imported)", "different-secret"),
+            ],
+        )
+        # Saving the merge may also take the day's first automatic backup; the
+        # copy that matters here is the one made just before the import.
+        before_import = [
+            backup
+            for backup in password_app.list_vault_backups()
+            if backup.name.endswith("-before-import.vault")
+        ]
+        self.assertEqual(len(before_import), 1)
+        self.assertEqual(before_import[0].read_bytes(), self.before)
+        self.assertEqual(sorted(item.name for item in self.window.saved), ["Bank", "Email", "Email (imported)"])
+        self.assertIn("Merged 2 new entries", self.window.sync_status.get_text())
+
+    def test_merge_needs_this_computers_vault_to_unlock(self):
+        blob = self._other_vault()
+        self._import(self._write_import(blob), ["other-passphrase", None])
+        self.assertEqual(password_app.vault_path().read_bytes(), self.before)
+        self.assertEqual(password_app.list_vault_backups(), [])
+        self.assertIn("Nothing was changed", self.window.sync_status.get_text())
+
+    def test_restore_backup_replaces_after_confirmation(self):
+        blob = self._other_vault()
+        self._import(self._write_import(blob), ["other-passphrase"], offer_merge=False)
+        self.assertEqual(password_app.vault_path().read_bytes(), blob)
+        self.assertEqual(password_app.list_vault_backups()[0].read_bytes(), self.before)
+
+    def test_received_vault_is_saved_only_after_it_unlocks(self):
+        password_app.vault_path().unlink()
+        blob = self._other_vault()
+        answers = iter(["not-the-passphrase", None])
+        self.window._prompt_passphrase = lambda **_kwargs: next(answers, None)
+        self.window._merge_or_store(blob)
+        self.assertFalse(password_app.vault_path().exists())
+        self.assertIn("Nothing was saved", self.window.sync_status.get_text())
+        self.window._prompt_passphrase = lambda **_kwargs: "other-passphrase"
+        self.window._merge_or_store(blob)
+        self.assertEqual(password_app.vault_path().read_bytes(), blob)
+        self.assertIsNotNone(self.window.vault_key)
+        self.assertEqual([item.name for item in self.window.saved], ["Bank"])
 
     def test_damaged_vault_with_a_valid_header_never_replaces_the_current_one(self):
         source = self._write_import(b"LPV2" + os.urandom(44))
@@ -1961,13 +2029,17 @@ class VaultSafetyWindowTests(unittest.TestCase):
         self.assertEqual(password_app.vault_path().read_bytes(), self.before)
         self.assertEqual(password_app.list_vault_backups(), [])
 
-    def test_verified_import_backs_up_the_current_vault_then_unlocks_the_new_one(self):
+    def test_replace_is_explicit_backs_up_the_current_vault_then_unlocks_the_new_one(self):
         other = _backup_material("other-passphrase")
         scratch = Path(self.directory.name) / "other.vault"
         incoming = [password_app.SavedPassword("Bank", "bank-secret")]
         password_app.write_vault(other, incoming, scratch)
         blob = scratch.read_bytes()
-        self._import(self._write_import(blob), ["other-passphrase"])
+        self._import(
+            self._write_import(blob),
+            ["other-passphrase"],
+            response=password_app.IMPORT_REPLACE_RESPONSE,
+        )
         self.assertEqual(password_app.vault_path().read_bytes(), blob)
         backups = password_app.list_vault_backups()
         self.assertEqual(len(backups), 1)
