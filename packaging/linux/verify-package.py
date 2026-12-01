@@ -24,7 +24,7 @@ expected = {
     'usr/share/icons/hicolor/256x256/apps/local-password.png',
 }
 expected.update('usr/share/local-password/' + name for name in (
-    'password_app.py', 'random_password_generator.py', 'vault_sync.py',
+    'password_app.py', 'random_password_generator.py', 'vault_sync.py', 'folder_sync.py',
     'vault_model.py', 'vault_health.py', 'breach_check.py', 'totp.py', 'browser_bridge.py', 'i18n.py',
     'eff_large_wordlist.txt', 'eff_large_wordlist.LICENSE.txt',
     'local-password.svg', 'local-password.png'))

@@ -37,6 +37,7 @@ from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
 
+import folder_sync
 import random_password_generator as generator
 import vault_sync
 from browser_bridge import BridgeServer, BrowserSession
@@ -120,6 +121,7 @@ SAVED_SORT_CHANGED = "changed"
 SAVED_SORT_MODES = (SAVED_SORT_NAME, SAVED_SORT_RECENT, SAVED_SORT_CHANGED)
 SAVED_PAGE_SIZE = 100
 SEARCH_DEBOUNCE_MS = 150
+FOLDER_SYNC_SECONDS = 45
 DEFAULT_CLIPBOARD_CLEAR_SECONDS = 30
 DEFAULT_AUTO_LOCK_SECONDS = 300
 CLIPBOARD_CLEAR_OPTIONS = (
@@ -2770,6 +2772,7 @@ class PasswordWindow:
         # reads or writes the file, so the fingerprint is taken here.
         if material is None:
             self._browser_session.end()
+        unlocking = material is not None and getattr(self, "_vault_key", None) is None
         self._vault_key = material
         self._vault_fingerprint: str | None = None
         if material is not None:
@@ -2777,6 +2780,8 @@ class PasswordWindow:
                 self._vault_fingerprint = vault_fingerprint()
             except OSError:
                 pass
+        if unlocking:
+            self._schedule_folder_sync()
 
     def _commit_vault(self, items: list[SavedPassword]) -> None:
         """Write the vault, refusing when another window or app changed the file first."""
@@ -2789,6 +2794,8 @@ class PasswordWindow:
             self._vault_fingerprint = vault_fingerprint()
         except OSError:
             self._vault_fingerprint = None
+        if not self._folder_syncing:
+            self._schedule_folder_sync()
 
     def _reload_changed_vault(self) -> None:
         try:
@@ -2817,6 +2824,11 @@ class PasswordWindow:
         self.current = ""
         self._browser_session = BrowserSession()
         self._browser_bridge: BridgeServer | None = None
+        self.folder_settings = folder_sync.load_settings()
+        self.folder_outcome: folder_sync.SyncOutcome | None = None
+        self._folder_syncing = False
+        self._folder_sync_source = 0
+        self._folder_timer_source = 0
 
         self.window = gtk.Window(title=_("Local Password"))
         self.window.set_default_size(1040, 720)
@@ -2950,6 +2962,9 @@ class PasswordWindow:
         self._build_manager(saved_inner)
         self._track_activity(self.window)
         self._arm_auto_lock_timer()
+        self.window.connect("destroy", lambda *_args: self._stop_folder_sync())
+        self._arm_folder_timer()
+        self._show_folder_settings()
 
     def set_theme_mode(self, mode: str) -> None:
         chosen = mode.casefold().strip()
@@ -3477,6 +3492,7 @@ class PasswordWindow:
         except (OSError, ValueError) as exc:
             self._sync_note(str(exc) if isinstance(exc, ValueError) else _("Could not import that vault."))
             return
+        self._forget_folder_base()
         self.removed_entry = None
         self.undo_remove_button.hide()
         self.revealed_names.clear()
@@ -4422,6 +4438,49 @@ class PasswordWindow:
         self.sync_status.get_style_context().add_class("hint")
         transfer.pack_start(self.sync_status, False, False, 0)
         page.pack_start(transfer, False, False, 0)
+
+        folder = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=10)
+        folder.get_style_context().add_class("settings-block")
+        folder_label = gtk.Label(label=_("SYNC FOLDER"), xalign=0)
+        folder_label.get_style_context().add_class("eyebrow")
+        folder.pack_start(folder_label, False, False, 0)
+        folder_hint = gtk.Label(
+            label=_(
+                "Keeps your devices in step through a folder that Syncthing, Dropbox, iCloud Drive, "
+                "or a similar app shares. Each device writes its own encrypted file there. "
+                "The passphrase never leaves this computer."
+            ),
+            xalign=0,
+        )
+        folder_hint.set_line_wrap(True)
+        folder_hint.get_style_context().add_class("hint")
+        folder.pack_start(folder_hint, False, False, 0)
+        self.folder_path_label = gtk.Label(label="", xalign=0)
+        self.folder_path_label.set_line_wrap(True)
+        self.folder_path_label.set_selectable(True)
+        folder.pack_start(self.folder_path_label, False, False, 0)
+        folder_row = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=8)
+        self.choose_folder_button = gtk.Button(label=_("Choose sync folder"))
+        self.sync_now_button = gtk.Button(label=_("Sync now"))
+        self.stop_folder_button = gtk.Button(label=_("Turn off sync"))
+        for button in (self.choose_folder_button, self.sync_now_button, self.stop_folder_button):
+            button.get_style_context().add_class("secondary")
+            folder_row.pack_start(button, True, True, 0)
+        self.choose_folder_button.connect("clicked", self.on_choose_sync_folder)
+        self.sync_now_button.connect("clicked", self.on_sync_now)
+        self.stop_folder_button.connect("clicked", self.on_turn_off_folder_sync)
+        folder.pack_start(folder_row, False, False, 0)
+        self.join_device_button = gtk.Button(label=_("Use the other device's passphrase"))
+        self.join_device_button.get_style_context().add_class("secondary")
+        self.join_device_button.set_halign(gtk.Align.START)
+        self.join_device_button.set_no_show_all(True)
+        self.join_device_button.connect("clicked", self.on_join_other_device)
+        folder.pack_start(self.join_device_button, False, False, 0)
+        self.folder_status = gtk.Label(label="", xalign=0)
+        self.folder_status.set_line_wrap(True)
+        self.folder_status.get_style_context().add_class("hint")
+        folder.pack_start(self.folder_status, False, False, 0)
+        page.pack_start(folder, False, False, 0)
 
         about = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=10)
         about.get_style_context().add_class("settings-block")
@@ -6594,6 +6653,288 @@ class PasswordWindow:
                 self.manager_message.show()
         return False
 
+    def _arm_folder_timer(self) -> None:
+        from gi.repository import GLib
+
+        if self._folder_timer_source or not self.folder_settings.folder:
+            return
+        self._folder_timer_source = GLib.timeout_add_seconds(FOLDER_SYNC_SECONDS, self._folder_tick)
+
+    def _folder_tick(self) -> bool:
+        if not self.folder_settings.folder:
+            self._folder_timer_source = 0
+            return False
+        self.run_folder_sync()
+        return True
+
+    def _schedule_folder_sync(self) -> None:
+        """Sync soon after an unlock or a save, once the current handler returns."""
+        from gi.repository import GLib
+
+        if self._folder_sync_source or not self.folder_settings.folder:
+            return
+
+        def run() -> bool:
+            self._folder_sync_source = 0
+            self.run_folder_sync()
+            return False
+
+        self._folder_sync_source = GLib.timeout_add(300, run)
+
+    def _stop_folder_sync(self) -> None:
+        from gi.repository import GLib
+
+        for name in ("_folder_sync_source", "_folder_timer_source"):
+            source = getattr(self, name)
+            if source:
+                GLib.source_remove(source)
+                setattr(self, name, 0)
+
+    def _store_folder_settings(self, settings: folder_sync.SyncSettings) -> None:
+        self.folder_settings = settings
+        try:
+            folder_sync.store_settings(settings)
+        except (OSError, ValueError):
+            self._folder_note(_("Could not save the sync settings on this computer."))
+
+    def _forget_folder_base(self) -> None:
+        """The vault was replaced on purpose: merge it next time instead of deleting what it lacks."""
+        if self.folder_settings.folder and self.folder_settings.written:
+            self._store_folder_settings(folder_sync.forget_base(self.folder_settings))
+
+    def _folder_note(self, text: str) -> None:
+        self.folder_status.set_text(text)
+
+    def _show_folder_settings(self) -> None:
+        folder = self.folder_settings.folder
+        if folder:
+            self.folder_path_label.set_text(_("Syncing through {folder}").format(folder=folder))
+        else:
+            self.folder_path_label.set_text(_("Sync is off."))
+        self.sync_now_button.set_sensitive(bool(folder))
+        self.stop_folder_button.set_sensitive(bool(folder))
+        outcome = self.folder_outcome
+        self.join_device_button.set_visible(bool(folder) and outcome is not None and outcome.other_passphrase > 0)
+
+    def _folder_summary(self, outcome: folder_sync.SyncOutcome) -> str:
+        when = time.strftime("%H:%M")
+        if outcome.devices:
+            parts = [
+                ngettext(
+                    "Synced with {count} other device at {time}.",
+                    "Synced with {count} other devices at {time}.",
+                    outcome.devices,
+                ).format(count=outcome.devices, time=when)
+            ]
+        else:
+            parts = [_("Sync folder checked at {time}. No other device has synced there yet.").format(time=when)]
+        changes = outcome.added + outcome.updated + outcome.removed if outcome.items is not None else 0
+        if changes:
+            parts.append(
+                _("Here: {added} added, {updated} updated, {removed} removed.").format(
+                    added=outcome.added, updated=outcome.updated, removed=outcome.removed
+                )
+            )
+        if outcome.other_passphrase:
+            parts.append(
+                ngettext(
+                    "{count} device uses a different passphrase, so its passwords were not read.",
+                    "{count} devices use a different passphrase, so their passwords were not read.",
+                    outcome.other_passphrase,
+                ).format(count=outcome.other_passphrase)
+            )
+        if outcome.unreadable:
+            parts.append(
+                ngettext(
+                    "{count} file could not be read yet. The sync app may still be copying it.",
+                    "{count} files could not be read yet. The sync app may still be copying them.",
+                    outcome.unreadable,
+                ).format(count=outcome.unreadable)
+            )
+        return " ".join(parts)
+
+    def run_folder_sync(self, *, manual: bool = False) -> bool:
+        """Merge with the other devices' files in the sync folder. Returns True when it ran.
+
+        Automatic runs wait while a dialog is open, since its caller writes with
+        the list it read before the dialog.
+        """
+        settings = self.folder_settings
+        if not settings.folder or self.vault_key is None or self._folder_syncing:
+            return False
+        if not manual and self._open_modal_windows():
+            return False
+        self._folder_syncing = True
+        try:
+            try:
+                outcome = folder_sync.sync_folder(Path(settings.folder), settings, self.vault_key, self.saved)
+            except ValueError as exc:
+                self._folder_note(str(exc))
+                return True
+            except OSError:
+                self._folder_note(_("Could not write to the sync folder. Check that it still exists and is writable."))
+                return True
+            if outcome.items is not None:
+                # The new base is stored only after the merged list is saved here, so a
+                # failed save makes the next run read this device's file as a peer
+                # instead of counting what it lacks as deletions.
+                try:
+                    self._commit_vault(outcome.items)
+                except VaultChangedError as exc:
+                    self._folder_note(str(exc))
+                    return True
+                except (OSError, ValueError):
+                    self._folder_note(_("Could not save the synced passwords on this computer."))
+                    return True
+                self.saved = outcome.items
+                names = {item.name for item in outcome.items}
+                self.revealed_names &= names
+                self.expanded_entries &= names
+                self._refresh_saved_rows()
+                if self.section == "dashboard":
+                    self._refresh_dashboard()
+            self._store_folder_settings(outcome.settings)
+            self.folder_outcome = outcome
+            self._folder_note(self._folder_summary(outcome))
+            self._show_folder_settings()
+            return True
+        finally:
+            self._folder_syncing = False
+
+    def on_choose_sync_folder(self, *_args) -> None:
+        gtk = self.gtk
+        self._note_activity()
+        if not vault_path().is_file():
+            self._folder_note(_("Save a password first. There is no vault to sync yet."))
+            return
+        dialog = gtk.FileChooserDialog(
+            title=_("Choose sync folder"),
+            transient_for=self.window,
+            action=gtk.FileChooserAction.SELECT_FOLDER,
+        )
+        dialog.add_button(_("Cancel"), gtk.ResponseType.CANCEL)
+        dialog.add_button(_("Use this folder"), gtk.ResponseType.OK)
+        if self.folder_settings.folder and Path(self.folder_settings.folder).is_dir():
+            dialog.set_current_folder(self.folder_settings.folder)
+        response = dialog.run()
+        chosen = dialog.get_filename()
+        dialog.destroy()
+        if response != gtk.ResponseType.OK or not chosen:
+            return
+        self.use_sync_folder(Path(chosen))
+
+    def use_sync_folder(self, folder: Path) -> None:
+        """Start syncing through [folder], keeping this device's name."""
+        folder = folder.resolve()
+        if folder == vault_path().parent.resolve():
+            self._folder_note(_("Choose a folder that your sync app shares, not the folder that holds the vault."))
+            return
+        if not self._unlock_for_folder(_("Unlock the vault to start syncing it.")):
+            self._folder_note(_("Unlock the vault to start syncing. Sync was not turned on."))
+            return
+        current = self.folder_settings
+        same = current.folder and Path(current.folder) == folder
+        self._store_folder_settings(
+            folder_sync.SyncSettings(str(folder), current.device, current.written if same else "")
+        )
+        self._show_folder_settings()
+        self._arm_folder_timer()
+        self.run_folder_sync(manual=True)
+
+    def _unlock_for_folder(self, message: str) -> bool:
+        if self.vault_key is not None:
+            return True
+        if not self._ensure_vault_key(message):
+            return False
+        self.revealed_names.clear()
+        self._clear_stale_lock_status()
+        self._update_lock_button()
+        self._refresh_saved_rows()
+        return True
+
+    def on_sync_now(self, *_args) -> None:
+        self._note_activity()
+        if not self._unlock_for_folder(_("Unlock the vault to sync it.")):
+            self._folder_note(_("Saved passwords are locked."))
+            return
+        self.run_folder_sync(manual=True)
+
+    def on_turn_off_folder_sync(self, *_args) -> None:
+        self._note_activity()
+        settings = self.folder_settings
+        if not settings.folder:
+            return
+        self._store_folder_settings(folder_sync.SyncSettings("", settings.device, ""))
+        self.folder_outcome = None
+        self._stop_folder_sync()
+        self._show_folder_settings()
+        if not settings.device:
+            self._folder_note(_("Sync is off."))
+            return
+        self._folder_note(
+            _(
+                "Sync is off. This device's file {name} stays in the folder so the other devices keep "
+                "what it shared; delete it there if this device should no longer take part."
+            ).format(name=folder_sync.file_name(settings.device))
+        )
+
+    def on_join_other_device(self, *_args) -> None:
+        """Switch this vault to the passphrase another device in the folder uses."""
+        gtk = self.gtk
+        self._note_activity()
+        settings = self.folder_settings
+        if not settings.folder or not self._ensure_vault_key():
+            return
+        secret = self._prompt_passphrase(
+            confirm=False,
+            message=_(
+                "Enter the passphrase or recovery key that the other device uses. "
+                "It is checked here and not sent anywhere."
+            ),
+        )
+        if secret is None:
+            return
+        try:
+            other = folder_sync.unlock_other_copy(Path(settings.folder), settings, self.vault_key, secret)
+        finally:
+            del secret
+        if other is None:
+            self._folder_note(_("That passphrase or recovery key did not open any other device's file in the sync folder."))
+            return
+        confirm = gtk.MessageDialog(
+            transient_for=self.window,
+            modal=True,
+            message_type=gtk.MessageType.WARNING,
+            buttons=gtk.ButtonsType.OK_CANCEL,
+            text=_("Use the other device's passphrase on this computer?"),
+        )
+        confirm.format_secondary_text(
+            _(
+                "Your passwords here are kept and merged with that device's. Afterwards this vault "
+                "opens only with the other device's passphrase or its recovery key, not the current ones. "
+                "The current vault is copied to Backups first; that copy still opens with the current passphrase."
+            )
+        )
+        answer = confirm.run()
+        confirm.destroy()
+        if answer != gtk.ResponseType.OK:
+            self._folder_note(_("Nothing was changed."))
+            return
+        self._backup_before("before-merge")
+        try:
+            write_vault(other, self.saved, expect_fingerprint=self._vault_fingerprint)
+        except VaultChangedError:
+            self._folder_note(
+                _("The vault was changed by another Local Password window or another app, so the passphrase "
+                "was not switched. Try again.")
+            )
+            return
+        except (OSError, ValueError):
+            self._folder_note(_("Could not rewrite the vault with the other device's passphrase."))
+            return
+        self.vault_key = other
+        self.run_folder_sync(manual=True)
+
     def on_send_vault(self, *_args) -> None:
         """Offer the encrypted vault until another device presents the pairing code."""
         path = vault_path()
@@ -6785,6 +7126,7 @@ class PasswordWindow:
             except VaultChangedError:
                 pass
             else:
+                self._forget_folder_base()
                 if not material.recovery_wrap:
                     self._prepare_saved()
                     self.show_section("saved")
@@ -7802,4 +8144,7 @@ class PasswordWindow:
 
 
 if __name__ == "__main__":
+    # Modules that import password_app lazily (folder_sync) must get this running
+    # copy, not a second one loaded from the same file.
+    sys.modules.setdefault("password_app", sys.modules[__name__])
     main()

@@ -1,0 +1,237 @@
+"""Two desktop windows, each with its own data folder, kept in step through one sync folder."""
+
+from __future__ import annotations
+
+import os
+import tempfile
+import time
+import unittest
+from contextlib import contextmanager
+from pathlib import Path
+from unittest.mock import patch
+
+import folder_sync as sync
+import password_app
+from tests.test_folder_sync import Device
+from vault_model import SavedPassword
+
+FAST_N = 2**14
+PASSPHRASE = "correct horse battery"
+OTHER_PASSPHRASE = "another horse battery staple"
+
+
+@unittest.skipUnless(os.environ.get("DISPLAY"), "needs a graphical session")
+class FolderSyncWindowTests(unittest.TestCase):
+    def setUp(self) -> None:
+        import gi
+
+        gi.require_version("Gtk", "3.0")
+        gi.require_version("Gdk", "3.0")
+        from gi.repository import Gdk, Gtk
+
+        self.gtk = Gtk
+        self.gdk = Gdk
+        password_app.install_styles(Gtk, Gdk)
+        self.directory = tempfile.TemporaryDirectory()
+        root = Path(self.directory.name)
+        self.folder = root / "Sync"
+        self.folder.mkdir()
+        self.homes = {name: root / name for name in ("laptop", "desktop")}
+        self.material = password_app.new_vault_key(PASSPHRASE, password_app.new_recovery_key(), n=FAST_N)
+        self.windows: dict[str, password_app.PasswordWindow] = {}
+        start = [SavedPassword("Mail", "Synthetic-Mail-Value-42!"), SavedPassword("Bank", "Synthetic-Bank-Value-42!")]
+        for name in self.homes:
+            with self.on(name):
+                password_app.write_vault(self.material, start, auto_backup=False)
+                window = password_app.PasswordWindow(Gtk, Gdk)
+                window.saved = password_app.items_from_same_vault(password_app.vault_path().read_bytes(), self.material)
+                window.vault_key = self.material
+                window.locked = False
+                window.show_section("saved")
+                self.windows[name] = window
+
+    def tearDown(self) -> None:
+        for window in self.windows.values():
+            window._cancel_pending_search()
+            window.window.destroy()
+        while self.gtk.events_pending():
+            self.gtk.main_iteration_do(False)
+        self.directory.cleanup()
+
+    @contextmanager
+    def on(self, name: str):
+        with patch.dict(os.environ, {"XDG_DATA_HOME": str(self.homes[name])}):
+            yield
+
+    def sync(self, name: str) -> password_app.PasswordWindow:
+        window = self.windows[name]
+        with self.on(name):
+            self.assertTrue(window.run_folder_sync(manual=True))
+        return window
+
+    def stored(self, name: str, material=None) -> dict[str, SavedPassword]:
+        with self.on(name):
+            blob = password_app.vault_path().read_bytes()
+        items = password_app.items_from_same_vault(blob, material or self.material)
+        return {item.name: item for item in items}
+
+    def start_syncing(self, *names: str) -> None:
+        for name in names:
+            with self.on(name):
+                self.windows[name].use_sync_folder(self.folder)
+
+    def test_edits_and_deletions_reach_the_other_window_and_its_vault(self) -> None:
+        self.start_syncing("laptop", "desktop")
+        laptop, desktop = self.windows["laptop"], self.windows["desktop"]
+        self.assertEqual(len(list(self.folder.glob("*.lpsync"))), 2)
+        self.assertIn(str(self.folder.resolve()), laptop.folder_path_label.get_text())
+
+        with self.on("laptop"):
+            laptop.on_toggle_favorite(next(item for item in laptop.saved if item.name == "Mail"))
+        self.sync("laptop")
+        self.sync("desktop")
+        self.assertTrue(next(item for item in desktop.saved if item.name == "Mail").favorite)
+        self.assertTrue(self.stored("desktop")["Mail"].favorite)
+        self.assertIn("Synced with 1 other device", desktop.folder_status.get_text())
+
+        with self.on("desktop"), patch.object(desktop, "_confirm_remove", return_value=True):
+            desktop.on_remove("Bank")
+        self.sync("desktop")
+        self.sync("laptop")
+        self.assertEqual(sorted(item.name for item in laptop.saved), ["Mail"])
+        self.assertEqual(sorted(self.stored("laptop")), ["Mail"])
+        self.assertIn("1 removed", laptop.folder_status.get_text())
+
+    def test_settings_live_beside_the_vault_and_survive_a_restart(self) -> None:
+        self.start_syncing("laptop")
+        with self.on("laptop"):
+            path = sync.settings_path()
+            self.assertEqual(path.parent, password_app.vault_path().parent)
+            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+            reopened = password_app.PasswordWindow(self.gtk, self.gdk)
+        try:
+            self.assertEqual(reopened.folder_settings, self.windows["laptop"].folder_settings)
+            self.assertTrue(reopened.sync_now_button.get_sensitive())
+        finally:
+            reopened._cancel_pending_search()
+            reopened.window.destroy()
+
+    def test_a_failed_save_does_not_turn_the_other_devices_entries_into_deletions(self) -> None:
+        self.start_syncing("laptop")
+        laptop = self.windows["laptop"]
+        phone = Device(self.folder, self.material, list(laptop.saved))
+        phone.sync(1)
+        phone.put(SavedPassword("Shop", "Synthetic-Shop-Value-42!", modified="2026-12-01T00:00:05Z"))
+        phone.sync(6)
+
+        with self.on("laptop"), patch.object(laptop, "_commit_vault", side_effect=OSError):
+            self.assertTrue(laptop.run_folder_sync(manual=True))
+        self.assertIn("Could not save the synced passwords", laptop.folder_status.get_text())
+        self.assertNotIn("Shop", [item.name for item in laptop.saved])
+
+        self.sync("laptop")
+        self.assertIn("Shop", self.stored("laptop"))
+        phone.sync(20)
+        self.assertIsNotNone(phone.entry("Shop"), "the phone keeps the entry the laptop failed to save")
+
+    def test_a_replaced_vault_merges_with_the_folder_instead_of_deleting(self) -> None:
+        self.start_syncing("laptop", "desktop")
+        laptop = self.windows["laptop"]
+        with self.on("laptop"):
+            laptop._forget_folder_base()
+            laptop._commit_vault([item for item in laptop.saved if item.name == "Mail"])
+            laptop.saved = [item for item in laptop.saved if item.name == "Mail"]
+        self.sync("laptop")
+        self.sync("desktop")
+        self.assertEqual(sorted(self.stored("laptop")), ["Bank", "Mail"])
+        self.assertEqual(sorted(item.name for item in self.windows["desktop"].saved), ["Bank", "Mail"])
+        self.assertEqual(len(list(self.folder.glob("*.lpsync"))), 2)
+
+    def test_joining_a_device_with_another_passphrase(self) -> None:
+        other = password_app.new_vault_key(OTHER_PASSPHRASE, password_app.new_recovery_key(), n=FAST_N)
+        phone = Device(self.folder, other, [SavedPassword("Router", "Synthetic-Router-Value-42!")])
+        phone.sync(1)
+        self.start_syncing("laptop")
+        laptop = self.windows["laptop"]
+        self.assertIn("1 device uses a different passphrase", laptop.folder_status.get_text())
+        self.assertTrue(laptop.join_device_button.get_visible())
+        self.assertNotIn("Router", [item.name for item in laptop.saved])
+
+        with self.on("laptop"), patch.object(laptop, "_prompt_passphrase", return_value="wrong horse battery staple"):
+            laptop.on_join_other_device()
+        self.assertIn("did not open", laptop.folder_status.get_text())
+        self.assertIs(laptop.vault_key, self.material)
+
+        confirm = patch.object(self.gtk.MessageDialog, "run", return_value=self.gtk.ResponseType.OK)
+        with self.on("laptop"), patch.object(laptop, "_prompt_passphrase", return_value=OTHER_PASSPHRASE), confirm:
+            laptop.on_join_other_device()
+        self.assertEqual(laptop.vault_key.key, other.key)
+        self.assertEqual(sorted(item.name for item in laptop.saved), ["Bank", "Mail", "Router"])
+        with self.on("laptop"):
+            _material, items = password_app.open_vault(OTHER_PASSPHRASE)
+        self.assertEqual(sorted(item.name for item in items), ["Bank", "Mail", "Router"])
+        self.assertFalse(laptop.join_device_button.get_visible())
+        self.assertEqual(len(list(self.folder.glob("*.lpsync"))), 2, "the old-key file was replaced, not left behind")
+        phone.sync(30)
+        self.assertEqual(phone.names(), ["Bank", "Mail", "Router"])
+
+    def test_automatic_sync_waits_for_an_open_dialog(self) -> None:
+        self.start_syncing("laptop")
+        laptop = self.windows["laptop"]
+        dialog = self.gtk.Window(title="Edit")
+        dialog.set_modal(True)
+        dialog.set_transient_for(laptop.window)
+        dialog.show()
+        try:
+            with self.on("laptop"):
+                self.assertFalse(laptop.run_folder_sync())
+                self.assertTrue(laptop.run_folder_sync(manual=True))
+        finally:
+            dialog.destroy()
+        with self.on("laptop"):
+            self.assertTrue(laptop.run_folder_sync())
+
+    def test_saving_schedules_a_sync(self) -> None:
+        self.start_syncing("laptop")
+        laptop = self.windows["laptop"]
+        with self.on("laptop"):
+            laptop.on_toggle_favorite(next(item for item in laptop.saved if item.name == "Bank"))
+            self.assertTrue(laptop._folder_sync_source)
+            with patch.object(laptop, "run_folder_sync") as run:
+                deadline = time.monotonic() + 5
+                while not run.called and time.monotonic() < deadline:
+                    self.gtk.main_iteration_do(False)
+                    time.sleep(0.02)
+            run.assert_called_once_with()
+
+    def test_locked_vault_and_turning_sync_off(self) -> None:
+        self.start_syncing("laptop")
+        laptop = self.windows["laptop"]
+        own = self.folder / sync.file_name(laptop.folder_settings.device)
+        self.assertTrue(own.is_file())
+        with self.on("laptop"):
+            laptop._lock_saved()
+            self.assertFalse(laptop.run_folder_sync(manual=True))
+            laptop.on_turn_off_folder_sync()
+            self.assertEqual(sync.load_settings().folder, "")
+        self.assertFalse(laptop.sync_now_button.get_sensitive())
+        self.assertFalse(laptop._folder_timer_source)
+        self.assertTrue(own.is_file(), "turning sync off leaves the other devices' copy of this device")
+        self.assertIn(own.name, laptop.folder_status.get_text())
+
+    def test_the_vault_folder_itself_is_refused(self) -> None:
+        laptop = self.windows["laptop"]
+        with self.on("laptop"):
+            laptop.use_sync_folder(password_app.vault_path().parent)
+            self.assertEqual(sync.load_settings().folder, "")
+        self.assertIn("not the folder that holds the vault", laptop.folder_status.get_text())
+
+    def test_a_missing_folder_is_reported(self) -> None:
+        self.start_syncing("laptop")
+        self.folder.rename(self.folder.with_name("Moved"))
+        self.sync("laptop")
+        self.assertIn("The sync folder is missing", self.windows["laptop"].folder_status.get_text())
+
+
+if __name__ == "__main__":
+    unittest.main()
