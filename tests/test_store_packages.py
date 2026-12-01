@@ -28,6 +28,11 @@ def png_size(data: bytes) -> tuple[int, int]:
     return struct.unpack(">II", data[16:24])
 
 
+def is_24_bit_rgb(data: bytes) -> bool:
+    """Play and the Chrome Web Store want 24-bit PNGs without alpha for these images."""
+    return data[24] == 8 and data[25] == 2
+
+
 def text(path: Path) -> str:
     return path.read_text(encoding="utf-8").strip()
 
@@ -79,6 +84,8 @@ class ExtensionPackageTests(unittest.TestCase):
             gecko = json.loads(archive.read("manifest.json"))["browser_specific_settings"]["gecko"]
         self.assertEqual(gecko["id"], "browser@localpassword.app")
         self.assertEqual(gecko["data_collection_permissions"], {"required": ["none"]})
+        # data_collection_permissions needs Firefox 140 on desktop.
+        self.assertEqual(gecko["strict_min_version"], "140.0")
 
     def test_icons_have_their_declared_sizes(self) -> None:
         with self.store_zip("chromium") as archive:
@@ -144,6 +151,38 @@ class ListingTextTests(unittest.TestCase):
             body = text(path).lower()
             with self.subTest(path=path.relative_to(ROOT)):
                 self.assertNotRegex(body, r"\baudited\b|military.grade|unhackable|zero.knowledge cloud|auditad[ao]")
+
+
+class StoreImageTests(unittest.TestCase):
+    def test_feature_graphic_for_each_play_language(self) -> None:
+        for locale in ("en-US", "es-419"):
+            data = (PLAY / locale / "images/featureGraphic.png").read_bytes()
+            with self.subTest(locale=locale):
+                self.assertEqual(png_size(data), (1024, 500))
+                self.assertTrue(is_24_bit_rgb(data))
+
+    def test_phone_screenshots_meet_play_size_and_aspect_rules(self) -> None:
+        shots = sorted((PLAY / "en-US/images/phoneScreenshots").glob("*.png"))
+        self.assertGreaterEqual(len(shots), 2)
+        self.assertLessEqual(len(shots), 8)
+        for path in shots:
+            data = path.read_bytes()
+            short, long = sorted(png_size(data))
+            with self.subTest(path=path.name):
+                self.assertGreaterEqual(short, 320)
+                self.assertLessEqual(long, 3840)
+                self.assertLessEqual(long, 2 * short)
+                self.assertTrue(is_24_bit_rgb(data))
+
+    def test_extension_screenshots_fit_the_chrome_web_store(self) -> None:
+        shots = sorted((ROOT / "extensions/store/screenshots").glob("*.png"))
+        self.assertGreaterEqual(len(shots), 1)
+        self.assertLessEqual(len(shots), 5)
+        for path in shots:
+            data = path.read_bytes()
+            with self.subTest(path=path.name):
+                self.assertEqual(png_size(data), (1280, 800))
+                self.assertTrue(is_24_bit_rgb(data))
 
 
 if __name__ == "__main__":
