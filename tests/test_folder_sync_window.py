@@ -107,7 +107,8 @@ class FolderSyncWindowTests(unittest.TestCase):
         with self.on("laptop"):
             path = sync.settings_path()
             self.assertEqual(path.parent, password_app.vault_path().parent)
-            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+            if os.name == "posix":
+                self.assertEqual(path.stat().st_mode & 0o777, 0o600)
             reopened = password_app.PasswordWindow(self.gtk, self.gdk)
         try:
             self.assertEqual(reopened.folder_settings, self.windows["laptop"].folder_settings)
