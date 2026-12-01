@@ -1,0 +1,10 @@
+{
+  "extName": {
+    "message": "Local Password",
+    "description": "Extension name. Product name; do not translate."
+  },
+  "extDescription": {
+    "message": "Rellena un inicio de sesión desde tu bóveda de Local Password, solo cuando lo apruebas. Sin cuenta, sin nube, sin rastreo.",
+    "description": "Store summary, at most 132 characters."
+  }
+}

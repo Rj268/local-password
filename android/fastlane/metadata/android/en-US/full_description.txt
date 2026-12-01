@@ -1,0 +1,26 @@
+Local Password keeps your logins in an encrypted vault on your phone. There is no account to create, no Local Password server, and no ads, analytics or crash reporting.
+
+WHAT IT DOES
+• Generate strong passwords or word passphrases, with the length and characters you choose.
+• Save logins with a username, website, notes, category and an optional two-factor (TOTP) key.
+• Fill logins in apps and websites with Android Autofill. You unlock and choose the entry before anything is filled.
+• Unlock with your passphrase, your recovery key or, if you turn it on, biometrics.
+• Search, favorites, archived entries and password history.
+• Local checks for weak, reused and older passwords.
+• Import a CSV export from another password manager.
+• Encrypted backups to a place you choose.
+
+USE IT ON MORE THAN ONE DEVICE
+• Sync folder: choose a folder that a sync app such as Syncthing keeps in step across your devices. Each device writes its own encrypted file there and merges the others', including deletions. When two devices change the same login, the newer change wins and the other password is kept in its history. Your passphrase is never written to the folder.
+• Wi-Fi transfer: send the encrypted vault to another device on the same network.
+• Works with the Local Password desktop apps for Windows, macOS and Linux.
+
+YOUR RECOVERY KEY
+When you create the vault, you get a recovery key, shown once. Either the passphrase or the recovery key opens the vault. If you lose both, nobody can recover your passwords, including the developer.
+
+PRIVACY
+• Your passwords are not sent to the developer or anyone else.
+• The internet permission is used only for Wi-Fi transfers between your own devices.
+• App screens are hidden from screenshots and the recent-apps preview.
+• Open source under the MIT License: https://github.com/Rj268/local-password
+• No independent security audit has been published yet.

@@ -1,0 +1,25 @@
+Local Password fills a saved login into the page you are on, from the encrypted vault in the Local Password desktop app. Nothing is filled until you approve it.
+
+HOW IT WORKS
+1. Open an HTTPS sign-in page and click the Local Password toolbar button.
+2. Choose "Choose saved login". The desktop app asks for your vault passphrase or recovery key and shows the logins saved for this exact site.
+3. Approve one login. Only that login's username and password reach the extension, which fills them in. It never submits the form.
+
+For the next 10 minutes, or until the vault locks, later fills ask only for your approval.
+
+WHAT YOU NEED
+• The Local Password desktop app for Windows, macOS or Linux, with its browser bridge installed and registered for this browser. Setup steps: https://github.com/Rj268/local-password/blob/main/extensions/README.md
+• Logins saved with the full HTTPS address of each site.
+
+PRIVACY
+• No account, cloud service, analytics or tracking. The extension collects no data.
+• The vault stays on your computer. The extension talks only to the desktop app, through the browser's native messaging, never over the network.
+• Logins are matched to the exact HTTPS origin. Subdomains, other ports and HTTP pages do not match.
+• The extension does not read pages in the background. It runs on a page only when you click its button.
+
+LIMITS
+• The extension interface is in English.
+• Only the top-level page is filled: embedded login frames and multi-step sign-ins need copy and paste from the desktop app.
+• Safari is not supported.
+
+Open source under the MIT License: https://github.com/Rj268/local-password

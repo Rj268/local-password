@@ -1,0 +1,150 @@
+"""Store-ready browser extension packages and the store listing texts."""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import re
+import struct
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+PLAY = ROOT / "android/fastlane/metadata/android"
+LISTING = ROOT / "extensions/store/listing"
+
+
+def load_builder():
+    spec = importlib.util.spec_from_file_location("extension_build", ROOT / "extensions/build.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def png_size(data: bytes) -> tuple[int, int]:
+    assert data[:8] == b"\x89PNG\r\n\x1a\n"
+    return struct.unpack(">II", data[16:24])
+
+
+def text(path: Path) -> str:
+    return path.read_text(encoding="utf-8").strip()
+
+
+class ExtensionPackageTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.build = load_builder()
+        cls.directory = tempfile.TemporaryDirectory()
+        cls.output = Path(cls.directory.name)
+        cls.build.build(cls.output)
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.directory.cleanup()
+
+    def store_zip(self, browser: str) -> zipfile.ZipFile:
+        return zipfile.ZipFile(self.output / "store" / f"local-password-{browser}-{self.build.VERSION}.zip")
+
+    def test_store_zips_hold_exactly_the_listed_files(self) -> None:
+        expected = {
+            "manifest.json", "background.js", "popup.html", "popup.css", "popup.js",
+            "_locales/en/messages.json", "_locales/es/messages.json",
+            "icons/icon-16.png", "icons/icon-32.png", "icons/icon-48.png", "icons/icon-128.png",
+        }
+        for browser in self.build.BROWSERS:
+            with self.subTest(browser=browser), self.store_zip(browser) as archive:
+                self.assertEqual(set(archive.namelist()), expected)
+                self.assertEqual(archive.read("background.js"), (ROOT / "extensions/shared/background.js").read_bytes())
+
+    def test_the_same_sources_give_byte_identical_zips(self) -> None:
+        with tempfile.TemporaryDirectory() as again:
+            self.build.build(Path(again))
+            for browser in self.build.BROWSERS:
+                name = f"store/local-password-{browser}-{self.build.VERSION}.zip"
+                self.assertEqual((self.output / name).read_bytes(), (Path(again) / name).read_bytes())
+
+    def test_manifests_keep_the_same_narrow_permissions_and_firefox_id(self) -> None:
+        for browser in self.build.BROWSERS:
+            with self.subTest(browser=browser), self.store_zip(browser) as archive:
+                manifest = json.loads(archive.read("manifest.json"))
+                self.assertEqual(manifest["manifest_version"], 3)
+                self.assertEqual(manifest["version"], self.build.VERSION)
+                self.assertEqual(manifest["permissions"], ["activeTab", "scripting", "nativeMessaging"])
+                self.assertNotIn("host_permissions", manifest)
+                self.assertNotIn("content_scripts", manifest)
+                self.assertEqual(manifest["default_locale"], "en")
+        with self.store_zip("firefox") as archive:
+            gecko = json.loads(archive.read("manifest.json"))["browser_specific_settings"]["gecko"]
+        self.assertEqual(gecko["id"], "browser@localpassword.app")
+        self.assertEqual(gecko["data_collection_permissions"], {"required": ["none"]})
+
+    def test_icons_have_their_declared_sizes(self) -> None:
+        with self.store_zip("chromium") as archive:
+            manifest = json.loads(archive.read("manifest.json"))
+            declared = {**manifest["icons"], **manifest["action"]["default_icon"]}
+            for size, name in declared.items():
+                self.assertEqual(png_size(archive.read(name)), (int(size), int(size)))
+
+    def test_every_manifest_message_exists_in_every_locale_within_store_limits(self) -> None:
+        with self.store_zip("chromium") as archive:
+            manifest = archive.read("manifest.json").decode()
+            keys = set(re.findall(r"__MSG_(\w+)__", manifest))
+            self.assertEqual(keys, {"extName", "extDescription"})
+            for locale in self.build.LOCALES:
+                messages = json.loads(archive.read(f"_locales/{locale}/messages.json"))
+                with self.subTest(locale=locale):
+                    self.assertLessEqual(keys, set(messages))
+                    self.assertLessEqual(len(messages["extName"]["message"]), 45)
+                    self.assertLessEqual(len(messages["extDescription"]["message"]), 132)
+
+    def test_no_remote_code_or_network_requests(self) -> None:
+        with self.store_zip("chromium") as archive:
+            for name in ("background.js", "popup.js", "popup.html"):
+                source = archive.read(name).decode()
+                with self.subTest(name=name):
+                    self.assertNotRegex(source, r"\beval\(|new Function|fetch\(|XMLHttpRequest|WebSocket|importScripts")
+                    self.assertNotRegex(source, r"<script[^>]+src=[\"']https?:")
+
+    def test_development_zip_matches_the_store_zip(self) -> None:
+        for browser in self.build.BROWSERS:
+            development = self.output / f"local-password-{browser}-development.zip"
+            store = self.output / "store" / f"local-password-{browser}-{self.build.VERSION}.zip"
+            self.assertEqual(development.read_bytes(), store.read_bytes())
+            self.assertTrue((self.output / browser / "manifest.json").is_file())
+
+
+class ListingTextTests(unittest.TestCase):
+    def test_play_listing_fits_play_limits_in_each_language(self) -> None:
+        locales = sorted(path.name for path in PLAY.iterdir() if path.is_dir())
+        self.assertEqual(locales, ["en-US", "es-419"])
+        for locale in locales:
+            with self.subTest(locale=locale):
+                self.assertLessEqual(len(text(PLAY / locale / "title.txt")), 30)
+                self.assertLessEqual(len(text(PLAY / locale / "short_description.txt")), 80)
+                self.assertLessEqual(len(text(PLAY / locale / "full_description.txt")), 4000)
+                for changelog in (PLAY / locale).glob("changelogs/*.txt"):
+                    self.assertLessEqual(len(text(changelog)), 500)
+        self.assertEqual(png_size((PLAY / "en-US/images/icon.png").read_bytes()), (512, 512))
+
+    def test_extension_descriptions_fit_both_stores(self) -> None:
+        self.assertEqual(sorted(path.name for path in LISTING.iterdir()), ["en", "es"])
+        for locale in ("en", "es"):
+            with self.subTest(locale=locale):
+                self.assertLessEqual(len(text(LISTING / locale / "description.txt")), 16000)
+
+    def test_spanish_listings_say_the_interface_is_english(self) -> None:
+        self.assertIn("solo está disponible en inglés", text(PLAY / "es-419/full_description.txt"))
+        self.assertIn("está en inglés", text(LISTING / "es/description.txt"))
+
+    def test_listings_make_no_audit_or_cloud_claims_the_project_cannot_back(self) -> None:
+        texts = [path for path in [*PLAY.rglob("*.txt"), *LISTING.rglob("*.txt")]]
+        for path in texts:
+            body = text(path).lower()
+            with self.subTest(path=path.relative_to(ROOT)):
+                self.assertNotRegex(body, r"\baudited\b|military.grade|unhackable|zero.knowledge cloud|auditad[ao]")
+
+
+if __name__ == "__main__":
+    unittest.main()

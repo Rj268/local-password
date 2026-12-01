@@ -1,0 +1,28 @@
+Local Password guarda tus inicios de sesión en una bóveda cifrada en tu teléfono. No hay que crear una cuenta, no hay servidor de Local Password y no hay anuncios, analíticas ni informes de fallos.
+
+Nota: por ahora, la aplicación solo está disponible en inglés.
+
+QUÉ HACE
+• Genera contraseñas seguras o frases de contraseña con palabras, con la longitud y los caracteres que elijas.
+• Guarda inicios de sesión con usuario, sitio web, notas, categoría y una clave opcional de verificación en dos pasos (TOTP).
+• Rellena inicios de sesión en apps y sitios web con el Autocompletar de Android. Desbloqueas y eliges la entrada antes de que se rellene nada.
+• Desbloquea con tu frase de contraseña, tu clave de recuperación o, si la activas, la biometría.
+• Búsqueda, favoritos, entradas archivadas e historial de contraseñas.
+• Revisiones locales de contraseñas débiles, repetidas y antiguas.
+• Importa un archivo CSV exportado de otro gestor de contraseñas.
+• Copias de seguridad cifradas en el lugar que elijas.
+
+ÚSALA EN MÁS DE UN DISPOSITIVO
+• Carpeta de sincronización: elige una carpeta que una app de sincronización como Syncthing mantenga al día en tus dispositivos. Cada dispositivo escribe ahí su propio archivo cifrado y combina los de los demás, incluidas las eliminaciones. Si dos dispositivos cambian la misma cuenta, gana el cambio más reciente y la otra contraseña queda en su historial. Tu frase de contraseña nunca se escribe en la carpeta.
+• Transferencia por Wi-Fi: envía la bóveda cifrada a otro dispositivo de la misma red.
+• Funciona con las apps de escritorio de Local Password para Windows, macOS y Linux.
+
+TU CLAVE DE RECUPERACIÓN
+Al crear la bóveda recibes una clave de recuperación que se muestra una sola vez. La frase de contraseña o la clave de recuperación abren la bóveda. Si pierdes las dos, nadie puede recuperar tus contraseñas, ni siquiera el desarrollador.
+
+PRIVACIDAD
+• Tus contraseñas no se envían al desarrollador ni a nadie más.
+• El permiso de internet solo se usa para transferencias por Wi-Fi entre tus propios dispositivos.
+• Las pantallas de la app no aparecen en capturas ni en la vista de apps recientes.
+• Código abierto con licencia MIT: https://github.com/Rj268/local-password
+• Todavía no se ha publicado una auditoría de seguridad independiente.

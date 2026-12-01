@@ -1,0 +1,25 @@
+Local Password rellena la página en la que estás con un inicio de sesión guardado en la bóveda cifrada de la app de escritorio Local Password. No se rellena nada hasta que lo apruebas.
+
+CÓMO FUNCIONA
+1. Abre una página de inicio de sesión HTTPS y haz clic en el botón de Local Password de la barra de herramientas.
+2. Elige «Choose saved login». La app de escritorio te pide la frase de contraseña o la clave de recuperación de la bóveda y muestra los inicios de sesión guardados para ese sitio exacto.
+3. Aprueba uno. Solo el usuario y la contraseña de ese inicio de sesión llegan a la extensión, que los escribe en la página. Nunca envía el formulario.
+
+Durante los 10 minutos siguientes, o hasta que la bóveda se bloquee, solo se te pide la aprobación.
+
+QUÉ NECESITAS
+• La app de escritorio Local Password para Windows, macOS o Linux, con su puente para navegadores instalado y registrado en este navegador. Pasos (en inglés): https://github.com/Rj268/local-password/blob/main/extensions/README.md
+• Inicios de sesión guardados con la dirección HTTPS completa de cada sitio.
+
+PRIVACIDAD
+• Sin cuenta, servicio en la nube, analíticas ni rastreo. La extensión no recopila datos.
+• La bóveda se queda en tu computadora. La extensión solo se comunica con la app de escritorio, mediante la mensajería nativa del navegador, nunca por la red.
+• Los inicios de sesión se buscan por el origen HTTPS exacto. Los subdominios, otros puertos y las páginas HTTP no coinciden.
+• La extensión no lee páginas en segundo plano. Solo actúa en una página cuando haces clic en su botón.
+
+LÍMITES
+• La interfaz de la extensión y de la app de escritorio está en inglés.
+• Solo se rellena la página principal: los marcos de inicio de sesión incrustados y los inicios de sesión en varios pasos requieren copiar y pegar desde la app de escritorio.
+• Safari no es compatible.
+
+Código abierto con licencia MIT: https://github.com/Rj268/local-password
