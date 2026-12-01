@@ -41,6 +41,45 @@ class VaultSyncTest {
     }
 
     @Test
+    fun theOfferStopsAfterTooManyWrongCodes() {
+        val payload = "LPV2".toByteArray(Charsets.US_ASCII) + ByteArray(60)
+        val offer = VaultSync.Offer(payload, "123456")
+        offer.start()
+        try {
+            repeat(VaultSync.MAX_FAILED_ATTEMPTS) { guess ->
+                assertThrows<VaultException> {
+                    VaultSync.receiveVault("%06d".format(guess), "127.0.0.1:${offer.port}", 5_000)
+                }
+            }
+            assertEquals(VaultSync.TOO_MANY_ATTEMPTS, offer.error)
+            // The right code no longer works once the offer has stopped.
+            assertThrows<VaultException> {
+                VaultSync.receiveVault("123456", "127.0.0.1:${offer.port}", 2_000)
+            }
+            assertFalse(offer.sent)
+        } finally {
+            offer.stop()
+        }
+    }
+
+    @Test
+    fun fewerWrongCodesStillAllowTheRightOne() {
+        val payload = "LPV2".toByteArray(Charsets.US_ASCII) + ByteArray(60)
+        val offer = VaultSync.Offer(payload, "123456")
+        offer.start()
+        try {
+            repeat(VaultSync.MAX_FAILED_ATTEMPTS - 1) { guess ->
+                assertThrows<VaultException> {
+                    VaultSync.receiveVault("%06d".format(guess), "127.0.0.1:${offer.port}", 5_000)
+                }
+            }
+            assertArrayEquals(payload, VaultSync.receiveVault("123456", "127.0.0.1:${offer.port}", 5_000))
+        } finally {
+            offer.stop()
+        }
+    }
+
+    @Test
     fun theSameVaultMergesAndADifferentVaultDoesNot() {
         val blob = javaClass.getResourceAsStream("/computer.vault")!!.readBytes()
         val opened = Vault.open("correct horse", blob)

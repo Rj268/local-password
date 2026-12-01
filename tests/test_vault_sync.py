@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import socket
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -31,6 +33,52 @@ class VaultSyncTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "refused"):
                 vault_sync.receive_vault("000000", f"127.0.0.1:{offer.port}", timeout=5)
             self.assertFalse(offer.sent)
+        finally:
+            offer.stop()
+
+    def test_offer_stops_after_too_many_wrong_codes(self) -> None:
+        payload = b"LPV2" + b"\x00" * 60
+        offer = vault_sync.VaultOffer(payload, "123456")
+        offer.start()
+        try:
+            for guess in range(vault_sync.MAX_FAILED_ATTEMPTS):
+                with self.assertRaises(ValueError):
+                    vault_sync.receive_vault(f"{guess:06d}", f"127.0.0.1:{offer.port}", timeout=5)
+            self.assertEqual(offer.error, vault_sync.TOO_MANY_ATTEMPTS)
+            # The right code no longer works once the offer has stopped.
+            with self.assertRaises(ValueError):
+                vault_sync.receive_vault("123456", f"127.0.0.1:{offer.port}", timeout=2)
+            self.assertFalse(offer.sent)
+        finally:
+            offer.stop()
+
+    def test_malformed_handshakes_count_toward_the_limit(self) -> None:
+        payload = b"LPV2" + b"\x00" * 60
+        offer = vault_sync.VaultOffer(payload, "123456")
+        offer.start()
+        try:
+            for _ in range(vault_sync.MAX_FAILED_ATTEMPTS):
+                with socket.create_connection(("127.0.0.1", offer.port), timeout=5) as probe:
+                    probe.sendall(b"XXXX123456")
+                    self.assertEqual(probe.recv(2), b"NO")
+            deadline = time.monotonic() + 2
+            while not offer.error and time.monotonic() < deadline:
+                time.sleep(0.01)
+            self.assertEqual(offer.error, vault_sync.TOO_MANY_ATTEMPTS)
+            self.assertFalse(offer.sent)
+        finally:
+            offer.stop()
+
+    def test_fewer_wrong_codes_still_allow_the_right_one(self) -> None:
+        payload = b"LPV2" + b"\x00" * 60
+        offer = vault_sync.VaultOffer(payload, "123456")
+        offer.start()
+        try:
+            for guess in range(vault_sync.MAX_FAILED_ATTEMPTS - 1):
+                with self.assertRaises(ValueError):
+                    vault_sync.receive_vault(f"{guess:06d}", f"127.0.0.1:{offer.port}", timeout=5)
+            received = vault_sync.receive_vault("123456", f"127.0.0.1:{offer.port}", timeout=5)
+            self.assertEqual(received, payload)
         finally:
             offer.stop()
 

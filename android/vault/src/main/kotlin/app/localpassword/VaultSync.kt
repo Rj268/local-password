@@ -24,6 +24,12 @@ object VaultSync {
     const val UDP_PORT = 39221
     private const val MAX_VAULT_BYTES = 1_048_576
     private const val OFFER_SECONDS = 120
+    /**
+     * A 6-digit code is only safe while guesses are scarce. After this many failed
+     * attempts the offer ends, so the whole code space cannot be tried in the window.
+     */
+    const val MAX_FAILED_ATTEMPTS = 5
+    const val TOO_MANY_ATTEMPTS = "Too many wrong pairing codes. The offer was stopped. Nothing was sent."
     private val random = SecureRandom()
 
     fun newPairingCode(): String {
@@ -58,6 +64,8 @@ object VaultSync {
         @Volatile var port: Int = 0
         @Volatile var sent: Boolean = false
         @Volatile var error: String = ""
+        @Volatile var failedAttempts: Int = 0
+            private set
         val addresses: List<String> = lanAddresses()
 
         private val stop = AtomicBoolean(false)
@@ -120,7 +128,7 @@ object VaultSync {
                 udp = beacon
                 val deadline = System.nanoTime() + OFFER_SECONDS * 1_000_000_000L
                 var nextBeacon = 0L
-                while (!stop.get() && System.nanoTime() < deadline && !sent) {
+                while (!stop.get() && System.nanoTime() < deadline && !sent && error.isEmpty()) {
                     val now = System.nanoTime()
                     if (now >= nextBeacon) {
                         sendBeacon()
@@ -168,19 +176,30 @@ object VaultSync {
             }
         }
 
+        /** Every failed handshake counts, including malformed ones, so guessers cannot dodge the limit. */
+        private fun refuse(connection: Socket) {
+            failedAttempts += 1
+            if (failedAttempts >= MAX_FAILED_ATTEMPTS) error = TOO_MANY_ATTEMPTS
+            try {
+                connection.getOutputStream().write("NO".toByteArray(Charsets.US_ASCII))
+            } catch (_: IOException) {
+            }
+        }
+
         private fun handle(connection: Socket) {
             connection.soTimeout = 5_000
-            val data = readExact(connection.getInputStream(), 4 + CODE_LENGTH) ?: run {
-                connection.getOutputStream().write("NO".toByteArray(Charsets.US_ASCII))
-                return
+            val data = try {
+                readExact(connection.getInputStream(), 4 + CODE_LENGTH)
+            } catch (_: IOException) {
+                null
             }
-            if (!data.copyOfRange(0, 4).contentEquals(MAGIC)) {
-                connection.getOutputStream().write("NO".toByteArray(Charsets.US_ASCII))
+            if (data == null || !data.copyOfRange(0, 4).contentEquals(MAGIC)) {
+                refuse(connection)
                 return
             }
             val presented = data.copyOfRange(4, 4 + CODE_LENGTH)
             if (!MessageDigest.isEqual(presented, code.toByteArray(Charsets.US_ASCII))) {
-                connection.getOutputStream().write("NO".toByteArray(Charsets.US_ASCII))
+                refuse(connection)
                 return
             }
             val length = payload.size

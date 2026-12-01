@@ -18,6 +18,10 @@ CODE_LENGTH = 6
 UDP_PORT = 39221
 MAX_VAULT_BYTES = 1_048_576
 OFFER_SECONDS = 120
+# A 6-digit code is only safe while guesses are scarce. After this many failed
+# attempts the offer ends, so the whole code space cannot be tried in the window.
+MAX_FAILED_ATTEMPTS = 5
+TOO_MANY_ATTEMPTS = "Too many wrong pairing codes. The offer was stopped. Nothing was sent."
 _HANDSHAKE = 4 + CODE_LENGTH
 
 
@@ -87,6 +91,7 @@ class VaultOffer:
         self.addresses = lan_addresses()
         self.sent = False
         self.error = ""
+        self.failed_attempts = 0
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self._tcp: socket.socket | None = None
@@ -134,7 +139,12 @@ class VaultOffer:
             self._udp = udp
             deadline = time.monotonic() + OFFER_SECONDS
             next_beacon = 0.0
-            while not self._stop.is_set() and time.monotonic() < deadline and not self.sent:
+            while (
+                not self._stop.is_set()
+                and time.monotonic() < deadline
+                and not self.sent
+                and not self.error
+            ):
                 now = time.monotonic()
                 if now >= next_beacon:
                     self._beacon()
@@ -176,15 +186,29 @@ class VaultOffer:
         except OSError:
             pass
 
+    def _refuse(self, connection: socket.socket) -> None:
+        # Every failed handshake counts, including malformed ones, so a guesser
+        # cannot dodge the limit by varying the request.
+        self.failed_attempts += 1
+        if self.failed_attempts >= MAX_FAILED_ATTEMPTS:
+            self.error = TOO_MANY_ATTEMPTS
+        try:
+            connection.sendall(b"NO")
+        except OSError:
+            pass
+
     def _handle(self, connection: socket.socket) -> None:
         connection.settimeout(5)
-        data = _read_exact(connection, _HANDSHAKE)
+        try:
+            data = _read_exact(connection, _HANDSHAKE)
+        except OSError:
+            data = None
         if data is None or data[:4] != MAGIC:
-            connection.sendall(b"NO")
+            self._refuse(connection)
             return
         presented = data[4:].decode("ascii", "replace")
         if not hmac.compare_digest(presented, self.code):
-            connection.sendall(b"NO")
+            self._refuse(connection)
             return
         connection.sendall(b"OK" + len(self.payload).to_bytes(4, "big") + self.payload)
         self.sent = True
