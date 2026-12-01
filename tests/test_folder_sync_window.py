@@ -100,7 +100,7 @@ class FolderSyncWindowTests(unittest.TestCase):
         self.sync("laptop")
         self.assertEqual(sorted(item.name for item in laptop.saved), ["Mail"])
         self.assertEqual(sorted(self.stored("laptop")), ["Mail"])
-        self.assertIn("1 removed", laptop.folder_status.get_text())
+        self.assertIn("removed 1", laptop.folder_status.get_text())
 
     def test_settings_live_beside_the_vault_and_survive_a_restart(self) -> None:
         self.start_syncing("laptop")

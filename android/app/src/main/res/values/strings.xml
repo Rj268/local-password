@@ -260,6 +260,39 @@
     <string name="change_passphrase">Change passphrase</string>
     <string name="move_vault">Move vault</string>
     <string name="wi_fi_send_keeps_the_passphrase">Wi-Fi send keeps the passphrase on this phone. CSV export contains unencrypted text; protect or delete the file when you’re done.</string>
+    <string name="sync_folder">Sync folder</string>
+    <string name="sync_folder_description">Keeps your devices in step through a folder that Syncthing, Dropbox, or a similar app shares. Each device writes its own encrypted file there. The passphrase never leaves this phone.</string>
+    <string name="choose_sync_folder">Choose sync folder</string>
+    <string name="sync_now">Sync now</string>
+    <string name="turn_off_sync">Turn off sync</string>
+    <string name="sync_is_off">Sync is off.</string>
+    <string name="syncing_through">Syncing through %1$s</string>
+    <string name="syncing_through_chosen_folder">Syncing through the chosen folder</string>
+    <string name="use_other_device_passphrase">Use the other device\'s passphrase</string>
+    <string name="sync_folder_checked_no_other">Sync folder checked at %1$s. No other device has synced there yet.</string>
+    <string name="sync_changes_here">Changes here: added %1$d, updated %2$d, removed %3$d.</string>
+    <string name="sync_folder_access_lost">Local Password can no longer open the sync folder. Choose it again.</string>
+    <string name="sync_could_not_write">Could not write to the sync folder. Check that it still exists.</string>
+    <string name="unlock_to_start_syncing">Unlock the vault to start syncing.</string>
+    <string name="sync_turned_off_keeps_file">Sync is off. This phone\'s file %1$s stays in the folder so the other devices keep what it shared; delete it there if this phone should no longer take part.</string>
+    <string name="other_device_passphrase">Other device\'s passphrase</string>
+    <string name="other_device_passphrase_body">Enter the passphrase or recovery key that the other device uses. It is checked here and not sent anywhere.</string>
+    <string name="other_passphrase_did_not_open">That passphrase or recovery key did not open any other device\'s file in the sync folder.</string>
+    <string name="use_other_passphrase_confirm_title">Use the other device\'s passphrase on this phone?</string>
+    <string name="use_other_passphrase_confirm_body">Your passwords here are kept and merged with that device\'s. Afterwards this vault opens only with the other device\'s passphrase or its recovery key, not the current ones. Biometric unlock turns off until you enable it again.</string>
+    <string name="switched_to_other_passphrase">This vault now opens with the other device\'s passphrase and recovery key.</string>
+    <plurals name="synced_with_devices">
+        <item quantity="one">Synced with %1$d other device at %2$s.</item>
+        <item quantity="other">Synced with %1$d other devices at %2$s.</item>
+    </plurals>
+    <plurals name="sync_other_passphrase">
+        <item quantity="one">%1$d device uses a different passphrase, so its passwords were not read.</item>
+        <item quantity="other">%1$d devices use a different passphrase, so their passwords were not read.</item>
+    </plurals>
+    <plurals name="sync_unreadable">
+        <item quantity="one">%1$d file could not be read yet. The sync app may still be copying it.</item>
+        <item quantity="other">%1$d files could not be read yet. The sync app may still be copying them.</item>
+    </plurals>
     <string name="receive_vault">Receive vault</string>
     <string name="import_vault">Import vault</string>
     <string name="export_vault">Export vault</string>

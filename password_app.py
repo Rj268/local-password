@@ -6731,7 +6731,7 @@ class PasswordWindow:
         changes = outcome.added + outcome.updated + outcome.removed if outcome.items is not None else 0
         if changes:
             parts.append(
-                _("Here: {added} added, {updated} updated, {removed} removed.").format(
+                _("Changes here: added {added}, updated {updated}, removed {removed}.").format(
                     added=outcome.added, updated=outcome.updated, removed=outcome.removed
                 )
             )

@@ -196,6 +196,59 @@ class VaultWriterTest {
     }
 
     @Test
+    fun syncStartsFromTheFileAndWritesOnlyWhenItemsChanged() = runBlocking {
+        val file = SharedFile()
+        val app = arrayOf<OpenVault?>(vault(listOf(entry("Mail"))))
+        val appWriter = file.writer(app)
+        file.writer(arrayOf(vault(listOf(entry("Mail"))))).update { it + entry("Shop") }
+
+        var seen = emptyList<String>()
+        assertEquals("checked", appWriter.sync { open -> seen = open.items.map { it.name }; null to "checked" })
+        assertEquals(listOf("Mail", "Shop"), seen)
+        assertEquals("Mail,Shop", file.names)
+
+        assertEquals(3, appWriter.sync { open -> (open.items + entry("Bank")) to 3 })
+        assertEquals("Mail,Shop,Bank", file.names)
+        assertEquals(listOf("Mail", "Shop", "Bank"), app[0]!!.items.map { it.name })
+
+        app[0] = null
+        assertNull(appWriter.sync { _ -> null to "locked" })
+    }
+
+    @Test
+    fun aFailedSyncWriteThrowsAndPublishesNothing() = runBlocking {
+        onWrite = { throw VaultException("disk full") }
+        assertThrows(VaultException::class.java) {
+            runBlocking { writer.sync { open -> (open.items + entry("Bank")) to Unit } }
+        }
+        assertEquals(0, published)
+        assertEquals(listOf("Mail"), open!!.items.map { it.name })
+    }
+
+    @Test
+    fun aSaveWaitsForARunningSync() = runBlocking {
+        val inside = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val order = Collections.synchronizedList(mutableListOf<String>())
+        val syncing = launch(Dispatchers.Default) {
+            writer.sync { open ->
+                inside.countDown()
+                release.await(5, TimeUnit.SECONDS)
+                order += "sync"
+                (open.items + entry("Synced")) to Unit
+            }
+        }
+        assertTrue(inside.await(5, TimeUnit.SECONDS))
+        val saving = async(Dispatchers.Default) { writer.update { items -> order += "save"; items + entry("Saved") } }
+        Thread.sleep(50)
+        release.countDown()
+        syncing.join()
+        saving.await()
+        assertEquals(listOf("sync", "save"), order)
+        assertEquals(listOf("Mail", "Synced", "Saved"), open!!.items.map { it.name })
+    }
+
+    @Test
     fun entryNamedReportsAMissingEntry() {
         val error = assertThrows(VaultException::class.java) { VaultWriter.entryNamed(emptyList(), "Mail") }
         assertEquals("That saved password is gone.", error.message)
