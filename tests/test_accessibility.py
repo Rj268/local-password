@@ -255,13 +255,30 @@ class ScreenReaderTests(unittest.TestCase):
         self.assertGreater(doubled / normal, 1.6)
 
     def test_keyboard_focus_draws_an_outline(self) -> None:
+        import cairo
+
+        # Draw the outline instead of reading outline-color back: PyGObject 3.42
+        # (Ubuntu 22.04) frees the returned Gdk.RGBA before Python sees it.
         style = self.window.copy_button.get_style_context()
-        width = style.get_property("outline-width", self.gtk.StateFlags.FOCUSED)
-        color = style.get_property("outline-color", self.gtk.StateFlags.FOCUSED)
-        self.assertGreaterEqual(width, 2)
-        self.assertEqual(
-            (round(color.red * 255), round(color.green * 255), round(color.blue * 255)), (0x08, 0x77, 0x5B)
-        )
+        self.assertGreaterEqual(style.get_property("outline-width", self.gtk.StateFlags.FOCUSED), 2)
+        surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, 80, 50)
+        context = cairo.Context(surface)
+        style.save()
+        try:
+            style.set_state(self.gtk.StateFlags.FOCUSED)
+            self.gtk.render_focus(style, context, 20, 15, 40, 20)
+        finally:
+            style.restore()
+        surface.flush()
+        data = surface.get_data()
+        stride = surface.get_stride()
+        painted = set()
+        for y in range(surface.get_height()):
+            for x in range(surface.get_width()):
+                blue, green, red, alpha = data[y * stride + x * 4 : y * stride + x * 4 + 4]
+                if alpha == 255:
+                    painted.add((red, green, blue))
+        self.assertIn((0x08, 0x77, 0x5B), painted)
 
 
 if __name__ == "__main__":
