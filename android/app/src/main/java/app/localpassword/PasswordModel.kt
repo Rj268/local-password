@@ -185,7 +185,8 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
             prefs().edit().putBoolean(PREF_BIOMETRIC, false).apply()
             error = "Biometric protection was upgraded. Unlock with your passphrase or recovery key, then enable biometrics again."
         }
-        // App lock is opt-in. A vault passphrase alone does not lock the whole app.
+        // App lock is on unless the person turned it off, so a vault does not stay
+        // open in the background. Turning it off is remembered.
         if (hasVault() && appLockEnabled) {
             appLocked = true
             status = "Unlock to open Local Password."
@@ -509,6 +510,8 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     fun disableAppLock() {
         prefs().edit().putBoolean(PREF_APP_LOCK, false).apply()
         appLockEnabled = false
+        // Without app lock nothing would later clear the remembered passphrase.
+        lastUnlockSecret = null
         disableBiometric(announce = false)
         appLocked = false
         status = "App lock is off. Saved passwords still need the passphrase when you open them."
@@ -1658,7 +1661,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     }
 
 
-    private fun loadAppLockEnabled(): Boolean = prefs().getBoolean(PREF_APP_LOCK, false)
+    private fun loadAppLockEnabled(): Boolean = prefs().getBoolean(PREF_APP_LOCK, DEFAULT_APP_LOCK_ENABLED)
 
     private fun loadAutoLockSeconds(): Int {
         val stored = prefs().getInt(PREF_AUTO_LOCK_SECONDS, DEFAULT_AUTO_LOCK_SECONDS)
@@ -1699,7 +1702,14 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         private const val PREF_AUTO_LOCK_SECONDS = "auto_lock_seconds"
         private const val PREF_BIOMETRIC = "biometric_unlock"
         private const val CLIPBOARD_TOKEN_KEY = "app.localpassword.clipboard.token"
-        const val DEFAULT_AUTO_LOCK_SECONDS = 0
+        /** Lock the app when it leaves the screen unless the person opts out. */
+        const val DEFAULT_APP_LOCK_ENABLED = true
+
+        /**
+         * A short grace period, so opening the system file picker for import or
+         * export does not lock the vault before the file comes back.
+         */
+        const val DEFAULT_AUTO_LOCK_SECONDS = 60
         val AUTO_LOCK_OPTIONS = listOf(0, 60, 300, 900)
     }
 }

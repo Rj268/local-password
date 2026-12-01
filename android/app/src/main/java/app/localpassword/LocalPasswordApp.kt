@@ -1169,7 +1169,12 @@ private fun SettingsPane(
                 if (enabled) model.requestEnableAppLock() else model.disableAppLock()
             }
             if (!model.hasVault()) {
-                Text("Save your first password to create a vault and turn on app lock.", style = MaterialTheme.typography.bodyMedium, color = muted)
+                Text(
+                    if (model.appLockEnabled) "App lock starts once your first saved password creates a vault."
+                    else "Save your first password to create a vault and turn on app lock.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = muted,
+                )
             }
         }
         if (model.appLockEnabled) {
