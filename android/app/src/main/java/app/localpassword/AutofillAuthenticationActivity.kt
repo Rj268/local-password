@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.view.WindowManager
 import android.view.autofill.AutofillManager
 import android.view.autofill.AutofillValue
+import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
@@ -63,9 +64,16 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Authentication UI shown only after Android's Autofill UI launches our protected dataset. */
+/**
+ * Unlock UI shown only after Android's Autofill UI launches our protected dataset,
+ * or after the user accepts Android's offer to save a login ([EXTRA_SAVE_TOKEN]).
+ */
 class AutofillAuthenticationActivity : FragmentActivity() {
-    private lateinit var target: AutofillTargetFields
+    private var target: AutofillTargetFields? = null
+    private lateinit var origin: AutofillOrigin
+    private var saveToken: String? = null
+    private var saveRequest: PendingAutofillSave? = null
+    private var opened: OpenVault? = null
     private var enteredSecret by mutableStateOf("")
     private var error by mutableStateOf("")
     private var status by mutableStateOf("")
@@ -76,15 +84,29 @@ class AutofillAuthenticationActivity : FragmentActivity() {
     private var siteName: String? = null
     private var requestingAppName by mutableStateOf("")
     private var showAccountFallback by mutableStateOf(false)
+    private var saveName by mutableStateOf("")
+    private var saveUsername by mutableStateOf("")
+    private var existingName by mutableStateOf<String?>(null)
+    private var vaultMissing by mutableStateOf(false)
     private var authenticationGeneration = 0
     private val biometricStore by lazy { BiometricSecretStore(this) }
     private var biometricAvailable by mutableStateOf(false)
     private var biometricAttempted = false
     private var activePrompt: BiometricPrompt? = null
 
+    private val writer by lazy {
+        VaultWriter(
+            current = { opened },
+            publish = { opened = it },
+            read = { VaultFileStore.read(this) },
+            write = { bytes -> VaultFileStore.write(this, bytes) },
+            latest = { open, blob -> Vault.itemsFromSameVault(blob, open) },
+        )
+    }
+
     override fun onResume() {
         super.onResume()
-        biometricAvailable = getSharedPreferences("local-password", MODE_PRIVATE)
+        biometricAvailable = !vaultMissing && getSharedPreferences("local-password", MODE_PRIVATE)
             .getBoolean("biometric_unlock", false) && biometricStore.isEnrolled() &&
             BiometricManager.from(this).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) ==
             BiometricManager.BIOMETRIC_SUCCESS
@@ -101,7 +123,7 @@ class AutofillAuthenticationActivity : FragmentActivity() {
     }
 
     private fun promptBiometric() {
-        if (busy || activePrompt != null || accounts != null || !biometricAvailable || isFinishing ||
+        if (busy || activePrompt != null || accounts != null || existingName != null || !biometricAvailable || isFinishing ||
             !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
         biometricAttempted = true
         authenticationGeneration++
@@ -141,34 +163,67 @@ class AutofillAuthenticationActivity : FragmentActivity() {
         }
     }
 
+    private fun appLabel(packageName: String): String = try {
+        @Suppress("DEPRECATION")
+        packageManager.getApplicationLabel(packageManager.getApplicationInfo(packageName, 0)).toString()
+    } catch (_: Exception) {
+        ""
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         installVaultText(this)
         window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
-        val structure = if (Build.VERSION.SDK_INT >= 33) {
-            intent.getParcelableExtra(AutofillManager.EXTRA_ASSIST_STRUCTURE, AssistStructure::class.java)
-        } else {
-            @Suppress("DEPRECATION")
-            intent.getParcelableExtra(AutofillManager.EXTRA_ASSIST_STRUCTURE)
-        }
-        if (structure == null) {
-            finishCancelled(getString(R.string.android_did_not_provide_the_sign))
-            return
-        }
-        target = AutofillTargetFields.from(structure)
-        if (target.passwordId == null) {
-            finishCancelled(getString(R.string.this_screen_does_not_have_a))
-            return
-        }
-        siteName = target.webDomain
-        requestingAppName = structure.activityComponent?.packageName?.let { packageName ->
-            try {
-                @Suppress("DEPRECATION")
-                "${packageManager.getApplicationLabel(packageManager.getApplicationInfo(packageName, 0))} ($packageName)"
-            } catch (_: Exception) {
-                packageName
+        saveToken = intent.getStringExtra(EXTRA_SAVE_TOKEN)
+        if (saveToken != null) {
+            val save = PendingAutofillSaves.get(saveToken)
+            if (save == null) {
+                Toast.makeText(this, R.string.that_save_request_expired, Toast.LENGTH_LONG).show()
+                finishCancelled(null)
+                return
             }
-        } ?: getString(R.string.the_requesting_app)
+            saveRequest = save
+            origin = save.origin
+            saveUsername = save.username
+            vaultMissing = !VaultFileStore.exists(this)
+        } else {
+            val structure = if (Build.VERSION.SDK_INT >= 33) {
+                intent.getParcelableExtra(AutofillManager.EXTRA_ASSIST_STRUCTURE, AssistStructure::class.java)
+            } else {
+                @Suppress("DEPRECATION")
+                intent.getParcelableExtra(AutofillManager.EXTRA_ASSIST_STRUCTURE)
+            }
+            if (structure == null) {
+                finishCancelled(getString(R.string.android_did_not_provide_the_sign))
+                return
+            }
+            val fields = AutofillTargetFields.from(structure)
+            if (fields.passwordId == null) {
+                finishCancelled(getString(R.string.this_screen_does_not_have_a))
+                return
+            }
+            target = fields
+            origin = BrowserTrust.origin(this, structure.activityComponent?.packageName, fields.webDomain)
+        }
+        siteName = origin.site
+        val label = appLabel(origin.packageName)
+        requestingAppName = when {
+            origin.packageName.isEmpty() -> getString(R.string.the_requesting_app)
+            label.isEmpty() -> origin.packageName
+            else -> "$label (${origin.packageName})"
+        }
+        if (saveRequest != null && saveName.isEmpty()) {
+            saveName = origin.site?.let { SiteMatch.siteHost(it) } ?: label.ifEmpty { origin.packageName }
+        }
+        val notice = when {
+            siteName != null -> getString(R.string.site_reported_by_check_it_matches, requestingAppName)
+            origin.unverifiedDomain != null && saveRequest != null ->
+                getString(R.string.saved_for_the_app_not_for_the_site, requestingAppName, origin.unverifiedDomain)
+            origin.unverifiedDomain != null ->
+                getString(R.string.says_this_is_but_it_is_not_a_browser, requestingAppName, origin.unverifiedDomain)
+            saveRequest != null -> getString(R.string.check_the_app_before_saving_a_login)
+            else -> getString(R.string.check_the_app_before_choosing_a)
+        }
         val appearance = getSharedPreferences("local-password", MODE_PRIVATE)
             .getString("appearance", "light") ?: "light"
         setContent {
@@ -178,12 +233,36 @@ class AutofillAuthenticationActivity : FragmentActivity() {
                 Surface(modifier = Modifier.fillMaxWidth().heightIn(max = panelMaxHeight),
                     shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
                     color = MaterialTheme.colorScheme.surface) {
+                if (saveRequest != null) {
+                    AutofillSaveScreen(
+                        forName = siteName ?: requestingAppName,
+                        notice = notice,
+                        name = saveName,
+                        username = saveUsername,
+                        existingName = existingName,
+                        vaultMissing = vaultMissing,
+                        secret = enteredSecret,
+                        error = error,
+                        status = status,
+                        busy = busy,
+                        biometricAvailable = biometricAvailable,
+                        onNameChange = { saveName = it },
+                        onUsernameChange = { saveUsername = it },
+                        onSecretChange = { enteredSecret = it },
+                        onUnlock = { unlockAndLoad(enteredSecret) },
+                        onBiometricUnlock = ::promptBiometric,
+                        onUpdate = ::updateExisting,
+                        onSaveNew = ::saveNew,
+                        onCancel = { finishCancelled(null) },
+                    )
+                } else {
                 AutofillAuthenticationScreen(
-                    siteName = siteName,
-                    requestingAppName = requestingAppName,
+                    forName = siteName ?: requestingAppName,
+                    notice = notice,
                     accounts = accounts,
                     showAllAccounts = showAllAccounts,
                     showAccountFallback = showAccountFallback,
+                    remembersApp = siteName == null && origin.packageName.isNotEmpty(),
                     secret = enteredSecret,
                     error = error,
                     status = status,
@@ -196,6 +275,7 @@ class AutofillAuthenticationActivity : FragmentActivity() {
                     onSelect = ::fill,
                     onCancel = { finishCancelled(null) },
                 )
+                }
                 }
                 }
             }
@@ -213,36 +293,57 @@ class AutofillAuthenticationActivity : FragmentActivity() {
         allAccounts = emptyList()
         showAllAccounts = false
         showAccountFallback = false
+        existingName = null
         status = ""
+        if (!busy) forgetVault()
         super.onStop()
     }
 
+    override fun onDestroy() {
+        forgetVault()
+        if (isFinishing) PendingAutofillSaves.remove(saveToken)
+        super.onDestroy()
+    }
+
+    private fun forgetVault() {
+        opened?.dek?.fill(0)
+        opened = null
+    }
+
     private fun unlockAndLoad(secret: String) {
-        if (busy || secret.isBlank()) return
+        if (busy || secret.isBlank() || vaultMissing) return
         val generation = authenticationGeneration
         lifecycleScope.launch {
             busy = true
             error = ""
             status = getString(R.string.unlocking_vault)
             var encryptedBlob: ByteArray? = null
+            var unlockedForSave: List<SavedPassword>? = null
             try {
                 encryptedBlob = withContext(Dispatchers.IO) { VaultFileStore.read(this@AutofillAuthenticationActivity) }
-                val active = withContext(Dispatchers.Default) {
-                    val opened = Vault.open(secret, encryptedBlob!!)
-                    try {
-                        opened.items.filter { !it.archived && it.password.isNotEmpty() }
-                    } finally {
-                        opened.dek.fill(0)
-                    }
+                val vault = withContext(Dispatchers.Default) { Vault.open(secret, encryptedBlob!!) }
+                if (generation != authenticationGeneration) {
+                    vault.dek.fill(0)
+                    return@launch
                 }
-                if (generation != authenticationGeneration) return@launch
-                val matches = siteName?.let { domain ->
-                    active.filter { entry -> SiteMatch.sameSite(entry.url, domain) }
-                }
-                allAccounts = active
-                accounts = if (matches == null) active else matches
-                showAccountFallback = matches != null && matches.isEmpty() && active.isNotEmpty()
+                forgetVault()
+                opened = vault
                 enteredSecret = ""
+                if (saveRequest != null) {
+                    status = ""
+                    unlockedForSave = vault.items
+                    return@launch
+                }
+                val active = vault.items.filter { !it.archived && it.password.isNotEmpty() }
+                val matches = active.filter { AutofillTrust.matches(it, origin) }
+                allAccounts = active
+                if (siteName != null) {
+                    accounts = matches
+                    showAccountFallback = matches.isEmpty() && active.isNotEmpty()
+                } else {
+                    accounts = matches.ifEmpty { active }
+                    showAccountFallback = matches.isNotEmpty() && active.size > matches.size
+                }
                 status = if (accounts.isNullOrEmpty()) {
                     if (active.isEmpty()) getString(R.string.no_saved_passwords_are_available_to)
                     else getString(R.string.no_saved_login_matches, siteName)
@@ -259,46 +360,134 @@ class AutofillAuthenticationActivity : FragmentActivity() {
             } finally {
                 encryptedBlob?.fill(0)
                 busy = false
+                // Saving takes busy itself, so it starts only once the unlock has let go.
+                unlockedForSave?.let(::offerSave)
             }
         }
     }
 
+    private fun offerSave(items: List<SavedPassword>) {
+        val save = saveRequest ?: return
+        val existing = AutofillTrust.existing(items, origin, saveUsername)
+        when {
+            existing == null -> saveNew()
+            existing.password == save.password -> finishSaved(getString(R.string.already_has_this_password, existing.name))
+            else -> existingName = existing.name
+        }
+    }
+
+    private fun saveNew() {
+        val save = saveRequest ?: return
+        val name = saveName
+        val username = saveUsername
+        writeSave { items ->
+            val label = AutofillTrust.freeName(items, name)
+            AutofillTrust.addLogin(items, origin, label, username, save.password) to
+                getString(R.string.saved_in_local_password, label.trim())
+        }
+    }
+
+    private fun updateExisting() {
+        val save = saveRequest ?: return
+        val name = existingName ?: return
+        writeSave { items ->
+            AutofillTrust.updatePassword(items, name, save.password) to getString(R.string.updated_the_password_for, name)
+        }
+    }
+
+    private fun writeSave(change: (List<SavedPassword>) -> Pair<List<SavedPassword>, String>) {
+        if (busy || opened == null) return
+        lifecycleScope.launch {
+            busy = true
+            error = ""
+            status = getString(R.string.saving_login)
+            var message = ""
+            try {
+                val saved = writer.update { items -> change(items).also { message = it.second }.first }
+                if (saved == null) {
+                    error = getString(R.string.local_password_could_not_save_this_login)
+                    status = ""
+                } else {
+                    finishSaved(message)
+                }
+            } catch (exc: CancellationException) {
+                throw exc
+            } catch (exc: VaultException) {
+                error = exc.message ?: getString(R.string.local_password_could_not_save_this_login)
+                status = ""
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    private fun finishSaved(message: String) {
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+        PendingAutofillSaves.remove(saveToken)
+        setResult(RESULT_OK)
+        finish()
+    }
+
     @Suppress("DEPRECATION") // The RemoteViews dataset presentation is required on API 26+.
     private fun fill(item: SavedPassword) {
-        val passwordId = target.passwordId ?: return finishCancelled(getString(R.string.password_field_is_unavailable))
+        val passwordId = target?.passwordId ?: return finishCancelled(getString(R.string.password_field_is_unavailable))
+        if (busy) return
         val presentation = android.widget.RemoteViews(packageName, R.layout.autofill_suggestion).apply {
             setTextViewText(R.id.autofill_label, getString(R.string.local_password_2, item.name))
         }
-        try {
-            val dataset = android.service.autofill.Dataset.Builder(presentation).apply {
-                target.usernameId?.takeIf { item.username.isNotBlank() }?.let { id ->
+        val dataset = try {
+            android.service.autofill.Dataset.Builder(presentation).apply {
+                target?.usernameId?.takeIf { item.username.isNotBlank() }?.let { id ->
                     setValue(id, AutofillValue.forText(item.username), presentation)
                 }
                 setValue(passwordId, AutofillValue.forText(item.password), presentation)
             }.build()
+        } catch (_: Exception) {
+            error = getString(R.string.android_could_not_fill_this_sign)
+            return
+        }
+        lifecycleScope.launch {
+            if (siteName == null && origin.packageName.isNotEmpty() && origin.packageName !in AutofillTrust.linkedApps(item)) {
+                busy = true
+                try {
+                    writer.update { items ->
+                        items.map { if (it.name == item.name) AutofillTrust.withLinkedApp(it, origin.packageName) else it }
+                    }
+                } catch (exc: CancellationException) {
+                    throw exc
+                } catch (_: VaultException) {
+                    // Filling matters more than remembering the app; the next fill can link it.
+                } finally {
+                    busy = false
+                }
+            }
             setResult(RESULT_OK, Intent().putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT, dataset))
             accounts = null
             allAccounts = emptyList()
             finish()
-        } catch (_: Exception) {
-            error = getString(R.string.android_could_not_fill_this_sign)
         }
     }
 
     private fun finishCancelled(message: String?) {
         if (message != null) status = message
+        PendingAutofillSaves.remove(saveToken)
         setResult(RESULT_CANCELED)
         finish()
+    }
+
+    companion object {
+        const val EXTRA_SAVE_TOKEN = "app.localpassword.extra.SAVE_TOKEN"
     }
 }
 
 @androidx.compose.runtime.Composable
 private fun AutofillAuthenticationScreen(
-    siteName: String?,
-    requestingAppName: String,
+    forName: String,
+    notice: String,
     accounts: List<SavedPassword>?,
     showAllAccounts: Boolean,
     showAccountFallback: Boolean,
+    remembersApp: Boolean,
     secret: String,
     error: String,
     status: String,
@@ -323,18 +512,7 @@ private fun AutofillAuthenticationScreen(
         item {
             Text(stringResource(R.string.local_password), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
             Text(stringResource(R.string.use_saved_password), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-            Text(
-                if (siteName != null) stringResource(R.string.for_name, siteName)
-                else stringResource(R.string.for_name, requestingAppName),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                if (siteName != null) stringResource(R.string.site_reported_by_check_it_matches, requestingAppName)
-                else stringResource(R.string.check_the_app_before_choosing_a),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            AutofillOriginHeader(forName, notice)
         }
         if (accounts == null) {
             item {
@@ -401,8 +579,101 @@ private fun AutofillAuthenticationScreen(
                     }
                     Text(stringResource(R.string.fills_the_form_you_choose_when), style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (remembersApp) {
+                        Text(stringResource(R.string.the_login_you_fill_is_remembered), style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
             }
+        }
+        item {
+            TextButton(onClick = onCancel, enabled = !busy) { Text(stringResource(R.string.cancel)) }
+        }
+    }
+}
+
+@androidx.compose.runtime.Composable
+private fun AutofillOriginHeader(forName: String, notice: String) {
+    Text(stringResource(R.string.for_name, forName), style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(notice, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@androidx.compose.runtime.Composable
+private fun AutofillSaveScreen(
+    forName: String,
+    notice: String,
+    name: String,
+    username: String,
+    existingName: String?,
+    vaultMissing: Boolean,
+    secret: String,
+    error: String,
+    status: String,
+    busy: Boolean,
+    biometricAvailable: Boolean,
+    onNameChange: (String) -> Unit,
+    onUsernameChange: (String) -> Unit,
+    onSecretChange: (String) -> Unit,
+    onUnlock: () -> Unit,
+    onBiometricUnlock: () -> Unit,
+    onUpdate: () -> Unit,
+    onSaveNew: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    val resources = LocalResources.current
+    LazyColumn(
+        modifier = Modifier.fillMaxWidth().wrapContentHeight().padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item {
+            Text(stringResource(R.string.local_password), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.save_login), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            AutofillOriginHeader(forName, notice)
+        }
+        item {
+            OutlinedTextField(value = name, onValueChange = onNameChange, label = { Text(stringResource(R.string.name)) },
+                singleLine = true, enabled = !busy && existingName == null, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = username, onValueChange = onUsernameChange, label = { Text(stringResource(R.string.username)) },
+                singleLine = true, enabled = !busy && existingName == null, modifier = Modifier.fillMaxWidth())
+            Text("••••••••••••", style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.padding(top = 8.dp).semantics { contentDescription = resources.getString(R.string.password_hidden) })
+        }
+        item {
+            when {
+                vaultMissing -> Text(stringResource(R.string.create_a_vault_before_saving_logins), color = MaterialTheme.colorScheme.error)
+                existingName != null -> {
+                    Text(stringResource(R.string.already_saved_here_with_a_different_password, existingName), style = MaterialTheme.typography.bodyMedium)
+                    Button(onClick = onUpdate, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                        Text(stringResource(R.string.update_password))
+                    }
+                    TextButton(onClick = onSaveNew, enabled = !busy) { Text(stringResource(R.string.save_as_new_login)) }
+                }
+                else -> {
+                    if (biometricAvailable) {
+                        Button(onClick = onBiometricUnlock, enabled = !busy,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                            Text(stringResource(R.string.unlock_with_biometrics))
+                        }
+                        Text(stringResource(R.string.or_use_your_passphrase_or_recovery), style = MaterialTheme.typography.bodyMedium)
+                    }
+                    OutlinedTextField(
+                        value = secret,
+                        onValueChange = onSecretChange,
+                        label = { Text(stringResource(R.string.passphrase_or_recovery_key)) },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        enabled = !busy,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Button(onClick = onUnlock, enabled = !busy && secret.isNotBlank(), modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                        Text(if (busy) stringResource(R.string.saving_login) else stringResource(R.string.unlock_and_save))
+                    }
+                }
+            }
+            if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
+            if (status.isNotEmpty()) Text(status, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         item {
             TextButton(onClick = onCancel, enabled = !busy) { Text(stringResource(R.string.cancel)) }

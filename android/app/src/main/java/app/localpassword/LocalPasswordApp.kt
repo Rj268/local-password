@@ -196,7 +196,10 @@ private fun LocalPasswordContent(model: PasswordModel) {
                         model.scheduleBackgroundLock()
                     }
                 }
-                Lifecycle.Event.ON_START -> model.cancelBackgroundLock()
+                Lifecycle.Event.ON_START -> {
+                    model.cancelBackgroundLock()
+                    model.refreshFromFile()
+                }
                 else -> Unit
             }
         }

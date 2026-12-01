@@ -121,9 +121,9 @@ class VaultWriterTest {
         val release = CountDownLatch(1)
         val order = Collections.synchronizedList(mutableListOf<String>())
         onWrite = { writing.countDown(); release.await(5, TimeUnit.SECONDS); order += "write" }
-        onRead = { order += "read" }
         val change = launch(Dispatchers.Default) { writer.update { it + entry("New") } }
         assertTrue(writing.await(5, TimeUnit.SECONDS))
+        onRead = { order += "read" }
         val read = async(Dispatchers.Default) { writer.readFile() }
         Thread.sleep(50)
         assertTrue(order.isEmpty())
@@ -149,6 +149,50 @@ class VaultWriterTest {
         val result = writer.rekey { items -> ByteArray(0) to vault(items!!) }
         assertFalse(result.published)
         assertNull(open)
+    }
+
+    private inner class SharedFile {
+        @Volatile var names = "Mail"
+
+        fun writer(holder: Array<OpenVault?>) = VaultWriter(
+            current = { holder[0] },
+            publish = { holder[0] = it },
+            read = { names.toByteArray() },
+            write = { names = String(it) },
+            seal = { _, items -> items.joinToString(",") { it.name }.toByteArray() },
+            latest = { _, blob -> String(blob).split(",").map(::entry) },
+            compute = compute,
+            io = io,
+        )
+    }
+
+    @Test
+    fun aChangeFromAnotherWriterIsKeptByTheNextChange() = runBlocking {
+        val file = SharedFile()
+        val app = arrayOf<OpenVault?>(vault(listOf(entry("Mail"))))
+        val autofill = arrayOf<OpenVault?>(vault(listOf(entry("Mail"))))
+        file.writer(autofill).update { it + entry("Shop") }
+        file.writer(app).update { it + entry("Bank") }
+        assertEquals("Mail,Shop,Bank", file.names)
+        assertEquals(listOf("Mail", "Shop", "Bank"), app[0]!!.items.map { it.name })
+    }
+
+    @Test
+    fun refreshShowsWhatAnotherWriterSaved() = runBlocking {
+        val file = SharedFile()
+        val app = arrayOf<OpenVault?>(vault(listOf(entry("Mail"))))
+        val appWriter = file.writer(app)
+        file.writer(arrayOf(vault(listOf(entry("Mail"))))).update { it + entry("Shop") }
+        assertTrue(appWriter.refresh())
+        assertEquals(listOf("Mail", "Shop"), app[0]!!.items.map { it.name })
+        app[0] = null
+        assertFalse(appWriter.refresh())
+    }
+
+    @Test
+    fun aFileFromOtherKeysIsIgnoredAndTheOpenItemsAreUsed() = runBlocking {
+        assertFalse(writer.refresh())
+        assertEquals(listOf("Mail", "Next"), writer.update { it + entry("Next") }!!.map { it.name })
     }
 
     @Test

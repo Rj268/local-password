@@ -186,6 +186,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         },
         read = { VaultFileStore.read(getApplication()) },
         write = { bytes -> VaultFileStore.write(getApplication(), bytes) },
+        latest = { open, blob -> Vault.itemsFromSameVault(blob, open) },
     )
     private var offer: VaultSync.Offer? = null
     private var incomingBlob: ByteArray? = null
@@ -542,6 +543,12 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     fun cancelBackgroundLock() {
         pendingLockJob?.cancel()
         pendingLockJob = null
+    }
+
+    /** Picks up logins saved from Autofill while this screen was in the background. */
+    fun refreshFromFile() {
+        if (opened == null) return
+        viewModelScope.launch { writer.refresh() }
     }
 
     fun chooseAutoLockSeconds(seconds: Int) {

@@ -24,4 +24,13 @@ class AutofillFieldRulesTest {
         assertFalse(AutofillFieldRules.isUsername(0x81, listOf("username")))
         assertFalse(AutofillFieldRules.isUsername(1, listOf("userAddress")))
     }
+    @Test fun signUpFieldsAreSavedButNotFilled() {
+        assertTrue(AutofillFieldRules.isNewPassword(listOf("newPassword")))
+        assertTrue(AutofillFieldRules.isNewPassword(listOf("new-password")))
+        assertFalse(AutofillFieldRules.isNewPassword(listOf("password")))
+        assertTrue(AutofillFieldRules.isSaveUsername(1, listOf("newUsername")))
+        assertTrue(AutofillFieldRules.isSaveUsername(0x21, emptyList()))
+        assertFalse(AutofillFieldRules.isSaveUsername(0x81, listOf("newUsername")))
+        assertFalse(AutofillFieldRules.isSaveUsername(1, listOf("newPassword", "newUsername")))
+    }
 }

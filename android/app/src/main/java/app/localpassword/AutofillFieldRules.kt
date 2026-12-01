@@ -18,6 +18,15 @@ internal object AutofillFieldRules {
         }
     }
 
+    /** A password being chosen, as on a sign-up or change-password form. Never filled, only saved. */
+    fun isNewPassword(hints: List<String>): Boolean =
+        hints.any { it.lowercase(Locale.ROOT) in setOf("newpassword", "new-password") }
+
+    /** A username to save with a login, including one being chosen on a sign-up form. */
+    fun isSaveUsername(inputType: Int, hints: List<String>): Boolean =
+        isUsername(inputType, hints) || (hints.any { it.lowercase(Locale.ROOT) in setOf("newusername", "new-username") } &&
+            !isPassword(inputType, hints) && !isNewPassword(hints))
+
     fun isUsername(inputType: Int, hints: List<String>): Boolean {
         val normalized = hints.map { it.lowercase(Locale.ROOT) }
         if (normalized.any { it == "newusername" || it == "new-username" }) return false

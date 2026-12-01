@@ -1086,7 +1086,8 @@ object Vault {
             obj.put("history", history)
         }
         for ((key, value) in item.extras) {
-            if (key !in KNOWN_ENTRY_KEYS) obj.put(key, value)
+            // Android's org.json writes a Kotlin List as its toString() unless it is wrapped.
+            if (key !in KNOWN_ENTRY_KEYS && value != null) obj.put(key, JSONObject.wrap(value))
         }
         return obj
     }
