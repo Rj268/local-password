@@ -14,6 +14,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import password_app
+from browser_bridge import BrowserSession
 
 
 class GenerateTests(unittest.TestCase):
@@ -2334,3 +2335,169 @@ class NewPassphraseStrengthTests(unittest.TestCase):
     def test_unlocking_does_not_apply_the_new_passphrase_rules(self):
         result, _seen = self._answer(["password1"], confirm=False)
         self.assertEqual(result, "password1")
+
+
+@unittest.skipUnless(os.environ.get("DISPLAY"), "needs a graphical session")
+class BrowserFillWindowTests(unittest.TestCase):
+    """The running app answers browser fills; one unlock covers a short session."""
+
+    ORIGIN = "https://example.com"
+
+    def setUp(self):
+        import gi
+
+        gi.require_version("Gtk", "3.0")
+        gi.require_version("Gdk", "3.0")
+        from gi.repository import Gdk, Gtk
+
+        self.gtk = Gtk
+        self.directory = tempfile.TemporaryDirectory()
+        self.environment = patch.dict(os.environ, {"XDG_DATA_HOME": self.directory.name})
+        self.environment.start()
+        password_app.install_styles(Gtk, Gdk)
+        self.items = [
+            password_app.SavedPassword("Example", "synthetic-example", username="synthetic-user", url="https://example.com/login"),
+            password_app.SavedPassword("Other", "synthetic-other", url="https://other.example"),
+        ]
+        password_app.write_vault(_backup_material("browser-passphrase"), self.items)
+        self.window = password_app.PasswordWindow(Gtk, Gdk)
+        self.now = [1000.0]
+        self.window._browser_session = BrowserSession(clock=lambda: self.now[0])
+        self.prompts: list[str] = []
+        self.answers = iter(())
+        self.chosen: list[list[str]] = []
+
+        def prompt(**kwargs):
+            self.prompts.append(kwargs.get("message") or "")
+            return next(self.answers, None)
+
+        def choose(origin, candidates):
+            self.chosen.append([item.name for item in candidates])
+            return candidates[0]
+
+        self.window._prompt_passphrase = prompt
+        self.window._choose_browser_login = choose
+
+    def tearDown(self):
+        self.window.stop_browser_bridge()
+        for window in self.window._open_modal_windows():
+            window.destroy()
+        self.window.window.destroy()
+        while self.gtk.events_pending():
+            self.gtk.main_iteration_do(False)
+        self.environment.stop()
+        self.directory.cleanup()
+
+    def _fill(self, *passphrases):
+        self.answers = iter(passphrases)
+        return self.window.answer_browser_request(self.ORIGIN)
+
+    def _approved(self):
+        return {"ok": True, "origin": self.ORIGIN, "username": "synthetic-user", "password": "synthetic-example"}
+
+    def test_two_fills_take_one_unlock(self):
+        self.assertIsNone(self.window.vault_key)
+        self.assertEqual(self._fill("browser-passphrase"), self._approved())
+        self.assertEqual(self._fill(), self._approved())
+        self.assertEqual(len(self.prompts), 1)
+        self.assertIn(self.ORIGIN, self.prompts[0])
+        self.assertEqual(self.chosen, [["Example"], ["Example"]])
+        self.assertIsNotNone(self.window.vault_key)
+        self.assertFalse(self.window.locked)
+
+    def test_an_unlocked_window_still_asks_once_for_the_browser(self):
+        self.window._prompt_passphrase = lambda **_kwargs: "browser-passphrase"
+        self.assertTrue(self.window._ensure_vault_key())
+        self.window._prompt_passphrase = lambda **kwargs: self.prompts.append("") or next(self.answers, None)
+        self.assertEqual(self._fill("browser-passphrase"), self._approved())
+        self.assertEqual(self._fill(), self._approved())
+        self.assertEqual(len(self.prompts), 1)
+
+    def test_the_session_runs_out(self):
+        self._fill("browser-passphrase")
+        self.now[0] += password_app.BrowserSession().seconds - 1
+        self.assertEqual(self._fill(), self._approved())
+        self.now[0] += 1
+        self.assertEqual(self._fill(), {"ok": False, "error": "cancelled"})
+        self.assertEqual(self._fill("browser-passphrase"), self._approved())
+        self.assertEqual(len(self.prompts), 3)
+
+    def test_locking_ends_the_session(self):
+        self._fill("browser-passphrase")
+        self.window._lock_saved()
+        self.assertFalse(self.window._browser_session.active)
+        self.assertEqual(self._fill(), {"ok": False, "error": "cancelled"})
+        self.assertEqual(len(self.prompts), 2)
+
+    def test_a_wrong_passphrase_releases_nothing(self):
+        self.assertEqual(self._fill("wrong-passphrase"), {"ok": False, "error": "unlock_failed"})
+        self.assertIsNone(self.window.vault_key)
+        self.assertFalse(self.window._browser_session.active)
+        self.assertEqual(self.chosen, [])
+
+    def test_no_match_is_reported_without_offering_logins(self):
+        self.answers = iter(["browser-passphrase"])
+        result = self.window.answer_browser_request("https://unknown.example")
+        self.assertEqual(result, {"ok": False, "error": "no_matching_login"})
+        self.assertEqual(self.chosen, [])
+        self.assertIn("https://unknown.example", self.window.status.get_text())
+
+    def test_declining_the_login_releases_nothing(self):
+        self.window._choose_browser_login = lambda origin, candidates: None
+        self.assertEqual(self._fill("browser-passphrase"), {"ok": False, "error": "cancelled"})
+
+    def test_the_chooser_offers_the_matches_and_needs_approval(self):
+        del self.window._choose_browser_login
+        self.window._browser_session.start()
+        seen = {}
+
+        def run(dialog, response):
+            texts = []
+            stack = list(dialog.get_content_area().get_children())
+            while stack:
+                child = stack.pop()
+                if isinstance(child, self.gtk.Label):
+                    texts.append(child.get_text())
+                if isinstance(child, self.gtk.ComboBoxText):
+                    seen["active"] = child.get_active_text()
+                if isinstance(child, self.gtk.Container):
+                    stack.extend(child.get_children())
+            seen["texts"] = texts
+            return response
+
+        matches = self.items[:1]
+        with patch.object(self.gtk.Dialog, "run", lambda dialog: run(dialog, self.gtk.ResponseType.OK)):
+            self.assertIs(self.window._choose_browser_login(self.ORIGIN, matches), matches[0])
+        self.assertEqual(seen["active"], "Example — synthetic-user")
+        self.assertIn(self.ORIGIN, seen["texts"])
+        self.assertTrue(any("10 minutes" in text for text in seen["texts"]))
+        self.assertTrue(any("will not be submitted" in text for text in seen["texts"]))
+        with patch.object(self.gtk.Dialog, "run", lambda dialog: run(dialog, self.gtk.ResponseType.CANCEL)):
+            self.assertIsNone(self.window._choose_browser_login(self.ORIGIN, matches))
+
+    def test_two_host_requests_through_the_bridge_take_one_unlock(self):
+        import threading
+
+        import browser_native
+
+        self.answers = iter(["browser-passphrase"])
+        self.assertTrue(self.window.start_browser_bridge())
+        results = []
+
+        def host():
+            for _ in range(2):
+                results.append(browser_native.answer(self.ORIGIN))
+
+        def never(origin):
+            raise AssertionError("the host asked for the passphrase itself")
+
+        with patch.object(browser_native, "choose_login", never):
+            thread = threading.Thread(target=host)
+            thread.start()
+            while thread.is_alive():
+                self.gtk.main_iteration_do(False)
+            thread.join()
+        self.assertEqual(results, [self._approved(), self._approved()])
+        self.assertEqual(len(self.prompts), 1)
+        self.window.stop_browser_bridge()
+        self.assertFalse((password_app.vault_path().parent / ".browser-bridge.key").exists())

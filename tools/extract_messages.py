@@ -19,6 +19,7 @@ SOURCES = (
     "vault_health.py",
     "breach_check.py",
     "totp.py",
+    "browser_bridge.py",
     "vault_sync.py",
     "browser_native.py",
 )

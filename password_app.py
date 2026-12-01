@@ -39,6 +39,7 @@ from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
 
 import random_password_generator as generator
 import vault_sync
+from browser_bridge import BridgeServer, BrowserSession
 from totp import MAX_TOTP_LENGTH, TOTP_KEY, clean_totp, entry_totp, grouped_code, totp_code
 from i18n import _, ngettext
 
@@ -2711,11 +2712,15 @@ def main() -> None:
 
     window = PasswordWindow(Gtk, Gdk)
     window.window.connect("destroy", Gtk.main_quit)
+    window.start_browser_bridge()
     window.window.show_all()
     window.show_section(window.section)
     GLib.idle_add(window.maybe_show_onboarding)
     GLib.idle_add(window.maybe_prompt_lock_on_open)
-    Gtk.main()
+    try:
+        Gtk.main()
+    finally:
+        window.stop_browser_bridge()
 
 
 class PasswordWindow:
@@ -2729,6 +2734,8 @@ class PasswordWindow:
     def vault_key(self, material: VaultKey | None) -> None:
         # Every unlock, create, import, and re-key sets the key right after it
         # reads or writes the file, so the fingerprint is taken here.
+        if material is None:
+            self._browser_session.end()
         self._vault_key = material
         self._vault_fingerprint: str | None = None
         if material is not None:
@@ -2774,6 +2781,8 @@ class PasswordWindow:
         self.gdk = gdk
         self.mode = "characters"
         self.current = ""
+        self._browser_session = BrowserSession()
+        self._browser_bridge: BridgeServer | None = None
 
         self.window = gtk.Window(title=_("Local Password"))
         self.window.set_default_size(1040, 720)
@@ -7118,6 +7127,138 @@ class PasswordWindow:
         except OSError:
             self.status.set_text(_("Could not lock the saved passwords."))
             return False
+
+    def start_browser_bridge(self) -> bool:
+        """Let the browser host ask this window for logins while it runs."""
+        self._browser_bridge = BridgeServer(vault_path().parent, self._browser_request_from_thread)
+        return self._browser_bridge.start()
+
+    def stop_browser_bridge(self) -> None:
+        bridge = self._browser_bridge
+        if bridge is not None:
+            bridge.stop()
+            self._browser_bridge = None
+
+    def _browser_request_from_thread(self, origin: str) -> dict:
+        from gi.repository import GLib
+
+        done = threading.Event()
+        reply: dict = {"ok": False, "error": "request_failed"}
+
+        def run() -> bool:
+            nonlocal reply
+            try:
+                reply = self.answer_browser_request(origin)
+            finally:
+                done.set()
+            return False
+
+        GLib.idle_add(run)
+        done.wait()
+        return reply
+
+    def answer_browser_request(self, origin: str) -> dict:
+        """Ask the user to approve one login for [origin]. Runs on the GTK main loop.
+
+        The passphrase is asked when the vault is locked or the browser session has
+        run out; otherwise only the choice of login is. The form is never submitted.
+        """
+        from browser_native import matches
+
+        self._note_activity()
+        self.window.present()
+        if not vault_path().exists():
+            return {"ok": False, "error": "no_matching_login"}
+        session = self._browser_session
+        if self.vault_key is None or not session.active:
+            phrase = self._prompt_passphrase(
+                confirm=False,
+                message=_("A browser asks for a saved login for {origin}. Enter the passphrase or the recovery key.").format(origin=origin),
+            )
+            if phrase is None:
+                return {"ok": False, "error": "cancelled"}
+            try:
+                blob = read_vault_blob()
+                material, items = open_vault_bytes(phrase, blob)
+            except (ValueError, OSError):
+                self.status.set_text(_("The vault could not be unlocked for the browser. Check your passphrase or recovery key, then try again from the browser."))
+                return {"ok": False, "error": "unlock_failed"}
+            finally:
+                del phrase
+            if self.vault_key is None:
+                self.vault_key = material
+                self._vault_fingerprint = hashlib.sha256(blob).hexdigest()
+                self.saved = items
+                self.locked = False
+                self.revealed_names.clear()
+                self._clear_stale_lock_status()
+                self._update_lock_button()
+                self._refresh_saved_rows()
+                if self.section == "dashboard":
+                    self._refresh_dashboard()
+            session.start()
+        candidates = [item for item in self.saved if matches(item, origin)]
+        if not candidates:
+            self.status.set_text(_("No saved login matches {origin}. Add its full HTTPS URL to the entry.").format(origin=origin))
+            return {"ok": False, "error": "no_matching_login"}
+        item = self._choose_browser_login(origin, candidates)
+        if item is None:
+            return {"ok": False, "error": "cancelled"}
+        return {"ok": True, "origin": origin, "username": item.username, "password": item.password}
+
+    def _choose_browser_login(self, origin: str, candidates: list[SavedPassword]) -> SavedPassword | None:
+        gtk = self.gtk
+        dialog = gtk.Dialog(title=_("Local Password"), transient_for=self.window, modal=True)
+        self._match_dialog(dialog)
+        dialog.add_button(_("Cancel"), gtk.ResponseType.CANCEL)
+        fill = dialog.add_button(_("Fill selected login"), gtk.ResponseType.OK)
+        fill.get_style_context().add_class("primary")
+        dialog.set_default_response(gtk.ResponseType.OK)
+        content = dialog.get_content_area()
+        for side in ("top", "bottom", "start", "end"):
+            getattr(content, f"set_margin_{side}")(16)
+        content.set_spacing(8)
+        heading = gtk.Label(label=_("Choose a saved login"), xalign=0)
+        heading.get_style_context().add_class("section-title")
+        content.pack_start(heading, False, False, 0)
+        site = gtk.Label(label=origin, xalign=0)
+        site.set_line_wrap(True)
+        site.set_max_width_chars(48)
+        content.pack_start(site, False, False, 0)
+        selector = gtk.ComboBoxText()
+        for item in candidates:
+            selector.append_text(item.name + (" — " + item.username if item.username else ""))
+        selector.set_active(0)
+        set_accessible_name(selector, _("Saved account"))
+        content.pack_start(selector, False, False, 0)
+        note = gtk.Label(
+            label=_("Fill this login into the site shown above? The form will not be submitted."),
+            xalign=0,
+        )
+        note.set_line_wrap(True)
+        note.set_max_width_chars(48)
+        content.pack_start(note, False, False, 0)
+        minutes = max(1, self._browser_session.seconds_left // 60)
+        session = gtk.Label(
+            label=ngettext(
+                "Browser fills ask only for this approval for the next {minutes} minute, or until the vault locks.",
+                "Browser fills ask only for this approval for the next {minutes} minutes, or until the vault locks.",
+                minutes,
+            ).format(minutes=minutes),
+            xalign=0,
+        )
+        session.set_line_wrap(True)
+        session.set_max_width_chars(48)
+        session.get_style_context().add_class("hint")
+        content.pack_start(session, False, False, 0)
+        dialog.show_all()
+        selector.grab_focus()
+        response = dialog.run()
+        index = selector.get_active()
+        dialog.destroy()
+        if response != gtk.ResponseType.OK or not 0 <= index < len(candidates):
+            return None
+        return candidates[index]
 
     def _clear_stale_lock_status(self) -> None:
         """Drop Generate status text that still says locked after a successful unlock."""

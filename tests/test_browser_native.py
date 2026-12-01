@@ -8,6 +8,7 @@ from unittest.mock import patch
 from types import SimpleNamespace
 from contextlib import nullcontext
 
+import browser_bridge
 import browser_native as bridge
 from password_app import SavedPassword
 
@@ -86,14 +87,27 @@ class BrowserBridgeTests(unittest.TestCase):
         self.assertEqual(struct.unpack('=I', value[:4])[0], len(value) - 4)
         self.assertEqual(json.loads(value[4:])['username'], 'synthetic-\u00e9')
 
-    def host_response(self, chooser):
+    def host_response(self, chooser, app_reply=None):
         output = io.BytesIO()
         with patch.object(bridge.sys, 'platform', 'linux'), \
              patch.object(bridge.sys, 'stdin', SimpleNamespace(buffer=self.request())), \
              patch.object(bridge.sys, 'stdout', SimpleNamespace(buffer=output)), \
+             patch.object(browser_bridge, 'request_fill', return_value=app_reply), \
              patch.object(bridge, 'choose_login', chooser):
             bridge.main()
         return json.loads(output.getvalue()[4:])
+
+    def test_a_running_app_answers_instead_of_the_host_window(self):
+        def never(origin):
+            raise AssertionError('the host asked for the passphrase itself')
+        reply = {'ok': True, 'origin': 'https://example.com', 'username': 'u', 'password': 'synthetic'}
+        self.assertEqual(self.host_response(never, app_reply=reply), reply)
+
+    def test_the_host_asks_itself_when_no_app_is_running(self):
+        seen = []
+        result = self.host_response(lambda origin: seen.append(origin) or {'ok': False, 'error': 'cancelled'})
+        self.assertEqual(seen, ['https://example.com'])
+        self.assertEqual(result, {'ok': False, 'error': 'cancelled'})
 
     def test_cancelled_approval_releases_no_credentials(self):
         result = self.host_response(lambda origin: {'ok': False, 'error': 'cancelled'})
