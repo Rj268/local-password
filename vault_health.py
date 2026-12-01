@@ -1,0 +1,199 @@
+"""Weak, reused, stale, and breached checks for saved entries. No I/O."""
+
+from __future__ import annotations
+
+from datetime import date
+
+import random_password_generator as generator
+from breach_check import password_sha1_hex
+from vault_model import SavedPassword, active_saved_entries, stamp_date, utc_now
+
+STALE_PASSWORD_DAYS = 180
+
+
+def reused_password_groups(items: list[SavedPassword]) -> dict[str, list[str]]:
+    """Map a password to the entry names that share it, only when reused."""
+    groups: dict[str, list[str]] = {}
+    for item in items:
+        groups.setdefault(item.password, []).append(item.name)
+    return {password: names for password, names in groups.items() if len(names) > 1}
+
+
+def reuse_warning_for(item: SavedPassword, items: list[SavedPassword]) -> str:
+    """Short note when this entry's password is also used elsewhere."""
+    return _reuse_message(HealthIndex(items).reused_with(item))
+
+
+def _reuse_message(others: list[str]) -> str:
+    if not others:
+        return ""
+    if len(others) == 1:
+        return f"Same password as {others[0]}."
+    if len(others) == 2:
+        return f"Same password as {others[0]} and {others[1]}."
+    return f"Same password as {len(others)} other saved entries."
+
+
+def entry_strength_bits(password: str) -> float:
+    """Estimate search-space bits for a saved password from its character classes."""
+    return generator.password_strength_bits(password)
+
+
+def entry_is_weak(password: str) -> bool:
+    """True when the estimate stays under the strong line (about 75 bits)."""
+    return not generator.is_strong_password(password)
+
+
+def strength_warning_for(item: SavedPassword) -> str:
+    """Short note when this entry's password is under the strong line."""
+    if not entry_is_weak(item.password):
+        return ""
+    bits = entry_strength_bits(item.password)
+    tier = generator.strength_tier(bits)
+    return f"{tier} password (about {round(bits)} bits)."
+
+
+def weak_password_names(items: list[SavedPassword]) -> list[str]:
+    """Names of entries whose passwords stay under the strong line."""
+    return [item.name for item in items if entry_is_weak(item.password)]
+
+
+def _parse_stamp_day(stamp: str) -> date | None:
+    """Parse YYYY-MM-DD from an ISO stamp, or None when missing or invalid."""
+    day = stamp_date(stamp)
+    if not day:
+        return None
+    try:
+        return date.fromisoformat(day)
+    except ValueError:
+        return None
+
+
+def entry_changed_day(item: SavedPassword) -> date | None:
+    """Day the password was last changed, falling back to created."""
+    return _parse_stamp_day(item.modified) or _parse_stamp_day(item.created)
+
+
+def entry_is_stale(
+    item: SavedPassword,
+    *,
+    days: int = STALE_PASSWORD_DAYS,
+    today: date | None = None,
+) -> bool:
+    """True when the password has not been changed for at least `days`."""
+    changed = entry_changed_day(item)
+    if changed is None:
+        return False
+    ref = today or _parse_stamp_day(utc_now()) or date.today()
+    return (ref - changed).days >= days
+
+
+def stale_warning_for(
+    item: SavedPassword,
+    *,
+    days: int = STALE_PASSWORD_DAYS,
+    today: date | None = None,
+) -> str:
+    """Short note when this entry's password has not been changed recently."""
+    if not entry_is_stale(item, days=days, today=today):
+        return ""
+    day = stamp_date(item.modified) or stamp_date(item.created)
+    return f"Not changed since {day}."
+
+
+def stale_password_names(
+    items: list[SavedPassword],
+    *,
+    days: int = STALE_PASSWORD_DAYS,
+    today: date | None = None,
+) -> list[str]:
+    """Names of entries whose passwords are older than the stale window."""
+    return [item.name for item in items if entry_is_stale(item, days=days, today=today)]
+
+
+class HealthIndex:
+    """Weak, reused, stale, and breached checks for one list of entries.
+
+    Reuse groups are built once, so checking every entry is linear rather than
+    quadratic. Build one per refresh and let it go out of scope: it refers to
+    the same passwords as the list it came from and must not outlive a lock.
+    """
+
+    def __init__(
+        self,
+        items: list[SavedPassword],
+        *,
+        today: date | None = None,
+        breach_counts: dict[str, int] | None = None,
+    ) -> None:
+        self.today = today or _parse_stamp_day(utc_now()) or date.today()
+        self.breach_counts = breach_counts or {}
+        self.groups = reused_password_groups(items)
+
+    def reused_with(self, item: SavedPassword) -> list[str]:
+        return [name for name in self.groups.get(item.password, ()) if name != item.name]
+
+    def reuse_warning(self, item: SavedPassword) -> str:
+        return _reuse_message(self.reused_with(item))
+
+    def breach_count(self, item: SavedPassword) -> int:
+        if not self.breach_counts:
+            return 0
+        return self.breach_counts.get(password_sha1_hex(item.password), 0)
+
+    def is_weak(self, item: SavedPassword) -> bool:
+        return entry_is_weak(item.password)
+
+    def is_stale(self, item: SavedPassword) -> bool:
+        return entry_is_stale(item, today=self.today)
+
+    def needs_attention(self, item: SavedPassword) -> bool:
+        return (
+            self.breach_count(item) > 0
+            or self.is_weak(item)
+            or bool(self.reused_with(item))
+            or self.is_stale(item)
+        )
+
+
+def entry_needs_attention(
+    item: SavedPassword,
+    items: list[SavedPassword],
+    *,
+    today: date | None = None,
+    breach_counts: dict[str, int] | None = None,
+    health: HealthIndex | None = None,
+) -> bool:
+    """True when the password is weak, reused, stale, or known-breached this session.
+
+    Pass `health`, built from `items`, when checking many entries of one list.
+    """
+    if health is None:
+        health = HealthIndex(items, today=today, breach_counts=breach_counts)
+    return health.needs_attention(item)
+
+
+def password_health_summary(
+    items: list[SavedPassword],
+    *,
+    today: date | None = None,
+    breach_counts: dict[str, int] | None = None,
+) -> tuple[int, int, int, int, int]:
+    """Return (weak, reuse, stale, breached, attention) counts for active entries.
+
+    Archived entries are ignored so they do not keep Needs attention lit.
+    Breached counts use session results from an optional HIBP check.
+    """
+    active = active_saved_entries(items)
+    health = HealthIndex(active, today=today, breach_counts=breach_counts)
+    weak_count = reuse_count = stale_count = breached_count = attention_count = 0
+    for item in active:
+        weak = health.is_weak(item)
+        stale = health.is_stale(item)
+        breached = health.breach_count(item) > 0
+        weak_count += weak
+        stale_count += stale
+        breached_count += breached
+        attention_count += weak or stale or breached or bool(health.reused_with(item))
+    reuse_count = len(health.groups)
+    return weak_count, reuse_count, stale_count, breached_count, attention_count

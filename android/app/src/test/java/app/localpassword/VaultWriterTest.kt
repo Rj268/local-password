@@ -1,0 +1,173 @@
+package app.localpassword
+
+import java.util.Collections
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+
+class VaultWriterTest {
+    private val computeThreads = Executors.newSingleThreadExecutor { Thread(it, "test-compute") }
+    private val ioThreads = Executors.newSingleThreadExecutor { Thread(it, "test-io") }
+    private val compute = computeThreads.asCoroutineDispatcher()
+    private val io = ioThreads.asCoroutineDispatcher()
+
+    @Volatile private var open: OpenVault? = vault(listOf(entry("Mail")))
+    private val written = Collections.synchronizedList(mutableListOf<String>())
+    private var published = 0
+    private var onWrite: () -> Unit = {}
+    private var onRead: () -> Unit = {}
+
+    private val writer = VaultWriter(
+        current = { open },
+        publish = { open = it; published++ },
+        read = { onRead(); "file".toByteArray() },
+        write = { blob -> onWrite(); written += String(blob) },
+        seal = { _, items -> items.joinToString(",") { it.name }.toByteArray() },
+        compute = compute,
+        io = io,
+    )
+
+    @AfterEach
+    fun stopThreads() {
+        computeThreads.shutdownNow()
+        ioThreads.shutdownNow()
+    }
+
+    @Test
+    fun concurrentChangesEachStartFromThePreviousResult() = runBlocking {
+        onWrite = { Thread.sleep(1) }
+        (1..40).map { index ->
+            async(Dispatchers.Default) { writer.update { items -> items + entry("Site $index") } }
+        }.awaitAll()
+        val names = open!!.items.map { it.name }
+        assertEquals(41, names.size)
+        assertEquals((1..40).map { "Site $it" }.toSet() + "Mail", names.toSet())
+        assertEquals(40, written.size)
+        assertEquals(41, written.last().split(",").size)
+    }
+
+    @Test
+    fun repeatedTogglesUseTheLatestEntry() = runBlocking {
+        repeat(3) {
+            writer.update { items ->
+                val latest = VaultWriter.entryNamed(items, "Mail")
+                items.map { if (it.name == latest.name) it.copy(favorite = !latest.favorite) else it }
+            }
+        }
+        assertTrue(open!!.items.single().favorite)
+    }
+
+    @Test
+    fun lockingDuringAWriteKeepsTheVaultLocked() = runBlocking {
+        onWrite = { open = null }
+        val result = writer.update { items -> items + entry("New") }
+        assertNull(result)
+        assertNull(open)
+        assertEquals(0, published)
+        assertEquals(listOf("Mail,New"), written)
+    }
+
+    @Test
+    fun aRejectedChangeWritesNothingAndReleasesTheLock() = runBlocking {
+        assertThrows(VaultException::class.java) {
+            runBlocking { writer.update { items -> VaultWriter.entryNamed(items, "Gone"); items } }
+        }
+        assertTrue(written.isEmpty())
+        assertEquals(listOf("Mail", "Next"), writer.update { it + entry("Next") }!!.map { it.name })
+    }
+
+    @Test
+    fun nothingIsWrittenWhenNoVaultIsOpen() = runBlocking {
+        open = null
+        assertNull(writer.update { it + entry("New") })
+        assertTrue(written.isEmpty())
+    }
+
+    @Test
+    fun sealingAndWritingLeaveTheCallerThread() = runBlocking {
+        val threads = Collections.synchronizedMap(mutableMapOf<String, String>())
+        val tracked = VaultWriter(
+            current = { open },
+            publish = { open = it },
+            read = { ByteArray(0) },
+            write = { threads["write"] = Thread.currentThread().name },
+            seal = { _, _ -> threads["seal"] = Thread.currentThread().name; ByteArray(0) },
+            compute = compute,
+            io = io,
+        )
+        tracked.update { threads["change"] = Thread.currentThread().name; it }
+        assertEquals("test-compute", threads["change"]?.substringBefore(" @"))
+        assertEquals("test-compute", threads["seal"]?.substringBefore(" @"))
+        assertEquals("test-io", threads["write"]?.substringBefore(" @"))
+    }
+
+    @Test
+    fun readsWaitForAWriteInProgress() = runBlocking {
+        val writing = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val order = Collections.synchronizedList(mutableListOf<String>())
+        onWrite = { writing.countDown(); release.await(5, TimeUnit.SECONDS); order += "write" }
+        onRead = { order += "read" }
+        val change = launch(Dispatchers.Default) { writer.update { it + entry("New") } }
+        assertTrue(writing.await(5, TimeUnit.SECONDS))
+        val read = async(Dispatchers.Default) { writer.readFile() }
+        Thread.sleep(50)
+        assertTrue(order.isEmpty())
+        release.countDown()
+        change.join()
+        read.await()
+        assertEquals(listOf("write", "read"), order)
+    }
+
+    @Test
+    fun rekeyUsesLatestItemsAndPublishesWhileStillOpen() = runBlocking {
+        writer.update { it + entry("Bank") }
+        val result = writer.rekey { items -> "rekeyed".toByteArray() to vault(items!!) }
+        assertTrue(result.published)
+        assertSame(result.vault, open)
+        assertEquals(listOf("Mail", "Bank"), open!!.items.map { it.name })
+        assertEquals("rekeyed", written.last())
+    }
+
+    @Test
+    fun rekeyIsNotPublishedWhenLockedMeanwhile() = runBlocking {
+        onWrite = { open = null }
+        val result = writer.rekey { items -> ByteArray(0) to vault(items!!) }
+        assertFalse(result.published)
+        assertNull(open)
+    }
+
+    @Test
+    fun entryNamedReportsAMissingEntry() {
+        val error = assertThrows(VaultException::class.java) { VaultWriter.entryNamed(emptyList(), "Mail") }
+        assertEquals("That saved password is gone.", error.message)
+    }
+
+    private fun entry(name: String) = SavedPassword(name = name, password = "Synthetic-$name-42!")
+
+    private fun vault(items: List<SavedPassword>) = OpenVault(
+        items = items,
+        dek = ByteArray(32),
+        n = 2,
+        r = 1,
+        p = 1,
+        passphraseSalt = ByteArray(16),
+        recoverySalt = ByteArray(16),
+        passphraseWrap = ByteArray(48),
+        recoveryWrap = ByteArray(48),
+    )
+}

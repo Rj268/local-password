@@ -10,9 +10,10 @@
 ## Every day
 
 - **Create** — Characters or Words. Use the length slider and switches to choose options. Use **Also exclude** when a site rejects certain symbols. Passwords stay masked until you choose **Show**. **Number of passwords** lets you generate a batch.
-- **Vault** — Search and filter saved accounts. Choose **View details** to show account details and password actions. Use the star to mark a favorite. Extra actions such as archive, rename, notes, and history are under **Manage**.
+- **Vault** — Search and filter saved accounts. Choose **View details** to show account details and password actions. Use the star to mark a favorite. Extra actions such as archive, rename, notes, and history are under **Manage**. Long lists show 100 entries at a time; choose **Show more** at the bottom for the next 100. Search updates when you pause typing.
 - **Lock** — Hides the vault until you unlock with the passphrase or recovery key.
 - **Settings → Lock on open** — Optional. When on, the app asks for the passphrase as soon as it starts.
+- **One window per vault** (desktop) — Opening Local Password again while it is open shows **Local Password is already open**; switch to the window you already have. If another app such as a sync tool replaces the vault file while it is open, your next change is not saved: the window shows the latest version so you can make the change again.
 - **Vault → Check breaches** — Optional. Asks a public leak list whether a password appeared in known breaches. Only a short hash prefix is sent — not the password or vault. The password-health summary above search is calculated locally.
 
 ## Backup

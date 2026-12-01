@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import base64
 import csv
+import errno
 import hashlib
 import io
 import json
@@ -25,11 +26,10 @@ import sys
 import threading
 import tempfile
 import time
-import urllib.error
-import urllib.request
 import webbrowser
+from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
-from datetime import date, datetime, timezone
+from datetime import datetime, timezone
 from pathlib import Path
 
 from cryptography.exceptions import InvalidTag
@@ -38,6 +38,34 @@ from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
 
 import random_password_generator as generator
 import vault_sync
+
+# Moved names stay importable from password_app for existing callers.
+from breach_check import (
+    HIBP_RANGE_URL,
+    HIBP_TIMEOUT_SECONDS,
+    breach_warning_for,
+    check_passwords_pwned,
+    fetch_hibp_range,
+    match_hibp_range,
+    password_sha1_hex,
+)
+from vault_health import (
+    STALE_PASSWORD_DAYS,
+    HealthIndex,
+    entry_changed_day,
+    entry_is_stale,
+    entry_is_weak,
+    entry_needs_attention,
+    entry_strength_bits,
+    password_health_summary,
+    reuse_warning_for,
+    reused_password_groups,
+    stale_password_names,
+    stale_warning_for,
+    strength_warning_for,
+    weak_password_names,
+)
+from vault_model import PasswordRevision, SavedPassword, active_saved_entries, stamp_date, utc_now
 
 METER_CAP_BITS = 256
 MAX_NAME_LENGTH = 80
@@ -81,11 +109,12 @@ KNOWN_ENTRY_KEYS = frozenset(
     }
 )
 MAX_PASSWORD_HISTORY = 5
-STALE_PASSWORD_DAYS = 180
 SAVED_SORT_NAME = "name"
 SAVED_SORT_RECENT = "recent"
 SAVED_SORT_CHANGED = "changed"
 SAVED_SORT_MODES = (SAVED_SORT_NAME, SAVED_SORT_RECENT, SAVED_SORT_CHANGED)
+SAVED_PAGE_SIZE = 100
+SEARCH_DEBOUNCE_MS = 150
 DEFAULT_CLIPBOARD_CLEAR_SECONDS = 30
 DEFAULT_AUTO_LOCK_SECONDS = 300
 CLIPBOARD_CLEAR_OPTIONS = (
@@ -101,6 +130,7 @@ AUTO_LOCK_OPTIONS = (
     (900, "15 minutes"),
 )
 APP_VERSION = "1.31.10"
+HIBP_USER_AGENT = f"LocalPassword/{APP_VERSION}"
 THEME_LIGHT = "light"
 THEME_DARK = "dark"
 THEME_SYSTEM = "system"
@@ -114,8 +144,6 @@ DEFAULT_CATEGORIES = (
     "Entertainment",
     "Other",
 )
-HIBP_RANGE_URL = "https://api.pwnedpasswords.com/range/{prefix}"
-HIBP_TIMEOUT_SECONDS = 15.0
 
 STYLES = """
 window.app {
@@ -574,36 +602,6 @@ def generate(
     )
 
 
-@dataclass(frozen=True)
-class PasswordRevision:
-    """One previous password kept after a replace or edit."""
-
-    password: str
-    replaced_at: str = ""
-
-
-@dataclass(frozen=True)
-class SavedPassword:
-    name: str
-    password: str
-    username: str = ""
-    url: str = ""
-    notes: str = ""
-    category: str = ""
-    favorite: bool = False
-    archived: bool = False
-    created: str = ""
-    modified: str = ""
-    last_used: str = ""
-    history: tuple[PasswordRevision, ...] = ()
-    extras: dict[str, object] = field(default_factory=dict)
-
-
-def utc_now() -> str:
-    """UTC timestamp for created/modified fields."""
-    return datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
-
-
 def clean_username(value: str) -> str:
     text = value.strip()
     if len(text) > MAX_USERNAME_LENGTH:
@@ -653,8 +651,13 @@ def sorted_saved_entries(
     *,
     all_items: list[SavedPassword] | None = None,
     breach_counts: dict[str, int] | None = None,
+    health: HealthIndex | None = None,
 ) -> list[SavedPassword]:
-    """Order Saved rows by name, last used, or last changed."""
+    """Order Saved rows by name, last used, or last changed.
+
+    Name order puts entries needing attention first, judged against `all_items`
+    (or `health`, when the caller already built one for that list).
+    """
     pool = all_items if all_items is not None else items
     sort_mode = mode if mode in SAVED_SORT_MODES else SAVED_SORT_NAME
     if sort_mode == SAVED_SORT_RECENT:
@@ -669,10 +672,12 @@ def sorted_saved_entries(
         stamped.sort(key=lambda item: (item.modified, item.name.casefold()), reverse=True)
         plain.sort(key=lambda item: item.name.casefold())
         return stamped + plain
+    if health is None:
+        health = HealthIndex(pool, breach_counts=breach_counts)
     return sorted(
         items,
         key=lambda item: (
-            not entry_needs_attention(item, pool, breach_counts=breach_counts),
+            not health.needs_attention(item),
             not item.favorite,
             item.name.casefold(),
         ),
@@ -689,14 +694,6 @@ def touch_last_used(
     stamp = when or utc_now()
     updated = replace(item, last_used=stamp)
     return [updated if entry.name == item.name else entry for entry in existing]
-
-
-def stamp_date(stamp: str) -> str:
-    """Return YYYY-MM-DD from an ISO timestamp, or empty when missing."""
-    text = stamp.strip()
-    if len(text) < 10:
-        return ""
-    return text[:10]
 
 
 def last_used_label(item: SavedPassword) -> str:
@@ -751,11 +748,6 @@ def toggle_entry_favorite(
 ) -> list[SavedPassword]:
     """Flip Favorite on one entry without changing the password or timestamps."""
     return set_entry_favorite(existing, item, not item.favorite)
-
-
-def active_saved_entries(items: list[SavedPassword]) -> list[SavedPassword]:
-    """Entries that are not archived."""
-    return [item for item in items if not item.archived]
 
 
 def set_entry_archived(
@@ -918,29 +910,6 @@ def restore_removed_entry(
     return [item] + list(existing)
 
 
-def reused_password_groups(items: list[SavedPassword]) -> dict[str, list[str]]:
-    """Map a password to the entry names that share it, only when reused."""
-    groups: dict[str, list[str]] = {}
-    for item in items:
-        groups.setdefault(item.password, []).append(item.name)
-    return {password: names for password, names in groups.items() if len(names) > 1}
-
-
-def reuse_warning_for(item: SavedPassword, items: list[SavedPassword]) -> str:
-    """Short note when this entry's password is also used elsewhere."""
-    names = reused_password_groups(items).get(item.password)
-    if not names:
-        return ""
-    others = [name for name in names if name != item.name]
-    if not others:
-        return ""
-    if len(others) == 1:
-        return f"Same password as {others[0]}."
-    if len(others) == 2:
-        return f"Same password as {others[0]} and {others[1]}."
-    return f"Same password as {len(others)} other saved entries."
-
-
 def browseable_url(url: str) -> str | None:
     """Return an http(s) URL to open, or None when the value is empty or unsafe."""
     text = url.strip()
@@ -981,222 +950,6 @@ def open_entry_url(url: str) -> bool:
     if target is None:
         return False
     return bool(webbrowser.open(target))
-
-
-def entry_strength_bits(password: str) -> float:
-    """Estimate search-space bits for a saved password from its character classes."""
-    return generator.password_strength_bits(password)
-
-
-def entry_is_weak(password: str) -> bool:
-    """True when the estimate stays under the strong line (about 75 bits)."""
-    return not generator.is_strong_password(password)
-
-
-def strength_warning_for(item: SavedPassword) -> str:
-    """Short note when this entry's password is under the strong line."""
-    if not entry_is_weak(item.password):
-        return ""
-    bits = entry_strength_bits(item.password)
-    tier = generator.strength_tier(bits)
-    return f"{tier} password (about {round(bits)} bits)."
-
-
-def weak_password_names(items: list[SavedPassword]) -> list[str]:
-    """Names of entries whose passwords stay under the strong line."""
-    return [item.name for item in items if entry_is_weak(item.password)]
-
-
-def _parse_stamp_day(stamp: str) -> date | None:
-    """Parse YYYY-MM-DD from an ISO stamp, or None when missing or invalid."""
-    day = stamp_date(stamp)
-    if not day:
-        return None
-    try:
-        return date.fromisoformat(day)
-    except ValueError:
-        return None
-
-
-def entry_changed_day(item: SavedPassword) -> date | None:
-    """Day the password was last changed, falling back to created."""
-    return _parse_stamp_day(item.modified) or _parse_stamp_day(item.created)
-
-
-def entry_is_stale(
-    item: SavedPassword,
-    *,
-    days: int = STALE_PASSWORD_DAYS,
-    today: date | None = None,
-) -> bool:
-    """True when the password has not been changed for at least `days`."""
-    changed = entry_changed_day(item)
-    if changed is None:
-        return False
-    ref = today or _parse_stamp_day(utc_now()) or date.today()
-    return (ref - changed).days >= days
-
-
-def stale_warning_for(
-    item: SavedPassword,
-    *,
-    days: int = STALE_PASSWORD_DAYS,
-    today: date | None = None,
-) -> str:
-    """Short note when this entry's password has not been changed recently."""
-    if not entry_is_stale(item, days=days, today=today):
-        return ""
-    day = stamp_date(item.modified) or stamp_date(item.created)
-    return f"Not changed since {day}."
-
-
-def stale_password_names(
-    items: list[SavedPassword],
-    *,
-    days: int = STALE_PASSWORD_DAYS,
-    today: date | None = None,
-) -> list[str]:
-    """Names of entries whose passwords are older than the stale window."""
-    return [item.name for item in items if entry_is_stale(item, days=days, today=today)]
-
-
-def entry_needs_attention(
-    item: SavedPassword,
-    items: list[SavedPassword],
-    *,
-    today: date | None = None,
-    breach_counts: dict[str, int] | None = None,
-) -> bool:
-    """True when the password is weak, reused, stale, or known-breached this session."""
-    if breach_counts and breach_counts.get(password_sha1_hex(item.password), 0) > 0:
-        return True
-    return (
-        entry_is_weak(item.password)
-        or bool(reuse_warning_for(item, items))
-        or entry_is_stale(item, today=today)
-    )
-
-
-def password_health_summary(
-    items: list[SavedPassword],
-    *,
-    today: date | None = None,
-    breach_counts: dict[str, int] | None = None,
-) -> tuple[int, int, int, int, int]:
-    """Return (weak, reuse, stale, breached, attention) counts for active entries.
-
-    Archived entries are ignored so they do not keep Needs attention lit.
-    Breached counts use session results from an optional HIBP check.
-    """
-    active = active_saved_entries(items)
-    weak_count = len(weak_password_names(active))
-    reuse_count = len(reused_password_groups(active))
-    stale_count = len(stale_password_names(active, today=today))
-    breached_count = 0
-    if breach_counts:
-        breached_count = sum(
-            1
-            for item in active
-            if breach_counts.get(password_sha1_hex(item.password), 0) > 0
-        )
-    attention_count = sum(
-        1
-        for item in active
-        if entry_needs_attention(item, active, today=today, breach_counts=breach_counts)
-    )
-    return weak_count, reuse_count, stale_count, breached_count, attention_count
-
-
-def password_sha1_hex(password: str) -> str:
-    """SHA-1 hex digest used only for HIBP k-anonymity range lookups."""
-    return hashlib.sha1(password.encode("utf-8"), usedforsecurity=False).hexdigest().upper()
-
-
-def match_hibp_range(body: str, suffix: str) -> int:
-    """Return breach count for a SHA-1 suffix in an HIBP range response, or 0."""
-    want = suffix.strip().upper()
-    for raw in body.splitlines():
-        line = raw.strip()
-        if not line or ":" not in line:
-            continue
-        found, count_text = line.split(":", 1)
-        if found.strip().upper() != want:
-            continue
-        try:
-            return max(0, int(count_text.strip()))
-        except ValueError:
-            return 1
-    return 0
-
-
-def fetch_hibp_range(prefix: str, *, timeout: float = HIBP_TIMEOUT_SECONDS) -> str:
-    """Fetch one HIBP password-hash range. Only a 5-character prefix is requested."""
-    clean = prefix.strip().upper()
-    if len(clean) != 5 or any(ch not in "0123456789ABCDEF" for ch in clean):
-        raise ValueError("The hash prefix for a breach check is invalid.")
-    url = HIBP_RANGE_URL.format(prefix=clean)
-    request = urllib.request.Request(
-        url,
-        headers={
-            "User-Agent": f"LocalPassword/{APP_VERSION}",
-            "Add-Padding": "true",
-        },
-        method="GET",
-    )
-    try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
-            return response.read().decode("utf-8")
-    except urllib.error.HTTPError as exc:
-        raise ValueError(f"Breach list request failed ({exc.code}).") from exc
-    except urllib.error.URLError as exc:
-        raise ValueError("Could not reach the breach list. Check the network and try again.") from exc
-    except TimeoutError as exc:
-        raise ValueError("The breach list timed out. Try again.") from exc
-
-
-def check_password_pwned(
-    password: str,
-    *,
-    fetch_range=fetch_hibp_range,
-) -> int:
-    """How many times this password appears in known breaches (0 means clear).
-
-    Uses Have I Been Pwned k-anonymity: only the first five characters of the
-    SHA-1 hash leave this computer. The password and full hash never do.
-    """
-    digest = password_sha1_hex(password)
-    return match_hibp_range(fetch_range(digest[:5]), digest[5:])
-
-
-def check_passwords_pwned(
-    passwords: list[str],
-    *,
-    fetch_range=fetch_hibp_range,
-) -> dict[str, int]:
-    """Map password SHA-1 hex → breach count for each distinct password."""
-    counts: dict[str, int] = {}
-    unique: dict[str, str] = {}
-    for password in passwords:
-        digest = password_sha1_hex(password)
-        unique.setdefault(digest, password)
-    # One range request per distinct prefix, then match each suffix locally.
-    by_prefix: dict[str, list[str]] = {}
-    for digest in unique:
-        by_prefix.setdefault(digest[:5], []).append(digest)
-    for prefix, digests in by_prefix.items():
-        body = fetch_range(prefix)
-        for digest in digests:
-            counts[digest] = match_hibp_range(body, digest[5:])
-    return counts
-
-
-def breach_warning_for(count: int) -> str:
-    """Short note when a password was found in known breaches."""
-    if count <= 0:
-        return ""
-    if count == 1:
-        return "Found in 1 known breach. Replace it."
-    return f"Found in {count:,} known breaches. Replace it."
 
 
 def strong_replacement_password() -> str:
@@ -1405,11 +1158,6 @@ def resolve_dark_mode(mode: str | None = None) -> bool:
     return False
 
 
-def load_dark_mode(path: Path | None = None) -> bool:
-    """True when the resolved theme is dark. Kept for older call sites and tests."""
-    return resolve_dark_mode(load_appearance_mode(path))
-
-
 def store_appearance_mode(mode: str, path: Path | None = None) -> None:
     """Remember light, dark, or system on this computer. The file holds no passwords."""
     chosen = mode.casefold().strip()
@@ -1431,11 +1179,6 @@ def store_appearance_mode(mode: str, path: Path | None = None) -> None:
     finally:
         os.close(descriptor)
     os.chmod(path, 0o600)
-
-
-def store_appearance(dark: bool, path: Path | None = None) -> None:
-    """Remember Dark on this computer. The file is readable only by this user."""
-    store_appearance_mode(THEME_DARK if dark else THEME_LIGHT, path=path)
 
 
 @dataclass(frozen=True)
@@ -1771,63 +1514,6 @@ def upsert_entry(existing: list[SavedPassword], item: SavedPassword, *, previous
     return [stamped] + kept
 
 
-def units_for_bits(pool_size: int, bits: int = METER_CAP_BITS) -> int:
-    """How many independent choices it takes to reach this many bits."""
-    if pool_size < 2:
-        raise ValueError("Choose at least one character type.")
-    return math.ceil(bits / math.log2(pool_size))
-
-
-def length_for_bits(character_list: str, bits: int = METER_CAP_BITS) -> int:
-    needed = units_for_bits(len(generator.unique_characters(character_list)), bits)
-    if needed > generator.MAX_PASSWORD_LENGTH:
-        raise ValueError("These characters cannot reach 256 bits at the allowed length.")
-    return needed
-
-
-def words_for_bits(bits: int = METER_CAP_BITS) -> int:
-    needed = units_for_bits(len(generator.load_wordlist()), bits)
-    if needed > generator.MAX_WORD_COUNT:
-        raise ValueError("That many bits needs more words than the limit allows.")
-    return needed
-
-
-def saved_display(items: list[SavedPassword]) -> str:
-    """Show each name above its password."""
-    return "\n\n".join(f"{item.name}\n{item.password}" for item in items)
-
-
-def store_saved_passwords(passwords: list[SavedPassword], path: Path | None = None) -> Path:
-    """Write named passwords so only the current user can read the file."""
-    path = saved_passwords_path() if path is None else path
-    lines = [
-        json.dumps(
-            {"name": clean_name(item.name), "password": _password_line(item.password)},
-            ensure_ascii=False,
-        )
-        for item in passwords
-    ]
-    directory = path.parent
-    directory.mkdir(parents=True, exist_ok=True)
-    try:
-        os.chmod(directory, 0o700)
-    except OSError:
-        pass
-    if path.is_symlink():
-        raise ValueError("The saved password file is a symbolic link.")
-    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC
-    if hasattr(os, "O_NOFOLLOW"):
-        flags |= os.O_NOFOLLOW
-    descriptor = os.open(path, flags, 0o600)
-    try:
-        os.fchmod(descriptor, 0o600)
-        payload = "".join(f"{line}\n" for line in lines).encode("utf-8")
-        os.write(descriptor, payload)
-    finally:
-        os.close(descriptor)
-    return path
-
-
 @dataclass(frozen=True)
 class VaultKey:
     key: bytes
@@ -2129,6 +1815,117 @@ def _unwrap_dek(kek: bytes, wrapped: bytes, header: bytes) -> bytes:
     return AESGCM(kek).decrypt(nonce, ciphertext, header)
 
 
+VAULT_CHANGED_MESSAGE = (
+    "The vault was changed by another Local Password window or another app since it was "
+    "opened here. Your change was not saved. The latest version is shown; make the change again."
+)
+
+
+class VaultChangedError(ValueError):
+    """The vault file changed on disk since this window last read or wrote it."""
+
+
+_ANY_FINGERPRINT = object()
+
+
+def vault_fingerprint(path: Path | None = None) -> str | None:
+    """SHA-256 of the vault file's bytes, or None when there is no file."""
+    path = vault_path() if path is None else path
+    try:
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+    except FileNotFoundError:
+        return None
+
+
+# msvcrt reports a held lock as EACCES (non-blocking) or EDEADLOCK (after retrying).
+_LOCK_HELD_ERRNOS = frozenset(
+    {errno.EAGAIN, errno.EWOULDBLOCK, errno.EACCES, getattr(errno, "EDEADLOCK", errno.EDEADLK)}
+)
+# Some network and FUSE folders cannot lock at all; the app then runs as it did before locks.
+_LOCK_UNSUPPORTED_ERRNOS = frozenset(
+    {errno.ENOLCK, errno.EOPNOTSUPP, errno.ENOTSUP, errno.EINVAL, errno.ENOSYS}
+)
+
+
+def _lock_stream(stream, *, blocking: bool) -> None:
+    """Take an OS lock on an open file. The OS drops it if the process exits."""
+    if sys.platform == "win32":
+        import msvcrt
+
+        stream.seek(0)
+        msvcrt.locking(stream.fileno(), msvcrt.LK_LOCK if blocking else msvcrt.LK_NBLCK, 1)
+    else:
+        import fcntl
+
+        fcntl.flock(stream.fileno(), fcntl.LOCK_EX | (0 if blocking else fcntl.LOCK_NB))
+
+
+def _unlock_stream(stream) -> None:
+    if sys.platform == "win32":
+        import msvcrt
+
+        stream.seek(0)
+        msvcrt.locking(stream.fileno(), msvcrt.LK_UNLCK, 1)
+    else:
+        import fcntl
+
+        fcntl.flock(stream.fileno(), fcntl.LOCK_UN)
+
+
+@contextmanager
+def _vault_write_lock(path: Path):
+    """Serialize check-and-replace of the vault file across processes."""
+    with open(path.with_name(path.name + ".lock"), "a+b") as stream:
+        try:
+            _lock_stream(stream, blocking=True)
+        except OSError as exc:
+            if exc.errno not in _LOCK_UNSUPPORTED_ERRNOS:
+                raise
+            yield
+            return
+        try:
+            yield
+        finally:
+            _unlock_stream(stream)
+
+
+class InstanceLock:
+    """Held while the app runs, so a second copy does not edit the same vault."""
+
+    def __init__(self, path: Path) -> None:
+        self.path = path
+        self._stream = None
+
+    def acquire(self) -> bool:
+        """False only when another running copy holds the lock."""
+        try:
+            self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            stream = open(self.path, "a+b")
+        except OSError:
+            return True
+        try:
+            _lock_stream(stream, blocking=False)
+        except OSError as exc:
+            stream.close()
+            return exc.errno not in _LOCK_HELD_ERRNOS
+        self._stream = stream
+        return True
+
+    def release(self) -> None:
+        if self._stream is None:
+            return
+        try:
+            _unlock_stream(self._stream)
+        except OSError:
+            pass
+        self._stream.close()
+        self._stream = None
+
+
+def instance_lock_path() -> Path:
+    return vault_path().with_name(".instance.lock")
+
+
 def _atomic_write_vault(path: Path, blob: bytes) -> None:
     """Commit complete encrypted bytes; failed writes leave the existing vault intact."""
     if path.is_symlink():
@@ -2184,7 +1981,7 @@ def list_vault_backups(path: Path | None = None) -> list[Path]:
             continue
         if candidate.is_symlink() or not candidate.is_file() or _backup_stamp(candidate) is None:
             continue
-        found.append(candidate)
+        found.append(directory / name)
     return sorted(found, key=lambda item: item.name, reverse=True)
 
 
@@ -2294,11 +2091,15 @@ def write_vault(
     path: Path | None = None,
     *,
     auto_backup: bool = True,
+    expect_fingerprint: object = _ANY_FINGERPRINT,
 ) -> Path:
     """Encrypt saved passwords. A later read needs the passphrase or the recovery key.
 
     With auto_backup, the previous file is copied to backups/ when the newest
     backup is more than a day old. A failed backup never blocks the save.
+
+    With expect_fingerprint (a vault_fingerprint value, or None for no file),
+    raises VaultChangedError instead of writing when the file on disk differs.
     """
     if material is None:
         raise ValueError("Saved passwords are locked. Unlock them and try again.")
@@ -2327,12 +2128,15 @@ def write_vault(
         body = b""
     nonce = os.urandom(12)
     ciphertext = AESGCM(material.key).encrypt(nonce, _encode_saved(items), associated)
-    if auto_backup and _backup_due(path):
-        try:
-            backup_vault_file(path)
-        except (OSError, ValueError):
-            pass
-    _atomic_write_vault(path, header + body + nonce + ciphertext)
+    with _vault_write_lock(path):
+        if expect_fingerprint is not _ANY_FINGERPRINT and vault_fingerprint(path) != expect_fingerprint:
+            raise VaultChangedError(VAULT_CHANGED_MESSAGE)
+        if auto_backup and _backup_due(path):
+            try:
+                backup_vault_file(path)
+            except (OSError, ValueError):
+                pass
+        _atomic_write_vault(path, header + body + nonce + ciphertext)
     return path
 
 
@@ -2343,13 +2147,15 @@ def change_vault_credentials(
     recovery_key: str | None = None,
     path: Path | None = None,
     n: int = SCRYPT_N,
+    expect_fingerprint: object = _ANY_FINGERPRINT,
 ) -> tuple[VaultKey, str]:
     """Seal the vault under a new passphrase and recovery key.
 
     The previous passphrase and recovery key stop opening the file. Automatic
     backups sealed with them are removed once the new file is written; backups
-    of other vaults are kept. Returns the new key material and the recovery key
-    to show once.
+    of other vaults are kept. With expect_fingerprint, raises VaultChangedError
+    and changes nothing when the file on disk differs. Returns the new key
+    material and the recovery key to show once.
     """
     path = vault_path() if path is None else path
     recovery = new_recovery_key() if recovery_key is None else require_recovery_key(recovery_key)
@@ -2358,7 +2164,11 @@ def change_vault_credentials(
         previous = path.read_bytes() if path.is_file() and not path.is_symlink() else None
     except OSError:
         previous = None
-    write_vault(material, items, path, auto_backup=False)
+    if expect_fingerprint is not _ANY_FINGERPRINT:
+        seen = None if previous is None else hashlib.sha256(previous).hexdigest()
+        if seen != expect_fingerprint:
+            raise VaultChangedError(VAULT_CHANGED_MESSAGE)
+    write_vault(material, items, path, auto_backup=False, expect_fingerprint=expect_fingerprint)
     if previous is not None:
         remove_vault_backups(path, sealed_like=previous)
     return material, recovery
@@ -2453,10 +2263,6 @@ def _unique_entry_name(name: str, taken: dict[str, int], suffix: str) -> str:
         candidate = f"{base}{numbered}"
         number += 1
     return candidate
-
-
-def _other_device_name(name: str, taken: dict[str, int]) -> str:
-    return _unique_entry_name(name, taken, " (other device)")
 
 
 CSV_NAME_KEYS = ("name", "title", "account", "entry")
@@ -2563,8 +2369,17 @@ def _entry_count(count: int, singular: str = "entry", plural: str = "entries") -
     return f"{count} {singular if count == 1 else plural}"
 
 
-def store_vault_blob(blob: bytes, path: Path | None = None) -> Path:
-    """Write a vault received from another device without changing its bytes."""
+def store_vault_blob(
+    blob: bytes,
+    path: Path | None = None,
+    *,
+    expect_fingerprint: object = _ANY_FINGERPRINT,
+) -> Path:
+    """Write a vault received from another device without changing its bytes.
+
+    With expect_fingerprint (a vault_fingerprint value, or None for no file),
+    raises VaultChangedError instead of writing when the file on disk differs.
+    """
     if not blob.startswith((VAULT_MAGIC, VAULT_MAGIC_V2)):
         raise ValueError("The saved password file is damaged.")
     path = vault_path() if path is None else path
@@ -2572,7 +2387,10 @@ def store_vault_blob(blob: bytes, path: Path | None = None) -> Path:
     directory.mkdir(parents=True, exist_ok=True)
     if path.is_symlink():
         raise ValueError("The saved password file is a symbolic link.")
-    _atomic_write_vault(path, blob)
+    with _vault_write_lock(path):
+        if expect_fingerprint is not _ANY_FINGERPRINT and vault_fingerprint(path) != expect_fingerprint:
+            raise VaultChangedError(VAULT_CHANGED_MESSAGE)
+        _atomic_write_vault(path, blob)
     return path
 
 
@@ -2731,6 +2549,22 @@ def set_windows_app_id() -> None:
         return
 
 
+def show_already_running(gtk) -> None:
+    dialog = gtk.MessageDialog(
+        modal=True,
+        message_type=gtk.MessageType.INFO,
+        buttons=gtk.ButtonsType.OK,
+        text="Local Password is already open",
+    )
+    dialog.format_secondary_text(
+        "Switch to the window that is already open. A second copy could overwrite "
+        "changes made in the first."
+    )
+    dialog.set_title("Local Password")
+    dialog.run()
+    dialog.destroy()
+
+
 def main() -> None:
     set_windows_app_id()
     repair_bundled_icons()
@@ -2747,6 +2581,11 @@ def main() -> None:
         )
         raise SystemExit(1)
 
+    instance = InstanceLock(instance_lock_path())
+    if not instance.acquire():
+        show_already_running(Gtk)
+        raise SystemExit(0)
+
     install_styles(Gtk, Gdk)
 
     from gi.repository import GLib
@@ -2762,6 +2601,54 @@ def main() -> None:
 
 class PasswordWindow:
     """GTK window. Constructed with the Gtk and Gdk modules so import stays light."""
+
+    @property
+    def vault_key(self) -> VaultKey | None:
+        return self._vault_key
+
+    @vault_key.setter
+    def vault_key(self, material: VaultKey | None) -> None:
+        # Every unlock, create, import, and re-key sets the key right after it
+        # reads or writes the file, so the fingerprint is taken here.
+        self._vault_key = material
+        self._vault_fingerprint: str | None = None
+        if material is not None:
+            try:
+                self._vault_fingerprint = vault_fingerprint()
+            except OSError:
+                pass
+
+    def _commit_vault(self, items: list[SavedPassword]) -> None:
+        """Write the vault, refusing when another window or app changed the file first."""
+        try:
+            write_vault(self.vault_key, items, expect_fingerprint=self._vault_fingerprint)
+        except VaultChangedError:
+            self._reload_changed_vault()
+            raise
+        try:
+            self._vault_fingerprint = vault_fingerprint()
+        except OSError:
+            self._vault_fingerprint = None
+
+    def _reload_changed_vault(self) -> None:
+        try:
+            blob = read_vault_blob()
+            latest = items_from_same_vault(blob, self.vault_key)
+        except (OSError, ValueError):
+            latest = None
+        if latest is None:
+            self._lock_saved()
+            self._refresh_saved_rows()
+            raise VaultChangedError(
+                "The vault was changed by another Local Password window or another app, "
+                "so it was locked. Unlock it to load the latest version. Your change was not saved."
+            )
+        self.saved = latest
+        self._vault_fingerprint = hashlib.sha256(blob).hexdigest()
+        self.revealed_names.clear()
+        self._refresh_saved_rows()
+        if self.section == "dashboard":
+            self._refresh_dashboard()
 
     def __init__(self, gtk, gdk) -> None:
         self.gtk = gtk
@@ -2799,6 +2686,10 @@ class PasswordWindow:
         self._clipboard_clear_source = 0
         self._last_activity = time.monotonic()
         self._auto_lock_source = 0
+        self._search_source = 0
+        self._saved_view_key: tuple | None = None
+        self._saved_row_limit = SAVED_PAGE_SIZE
+        self._saved_more: list[SavedPassword] = []
         self._idle_lock_source = 0
         self._onboarding_scheduled = False
 
@@ -2911,10 +2802,6 @@ class PasswordWindow:
         except OSError:
             pass
 
-    def on_toggle_dark(self, *_args) -> None:
-        """Legacy toggle: flips between light and dark (clears system)."""
-        self.set_theme_mode(THEME_LIGHT if self.dark else THEME_DARK)
-
     def _style_theme_buttons(self) -> None:
         buttons = getattr(self, "theme_buttons", None)
         if not buttons:
@@ -2974,6 +2861,24 @@ class PasswordWindow:
             return
         self._lock_saved()
         self._sync_note("Vault locked.")
+
+    def _on_search_changed(self, *_args) -> None:
+        from gi.repository import GLib
+
+        self._cancel_pending_search()
+        self._search_source = GLib.timeout_add(SEARCH_DEBOUNCE_MS, self._run_pending_search)
+
+    def _run_pending_search(self) -> bool:
+        self._search_source = 0
+        self._refresh_saved_rows()
+        return False
+
+    def _cancel_pending_search(self) -> None:
+        if self._search_source:
+            from gi.repository import GLib
+
+            GLib.source_remove(self._search_source)
+            self._search_source = 0
 
     def on_clear_search(self, *_args) -> None:
         self.find_entry.set_text("")
@@ -3205,13 +3110,15 @@ class PasswordWindow:
         if current is None:
             return
         try:
-            _material, items = open_vault(current)
+            blob = read_vault_blob()
+            _material, items = open_vault_bytes(current, blob)
         except ValueError as exc:
             self._sync_note(str(exc))
             return
         except OSError:
             self._sync_note("Could not read the vault on this computer.")
             return
+        opened_fingerprint = hashlib.sha256(blob).hexdigest()
         new_phrase = self._prompt_passphrase(
             confirm=True,
             message="Choose a new passphrase to lock saved passwords. It is not stored.",
@@ -3227,7 +3134,20 @@ class PasswordWindow:
                 items,
                 new_phrase,
                 recovery_key=recovery,
+                expect_fingerprint=opened_fingerprint,
             )
+        except VaultChangedError:
+            note = (
+                "The vault was changed by another Local Password window or another app while "
+                "the new passphrase was chosen. The passphrase was not changed. Try again."
+            )
+            if self.vault_key is not None:
+                try:
+                    self._reload_changed_vault()
+                except VaultChangedError:
+                    note += " The vault was locked; unlock it to load the latest version."
+            self._sync_note(note)
+            return
         except ValueError as exc:
             self._sync_note(str(exc))
             return
@@ -3451,7 +3371,10 @@ class PasswordWindow:
             self._sync_note("Could not back up the current vault, so nothing was merged.")
             return
         try:
-            write_vault(self.vault_key, merged)
+            self._commit_vault(merged)
+        except VaultChangedError as exc:
+            self._sync_note(f"{exc} Nothing was merged.")
+            return
         except (OSError, ValueError):
             self._sync_note("Could not save the merged vault. The vault on this computer was not changed.")
             return
@@ -3510,7 +3433,7 @@ class PasswordWindow:
             before = len(self.saved)
             updated, splits = merge_entries(self.saved, incoming, conflict_suffix=" (imported)")
             self._backup_before("before-csv-import")
-            write_vault(self.vault_key, updated)
+            self._commit_vault(updated)
         except ValueError as exc:
             self._sync_note(str(exc))
             return
@@ -3824,6 +3747,7 @@ class PasswordWindow:
             self.dashboard_recent_label.set_text("Recently used")
         else:
             self.dashboard_recent_label.set_text("Recently changed")
+        health = HealthIndex(self.saved, breach_counts=self.breach_counts)
         for item in recently_used_entries(self.saved, 5):
             row = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=8)
             row.get_style_context().add_class("entry-card")
@@ -3847,17 +3771,16 @@ class PasswordWindow:
             used = gtk.Label(label=last_used_label(item), xalign=0)
             used.get_style_context().add_class("hint")
             text.pack_start(used, False, False, 0)
-            breach_count = self.breach_counts.get(password_sha1_hex(item.password), 0)
-            if breach_count > 0:
+            if health.breach_count(item) > 0:
                 badge = gtk.Label(label="Breached", xalign=1)
                 badge.get_style_context().add_class("danger")
-            elif entry_is_weak(item.password):
+            elif health.is_weak(item):
                 badge = gtk.Label(label="Weak", xalign=1)
                 badge.get_style_context().add_class("danger")
-            elif reuse_warning_for(item, self.saved):
+            elif health.reused_with(item):
                 badge = gtk.Label(label="Reused", xalign=1)
                 badge.get_style_context().add_class("danger")
-            elif entry_is_stale(item):
+            elif health.is_stale(item):
                 badge = gtk.Label(label="Stale", xalign=1)
                 badge.get_style_context().add_class("danger")
             else:
@@ -4326,7 +4249,7 @@ class PasswordWindow:
         self.expanded_entries = set()
         self.find_entry = gtk.Entry()
         self.find_entry.set_placeholder_text("Search name, username, URL, notes, category")
-        self.find_entry.connect("changed", lambda *_args: self._refresh_saved_rows())
+        self.find_entry.connect("changed", self._on_search_changed)
         page.pack_start(self.find_entry, False, False, 0)
 
         filter_row = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=8)
@@ -4401,7 +4324,7 @@ class PasswordWindow:
         self.showing_saved = False
         self.save_ready = False
         self.locked = False
-        self.vault_key: VaultKey | None = None
+        self.vault_key = None
         self.section = "generate"
         self._prepare_saved()
         self.show_section("generate")
@@ -4796,7 +4719,7 @@ class PasswordWindow:
             updated = self._prepare_new_save(label, [password])
             if updated is None:
                 return
-            write_vault(self.vault_key, updated)
+            self._commit_vault(updated)
         except ValueError as exc:
             self._show_save_error(str(exc))
             row_status.set_text(str(exc))
@@ -4871,12 +4794,16 @@ class PasswordWindow:
             self._suppress_category_change = False
 
     def _refresh_saved_rows(self) -> None:
+        self._cancel_pending_search()
         for child in list(self.saved_box.get_children()):
             self.saved_box.remove(child)
+        self._saved_more = []
         query = self.find_entry.get_text()
         self.vault_health.hide()
         if self.locked and self.vault_key is None:
             self.expanded_entries.clear()
+            self._saved_view_key = None
+            self._saved_row_limit = SAVED_PAGE_SIZE
             self.find_entry.hide()
             self.filter_row.hide()
             self.sort_row.hide()
@@ -4911,23 +4838,25 @@ class PasswordWindow:
         favorites_only = view == "favorites"
         archived_only = view == "archived"
         attention_only = self.needs_attention_only.get_active()
+        view_key = (query, category, view, attention_only, self.saved_sort_mode)
+        if view_key != self._saved_view_key:
+            self._saved_view_key = view_key
+            self._saved_row_limit = SAVED_PAGE_SIZE
         pool = [item for item in self.saved if item.archived] if archived_only else active_saved_entries(self.saved)
+        pool_health = HealthIndex(pool, breach_counts=self.breach_counts)
         matches = [
             item
             for item in pool
             if entry_matches(item, query)
             and (not favorites_only or item.favorite)
-            and (
-                not attention_only
-                or entry_needs_attention(item, pool, breach_counts=self.breach_counts)
-            )
+            and (not attention_only or pool_health.needs_attention(item))
             and (category == "all" or item.category == category)
         ]
         matches = sorted_saved_entries(
             matches,
             self.saved_sort_mode,
             all_items=pool,
-            breach_counts=self.breach_counts,
+            health=pool_health,
         )
         active = active_saved_entries(self.saved)
         archived_count = len(self.saved) - len(active)
@@ -4976,8 +4905,31 @@ class PasswordWindow:
         self.manager_message.hide()
         self._hide_clear_search()
         self.saved_scroll.show()
-        for item in matches:
+        shown = matches[: self._saved_row_limit]
+        self._saved_more = matches[self._saved_row_limit :]
+        for item in shown:
             self.saved_box.pack_start(self._saved_row(item), False, False, 0)
+        self._pack_show_more_button()
+        self.saved_box.show_all()
+
+    def _pack_show_more_button(self) -> None:
+        if not self._saved_more:
+            return
+        gtk = self.gtk
+        count = min(SAVED_PAGE_SIZE, len(self._saved_more))
+        button = gtk.Button(label=f"Show {count} more ({len(self._saved_more)} not shown)")
+        button.get_style_context().add_class("secondary")
+        button.set_halign(gtk.Align.CENTER)
+        button.connect("clicked", self.on_show_more_saved)
+        self.saved_box.pack_start(button, False, False, 0)
+
+    def on_show_more_saved(self, button) -> None:
+        self.saved_box.remove(button)
+        page, self._saved_more = self._saved_more[:SAVED_PAGE_SIZE], self._saved_more[SAVED_PAGE_SIZE:]
+        self._saved_row_limit += len(page)
+        for item in page:
+            self.saved_box.pack_start(self._saved_row(item), False, False, 0)
+        self._pack_show_more_button()
         self.saved_box.show_all()
 
     def _menu_action(self, menu, label: str, callback) -> None:
@@ -5095,10 +5047,20 @@ class PasswordWindow:
         header.pack_end(favorite, False, False, 0)
         shell.pack_start(header, False, False, 0)
         detail = gtk.Expander(label="View details")
-        detail.add(self._saved_detail_row(item))
-        detail.set_expanded(item.name in self.expanded_entries)
+
+        def fill_details() -> None:
+            if detail.get_child() is None:
+                body = self._saved_detail_row(item)
+                detail.add(body)
+                body.show_all()
+
+        if item.name in self.expanded_entries:
+            fill_details()
+            detail.set_expanded(True)
+
         def remember_expansion(widget, _param):
             if widget.get_expanded():
+                fill_details()
                 self.expanded_entries.add(item.name)
             else:
                 self.expanded_entries.discard(item.name)
@@ -5148,13 +5110,12 @@ class PasswordWindow:
         used.set_halign(gtk.Align.START)
         used.get_style_context().add_class("hint")
         text.pack_start(used, False, False, 0)
+        health = HealthIndex(self.saved, breach_counts=self.breach_counts)
         for warning in (
-            breach_warning_for(
-                self.breach_counts.get(password_sha1_hex(item.password), 0)
-            ),
+            breach_warning_for(health.breach_count(item)),
             strength_warning_for(item),
-            reuse_warning_for(item, self.saved),
-            stale_warning_for(item),
+            health.reuse_warning(item),
+            stale_warning_for(item, today=health.today),
         ):
             if not warning:
                 continue
@@ -5188,7 +5149,7 @@ class PasswordWindow:
             lambda *_args, entry=item: self.on_copy_saved_secret(entry, entry.password),
         )
         replace_btn = gtk.Button(label="Replace")
-        if entry_needs_attention(item, self.saved, breach_counts=self.breach_counts):
+        if health.needs_attention(item):
             replace_btn.get_style_context().add_class("primary")
             copy.get_style_context().remove_class("primary")
             copy.get_style_context().add_class("secondary")
@@ -5234,7 +5195,7 @@ class PasswordWindow:
             return
         try:
             updated = toggle_entry_favorite(self.saved, current)
-            write_vault(self.vault_key, updated)
+            self._commit_vault(updated)
         except (OSError, ValueError) as exc:
             self.status.set_text(str(exc) or "Could not update Favorite.")
             return
@@ -5261,7 +5222,7 @@ class PasswordWindow:
             return
         try:
             updated = toggle_entry_archived(self.saved, current)
-            write_vault(self.vault_key, updated)
+            self._commit_vault(updated)
         except (OSError, ValueError) as exc:
             self.status.set_text(str(exc) or "Could not update Archive.")
             return
@@ -5288,7 +5249,7 @@ class PasswordWindow:
             return
         try:
             updated = duplicate_entry(self.saved, current)
-            write_vault(self.vault_key, updated)
+            self._commit_vault(updated)
         except (OSError, ValueError) as exc:
             self.status.set_text(str(exc) or "Could not duplicate that entry.")
             return
@@ -5325,7 +5286,7 @@ class PasswordWindow:
             return
         try:
             updated = rename_entry(self.saved, current, new_name)
-            write_vault(self.vault_key, updated)
+            self._commit_vault(updated)
         except ValueError as exc:
             self.status.set_text(str(exc))
             if self.section == "saved":
@@ -5426,7 +5387,7 @@ class PasswordWindow:
             return
         try:
             updated = set_entry_category(self.saved, current, new_category)
-            write_vault(self.vault_key, updated)
+            self._commit_vault(updated)
         except ValueError as exc:
             self.status.set_text(str(exc))
             if self.section == "saved":
@@ -5547,7 +5508,7 @@ class PasswordWindow:
             return
         try:
             updated = set_entry_username(self.saved, current, new_username)
-            write_vault(self.vault_key, updated)
+            self._commit_vault(updated)
         except ValueError as exc:
             self.status.set_text(str(exc))
             if self.section == "saved":
@@ -5651,7 +5612,7 @@ class PasswordWindow:
             return
         try:
             updated = set_entry_url(self.saved, current, new_url)
-            write_vault(self.vault_key, updated)
+            self._commit_vault(updated)
         except ValueError as exc:
             self.status.set_text(str(exc))
             if self.section == "saved":
@@ -5756,7 +5717,7 @@ class PasswordWindow:
             return
         try:
             updated = set_entry_notes(self.saved, current, new_notes)
-            write_vault(self.vault_key, updated)
+            self._commit_vault(updated)
         except ValueError as exc:
             self.status.set_text(str(exc))
             if self.section == "saved":
@@ -5916,7 +5877,10 @@ class PasswordWindow:
             from gi.repository import GLib
 
             try:
-                results = check_passwords_pwned(passwords)
+                results = check_passwords_pwned(
+                    passwords,
+                    fetch_range=lambda prefix: fetch_hibp_range(prefix, user_agent=HIBP_USER_AGENT),
+                )
                 GLib.idle_add(self._breach_check_finished, results, None, focus_name)
             except ValueError as exc:
                 GLib.idle_add(self._breach_check_finished, None, str(exc), focus_name)
@@ -5994,7 +5958,7 @@ class PasswordWindow:
         fresh = strong_replacement_password()
         try:
             updated = replace_entry_password(self.saved, item, fresh)
-            write_vault(self.vault_key, updated)
+            self._commit_vault(updated)
         except ValueError as exc:
             self.status.set_text(str(exc))
             if self.section == "saved":
@@ -6118,7 +6082,7 @@ class PasswordWindow:
             return
         try:
             updated = restore_entry_password(self.saved, current, index)
-            write_vault(self.vault_key, updated)
+            self._commit_vault(updated)
         except ValueError as exc:
             self.status.set_text(str(exc))
             if self.section == "saved":
@@ -6436,21 +6400,29 @@ class PasswordWindow:
                     message = f"{exc} Try again, or cancel to save nothing."
                     continue
                 break
-            store_vault_blob(blob, path)
-            if not material.recovery_wrap:
-                self._prepare_saved()
+            try:
+                # Refuse if another window or app created a vault meanwhile;
+                # then this falls through to the merge path below.
+                store_vault_blob(blob, path, expect_fingerprint=None)
+            except VaultChangedError:
+                pass
+            else:
+                if not material.recovery_wrap:
+                    self._prepare_saved()
+                    self.show_section("saved")
+                    self._sync_note(
+                        "Vault received. Unlock it to add a recovery key. The passphrase was not sent."
+                    )
+                    return
+                self.vault_key = material
+                self.saved = items
+                self.locked = False
+                self.showing_saved = False
+                self._update_lock_button()
                 self.show_section("saved")
-                self._sync_note("Vault received. Unlock it to add a recovery key. The passphrase was not sent.")
+                self._refresh_saved_rows()
+                self._sync_note("Vault received and unlocked. The passphrase was not sent.")
                 return
-            self.vault_key = material
-            self.saved = items
-            self.locked = False
-            self.showing_saved = False
-            self._update_lock_button()
-            self.show_section("saved")
-            self._refresh_saved_rows()
-            self._sync_note("Vault received and unlocked. The passphrase was not sent.")
-            return
         if not self._ensure_vault_key():
             self._sync_note("Unlock this computer's vault before merging. Nothing was replaced.")
             return
@@ -6489,7 +6461,7 @@ class PasswordWindow:
     def _finish_merge(self, incoming: list[SavedPassword]) -> None:
         merged, splits = merge_saved(self.saved, incoming)
         self._backup_before("before-merge")
-        write_vault(self.vault_key, merged)
+        self._commit_vault(merged)
         self.saved = merged
         self.locked = False
         self.show_section("saved")
@@ -6653,13 +6625,28 @@ class PasswordWindow:
                 if phrase is None:
                     self.status.set_text("Not saved. Saved passwords stay locked.")
                     return False
-                material, items = open_vault(phrase)
+                blob = read_vault_blob()
+                material, items = open_vault_bytes(phrase, blob)
+                opened_fingerprint = hashlib.sha256(blob).hexdigest()
+                rewritten = False
                 if not material.recovery_wrap:
                     recovery = new_recovery_key()
                     if self._confirm_recovery_key(recovery):
                         material = new_vault_key(phrase, recovery, n=material.n)
-                        write_vault(material, items)
+                        try:
+                            write_vault(material, items, expect_fingerprint=opened_fingerprint)
+                        except VaultChangedError:
+                            self.status.set_text(
+                                "The vault was changed by another Local Password window or another app "
+                                "while the recovery key was shown, so that recovery key was not added. "
+                                "Nothing was saved. Unlock again to load the latest version."
+                            )
+                            return False
+                        rewritten = True
                 self.vault_key = material
+                if not rewritten:
+                    # The setter fingerprints the file as it is now; the items came from blob.
+                    self._vault_fingerprint = opened_fingerprint
                 self.saved = items
                 self.locked = False
                 return True
@@ -6673,7 +6660,15 @@ class PasswordWindow:
                 return False
             items = load_saved_passwords(plain) if plain.exists() and plain.is_file() else []
             material = new_vault_key(phrase, recovery)
-            write_vault(material, items)
+            try:
+                write_vault(material, items, expect_fingerprint=None)
+            except VaultChangedError:
+                self.status.set_text(
+                    "Another Local Password window or another app created a vault here while the "
+                    "passphrase was chosen, so this one was not created. Nothing was saved. "
+                    "Unlock the existing vault to continue."
+                )
+                return False
             if plain.exists():
                 erase_saved_file(plain)
             self.vault_key = material
@@ -6785,7 +6780,7 @@ class PasswordWindow:
             return
         try:
             updated = touch_last_used(self.saved, current)
-            write_vault(self.vault_key, updated)
+            self._commit_vault(updated)
         except (OSError, ValueError):
             return
         self.saved = updated
@@ -6867,7 +6862,7 @@ class PasswordWindow:
             updated = self._prepare_new_save(label, fresh)
             if updated is None:
                 return
-            write_vault(self.vault_key, updated)
+            self._commit_vault(updated)
         except ValueError as exc:
             self._show_save_error(str(exc))
             self.status.set_text(str(exc))
@@ -6895,7 +6890,7 @@ class PasswordWindow:
             return
         try:
             updated = remove_entry(self.saved, current)
-            write_vault(self.vault_key, updated)
+            self._commit_vault(updated)
         except ValueError as exc:
             self.status.set_text(str(exc))
             return
@@ -6928,7 +6923,7 @@ class PasswordWindow:
             return
         try:
             updated = restore_removed_entry(self.saved, item)
-            write_vault(self.vault_key, updated)
+            self._commit_vault(updated)
         except (OSError, ValueError) as exc:
             self.status.set_text(str(exc) or "Could not restore that entry.")
             return
@@ -6985,7 +6980,7 @@ class PasswordWindow:
         created = replace(created, created=stamp, modified=stamp)
         try:
             updated = upsert_entry(self.saved, created)
-            write_vault(self.vault_key, updated)
+            self._commit_vault(updated)
         except ValueError as exc:
             self.status.set_text(str(exc))
             if self.section == "saved":
@@ -7029,7 +7024,7 @@ class PasswordWindow:
             )
         try:
             updated = upsert_entry(self.saved, edited, previous_name=item.name)
-            write_vault(self.vault_key, updated)
+            self._commit_vault(updated)
         except ValueError as exc:
             self.status.set_text(str(exc))
             self.manager_message.set_text(str(exc))

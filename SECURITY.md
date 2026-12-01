@@ -14,6 +14,9 @@ Local Password encrypts saved passwords on this computer. It is not a guarantee 
 - Send vault stops after three wrong pairing codes, so a guesser on the network has at most 3 chances in 1,000,000 per offer.
 - On Windows, copied passwords are marked so they are left out of clipboard history and cloud clipboard sync.
 - On Android, saved passwords lock after the lock delay when you leave the app, even when app lock is off.
+- The desktop app has no code path that writes saved passwords unencrypted. A plaintext file left by very early versions is only read, to move it into the encrypted vault.
+- Only one desktop copy of the app opens a given vault at a time. Every save, passphrase change, recovery-key upgrade, and first-vault creation also checks that the vault file is still the one this window read, so a second copy, a sync tool, or a restored file is not silently overwritten. If the file now opens with a different passphrase, the window locks. Import vault and Restore backup replace the file on purpose, after you confirm and after a backup of the current file is saved.
+- Android applies vault changes one at a time on top of the latest saved list, and a change that finishes after you lock does not unlock the vault again.
 - Password health checks (weak, reused, stale) run only against entries already in the local vault.
 - Optional breach checks use Have I Been Pwned’s k-anonymity range API: only the first five characters of a SHA-1 password hash leave this computer. The password, full hash, vault file, and passphrase are never sent. Results stay in the current unlocked session.
 
@@ -24,6 +27,7 @@ Local Password encrypts saved passwords on this computer. It is not a guarantee 
 - A device on the network can hold a Send vault offer busy for a few seconds per connection without guessing codes. This can delay a transfer but cannot reveal the vault.
 - macOS and Linux do not yet mark copied passwords as concealed for clipboard managers.
 - Auto-lock hides decrypted entries after idle time in this app session. It does not erase residual memory the operating system may still hold. On the desktop, an open dialog is closed when auto-lock fires, and unsaved edits in it are discarded.
+- The one-copy check uses operating-system file locks in the vault folder. On network or synced folders that cannot lock, a second copy can open; the check before each save still refuses to overwrite a changed file. The check covers copies under the same user account and data folder only.
 - Lock on open is optional and off by default. When on, the app prompts for the passphrase at startup if a vault already exists.
 - Breach checks need a network request to api.pwnedpasswords.com when you choose Check breaches. Turning the machine offline simply means that check cannot run; the vault still works.
 - Generator strength labels estimate search-space size from length and alphabet (or word count), which is accurate for generated passwords. The vault passphrase check uses a pattern-aware estimate instead. Neither is a proof that a password is safe against every attacker, and the passphrase estimate only knows the EFF word list and a short common-password list.

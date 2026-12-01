@@ -57,10 +57,10 @@ class GeneratePasswordTests(unittest.TestCase):
 class StrengthTests(unittest.TestCase):
     def test_short_mixed_password_is_below_the_strong_line(self) -> None:
         self.assertFalse(generator.is_strong_password("Abcdef1!"))
-        self.assertEqual(generator.strength_label("Abcdef1!"), "Fair password")
+        self.assertEqual(generator.strength_tier(generator.password_strength_bits("Abcdef1!")), "Fair")
         self.assertEqual(len("Abcdefghijk1!"), 13)
         self.assertTrue(generator.is_strong_password("Abcdefghijk1!"))
-        self.assertEqual(generator.strength_label("Abcdefghijk1!"), "Strong password")
+        self.assertEqual(generator.strength_tier(generator.password_strength_bits("Abcdefghijk1!")), "Strong")
 
     def test_can_be_strong_follows_entropy(self) -> None:
         pool = string.ascii_letters + string.digits + string.punctuation
@@ -115,7 +115,9 @@ class CommandLineTests(unittest.TestCase):
                 os.chdir(previous)
 
     def test_copy_flag(self) -> None:
-        with patch("pyperclip.copy") as copy, patch("sys.stdout", StringIO()), patch("sys.stderr", StringIO()):
+        with patch.object(generator, "copy_with_windows", return_value=False), patch.object(
+            generator, "_copy_with_pyperclip", return_value=True
+        ) as copy, patch("sys.stdout", StringIO()), patch("sys.stderr", StringIO()):
             generator.main(["--length", "12", "--copy"])
         copy.assert_called_once()
         self.assertEqual(len(copy.call_args.args[0]), 12)
@@ -272,7 +274,9 @@ class PoolAndEntropyTests(unittest.TestCase):
 
     def test_copy_message_says_copied(self) -> None:
         stderr = StringIO()
-        with patch("pyperclip.copy"), patch("sys.stdout", StringIO()), patch("sys.stderr", stderr):
+        with patch.object(generator, "copy_with_windows", return_value=False), patch.object(
+            generator, "_copy_with_pyperclip", return_value=True
+        ), patch("sys.stdout", StringIO()), patch("sys.stderr", stderr):
             generator.main(["--length", "12", "--copy"])
         self.assertIn("Password copied.", stderr.getvalue())
 
@@ -336,6 +340,47 @@ def _fake_windows(*, formats=True, set_data=True):
         wstring_at=lambda address: memory[address].decode("utf-16-le").rstrip("\0"),
     )
     return fake_ctypes, user32, kernel32, calls, memory, format_ids
+
+
+@unittest.skipUnless(os.name == "nt", "needs the real Windows clipboard")
+class RealWindowsClipboardTests(unittest.TestCase):
+    def tearDown(self) -> None:
+        generator.clear_windows_clipboard()
+
+    def test_copy_reads_back_and_is_kept_out_of_history_and_cloud(self) -> None:
+        import ctypes
+        from ctypes import wintypes
+
+        secret = "Synthetic-Clipboard-42!"
+        self.assertTrue(generator.copy_with_windows(secret))
+        self.assertEqual(generator.read_windows_clipboard_text(), secret)
+
+        user32 = ctypes.WinDLL("user32", use_last_error=True)
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        user32.RegisterClipboardFormatW.argtypes = [wintypes.LPCWSTR]
+        user32.RegisterClipboardFormatW.restype = wintypes.UINT
+        user32.OpenClipboard.argtypes = [wintypes.HWND]
+        user32.OpenClipboard.restype = wintypes.BOOL
+        user32.CloseClipboard.restype = wintypes.BOOL
+        user32.GetClipboardData.argtypes = [wintypes.UINT]
+        user32.GetClipboardData.restype = ctypes.c_void_p
+        kernel32.GlobalLock.argtypes = [ctypes.c_void_p]
+        kernel32.GlobalLock.restype = ctypes.c_void_p
+        kernel32.GlobalUnlock.argtypes = [ctypes.c_void_p]
+        kernel32.GlobalUnlock.restype = wintypes.BOOL
+        self.assertTrue(user32.OpenClipboard(None))
+        try:
+            for name in generator.WINDOWS_CLIPBOARD_EXCLUSION_FORMATS:
+                with self.subTest(name=name):
+                    handle = user32.GetClipboardData(user32.RegisterClipboardFormatW(name))
+                    self.assertTrue(handle, f"{name} is missing from the clipboard")
+                    pointer = kernel32.GlobalLock(handle)
+                    try:
+                        self.assertEqual(ctypes.c_uint32.from_address(pointer).value, 0)
+                    finally:
+                        kernel32.GlobalUnlock(handle)
+        finally:
+            user32.CloseClipboard()
 
 
 class WindowsClipboardTests(unittest.TestCase):
@@ -446,7 +491,7 @@ class PassphrasePolicyTests(unittest.TestCase):
             "zebra-quartz-mango-violin-cactus",
             "xK9#mQ2$vL",
             generator.generate_passphrase(4, wordlist=generator.load_wordlist()),
-            generator.generate_password(12, generator.default_character_list()),
+            generator.generate_password(12, string.digits + string.ascii_letters + generator.special_characters()),
         ):
             with self.subTest(strong=strong):
                 self.assertIsNone(generator.passphrase_problem(strong, self.words))

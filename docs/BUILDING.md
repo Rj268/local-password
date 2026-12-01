@@ -2,6 +2,27 @@
 
 Run commands from the repository root unless stated otherwise.
 
+## Continuous integration
+
+`.github/workflows/tests.yml` runs on every pull request and on pushes to `main`:
+
+- **desktop-linux** (Ubuntu 24.04): shell syntax checks, the desktop unit and GUI tests under Xvfb with an isolated data folder, and the browser extension tests (`node --test extensions/test-background.cjs`).
+- **android**: `./gradlew --continue :vault:test :app:testDebugUnitTest :app:lintDebug` with JDK 21 and Android API 37.
+- **desktop-windows** (MSYS2 UCRT64): the same desktop tests against the Windows clipboard and file locks, then `packaging/windows/build.sh`, checking the zip exists and the desktop modules were bundled.
+
+To make these required, enable branch protection for `main` in the repository settings and select the three jobs. Device tests (`connectedDebugAndroidTest`) need an emulator with a fingerprint and are run by hand; see [Device tests](#device-tests).
+
+## Desktop code layout
+
+- `password_app.py` — the GTK window, vault file format, backups, sync, and settings.
+- `vault_model.py` — the saved entry records. No I/O.
+- `vault_health.py` — weak, reused, stale, and breached checks. `HealthIndex` groups reused passwords once per list so checking every entry stays linear.
+- `breach_check.py` — the Have I Been Pwned range client; the only desktop module that calls that service.
+- `vault_sync.py` — Send vault / Receive vault.
+- `random_password_generator.py` — the generator and command line.
+
+`password_app` re-exports the names that moved, so `password_app.SavedPassword` and similar still work. New files must be added to `packaging/build-deb.sh` and `packaging/linux/verify-package.py`; the PyInstaller builds list them as hidden imports.
+
 ## Linux
 
 ```bash
@@ -66,6 +87,8 @@ cd android
 export ANDROID_HOME=/path/to/android-sdk
 ./gradlew :vault:test :app:assembleDebug
 ```
+
+Unit tests and lint, as CI runs them: `./gradlew --continue :vault:test :app:testDebugUnitTest :app:lintDebug`. Every vault change in `PasswordModel` goes through `VaultWriter`, which applies changes one at a time to the latest list, encrypts off the main thread, and only publishes the result while the vault is still open.
 
 For Google Play, create an upload keystore with `bash scripts/create-release-keystore.sh` in `android/` (keep `release.keystore` and `keystore.properties` offline — never commit them), then build the App Bundle with `./gradlew :app:bundleRelease`. Upload `app/build/outputs/bundle/release/app-release.aab` in Play Console. Privacy policy URL: this repo’s `PRIVACY.md`.
 

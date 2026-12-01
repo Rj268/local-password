@@ -19,7 +19,8 @@ for distribution in ('PyGObject', 'pycairo', 'cryptography', 'pyperclip'):
 a = Analysis(
     [str(root / 'packaging/macos/launcher.py')],
     pathex=[str(root)], binaries=[], datas=datas,
-    hiddenimports=['password_app', 'vault_sync', 'gi.repository.Gtk', 'gi.repository.Gdk',
+    hiddenimports=['password_app', 'vault_sync', 'vault_model', 'vault_health', 'breach_check',
+                   'gi.repository.Gtk', 'gi.repository.Gdk',
                    'gi.repository.GLib', 'gi.repository.Gio', 'gi.repository.GdkPixbuf',
                    'gi.repository.Pango', 'gi.repository.PangoCairo', 'cairo'],
     hooksconfig={'gi': {'module-versions': {'Gtk': '3.0', 'Gdk': '3.0'},
