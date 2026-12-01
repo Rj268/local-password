@@ -11,3 +11,9 @@ Keep this fixture when cleaning the repository. It is test input, not a build ar
 `passphrase_policy_vectors.json` holds the common-password list, limits, and expected strength estimates shared by `random_password_generator.py` (desktop) and `PassphrasePolicy.kt` (Android). Both test suites read it, so the two implementations cannot drift apart. When the rules change, change both implementations and regenerate the expected values from Python.
 
 `totp_vectors.json` holds RFC 6238 test codes and the accepted and rejected setup-key forms shared by `totp.py` (desktop) and `Totp.kt` (Android). Both test suites read it.
+
+# Folder sync
+
+`sync_vectors.json` holds merge cases shared by `folder_sync.py` (desktop) and `FolderSync.kt` (Android): which version of an entry wins, when a deletion wins, how history is merged, and how ties break. Regenerate it with `python3 tools/make_sync_vectors.py` and review the expected values by hand.
+
+`computer.lpsync` is a synthetic device copy written by the desktop sync code for device `c0ffee00c0ffee00`, sealed with the test passphrase `correct horse battery` (recovery phrase `one two three four five six seven eight`). It holds `Email` and `Router` and a deletion of `Old site`. Android tests open and merge it.
