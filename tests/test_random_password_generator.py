@@ -115,10 +115,22 @@ class CommandLineTests(unittest.TestCase):
                 os.chdir(previous)
 
     def test_copy_flag(self) -> None:
-        with patch("pyperclip.copy") as copy, patch("sys.stdout", StringIO()), patch("sys.stderr", StringIO()):
+        # pyperclip is the fallback when the direct Windows copy is unavailable.
+        with patch.object(generator, "copy_with_windows", return_value=False), patch(
+            "pyperclip.copy"
+        ) as copy, patch("sys.stdout", StringIO()), patch("sys.stderr", StringIO()):
             generator.main(["--length", "12", "--copy"])
         copy.assert_called_once()
         self.assertEqual(len(copy.call_args.args[0]), 12)
+
+    def test_copy_prefers_the_private_windows_clipboard(self) -> None:
+        # The direct Windows copy keeps passwords out of clipboard history; pyperclip does not.
+        with patch.object(generator, "copy_with_windows", return_value=True) as direct, patch.object(
+            generator, "_copy_with_pyperclip"
+        ) as fallback, patch("sys.stderr", StringIO()):
+            self.assertTrue(generator.copy_to_clipboard("synthetic"))
+        direct.assert_called_once_with("synthetic")
+        fallback.assert_not_called()
 
     def test_interactive_flow_can_decline_saving(self) -> None:
         answers = iter(["no", "16", "1", "2", "3", "4", "no", "no"])
@@ -272,7 +284,9 @@ class PoolAndEntropyTests(unittest.TestCase):
 
     def test_copy_message_says_copied(self) -> None:
         stderr = StringIO()
-        with patch("pyperclip.copy"), patch("sys.stdout", StringIO()), patch("sys.stderr", stderr):
+        with patch.object(generator, "copy_with_windows", return_value=False), patch(
+            "pyperclip.copy"
+        ), patch("sys.stdout", StringIO()), patch("sys.stderr", stderr):
             generator.main(["--length", "12", "--copy"])
         self.assertIn("Password copied.", stderr.getvalue())
 
