@@ -40,6 +40,9 @@ MAX_SYNC_FILE = 32 * 1024 * 1024
 DELETION_DAYS = 180
 MAX_DELETIONS = 5000
 MAX_HISTORY = 5
+# Windows opens os.open descriptors in text mode, which would turn each \n byte of a
+# sealed file into \r\n.
+_BINARY = getattr(os, "O_BINARY", 0)
 
 
 @dataclass(frozen=True)
@@ -125,7 +128,7 @@ def store_settings(settings: SyncSettings, path: Path | None = None) -> None:
     payload = json.dumps(
         {"folder": settings.folder, "device": settings.device, "written": settings.written}
     ).encode("utf-8")
-    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC
+    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | _BINARY
     if hasattr(os, "O_NOFOLLOW"):
         flags |= os.O_NOFOLLOW
     descriptor = os.open(path, flags, 0o600)
@@ -348,7 +351,7 @@ def _read(path: Path) -> bytes | None:
 
 def _write_atomic(path: Path, blob: bytes) -> None:
     temporary = path.with_name(f".{path.name}.tmp")
-    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC
+    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | _BINARY
     if hasattr(os, "O_NOFOLLOW"):
         flags |= os.O_NOFOLLOW
     descriptor = os.open(temporary, flags, 0o600)

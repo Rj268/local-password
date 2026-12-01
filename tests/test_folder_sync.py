@@ -9,6 +9,7 @@ import tempfile
 import unittest
 from dataclasses import replace
 from pathlib import Path
+from unittest.mock import patch
 
 import folder_sync as sync
 import password_app
@@ -107,6 +108,22 @@ class FolderSyncTests(unittest.TestCase):
         mode = stat.S_IMODE(os.stat(self.folder / sync.file_name("a" * 16)).st_mode)
         if os.name == "posix":
             self.assertEqual(mode, 0o600)
+
+    def test_every_file_is_written_in_binary_mode(self):
+        marker = 1 << 30
+        opened = []
+        real_open = os.open
+
+        def recording_open(path, flags, *args):
+            opened.append((Path(path).name, flags))
+            return real_open(path, flags & ~marker, *args)
+
+        with patch.object(sync, "_BINARY", marker), patch.object(sync.os, "open", recording_open):
+            self.settle(10)
+            sync.store_settings(self.a.settings, self.folder.parent / "settings.json")
+        self.assertTrue(opened)
+        self.assertEqual([name for name, flags in opened if not flags & marker], [])
+        self.assertEqual(sync._BINARY, getattr(os, "O_BINARY", 0))
 
     def test_an_added_login_reaches_the_other_device(self):
         self.settle(10)
