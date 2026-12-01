@@ -1,0 +1,378 @@
+"""Several devices sharing one sync folder end up with the same vault."""
+
+from __future__ import annotations
+
+import os
+import random
+import stat
+import tempfile
+import unittest
+from dataclasses import replace
+from pathlib import Path
+
+import folder_sync as sync
+import password_app
+from vault_model import SavedPassword
+
+
+def _material(passphrase: str = "shared-passphrase"):
+    return password_app.new_vault_key(passphrase, password_app.new_recovery_key(), n=2**14)
+
+
+def _stamp(second: int) -> str:
+    minutes, seconds = divmod(second, 60)
+    hours, minutes = divmod(minutes, 60)
+    return f"2026-12-01T{hours:02d}:{minutes:02d}:{seconds:02d}Z"
+
+
+class Device:
+    """One device: its own vault list and sync settings, sharing [folder] with the others."""
+
+    def __init__(self, folder: Path, material, items=None, device: str = ""):
+        self.folder = folder
+        self.material = material
+        self.items: list[SavedPassword] = list(items or [])
+        self.settings = sync.SyncSettings(str(folder), device, "")
+        self.last = None
+
+    def sync(self, second: int):
+        outcome = sync.sync_folder(self.folder, self.settings, self.material, self.items, now=_stamp(second))
+        self.settings = outcome.settings
+        if outcome.items is not None:
+            self.items = outcome.items
+        self.last = outcome
+        return outcome
+
+    def entry(self, name: str) -> SavedPassword | None:
+        return next((item for item in self.items if item.name == name), None)
+
+    def names(self) -> list[str]:
+        return sorted(item.name for item in self.items)
+
+    def put(self, item: SavedPassword) -> None:
+        self.items = [entry for entry in self.items if entry.name != item.name] + [item]
+
+    def edit(self, name: str, second: int, **changes) -> None:
+        current = self.entry(name)
+        self.put(replace(current, modified=_stamp(second), **changes))
+
+    def remove(self, name: str) -> None:
+        self.items = [entry for entry in self.items if entry.name != name]
+
+
+def _login(name: str, password: str, second: int = 0, **fields) -> SavedPassword:
+    return SavedPassword(name, password, created=_stamp(second), modified=_stamp(second), **fields)
+
+
+def _view(device: Device) -> list[tuple]:
+    return sorted(
+        (item.name, item.password, item.username, item.favorite, item.archived,
+         tuple(revision.password for revision in item.history))
+        for item in device.items
+    )
+
+
+class FolderSyncTests(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.folder = Path(self.directory.name) / "Sync"
+        self.folder.mkdir()
+        self.material = _material()
+        start = [_login("Email", "email-one"), _login("Bank", "bank-one", username="me")]
+        self.a = Device(self.folder, self.material, start, "a" * 16)
+        self.b = Device(self.folder, self.material, start, "b" * 16)
+
+    def tearDown(self):
+        self.directory.cleanup()
+
+    def files(self) -> list[str]:
+        return sorted(path.name for path in self.folder.iterdir())
+
+    def settle(self, second: int, *devices: Device) -> None:
+        devices = devices or (self.a, self.b)
+        for round_ in range(2):
+            for device in devices:
+                device.sync(second + round_)
+
+    def test_each_device_writes_only_its_own_sealed_file(self):
+        self.settle(10)
+        self.assertEqual(self.files(), [sync.file_name("a" * 16), sync.file_name("b" * 16)])
+        blob = (self.folder / sync.file_name("a" * 16)).read_bytes()
+        self.assertTrue(blob.startswith(b"LPV2"))
+        self.assertNotIn(b"email-one", blob)
+        with self.assertRaises(ValueError):
+            password_app.open_vault_bytes("shared-passphrase", blob)
+        copy = sync.decode_copy(password_app.same_key_bytes(blob, self.material))
+        self.assertEqual(set(copy.entries), {"Email", "Bank"})
+        mode = stat.S_IMODE(os.stat(self.folder / sync.file_name("a" * 16)).st_mode)
+        if os.name == "posix":
+            self.assertEqual(mode, 0o600)
+
+    def test_an_added_login_reaches_the_other_device(self):
+        self.settle(10)
+        self.a.put(_login("Shop", "shop-one", 20))
+        self.a.sync(21)
+        outcome = self.b.sync(22)
+        self.assertEqual((outcome.added, outcome.updated, outcome.removed), (1, 0, 0))
+        self.assertEqual(self.b.entry("Shop").password, "shop-one")
+
+    def test_an_edit_wins_and_keeps_the_old_password_in_history(self):
+        self.settle(10)
+        self.b.edit("Email", 30, password="email-two")
+        self.b.sync(31)
+        self.a.sync(32)
+        self.assertEqual(self.a.entry("Email").password, "email-two")
+        self.assertIn("email-one", [revision.password for revision in self.a.entry("Email").history])
+
+    def test_a_deletion_reaches_the_other_device_and_stays_deleted(self):
+        stale = Device(self.folder, self.material, self.a.items, "c" * 16)
+        self.settle(10, self.a, self.b, stale)
+        self.a.remove("Bank")
+        self.a.sync(40)
+        outcome = self.b.sync(41)
+        self.assertEqual(outcome.removed, 1)
+        self.assertIsNone(self.b.entry("Bank"))
+        # A device that was off when Bank was deleted still has it; syncing does not bring it back.
+        stale.sync(50)
+        self.assertIsNone(stale.entry("Bank"))
+        self.settle(60, self.a, self.b, stale)
+        self.assertEqual(self.a.names(), ["Email"])
+        self.assertEqual(self.b.names(), ["Email"])
+
+    def test_an_edit_after_a_deletion_brings_the_login_back(self):
+        self.settle(10)
+        self.a.remove("Bank")
+        self.a.sync(40)
+        self.b.edit("Bank", 45, password="bank-two")
+        self.b.sync(46)
+        self.a.sync(47)
+        self.assertEqual(self.a.entry("Bank").password, "bank-two")
+        self.settle(50)
+        self.assertEqual(_view(self.a), _view(self.b))
+
+    def test_a_deletion_after_an_edit_wins(self):
+        self.settle(10)
+        self.b.edit("Bank", 30, password="bank-two")
+        self.b.sync(31)
+        self.a.remove("Bank")
+        self.a.sync(40)
+        self.b.sync(41)
+        self.assertIsNone(self.b.entry("Bank"))
+
+    def test_edits_on_both_devices_keep_the_newer_and_save_the_other(self):
+        self.settle(10)
+        self.a.edit("Email", 20, password="from-a")
+        self.b.edit("Email", 25, password="from-b")
+        self.a.sync(30)
+        self.b.sync(31)
+        self.settle(40)
+        for device in (self.a, self.b):
+            entry = device.entry("Email")
+            self.assertEqual(entry.password, "from-b")
+            self.assertIn("from-a", [revision.password for revision in entry.history])
+        self.assertEqual(_view(self.a), _view(self.b))
+
+    def test_a_rename_moves_the_login(self):
+        self.settle(10)
+        bank = self.a.entry("Bank")
+        self.a.remove("Bank")
+        self.a.put(replace(bank, name="Credit union", modified=_stamp(20)))
+        self.settle(30)
+        self.assertEqual(self.b.names(), ["Credit union", "Email"])
+        self.assertEqual(self.b.entry("Credit union").username, "me")
+
+    def test_favorite_and_archive_changes_sync_without_a_new_modified_time(self):
+        self.settle(10)
+        self.a.put(replace(self.a.entry("Email"), favorite=True))
+        self.a.put(replace(self.a.entry("Bank"), archived=True))
+        self.settle(20)
+        self.assertTrue(self.b.entry("Email").favorite)
+        self.assertTrue(self.b.entry("Bank").archived)
+
+    def test_copying_a_password_does_not_undo_an_edit_elsewhere(self):
+        self.settle(10)
+        self.b.edit("Email", 20, password="email-two")
+        self.b.sync(21)
+        self.a.put(replace(self.a.entry("Email"), last_used=_stamp(25)))
+        self.a.sync(26)
+        self.b.sync(27)
+        for device in (self.a, self.b):
+            self.assertEqual(device.entry("Email").password, "email-two")
+            self.assertEqual(device.entry("Email").last_used, _stamp(25))
+
+    def test_nothing_is_written_when_nothing_changed(self):
+        self.settle(10)
+        own = self.folder / sync.file_name("a" * 16)
+        before = own.read_bytes()
+        outcome = self.a.sync(100)
+        self.assertFalse(outcome.wrote)
+        self.assertIsNone(outcome.items)
+        self.assertEqual(own.read_bytes(), before)
+
+    def test_first_sync_of_two_copies_prefers_the_more_recent_edit(self):
+        self.b.edit("Email", 50, password="edited-before-sync")
+        self.b.sync(60)
+        self.a.sync(70)
+        self.assertEqual(self.a.entry("Email").password, "edited-before-sync")
+
+    def test_a_copy_with_another_passphrase_is_counted_not_read(self):
+        other_material = _material("another-passphrase")
+        other = Device(self.folder, other_material, [_login("Secret", "x")], "d" * 16)
+        other.sync(5)
+        outcome = self.a.sync(10)
+        self.assertEqual(outcome.other_passphrase, 1)
+        self.assertIsNone(self.a.entry("Secret"))
+        found = sync.unlock_other_copy(self.folder, self.a.settings, self.material, "another-passphrase")
+        self.assertIsNotNone(found)
+        self.assertEqual(found.key, other_material.key)
+        self.assertIsNone(sync.unlock_other_copy(self.folder, self.a.settings, self.material, "wrong-passphrase"))
+
+    def test_a_half_copied_file_is_skipped_until_it_is_complete(self):
+        self.b.put(_login("Shop", "shop-one", 5))
+        self.b.sync(6)
+        path = self.folder / sync.file_name("b" * 16)
+        whole = path.read_bytes()
+        path.write_bytes(whole[: len(whole) // 2])
+        outcome = self.a.sync(10)
+        self.assertEqual(outcome.unreadable, 1)
+        self.assertIsNone(self.a.entry("Shop"))
+        path.write_bytes(whole)
+        self.a.sync(11)
+        self.assertEqual(self.a.entry("Shop").password, "shop-one")
+
+    def test_conflict_copies_from_sync_tools_are_read(self):
+        self.b.put(_login("Shop", "shop-one", 5))
+        self.b.sync(6)
+        own = self.folder / sync.file_name("b" * 16)
+        own.rename(self.folder / f"local-password-{'b' * 16}.sync-conflict-20261201-120000-ABCDEFG.lpsync")
+        self.a.sync(10)
+        self.assertEqual(self.a.entry("Shop").password, "shop-one")
+        for name in ("local-password-0123.lpsync", "notes.lpsync", "local-password-zzzzzzzzzzzzzzzz.lpsync"):
+            self.assertIsNone(sync.FILE_PATTERN.match(name))
+
+    def test_two_computers_with_one_device_name_split_without_losing_logins(self):
+        self.settle(10)
+        clone = Device(self.folder, self.material, self.a.items + [_login("Only on clone", "c")], "a" * 16)
+        clone.settings = replace(self.a.settings)
+        clone.sync(20)
+        outcome = self.a.sync(30)
+        self.assertNotEqual(self.a.settings.device, "a" * 16)
+        self.assertEqual(outcome.removed, 0)
+        self.assertEqual(self.a.entry("Only on clone").password, "c")
+        self.assertNotIn(sync.file_name("a" * 16), self.files())
+
+    def test_a_replaced_vault_merges_instead_of_deleting(self):
+        self.settle(10)
+        self.a.items = [self.a.entry("Email")]
+        self.a.settings = sync.forget_base(self.a.settings)
+        outcome = self.a.sync(20)
+        self.assertEqual(outcome.removed, 0)
+        self.assertEqual(self.a.names(), ["Bank", "Email"])
+        self.b.sync(21)
+        self.assertEqual(self.b.names(), ["Bank", "Email"])
+        self.assertEqual(len(self.files()), 2)
+
+    def test_old_deletions_are_forgotten(self):
+        self.settle(10)
+        self.a.remove("Bank")
+        self.a.sync(20)
+        base = sync.decode_copy(password_app.same_key_bytes((self.folder / sync.file_name("a" * 16)).read_bytes(), self.material))
+        self.assertIn("Bank", base.deleted)
+        later = sync.merge(self.a.items, base, [], "a" * 16, "2027-07-01T00:00:00Z")
+        self.assertNotIn("Bank", later.copy.deleted)
+
+    def test_a_copy_from_a_newer_version_is_not_read(self):
+        raw = sync.encode_copy(sync.DeviceCopy("e" * 16, _stamp(1), {}, {})).replace(b'"version": 1', b'"version": 2')
+        (self.folder / sync.file_name("e" * 16)).write_bytes(password_app.seal_bytes(self.material, raw))
+        with self.assertRaisesRegex(ValueError, "newer version"):
+            sync.decode_copy(raw)
+        self.assertEqual(self.a.sync(10).unreadable, 1)
+
+    def test_a_missing_folder_or_locked_vault_is_refused(self):
+        with self.assertRaisesRegex(ValueError, "missing"):
+            sync.sync_folder(self.folder / "gone", self.a.settings, self.material, self.a.items)
+        with self.assertRaisesRegex(ValueError, "Unlock"):
+            sync.sync_folder(self.folder, self.a.settings, None, self.a.items)
+
+    def test_settings_round_trip_privately(self):
+        path = Path(self.directory.name) / "sync.json"
+        settings = sync.SyncSettings(str(self.folder), "0123456789abcdef", "f" * 64)
+        sync.store_settings(settings, path)
+        self.assertEqual(sync.load_settings(path), settings)
+        if os.name == "posix":
+            self.assertEqual(stat.S_IMODE(os.stat(path).st_mode), 0o600)
+        path.write_text("not json", encoding="utf-8")
+        self.assertEqual(sync.load_settings(path), sync.SyncSettings())
+
+    def test_random_edits_on_three_devices_converge(self):
+        rng = random.Random(20261201)
+        names = [f"Site {index}" for index in range(6)]
+        for trial in range(60):
+            folder = Path(self.directory.name) / f"trial-{trial}"
+            folder.mkdir()
+            start = [_login(name, f"{name}-0") for name in names[:3]]
+            devices = [Device(folder, self.material, start, f"{index:x}" * 16) for index in range(3)]
+            second = 100
+            for step in range(30):
+                second += rng.choice((0, 1, 2))
+                device = rng.choice(devices)
+                action = rng.random()
+                name = rng.choice(names)
+                current = device.entry(name)
+                if action < 0.3:
+                    if current is None:
+                        device.put(_login(name, f"{name}-{step}", second))
+                    else:
+                        device.edit(name, second, password=f"{name}-{step}")
+                elif action < 0.45 and current is not None:
+                    device.remove(name)
+                elif action < 0.55 and current is not None:
+                    device.put(replace(current, favorite=not current.favorite))
+                elif action < 0.6 and current is not None:
+                    device.put(replace(current, last_used=_stamp(second)))
+                else:
+                    device.sync(second)
+            for round_ in range(3):
+                for device in devices:
+                    second += 1
+                    device.sync(second)
+            views = [_view(device) for device in devices]
+            self.assertEqual(views[0], views[1], f"trial {trial}")
+            self.assertEqual(views[1], views[2], f"trial {trial}")
+            for device in devices:
+                self.assertFalse(device.sync(second + 10).wrote, f"trial {trial} keeps rewriting")
+
+
+class SharedVectorTests(unittest.TestCase):
+    """The same cases FolderSyncTest.kt checks on Android."""
+
+    def test_merge_matches_the_shared_vectors(self):
+        import json
+
+        source = Path(__file__).resolve().parents[1] / "android/vault/src/test/resources/sync_vectors.json"
+        cases = json.loads(source.read_text(encoding="utf-8"))["cases"]
+        self.assertGreaterEqual(len(cases), 10)
+
+        def as_copy(data):
+            raw = {"format": sync.SYNC_FORMAT, "version": sync.SYNC_VERSION, **data}
+            return sync.decode_copy(json.dumps(raw).encode())
+
+        for case in cases:
+            with self.subTest(case["name"]):
+                result = sync.merge(
+                    [password_app._entry_from_json(entry) for entry in case["local"]],
+                    as_copy(case["base"]) if case["base"] else None,
+                    [as_copy(peer) for peer in case["peers"]],
+                    case["device"],
+                    case["now"],
+                )
+                expect = case["expect"]
+                self.assertEqual([password_app._entry_to_json(item) for item in result.items], expect["items"])
+                self.assertEqual({name: stamp for name, (_e, stamp) in result.copy.entries.items()}, expect["stamps"])
+                self.assertEqual(result.copy.deleted, expect["deleted"])
+                self.assertEqual((result.added, result.updated, result.removed),
+                                 (expect["added"], expect["updated"], expect["removed"]))
+
+
+if __name__ == "__main__":
+    unittest.main()

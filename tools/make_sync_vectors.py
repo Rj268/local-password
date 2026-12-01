@@ -1,0 +1,127 @@
+#!/usr/bin/env python3
+"""Regenerate android/vault/src/test/resources/sync_vectors.json from folder_sync.merge.
+
+Both tests/test_folder_sync.py and FolderSyncTest.kt check these cases, so the
+desktop and Android merges agree. Review the printed results by hand before
+committing a change to the expected values.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+import folder_sync as sync  # noqa: E402
+
+OUT = ROOT / "android/vault/src/test/resources/sync_vectors.json"
+DEVICE = "a" * 16
+
+
+def T(hour: int, minute: int = 0, second: int = 0) -> str:
+    return f"2026-12-01T{hour:02d}:{minute:02d}:{second:02d}Z"
+
+
+def e(name: str, password: str, **fields) -> dict:
+    return {"name": name, "password": password, **fields}
+
+
+def copy(device: str, entries, deleted=None) -> dict:
+    return {
+        "device": device,
+        "written": T(0),
+        "entries": [{"changed": stamp, "entry": entry} for entry, stamp in entries],
+        "deleted": [{"name": name, "deleted": when} for name, when in (deleted or {}).items()],
+    }
+
+
+def cases() -> list[dict]:
+    email = e("Email", "one", created=T(1), modified=T(1))
+    history = [{"password": f"h{index}", "replaced_at": T(0, index)} for index in range(4)]
+    rows = [
+        ("unchanged_keeps_its_stamp", "An entry equal to the base keeps the base stamp, so nothing changes.",
+         [email], copy(DEVICE, [(email, T(2))]), []),
+        ("local_edit_gets_a_new_stamp", "A local edit is stamped now and beats the peer's older copy.",
+         [e("Email", "two", created=T(1), modified=T(1))], copy(DEVICE, [(email, T(2))]),
+         [copy("b" * 16, [(email, T(2))])]),
+        ("local_delete_becomes_a_deletion", "A name gone since the base is deleted everywhere.",
+         [], copy(DEVICE, [(email, T(2))]), [copy("b" * 16, [(email, T(2))])]),
+        ("newer_peer_wins_and_old_password_moves_to_history",
+         "The peer's newer version wins; the local password is kept in history.",
+         [email], copy(DEVICE, [(email, T(2))]),
+         [copy("b" * 16, [(e("Email", "two", created=T(1), modified=T(3), username="me"), T(3))])]),
+        ("same_stamp_ties_break_by_content", "Equal stamps: the larger tiebreak (password first) wins on every platform.",
+         [], None, [copy("b" * 16, [(e("Shop", "bbb"), T(4))]), copy("c" * 16, [(e("Shop", "ccc"), T(4))])]),
+        ("utf8_byte_order_not_utf16",
+         "U+1F600 sorts after U+FF61 in UTF-8 bytes (and code points), before it in UTF-16 units.",
+         [], None, [copy("b" * 16, [(e("Mail", "\uff61"), T(4))]), copy("c" * 16, [(e("Mail", "\U0001F600"), T(4))])]),
+        ("extras_take_part_in_ties", "String and string-list extras are part of the tiebreak.",
+         [], None,
+         [copy("b" * 16, [(e("Bank", "same", totp="JBSWY3DPEHPK3PXP"), T(4))]),
+          copy("c" * 16, [(e("Bank", "same", android_apps=["com.bank", "com.bank.lite"]), T(4))])]),
+        ("a_deletion_beats_versions_that_are_not_newer", "A deletion at the same second as the version wins.",
+         [], None, [copy("b" * 16, [(email, T(5))]), copy("c" * 16, [], {"Email": T(5)})]),
+        ("a_newer_edit_beats_a_deletion", "An edit after the deletion brings the entry back, and the deletion is dropped.",
+         [], None, [copy("b" * 16, [(e("Email", "back"), T(6))]), copy("c" * 16, [], {"Email": T(5)})]),
+        ("last_used_is_the_latest_and_does_not_decide",
+         "A copy (last_used) is not an edit: the peer's password edit wins, last_used is merged.",
+         [e("Email", "one", modified=T(1), last_used=T(8))], copy(DEVICE, [(e("Email", "one", modified=T(1)), T(2))]),
+         [copy("b" * 16, [(e("Email", "two", modified=T(3)), T(3))])]),
+        ("first_sync_uses_modified_or_created", "Without a base, an entry's stamp is its modified (or created) time.",
+         [e("Email", "old", created=T(1), modified=T(1)), e("Notes", "n", created=T(2))], None,
+         [copy("b" * 16, [(e("Email", "newer", modified=T(4)), T(4))])]),
+        ("old_deletions_are_dropped", "Deletions older than 180 days are forgotten.",
+         [], copy(DEVICE, [], {"Gone": "2026-05-01T00:00:00Z", "Recent": T(1)}), []),
+        ("history_is_capped_and_ordered", "Losing passwords newest first, then the winner's history, then the losers' histories; at most five.",
+         [], None,
+         [copy("b" * 16, [(e("Wiki", "win", history=history[:2]), T(7))]),
+          copy("c" * 16, [(e("Wiki", "lose1", modified=T(5), history=history[2:]), T(5))]),
+          copy("d" * 16, [(e("Wiki", "lose2", modified=T(6)), T(6))])]),
+        ("favorite_without_modified_change", "A favorite toggle is a change even though modified did not move.",
+         [e("Email", "one", modified=T(1), favorite=True)], copy(DEVICE, [(e("Email", "one", modified=T(1)), T(2))]),
+         [copy("b" * 16, [(e("Email", "one", modified=T(1)), T(2))])]),
+    ]
+    return [
+        {"name": name, "note": note, "now": T(9), "device": DEVICE, "local": local, "base": base, "peers": peers}
+        for name, note, local, base, peers in rows
+    ]
+
+
+def as_copy(data: dict) -> sync.DeviceCopy:
+    return sync.decode_copy(json.dumps({"format": sync.SYNC_FORMAT, "version": sync.SYNC_VERSION, **data}).encode())
+
+
+def expected(case: dict) -> dict:
+    result = sync.merge(
+        [sync._from_json(entry) for entry in case["local"]],
+        as_copy(case["base"]) if case["base"] else None,
+        [as_copy(peer) for peer in case["peers"]],
+        case["device"],
+        case["now"],
+    )
+    return {
+        "items": [sync._to_json(item) for item in result.items],
+        "stamps": {name: stamp for name, (_entry, stamp) in result.copy.entries.items()},
+        "deleted": result.copy.deleted,
+        "added": result.added,
+        "updated": result.updated,
+        "removed": result.removed,
+    }
+
+
+def main() -> int:
+    rows = cases()
+    for case in rows:
+        case["expect"] = expected(case)
+        print(case["name"], json.dumps(case["expect"], ensure_ascii=False))
+    about = ("Folder sync merge cases shared by tests/test_folder_sync.py and FolderSyncTest.kt. "
+             "Regenerate with tools/make_sync_vectors.py and review the expected values by hand.")
+    OUT.write_text(json.dumps({"about": about, "cases": rows}, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

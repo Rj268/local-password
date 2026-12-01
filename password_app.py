@@ -2282,19 +2282,45 @@ def open_vault_bytes(secret: str, blob: bytes) -> tuple[VaultKey, list[SavedPass
 
 def items_from_same_vault(blob: bytes, material: VaultKey) -> list[SavedPassword] | None:
     """Read a vault sealed with this same key. A different vault returns None."""
+    try:
+        raw = same_key_bytes(blob, material)
+    except ValueError:
+        return None
+    return None if raw is None else _decode_saved(raw)
+
+
+def _sealed_prefix(material: VaultKey) -> bytes:
+    header = _v2_header(material.n, material.r, material.p, material.salt, material.recovery_salt)
+    return header + material.passphrase_wrap + material.recovery_wrap
+
+
+def seal_bytes(material: VaultKey, raw: bytes) -> bytes:
+    """Seal plaintext in the same LPV2 envelope, with the same key, as saved.vault."""
+    if material is None or not material.recovery_wrap:
+        raise ValueError(_("Saved passwords are locked. Unlock them and try again."))
+    prefix = _sealed_prefix(material)
+    nonce = os.urandom(12)
+    return prefix + nonce + AESGCM(material.key).encrypt(nonce, raw, prefix)
+
+
+def same_key_bytes(blob: bytes, material: VaultKey) -> bytes | None:
+    """Plaintext of an envelope sealed with this key; None when another key sealed it.
+
+    Raises ValueError when the envelope is this key's but its contents do not
+    verify, as with a file a sync tool has not finished copying.
+    """
     if not material.recovery_wrap or not blob.startswith(VAULT_MAGIC_V2):
         return None
-    header = _v2_header(material.n, material.r, material.p, material.salt, material.recovery_salt)
-    prefix = header + material.passphrase_wrap + material.recovery_wrap
-    if not blob.startswith(prefix) or len(blob) < len(prefix) + 12 + 16:
+    prefix = _sealed_prefix(material)
+    if not blob.startswith(prefix):
         return None
+    if len(blob) < len(prefix) + 12 + 16:
+        raise ValueError(_("The saved password file is damaged."))
     nonce = blob[len(prefix) : len(prefix) + 12]
-    ciphertext = blob[len(prefix) + 12 :]
     try:
-        raw = AESGCM(material.key).decrypt(nonce, ciphertext, prefix)
-    except InvalidTag:
-        return None
-    return _decode_saved(raw)
+        return AESGCM(material.key).decrypt(nonce, blob[len(prefix) + 12 :], prefix)
+    except InvalidTag as exc:
+        raise ValueError(_("The saved password file is damaged.")) from exc
 
 
 def merge_saved(
@@ -2531,6 +2557,14 @@ def _open_vault_v1(passphrase: str, blob: bytes) -> tuple[VaultKey, list[SavedPa
 
 
 def _open_vault_v2(secret: str, blob: bytes) -> tuple[VaultKey, list[SavedPassword]]:
+    material, raw = open_sealed_bytes(secret, blob)
+    return material, _decode_saved(raw)
+
+
+def open_sealed_bytes(secret: str, blob: bytes) -> tuple[VaultKey, bytes]:
+    """Unlock an LPV2 envelope and return its key material and plaintext."""
+    if len(secret) < MIN_PASSPHRASE_LENGTH or not blob.startswith(VAULT_MAGIC_V2):
+        raise ValueError(_("That passphrase or recovery key did not unlock the saved passwords."))
     fixed = 48 + WRAP_LEN + WRAP_LEN + 12
     if len(blob) < fixed + 16:
         raise ValueError(_("The saved password file is damaged."))
@@ -2576,7 +2610,7 @@ def _open_vault_v2(secret: str, blob: bytes) -> tuple[VaultKey, list[SavedPasswo
         passphrase_wrap,
         recovery_wrap,
     )
-    return material, _decode_saved(raw)
+    return material, raw
 
 
 def _unlock_dek(
