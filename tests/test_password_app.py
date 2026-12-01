@@ -859,7 +859,7 @@ class VaultTests(unittest.TestCase):
             ),
         ]
         text = password_app.format_password_csv(items)
-        self.assertTrue(text.startswith("name,username,password,url,notes,category\n"))
+        self.assertTrue(text.startswith("name,username,password,url,notes,category,totp\n"))
         self.assertIn('"Quoted, Name"', text)
         self.assertIn('"pass,word"', text)
         back = password_app.parse_password_csv(text)
@@ -871,6 +871,37 @@ class VaultTests(unittest.TestCase):
         self.assertEqual(back[1].password, "pass,word")
         with self.assertRaises(ValueError):
             password_app.format_password_csv([])
+
+    def test_two_factor_keys_import_from_each_manager_and_export(self) -> None:
+        key = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
+        link = f"otpauth://totp/Site:me?secret={key}&issuer=Site"
+        for header, value, stored in (
+            ("login_totp", key.lower(), key),
+            ("OTPAuth", link, link),
+            ("TOTP", "gezd gnbv gy3t qojq gezd gnbv gy3t qojq", key),
+            ("totp", "not-a-key", "not-a-key"),
+        ):
+            with self.subTest(header=header):
+                items = password_app.parse_password_csv(f"name,password,{header}\nSite,secret,{value}\n")
+                self.assertEqual(items[0].extras, {"totp": stored})
+        plain = password_app.parse_password_csv("name,password\nSite,secret\n")
+        self.assertEqual(plain[0].extras, {})
+        item = password_app.SavedPassword("Site", "secret", extras={"totp": key})
+        back = password_app.parse_password_csv(password_app.format_password_csv([item]))
+        self.assertEqual(back[0].extras, {"totp": key})
+
+    def test_two_factor_key_survives_the_vault_and_merges(self) -> None:
+        key = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "saved.vault"
+            material = password_app.new_vault_key("passphrase-here", password_app.new_recovery_key(), n=2**14)
+            password_app.write_vault(material, [password_app.SavedPassword("Site", "secret", extras={"totp": key})], path)
+            _key, loaded = password_app.open_vault("passphrase-here", path)
+        self.assertEqual(loaded[0].extras, {"totp": key})
+        merged, _splits = password_app.merge_entries(
+            [password_app.SavedPassword("Site", "secret")], loaded, conflict_suffix=" (imported)"
+        )
+        self.assertEqual(merged[0].extras, {"totp": key})
 
     def test_change_vault_credentials_keeps_items_and_retires_old_secrets(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -1463,6 +1494,69 @@ class DesktopMirrorTests(unittest.TestCase):
             return self.gtk.ResponseType.CANCEL
         with patch.object(self.gtk.Dialog, "run", inspect):
             self.assertIsNone(self.window._edit_entry_dialog(password_app.SavedPassword("Example", "test")))
+
+    def _totp_field(self, dialog):
+        return next(
+            child for child in _gtk_descendants(dialog)
+            if isinstance(child, self.gtk.Entry) and child.get_accessible().get_name() == "Two-factor key (TOTP)"
+        )
+
+    def test_editor_saves_a_two_factor_key_after_an_unreadable_one_is_fixed(self):
+        answers = iter(["not-a-key", "gezd gnbv gy3t qojq gezd gnbv gy3t qojq"])
+        problems = []
+
+        def type_key(dialog):
+            field = self._totp_field(dialog)
+            self.assertFalse(field.get_visibility())
+            problems.extend(
+                child.get_text() for child in _gtk_descendants(dialog)
+                if isinstance(child, self.gtk.Label) and "not recognized" in child.get_text()
+            )
+            field.set_text(next(answers))
+            return self.gtk.ResponseType.OK
+
+        with patch.object(self.gtk.Dialog, "run", type_key):
+            edited = self.window._edit_entry_dialog(password_app.SavedPassword("Site", "secret", extras={"other": 1}))
+        self.assertEqual(len(problems), 1)
+        self.assertEqual(edited.extras, {"other": 1, "totp": "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"})
+
+        def clear_key(dialog):
+            self.assertEqual(self._totp_field(dialog).get_text(), "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ")
+            self._totp_field(dialog).set_text("")
+            return self.gtk.ResponseType.OK
+
+        with patch.object(self.gtk.Dialog, "run", clear_key):
+            cleared = self.window._edit_entry_dialog(edited)
+        self.assertEqual(cleared.extras, {"other": 1})
+
+    def test_details_show_and_copy_the_current_one_time_code(self):
+        import totp
+
+        key = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
+        item = password_app.SavedPassword("Site", "secret", extras={"totp": key})
+        before = totp.totp_code(totp.parse_totp(key))[0]
+        row = self.window._saved_detail_row(item)
+        after = totp.totp_code(totp.parse_totp(key))[0]
+        texts = [child.get_text() for child in _gtk_descendants(row) if isinstance(child, self.gtk.Label)]
+        shown = [text for text in texts if text.startswith("One-time code")]
+        self.assertEqual(len(shown), 1)
+        self.assertTrue(any(totp.grouped_code(code) in shown[0] for code in (before, after)), shown)
+        button = next(
+            child for child in _gtk_descendants(row)
+            if isinstance(child, self.gtk.Button) and child.get_label() == "Copy code"
+        )
+        self.assertEqual(button.get_accessible().get_name(), "Copy one-time code for Site")
+        with patch.object(self.window, "on_copy_text") as copied:
+            button.clicked()
+        self.assertIn(copied.call_args[0][0], {before, after, totp.totp_code(totp.parse_totp(key))[0]})
+        row.destroy()
+
+    def test_details_flag_an_unreadable_two_factor_key(self):
+        row = self.window._saved_detail_row(password_app.SavedPassword("Site", "secret", extras={"totp": "nope"}))
+        texts = [child.get_text() for child in _gtk_descendants(row) if isinstance(child, self.gtk.Label)]
+        self.assertTrue(any("could not be read" in text for text in texts))
+        self.assertFalse(any(text.startswith("One-time code") for text in texts))
+        row.destroy()
 
     def test_slider_and_switches_control_generated_passwords(self):
         w = self.window

@@ -536,6 +536,7 @@ object Vault {
                             category = csvCell(row, CSV_CATEGORY_KEYS),
                             created = now,
                             modified = now,
+                            extras = Totp.imported(csvCell(row, CSV_TOTP_KEYS)),
                         ),
                     ),
                 )
@@ -550,7 +551,7 @@ object Vault {
     fun formatPasswordCsv(items: List<SavedPassword>): String {
         if (items.isEmpty()) throw VaultException(VaultText.text("There are no saved passwords to export."))
         val out = StringBuilder()
-        out.append(csvRow(listOf("name", "username", "password", "url", "notes", "category")))
+        out.append(csvRow(listOf("name", "username", "password", "url", "notes", "category", "totp")))
         for (item in items) {
             out.append(
                 csvRow(
@@ -561,6 +562,7 @@ object Vault {
                         item.url,
                         item.notes,
                         item.category,
+                        Totp.text(item),
                     ),
                 ),
             )
@@ -638,6 +640,8 @@ object Vault {
     private val CSV_URL_KEYS = setOf("url", "website", "web site", "login_uri", "uri", "href")
     private val CSV_NOTES_KEYS = setOf("notes", "note", "comments", "extra")
     private val CSV_CATEGORY_KEYS = setOf("category", "folder", "group", "grouping")
+    // Bitwarden login_totp, 1Password OTPAuth, KeePassXC TOTP, LastPass totp.
+    private val CSV_TOTP_KEYS = setOf("totp", "login_totp", "otpauth", "otp")
 
     fun seal(opened: OpenVault, items: List<SavedPassword>): ByteArray {
         val checked = items.map { normalizeEntry(it) }

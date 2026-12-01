@@ -1,0 +1,152 @@
+{
+  "_comment": "RFC 6238 Appendix B vectors plus parsing cases. Read by tests/test_totp.py and TotpTest.kt.",
+  "codes": [
+    {
+      "setup": "otpauth://totp/RFC6238:test?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&algorithm=SHA1&digits=8&period=30",
+      "time": 59,
+      "code": "94287082",
+      "seconds_left": 1
+    },
+    {
+      "setup": "otpauth://totp/RFC6238:test?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&algorithm=SHA1&digits=8&period=30",
+      "time": 1111111109,
+      "code": "07081804",
+      "seconds_left": 1
+    },
+    {
+      "setup": "otpauth://totp/RFC6238:test?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&algorithm=SHA1&digits=8&period=30",
+      "time": 1111111111,
+      "code": "14050471",
+      "seconds_left": 29
+    },
+    {
+      "setup": "otpauth://totp/RFC6238:test?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&algorithm=SHA1&digits=8&period=30",
+      "time": 1234567890,
+      "code": "89005924",
+      "seconds_left": 30
+    },
+    {
+      "setup": "otpauth://totp/RFC6238:test?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&algorithm=SHA1&digits=8&period=30",
+      "time": 2000000000,
+      "code": "69279037",
+      "seconds_left": 10
+    },
+    {
+      "setup": "otpauth://totp/RFC6238:test?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&algorithm=SHA1&digits=8&period=30",
+      "time": 20000000000,
+      "code": "65353130",
+      "seconds_left": 10
+    },
+    {
+      "setup": "otpauth://totp/RFC6238:test?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZA&algorithm=SHA256&digits=8&period=30",
+      "time": 59,
+      "code": "46119246",
+      "seconds_left": 1
+    },
+    {
+      "setup": "otpauth://totp/RFC6238:test?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZA&algorithm=SHA256&digits=8&period=30",
+      "time": 1111111109,
+      "code": "68084774",
+      "seconds_left": 1
+    },
+    {
+      "setup": "otpauth://totp/RFC6238:test?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZA&algorithm=SHA256&digits=8&period=30",
+      "time": 1111111111,
+      "code": "67062674",
+      "seconds_left": 29
+    },
+    {
+      "setup": "otpauth://totp/RFC6238:test?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZA&algorithm=SHA256&digits=8&period=30",
+      "time": 1234567890,
+      "code": "91819424",
+      "seconds_left": 30
+    },
+    {
+      "setup": "otpauth://totp/RFC6238:test?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZA&algorithm=SHA256&digits=8&period=30",
+      "time": 2000000000,
+      "code": "90698825",
+      "seconds_left": 10
+    },
+    {
+      "setup": "otpauth://totp/RFC6238:test?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZA&algorithm=SHA256&digits=8&period=30",
+      "time": 20000000000,
+      "code": "77737706",
+      "seconds_left": 10
+    },
+    {
+      "setup": "otpauth://totp/RFC6238:test?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNA&algorithm=SHA512&digits=8&period=30",
+      "time": 59,
+      "code": "90693936",
+      "seconds_left": 1
+    },
+    {
+      "setup": "otpauth://totp/RFC6238:test?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNA&algorithm=SHA512&digits=8&period=30",
+      "time": 1111111109,
+      "code": "25091201",
+      "seconds_left": 1
+    },
+    {
+      "setup": "otpauth://totp/RFC6238:test?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNA&algorithm=SHA512&digits=8&period=30",
+      "time": 1111111111,
+      "code": "99943326",
+      "seconds_left": 29
+    },
+    {
+      "setup": "otpauth://totp/RFC6238:test?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNA&algorithm=SHA512&digits=8&period=30",
+      "time": 1234567890,
+      "code": "93441116",
+      "seconds_left": 30
+    },
+    {
+      "setup": "otpauth://totp/RFC6238:test?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNA&algorithm=SHA512&digits=8&period=30",
+      "time": 2000000000,
+      "code": "38618901",
+      "seconds_left": 10
+    },
+    {
+      "setup": "otpauth://totp/RFC6238:test?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNA&algorithm=SHA512&digits=8&period=30",
+      "time": 20000000000,
+      "code": "47863826",
+      "seconds_left": 10
+    },
+    {
+      "setup": "gezd gnbv gy3t qojq gezd gnbv gy3t qojq",
+      "time": 59,
+      "code": "287082",
+      "seconds_left": 1
+    },
+    {
+      "setup": "otpauth://totp/Example:alice@example.com?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=Example&period=60",
+      "time": 59,
+      "code": "755224",
+      "seconds_left": 1
+    }
+  ],
+  "stored": [
+    {
+      "input": "  gezd-gnbv gy3t qojq gezd gnbv gy3t qojq== ",
+      "stored": "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
+    },
+    {
+      "input": "otpauth://totp/Example?secret=GEZDGNBVGY3TQOJQ",
+      "stored": "otpauth://totp/Example?secret=GEZDGNBVGY3TQOJQ"
+    },
+    {
+      "input": "",
+      "stored": ""
+    }
+  ],
+  "rejected": [
+    "GEZDGNBV",
+    "not base32 at all!",
+    "otpauth://hotp/Example?secret=GEZDGNBVGY3TQOJQ&counter=1",
+    "otpauth://totp/Example?secret=GEZDGNBVGY3TQOJQ&algorithm=MD5",
+    "otpauth://totp/Example?secret=GEZDGNBVGY3TQOJQ&digits=4",
+    "otpauth://totp/Example?secret=GEZDGNBVGY3TQOJQ&period=0",
+    "otpauth://totp/Example?issuer=Example",
+    "https://example.com/?secret=GEZDGNBVGY3TQOJQ",
+    "GEZDGNBVGY3TQOJQG",
+    "GEZDGNBVGY3TQOJQ1",
+    "otpauth:totp/Example?secret=GEZDGNBVGY3TQOJQ"
+  ]
+}

@@ -34,6 +34,7 @@ install -m 0644 \
   "$ROOT/vault_model.py" \
   "$ROOT/vault_health.py" \
   "$ROOT/breach_check.py" \
+  "$ROOT/totp.py" \
   "$ROOT/i18n.py" \
   "$ROOT/eff_large_wordlist.txt" \
   "$ROOT/eff_large_wordlist.LICENSE.txt" \

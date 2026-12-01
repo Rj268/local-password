@@ -1213,15 +1213,18 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                 writer.update { items ->
                     val latest = VaultWriter.entryNamed(items, previous.name)
                     val now = Vault.utcNow()
-                    val base = latest.copy(
-                        name = updated.name,
-                        username = updated.username,
-                        url = updated.url,
-                        notes = updated.notes,
-                        category = updated.category,
-                        favorite = updated.favorite,
-                        archived = updated.archived,
-                        created = latest.created.ifEmpty { now },
+                    val base = Totp.withKey(
+                        latest.copy(
+                            name = updated.name,
+                            username = updated.username,
+                            url = updated.url,
+                            notes = updated.notes,
+                            category = updated.category,
+                            favorite = updated.favorite,
+                            archived = updated.archived,
+                            created = latest.created.ifEmpty { now },
+                        ),
+                        Totp.text(updated),
                     )
                     stamped = if (updated.password != latest.password) {
                         Vault.withChangedPassword(base, updated.password)

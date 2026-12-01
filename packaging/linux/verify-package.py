@@ -25,7 +25,7 @@ expected = {
 }
 expected.update('usr/share/local-password/' + name for name in (
     'password_app.py', 'random_password_generator.py', 'vault_sync.py',
-    'vault_model.py', 'vault_health.py', 'breach_check.py', 'i18n.py',
+    'vault_model.py', 'vault_health.py', 'breach_check.py', 'totp.py', 'i18n.py',
     'eff_large_wordlist.txt', 'eff_large_wordlist.LICENSE.txt',
     'local-password.svg', 'local-password.png'))
 expected.update('usr/share/doc/local-password/' + name for name in (

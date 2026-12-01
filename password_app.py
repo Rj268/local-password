@@ -39,6 +39,7 @@ from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
 
 import random_password_generator as generator
 import vault_sync
+from totp import MAX_TOTP_LENGTH, TOTP_KEY, clean_totp, entry_totp, grouped_code, totp_code
 from i18n import _, ngettext
 
 # Moved names stay importable from password_app for existing callers.
@@ -2354,6 +2355,8 @@ CSV_PASSWORD_KEYS = ("password", "pass", "passwd", "login_password")
 CSV_URL_KEYS = ("url", "website", "web site", "login_uri", "uri", "href")
 CSV_NOTES_KEYS = ("notes", "note", "comments", "extra")
 CSV_CATEGORY_KEYS = ("category", "folder", "group", "grouping")
+# Bitwarden login_totp, 1Password OTPAuth, KeePassXC TOTP, LastPass totp.
+CSV_TOTP_KEYS = ("totp", "login_totp", "otpauth", "otp")
 
 # Each manager's CSV export uses columns the keys above already read; tests pin those headers.
 CSV_EXPORT_STEPS = (
@@ -2434,6 +2437,7 @@ def parse_password_csv(text: str) -> list[SavedPassword]:
                     category=clean_category(_csv_cell(row, CSV_CATEGORY_KEYS)),
                     created=now,
                     modified=now,
+                    extras=_imported_totp(_csv_cell(row, CSV_TOTP_KEYS)),
                 )
             )
         except ValueError:
@@ -2443,16 +2447,31 @@ def parse_password_csv(text: str) -> list[SavedPassword]:
     return items
 
 
+def _imported_totp(text: str) -> dict[str, object]:
+    """Keep an imported two-factor key. One that cannot be read is kept as written, for fixing in Edit."""
+    if not text:
+        return {}
+    try:
+        return {TOTP_KEY: clean_totp(text)}
+    except ValueError:
+        return {TOTP_KEY: text[:MAX_TOTP_LENGTH]}
+
+
+def entry_totp_text(item: SavedPassword) -> str:
+    value = item.extras.get(TOTP_KEY)
+    return value if isinstance(value, str) else ""
+
+
 def format_password_csv(items: list[SavedPassword]) -> str:
     """Write vault entries as a portable plaintext CSV other managers can import."""
     if not items:
         raise ValueError(_("There are no saved passwords to export."))
     buffer = io.StringIO()
     writer = csv.writer(buffer, lineterminator="\n")
-    writer.writerow(["name", "username", "password", "url", "notes", "category"])
+    writer.writerow(["name", "username", "password", "url", "notes", "category", "totp"])
     for item in items:
         writer.writerow(
-            [item.name, item.username, item.password, item.url, item.notes, item.category]
+            [item.name, item.username, item.password, item.url, item.notes, item.category, entry_totp_text(item)]
         )
     return buffer.getvalue()
 
@@ -5370,6 +5389,15 @@ class PasswordWindow:
             notes.set_halign(gtk.Align.START)
             notes.get_style_context().add_class("hint")
             text.pack_start(notes, False, False, 0)
+        otp = entry_totp(item.extras)
+        if otp is None and entry_totp_text(item):
+            unreadable = gtk.Label(
+                label=_("The two-factor key could not be read. Use Edit to fix or clear it."), xalign=0
+            )
+            unreadable.set_line_wrap(True)
+            unreadable.set_halign(gtk.Align.START)
+            unreadable.get_style_context().add_class("danger")
+            text.pack_start(unreadable, False, False, 0)
         text.set_hexpand(True)
         actions = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=6)
         show = gtk.Button(label=_("Hide") if shown else _("Show"))
@@ -5408,6 +5436,20 @@ class PasswordWindow:
             set_accessible_name(button, spoken)
         actions.pack_start(show, False, False, 0)
         actions.pack_start(copy, False, False, 0)
+        if otp is not None:
+            code_label = gtk.Label(xalign=0)
+            code_label.set_halign(gtk.Align.START)
+            code_label.get_style_context().add_class("hint")
+            text.pack_start(code_label, False, False, 0)
+            copy_code = gtk.Button(label=_("Copy code"))
+            copy_code.get_style_context().add_class("secondary")
+            set_accessible_name(copy_code, _("Copy one-time code for {name}").format(name=item.name))
+            copy_code.connect(
+                "clicked",
+                lambda *_args, entry=item, config=otp: self.on_copy_saved_secret(entry, totp_code(config)[0]),
+            )
+            actions.pack_start(copy_code, False, False, 0)
+            self._keep_code_current(code_label, otp)
         actions.pack_start(edit, False, False, 0)
         actions.pack_start(replace_btn, False, False, 0)
         actions.pack_start(more, False, False, 0)
@@ -5415,6 +5457,25 @@ class PasswordWindow:
         row.pack_start(actions, False, False, 0)
         shell.pack_start(row, False, False, 0)
         return shell
+
+    def _keep_code_current(self, label, config) -> None:
+        """Show the entry's one-time code and refresh it every second while the label is on screen."""
+        from gi.repository import GLib
+
+        def show() -> bool:
+            code, left = totp_code(config)
+            label.set_text(
+                ngettext(
+                    "One-time code {code}, changes in {left} second",
+                    "One-time code {code}, changes in {left} seconds",
+                    left,
+                ).format(code=grouped_code(code), left=left)
+            )
+            return True
+
+        show()
+        source = GLib.timeout_add_seconds(1, show)
+        label.connect("destroy", lambda *_args: GLib.source_remove(source))
 
     def on_open_url(self, item: SavedPassword) -> None:
         self._note_activity()
@@ -7484,6 +7545,16 @@ class PasswordWindow:
         reveal = gtk.CheckButton(label=_("Show password"))
         reveal.connect("toggled", lambda button: password_entry.set_visibility(button.get_active()))
         content.pack_start(reveal, False, False, 0)
+        totp_entry = field(_("Two-factor key (TOTP)"), entry_totp_text(item), password=True)
+        totp_entry.set_max_length(MAX_TOTP_LENGTH)
+        totp_hint = gtk.Label(
+            label=_("Optional. Paste the setup key or otpauth:// link a site shows when you turn on "
+            "two-factor sign-in, and this entry shows its one-time codes."),
+            xalign=0,
+        )
+        totp_hint.set_line_wrap(True)
+        totp_hint.get_style_context().add_class("hint")
+        content.pack_start(totp_hint, False, False, 0)
         category_entry = field(_("Category"), item.category)
         presets = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=6)
         for label in DEFAULT_CATEGORIES:
@@ -7522,6 +7593,12 @@ class PasswordWindow:
                 raw_password = password_entry.get_text()
                 if require_password and not raw_password.strip():
                     raise ValueError(_("Enter a password to save."))
+                extras = dict(item.extras)
+                totp_text = clean_totp(totp_entry.get_text())
+                if totp_text:
+                    extras[TOTP_KEY] = totp_text
+                else:
+                    extras.pop(TOTP_KEY, None)
                 edited = SavedPassword(
                     clean_name(name_entry.get_text()),
                     _password_line(raw_password),
@@ -7535,7 +7612,7 @@ class PasswordWindow:
                     modified=item.modified,
                     last_used=item.last_used,
                     history=item.history,
-                    extras=dict(item.extras),
+                    extras=extras,
                 )
             except ValueError as exc:
                 problem.set_text(str(exc))

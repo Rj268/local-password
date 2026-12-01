@@ -120,6 +120,6 @@ jobs:
           bash packaging/windows/build.sh
           test -f dist/windows/LocalPassword/LocalPassword.exe
           test -f dist/windows/LocalPassword-windows.zip
-          for module in password_app vault_sync vault_model vault_health breach_check i18n; do
+          for module in password_app vault_sync vault_model vault_health breach_check totp i18n; do
             grep -q "$module" build/windows/LocalPassword/xref-LocalPassword.html
           done

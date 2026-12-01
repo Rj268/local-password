@@ -770,7 +770,7 @@ class VaultTest {
             ),
         )
         val text = Vault.formatPasswordCsv(items)
-        assert(text.startsWith("name,username,password,url,notes,category\n"))
+        assert(text.startsWith("name,username,password,url,notes,category,totp\n"))
         assert(text.contains("\"Quoted, Name\""))
         assert(text.contains("\"pass,word\""))
         val back = Vault.parsePasswordCsv(text)
