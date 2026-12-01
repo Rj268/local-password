@@ -7,6 +7,7 @@ import os
 import stat
 import string
 import tempfile
+import unicodedata
 import unittest
 from datetime import timedelta
 from pathlib import Path
@@ -299,6 +300,41 @@ class VaultTests(unittest.TestCase):
     def test_short_passphrase_is_refused(self) -> None:
         with self.assertRaises(ValueError):
             password_app.new_vault_key("short")
+
+    def test_composed_and_decomposed_passphrases_open_the_same_vault(self) -> None:
+        composed = unicodedata.normalize("NFC", "contraseña-café")
+        decomposed = unicodedata.normalize("NFD", composed)
+        self.assertNotEqual(composed, decomposed)
+        with tempfile.TemporaryDirectory() as directory:
+            for typed_at_creation in (composed, decomposed):
+                path = Path(directory) / "saved.vault"
+                material = password_app.new_vault_key(typed_at_creation, password_app.new_recovery_key(), n=2**14)
+                password_app.write_vault(material, self._items(), path, auto_backup=False)
+                for typed_at_unlock in (composed, decomposed):
+                    _key, items = password_app.open_vault(typed_at_unlock, path)
+                    self.assertEqual(items, self._items())
+                blob = path.read_bytes()
+                header = blob[:48]
+                kek = password_app._derive_key(composed, material.salt, 2**14, 8, 1)
+                wrap = blob[48 : 48 + password_app.WRAP_LEN]
+                self.assertEqual(password_app._unwrap_dek(kek, wrap, header), material.key)
+
+    def test_vault_sealed_from_a_decomposed_passphrase_still_opens(self) -> None:
+        fixture = Path(__file__).resolve().parents[1] / "android" / "vault" / "src" / "test" / "resources" / "decomposed-passphrase.vault"
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "saved.vault"
+            path.write_bytes(fixture.read_bytes())
+            for form in ("NFC", "NFD"):
+                _key, items = password_app.open_vault(unicodedata.normalize(form, "contraseña-café"), path)
+                self.assertEqual([item.name for item in items], ["Café"])
+            _key, items = password_app.open_vault("alpha bravo charlie delta echo foxtrot golf hotel", path)
+            self.assertEqual([item.name for item in items], ["Café"])
+            with self.assertRaises(ValueError):
+                password_app.open_vault("contrasena-cafe", path)
+
+    def test_ascii_passphrases_derive_once(self) -> None:
+        self.assertEqual(password_app.passphrase_forms("plain-ascii-passphrase"), ["plain-ascii-passphrase"])
+        self.assertEqual(len(password_app.passphrase_forms(unicodedata.normalize("NFD", "café-crème"))), 2)
 
     def test_recovery_key_opens_the_vault_without_being_stored(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

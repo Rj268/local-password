@@ -26,6 +26,7 @@ import sys
 import threading
 import tempfile
 import time
+import unicodedata
 import webbrowser
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
@@ -1623,9 +1624,25 @@ def require_recovery_key(recovery_key: str) -> str:
     return normalized
 
 
+def passphrase_forms(secret: str) -> list[str]:
+    """The byte forms of a passphrase to try at unlock, in order.
+
+    The same accented text can arrive composed (NFC) or decomposed (NFD)
+    depending on the keyboard and system. New keys use NFC. Vaults sealed
+    before that used the text as typed, which was almost always one of the
+    two, so trying both plus the exact input keeps them opening.
+    """
+    forms: list[str] = []
+    for form in (unicodedata.normalize("NFC", secret), unicodedata.normalize("NFD", secret), secret):
+        if form not in forms:
+            forms.append(form)
+    return forms
+
+
 def new_vault_key(passphrase: str, recovery_key: str | None = None, *, n: int = SCRYPT_N) -> VaultKey:
     """Derive a key. The passphrase and recovery key are not kept."""
     require_passphrase(passphrase)
+    passphrase = unicodedata.normalize("NFC", passphrase)
     salt = os.urandom(16)
     if recovery_key is None:
         return VaultKey(_derive_key(passphrase, salt, n, SCRYPT_R, SCRYPT_P), salt, n, SCRYPT_R, SCRYPT_P)
@@ -2481,14 +2498,16 @@ def _open_vault_v1(passphrase: str, blob: bytes) -> tuple[VaultKey, list[SavedPa
     nonce = blob[32:44]
     ciphertext = blob[44:]
     header = blob[:32]
-    try:
-        key = _derive_key(passphrase, salt, n, r, p)
-        raw = AESGCM(key).decrypt(nonce, ciphertext, header)
-    except InvalidTag as exc:
-        raise ValueError(_("That passphrase did not unlock the saved passwords.")) from exc
-    except ValueError as exc:
-        raise ValueError(_("The saved password file is damaged.")) from exc
-    return VaultKey(key, salt, n, r, p), _decode_saved(raw)
+    for form in passphrase_forms(passphrase):
+        try:
+            key = _derive_key(form, salt, n, r, p)
+            raw = AESGCM(key).decrypt(nonce, ciphertext, header)
+        except InvalidTag:
+            continue
+        except ValueError as exc:
+            raise ValueError(_("The saved password file is damaged.")) from exc
+        return VaultKey(key, salt, n, r, p), _decode_saved(raw)
+    raise ValueError(_("That passphrase did not unlock the saved passwords."))
 
 
 def _open_vault_v2(secret: str, blob: bytes) -> tuple[VaultKey, list[SavedPassword]]:
@@ -2506,7 +2525,11 @@ def _open_vault_v2(secret: str, blob: bytes) -> tuple[VaultKey, list[SavedPasswo
     ciphertext = blob[48 + WRAP_LEN + WRAP_LEN + 12:]
     header = blob[:48]
     associated = header + passphrase_wrap + recovery_wrap
-    dek = _unlock_dek(secret, passphrase_salt, passphrase_wrap, n, r, p, header)
+    dek = None
+    for form in passphrase_forms(secret):
+        dek = _unlock_dek(form, passphrase_salt, passphrase_wrap, n, r, p, header)
+        if dek is not None:
+            break
     if dek is None:
         dek = _unlock_dek(
             normalize_recovery_key(secret),

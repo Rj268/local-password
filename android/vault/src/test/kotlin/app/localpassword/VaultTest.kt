@@ -1,8 +1,10 @@
 package app.localpassword
 
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import java.text.Normalizer
 
 class VaultTest {
     @Test
@@ -36,6 +38,35 @@ class VaultTest {
         assertEquals("Router", opened.items[1].name)
         val byRecovery = Vault.open("ONE   two three four five six seven EIGHT", blob)
         assertEquals(opened.items, byRecovery.items)
+    }
+
+    @Test
+    fun composedAndDecomposedPassphrasesOpenTheSameVault() {
+        val composed = Normalizer.normalize("contraseña-café", Normalizer.Form.NFC)
+        val decomposed = Normalizer.normalize(composed, Normalizer.Form.NFD)
+        assertNotEquals(composed, decomposed)
+        val recovery = "alpha bravo charlie delta echo foxtrot golf hotel"
+        for (typedAtCreation in listOf(composed, decomposed)) {
+            val (blob, _) = Vault.create(typedAtCreation, recovery, listOf(SavedPassword("Bank", "secret")))
+            for (typedAtUnlock in listOf(composed, decomposed)) {
+                assertEquals("Bank", Vault.open(typedAtUnlock, blob).items.single().name)
+            }
+        }
+    }
+
+    @Test
+    fun opensAComputerVaultSealedFromADecomposedPassphrase() {
+        val blob = javaClass.getResourceAsStream("/decomposed-passphrase.vault")!!.readBytes()
+        for (form in listOf(Normalizer.Form.NFC, Normalizer.Form.NFD)) {
+            val opened = Vault.open(Normalizer.normalize("contraseña-café", form), blob)
+            assertEquals(listOf("Café"), opened.items.map { it.name })
+        }
+        assertThrows<VaultException> { Vault.open("contrasena-cafe", blob) }
+    }
+
+    @Test
+    fun asciiPassphrasesDeriveOnce() {
+        assertEquals(listOf("plain-ascii-passphrase"), Vault.passphraseForms("plain-ascii-passphrase"))
     }
 
     @Test
