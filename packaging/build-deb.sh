@@ -54,24 +54,58 @@ install -m 0644 "$ROOT/eff_large_wordlist.LICENSE.txt" \
 install -m 0644 "$ROOT/PRIVACY.md" "$PKG/usr/share/doc/local-password/PRIVACY.md"
 install -m 0644 "$ROOT/SECURITY.md" "$PKG/usr/share/doc/local-password/SECURITY.md"
 install -m 0644 "$ROOT/USER_GUIDE.md" "$PKG/usr/share/doc/local-password/USER_GUIDE.md"
-install -m 0644 "$ROOT/LICENSE" "$PKG/usr/share/doc/local-password/LICENSE"
 
-cat > "$PKG/usr/share/doc/local-password/copyright" <<'EOF'
+mkdir -p "$PKG/usr/share/man/man1" "$PKG/usr/share/lintian/overrides"
+for page in local-password random-password-generator; do
+  gzip -9n -c "$ROOT/packaging/man/$page.1" > "$PKG/usr/share/man/man1/$page.1.gz"
+  chmod 0644 "$PKG/usr/share/man/man1/$page.1.gz"
+done
+
+# A fixed date keeps rebuilds of one commit identical.
+STAMP=${SOURCE_DATE_EPOCH:-$(git -C "$ROOT" log -1 --format=%ct 2>/dev/null || date +%s)}
+cat > "$STAGE/changelog" <<EOF
+local-password (${VERSION}) unstable; urgency=medium
+
+  * Release ${VERSION}. Changes are listed in RELEASE_NOTES.md at
+    https://github.com/Rj268/local-password
+
+ -- Ronnie Samuel <79293620+Rj268@users.noreply.github.com>  $(LC_ALL=C date -u -R -d "@$STAMP")
+EOF
+gzip -9n -c "$STAGE/changelog" > "$PKG/usr/share/doc/local-password/changelog.gz"
+chmod 0644 "$PKG/usr/share/doc/local-password/changelog.gz"
+
+{
+  cat <<'EOF'
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: Local Password
+Source: https://github.com/Rj268/local-password
 
 Files: *
 Copyright: 2026 Ronnie Samuel
 License: MIT
- See /usr/share/doc/local-password/LICENSE
 
 Files: usr/share/local-password/eff_large_wordlist.txt
+       usr/share/local-password/eff_large_wordlist.LICENSE.txt
        usr/share/doc/local-password/eff_large_wordlist.LICENSE.txt
 Copyright: Joseph Bonneau and the Electronic Frontier Foundation
 License: CC-BY-3.0-US
  The EFF large wordlist is included unmodified under CC BY 3.0 US.
  https://creativecommons.org/licenses/by/3.0/us/
  The EFF does not endorse this project.
+
+License: MIT
 EOF
+  # The MIT text from LICENSE, after its copyright line, in copyright-format layout.
+  awk '{ sub(/\r$/, "") } started { if ($0 == "") print " ."; else print " " $0 } /^Copyright/ { started = 1; getline }' "$ROOT/LICENSE"
+} > "$PKG/usr/share/doc/local-password/copyright"
+
+cat > "$PKG/usr/share/lintian/overrides/local-password" <<'EOF'
+# The generator reads this wordlist at run time; it is data, not documentation.
+local-password: package-contains-documentation-outside-usr-share-doc [usr/share/local-password/eff_large_wordlist.txt]
+# CC BY 3.0 attribution travels with the wordlist it covers.
+local-password: package-contains-documentation-outside-usr-share-doc [usr/share/local-password/eff_large_wordlist.LICENSE.txt]
+EOF
+chmod 0644 "$PKG/usr/share/lintian/overrides/local-password"
 
 cat > "$PKG/DEBIAN/control" <<EOF
 Package: local-password
@@ -110,8 +144,10 @@ if command -v update-desktop-database >/dev/null 2>&1; then
 fi
 EOF
 chmod 0755 "$PKG/DEBIAN/postinst"
+(cd "$PKG" && find usr -type f | LC_ALL=C sort | while IFS= read -r file; do md5sum "$file"; done) > "$PKG/DEBIAN/md5sums"
+chmod 0644 "$PKG/DEBIAN/md5sums"
 
 mkdir -p "$ROOT/dist"
-dpkg-deb --root-owner-group --build "$PKG" "$ROOT/dist/local-password_${VERSION}_all.deb"
+SOURCE_DATE_EPOCH=$STAMP dpkg-deb --root-owner-group --build "$PKG" "$ROOT/dist/local-password_${VERSION}_all.deb"
 (cd "$ROOT/dist" && sha256sum "local-password_${VERSION}_all.deb" > SHA256SUMS-linux.txt)
 echo "Built $ROOT/dist/local-password_${VERSION}_all.deb"
