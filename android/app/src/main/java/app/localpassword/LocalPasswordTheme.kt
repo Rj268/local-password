@@ -12,7 +12,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.activity.compose.LocalActivity
 import androidx.compose.ui.unit.dp
 
-private val EmeraldDark = darkColorScheme(
+internal val EmeraldDark = darkColorScheme(
     primary = Color(0xFF72DBB4), onPrimary = Color(0xFF003828),
     primaryContainer = Color(0xFF00513C), onPrimaryContainer = Color(0xFF9CF2CE),
     secondary = Color(0xFFB0CCC0), onSecondary = Color(0xFF1D352B),
@@ -26,7 +26,7 @@ private val EmeraldDark = darkColorScheme(
     error = Color(0xFFFFB4AB), onError = Color(0xFF690005),
 )
 
-private val EmeraldLight = lightColorScheme(
+internal val EmeraldLight = lightColorScheme(
     primary = Color(0xFF006C4E), onPrimary = Color.White,
     primaryContainer = Color(0xFF9CF2CE), onPrimaryContainer = Color(0xFF002116),
     secondary = Color(0xFF4C6357), onSecondary = Color.White,

@@ -23,11 +23,28 @@ def https_origin(value: str) -> str:
     return 'https://' + host + (f':{port}' if port is not None and port != 443 else '')
 
 
+def saved_origin(url: str) -> str:
+    """Origin of a saved URL; one typed without a scheme is taken as https."""
+    value = url.strip()
+    if '://' not in value:
+        value = 'https://' + value
+    return https_origin(value)
+
+
+def site_key(origin: str) -> str:
+    """Treat www.example.com and example.com as one site. Other subdomains stay
+    separate: telling a shared suffix (co.uk) from a site needs the Public Suffix List."""
+    host = origin[len('https://'):]
+    if host.startswith('www.') and '.' in host[4:].split(':')[0]:
+        host = host[4:]
+    return host
+
+
 def matches(item, origin: str) -> bool:
     if item.archived or not item.url:
         return False
     try:
-        return https_origin(item.url) == origin
+        return site_key(saved_origin(item.url)) == site_key(origin)
     except (ValueError, UnicodeError):
         return False
 
@@ -76,7 +93,7 @@ def choose_login(origin):
             dialog.set_icon_from_file(str(icon))
             break
     provider = Gtk.CssProvider()
-    provider.load_from_data(b"dialog { background: #f3f8f5; color: #183c32; font-family: Segoe UI, sans-serif; font-size: 15px; } entry { padding: 10px; border-radius: 8px; background: white; color: #183c32; } button { padding: 8px 16px; border-radius: 8px; } button.suggested-action { background: #08775b; color: white; } .request-title { font-size: 22px; font-weight: bold; }")
+    provider.load_from_data(b"dialog { background: #f3f8f5; color: #183c32; font-family: Segoe UI, sans-serif; font-size: 11.25pt; } entry { padding: 10px; border-radius: 8px; background: white; color: #183c32; } button { padding: 8px 16px; border-radius: 8px; } button.suggested-action { background: #08775b; color: white; } .request-title { font-size: 16.5pt; font-weight: bold; }")
     Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
     dialog.set_default_size(480, 320)
     dialog.set_resizable(False)

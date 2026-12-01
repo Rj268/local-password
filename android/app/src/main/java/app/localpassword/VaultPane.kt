@@ -14,7 +14,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 @Composable
-fun SavedPane(model: PasswordModel) {
+fun SavedPane(model: PasswordModel, onImportCsv: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     // Resolve by name against live ViewModel data; never retain a snapshot of a password in navigation.
     val selected = if (model.unlocked) model.saved.firstOrNull { it.name == model.selectedEntryName } else null
@@ -34,6 +34,8 @@ fun SavedPane(model: PasswordModel) {
                 !model.hasVault() -> {
                     Text("Save your first password to set up the vault. You’ll choose a passphrase and receive a recovery key to write down. You can also import an existing vault in Settings.")
                     Button(onClick = { model.section = "create" }) { Text("Create a password") }
+                    Text("Moving from another password manager? Import its CSV export, and the vault is created around those entries.")
+                    ImportFromAnotherApp(enabled = !model.busy, onImportCsv = onImportCsv)
                 }
                 !model.unlocked -> {
                     Text("Unlock with your passphrase or recovery key to see your entries.")
@@ -89,6 +91,7 @@ fun SavedPane(model: PasswordModel) {
                     Text("${matches.size} ${if (matches.size == 1) "entry" else "entries"}", style = MaterialTheme.typography.labelLarge)
                     if (matches.isEmpty()) {
                         Text(if (model.saved.isEmpty()) "No passwords saved yet." else "No entries match these filters.")
+                        if (model.saved.isEmpty()) ImportFromAnotherApp(enabled = !model.busy, onImportCsv = onImportCsv)
                         if (model.savedQuery.isNotBlank() || model.favoritesOnly || model.needsAttentionOnly || model.archivedOnly || model.categoryFilter != "all") {
                             TextButton(onClick = model::resetVaultFilters) { Text("Clear search and filters") }
                         }

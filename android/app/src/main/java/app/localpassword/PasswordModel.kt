@@ -110,10 +110,18 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     var saved by mutableStateOf<List<SavedPassword>>(emptyList())
     var revealed by mutableStateOf<String?>(null)
     var askNewPassphrase by mutableStateOf(false)
+    // Parsed entries from a CSV chosen before any vault exists; createVault seals these instead.
+    private var pendingCsvItems: List<SavedPassword>? = null
     var askUnlock by mutableStateOf(false)
     var askChangeCurrent by mutableStateOf(false)
     var askChangeNew by mutableStateOf(false)
     var recoveryKey by mutableStateOf<String?>(null)
+        private set
+    /** Words of the recovery key being asked back; null while the key itself is shown. */
+    var recoveryCheckPositions by mutableStateOf<List<Int>?>(null)
+        private set
+    var recoveryCheckError by mutableStateOf("")
+        private set
     var error by mutableStateOf("")
     var appearance by mutableStateOf(prefs().getString("appearance", "light") ?: "light")
         private set
@@ -181,6 +189,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     private var pendingLockJob: kotlinx.coroutines.Job? = null
     private val words: List<String> by lazy { loadWords() }
     private val wordSet: Set<String> by lazy { words.toSet() }
+    private val healthStrength: StrengthCheck by lazy { StrengthCheck(wordSet) }
 
     fun passphraseStrength(passphrase: String): String = PassphrasePolicy.strengthLabel(passphrase, wordSet)
 
@@ -258,6 +267,35 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private fun showRecoveryKey(recovery: String) {
+        recoveryKey = recovery
+        recoveryCheckPositions = null
+        recoveryCheckError = ""
+    }
+
+    fun startRecoveryCheck() {
+        if (recoveryKey == null) return
+        recoveryCheckPositions = RecoveryCheck.positions()
+        recoveryCheckError = ""
+    }
+
+    fun showRecoveryKeyAgain() {
+        recoveryCheckPositions = null
+        recoveryCheckError = ""
+    }
+
+    fun confirmRecoveryWords(answers: List<String>) {
+        val key = recoveryKey ?: return
+        val positions = recoveryCheckPositions ?: return
+        if (RecoveryCheck.matches(key, positions, answers)) {
+            recoveryKey = null
+            recoveryCheckPositions = null
+            recoveryCheckError = ""
+        } else {
+            recoveryCheckError = "Those words do not match the recovery key. Check what you wrote, or show the key again."
+        }
+    }
+
     fun copy(text: String) {
         val clipboard = getApplication<Application>().getSystemService(ClipboardManager::class.java)
         val token = UUID.randomUUID().toString()
@@ -311,6 +349,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
             return
         }
         if (!hasVault()) {
+            pendingCsvItems = null
             askNewPassphrase = true
             return
         }
@@ -319,6 +358,11 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
             return
         }
         persist(opened!!)
+    }
+
+    fun cancelNewVault() {
+        askNewPassphrase = false
+        pendingCsvItems = null
     }
 
     fun createVault(passphrase: String, confirm: String) {
@@ -335,18 +379,22 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                     error = "Those passphrases do not match."
                     return@launch
                 }
-                val now = Vault.utcNow()
-                val item = SavedPassword(
-                    name = Vault.cleanName(name),
-                    password = current,
-                    created = now,
-                    modified = now,
-                )
+                val imported = pendingCsvItems
+                val items = imported ?: run {
+                    val now = Vault.utcNow()
+                    listOf(SavedPassword(name = Vault.cleanName(name), password = current, created = now, modified = now))
+                }
                 val recovery = Generator.recoveryKey(words)
-                val created = writer.rekey { Vault.create(passphrase, recovery, listOf(item)) }
+                val created = writer.rekey { Vault.create(passphrase, recovery, items) }
                 askNewPassphrase = false
-                recoveryKey = recovery
-                status = "Saved."
+                pendingCsvItems = null
+                showRecoveryKey(recovery)
+                if (imported != null) {
+                    section = "saved"
+                    status = "Imported ${imported.size} entr${if (imported.size == 1) "y" else "ies"} from the CSV."
+                } else {
+                    status = "Saved."
+                }
                 if (created.published) {
                     appLocked = false
                     rememberUnlockSecret(passphrase)
@@ -449,6 +497,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         editingNotes = null
         askUnlock = false
         askNewPassphrase = false
+        pendingCsvItems = null
         askChangeCurrent = false
         askChangeNew = false
         askEnableBiometric = false
@@ -722,7 +771,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                 // Re-enrollment must authorize encryption of the new secret.
                 val hadBiometrics = biometricEnabled
                 disableBiometric(announce = false)
-                recoveryKey = recovery
+                showRecoveryKey(recovery)
                 status = "Passphrase changed. Write down the new recovery key — the old one no longer works."
                 if (hadBiometrics) status += " Enable biometric unlock again in Settings."
                 if (rekeyed.published) {
@@ -1194,7 +1243,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                 item.name, item.username, item.url, item.notes, item.category,
             ).any { it.lowercase(Locale.getDefault()).contains(needle) }
             val matchesFavorite = !favoritesOnly || item.favorite
-            val matchesAttention = !needsAttentionOnly || healthReview.matches(item, pool)
+            val matchesAttention = !needsAttentionOnly || healthReview.matches(item, pool, strength = healthStrength)
             val matchesCategory = categoryFilter == "all" || item.category == categoryFilter
             matchesQuery && matchesFavorite && matchesAttention && matchesCategory
         }
@@ -1230,13 +1279,13 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
 
     fun reuseWarning(item: SavedPassword): String = Vault.reuseWarningFor(item, saved)
 
-    fun strengthWarning(item: SavedPassword): String = Vault.strengthWarningFor(item)
+    fun strengthWarning(item: SavedPassword): String = Vault.strengthWarningFor(item, healthStrength)
 
     fun reusedPasswordCount(): Int = Vault.reusedPasswordGroups(saved).size
 
-    fun weakPasswordCount(): Int = Vault.weakPasswordNames(saved).size
+    fun weakPasswordCount(): Int = Vault.weakPasswordNames(saved, healthStrength).size
 
-    fun passwordHealthSummary(): PasswordHealth = Vault.passwordHealthSummary(saved)
+    fun passwordHealthSummary(): PasswordHealth = Vault.passwordHealthSummary(saved, strength = healthStrength)
 
     fun staleWarning(item: SavedPassword): String = Vault.staleWarningFor(item)
 
@@ -1345,6 +1394,24 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun importCsv(text: String) {
+        if (!hasVault()) {
+            viewModelScope.launch {
+                busy = true
+                error = ""
+                try {
+                    val incoming = withContext(Dispatchers.Default) { Vault.parsePasswordCsv(text) }
+                    pendingCsvItems = Vault.mergeEntries(emptyList(), incoming, conflictSuffix = " (imported)").first
+                    status = "Choose a passphrase to create the vault for ${incoming.size} imported " +
+                        "entr${if (incoming.size == 1) "y" else "ies"}."
+                    askNewPassphrase = true
+                } catch (exc: VaultException) {
+                    error = exc.message ?: "Could not import that CSV file."
+                } finally {
+                    busy = false
+                }
+            }
+            return
+        }
         val currentOpen = opened
         if (currentOpen == null || !unlocked) {
             error = "Unlock the vault before importing a CSV."

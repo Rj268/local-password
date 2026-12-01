@@ -684,15 +684,16 @@ object Vault {
         return fields
     }
 
-    fun strengthWarningFor(item: SavedPassword): String {
-        if (!Generator.isWeakPassword(item.password)) return ""
-        val bits = Generator.passwordStrengthBits(item.password)
+    fun strengthWarningFor(item: SavedPassword, strength: StrengthCheck = StrengthCheck.DEFAULT): String {
+        val (bits, patterned) = strength.of(item)
+        if (bits >= Generator.STRONG_ENTROPY_BITS) return ""
         val tier = Generator.strengthTier(bits)
+        if (patterned) return "$tier password (about ${bits.roundToInt()} bits): it follows a common password or pattern."
         return "$tier password (about ${bits.roundToInt()} bits)."
     }
 
-    fun weakPasswordNames(items: List<SavedPassword>): List<String> =
-        items.filter { Generator.isWeakPassword(it.password) }.map { it.name }
+    fun weakPasswordNames(items: List<SavedPassword>, strength: StrengthCheck = StrengthCheck.DEFAULT): List<String> =
+        items.filter { strength.isWeak(it) }.map { it.name }
 
     fun entryChangedDay(item: SavedPassword): LocalDate? {
         val day = stampDate(item.modified).ifEmpty { stampDate(item.created) }
@@ -735,17 +736,22 @@ object Vault {
         item: SavedPassword,
         items: List<SavedPassword>,
         today: LocalDate? = null,
+        strength: StrengthCheck = StrengthCheck.DEFAULT,
     ): Boolean =
-        Generator.isWeakPassword(item.password) ||
+        strength.isWeak(item) ||
             reuseWarningFor(item, items).isNotEmpty() ||
             entryIsStale(item, today = today)
 
-    fun passwordHealthSummary(items: List<SavedPassword>, today: LocalDate? = null): PasswordHealth {
+    fun passwordHealthSummary(
+        items: List<SavedPassword>,
+        today: LocalDate? = null,
+        strength: StrengthCheck = StrengthCheck.DEFAULT,
+    ): PasswordHealth {
         val active = activeSavedEntries(items)
-        val weakCount = weakPasswordNames(active).size
+        val weakCount = weakPasswordNames(active, strength).size
         val reuseCount = reusedPasswordGroups(active).size
         val staleCount = stalePasswordNames(active, today = today).size
-        val attentionCount = active.count { entryNeedsAttention(it, active, today = today) }
+        val attentionCount = active.count { entryNeedsAttention(it, active, today = today, strength = strength) }
         return PasswordHealth(weakCount, reuseCount, staleCount, attentionCount)
     }
 

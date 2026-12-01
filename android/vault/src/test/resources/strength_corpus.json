@@ -1,0 +1,123 @@
+{
+  "_comment": "Synthetic examples for the saved-password health check, shared by tests/test_strength_corpus.py and HealthStrengthTest.kt. Bits come from the desktop implementation. 'weak' must be flagged and 'strong' must not; 'known_misses' are human patterns the estimator does not model yet (keyboard zig-zags).",
+  "pattern_weak_bits": 50,
+  "strong_bits": 75,
+  "weak": [
+    {
+      "password": "P@ssw0rd2024!",
+      "bits": 24.69829092853557
+    },
+    {
+      "password": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "bits": 17.98584193700334
+    },
+    {
+      "password": "Summer2026!Summer2026!",
+      "bits": 29.617154165810163
+    },
+    {
+      "password": "Qwerty123456!",
+      "bits": 19.961325334369363
+    },
+    {
+      "password": "iloveyou2024",
+      "bits": 15.143702076857931
+    },
+    {
+      "password": "Password123!Password123!",
+      "bits": 22.224359740203155
+    },
+    {
+      "password": "Welcome2026!Welcome2026!",
+      "bits": 29.868215929977882
+    },
+    {
+      "password": "Football#1Football#1",
+      "bits": 28.252879780213206
+    },
+    {
+      "password": "Letmein!2025!Letmein",
+      "bits": 35.7606744204119
+    },
+    {
+      "password": "Dragon1234567890!",
+      "bits": 22.55428062584405
+    },
+    {
+      "password": "abcdefghijklmnopqrstu",
+      "bits": 9.092757140919852
+    },
+    {
+      "password": "Monkey!Monkey!Monkey!",
+      "bits": 27.121582998092382
+    },
+    {
+      "password": "Charlie2000Charlie2000",
+      "bits": 23.062565314132527
+    },
+    {
+      "password": "ILoveYou!ILoveYou!",
+      "bits": 24.23201331274659
+    },
+    {
+      "password": "Sunshine99Sunshine99",
+      "bits": 27.05209469763168
+    },
+    {
+      "password": "Tr0ub4dor&3",
+      "bits": 72.10047736845401
+    },
+    {
+      "password": "qwertyuiopasdfghjkl",
+      "bits": 14.999691774166411
+    },
+    {
+      "password": "Pa$$w0rd!Pa$$w0rd!",
+      "bits": 24.394284741645468
+    },
+    {
+      "password": "Admin@123456789",
+      "bits": 21.546287835090517
+    },
+    {
+      "password": "zzzzzzzzzzzzzzzzzzzz1!",
+      "bits": 22.58431661863838
+    },
+    {
+      "password": "Princess2025!Princess",
+      "bits": 29.39873064667666
+    }
+  ],
+  "strong": [
+    {
+      "password": "kV7#pQ2!xR9m",
+      "bits": 78.65506622013166
+    },
+    {
+      "password": "Gm4tR8wq2LzN7",
+      "bits": 77.40455203502937
+    },
+    {
+      "password": "u&8Lq!Z2v#Rk9P",
+      "bits": 91.76424392348693
+    },
+    {
+      "password": "Ajax-Unflawed-Yield-Overact-Bounce-Shrank",
+      "bits": 262.08501433392917
+    },
+    {
+      "password": "mH3vX9qL2nT8wR5k",
+      "bits": 95.26714096619
+    },
+    {
+      "password": "7f$Kp@2Lw!9Qz#4Vb&1N",
+      "bits": 131.09177703355275
+    }
+  ],
+  "known_misses": [
+    {
+      "password": "1q2w3e4r5t6y7u8i9o0p",
+      "bits": 103.39850002884624
+    }
+  ]
+}
