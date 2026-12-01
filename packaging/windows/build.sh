@@ -63,6 +63,7 @@ MSYS2_ARG_CONV_EXCL='*' python -m PyInstaller --noconfirm --windowed --onedir --
   --specpath "$WINROOT/build/windows" \
   --runtime-hook "$WINROOT/packaging/windows/pyi_rth_gtk.py" \
   --hidden-import vault_sync \
+  --hidden-import folder_sync \
   --hidden-import vault_model \
   --hidden-import vault_health \
   --hidden-import breach_check \

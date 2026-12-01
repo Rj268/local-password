@@ -19,6 +19,7 @@ To make these required, enable branch protection for `main` in the repository se
 - `vault_health.py` — weak, reused, stale, and breached checks. `HealthIndex` groups reused passwords once per list so checking every entry stays linear.
 - `breach_check.py` — the Have I Been Pwned range client; the only desktop module that calls that service.
 - `vault_sync.py` — Send vault / Receive vault.
+- `folder_sync.py` — the sync folder: per-device files, the three-way merge with deletion records, and settings. Android's copy is `FolderSync.kt` in the `vault` module; both are checked against the shared cases in `android/vault/src/test/resources/sync_vectors.json` (regenerate with `python3 tools/make_sync_vectors.py`).
 - `i18n.py` — looks up translations of on-screen text; see [Translations](#translations).
 - `random_password_generator.py` — the generator and command line.
 
@@ -44,6 +45,8 @@ sh packaging/build-deb.sh
 ```
 
 GUI tests require a display or Xvfb. The package workflow validates Ubuntu 22.04 and 24.04. Native Wayland clipboard behavior needs separate testing.
+
+The package uses the last commit's time for file dates (or `SOURCE_DATE_EPOCH` if set), so the same commit builds the same `.deb`. Before a release, `python3 packaging/linux/verify-package.py` checks its file list and `lintian -I --pedantic dist/local-password_VERSION_all.deb` should print nothing. The only override, in `usr/share/lintian/overrides/local-password`, covers the wordlist and its license, which the app reads at run time from `usr/share/local-password/`.
 
 ## Windows
 
@@ -101,7 +104,7 @@ export ANDROID_HOME=/path/to/android-sdk
 
 Unit tests and lint, as CI runs them: `./gradlew --continue :vault:test :app:testDebugUnitTest :app:lintDebug`. Every vault change in `PasswordModel` goes through `VaultWriter`, which applies changes one at a time to the latest list, encrypts off the main thread, and only publishes the result while the vault is still open.
 
-For Google Play, create an upload keystore with `bash scripts/create-release-keystore.sh` in `android/` (keep `release.keystore` and `keystore.properties` offline — never commit them), then build the App Bundle with `./gradlew :app:bundleRelease`. Upload `app/build/outputs/bundle/release/app-release.aab` in Play Console. Privacy policy URL: this repo’s `PRIVACY.md`.
+For Google Play, create an upload keystore with `bash scripts/create-release-keystore.sh` in `android/` (keep `release.keystore` and `keystore.properties` offline — never commit them), then build the App Bundle with `./gradlew :app:bundleRelease`. Upload `app/build/outputs/bundle/release/app-release.aab` in Play Console. Privacy policy URL: this repo’s `PRIVACY.md`. The listing text and icon are in `android/fastlane/metadata/android/`; [STORE_LISTINGS.md](STORE_LISTINGS.md) has the data safety answers and what is still missing.
 
 For sideloading a debug build during development:
 
@@ -136,3 +139,10 @@ python3 tools/update_trusted_browsers.py   # downloads the list; or pass a saved
 ```
 
 The script also rewrites the matching `<queries>` block in `AndroidManifest.xml`, which Android 11 and later need to see those browsers. `TrustedBrowsersTest` fails if the two disagree.
+
+## Store packages and website
+
+- `python3 extensions/build.py` writes the unpacked extension folders and development ZIPs to `dist/extensions/`, and byte-identical store ZIPs to `dist/extensions/store/`. Pass `--output DIR` to build elsewhere. Bump `VERSION` in that script for each store upload.
+- `site/` is the static project website (English and Spanish). Preview it with `python3 -m http.server 8000 --bind 127.0.0.1 --directory site`.
+- `tests/test_store_packages.py` and `tests/test_site.py` run with the desktop tests and check package contents, store length limits, store image sizes, and that the site loads only its own files.
+- Store screenshots and the Play feature graphic are committed; [STORE_LISTINGS.md](STORE_LISTINGS.md) says how they were made and how to redo them.

@@ -83,6 +83,11 @@ internal val VAULT_TEXT: Map<String, Int> = mapOf(
     "The other device's address needs a port, such as 192.168.1.20:12345." to R.string.vault_the_other_device_s_address_needs,
     "This vault is larger than %1\$s MB, too large to send over the network. Use Export vault and copy the file to the other device instead." to R.string.vault_this_vault_is_larger_than_mb,
     "The other device's vault is larger than %1\$s MB, too large to receive over the network. Use Export vault on that device and copy the file here instead." to R.string.vault_the_other_device_s_vault_is_larger,
+    "A synced copy is damaged." to R.string.vault_a_synced_copy_is_damaged,
+    "Saved passwords are locked. Unlock them and try again." to R.string.vault_saved_passwords_are_locked_unlock,
+    "A synced copy was made by a newer version of Local Password. Update this device." to R.string.vault_a_synced_copy_was_made_by_a_newer,
+    "Unlock the vault and add a recovery key before syncing it." to R.string.vault_unlock_the_vault_and_add_a_recovery_key,
+    "The sync folder is missing. Check that the sync app is running, or choose the folder again." to R.string.vault_the_sync_folder_is_missing,
 )
 
 // Keyed by the singular English text.

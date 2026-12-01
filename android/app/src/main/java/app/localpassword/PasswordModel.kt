@@ -8,6 +8,8 @@ import android.os.PersistableBundle
 import android.net.wifi.WifiManager
 import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
+import androidx.core.content.edit
+import androidx.core.net.toUri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -177,12 +179,18 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     var editingNotes by mutableStateOf<SavedPassword?>(null)
 
     private var opened: OpenVault? = null
+        set(value) {
+            val opening = field == null && value != null
+            field = value
+            if (opening) scheduleFolderSync()
+        }
     private val writer = VaultWriter(
         current = { opened },
         publish = { vault ->
             opened = vault
             saved = vault.items
             unlocked = true
+            if (!folderSyncing) scheduleFolderSync()
         },
         read = { VaultFileStore.read(getApplication()) },
         write = { bytes -> VaultFileStore.write(getApplication(), bytes) },
@@ -482,6 +490,10 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun closeOpenVault() {
+        stopFolderSync()
+        askJoinPassphrase = false
+        pendingJoin?.dek?.fill(0)
+        pendingJoin = null
         cancelVaultImport()
         cancelBiometricEnrollment()
         biometricUnlockCipher = null
@@ -516,6 +528,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun scheduleBackgroundLock() {
+        stopFolderSync()
         authenticationGeneration++
         biometricUnlockCipher = null
         cancelBiometricEnrollment()
@@ -549,6 +562,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     fun refreshFromFile() {
         if (opened == null) return
         viewModelScope.launch { writer.refresh() }
+        scheduleFolderSync()
     }
 
     fun chooseAutoLockSeconds(seconds: Int) {
@@ -1374,6 +1388,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                 val verified = imported ?: return@launch
                 if (generation != importGeneration) return@launch
                 writer.writeFile(blob)
+                forgetFolderBase()
                 disableBiometric(announce = false)
                 if (generation != importGeneration) return@launch
 
@@ -1398,6 +1413,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                 section = "saved"
                 pendingImportBlob?.fill(0)
                 pendingImportBlob = null
+                scheduleFolderSync()
                 status = if (pendingImportSource == "Wi-Fi transfer") {
                     text(R.string.received_vault_verified_and_opened_the)
                 } else {
@@ -1675,6 +1691,258 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    var syncFolderName by mutableStateOf("")
+        private set
+    var syncStatus by mutableStateOf("")
+        private set
+    var syncOtherPassphrase by mutableStateOf(false)
+        private set
+    var askJoinPassphrase by mutableStateOf(false)
+    var pendingJoin by mutableStateOf<OpenVault?>(null)
+        private set
+    private var folderSettings = loadFolderSettings()
+    private var folderSyncing = false
+    private var folderSoonJob: kotlinx.coroutines.Job? = null
+    private var folderLoopJob: kotlinx.coroutines.Job? = null
+
+    val syncing: Boolean get() = folderSettings.folder.isNotEmpty()
+
+    private fun folderStore(settings: SyncSettings = folderSettings) =
+        TreeSyncStore(getApplication(), settings.folder.toUri())
+
+    private fun loadFolderSettings(): SyncSettings {
+        val prefs = prefs()
+        val device = prefs.getString(PREF_SYNC_DEVICE, "").orEmpty()
+        return SyncSettings(
+            folder = prefs.getString(PREF_SYNC_FOLDER, "").orEmpty(),
+            device = if (Regex("[0-9a-f]{16}").matches(device)) device else "",
+            written = prefs.getString(PREF_SYNC_WRITTEN, "").orEmpty(),
+        )
+    }
+
+    private fun storeFolderSettings(settings: SyncSettings) {
+        folderSettings = settings
+        prefs().edit {
+            putString(PREF_SYNC_FOLDER, settings.folder)
+            putString(PREF_SYNC_DEVICE, settings.device)
+            putString(PREF_SYNC_WRITTEN, settings.written)
+        }
+    }
+
+    /** The vault was replaced on purpose: merge it next time instead of deleting what it lacks. */
+    private fun forgetFolderBase() {
+        if (syncing && folderSettings.written.isNotEmpty()) storeFolderSettings(FolderSync.forgetBase(folderSettings))
+    }
+
+    /** Syncs shortly after an unlock or a save, then every [FOLDER_SYNC_SECONDS] while the app is open. */
+    private fun scheduleFolderSync() {
+        if (!syncing || opened == null) return
+        folderSoonJob?.cancel()
+        folderSoonJob = viewModelScope.launch {
+            delay(500)
+            syncFolder()
+        }
+        if (folderLoopJob?.isActive != true) {
+            folderLoopJob = viewModelScope.launch {
+                while (syncing && opened != null) {
+                    delay(FOLDER_SYNC_SECONDS * 1000L)
+                    syncFolder()
+                }
+            }
+        }
+    }
+
+    private fun stopFolderSync() {
+        folderSoonJob?.cancel()
+        folderSoonJob = null
+        folderLoopJob?.cancel()
+        folderLoopJob = null
+    }
+
+    /**
+     * Merges with the other devices' files in the sync folder. The new merge base is
+     * stored only after the merged vault is written here, so a failed write makes the
+     * next sync read this phone's file as another device's instead of counting what it
+     * lacks as deletions.
+     */
+    private suspend fun syncFolder() {
+        val settings = folderSettings
+        if (settings.folder.isEmpty() || opened == null || folderSyncing) return
+        folderSyncing = true
+        try {
+            val store = folderStore(settings)
+            val outcome = writer.sync { open ->
+                val result = FolderSync.sync(store, settings, open, open.items)
+                result.items to result
+            } ?: return
+            if (folderSettings.folder != settings.folder) return
+            storeFolderSettings(outcome.settings)
+            syncOtherPassphrase = outcome.otherPassphrase > 0
+            syncStatus = folderSummary(outcome)
+        } catch (exc: VaultException) {
+            syncStatus = exc.message ?: text(R.string.sync_could_not_write)
+        } catch (_: SecurityException) {
+            syncStatus = text(R.string.sync_folder_access_lost)
+        } catch (_: java.io.IOException) {
+            syncStatus = text(R.string.sync_could_not_write)
+        } catch (_: IllegalArgumentException) {
+            syncStatus = text(R.string.sync_folder_access_lost)
+        } finally {
+            folderSyncing = false
+        }
+    }
+
+    private fun folderSummary(outcome: SyncOutcome): String {
+        val time = java.time.LocalTime.now().format(
+            java.time.format.DateTimeFormatter.ofLocalizedTime(java.time.format.FormatStyle.SHORT),
+        )
+        val parts = mutableListOf(
+            if (outcome.devices > 0) {
+                plural(R.plurals.synced_with_devices, outcome.devices, time)
+            } else {
+                text(R.string.sync_folder_checked_no_other, time)
+            },
+        )
+        if (outcome.items != null && outcome.added + outcome.updated + outcome.removed > 0) {
+            parts += text(R.string.sync_changes_here, outcome.added, outcome.updated, outcome.removed)
+        }
+        if (outcome.otherPassphrase > 0) parts += plural(R.plurals.sync_other_passphrase, outcome.otherPassphrase)
+        if (outcome.unreadable > 0) parts += plural(R.plurals.sync_unreadable, outcome.unreadable)
+        return parts.joinToString(" ")
+    }
+
+    /** Remembers the folder the user picked and the access Android granted to it. */
+    fun chooseSyncFolder(tree: android.net.Uri) {
+        val resolver = getApplication<Application>().contentResolver
+        val flags = android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        try {
+            resolver.takePersistableUriPermission(tree, flags)
+        } catch (_: SecurityException) {
+            syncStatus = text(R.string.sync_folder_access_lost)
+            return
+        }
+        val current = folderSettings
+        val same = current.folder == tree.toString()
+        if (!same) releaseFolder(current)
+        storeFolderSettings(SyncSettings(tree.toString(), current.device, if (same) current.written else ""))
+        syncOtherPassphrase = false
+        viewModelScope.launch {
+            syncFolderName = withContext(Dispatchers.IO) { folderStore().displayName() }
+        }
+        if (opened == null) {
+            syncStatus = text(R.string.unlock_to_start_syncing)
+            if (hasVault()) askUnlock = true
+            return
+        }
+        syncNow()
+    }
+
+    fun syncNow() {
+        if (!syncing) return
+        if (opened == null) {
+            syncStatus = text(R.string.unlock_to_start_syncing)
+            askUnlock = true
+            return
+        }
+        folderSoonJob?.cancel()
+        viewModelScope.launch { syncFolder() }
+        scheduleFolderSync()
+    }
+
+    fun turnOffSync() {
+        val settings = folderSettings
+        if (settings.folder.isEmpty()) return
+        stopFolderSync()
+        releaseFolder(settings)
+        storeFolderSettings(SyncSettings("", settings.device, ""))
+        syncFolderName = ""
+        syncOtherPassphrase = false
+        syncStatus = if (settings.device.isEmpty()) {
+            text(R.string.sync_is_off)
+        } else {
+            text(R.string.sync_turned_off_keeps_file, FolderSync.fileName(settings.device))
+        }
+    }
+
+    private fun releaseFolder(settings: SyncSettings) {
+        if (settings.folder.isEmpty()) return
+        try {
+            getApplication<Application>().contentResolver.releasePersistableUriPermission(
+                settings.folder.toUri(),
+                android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+            )
+        } catch (_: SecurityException) {
+        }
+    }
+
+    /** Called when Settings shows the folder, so its name survives a restart. */
+    fun loadSyncFolderName() {
+        if (!syncing || syncFolderName.isNotEmpty()) return
+        viewModelScope.launch {
+            syncFolderName = withContext(Dispatchers.IO) { folderStore().displayName() }
+        }
+    }
+
+    fun requestJoinOtherDevice() {
+        if (!syncing || opened == null) return
+        error = ""
+        askJoinPassphrase = true
+    }
+
+    fun joinOtherDevice(secret: String) {
+        val current = opened ?: return
+        val settings = folderSettings
+        viewModelScope.launch {
+            busy = true
+            error = ""
+            try {
+                val other = withContext(Dispatchers.IO) {
+                    FolderSync.unlockOtherCopy(folderStore(settings), settings, current, secret)
+                }
+                if (other == null) {
+                    error = text(R.string.other_passphrase_did_not_open)
+                    return@launch
+                }
+                askJoinPassphrase = false
+                pendingJoin = other
+            } catch (_: SecurityException) {
+                error = text(R.string.sync_folder_access_lost)
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    fun cancelJoin() {
+        askJoinPassphrase = false
+        pendingJoin?.dek?.fill(0)
+        pendingJoin = null
+    }
+
+    fun confirmJoin() {
+        val other = pendingJoin ?: return
+        pendingJoin = null
+        viewModelScope.launch {
+            busy = true
+            error = ""
+            try {
+                val rekeyed = writer.rekey { latest ->
+                    val items = latest ?: throw VaultException(text(R.string.unlock_to_start_syncing))
+                    Vault.seal(other, items) to other.copy(items = items)
+                }
+                // The stored biometric secret opens only the old keys.
+                disableBiometric(announce = false)
+                lastUnlockSecret = null
+                status = text(R.string.switched_to_other_passphrase)
+                if (rekeyed.published) syncNow() else rekeyed.vault.dek.fill(0)
+            } catch (exc: VaultException) {
+                error = exc.message ?: text(R.string.could_not_rewrite_the_vault_with)
+            } finally {
+                busy = false
+            }
+        }
+    }
+
     fun exportBytes(): ByteArray? {
         if (!hasVault()) {
             error = text(R.string.save_a_password_on_this_phone)
@@ -1761,6 +2029,10 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         private const val PREF_APP_LOCK = "app_lock"
         private const val PREF_AUTO_LOCK_SECONDS = "auto_lock_seconds"
         private const val PREF_BIOMETRIC = "biometric_unlock"
+        private const val PREF_SYNC_FOLDER = "sync_folder"
+        private const val PREF_SYNC_DEVICE = "sync_device"
+        private const val PREF_SYNC_WRITTEN = "sync_written"
+        private const val FOLDER_SYNC_SECONDS = 45
         private const val CLIPBOARD_TOKEN_KEY = "app.localpassword.clipboard.token"
     }
 }

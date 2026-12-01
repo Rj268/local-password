@@ -156,6 +156,9 @@ private fun LocalPasswordContent(model: PasswordModel) {
         }
     }
     val launchCsvImport = { importCsv.launch(arrayOf("text/*", "text/csv", "*/*")) }
+    val chooseSyncFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
+        if (uri != null) model.chooseSyncFolder(uri)
+    }
     val exportVault = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
         val bytes = model.exportBytes() ?: return@rememberLauncherForActivityResult
@@ -224,6 +227,7 @@ private fun LocalPasswordContent(model: PasswordModel) {
                             onImportCsv = launchCsvImport,
                             onExportCsv = { exportCsv.launch("local-password.csv") },
                             onExport = { exportVault.launch("saved.vault") },
+                            onChooseSyncFolder = { chooseSyncFolder.launch(null) },
                         )
                     }
                     if (model.error.isNotEmpty()) {
@@ -323,6 +327,29 @@ private fun LocalPasswordContent(model: PasswordModel) {
             error = model.error,
             onDismiss = { if (!model.busy) model.cancelVaultImport() },
         ) { phrase, _ -> model.unlockImportedVault(phrase) }
+    }
+    if (model.askJoinPassphrase) {
+        PassphraseDialog(
+            title = stringResource(R.string.other_device_passphrase),
+            body = stringResource(R.string.other_device_passphrase_body),
+            confirm = false,
+            busy = model.busy,
+            error = model.error,
+            onDismiss = { model.cancelJoin() },
+        ) { phrase, _ -> model.joinOtherDevice(phrase) }
+    }
+    if (model.pendingJoin != null) {
+        AlertDialog(
+            onDismissRequest = { model.cancelJoin() },
+            title = { Text(stringResource(R.string.use_other_passphrase_confirm_title)) },
+            text = { Text(stringResource(R.string.use_other_passphrase_confirm_body)) },
+            confirmButton = {
+                TextButton(onClick = model::confirmJoin) { Text(stringResource(R.string.continue_action)) }
+            },
+            dismissButton = {
+                TextButton(onClick = model::cancelJoin) { Text(stringResource(R.string.cancel)) }
+            },
+        )
     }
     if (model.askIncomingPassphrase) {
         PassphraseDialog(
@@ -1226,6 +1253,7 @@ private fun SettingsPane(
     onImportCsv: () -> Unit,
     onExportCsv: () -> Unit,
     onExport: () -> Unit,
+    onChooseSyncFolder: () -> Unit,
 ) {
     val resources = LocalResources.current
     val context = LocalContext.current
@@ -1335,6 +1363,42 @@ private fun SettingsPane(
                 PrimaryActionButton(stringResource(R.string.export_vault)) { onExport() }
                 PrimaryActionButton(stringResource(R.string.import_csv), enabled = !model.busy) { onImportCsv() }
                 PrimaryActionButton(stringResource(R.string.export_csv), enabled = !model.busy) { onExportCsv() }
+            }
+        }
+
+        SettingsCard(
+            title = stringResource(R.string.sync_folder),
+            description = stringResource(R.string.sync_folder_description),
+        ) {
+            LaunchedEffect(model.syncing) { model.loadSyncFolderName() }
+            Text(
+                when {
+                    !model.syncing -> stringResource(R.string.sync_is_off)
+                    model.syncFolderName.isNotEmpty() -> stringResource(R.string.syncing_through, model.syncFolderName)
+                    else -> stringResource(R.string.syncing_through_chosen_folder)
+                },
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(AppSpacing.small),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.small),
+            ) {
+                PrimaryActionButton(stringResource(R.string.choose_sync_folder), enabled = !model.busy && model.hasVault()) { onChooseSyncFolder() }
+                PrimaryActionButton(stringResource(R.string.sync_now), enabled = !model.busy && model.syncing) { model.syncNow() }
+                PrimaryActionButton(stringResource(R.string.turn_off_sync), enabled = !model.busy && model.syncing) { model.turnOffSync() }
+            }
+            if (model.syncing && model.syncOtherPassphrase && model.unlocked) {
+                PrimaryActionButton(stringResource(R.string.use_other_device_passphrase), enabled = !model.busy, fillMaxWidth = true) {
+                    model.requestJoinOtherDevice()
+                }
+            }
+            if (model.syncStatus.isNotEmpty()) {
+                Text(
+                    model.syncStatus,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = muted,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
             }
         }
 

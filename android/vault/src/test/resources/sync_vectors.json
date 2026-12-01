@@ -1,0 +1,863 @@
+{
+ "about": "Folder sync merge cases shared by tests/test_folder_sync.py and FolderSyncTest.kt. Regenerate with tools/make_sync_vectors.py and review the expected values by hand.",
+ "cases": [
+  {
+   "name": "unchanged_keeps_its_stamp",
+   "note": "An entry equal to the base keeps the base stamp, so nothing changes.",
+   "now": "2026-12-01T09:00:00Z",
+   "device": "aaaaaaaaaaaaaaaa",
+   "local": [
+    {
+     "name": "Email",
+     "password": "one",
+     "created": "2026-12-01T01:00:00Z",
+     "modified": "2026-12-01T01:00:00Z"
+    }
+   ],
+   "base": {
+    "device": "aaaaaaaaaaaaaaaa",
+    "written": "2026-12-01T00:00:00Z",
+    "entries": [
+     {
+      "changed": "2026-12-01T02:00:00Z",
+      "entry": {
+       "name": "Email",
+       "password": "one",
+       "created": "2026-12-01T01:00:00Z",
+       "modified": "2026-12-01T01:00:00Z"
+      }
+     }
+    ],
+    "deleted": []
+   },
+   "peers": [],
+   "expect": {
+    "items": [
+     {
+      "name": "Email",
+      "password": "one",
+      "created": "2026-12-01T01:00:00Z",
+      "modified": "2026-12-01T01:00:00Z"
+     }
+    ],
+    "stamps": {
+     "Email": "2026-12-01T02:00:00Z"
+    },
+    "deleted": {},
+    "added": 0,
+    "updated": 0,
+    "removed": 0
+   }
+  },
+  {
+   "name": "local_edit_gets_a_new_stamp",
+   "note": "A local edit is stamped now and beats the peer's older copy.",
+   "now": "2026-12-01T09:00:00Z",
+   "device": "aaaaaaaaaaaaaaaa",
+   "local": [
+    {
+     "name": "Email",
+     "password": "two",
+     "created": "2026-12-01T01:00:00Z",
+     "modified": "2026-12-01T01:00:00Z"
+    }
+   ],
+   "base": {
+    "device": "aaaaaaaaaaaaaaaa",
+    "written": "2026-12-01T00:00:00Z",
+    "entries": [
+     {
+      "changed": "2026-12-01T02:00:00Z",
+      "entry": {
+       "name": "Email",
+       "password": "one",
+       "created": "2026-12-01T01:00:00Z",
+       "modified": "2026-12-01T01:00:00Z"
+      }
+     }
+    ],
+    "deleted": []
+   },
+   "peers": [
+    {
+     "device": "bbbbbbbbbbbbbbbb",
+     "written": "2026-12-01T00:00:00Z",
+     "entries": [
+      {
+       "changed": "2026-12-01T02:00:00Z",
+       "entry": {
+        "name": "Email",
+        "password": "one",
+        "created": "2026-12-01T01:00:00Z",
+        "modified": "2026-12-01T01:00:00Z"
+       }
+      }
+     ],
+     "deleted": []
+    }
+   ],
+   "expect": {
+    "items": [
+     {
+      "name": "Email",
+      "password": "two",
+      "created": "2026-12-01T01:00:00Z",
+      "modified": "2026-12-01T01:00:00Z",
+      "history": [
+       {
+        "password": "one",
+        "replaced_at": "2026-12-01T09:00:00Z"
+       }
+      ]
+     }
+    ],
+    "stamps": {
+     "Email": "2026-12-01T09:00:00Z"
+    },
+    "deleted": {},
+    "added": 0,
+    "updated": 1,
+    "removed": 0
+   }
+  },
+  {
+   "name": "local_delete_becomes_a_deletion",
+   "note": "A name gone since the base is deleted everywhere.",
+   "now": "2026-12-01T09:00:00Z",
+   "device": "aaaaaaaaaaaaaaaa",
+   "local": [],
+   "base": {
+    "device": "aaaaaaaaaaaaaaaa",
+    "written": "2026-12-01T00:00:00Z",
+    "entries": [
+     {
+      "changed": "2026-12-01T02:00:00Z",
+      "entry": {
+       "name": "Email",
+       "password": "one",
+       "created": "2026-12-01T01:00:00Z",
+       "modified": "2026-12-01T01:00:00Z"
+      }
+     }
+    ],
+    "deleted": []
+   },
+   "peers": [
+    {
+     "device": "bbbbbbbbbbbbbbbb",
+     "written": "2026-12-01T00:00:00Z",
+     "entries": [
+      {
+       "changed": "2026-12-01T02:00:00Z",
+       "entry": {
+        "name": "Email",
+        "password": "one",
+        "created": "2026-12-01T01:00:00Z",
+        "modified": "2026-12-01T01:00:00Z"
+       }
+      }
+     ],
+     "deleted": []
+    }
+   ],
+   "expect": {
+    "items": [],
+    "stamps": {},
+    "deleted": {
+     "Email": "2026-12-01T09:00:00Z"
+    },
+    "added": 0,
+    "updated": 0,
+    "removed": 0
+   }
+  },
+  {
+   "name": "newer_peer_wins_and_old_password_moves_to_history",
+   "note": "The peer's newer version wins; the local password is kept in history.",
+   "now": "2026-12-01T09:00:00Z",
+   "device": "aaaaaaaaaaaaaaaa",
+   "local": [
+    {
+     "name": "Email",
+     "password": "one",
+     "created": "2026-12-01T01:00:00Z",
+     "modified": "2026-12-01T01:00:00Z"
+    }
+   ],
+   "base": {
+    "device": "aaaaaaaaaaaaaaaa",
+    "written": "2026-12-01T00:00:00Z",
+    "entries": [
+     {
+      "changed": "2026-12-01T02:00:00Z",
+      "entry": {
+       "name": "Email",
+       "password": "one",
+       "created": "2026-12-01T01:00:00Z",
+       "modified": "2026-12-01T01:00:00Z"
+      }
+     }
+    ],
+    "deleted": []
+   },
+   "peers": [
+    {
+     "device": "bbbbbbbbbbbbbbbb",
+     "written": "2026-12-01T00:00:00Z",
+     "entries": [
+      {
+       "changed": "2026-12-01T03:00:00Z",
+       "entry": {
+        "name": "Email",
+        "password": "two",
+        "created": "2026-12-01T01:00:00Z",
+        "modified": "2026-12-01T03:00:00Z",
+        "username": "me"
+       }
+      }
+     ],
+     "deleted": []
+    }
+   ],
+   "expect": {
+    "items": [
+     {
+      "name": "Email",
+      "password": "two",
+      "username": "me",
+      "created": "2026-12-01T01:00:00Z",
+      "modified": "2026-12-01T03:00:00Z",
+      "history": [
+       {
+        "password": "one",
+        "replaced_at": "2026-12-01T03:00:00Z"
+       }
+      ]
+     }
+    ],
+    "stamps": {
+     "Email": "2026-12-01T03:00:00Z"
+    },
+    "deleted": {},
+    "added": 0,
+    "updated": 1,
+    "removed": 0
+   }
+  },
+  {
+   "name": "same_stamp_ties_break_by_content",
+   "note": "Equal stamps: the larger tiebreak (password first) wins on every platform.",
+   "now": "2026-12-01T09:00:00Z",
+   "device": "aaaaaaaaaaaaaaaa",
+   "local": [],
+   "base": null,
+   "peers": [
+    {
+     "device": "bbbbbbbbbbbbbbbb",
+     "written": "2026-12-01T00:00:00Z",
+     "entries": [
+      {
+       "changed": "2026-12-01T04:00:00Z",
+       "entry": {
+        "name": "Shop",
+        "password": "bbb"
+       }
+      }
+     ],
+     "deleted": []
+    },
+    {
+     "device": "cccccccccccccccc",
+     "written": "2026-12-01T00:00:00Z",
+     "entries": [
+      {
+       "changed": "2026-12-01T04:00:00Z",
+       "entry": {
+        "name": "Shop",
+        "password": "ccc"
+       }
+      }
+     ],
+     "deleted": []
+    }
+   ],
+   "expect": {
+    "items": [
+     {
+      "name": "Shop",
+      "password": "ccc",
+      "history": [
+       {
+        "password": "bbb",
+        "replaced_at": "2026-12-01T04:00:00Z"
+       }
+      ]
+     }
+    ],
+    "stamps": {
+     "Shop": "2026-12-01T04:00:00Z"
+    },
+    "deleted": {},
+    "added": 1,
+    "updated": 0,
+    "removed": 0
+   }
+  },
+  {
+   "name": "utf8_byte_order_not_utf16",
+   "note": "U+1F600 sorts after U+FF61 in UTF-8 bytes (and code points), before it in UTF-16 units.",
+   "now": "2026-12-01T09:00:00Z",
+   "device": "aaaaaaaaaaaaaaaa",
+   "local": [],
+   "base": null,
+   "peers": [
+    {
+     "device": "bbbbbbbbbbbbbbbb",
+     "written": "2026-12-01T00:00:00Z",
+     "entries": [
+      {
+       "changed": "2026-12-01T04:00:00Z",
+       "entry": {
+        "name": "Mail",
+        "password": "｡"
+       }
+      }
+     ],
+     "deleted": []
+    },
+    {
+     "device": "cccccccccccccccc",
+     "written": "2026-12-01T00:00:00Z",
+     "entries": [
+      {
+       "changed": "2026-12-01T04:00:00Z",
+       "entry": {
+        "name": "Mail",
+        "password": "😀"
+       }
+      }
+     ],
+     "deleted": []
+    }
+   ],
+   "expect": {
+    "items": [
+     {
+      "name": "Mail",
+      "password": "😀",
+      "history": [
+       {
+        "password": "｡",
+        "replaced_at": "2026-12-01T04:00:00Z"
+       }
+      ]
+     }
+    ],
+    "stamps": {
+     "Mail": "2026-12-01T04:00:00Z"
+    },
+    "deleted": {},
+    "added": 1,
+    "updated": 0,
+    "removed": 0
+   }
+  },
+  {
+   "name": "extras_take_part_in_ties",
+   "note": "String and string-list extras are part of the tiebreak.",
+   "now": "2026-12-01T09:00:00Z",
+   "device": "aaaaaaaaaaaaaaaa",
+   "local": [],
+   "base": null,
+   "peers": [
+    {
+     "device": "bbbbbbbbbbbbbbbb",
+     "written": "2026-12-01T00:00:00Z",
+     "entries": [
+      {
+       "changed": "2026-12-01T04:00:00Z",
+       "entry": {
+        "name": "Bank",
+        "password": "same",
+        "totp": "JBSWY3DPEHPK3PXP"
+       }
+      }
+     ],
+     "deleted": []
+    },
+    {
+     "device": "cccccccccccccccc",
+     "written": "2026-12-01T00:00:00Z",
+     "entries": [
+      {
+       "changed": "2026-12-01T04:00:00Z",
+       "entry": {
+        "name": "Bank",
+        "password": "same",
+        "android_apps": [
+         "com.bank",
+         "com.bank.lite"
+        ]
+       }
+      }
+     ],
+     "deleted": []
+    }
+   ],
+   "expect": {
+    "items": [
+     {
+      "name": "Bank",
+      "password": "same",
+      "totp": "JBSWY3DPEHPK3PXP"
+     }
+    ],
+    "stamps": {
+     "Bank": "2026-12-01T04:00:00Z"
+    },
+    "deleted": {},
+    "added": 1,
+    "updated": 0,
+    "removed": 0
+   }
+  },
+  {
+   "name": "a_deletion_beats_versions_that_are_not_newer",
+   "note": "A deletion at the same second as the version wins.",
+   "now": "2026-12-01T09:00:00Z",
+   "device": "aaaaaaaaaaaaaaaa",
+   "local": [],
+   "base": null,
+   "peers": [
+    {
+     "device": "bbbbbbbbbbbbbbbb",
+     "written": "2026-12-01T00:00:00Z",
+     "entries": [
+      {
+       "changed": "2026-12-01T05:00:00Z",
+       "entry": {
+        "name": "Email",
+        "password": "one",
+        "created": "2026-12-01T01:00:00Z",
+        "modified": "2026-12-01T01:00:00Z"
+       }
+      }
+     ],
+     "deleted": []
+    },
+    {
+     "device": "cccccccccccccccc",
+     "written": "2026-12-01T00:00:00Z",
+     "entries": [],
+     "deleted": [
+      {
+       "name": "Email",
+       "deleted": "2026-12-01T05:00:00Z"
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "items": [],
+    "stamps": {},
+    "deleted": {
+     "Email": "2026-12-01T05:00:00Z"
+    },
+    "added": 0,
+    "updated": 0,
+    "removed": 0
+   }
+  },
+  {
+   "name": "a_newer_edit_beats_a_deletion",
+   "note": "An edit after the deletion brings the entry back, and the deletion is dropped.",
+   "now": "2026-12-01T09:00:00Z",
+   "device": "aaaaaaaaaaaaaaaa",
+   "local": [],
+   "base": null,
+   "peers": [
+    {
+     "device": "bbbbbbbbbbbbbbbb",
+     "written": "2026-12-01T00:00:00Z",
+     "entries": [
+      {
+       "changed": "2026-12-01T06:00:00Z",
+       "entry": {
+        "name": "Email",
+        "password": "back"
+       }
+      }
+     ],
+     "deleted": []
+    },
+    {
+     "device": "cccccccccccccccc",
+     "written": "2026-12-01T00:00:00Z",
+     "entries": [],
+     "deleted": [
+      {
+       "name": "Email",
+       "deleted": "2026-12-01T05:00:00Z"
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "items": [
+     {
+      "name": "Email",
+      "password": "back"
+     }
+    ],
+    "stamps": {
+     "Email": "2026-12-01T06:00:00Z"
+    },
+    "deleted": {},
+    "added": 1,
+    "updated": 0,
+    "removed": 0
+   }
+  },
+  {
+   "name": "last_used_is_the_latest_and_does_not_decide",
+   "note": "A copy (last_used) is not an edit: the peer's password edit wins, last_used is merged.",
+   "now": "2026-12-01T09:00:00Z",
+   "device": "aaaaaaaaaaaaaaaa",
+   "local": [
+    {
+     "name": "Email",
+     "password": "one",
+     "modified": "2026-12-01T01:00:00Z",
+     "last_used": "2026-12-01T08:00:00Z"
+    }
+   ],
+   "base": {
+    "device": "aaaaaaaaaaaaaaaa",
+    "written": "2026-12-01T00:00:00Z",
+    "entries": [
+     {
+      "changed": "2026-12-01T02:00:00Z",
+      "entry": {
+       "name": "Email",
+       "password": "one",
+       "modified": "2026-12-01T01:00:00Z"
+      }
+     }
+    ],
+    "deleted": []
+   },
+   "peers": [
+    {
+     "device": "bbbbbbbbbbbbbbbb",
+     "written": "2026-12-01T00:00:00Z",
+     "entries": [
+      {
+       "changed": "2026-12-01T03:00:00Z",
+       "entry": {
+        "name": "Email",
+        "password": "two",
+        "modified": "2026-12-01T03:00:00Z"
+       }
+      }
+     ],
+     "deleted": []
+    }
+   ],
+   "expect": {
+    "items": [
+     {
+      "name": "Email",
+      "password": "two",
+      "modified": "2026-12-01T03:00:00Z",
+      "last_used": "2026-12-01T08:00:00Z",
+      "history": [
+       {
+        "password": "one",
+        "replaced_at": "2026-12-01T03:00:00Z"
+       }
+      ]
+     }
+    ],
+    "stamps": {
+     "Email": "2026-12-01T03:00:00Z"
+    },
+    "deleted": {},
+    "added": 0,
+    "updated": 1,
+    "removed": 0
+   }
+  },
+  {
+   "name": "first_sync_uses_modified_or_created",
+   "note": "Without a base, an entry's stamp is its modified (or created) time.",
+   "now": "2026-12-01T09:00:00Z",
+   "device": "aaaaaaaaaaaaaaaa",
+   "local": [
+    {
+     "name": "Email",
+     "password": "old",
+     "created": "2026-12-01T01:00:00Z",
+     "modified": "2026-12-01T01:00:00Z"
+    },
+    {
+     "name": "Notes",
+     "password": "n",
+     "created": "2026-12-01T02:00:00Z"
+    }
+   ],
+   "base": null,
+   "peers": [
+    {
+     "device": "bbbbbbbbbbbbbbbb",
+     "written": "2026-12-01T00:00:00Z",
+     "entries": [
+      {
+       "changed": "2026-12-01T04:00:00Z",
+       "entry": {
+        "name": "Email",
+        "password": "newer",
+        "modified": "2026-12-01T04:00:00Z"
+       }
+      }
+     ],
+     "deleted": []
+    }
+   ],
+   "expect": {
+    "items": [
+     {
+      "name": "Email",
+      "password": "newer",
+      "modified": "2026-12-01T04:00:00Z",
+      "history": [
+       {
+        "password": "old",
+        "replaced_at": "2026-12-01T04:00:00Z"
+       }
+      ]
+     },
+     {
+      "name": "Notes",
+      "password": "n",
+      "created": "2026-12-01T02:00:00Z"
+     }
+    ],
+    "stamps": {
+     "Email": "2026-12-01T04:00:00Z",
+     "Notes": "2026-12-01T02:00:00Z"
+    },
+    "deleted": {},
+    "added": 0,
+    "updated": 1,
+    "removed": 0
+   }
+  },
+  {
+   "name": "old_deletions_are_dropped",
+   "note": "Deletions older than 180 days are forgotten.",
+   "now": "2026-12-01T09:00:00Z",
+   "device": "aaaaaaaaaaaaaaaa",
+   "local": [],
+   "base": {
+    "device": "aaaaaaaaaaaaaaaa",
+    "written": "2026-12-01T00:00:00Z",
+    "entries": [],
+    "deleted": [
+     {
+      "name": "Gone",
+      "deleted": "2026-05-01T00:00:00Z"
+     },
+     {
+      "name": "Recent",
+      "deleted": "2026-12-01T01:00:00Z"
+     }
+    ]
+   },
+   "peers": [],
+   "expect": {
+    "items": [],
+    "stamps": {},
+    "deleted": {
+     "Recent": "2026-12-01T01:00:00Z"
+    },
+    "added": 0,
+    "updated": 0,
+    "removed": 0
+   }
+  },
+  {
+   "name": "history_is_capped_and_ordered",
+   "note": "Losing passwords newest first, then the winner's history, then the losers' histories; at most five.",
+   "now": "2026-12-01T09:00:00Z",
+   "device": "aaaaaaaaaaaaaaaa",
+   "local": [],
+   "base": null,
+   "peers": [
+    {
+     "device": "bbbbbbbbbbbbbbbb",
+     "written": "2026-12-01T00:00:00Z",
+     "entries": [
+      {
+       "changed": "2026-12-01T07:00:00Z",
+       "entry": {
+        "name": "Wiki",
+        "password": "win",
+        "history": [
+         {
+          "password": "h0",
+          "replaced_at": "2026-12-01T00:00:00Z"
+         },
+         {
+          "password": "h1",
+          "replaced_at": "2026-12-01T00:01:00Z"
+         }
+        ]
+       }
+      }
+     ],
+     "deleted": []
+    },
+    {
+     "device": "cccccccccccccccc",
+     "written": "2026-12-01T00:00:00Z",
+     "entries": [
+      {
+       "changed": "2026-12-01T05:00:00Z",
+       "entry": {
+        "name": "Wiki",
+        "password": "lose1",
+        "modified": "2026-12-01T05:00:00Z",
+        "history": [
+         {
+          "password": "h2",
+          "replaced_at": "2026-12-01T00:02:00Z"
+         },
+         {
+          "password": "h3",
+          "replaced_at": "2026-12-01T00:03:00Z"
+         }
+        ]
+       }
+      }
+     ],
+     "deleted": []
+    },
+    {
+     "device": "dddddddddddddddd",
+     "written": "2026-12-01T00:00:00Z",
+     "entries": [
+      {
+       "changed": "2026-12-01T06:00:00Z",
+       "entry": {
+        "name": "Wiki",
+        "password": "lose2",
+        "modified": "2026-12-01T06:00:00Z"
+       }
+      }
+     ],
+     "deleted": []
+    }
+   ],
+   "expect": {
+    "items": [
+     {
+      "name": "Wiki",
+      "password": "win",
+      "history": [
+       {
+        "password": "lose2",
+        "replaced_at": "2026-12-01T07:00:00Z"
+       },
+       {
+        "password": "lose1",
+        "replaced_at": "2026-12-01T07:00:00Z"
+       },
+       {
+        "password": "h0",
+        "replaced_at": "2026-12-01T00:00:00Z"
+       },
+       {
+        "password": "h1",
+        "replaced_at": "2026-12-01T00:01:00Z"
+       },
+       {
+        "password": "h2",
+        "replaced_at": "2026-12-01T00:02:00Z"
+       }
+      ]
+     }
+    ],
+    "stamps": {
+     "Wiki": "2026-12-01T07:00:00Z"
+    },
+    "deleted": {},
+    "added": 1,
+    "updated": 0,
+    "removed": 0
+   }
+  },
+  {
+   "name": "favorite_without_modified_change",
+   "note": "A favorite toggle is a change even though modified did not move.",
+   "now": "2026-12-01T09:00:00Z",
+   "device": "aaaaaaaaaaaaaaaa",
+   "local": [
+    {
+     "name": "Email",
+     "password": "one",
+     "modified": "2026-12-01T01:00:00Z",
+     "favorite": true
+    }
+   ],
+   "base": {
+    "device": "aaaaaaaaaaaaaaaa",
+    "written": "2026-12-01T00:00:00Z",
+    "entries": [
+     {
+      "changed": "2026-12-01T02:00:00Z",
+      "entry": {
+       "name": "Email",
+       "password": "one",
+       "modified": "2026-12-01T01:00:00Z"
+      }
+     }
+    ],
+    "deleted": []
+   },
+   "peers": [
+    {
+     "device": "bbbbbbbbbbbbbbbb",
+     "written": "2026-12-01T00:00:00Z",
+     "entries": [
+      {
+       "changed": "2026-12-01T02:00:00Z",
+       "entry": {
+        "name": "Email",
+        "password": "one",
+        "modified": "2026-12-01T01:00:00Z"
+       }
+      }
+     ],
+     "deleted": []
+    }
+   ],
+   "expect": {
+    "items": [
+     {
+      "name": "Email",
+      "password": "one",
+      "favorite": true,
+      "modified": "2026-12-01T01:00:00Z"
+     }
+    ],
+    "stamps": {
+     "Email": "2026-12-01T09:00:00Z"
+    },
+    "deleted": {},
+    "added": 0,
+    "updated": 0,
+    "removed": 0
+   }
+  }
+ ]
+}

@@ -1,8 +1,12 @@
 # Local Password browser integration — development preview
 
 Chrome and Brave use the Chromium folder; Firefox uses its own manifest.
-This preview has not been submitted to browser stores or added to release 1.31.8.
-Its interface is English. "Local" here means on-device storage, not translated UI.
+`python extensions/build.py` also writes store-ready ZIPs to
+`dist/extensions/store/`; [docs/STORE_LISTINGS.md](../docs/STORE_LISTINGS.md)
+holds the listing texts and store answers. Nothing has been submitted to a
+store yet, and the extension is not part of a desktop release.
+Its interface is English; only the store name and summary are also in Spanish.
+"Local" here means on-device storage, not translated UI.
 
 Click the toolbar button, then **Choose saved login**. If the Local Password
 desktop app is open, it asks for the vault passphrase or recovery key and lets
@@ -65,8 +69,13 @@ not validated by this preview.
 
 Use synthetic test entries before real accounts. Test approval/cancellation,
 wrong passphrase, wrong site/subdomain/port, archived entries, navigation during
-unlock, and pages with multiple or embedded login forms. Both packaged-host
-and real-browser checks remain required before public distribution.
+unlock, and pages with multiple or embedded login forms.
+
+A real fill has been run on Linux in Chrome 157 and Firefox 161 with the store
+packages and the open desktop app: popup, unlock, choosing one of two matching
+logins, fill without submit. Both runs used `browser_native.py` from source as
+the host. The PyInstaller host from `build_native_host.py`, Brave, Windows and
+macOS still need the same check before public distribution.
 
 ## Safari
 

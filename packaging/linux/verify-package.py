@@ -24,13 +24,17 @@ expected = {
     'usr/share/icons/hicolor/256x256/apps/local-password.png',
 }
 expected.update('usr/share/local-password/' + name for name in (
-    'password_app.py', 'random_password_generator.py', 'vault_sync.py',
+    'password_app.py', 'random_password_generator.py', 'vault_sync.py', 'folder_sync.py',
     'vault_model.py', 'vault_health.py', 'breach_check.py', 'totp.py', 'browser_bridge.py', 'i18n.py',
     'eff_large_wordlist.txt', 'eff_large_wordlist.LICENSE.txt',
     'local-password.svg', 'local-password.png'))
 expected.update('usr/share/doc/local-password/' + name for name in (
     'eff_large_wordlist.LICENSE.txt', 'PRIVACY.md', 'SECURITY.md',
-    'USER_GUIDE.md', 'LICENSE', 'copyright'))
+    'USER_GUIDE.md', 'copyright', 'changelog.gz'))
+expected.update({
+    'usr/share/man/man1/local-password.1.gz', 'usr/share/man/man1/random-password-generator.1.gz',
+    'usr/share/lintian/overrides/local-password',
+})
 archive = subprocess.check_output(['dpkg-deb', '--fsys-tarfile', str(package)])
 with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
     files = {member.name.removeprefix('./') for member in tar if not member.isdir()}

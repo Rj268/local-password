@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Local Password — a password manager with no account and no cloud</title>
+<meta name="description" content="Generate passwords and keep logins in an encrypted vault on your own devices. No account, no Local Password server, no tracking. Windows, macOS, Linux and Android.">
+<link rel="alternate" hreflang="en" href="./">
+<link rel="alternate" hreflang="es" href="es/">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="./"><img src="icon.svg" alt="">Local Password</a>
+    <nav aria-label="Sections">
+      <ul>
+        <li><a href="#features">Features</a></li>
+        <li><a href="#compare">Compare</a></li>
+        <li><a href="#security">Security model</a></li>
+        <li><a href="#download">Download</a></li>
+      </ul>
+    </nav>
+    <a href="es/" hreflang="es" lang="es">Español</a>
+  </div>
+</header>
+
+<main id="main">
+<div class="hero">
+  <div class="wrap">
+    <div>
+      <h1>Your passwords, on your devices. Nowhere else.</h1>
+      <p class="lead">Local Password generates strong passwords and keeps your logins in an encrypted vault on your computer and phone. There is no account to create, no Local Password server, and no tracking.</p>
+      <div class="actions">
+        <a class="button primary" href="#download">Download</a>
+        <a class="button secondary" href="#security">How it protects you</a>
+      </div>
+      <p class="fine">Free and open source under the MIT License. Windows, macOS, Linux and Android. In English for now.</p>
+    </div>
+    <img class="mark" src="icon.svg" alt="Local Password logo: a white key on a green tile">
+  </div>
+</div>
+
+<section id="features" aria-labelledby="features-title">
+  <div class="wrap">
+    <h2 id="features-title">What it does</h2>
+    <p class="intro">Everything works offline. The vault opens with your passphrase or the recovery key you write down when you create it.</p>
+    <div class="cards">
+      <div class="card"><h3>Strong passwords</h3><p>Character passwords or word passphrases, with the length and characters you choose and an honest strength estimate.</p></div>
+      <div class="card"><h3>An encrypted vault</h3><p>Usernames, websites, notes, categories, two-factor (TOTP) keys and password history, with search, favorites and archive.</p></div>
+      <div class="card"><h3>Password health</h3><p>Local checks for weak, reused and older passwords. On the desktop, an optional breach check sends only a short hash prefix.</p></div>
+      <div class="card"><h3>Android Autofill</h3><p>Fill logins in apps and websites. You unlock and choose the entry before anything is filled.</p></div>
+      <div class="card"><h3>Browser fill <span class="tag">Preview</span></h3><p>An extension for Chrome, Brave and Firefox fills the login you approve in the desktop app. It never submits the form.</p></div>
+      <div class="card"><h3>Sync folder <span class="tag">Next release</span></h3><p>Point each device at a folder that Syncthing, Dropbox or a similar app shares. Each one writes its own encrypted file and merges the others', deletions included.</p></div>
+      <div class="card"><h3>Backups and transfer</h3><p>Automatic encrypted backups, encrypted export, and Wi-Fi transfer of the encrypted vault to another device.</p></div>
+      <div class="card"><h3>Easy to switch</h3><p>Import the CSV export from your current password manager, and the vault is created around those entries.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="compare" aria-labelledby="compare-title">
+  <div class="wrap">
+    <h2 id="compare-title">How it compares</h2>
+    <p class="intro">Password managers take different approaches, and each has trade-offs. This table compares the approaches, not particular products; details vary from product to product, so check the ones you are considering.</p>
+    <div class="table-scroll" role="region" aria-labelledby="compare-title" tabindex="0">
+      <table>
+        <caption>Typical behavior of each approach</caption>
+        <thead>
+          <tr><th scope="col"></th><th scope="col">Local Password</th><th scope="col">Cloud-account managers</th><th scope="col">Local vault-file managers</th><th scope="col">Built into the browser</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">Account needed</th><td class="us"><span class="yes">No</span></td><td>Yes, with the provider</td><td>No</td><td>Only to sync, with the browser's maker</td></tr>
+          <tr><th scope="row">Where the vault lives</th><td class="us">Your devices, and a sync folder if you choose one</td><td>The provider's servers, encrypted, and your devices</td><td>A file you keep</td><td>Your browser profile, and the maker's servers when syncing</td></tr>
+          <tr><th scope="row">Syncing devices</th><td class="us">A folder you already sync, or Wi-Fi transfer</td><td><span class="yes">Built in</span></td><td>You sync the file yourself</td><td><span class="yes">Built in</span></td></tr>
+          <tr><th scope="row">Browser fill</th><td class="us">Chrome, Brave and Firefox (preview), after your approval each time</td><td><span class="yes">Yes</span></td><td>Often through add-ons</td><td><span class="yes">Yes</span></td></tr>
+          <tr><th scope="row">Phones</th><td class="us">Android. <span class="no">No iPhone app.</span></td><td>Usually Android and iPhone</td><td>Through separate apps</td><td>Where the browser runs</td></tr>
+          <tr><th scope="row">Sharing with others</th><td class="us"><span class="no">No</span></td><td>Usually, often in paid plans</td><td>By sharing the file</td><td>Varies</td></tr>
+          <tr><th scope="row">Independent audit</th><td class="us"><span class="no">Not yet</span></td><td>Many publish one</td><td>Some have one</td><td>Varies</td></tr>
+          <tr><th scope="row">Cost and source</th><td class="us">Free, open source</td><td>Often a subscription</td><td>Often free and open source</td><td>Free with the browser</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="fine">Also worth knowing: the Windows and macOS builds are not code-signed or notarized yet, so your system will warn when you first open them.</p>
+  </div>
+</section>
+
+<section id="security" aria-labelledby="security-title">
+  <div class="wrap">
+    <h2 id="security-title">Security model</h2>
+    <p class="intro">What Local Password protects, and what it cannot. The full notes are in <a href="https://github.com/Rj268/local-password/blob/main/SECURITY.md">SECURITY.md</a>.</p>
+    <div class="model">
+      <div class="card">
+        <h3>What is protected</h3>
+        <ul>
+          <li>The vault is encrypted with AES-GCM, which also detects tampering. Your passphrase or recovery key goes through scrypt before it can open it, which makes guessing slow.</li>
+          <li>New passphrases must pass a strength check of about 50 bits that counts common passwords, words, keyboard runs and years at their real cost.</li>
+          <li>Nothing is sent anywhere by default. The optional breach check sends the first five characters of a password's SHA-1 hash, never the password.</li>
+          <li>A sync folder only ever holds encrypted files. The service that shares it sees file names, sizes and times, not your passwords, and never your passphrase.</li>
+          <li>Browser fill matches the saved HTTPS site and port, needs your approval in the desktop app, and never submits the form.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>What is not guaranteed</h3>
+        <ul>
+          <li>If you lose both the passphrase and the recovery key, the vault cannot be opened. There is no backdoor and no reset.</li>
+          <li>Malware running as your user can watch what you type and copy. That is outside what Local Password can protect against.</li>
+          <li>Clipboard clearing is best effort; other apps may keep a copy.</li>
+          <li>Wi-Fi transfer uses a short pairing code that travels unencrypted. The vault stays encrypted either way.</li>
+          <li>Sync folders resolve conflicts by the newest change, so a device with a wrong clock can win. A device offline for more than 180 days may bring back entries deleted elsewhere.</li>
+          <li>No independent security audit has been published yet.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="download" aria-labelledby="download-title">
+  <div class="wrap">
+    <h2 id="download-title">Download</h2>
+    <p class="intro">The current release is 1.31.10. Each download comes with a SHA-256 checksum. The sync folder arrives in the next release.</p>
+    <div class="cards">
+      <div class="card"><h3>Windows, macOS and Linux</h3><p><a href="https://github.com/Rj268/local-password/releases/latest">Get the desktop app on GitHub</a>. Linux has a Debian package for Ubuntu 22.04 and 24.04.</p></div>
+      <div class="card"><h3>Android</h3><p>Android 8.0 or later. <a href="https://zapstore.dev/apps/app.localpassword">Get it on Zapstore</a>, or download the APK from the <a href="https://github.com/Rj268/local-password/releases/latest">GitHub release</a>.</p></div>
+      <div class="card"><h3>Browser extension</h3><p>A preview for Chrome, Brave and Firefox. <a href="https://github.com/Rj268/local-password/blob/main/extensions/README.md">Install it by hand</a>; it is not in the browser stores yet.</p></div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>Local Password · MIT License · No cookies, analytics or third-party content on this page.</p>
+    <ul>
+      <li><a href="https://github.com/Rj268/local-password">Source code</a></li>
+      <li><a href="https://github.com/Rj268/local-password/blob/main/PRIVACY.md">Privacy policy</a></li>
+      <li><a href="https://github.com/Rj268/local-password/security">Report a security issue</a></li>
+    </ul>
+  </div>
+</footer>
+</body>
+</html>

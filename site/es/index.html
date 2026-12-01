@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Local Password — un gestor de contraseñas sin cuenta y sin nube</title>
+<meta name="description" content="Genera contraseñas y guarda tus inicios de sesión en una bóveda cifrada en tus propios dispositivos. Sin cuenta, sin servidor de Local Password, sin rastreo. Windows, macOS, Linux y Android.">
+<link rel="alternate" hreflang="en" href="../">
+<link rel="alternate" hreflang="es" href="./">
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<a class="skip" href="#main">Ir al contenido</a>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="./"><img src="../icon.svg" alt="">Local Password</a>
+    <nav aria-label="Secciones">
+      <ul>
+        <li><a href="#features">Funciones</a></li>
+        <li><a href="#compare">Comparación</a></li>
+        <li><a href="#security">Modelo de seguridad</a></li>
+        <li><a href="#download">Descargar</a></li>
+      </ul>
+    </nav>
+    <a href="../" hreflang="en" lang="en">English</a>
+  </div>
+</header>
+
+<main id="main">
+<div class="hero">
+  <div class="wrap">
+    <div>
+      <h1>Tus contraseñas, en tus dispositivos. En ningún otro lugar.</h1>
+      <p class="lead">Local Password genera contraseñas seguras y guarda tus inicios de sesión en una bóveda cifrada en tu computadora y tu teléfono. No hay que crear una cuenta, no hay servidor de Local Password y no hay rastreo.</p>
+      <div class="actions">
+        <a class="button primary" href="#download">Descargar</a>
+        <a class="button secondary" href="#security">Cómo te protege</a>
+      </div>
+      <p class="fine">Gratis y de código abierto con licencia MIT. Windows, macOS, Linux y Android. Por ahora, las apps están en inglés.</p>
+    </div>
+    <img class="mark" src="../icon.svg" alt="Logotipo de Local Password: una llave blanca sobre un cuadro verde">
+  </div>
+</div>
+
+<section id="features" aria-labelledby="features-title">
+  <div class="wrap">
+    <h2 id="features-title">Qué hace</h2>
+    <p class="intro">Todo funciona sin conexión. La bóveda se abre con tu frase de contraseña o con la clave de recuperación que anotas al crearla.</p>
+    <div class="cards">
+      <div class="card"><h3>Contraseñas seguras</h3><p>Contraseñas de caracteres o frases de contraseña con palabras, con la longitud y los caracteres que elijas y una estimación honesta de su fuerza.</p></div>
+      <div class="card"><h3>Una bóveda cifrada</h3><p>Usuarios, sitios web, notas, categorías, claves de verificación en dos pasos (TOTP) e historial de contraseñas, con búsqueda, favoritos y archivo.</p></div>
+      <div class="card"><h3>Salud de las contraseñas</h3><p>Revisiones locales de contraseñas débiles, repetidas y antiguas. En el escritorio, una revisión opcional de filtraciones envía solo un prefijo corto del hash.</p></div>
+      <div class="card"><h3>Autocompletar de Android</h3><p>Rellena inicios de sesión en apps y sitios web. Desbloqueas y eliges la entrada antes de que se rellene nada.</p></div>
+      <div class="card"><h3>Relleno en el navegador <span class="tag">Vista previa</span></h3><p>Una extensión para Chrome, Brave y Firefox rellena el inicio de sesión que apruebas en la app de escritorio. Nunca envía el formulario.</p></div>
+      <div class="card"><h3>Carpeta de sincronización <span class="tag">Próxima versión</span></h3><p>Elige en cada dispositivo una carpeta que Syncthing, Dropbox o una app similar comparta. Cada uno escribe su propio archivo cifrado y combina los de los demás, incluidas las eliminaciones.</p></div>
+      <div class="card"><h3>Copias y transferencias</h3><p>Copias de seguridad cifradas automáticas, exportación cifrada y transferencia por Wi-Fi de la bóveda cifrada a otro dispositivo.</p></div>
+      <div class="card"><h3>Fácil de cambiar</h3><p>Importa el archivo CSV que exporta tu gestor de contraseñas actual, y la bóveda se crea con esas entradas.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="compare" aria-labelledby="compare-title">
+  <div class="wrap">
+    <h2 id="compare-title">Cómo se compara</h2>
+    <p class="intro">Los gestores de contraseñas siguen enfoques distintos, y cada uno tiene sus ventajas y desventajas. Esta tabla compara enfoques, no productos concretos; los detalles cambian de un producto a otro, así que revisa los que estés considerando.</p>
+    <div class="table-scroll" role="region" aria-labelledby="compare-title" tabindex="0">
+      <table>
+        <caption>Comportamiento habitual de cada enfoque</caption>
+        <thead>
+          <tr><th scope="col"></th><th scope="col">Local Password</th><th scope="col">Gestores con cuenta en la nube</th><th scope="col">Gestores de archivo de bóveda local</th><th scope="col">Integrado en el navegador</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">Requiere cuenta</th><td class="us"><span class="yes">No</span></td><td>Sí, con el proveedor</td><td>No</td><td>Solo para sincronizar, con el fabricante del navegador</td></tr>
+          <tr><th scope="row">Dónde vive la bóveda</th><td class="us">En tus dispositivos, y en una carpeta de sincronización si eliges una</td><td>En los servidores del proveedor, cifrada, y en tus dispositivos</td><td>En un archivo que tú guardas</td><td>En tu perfil del navegador, y en los servidores del fabricante al sincronizar</td></tr>
+          <tr><th scope="row">Sincronizar dispositivos</th><td class="us">Una carpeta que ya sincronizas, o transferencia por Wi-Fi</td><td><span class="yes">Integrado</span></td><td>Sincronizas el archivo por tu cuenta</td><td><span class="yes">Integrado</span></td></tr>
+          <tr><th scope="row">Relleno en el navegador</th><td class="us">Chrome, Brave y Firefox (vista previa), tras tu aprobación cada vez</td><td><span class="yes">Sí</span></td><td>A menudo con complementos</td><td><span class="yes">Sí</span></td></tr>
+          <tr><th scope="row">Teléfonos</th><td class="us">Android. <span class="no">No hay app para iPhone.</span></td><td>Normalmente Android e iPhone</td><td>Con apps aparte</td><td>Donde funcione el navegador</td></tr>
+          <tr><th scope="row">Compartir con otras personas</th><td class="us"><span class="no">No</span></td><td>Normalmente, a menudo en planes de pago</td><td>Compartiendo el archivo</td><td>Varía</td></tr>
+          <tr><th scope="row">Auditoría independiente</th><td class="us"><span class="no">Todavía no</span></td><td>Muchos publican una</td><td>Algunos tienen una</td><td>Varía</td></tr>
+          <tr><th scope="row">Costo y código</th><td class="us">Gratis, código abierto</td><td>A menudo una suscripción</td><td>A menudo gratis y de código abierto</td><td>Gratis con el navegador</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="fine">También conviene saber que las versiones para Windows y macOS todavía no están firmadas ni notarizadas, así que tu sistema mostrará una advertencia la primera vez que las abras.</p>
+  </div>
+</section>
+
+<section id="security" aria-labelledby="security-title">
+  <div class="wrap">
+    <h2 id="security-title">Modelo de seguridad</h2>
+    <p class="intro">Qué protege Local Password y qué no puede proteger. Las notas completas, en inglés, están en <a href="https://github.com/Rj268/local-password/blob/main/SECURITY.md">SECURITY.md</a>.</p>
+    <div class="model">
+      <div class="card">
+        <h3>Qué está protegido</h3>
+        <ul>
+          <li>La bóveda se cifra con AES-GCM, que además detecta manipulaciones. Tu frase de contraseña o tu clave de recuperación pasan por scrypt antes de poder abrirla, lo que hace lento adivinarlas.</li>
+          <li>Las frases de contraseña nuevas deben superar una revisión de fuerza de unos 50 bits que cuenta las contraseñas comunes, las palabras, las secuencias del teclado y los años por lo que realmente valen.</li>
+          <li>Por defecto no se envía nada a ninguna parte. La revisión opcional de filtraciones envía los primeros cinco caracteres del hash SHA-1 de una contraseña, nunca la contraseña.</li>
+          <li>Una carpeta de sincronización solo contiene archivos cifrados. El servicio que la comparte ve nombres, tamaños y fechas de los archivos, no tus contraseñas, y nunca tu frase de contraseña.</li>
+          <li>El relleno en el navegador busca el sitio HTTPS y el puerto guardados, necesita tu aprobación en la app de escritorio y nunca envía el formulario.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Qué no está garantizado</h3>
+        <ul>
+          <li>Si pierdes la frase de contraseña y la clave de recuperación, la bóveda no se puede abrir. No hay puerta trasera ni restablecimiento.</li>
+          <li>Un programa malicioso que se ejecute con tu usuario puede ver lo que escribes y copias. Eso queda fuera de lo que Local Password puede proteger.</li>
+          <li>El borrado del portapapeles se hace lo mejor posible; otras apps pueden guardar una copia.</li>
+          <li>La transferencia por Wi-Fi usa un código de emparejamiento corto que viaja sin cifrar. La bóveda sigue cifrada de todos modos.</li>
+          <li>Las carpetas de sincronización resuelven los conflictos por el cambio más reciente, así que un dispositivo con el reloj mal puede ganar. Un dispositivo sin conexión durante más de 180 días puede devolver entradas eliminadas en otros.</li>
+          <li>Todavía no se ha publicado una auditoría de seguridad independiente.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="download" aria-labelledby="download-title">
+  <div class="wrap">
+    <h2 id="download-title">Descargar</h2>
+    <p class="intro">La versión actual es la 1.31.10. Cada descarga incluye una suma de verificación SHA-256. La carpeta de sincronización llega en la próxima versión.</p>
+    <div class="cards">
+      <div class="card"><h3>Windows, macOS y Linux</h3><p><a href="https://github.com/Rj268/local-password/releases/latest">Descarga la app de escritorio en GitHub</a>. Para Linux hay un paquete Debian para Ubuntu 22.04 y 24.04.</p></div>
+      <div class="card"><h3>Android</h3><p>Android 8.0 o posterior. <a href="https://zapstore.dev/apps/app.localpassword">Consíguela en Zapstore</a>, o descarga el APK de la <a href="https://github.com/Rj268/local-password/releases/latest">versión en GitHub</a>.</p></div>
+      <div class="card"><h3>Extensión del navegador</h3><p>Una vista previa para Chrome, Brave y Firefox. <a href="https://github.com/Rj268/local-password/blob/main/extensions/README.md">Instálala a mano</a> (instrucciones en inglés); todavía no está en las tiendas de los navegadores.</p></div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>Local Password · Licencia MIT · Esta página no usa cookies, analíticas ni contenido de terceros.</p>
+    <ul>
+      <li><a href="https://github.com/Rj268/local-password">Código fuente</a></li>
+      <li><a href="https://github.com/Rj268/local-password/blob/main/PRIVACY.md">Política de privacidad (en inglés)</a></li>
+      <li><a href="https://github.com/Rj268/local-password/security">Informar de un problema de seguridad</a></li>
+    </ul>
+  </div>
+</footer>
+</body>
+</html>

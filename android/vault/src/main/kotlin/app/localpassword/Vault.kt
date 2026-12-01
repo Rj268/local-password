@@ -131,18 +131,58 @@ object Vault {
     }
 
     fun itemsFromSameVault(blob: ByteArray, opened: OpenVault): List<SavedPassword>? {
-        if (opened.recoveryWrap.isEmpty() || !blob.startsWith(MAGIC_V2)) return null
-        val header = headerV2(opened.n, opened.r, opened.p, opened.passphraseSalt, opened.recoverySalt)
-        val prefix = header + opened.passphraseWrap + opened.recoveryWrap
-        if (blob.size < prefix.size + 12 + 16 || !blob.startsWith(prefix)) return null
-        val nonce = blob.copyOfRange(prefix.size, prefix.size + 12)
-        val ciphertext = blob.copyOfRange(prefix.size + 12, blob.size)
         return try {
-            decodeSaved(decrypt(opened.dek, nonce, ciphertext, prefix))
+            sameKeyBytes(blob, opened)?.let { decodeSaved(it) }
         } catch (_: VaultException) {
             null
         }
     }
+
+    /** Seal plaintext in the same LPV2 envelope, with the same key, as saved.vault. */
+    fun sealBytes(opened: OpenVault, raw: ByteArray): ByteArray {
+        if (opened.recoveryWrap.isEmpty()) {
+            throw VaultException(VaultText.text("Saved passwords are locked. Unlock them and try again."))
+        }
+        val prefix = sealedPrefix(opened)
+        val (nonce, ciphertext) = encrypt(opened.dek, raw, prefix)
+        return prefix + nonce + ciphertext
+    }
+
+    /**
+     * Plaintext of an envelope sealed with this key; null when another key sealed it.
+     * Throws when the envelope is this key's but does not verify, as with a file a
+     * sync app has not finished copying.
+     */
+    fun sameKeyBytes(blob: ByteArray, opened: OpenVault): ByteArray? {
+        if (opened.recoveryWrap.isEmpty() || !blob.startsWith(MAGIC_V2)) return null
+        val prefix = sealedPrefix(opened)
+        if (!blob.startsWith(prefix)) return null
+        if (blob.size < prefix.size + 12 + 16) {
+            throw VaultException(VaultText.text("The saved password file is damaged."))
+        }
+        val nonce = blob.copyOfRange(prefix.size, prefix.size + 12)
+        return try {
+            decrypt(opened.dek, nonce, blob.copyOfRange(prefix.size + 12, blob.size), prefix)
+        } catch (_: VaultException) {
+            throw VaultException(VaultText.text("The saved password file is damaged."))
+        }
+    }
+
+    /** Unlock an LPV2 envelope; the returned vault has no items, the plaintext comes second. */
+    fun openSealed(secret: String, blob: ByteArray): Pair<OpenVault, ByteArray> {
+        if (secret.length < MIN_PASSPHRASE_LENGTH || !blob.startsWith(MAGIC_V2)) {
+            throw VaultException(VaultText.text("That passphrase or recovery key did not unlock the saved passwords."))
+        }
+        return openV2Raw(secret, blob)
+    }
+
+    private fun sealedPrefix(opened: OpenVault): ByteArray =
+        headerV2(opened.n, opened.r, opened.p, opened.passphraseSalt, opened.recoverySalt) +
+            opened.passphraseWrap + opened.recoveryWrap
+
+    internal fun entryJson(item: SavedPassword): JSONObject = entryToJson(normalizeEntry(item))
+
+    internal fun entryOf(obj: JSONObject): SavedPassword = entryFromJson(obj)
 
     fun mergeSaved(local: List<SavedPassword>, incoming: List<SavedPassword>): Pair<List<SavedPassword>, Int> {
         return mergeEntries(local, incoming, conflictSuffix = " (other device)")
@@ -878,6 +918,11 @@ object Vault {
     }
 
     private fun openV2(secret: String, blob: ByteArray): OpenVault {
+        val (opened, raw) = openV2Raw(secret, blob)
+        return opened.copy(items = decodeSaved(raw))
+    }
+
+    private fun openV2Raw(secret: String, blob: ByteArray): Pair<OpenVault, ByteArray> {
         val fixed = 48 + WRAP_LEN + WRAP_LEN + 12
         if (blob.size < fixed + 16) {
             throw VaultException(VaultText.text("The saved password file is damaged."))
@@ -905,7 +950,7 @@ object Vault {
             throw VaultException(VaultText.text("The saved password file is damaged."))
         }
         return OpenVault(
-            decodeSaved(raw),
+            emptyList(),
             dek,
             n,
             r,
@@ -914,7 +959,7 @@ object Vault {
             recoverySalt,
             passphraseWrap,
             recoveryWrap,
-        )
+        ) to raw
     }
 
     private fun openV1(passphrase: String, blob: ByteArray): OpenVault {

@@ -19,6 +19,8 @@ Local Password is a local password manager. This policy describes what the free 
 - **Nothing by default.** Opening, generating, saving, locking, and exporting do not contact a Local Password server. There is no Local Password cloud account.
 - **Optional breach checks.** If you choose **Check breaches** (or **Check breach** on one row), the app contacts Have I Been Pwned’s Pwned Passwords service using k-anonymity: only the first five characters of a SHA-1 password hash are sent. The password, full hash, vault file, and passphrase are never sent. You can stay offline; the vault still works.
 - **LAN transfer.** Send vault / Receive vault talk to another device you choose on the same Wi-Fi. That is peer-to-peer for the encrypted file, not an upload to Local Password.
+- **Sync folder.** If you choose a sync folder, each device writes its encrypted vault there as a file named with a random device ID. The app or service that shares the folder (Syncthing, Dropbox, and so on) carries that file under its own privacy policy and can see its name, size, and change times, not its contents. The passphrase and recovery key are never written to the folder.
+- **Browser extension.** The Chrome, Brave, and Firefox extension talks only to the desktop app on the same computer. It receives only the login you approve, writes it into the page you are on, and stores or sends nothing else.
 
 ## What we do not collect
 
@@ -31,7 +33,7 @@ The free core does not collect names, emails, vault contents, usage analytics, a
 
 ## Contact
 
-For privacy or security concerns, contact the project maintainer privately when practical. Do not include real vault passphrases, recovery keys, or decrypted password lists in reports.
+For privacy or security concerns, use the private reporting form at https://github.com/Rj268/local-password/security. For other questions, open an issue at https://github.com/Rj268/local-password/issues. Do not include real vault passphrases, recovery keys, or decrypted password lists in reports.
 
 ## Changes
 

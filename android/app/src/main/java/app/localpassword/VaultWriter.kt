@@ -77,6 +77,25 @@ internal class VaultWriter(
         }
 
     /**
+     * Runs [merge] on [io] with the latest saved vault while no other change can start,
+     * then writes and publishes the items it returns; null items leave the file alone.
+     * Returns the second value, or null when no vault is open. A failed write throws,
+     * so the caller can tell the merge was not kept.
+     */
+    suspend fun <T> sync(merge: (OpenVault) -> Pair<List<SavedPassword>?, T>): T? =
+        mutex.withLock {
+            val open = current() ?: return@withLock null
+            val base = fromFile(open)
+            val (next, result) = withContext(io) { merge(base) }
+            if (next != null) {
+                val blob = withContext(compute) { seal(open, next) }
+                withContext(io) { write(blob) }
+                if (current() === open) publish(open.copy(items = next))
+            }
+            result
+        }
+
+    /**
      * Shows changes another writer in this process saved, such as a login saved from
      * Autofill. Returns true when the open vault was replaced with the file's items.
      */

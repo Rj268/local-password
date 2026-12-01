@@ -1,0 +1,10 @@
+{
+  "extName": {
+    "message": "Local Password",
+    "description": "Extension name. Product name; do not translate."
+  },
+  "extDescription": {
+    "message": "Fill a login from your Local Password desktop vault, only after you approve it. No account, no cloud, no tracking.",
+    "description": "Store summary, at most 132 characters."
+  }
+}

@@ -1,0 +1,488 @@
+"""Keep the vault in step on several devices through a folder that a sync tool shares.
+
+Each device writes only its own file, ``local-password-<device>.lpsync``, so a tool
+such as Syncthing, Dropbox, or iCloud Drive never sees two writers on one file.
+Every file is sealed in the same LPV2 envelope, with the same key, as saved.vault.
+It holds the device's entries, each with the time this vault first saw that
+version, and the names deleted recently.
+
+The file a device wrote last time is the base of a three-way merge. An entry that
+differs from it gets a new stamp; a name that has gone since then becomes a
+deletion. For each name the newest stamp wins, a deletion wins over versions that
+are not newer, and the passwords of the versions that lose move to its history.
+Every device applies the same rules to the same files, so all of them settle on
+the same list. Android's FolderSync.kt follows these rules exactly.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import secrets
+from dataclasses import dataclass, replace
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+from i18n import _
+from vault_model import PasswordRevision, SavedPassword, utc_now
+
+SYNC_FORMAT = "local-password-sync"
+SYNC_VERSION = 1
+FILE_PREFIX = "local-password-"
+FILE_SUFFIX = ".lpsync"
+# Conflict copies keep the device name and add text before the suffix, such as
+# "local-password-0123456789abcdef (conflicted copy).lpsync" or Syncthing's
+# ".sync-conflict-<date>-<id>" part; they are read like any other device's file.
+FILE_PATTERN = re.compile(r"^local-password-([0-9a-f]{16})[^/\\]*\.lpsync$")
+MAX_SYNC_FILE = 32 * 1024 * 1024
+DELETION_DAYS = 180
+MAX_DELETIONS = 5000
+MAX_HISTORY = 5
+# Windows opens os.open descriptors in text mode, which would turn each \n byte of a
+# sealed file into \r\n.
+_BINARY = getattr(os, "O_BINARY", 0)
+
+
+@dataclass(frozen=True)
+class SyncSettings:
+    """Where this device syncs. Stored beside the vault; holds no passwords."""
+
+    folder: str = ""
+    device: str = ""
+    written: str = ""
+
+
+@dataclass(frozen=True)
+class DeviceCopy:
+    """One device's published state: name -> (entry JSON, stamp), and deletions."""
+
+    device: str
+    written: str
+    entries: dict[str, tuple[dict, str]]
+    deleted: dict[str, str]
+
+
+@dataclass(frozen=True)
+class MergeResult:
+    items: list[SavedPassword]
+    copy: DeviceCopy
+    added: int
+    updated: int
+    removed: int
+
+
+@dataclass(frozen=True)
+class SyncOutcome:
+    items: list[SavedPassword] | None
+    settings: SyncSettings
+    added: int = 0
+    updated: int = 0
+    removed: int = 0
+    devices: int = 0
+    other_passphrase: int = 0
+    unreadable: int = 0
+    wrote: bool = False
+
+
+def settings_path() -> Path:
+    from password_app import vault_path
+
+    return vault_path().with_name("sync.json")
+
+
+def new_device_id() -> str:
+    return secrets.token_hex(8)
+
+
+def file_name(device: str) -> str:
+    return f"{FILE_PREFIX}{device}{FILE_SUFFIX}"
+
+
+def load_settings(path: Path | None = None) -> SyncSettings:
+    path = settings_path() if path is None else path
+    if path.is_symlink() or not path.is_file():
+        return SyncSettings()
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, ValueError):
+        return SyncSettings()
+    if not isinstance(data, dict):
+        return SyncSettings()
+    folder = data.get("folder", "")
+    device = data.get("device", "")
+    written = data.get("written", "")
+    if not isinstance(folder, str) or not isinstance(device, str) or not isinstance(written, str):
+        return SyncSettings()
+    if not re.fullmatch(r"[0-9a-f]{16}", device):
+        device = ""
+    return SyncSettings(folder, device, written)
+
+
+def store_settings(settings: SyncSettings, path: Path | None = None) -> None:
+    path = settings_path() if path is None else path
+    if path.is_symlink():
+        raise ValueError(_("The sync settings file is a link."))
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    payload = json.dumps(
+        {"folder": settings.folder, "device": settings.device, "written": settings.written}
+    ).encode("utf-8")
+    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | _BINARY
+    if hasattr(os, "O_NOFOLLOW"):
+        flags |= os.O_NOFOLLOW
+    descriptor = os.open(path, flags, 0o600)
+    try:
+        os.write(descriptor, payload)
+    finally:
+        os.close(descriptor)
+    os.chmod(path, 0o600)
+
+
+def forget_base(settings: SyncSettings) -> SyncSettings:
+    """After the vault is replaced on purpose, merge without treating missing names as deleted."""
+    return replace(settings, written="")
+
+
+def _to_json(item: SavedPassword) -> dict:
+    from password_app import _entry_to_json
+
+    return _entry_to_json(item)
+
+
+def _from_json(entry: dict) -> SavedPassword:
+    from password_app import _entry_from_json
+
+    return _entry_from_json(entry)
+
+
+def _same(left: dict, right: dict) -> bool:
+    """Equal apart from last_used, which every copy merges by taking the latest."""
+    strip = lambda entry: {key: value for key, value in entry.items() if key != "last_used"}
+    return json.dumps(strip(left), sort_keys=True, ensure_ascii=False) == json.dumps(
+        strip(right), sort_keys=True, ensure_ascii=False
+    )
+
+
+def _extra_text(value: object) -> str:
+    if isinstance(value, str):
+        return value
+    if isinstance(value, list) and all(isinstance(part, str) for part in value):
+        return "\x01".join(value)
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    return ""
+
+
+def tiebreak(entry: dict) -> bytes:
+    """Order two versions with the same stamp the same way on every platform."""
+    parts = [
+        entry.get("password", ""),
+        entry.get("username", ""),
+        entry.get("url", ""),
+        entry.get("notes", ""),
+        entry.get("category", ""),
+        "1" if entry.get("favorite") else "0",
+        "1" if entry.get("archived") else "0",
+        entry.get("created", ""),
+        entry.get("modified", ""),
+    ]
+    known = {"name", "password", "username", "url", "notes", "category", "favorite", "archived",
+             "created", "modified", "last_used", "history"}
+    for key in sorted(key for key in entry if key not in known):
+        parts.append(f"{key}={_extra_text(entry[key])}")
+    for revision in entry.get("history", []) or []:
+        parts.append(f"{revision.get('password', '')}\x01{revision.get('replaced_at', '')}")
+    return "\x00".join(str(part) for part in parts).encode("utf-8")
+
+
+def _version_key(version: tuple[dict, str]) -> tuple[str, bytes]:
+    return version[1], tiebreak(version[0])
+
+
+def _merge_history(winner: SavedPassword, losers: list[SavedPassword], replaced_at: str) -> tuple[PasswordRevision, ...]:
+    revisions: list[PasswordRevision] = []
+    seen = {winner.password}
+
+    def keep(password: str, replaced_at: str) -> None:
+        if password in seen or len(revisions) >= MAX_HISTORY:
+            return
+        seen.add(password)
+        revisions.append(PasswordRevision(password, replaced_at))
+
+    for loser in losers:
+        keep(loser.password, replaced_at)
+    for revision in winner.history:
+        keep(revision.password, revision.replaced_at)
+    for loser in losers:
+        for revision in loser.history:
+            keep(revision.password, revision.replaced_at)
+    return tuple(revisions)
+
+
+def _stamp_floor(now: str) -> str:
+    moment = datetime.strptime(now, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+    return (moment - timedelta(days=DELETION_DAYS)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def merge(
+    local: list[SavedPassword],
+    base: DeviceCopy | None,
+    peers: list[DeviceCopy],
+    device: str,
+    now: str,
+) -> MergeResult:
+    """Merge this device's list with the other devices' copies. Pure; touches no files."""
+    base_entries = base.entries if base else {}
+    deleted: dict[str, str] = dict(base.deleted) if base else {}
+
+    ours: dict[str, tuple[dict, str]] = {}
+    local_json: dict[str, dict] = {}
+    for item in local:
+        entry = _to_json(item)
+        local_json[item.name] = entry
+        previous = base_entries.get(item.name)
+        if previous is not None:
+            stamp = previous[1] if _same(previous[0], entry) else now
+        else:
+            stamp = item.modified or item.created
+        ours[item.name] = (entry, stamp)
+    for name in base_entries:
+        if name not in ours:
+            deleted[name] = max(deleted.get(name, ""), now)
+
+    versions: dict[str, list[tuple[dict, str]]] = {}
+    order: list[str] = []
+    for name, version in ours.items():
+        versions.setdefault(name, []).append(version)
+        order.append(name)
+    for peer in peers:
+        for name, (entry, stamp) in peer.entries.items():
+            if name not in versions:
+                versions[name] = []
+                order.append(name)
+            versions[name].append((_to_json(_from_json(entry)), stamp))
+        for name, when in peer.deleted.items():
+            if when > deleted.get(name, ""):
+                deleted[name] = when
+
+    items: list[SavedPassword] = []
+    published: dict[str, tuple[dict, str]] = {}
+    for name in order:
+        ranked = sorted(versions[name], key=_version_key, reverse=True)
+        winner_json, stamp = ranked[0]
+        if deleted.get(name, "") >= stamp and name in deleted:
+            continue
+        winner = _from_json(winner_json)
+        losers = [_from_json(entry) for entry, _stamp in ranked[1:]]
+        last_used = max([winner.last_used, *(loser.last_used for loser in losers)])
+        merged = replace(winner, history=_merge_history(winner, losers, stamp), last_used=last_used)
+        items.append(merged)
+        published[name] = (_to_json(merged), stamp)
+
+    floor = _stamp_floor(now)
+    kept = sorted(
+        ((name, when) for name, when in deleted.items() if when >= floor and name not in published),
+        key=lambda pair: (pair[1], pair[0]),
+        reverse=True,
+    )[:MAX_DELETIONS]
+
+    names = {item.name for item in items}
+    added = sum(1 for name in names if name not in local_json)
+    removed = sum(1 for name in local_json if name not in names)
+    updated = sum(
+        1
+        for name, (entry, _stamp) in published.items()
+        if name in local_json and (not _same(entry, local_json[name])
+                                   or entry.get("last_used", "") != local_json[name].get("last_used", ""))
+    )
+    copy = DeviceCopy(device, now, published, dict(kept))
+    return MergeResult(items, copy, added, updated, removed)
+
+
+def encode_copy(copy: DeviceCopy) -> bytes:
+    payload = {
+        "format": SYNC_FORMAT,
+        "version": SYNC_VERSION,
+        "device": copy.device,
+        "written": copy.written,
+        "entries": [{"changed": stamp, "entry": entry} for entry, stamp in copy.entries.values()],
+        "deleted": [{"name": name, "deleted": when} for name, when in copy.deleted.items()],
+    }
+    return json.dumps(payload, ensure_ascii=False).encode("utf-8")
+
+
+def decode_copy(raw: bytes) -> DeviceCopy:
+    damaged = _("A synced copy is damaged.")
+    try:
+        data = json.loads(raw.decode("utf-8"))
+    except (UnicodeError, ValueError) as exc:
+        raise ValueError(damaged) from exc
+    if not isinstance(data, dict) or data.get("format") != SYNC_FORMAT:
+        raise ValueError(damaged)
+    if data.get("version") != SYNC_VERSION:
+        raise ValueError(_("A synced copy was made by a newer version of Local Password. Update this device."))
+    device, written = data.get("device"), data.get("written")
+    rows, gone = data.get("entries"), data.get("deleted")
+    if not isinstance(device, str) or not isinstance(written, str) or not isinstance(rows, list) or not isinstance(gone, list):
+        raise ValueError(damaged)
+    entries: dict[str, tuple[dict, str]] = {}
+    for row in rows:
+        if not isinstance(row, dict) or not isinstance(row.get("changed"), str) or not isinstance(row.get("entry"), dict):
+            raise ValueError(damaged)
+        item = _from_json(row["entry"])
+        entries.setdefault(item.name, (_to_json(item), row["changed"]))
+    deleted: dict[str, str] = {}
+    for row in gone:
+        if not isinstance(row, dict) or not isinstance(row.get("name"), str) or not isinstance(row.get("deleted"), str):
+            raise ValueError(damaged)
+        deleted[row["name"]] = max(deleted.get(row["name"], ""), row["deleted"])
+    return DeviceCopy(device, written, entries, deleted)
+
+
+def _read(path: Path) -> bytes | None:
+    try:
+        if path.is_symlink() or not path.is_file() or path.stat().st_size > MAX_SYNC_FILE:
+            return None
+        return path.read_bytes()
+    except OSError:
+        return None
+
+
+def _write_atomic(path: Path, blob: bytes) -> None:
+    temporary = path.with_name(f".{path.name}.tmp")
+    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | _BINARY
+    if hasattr(os, "O_NOFOLLOW"):
+        flags |= os.O_NOFOLLOW
+    descriptor = os.open(temporary, flags, 0o600)
+    try:
+        os.write(descriptor, blob)
+        os.fsync(descriptor)
+    finally:
+        os.close(descriptor)
+    os.replace(temporary, path)
+
+
+def peer_files(folder: Path, device: str) -> list[Path]:
+    own = file_name(device)
+    try:
+        names = sorted(entry.name for entry in os.scandir(folder))
+    except OSError:
+        return []
+    return [folder / name for name in names if FILE_PATTERN.match(name) and name != own]
+
+
+def sync_folder(
+    folder: Path,
+    settings: SyncSettings,
+    material,
+    local: list[SavedPassword],
+    *,
+    now: str | None = None,
+) -> SyncOutcome:
+    """Merge with every device's copy in [folder], then publish this device's copy.
+
+    Returns the new local list in ``items`` (None when nothing changed here) and
+    the settings to store. Copies sealed with another passphrase are counted, not read.
+    """
+    from password_app import same_key_bytes, seal_bytes
+
+    if material is None or not material.recovery_wrap:
+        raise ValueError(_("Unlock the vault and add a recovery key before syncing it."))
+    if folder.is_symlink() or not folder.is_dir():
+        raise ValueError(_("The sync folder is missing. Check that the sync app is running, or choose the folder again."))
+    now = now or utc_now()
+    device = settings.device or new_device_id()
+    own_path = folder / file_name(device)
+    own_blob = _read(own_path)
+    base: DeviceCopy | None = None
+    collided = False
+    if own_blob is not None:
+        if settings.written and hashlib.sha256(own_blob).hexdigest() == settings.written:
+            try:
+                raw = same_key_bytes(own_blob, material)
+                base = decode_copy(raw) if raw is not None else None
+            except ValueError:
+                base = None
+        else:
+            # Not the file this device last wrote: another device copied this name, or
+            # the vault was replaced on purpose. Read it as a peer under a new name, so
+            # nothing in it is lost and nothing missing from it counts as deleted.
+            collided = True
+    stale = own_path if collided else None
+    stale_merged = False
+    if collided:
+        device = new_device_id()
+        own_path = folder / file_name(device)
+
+    peers: list[DeviceCopy] = []
+    other_passphrase = unreadable = 0
+    for path in peer_files(folder, device):
+        blob = _read(path)
+        if blob is None:
+            unreadable += 1
+            continue
+        try:
+            raw = same_key_bytes(blob, material)
+        except ValueError:
+            unreadable += 1
+            continue
+        if raw is None:
+            other_passphrase += 1
+            continue
+        try:
+            peers.append(decode_copy(raw))
+        except ValueError:
+            unreadable += 1
+            continue
+        if path == stale:
+            stale_merged = True
+
+    result = merge(local, base, peers, device, now)
+    changed_here = result.added or result.updated or result.removed
+    publish = True
+    if base is not None:
+        publish = encode_copy(replace(result.copy, written="")) != encode_copy(replace(base, written=""))
+    written = "" if collided else settings.written
+    if publish:
+        blob = seal_bytes(material, encode_copy(result.copy))
+        _write_atomic(own_path, blob)
+        written = hashlib.sha256(blob).hexdigest()
+    if stale is not None and stale_merged:
+        try:
+            stale.unlink()
+        except OSError:
+            pass
+    return SyncOutcome(
+        items=result.items if changed_here else None,
+        settings=SyncSettings(str(folder), device, written),
+        added=result.added,
+        updated=result.updated,
+        removed=result.removed,
+        devices=len(peers),
+        other_passphrase=other_passphrase,
+        unreadable=unreadable,
+        wrote=publish,
+    )
+
+
+def unlock_other_copy(folder: Path, settings: SyncSettings, material, secret: str):
+    """Key material of a device copy that [secret] opens but this vault's key does not."""
+    from password_app import open_sealed_bytes, same_key_bytes
+
+    for path in peer_files(folder, settings.device):
+        blob = _read(path)
+        if blob is None:
+            continue
+        try:
+            if same_key_bytes(blob, material) is not None:
+                continue
+        except ValueError:
+            continue
+        try:
+            other, raw = open_sealed_bytes(secret, blob)
+            decode_copy(raw)
+        except ValueError:
+            continue
+        return other
+    return None
