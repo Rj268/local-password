@@ -1,0 +1,43 @@
+{
+  "written_by": "1.31.10",
+  "passphrase": "upgrade check passphrase",
+  "recovery_key": "alpha bravo charlie delta echo foxtrot golf hotel",
+  "entries": [
+    {
+      "name": "Email",
+      "password": "old-release password 1",
+      "username": "someone@example.com",
+      "url": "https://mail.example.com",
+      "notes": "Synthetic entry written by an earlier release.",
+      "category": "Email",
+      "favorite": true,
+      "created": "2026-01-02T03:04:05Z",
+      "modified": "2026-02-03T04:05:06Z",
+      "last_used": "2026-03-04T05:06:07Z",
+      "history": [
+        {
+          "password": "older password 0",
+          "replaced_at": "2026-02-03T04:05:06Z"
+        }
+      ],
+      "extras": {
+        "totp": "JBSWY3DPEHPK3PXP"
+      }
+    },
+    {
+      "name": "Router",
+      "password": "old-release password 2",
+      "category": "Home",
+      "archived": true,
+      "created": "2026-01-05T00:00:00Z",
+      "modified": "2026-01-05T00:00:00Z"
+    }
+  ],
+  "preferences": {
+    "clipboard_clear_seconds": 60,
+    "auto_lock_seconds": 900,
+    "confirm_before_reveal": true,
+    "lock_on_open": true
+  },
+  "appearance": "dark"
+}
