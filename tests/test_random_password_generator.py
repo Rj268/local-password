@@ -540,3 +540,62 @@ class PassphrasePolicyTests(unittest.TestCase):
                 self.assertEqual(
                     generator.passphrase_problem(case["passphrase"], self.words) is None, case["accepted"]
                 )
+
+
+class GeneratePassphraseTests(unittest.TestCase):
+    words = generator.load_wordlist()
+
+    def scripted(self, *draws: str):
+        return patch.object(generator.secrets, "choice", side_effect=list(draws))
+
+    def test_a_word_is_never_used_twice(self) -> None:
+        with self.scripted("deputize", "sake", "sake", "walrus", "deputize", "quarry"):
+            passphrase = generator.generate_passphrase(4, wordlist=self.words)
+        self.assertEqual(passphrase, "deputize sake walrus quarry")
+
+    def test_a_draw_the_vault_would_reject_is_drawn_again(self) -> None:
+        rejected = "frequent spring king theater"
+        self.assertIsNotNone(generator.passphrase_problem(rejected))
+        with self.scripted(*rejected.split(), "deputize", "sake", "walrus", "quarry"):
+            passphrase = generator.generate_passphrase(4, wordlist=self.words)
+        self.assertEqual(passphrase, "deputize sake walrus quarry")
+
+    def test_the_check_sees_the_separator_and_capitals(self) -> None:
+        with self.scripted("deputize", "sake", "walrus", "quarry"), patch.object(
+            generator, "passphrase_problem", wraps=generator.passphrase_problem
+        ) as check:
+            passphrase = generator.generate_passphrase(4, wordlist=self.words, separator="-", capitalize=True)
+        self.assertEqual(passphrase, "Deputize-Sake-Walrus-Quarry")
+        check.assert_called_once_with("Deputize-Sake-Walrus-Quarry")
+
+    def test_too_few_words_to_pass_are_not_redrawn(self) -> None:
+        with self.scripted("deputize", "sake", "walrus"), patch.object(generator, "passphrase_problem") as check:
+            passphrase = generator.generate_passphrase(3, wordlist=self.words)
+        self.assertEqual(passphrase, "deputize sake walrus")
+        check.assert_not_called()
+
+    def test_six_words_are_checked_and_seven_are_not(self) -> None:
+        with patch.object(generator, "passphrase_problem", return_value=None) as check:
+            generator.generate_passphrase(6, wordlist=self.words)
+            self.assertEqual(check.call_count, 1)
+            generator.generate_passphrase(7, wordlist=self.words)
+            self.assertEqual(check.call_count, 1)
+
+    def test_redrawing_is_bounded(self) -> None:
+        with patch.object(generator, "passphrase_problem", return_value="no"), patch.object(
+            generator.secrets, "choice", wraps=generator.secrets.choice
+        ) as choice:
+            passphrase = generator.generate_passphrase(4, wordlist=self.words)
+        self.assertEqual(len(passphrase.split(" ")), 4)
+        self.assertEqual(choice.call_count, 4 * generator.PASSPHRASE_DRAW_ATTEMPTS)
+
+    def test_a_list_shorter_than_the_word_count_still_fills_every_word(self) -> None:
+        self.assertEqual(generator.generate_passphrase(5, wordlist=("solo",)), "solo solo solo solo solo")
+        self.assertEqual(sorted(generator.generate_passphrase(2, wordlist=("a", "a", "b")).split(" ")), ["a", "b"])
+
+    def test_four_word_suggestions_always_pass_the_vault_check(self) -> None:
+        for _ in range(300):
+            passphrase = generator.generate_passphrase(4, wordlist=self.words)
+            parts = passphrase.split(" ")
+            self.assertEqual(len(set(parts)), 4, passphrase)
+            self.assertIsNone(generator.passphrase_problem(passphrase), passphrase)

@@ -57,9 +57,75 @@ class PassphrasePolicyTest {
     @Test
     fun generatedPassphrasesPass() {
         val list = words.toList()
-        repeat(20) {
-            assertNull(PassphrasePolicy.problem(Generator.passphrase(4, list), words))
+        repeat(300) {
+            val passphrase = Generator.passphrase(4, list, words)
+            assertEquals(4, passphrase.split(" ").toSet().size, passphrase)
+            assertNull(PassphrasePolicy.problem(passphrase, words), passphrase)
         }
+    }
+
+    private fun scripted(list: List<String>, vararg draws: String): (Int) -> Int {
+        val next = draws.map { list.indexOf(it).also { index -> assertTrue(index >= 0, it) } }.iterator()
+        return { next.next() }
+    }
+
+    @Test
+    fun aWordIsNeverUsedTwice() {
+        val list = words.toList()
+        val pick = scripted(list, "deputize", "sake", "sake", "walrus", "deputize", "quarry")
+        assertEquals("deputize sake walrus quarry", Generator.passphrase(4, list, words, pick))
+    }
+
+    @Test
+    fun aDrawTheVaultWouldRejectIsDrawnAgain() {
+        val list = words.toList()
+        val rejected = "frequent spring king theater"
+        assertNotNull(PassphrasePolicy.problem(rejected, words))
+        val pick = scripted(list, *rejected.split(" ").toTypedArray(), "deputize", "sake", "walrus", "quarry")
+        assertEquals("deputize sake walrus quarry", Generator.passphrase(4, list, words, pick))
+    }
+
+    @Test
+    fun tooFewWordsToPassAreNotRedrawn() {
+        val list = words.toList()
+        val rejected = "frequent spring king"
+        val pick = scripted(list, *rejected.split(" ").toTypedArray())
+        assertEquals(rejected, Generator.passphrase(3, list, words, pick))
+    }
+
+    @Test
+    fun sixWordsAreCheckedAndSevenAreNot() {
+        val list = List(words.size) { "aaaa" }
+        var draws = 0
+        Generator.passphrase(6, list, words) { draws++; it - 1 }
+        assertEquals(6 * Generator.PASSPHRASE_DRAW_ATTEMPTS, draws)
+        draws = 0
+        val seven = Generator.passphrase(7, list, words) { draws++; it - 1 }
+        assertEquals(7, draws)
+        assertNotNull(PassphrasePolicy.problem(seven, words))
+    }
+
+    @Test
+    fun redrawingIsBounded() {
+        val list = List(words.size) { "aaaa" }
+        var draws = 0
+        val passphrase = Generator.passphrase(4, list, words) { draws++; it - 1 }
+        assertEquals("aaaa aaaa aaaa aaaa", passphrase)
+        assertEquals(4 * Generator.PASSPHRASE_DRAW_ATTEMPTS, draws)
+    }
+
+    @Test
+    fun aListShorterThanTheWordCountStillFillsEveryWord() {
+        assertEquals("solo solo solo solo solo", Generator.passphrase(5, listOf("solo")))
+        assertEquals(listOf("a", "b"), Generator.passphrase(2, listOf("a", "a", "b")).split(" ").sorted())
+    }
+
+    @Test
+    fun recoveryKeysStillUseEightWords() {
+        val list = words.toList()
+        val key = Generator.recoveryKey(list)
+        assertEquals(Vault.RECOVERY_WORD_COUNT, key.split(" ").size)
+        assertTrue(key.split(" ").all { it in words })
     }
 
     @Test
