@@ -97,6 +97,8 @@ object PassphrasePolicy {
         val separatorBits = min(charBits, log2(SEPARATOR_COUNT.toDouble()))
         val best = DoubleArray(text.size + 1) { Double.POSITIVE_INFINITY }
         best[0] = 0.0
+        // runs[unit]: how many characters in a row, ending here, equal the one `unit` before.
+        val runs = IntArray(text.size / 2 + 1)
         for (end in 1..text.size) {
             val last = text[end - 1]
             val step = if (last < 128 && SEPARATORS.indexOf(last.toChar()) >= 0) separatorBits else charBits
@@ -104,6 +106,15 @@ object PassphrasePolicy {
             for (start in maxOf(0, end - MAX_PATTERN_LENGTH) until end - 2) {
                 val cost = patternCost(text, start, end, words, charBits) ?: continue
                 if (best[start] + cost < best[end]) best[end] = best[start] + cost
+            }
+            // Back-to-back copies of a unit cost the first copy plus log2(copies), at any length.
+            for (unit in 1..min(end - 1, runs.size - 1)) {
+                runs[unit] = if (text[end - 1] == text[end - 1 - unit]) runs[unit] + 1 else 0
+                val copies = (runs[unit] + unit) / unit
+                if (copies >= 2) {
+                    val cost = best[end - (copies - 1) * unit] + log2(copies.toDouble())
+                    if (cost < best[end]) best[end] = cost
+                }
             }
         }
         return best[text.size]

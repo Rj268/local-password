@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import json
+import math
 import os
 import string
+import sys
 import tempfile
 import unittest
 from io import StringIO
@@ -459,8 +462,6 @@ VECTORS_PATH = Path(__file__).resolve().parents[1] / "android" / "vault" / "src"
 class PassphrasePolicyTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        import json
-
         cls.vectors = json.loads(VECTORS_PATH.read_text(encoding="utf-8"))
         cls.words = generator.wordlist_vocabulary()
 
@@ -523,6 +524,32 @@ class PassphrasePolicyTests(unittest.TestCase):
         self.assertTrue(
             generator.passphrase_strength_label("zebra-quartz-mango-violin-cactus", self.words).startswith("Very strong")
         )
+
+    def test_back_to_back_repeats_cost_one_copy_at_any_length(self) -> None:
+        for repeated in (" ".join(["chariot"] * 20), "word " * 60, "password " * 8, "ab" * 128):
+            with self.subTest(repeated=repeated[:24]):
+                self.assertLess(generator.estimate_guess_bits(repeated, self.words), 30)
+                self.assertIsNotNone(generator.passphrase_problem(repeated, self.words))
+        once = generator.estimate_guess_bits("correct horse battery staple ", self.words)
+        thrice = generator.estimate_guess_bits("correct horse battery staple " * 3, self.words)
+        self.assertAlmostEqual(thrice, once + math.log2(3), places=9)
+
+    def test_adversarial_repeats_stay_fast(self) -> None:
+        import time
+
+        for text in ("ab" * 128, "abc" * 86, "a" * 256):
+            started = time.perf_counter()
+            generator.estimate_guess_bits(text, self.words)
+            self.assertLess(time.perf_counter() - started, 1.0)
+
+    def test_vectors_file_is_what_the_script_writes_today(self) -> None:
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+        import make_passphrase_vectors
+
+        self.assertEqual(VECTORS_PATH.read_text(encoding="utf-8"), make_passphrase_vectors.render(make_passphrase_vectors.build()))
+        corpus = make_passphrase_vectors.CORPUS.read_text(encoding="utf-8")
+        refreshed = make_passphrase_vectors.refreshed_corpus(json.loads(corpus))
+        self.assertEqual(corpus, make_passphrase_vectors.render(refreshed))
 
     def test_shared_vectors_match_this_implementation(self) -> None:
         vectors = self.vectors
