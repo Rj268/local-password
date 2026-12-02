@@ -6,12 +6,14 @@ Local Password is a local password manager. This policy describes what the free 
 
 - Your vault and passphrase stay on your device.
 - There is no account, analytics, advertising, or crash telemetry in the free core.
-- The only optional network use is a breach check you start yourself.
+- The only optional network uses are a breach check you start yourself and, on the desktop, an update check you start yourself or turn on to run weekly.
+- Desktop crash diagnostics are off unless you turn them on, and they never leave the device unless you export and share them.
 
 ## What stays on this device
 
 - Saved passwords live in an encrypted vault file on this computer (or phone).
-- Preferences such as theme, clipboard clear, auto-lock, and lock-on-open stay on this device and hold no passwords.
+- Preferences such as theme, clipboard clear, auto-lock, lock-on-open, the update and diagnostics switches, and the date of the last update check stay on this device and hold no passwords.
+- **Crash diagnostics (desktop, off by default).** When you turn on **Record crash diagnostics** in Settings, an unexpected error adds a record to `diagnostics.jsonl` beside the vault: the time, app version, operating system family, Python version, the error's type, and the file name, line number, and function name of each step in the app's code that led to it. It never records the error message, values the code was handling, folder paths, passwords, or vault contents. At most 20 records are kept. **Export diagnostics** saves a readable copy where you choose, so you can read it before attaching it to a bug report. Turning the switch off deletes the records.
 - Export vault, Import vault, Send vault, and Receive vault move the encrypted vault file. The passphrase is not inside those transfers.
 
 ## What can leave this device
@@ -21,15 +23,17 @@ Local Password is a local password manager. This policy describes what the free 
 - **LAN transfer.** Send vault / Receive vault talk to another device you choose on the same Wi-Fi. That is peer-to-peer for the encrypted file, not an upload to Local Password.
 - **Sync folder.** If you choose a sync folder, each device writes its encrypted vault there as a file named with a random device ID. The app or service that shares the folder (Syncthing, Dropbox, and so on) carries that file under its own privacy policy and can see its name, size, and change times, not its contents. The passphrase and recovery key are never written to the folder.
 - **Browser extension.** The Chrome, Brave, and Firefox extension talks only to the desktop app on the same computer. It receives only the login you approve, writes it into the page you are on, and stores or sends nothing else.
+- **Update check (desktop).** **Check for updates** in Settings asks GitHub's public API (`api.github.com`) for the newest release of Local Password, only when you press it. If you turn on **Check weekly** (off by default), the app also asks when it starts and a week has passed since the last check. The request carries no account, cookie, app version, or vault data; like any web request, GitHub sees this computer's IP address and the request's `User-Agent: LocalPassword` header. The app reads only the release number from the reply. It never downloads or installs anything; **Open release page** opens the release in your browser when you click it.
 - **Support the project.** On the desktop, **Support the project** in Settings opens a web page in your browser when you click it. The app sends nothing, and it never learns whether you sponsor.
 
 ## What we do not collect
 
-The free core does not collect names, emails, vault contents, usage analytics, advertising identifiers, or crash reports.
+The free core does not collect names, emails, vault contents, usage analytics, advertising identifiers, or crash reports. Crash diagnostics, if you turn them on, stay on your device; nobody receives them unless you send an exported file yourself.
 
 ## Third parties
 
 - **Have I Been Pwned** — only if you run a breach check. See [haveibeenpwned.com](https://haveibeenpwned.com/).
+- **GitHub** — only if you check for updates, or turn on the weekly check, under the [GitHub General Privacy Statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement).
 - **GitHub Sponsors** — only if you choose to sponsor, on GitHub's website under GitHub's privacy statement.
 - Your operating system and other apps may keep clipboard contents after a copy. Clipboard clear in Local Password is best-effort.
 

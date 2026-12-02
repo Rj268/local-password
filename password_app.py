@@ -37,6 +37,7 @@ from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
 
+import crash_log
 import folder_sync
 import random_password_generator as generator
 import vault_sync
@@ -54,6 +55,7 @@ from breach_check import (
     match_hibp_range,
     password_sha1_hex,
 )
+from update_check import UpdateResult, automatic_check_due, check_for_update
 from vault_health import (
     STALE_PASSWORD_DAYS,
     HealthIndex,
@@ -1226,10 +1228,18 @@ class Preferences:
     auto_lock_seconds: int = DEFAULT_AUTO_LOCK_SECONDS
     confirm_before_reveal: bool = False
     lock_on_open: bool = False
+    check_updates_weekly: bool = False
+    last_update_check: str = ""
+    crash_diagnostics: bool = False
 
 
 def preferences_path() -> Path:
     return data_directory() / "local-password" / "preferences"
+
+
+def diagnostics_path() -> Path:
+    """Opt-in crash records (crash_log.py). Holds code locations only."""
+    return data_directory() / "local-password" / "diagnostics.jsonl"
 
 
 def _normalize_choice(value: int, options: tuple[tuple[int, str], ...], default: int) -> int:
@@ -1249,6 +1259,9 @@ def load_preferences(path: Path | None = None) -> Preferences:
     auto_lock = DEFAULT_AUTO_LOCK_SECONDS
     confirm_reveal = False
     lock_on_open = False
+    weekly = False
+    last_check = ""
+    diagnostics = False
     for raw in path.read_text(encoding="utf-8").splitlines():
         line = raw.strip()
         if not line or line.startswith("#") or "=" not in line:
@@ -1261,6 +1274,18 @@ def load_preferences(path: Path | None = None) -> Preferences:
             continue
         if key == "lock_on_open":
             lock_on_open = _preference_flag(text)
+            continue
+        if key == "check_updates_weekly":
+            weekly = _preference_flag(text)
+            continue
+        if key == "crash_diagnostics":
+            diagnostics = _preference_flag(text)
+            continue
+        if key == "last_update_check":
+            try:
+                last_check = date.fromisoformat(text).isoformat()
+            except ValueError:
+                pass
             continue
         try:
             number = int(text)
@@ -1279,11 +1304,14 @@ def load_preferences(path: Path | None = None) -> Preferences:
         ),
         confirm_before_reveal=confirm_reveal,
         lock_on_open=lock_on_open,
+        check_updates_weekly=weekly,
+        last_update_check=last_check,
+        crash_diagnostics=diagnostics,
     )
 
 
 def store_preferences(prefs: Preferences, path: Path | None = None) -> None:
-    """Remember clipboard, auto-lock, and security toggles. Holds no passwords."""
+    """Remember clipboard, auto-lock, update, and diagnostics choices. Holds no passwords."""
     path = preferences_path() if path is None else path
     if path.is_symlink():
         raise ValueError(_("The preferences file is a link."))
@@ -1295,6 +1323,9 @@ def store_preferences(prefs: Preferences, path: Path | None = None) -> None:
         f"auto_lock_seconds={prefs.auto_lock_seconds}\n"
         f"confirm_before_reveal={'1' if prefs.confirm_before_reveal else '0'}\n"
         f"lock_on_open={'1' if prefs.lock_on_open else '0'}\n"
+        f"check_updates_weekly={'1' if prefs.check_updates_weekly else '0'}\n"
+        f"last_update_check={prefs.last_update_check}\n"
+        f"crash_diagnostics={'1' if prefs.crash_diagnostics else '0'}\n"
     ).encode("utf-8")
     flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC
     if hasattr(os, "O_NOFOLLOW"):
@@ -2723,6 +2754,7 @@ def show_already_running(gtk) -> None:
 
 
 def main() -> None:
+    crash_log.install(lambda: load_preferences().crash_diagnostics, diagnostics_path, APP_VERSION)
     set_windows_app_id()
     repair_bundled_icons()
     import gi
@@ -2754,6 +2786,7 @@ def main() -> None:
     window.show_section(window.section)
     GLib.idle_add(window.maybe_show_onboarding)
     GLib.idle_add(window.maybe_prompt_lock_on_open)
+    GLib.idle_add(window.maybe_check_for_updates)
     try:
         Gtk.main()
     finally:
@@ -2856,6 +2889,8 @@ class PasswordWindow:
         self.revealed_names: set[str] = set()
         self.breach_counts: dict[str, int] = {}
         self._breach_check_running = False
+        self._update_check_running = False
+        self._latest_release: UpdateResult | None = None
         self._clipboard_generation = 0
         self._clipboard_value = ""
         self._clipboard_clear_source = 0
@@ -2889,6 +2924,13 @@ class PasswordWindow:
         self.header_lock_button.set_no_show_all(True)
         self.header_lock_button.hide()
         self.header_lock_button.connect("clicked", self.on_lock_toggle)
+        self.update_available_button = gtk.Button(label=_("Update available"))
+        self.update_available_button.get_style_context().add_class("secondary")
+        self.update_available_button.set_tooltip_text(_("A newer release is on GitHub. Opens Settings."))
+        self.update_available_button.set_no_show_all(True)
+        self.update_available_button.hide()
+        self.update_available_button.connect("clicked", lambda *_args: self.show_section("settings"))
+        status_box.pack_start(self.update_available_button, False, False, 0)
         status_box.pack_start(self.vault_status, False, False, 0)
         status_box.pack_start(self.header_lock_button, False, False, 0)
         top.pack_start(status_box, False, False, 0)
@@ -3030,6 +3072,136 @@ class PasswordWindow:
             self.preferences, lock_on_open=bool(button.get_active())
         )
         self._persist_preferences()
+
+    def _on_weekly_updates_toggled(self, button) -> None:
+        self.preferences = replace(self.preferences, check_updates_weekly=bool(button.get_active()))
+        self._persist_preferences()
+
+    def on_check_for_updates(self, *_args) -> None:
+        self._start_update_check(automatic=False)
+
+    def maybe_check_for_updates(self) -> bool:
+        """The weekly check, which runs only after the user turns it on."""
+        if automatic_check_due(
+            self.preferences.check_updates_weekly, self.preferences.last_update_check, date.today()
+        ):
+            self._start_update_check(automatic=True)
+        return False
+
+    def _start_update_check(self, *, automatic: bool) -> None:
+        if self._update_check_running:
+            return
+        self._update_check_running = True
+        self.check_updates_button.set_sensitive(False)
+        if not automatic:
+            self.update_status.set_text(_("Asking GitHub for the newest release…"))
+
+        def worker() -> None:
+            from gi.repository import GLib
+
+            try:
+                result = check_for_update(APP_VERSION)
+                GLib.idle_add(self._update_check_finished, result, None, automatic)
+            except ValueError as exc:
+                GLib.idle_add(self._update_check_finished, None, str(exc), automatic)
+            except Exception:
+                GLib.idle_add(self._update_check_finished, None, _("Could not finish the update check."), automatic)
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _update_check_finished(self, result: UpdateResult | None, error: str | None, automatic: bool) -> bool:
+        self._update_check_running = False
+        self.check_updates_button.set_sensitive(True)
+        if result is None:
+            if not automatic:
+                self.update_status.set_text(error or _("Could not finish the update check."))
+            return False
+        self.preferences = replace(self.preferences, last_update_check=date.today().isoformat())
+        self._persist_preferences()
+        self._latest_release = result
+        if result.newer:
+            self.update_status.set_text(
+                _("Local Password {latest} is available. This is {APP_VERSION}.").format(
+                    latest=result.latest, APP_VERSION=APP_VERSION
+                )
+            )
+            self.release_page_button.show()
+            self.update_available_button.show()
+        else:
+            self.update_status.set_text(
+                _("You have the newest release ({APP_VERSION}).").format(APP_VERSION=APP_VERSION)
+            )
+            self.release_page_button.hide()
+            self.update_available_button.hide()
+        return False
+
+    def on_open_release_page(self, *_args) -> None:
+        if self._latest_release is not None:
+            webbrowser.open(self._latest_release.page_url)
+
+    def _delete_diagnostics(self) -> bool:
+        try:
+            crash_log.clear(diagnostics_path())
+        except OSError:
+            self._sync_note(_("Could not delete the diagnostics file."))
+            return False
+        return True
+
+    def _on_crash_diagnostics_toggled(self, button) -> None:
+        enabled = bool(button.get_active())
+        self.preferences = replace(self.preferences, crash_diagnostics=enabled)
+        self._persist_preferences()
+        if not enabled:
+            self._delete_diagnostics()
+        self._refresh_diagnostics()
+
+    def _refresh_diagnostics(self) -> None:
+        count = len(crash_log.read_records(diagnostics_path()))
+        if not self.preferences.crash_diagnostics:
+            text = _("Off. Nothing is recorded.")
+        elif count:
+            text = ngettext(
+                "On. {count} error recorded on this computer.",
+                "On. {count} errors recorded on this computer.",
+                count,
+            ).format(count=count)
+        else:
+            text = _("On. No errors recorded.")
+        self.diagnostics_status.set_text(text)
+        self.export_diagnostics_button.set_sensitive(count > 0)
+
+    def on_export_diagnostics(self, *_args) -> None:
+        gtk = self.gtk
+        records = crash_log.read_records(diagnostics_path())
+        if not records:
+            self._refresh_diagnostics()
+            return
+        dialog = gtk.FileChooserDialog(
+            title=_("Export diagnostics"),
+            transient_for=self.window,
+            action=gtk.FileChooserAction.SAVE,
+        )
+        dialog.add_button(_("Cancel"), gtk.ResponseType.CANCEL)
+        dialog.add_button(_("Export"), gtk.ResponseType.OK)
+        dialog.set_current_name("local-password-diagnostics.json")
+        dialog.set_do_overwrite_confirmation(True)
+        response = dialog.run()
+        target = dialog.get_filename()
+        dialog.destroy()
+        if response != gtk.ResponseType.OK or not target:
+            return
+        try:
+            Path(target).write_text(crash_log.export_text(records), encoding="utf-8")
+        except OSError:
+            self.diagnostics_status.set_text(_("Could not write that diagnostics file."))
+            return
+        self.diagnostics_status.set_text(
+            ngettext(
+                "Exported {count} record to {name}. Read it before you share it.",
+                "Exported {count} records to {name}. Read it before you share it.",
+                len(records),
+            ).format(count=len(records), name=Path(target).name)
+        )
 
     def on_lock_now(self, *_args) -> None:
         """Lock the vault immediately from Settings when it is unlocked."""
@@ -4483,6 +4655,82 @@ class PasswordWindow:
         folder.pack_start(self.folder_status, False, False, 0)
         page.pack_start(folder, False, False, 0)
 
+        updates = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=10)
+        updates.get_style_context().add_class("settings-block")
+        updates_label = gtk.Label(label=_("UPDATES"), xalign=0)
+        updates_label.get_style_context().add_class("eyebrow")
+        updates.pack_start(updates_label, False, False, 0)
+        updates_hint = gtk.Label(
+            label=_(
+                "Asks GitHub for the newest release only when you press the button, or once a week "
+                "if you turn that on. GitHub sees this computer's IP address. "
+                "Nothing is downloaded or installed."
+            ),
+            xalign=0,
+        )
+        updates_hint.set_line_wrap(True)
+        updates_hint.get_style_context().add_class("hint")
+        updates.pack_start(updates_hint, False, False, 0)
+        self.check_updates_button = gtk.Button(label=_("Check for updates"))
+        self.check_updates_button.get_style_context().add_class("secondary")
+        self.check_updates_button.set_halign(gtk.Align.START)
+        self.check_updates_button.connect("clicked", self.on_check_for_updates)
+        updates.pack_start(self.check_updates_button, False, False, 0)
+        self.weekly_updates_switch = self._switch_row(
+            updates, _("Check weekly"), self.preferences.check_updates_weekly
+        )
+        self.weekly_updates_switch.connect("notify::active", lambda button, _: self._on_weekly_updates_toggled(button))
+        self.update_status = gtk.Label(label="", xalign=0)
+        self.update_status.set_line_wrap(True)
+        self.update_status.get_style_context().add_class("hint")
+        updates.pack_start(self.update_status, False, False, 0)
+        self.release_page_button = gtk.Button(label=_("Open release page"))
+        self.release_page_button.get_style_context().add_class("secondary")
+        self.release_page_button.set_halign(gtk.Align.START)
+        self.release_page_button.set_tooltip_text(_("Opens the release on GitHub, in your browser"))
+        self.release_page_button.set_no_show_all(True)
+        self.release_page_button.hide()
+        self.release_page_button.connect("clicked", self.on_open_release_page)
+        updates.pack_start(self.release_page_button, False, False, 0)
+        page.pack_start(updates, False, False, 0)
+
+        diagnostics = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=10)
+        diagnostics.get_style_context().add_class("settings-block")
+        diagnostics_label = gtk.Label(label=_("DIAGNOSTICS"), xalign=0)
+        diagnostics_label.get_style_context().add_class("eyebrow")
+        diagnostics.pack_start(diagnostics_label, False, False, 0)
+        diagnostics_hint = gtk.Label(
+            label=_(
+                "Off unless you turn it on. When on, an unexpected error records only where it happened "
+                "in the app's code: the error type and the file, line, and function names. Never the "
+                "error text, passwords, or vault contents. Nothing is sent; export the records yourself "
+                "to attach them to a bug report. Turning this off deletes them."
+            ),
+            xalign=0,
+        )
+        diagnostics_hint.set_line_wrap(True)
+        diagnostics_hint.get_style_context().add_class("hint")
+        diagnostics.pack_start(diagnostics_hint, False, False, 0)
+        self.crash_diagnostics_switch = self._switch_row(
+            diagnostics, _("Record crash diagnostics"), self.preferences.crash_diagnostics
+        )
+        self.crash_diagnostics_switch.connect(
+            "notify::active", lambda button, _: self._on_crash_diagnostics_toggled(button)
+        )
+        self.diagnostics_status = gtk.Label(label="", xalign=0)
+        self.diagnostics_status.set_line_wrap(True)
+        self.diagnostics_status.get_style_context().add_class("hint")
+        diagnostics.pack_start(self.diagnostics_status, False, False, 0)
+        self.export_diagnostics_button = gtk.Button(label=_("Export diagnostics"))
+        self.export_diagnostics_button.get_style_context().add_class("secondary")
+        self.export_diagnostics_button.set_halign(gtk.Align.START)
+        self.export_diagnostics_button.connect("clicked", self.on_export_diagnostics)
+        diagnostics.pack_start(self.export_diagnostics_button, False, False, 0)
+        page.pack_start(diagnostics, False, False, 0)
+        if not self.preferences.crash_diagnostics:
+            self._delete_diagnostics()
+        self._refresh_diagnostics()
+
         about = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=10)
         about.get_style_context().add_class("settings-block")
         about_label = gtk.Label(label=_("ABOUT"), xalign=0)
@@ -4506,7 +4754,8 @@ class PasswordWindow:
             label=(
                 _("Privacy: the vault stays on this device. Optional breach checks send "
                 "only a short password-hash prefix to Have I Been Pwned — never the "
-                "password or vault. Full text: PRIVACY.md. Limits: SECURITY.md.")
+                "password or vault. Check for updates asks GitHub only for the newest version number. "
+                "Full text: PRIVACY.md. Limits: SECURITY.md.")
             ),
             xalign=0,
         )
@@ -4841,6 +5090,8 @@ class PasswordWindow:
         elif section == "dashboard":
             self._refresh_dashboard()
             self._update_lock_button()
+        elif section == "settings":
+            self._refresh_diagnostics()
         for button, name in (
             (self.dashboard_tab, "dashboard"),
             (self.create_tab, "generate"),

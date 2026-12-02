@@ -35,6 +35,8 @@ install -m 0644 \
   "$ROOT/vault_model.py" \
   "$ROOT/vault_health.py" \
   "$ROOT/breach_check.py" \
+  "$ROOT/update_check.py" \
+  "$ROOT/crash_log.py" \
   "$ROOT/totp.py" \
   "$ROOT/browser_bridge.py" \
   "$ROOT/i18n.py" \
