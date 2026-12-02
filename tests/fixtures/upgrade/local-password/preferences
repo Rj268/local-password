@@ -2,3 +2,6 @@ clipboard_clear_seconds=60
 auto_lock_seconds=900
 confirm_before_reveal=1
 lock_on_open=1
+check_updates_weekly=0
+last_update_check=
+crash_diagnostics=0

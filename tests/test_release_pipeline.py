@@ -145,8 +145,9 @@ class ReleasePipelineTests(unittest.TestCase):
             self.assertEqual(len(update["groups"]), 1)
 
 
-# The version code of the newest APK on GitHub Releases (1.31.10).
-PUBLISHED_VERSION_CODE = 13111
+# The newest release on GitHub Releases and its APK's version code.
+PUBLISHED_VERSION = "1.32.0"
+PUBLISHED_VERSION_CODE = 13112
 
 
 class VersionTests(unittest.TestCase):
@@ -160,5 +161,5 @@ class VersionTests(unittest.TestCase):
         self.assertRegex(desktop, r"^\d+\.\d+\.\d+$")
         # Android refuses an update whose version code is not higher than the installed one.
         self.assertGreaterEqual(code, PUBLISHED_VERSION_CODE)
-        if desktop != "1.31.10":
+        if desktop != PUBLISHED_VERSION:
             self.assertGreater(code, PUBLISHED_VERSION_CODE)
