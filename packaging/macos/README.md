@@ -1,6 +1,6 @@
 # Local Password for macOS
 
-This Mac build uses the same desktop code and Create / Vault / Settings layout as Windows and Linux. Version **1.31.10** DMGs are available on [GitHub Releases](https://github.com/Rj268/local-password/releases/tag/v1.31.10).
+This Mac build uses the same desktop code and Create / Vault / Settings layout as Windows and Linux. Version **1.32.0** DMGs are available on [GitHub Releases](https://github.com/Rj268/local-password/releases/tag/v1.32.0).
 
 ## Install
 

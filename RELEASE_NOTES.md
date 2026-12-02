@@ -1,8 +1,8 @@
 # Release notes
 
-## Unreleased
+## 1.32.0
 
-Security, data-safety, performance, and accessibility work. Not yet released.
+Available on [GitHub Releases](https://github.com/Rj268/local-password/releases/tag/v1.32.0) for Windows, macOS, Linux, and Android. Security, data-safety, performance, accessibility, sync, and release-readiness work. Vaults keep the same file format, and 1.31.10 still opens a vault saved by 1.32.0.
 
 - Desktop **Import vault** now asks for the imported vault's passphrase or recovery key and shows how many entries it holds before anything changes. A wrong secret leaves the current vault untouched.
 - Desktop **Import vault** merges into the current vault by default. **Replace this vault** is an explicit choice. **Restore backup** still replaces, after confirmation.

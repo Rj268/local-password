@@ -138,7 +138,7 @@ AUTO_LOCK_OPTIONS = (
     (300, _("5 minutes")),
     (900, _("15 minutes")),
 )
-APP_VERSION = "1.31.10"
+APP_VERSION = "1.32.0"
 HIBP_USER_AGENT = f"LocalPassword/{APP_VERSION}"
 SUPPORT_URL = "https://github.com/Rj268/local-password/blob/main/docs/SUSTAINABILITY.md"
 THEME_LIGHT = "light"
