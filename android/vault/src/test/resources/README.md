@@ -17,3 +17,9 @@ Keep this fixture when cleaning the repository. It is test input, not a build ar
 `sync_vectors.json` holds merge cases shared by `folder_sync.py` (desktop) and `FolderSync.kt` (Android): which version of an entry wins, when a deletion wins, how history is merged, and how ties break. Regenerate it with `python3 tools/make_sync_vectors.py` and review the expected values by hand.
 
 `computer.lpsync` is a synthetic device copy written by the desktop sync code for device `c0ffee00c0ffee00`, sealed with the test passphrase `correct horse battery` (recovery phrase `one two three four five six seven eight`). It holds `Email` and `Router` and a deletion of `Old site`. Android tests open and merge it.
+
+# Vault format
+
+`format_vectors.json` holds the vaults, unlock cases and damaged copies described in `docs/VAULT_FORMAT.md`, shared by `tests/test_vault_format.py` (desktop) and `VaultFormatTest.kt` (Android). Regenerate it with `python3 tools/make_format_vectors.py`. Its synthetic passphrase is `vector café passphrase` and its recovery phrase `alpha bravo charlie delta echo foxtrot golf hotel`.
+
+`android.vault` is a vault created by `Vault.create` on Android with the same secrets and entries. The desktop test opens it. To refresh it, run `./gradlew :vault:test` and copy `android/vault/build/format/android.vault` here.
