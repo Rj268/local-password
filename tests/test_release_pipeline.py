@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import sys
 import unittest
 from pathlib import Path
 
@@ -12,6 +13,10 @@ except ImportError:  # The Windows and macOS build environments do not ship PyYA
     yaml = None
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+
+import draft_release  # noqa: E402
+
 WORKFLOWS = (
     {path.name: yaml.safe_load(path.read_text(encoding="utf-8")) for path in (ROOT / ".github/workflows").glob("*.yml")}
     if yaml
@@ -73,20 +78,51 @@ class ReleasePipelineTests(unittest.TestCase):
                     signs = any(s.get("uses", "").startswith(ATTEST) for s in body["steps"])
                     self.assertEqual("id-token" in body.get("permissions", {}), signs)
 
-    def test_draft_release_runs_by_hand_from_main_and_never_publishes(self) -> None:
-        self.assertEqual(set(triggers("draft-release.yml")), {"workflow_dispatch"})
-        job = WORKFLOWS["draft-release.yml"]["jobs"]["draft"]
-        self.assertEqual(job["if"], "github.ref == 'refs/heads/main'")
-        self.assertEqual(job["permissions"], {"contents": "write", "actions": "read", "attestations": "read"})
-        checkout = [s for s in job["steps"] if s.get("uses", "").startswith("actions/checkout@")]
-        self.assertEqual(checkout[0]["with"]["persist-credentials"], False)
-        runs = [s for s in job["steps"] if "run" in s]
-        self.assertEqual(len(runs), 1)
-        self.assertIn('tools/draft_release.py draft "$TAG"', runs[0]["run"])
-        self.assertEqual(runs[0]["env"]["TAG"], "${{ inputs.tag }}")
+    def test_draft_release_follows_the_tag_builds_from_main(self) -> None:
+        on = triggers("draft-release.yml")
+        self.assertEqual(set(on), {"workflow_run", "workflow_dispatch"})
+        self.assertEqual(on["workflow_run"]["types"], ["completed"])
+        build_names = {WORKFLOWS[name]["name"] for name in ("tests.yml", "linux-deb.yml", "macos-dmg.yml", "macos-intel-monterey.yml")}
+        self.assertEqual(set(on["workflow_run"]["workflows"]), build_names)
+        self.assertEqual(set(draft_release.BUILDS), build_names)
+        concurrency = WORKFLOWS["draft-release.yml"]["concurrency"]
+        self.assertIs(concurrency["cancel-in-progress"], False)
+        self.assertIn("github.event.workflow_run.head_branch", concurrency["group"])
+        ready = WORKFLOWS["draft-release.yml"]["jobs"]["ready"]
+        for condition in ("github.ref == 'refs/heads/main'", "workflow_run.event == 'push'", "workflow_run.conclusion == 'success'"):
+            self.assertIn(condition, ready["if"])
+
+    def test_draft_release_keeps_the_signing_key_in_one_job(self) -> None:
+        jobs = WORKFLOWS["draft-release.yml"]["jobs"]
+        self.assertEqual(jobs["ready"]["permissions"], {"contents": "read", "actions": "read"})
+        self.assertEqual(jobs["android"]["permissions"], {"contents": "read"})
+        self.assertEqual(jobs["draft"]["permissions"], {"contents": "write", "actions": "read", "attestations": "read"})
+        self.assertEqual(jobs["android"]["environment"], "android-release")
+        self.assertEqual(jobs["draft"]["needs"], ["ready", "android"])
+        for name, job in jobs.items():
+            with self.subTest(job=name):
+                uses_secrets = "secrets." in yaml.safe_dump(job)
+                self.assertEqual(uses_secrets, name == "android")
+                for step in job["steps"]:
+                    if step.get("uses", "").startswith("actions/checkout@"):
+                        self.assertIs(step["with"]["persist-credentials"], False)
+                    self.assertNotIn("${{ inputs.", step.get("run", ""))
+        gradle = [s for s in jobs["android"]["steps"] if s.get("uses", "").startswith("gradle/actions/setup-gradle@")]
+        self.assertIs(gradle[0]["with"]["cache-disabled"], True)
+        signing = [s for s in jobs["android"]["steps"] if "signing-config" in s.get("run", "")]
+        self.assertEqual(len(signing), 1)
+        self.assertEqual(set(signing[0]["env"]), set(draft_release.SIGNING_SECRETS))
+        self.assertIn("trap 'rm -f", signing[0]["run"])
+
+    def test_draft_release_only_drafts(self) -> None:
+        draft = [s for s in WORKFLOWS["draft-release.yml"]["jobs"]["draft"]["steps"] if "run" in s]
+        self.assertEqual(len(draft), 1)
+        self.assertIn('tools/draft_release.py draft "$TAG"', draft[0]["run"])
+        self.assertIn("--apk", draft[0]["run"])
         script = (ROOT / "tools/draft_release.py").read_text(encoding="utf-8")
         self.assertIn('"--draft"', script)
-        self.assertNotIn("release edit", script)
+        for publishing in ("release edit", "--draft=false", "--latest"):
+            self.assertNotIn(publishing, script)
 
     def test_macos_requirements_are_pinned_with_hashes(self) -> None:
         text = (ROOT / "packaging/macos/build-requirements.txt").read_text(encoding="utf-8")

@@ -1,9 +1,12 @@
 name: Draft release
 
-# Run by hand after a tag's builds finish. Collects their files, checks the
-# reports, attestations, and both Linux packages, and creates a draft release.
-# Nothing is published: attach the Android APK and publish on GitHub.
+# Runs after each tag build finishes, and by hand. Once all four builds on a tag
+# have passed, it builds and signs the Android APK, checks every file, and
+# creates a draft release. Nothing is published: a maintainer publishes on GitHub.
 on:
+  workflow_run:
+    workflows: [Tests, Build Linux Debian package, Build macOS DMGs, Build Intel Mac Monterey DMG]
+    types: [completed]
   workflow_dispatch:
     inputs:
       tag:
@@ -13,9 +16,102 @@ on:
 permissions:
   contents: read
 
+# One group per tag: the newest waiting run replaces older waiting ones, and it
+# runs last, so it sees every build that has finished.
+concurrency:
+  group: draft-release-${{ inputs.tag || github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
+
 jobs:
+  ready:
+    if: >-
+      github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success'
+      && startsWith(github.event.workflow_run.head_branch, 'v')))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+      tag: ${{ steps.check.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check that every build on the tag passed
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.event.workflow_run.head_branch }}
+          AUTOMATIC: ${{ github.event_name == 'workflow_run' }}
+        run: |
+          args=()
+          if [ "$AUTOMATIC" = true ]; then args+=(--automatic); fi
+          /usr/bin/python3 tools/draft_release.py ready "$TAG" "${args[@]}" --github-output "$GITHUB_OUTPUT"
+
+  android:
+    needs: ready
+    if: needs.ready.outputs.ready == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    environment: android-release
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ needs.ready.outputs.tag }}
+          path: tag
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-disabled: true
+      - name: Install Android platform 37
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0" > /dev/null
+      - name: Download build plugins (retries network errors)
+        working-directory: tag/android
+        run: |
+          for attempt in 1 2 3; do
+            ./gradlew -q help > /dev/null && exit 0
+            echo "Plugin download failed on attempt $attempt; retrying in 20 seconds."
+            sleep 20
+          done
+          exit 1
+      - name: Build and sign the APK and app bundle
+        working-directory: tag/android
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          trap 'rm -f "$RUNNER_TEMP/release.keystore" keystore.properties' EXIT
+          /usr/bin/python3 ../../tools/draft_release.py signing-config "$RUNNER_TEMP/release.keystore" keystore.properties
+          unset ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD
+          ./gradlew --console=plain :vault:test :app:assembleRelease :app:bundleRelease
+      - name: Check the APK is signed with the release key
+        run: /usr/bin/python3 tools/draft_release.py check-apk tag/android/app/build/outputs/apk/release/app-release.apk
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: LocalPassword-android
+          path: |
+            tag/android/app/build/outputs/apk/release/app-release.apk
+            tag/android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 30
+
   draft:
-    if: github.ref == 'refs/heads/main'
+    needs: [ready, android]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -27,11 +123,20 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Collect, check, and create the draft release
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: LocalPassword-android
+          path: ${{ runner.temp }}/android
+      - name: Check every file and create the draft release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ inputs.tag }}
-        run: /usr/bin/python3 tools/draft_release.py draft "$TAG" --out "$RUNNER_TEMP/release" --create
+          TAG: ${{ needs.ready.outputs.tag }}
+          AUTOMATIC: ${{ github.event_name == 'workflow_run' }}
+        run: |
+          args=()
+          if [ "$AUTOMATIC" = true ]; then args+=(--automatic); fi
+          /usr/bin/python3 tools/draft_release.py draft "$TAG" --out "$RUNNER_TEMP/release" \
+            --apk "$RUNNER_TEMP/android/apk/release/app-release.apk" --create "${args[@]}"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
