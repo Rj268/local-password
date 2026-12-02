@@ -67,7 +67,7 @@ git tag v1.32.0
 git push origin v1.32.0
 ```
 
-The tag push runs **Tests** (Windows ZIP), **Build Linux .deb** (one package each on Ubuntu 22.04 and 24.04, byte-for-byte the same), **Build macOS DMGs** (Apple Silicon and Intel), and **Build Intel Mac Monterey DMG**. Each build signs an attestation of what it built. If one did not start, run it on the tag with **Actions → (workflow) → Run workflow**, choosing the tag. Never move or reuse a published tag: attestations name the tag and the commit.
+The tag push runs **Tests** (Windows ZIP), **Build Linux .deb** (one package each on Ubuntu 22.04 and 24.04, with the same files inside), **Build macOS DMGs** (Apple Silicon and Intel), and **Build Intel Mac Monterey DMG**. Each build signs an attestation of what it built. If one did not start, run it on the tag with **Actions → (workflow) → Run workflow**, choosing the tag. Never move or reuse a published tag: attestations name the tag and the commit.
 
 Release only files built this way. Files built on a personal computer have no attestation, and `gh attestation verify` rejects them.
 
@@ -88,7 +88,14 @@ Then, for every `.deb`, `.zip`, and `.dmg` you will publish:
 gh attestation verify FILE --repo Rj268/local-password --source-ref "refs/tags/$TAG" --deny-self-hosted-runners
 ```
 
-`--source-ref` matters: pull-request builds carry valid attestations too, and only this flag tells them apart from the tag build. Do not publish a file that fails. Also read each build's `smoke-test.json` and verification report, and confirm the two `.deb` files have the same SHA-256.
+`--source-ref` matters: pull-request builds carry valid attestations too, and only this flag tells them apart from the tag build. Do not publish a file that fails. Also read each build's `smoke-test.json` and verification report. The two `.deb` files have different SHA-256 sums because each Ubuntu compresses with its own zstd, but what they unpack to must be identical:
+
+```bash
+cmp <(dpkg-deb --fsys-tarfile A.deb) <(dpkg-deb --fsys-tarfile B.deb)
+cmp <(dpkg-deb --ctrl-tarfile A.deb) <(dpkg-deb --ctrl-tarfile B.deb)
+```
+
+Publish the Ubuntu 22.04 build.
 
 ### 6. Android
 
