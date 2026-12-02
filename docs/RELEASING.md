@@ -57,15 +57,15 @@ What every release already has: SHA-256 checksums and a signed GitHub artifact a
 2. Rollback check against the release now on GitHub. Unpack it without installing it, and run the check with this checkout:
 
    ```bash
-   gh release download v1.31.10 --repo Rj268/local-password --pattern 'local-password_*_all.deb' --dir /tmp/previous
-   dpkg -x /tmp/previous/local-password_1.31.10_all.deb /tmp/previous/deb
+   gh release download v1.32.0 --repo Rj268/local-password --pattern 'local-password_*_all.deb' --dir /tmp/previous
+   dpkg -x /tmp/previous/local-password_1.32.0_all.deb /tmp/previous/deb
    python3 tools/upgrade_check.py rollback /tmp/previous/deb/usr/share/local-password
    ```
 
    It must report that the previous release opened the vault this checkout saved, with both secrets, and kept every setting. If it fails, the release would strand anyone who goes back a version; see [Rolling back](#rolling-back).
 3. Bump the version in one commit:
    - `APP_VERSION` in `password_app.py`.
-   - `versionName` and `versionCode` in `android/app/build.gradle.kts`. The version code must be higher than the last published one, and `PUBLISHED_VERSION_CODE` in `tests/test_release_pipeline.py` must hold that last published code.
+   - `versionName` and `versionCode` in `android/app/build.gradle.kts`. The version code must be higher than the last published one, and `PUBLISHED_VERSION` and `PUBLISHED_VERSION_CODE` in `tests/test_release_pipeline.py` must hold the last published release.
    - Rename **Unreleased** in `RELEASE_NOTES.md` to the version.
    - The version mentioned in `README.md`, `packaging/macos/README.md`, `docs/BUILDING.md`, and both `site/` pages.
    - Run `python3 tools/extract_messages.py`.
@@ -132,7 +132,7 @@ Open the draft under **Releases**, read the notes, and download a file or two to
 After publishing:
 
 - On the previous version, **Settings → Check for updates** should now offer the new release.
-- Commit the upgrade fixture made by the new release, so the next release is tested against it: unpack its `.deb` as in step 3, run `python3 tools/upgrade_check.py make /tmp/new/deb/usr/share/local-password`, and set `PUBLISHED_VERSION_CODE` to the new version code.
+- Commit the upgrade fixture made by the new release, so the next release is tested against it: unpack its `.deb` as in step 3, run `python3 tools/upgrade_check.py make /tmp/new/deb/usr/share/local-password`, and set `PUBLISHED_VERSION` and `PUBLISHED_VERSION_CODE` to the new release.
 
 ### 8. Public page copy
 

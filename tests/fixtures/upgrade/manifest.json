@@ -1,5 +1,5 @@
 {
-  "written_by": "1.31.10",
+  "written_by": "1.32.0",
   "passphrase": "upgrade check passphrase",
   "recovery_key": "alpha bravo charlie delta echo foxtrot golf hotel",
   "entries": [
@@ -37,7 +37,10 @@
     "clipboard_clear_seconds": 60,
     "auto_lock_seconds": 900,
     "confirm_before_reveal": true,
-    "lock_on_open": true
+    "lock_on_open": true,
+    "check_updates_weekly": false,
+    "last_update_check": "",
+    "crash_diagnostics": false
   },
   "appearance": "dark"
 }
