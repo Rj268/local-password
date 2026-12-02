@@ -21,6 +21,7 @@ Local Password is a local password manager. This policy describes what the free 
 - **LAN transfer.** Send vault / Receive vault talk to another device you choose on the same Wi-Fi. That is peer-to-peer for the encrypted file, not an upload to Local Password.
 - **Sync folder.** If you choose a sync folder, each device writes its encrypted vault there as a file named with a random device ID. The app or service that shares the folder (Syncthing, Dropbox, and so on) carries that file under its own privacy policy and can see its name, size, and change times, not its contents. The passphrase and recovery key are never written to the folder.
 - **Browser extension.** The Chrome, Brave, and Firefox extension talks only to the desktop app on the same computer. It receives only the login you approve, writes it into the page you are on, and stores or sends nothing else.
+- **Support the project.** On the desktop, **Support the project** in Settings opens a web page in your browser when you click it. The app sends nothing, and it never learns whether you sponsor.
 
 ## What we do not collect
 
@@ -29,6 +30,7 @@ The free core does not collect names, emails, vault contents, usage analytics, a
 ## Third parties
 
 - **Have I Been Pwned** — only if you run a breach check. See [haveibeenpwned.com](https://haveibeenpwned.com/).
+- **GitHub Sponsors** — only if you choose to sponsor, on GitHub's website under GitHub's privacy statement.
 - Your operating system and other apps may keep clipboard contents after a copy. Clipboard clear in Local Password is best-effort.
 
 ## Contact
