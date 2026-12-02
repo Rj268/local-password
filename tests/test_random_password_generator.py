@@ -609,12 +609,10 @@ class GeneratePassphraseTests(unittest.TestCase):
             self.assertEqual(check.call_count, 1)
 
     def test_redrawing_is_bounded(self) -> None:
-        with patch.object(generator, "passphrase_problem", return_value="no"), patch.object(
-            generator.secrets, "choice", wraps=generator.secrets.choice
-        ) as choice:
+        with patch.object(generator, "passphrase_problem", return_value="no") as check:
             passphrase = generator.generate_passphrase(4, wordlist=self.words)
-        self.assertEqual(len(passphrase.split(" ")), 4)
-        self.assertEqual(choice.call_count, 4 * generator.PASSPHRASE_DRAW_ATTEMPTS)
+        self.assertEqual(len(set(passphrase.split(" "))), 4)
+        self.assertEqual(check.call_count, generator.PASSPHRASE_DRAW_ATTEMPTS)
 
     def test_a_list_shorter_than_the_word_count_still_fills_every_word(self) -> None:
         self.assertEqual(generator.generate_passphrase(5, wordlist=("solo",)), "solo solo solo solo solo")
