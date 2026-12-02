@@ -1,0 +1,7 @@
+• Carpeta de sincronización: tu bóveda al día en todos tus dispositivos con Syncthing o una app similar.
+• Guarda claves de dos pasos (TOTP) y copia el código actual.
+• Autocompletar ofrece guardar inicios de sesión nuevos.
+• Las contraseñas se bloquean al salir de la app (a los 5 minutos por defecto).
+• Comprobación más estricta de las frases de contraseña nuevas.
+• Enviar bóveda se detiene tras tres códigos incorrectos.
+• Diagnóstico de fallos opcional que no sale del teléfono.
