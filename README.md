@@ -49,6 +49,10 @@ Optional breach checks contact Have I Been Pwned using a short hash prefix. Clip
 - [Release checklist](docs/RELEASING.md)
 - [macOS packaging](packaging/macos/README.md)
 
+## Support the project
+
+Local Password is free for everyone, with no ads, tracking, or paid features. Donations through [GitHub Sponsors](https://github.com/sponsors/Rj268) pay for code signing, store accounts, and an independent security review. Sponsors get the same app as everyone else. [Supporting Local Password](docs/SUSTAINABILITY.md) lists the costs and what has been paid so far.
+
 ## License and credits
 
 Local Password uses the [MIT License](LICENSE). The unmodified EFF large wordlist was created by Joseph Bonneau and the Electronic Frontier Foundation and is used under [CC BY 3.0 US](eff_large_wordlist.LICENSE.txt). EFF does not endorse this project.

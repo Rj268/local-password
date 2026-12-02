@@ -23,14 +23,14 @@ Have an independent review of:
 - Desktop and Android clients
 - Optional HIBP breach-check path
 
-Until that lands, say clearly that the project has not had a formal audit.
+Until that lands, say clearly that the project has not had a formal audit. [Supporting Local Password](SUSTAINABILITY.md) lists the programs that fund audits of open-source privacy tools.
 
 ### 2. Code signing
 
 - **Windows:** Sign `LocalPassword.exe` (and the installer/zip contents as needed) with a code-signing certificate so SmartScreen warnings ease over time.
 - **macOS:** Use Developer ID signing and notarization for notarized distribution. Existing DMGs are not notarized.
 
-Until signed, keep the “More info → Run anyway” note in `SHARE.txt`.
+Until signed, keep the “More info → Run anyway” note in `SHARE.txt`. The costs and free signing options are in [Supporting Local Password](SUSTAINABILITY.md); update its **Paid yet** column when one is paid.
 
 ### 3. Build the shareable packages
 
