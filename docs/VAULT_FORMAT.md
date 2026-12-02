@@ -117,8 +117,10 @@ that version), and recent deletions. `folder_sync.py` describes the merge.
 - A new layout would get a new magic (such as `LPV3`). Older versions reject a
   file whose magic they do not know as damaged, and do not change it. A
   release that starts writing a new layout cannot be rolled back without the
-  older app losing access to vaults saved since; `docs/RELEASING.md` covers
-  this.
+  older app losing access to vaults saved since; [Rolling back](RELEASING.md#rolling-back)
+  says how to ship such a change in two releases. `tools/upgrade_check.py rollback`
+  checks, before each release, that the previous release still opens what this
+  one saves.
 
 ## Test vectors
 

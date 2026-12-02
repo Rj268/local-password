@@ -92,3 +92,22 @@ class ReleasePipelineTests(unittest.TestCase):
         for update in watched.values():
             self.assertEqual(update["schedule"]["interval"], "weekly")
             self.assertEqual(len(update["groups"]), 1)
+
+
+# The version code of the newest APK on GitHub Releases (1.31.10).
+PUBLISHED_VERSION_CODE = 13111
+
+
+class VersionTests(unittest.TestCase):
+    def test_desktop_and_android_share_one_version(self) -> None:
+        gradle = (ROOT / "android/app/build.gradle.kts").read_text(encoding="utf-8")
+        app = (ROOT / "password_app.py").read_text(encoding="utf-8")
+        desktop = re.search(r'^APP_VERSION = "([^"]+)"$', app, re.M).group(1)
+        android = re.search(r'versionName = "([^"]+)"', gradle).group(1)
+        code = int(re.search(r"versionCode = (\d+)", gradle).group(1))
+        self.assertEqual(desktop, android)
+        self.assertRegex(desktop, r"^\d+\.\d+\.\d+$")
+        # Android refuses an update whose version code is not higher than the installed one.
+        self.assertGreaterEqual(code, PUBLISHED_VERSION_CODE)
+        if desktop != "1.31.10":
+            self.assertGreater(code, PUBLISHED_VERSION_CODE)

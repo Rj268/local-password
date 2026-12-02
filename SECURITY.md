@@ -23,6 +23,8 @@ Local Password encrypts saved passwords on this computer. It is not a guarantee 
 - Logins saved from Android's save prompt stay in the app's memory behind a one-time token until you unlock the vault and approve them, for at most 10 minutes. The password is never put in an Intent.
 - The browser extension's native host asks the open desktop app over a local socket (a named pipe on Windows). Each side proves it holds a 32-byte random key that the app writes to the vault folder with owner-only permissions at start-up and deletes when it quits. Requests and replies are length-limited JSON, a reply is accepted only for the site that was asked, and every fill still needs your approval in the app.
 - A sync folder holds one file per device, sealed with the vault key like the vault itself (AES-GCM), so the service that shares the folder sees only file names (a random device ID), sizes, and times. The passphrase and recovery key are never written there. A file that does not open with this vault's key is never merged; it is listed as another passphrase until you enter that passphrase. A file that fails authentication is skipped and reported, and a device's own file is used as the merge base only when it is byte-for-byte the one it last wrote, so a replaced or damaged file cannot turn into deletions.
+- The optional update check (desktop) asks GitHub's API for the newest release tag and uses only its version number. It builds the release-page link itself, never follows links from the reply, and never downloads or installs anything, so a forged reply can at worst show a wrong version number.
+- Opt-in crash diagnostics record only the error type and the file, line, and function of each step in the code, never error messages or values, so a record cannot contain a password. They are kept on the device (at most 20) and deleted when the switch is turned off.
 - Optional breach checks use Have I Been Pwned’s k-anonymity range API: only the first five characters of a SHA-1 password hash leave this computer. The password, full hash, vault file, and passphrase are never sent. Results stay in the current unlocked session.
 
 ## What is not guaranteed
@@ -34,6 +36,7 @@ Local Password encrypts saved passwords on this computer. It is not a guarantee 
 - Auto-lock hides decrypted entries after idle time in this app session. It does not erase residual memory the operating system may still hold. On the desktop, an open dialog is closed when auto-lock fires, and unsaved edits in it are discarded.
 - The one-copy check uses operating-system file locks in the vault folder. On network or synced folders that cannot lock, a second copy can open; the check before each save still refuses to overwrite a changed file. The check covers copies under the same user account and data folder only.
 - Lock on open is optional and off by default. When on, the app prompts for the passphrase at startup if a vault already exists.
+- The update check and the weekly check send a request to api.github.com, which sees this computer's IP address. The app has no automatic updater: installing a new version is up to you, and so is checking the download ([Checking a download](#checking-a-download)).
 - Breach checks need a network request to api.pwnedpasswords.com when you choose Check breaches. Turning the machine offline simply means that check cannot run; the vault still works.
 - Generator strength labels estimate search-space size from length and alphabet (or word count), which is accurate for generated passwords. The vault passphrase check and the saved-password health check use a pattern-aware estimate instead. None is a proof that a password is safe against every attacker. The pattern estimate only knows the EFF word list, a short common-password list, keyboard rows, sequences, years, and repeats; for example, it misses keyboard zig-zags such as `1q2w3e4r5t6y`.
 - Android Autofill does not check Digital Asset Links, so a native app that has never been linked to a login is offered every login, with a warning. Check the app before you choose one. A browser missing from the bundled list is treated as an app until the list is refreshed.
@@ -51,10 +54,10 @@ Every release lists the SHA-256 of each file in `SHA256SUMS.txt`. Check a downlo
 From the release after 1.31.10, the Windows ZIP, Linux `.deb`, and macOS DMGs are built by GitHub Actions from the tagged commit, and each carries a signed [GitHub artifact attestation](https://docs.github.com/actions/security-for-github-actions/using-artifact-attestations) (Sigstore). With the GitHub CLI, run:
 
 ```sh
-gh attestation verify LocalPassword-windows.zip --repo Rj268/local-password
+gh attestation verify LocalPassword-windows.zip --repo Rj268/local-password --source-ref refs/tags/v1.32.0
 ```
 
-It succeeds only when the file is byte-for-byte what this repository's workflow built, and it names the workflow and commit. Version 1.31.10 and earlier were built before this and have no attestation.
+Use the version you downloaded in `--source-ref`. The check succeeds only when the file is byte-for-byte what this repository's workflow built from that release tag. Without `--source-ref`, a file built for a pull request would also pass. Version 1.31.10 and earlier were built before this and have no attestation.
 
 The Android APK is signed with the project's release key. `apksigner verify --print-certs` must report the certificate SHA-256 digest `bb632177825face88f440d8acfa9a32b67f4d046be2e671f85edb28bde4e6ba7`, and Android refuses to update an installed copy with an APK signed by any other key.
 
