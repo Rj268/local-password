@@ -51,7 +51,7 @@ Local Password encrypts saved passwords on this computer. It is not a guarantee 
 
 Every release lists the SHA-256 of each file in `SHA256SUMS.txt`. Check a download with `sha256sum -c --ignore-missing SHA256SUMS.txt` (Linux), `shasum -a 256 FILE` (macOS), or `Get-FileHash FILE` (Windows PowerShell). A matching checksum shows the file arrived intact; it does not show who made it, because the list sits beside the file.
 
-From the release after 1.31.10, the Windows ZIP, Linux `.deb`, and macOS DMGs are built by GitHub Actions from the tagged commit, and each carries a signed [GitHub artifact attestation](https://docs.github.com/actions/security-for-github-actions/using-artifact-attestations) (Sigstore). With the GitHub CLI, run:
+From 1.32.0, the Windows ZIP, Linux `.deb`, and macOS DMGs are built by GitHub Actions from the tagged commit, and each carries a signed [GitHub artifact attestation](https://docs.github.com/actions/security-for-github-actions/using-artifact-attestations) (Sigstore). With the GitHub CLI, run:
 
 ```sh
 gh attestation verify LocalPassword-windows.zip --repo Rj268/local-password --source-ref refs/tags/v1.32.0
