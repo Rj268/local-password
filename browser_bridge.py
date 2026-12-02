@@ -174,8 +174,10 @@ class BridgeServer:
             pass
         if listener is not None:
             # Closing does not wake a thread blocked in accept(); a throwaway connection does.
+            # It must not authenticate: if the listener thread has already exited, nothing
+            # answers the handshake and stop() would wait forever.
             try:
-                Client(self.address, family=_family(), authkey=b"stop").close()
+                Client(self.address, family=_family()).close()
             except Exception:
                 pass
             try:

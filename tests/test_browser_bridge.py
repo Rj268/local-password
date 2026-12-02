@@ -146,6 +146,15 @@ class BridgeRoundTripTests(unittest.TestCase):
         if sys.platform != "win32":
             self.assertFalse(Path(server.address).exists())
 
+    def test_stopping_returns_when_the_listener_thread_is_not_accepting(self):
+        # A busy machine can run stop() before the listener thread reaches accept().
+        with mock.patch.object(bridge.BridgeServer, "_serve", lambda self: None):
+            server = self.serve(lambda origin: {"ok": False, "error": "cancelled"})
+        stopped = threading.Event()
+        threading.Thread(target=lambda: (server.stop(), stopped.set()), daemon=True).start()
+        self.assertTrue(stopped.wait(5))
+        self.assertFalse(server.key_path.exists())
+
 
 if __name__ == "__main__":
     unittest.main()
