@@ -11,6 +11,9 @@ object Generator {
     const val WEAK_ENTROPY_BITS = 50.0
     const val VERY_STRONG_ENTROPY_BITS = 100.0
     const val METER_CAP_BITS = 256.0
+    // Rejected draws are about 1 in 2,000 at four words, so 100 tries never run out in practice.
+    const val PASSPHRASE_DRAW_ATTEMPTS = 100
+    const val PASSPHRASE_CHECK_BELOW_BITS = 80.0
     private const val PUNCTUATION = "!\"#\$%&'()*+,-./:;<=>?@[\\]^_`{|}~"
     private const val DIGITS = "0123456789"
     private const val LOWER = "abcdefghijklmnopqrstuvwxyz"
@@ -44,15 +47,44 @@ object Generator {
         return chars.joinToString("")
     }
 
-    fun passphrase(wordCount: Int, words: List<String>): String {
+    /**
+     * [wordCount] different words. From four to six EFF words, a draw
+     * [PassphrasePolicy.problem] would reject is drawn again, so a suggestion is always
+     * accepted as a vault passphrase. Seven or more words skip the slow check: even the
+     * seven most common EFF words score about 64 bits. Matches the desktop generator.
+     */
+    fun passphrase(wordCount: Int, words: List<String>, vocabulary: Set<String> = words.toSet()): String =
+        passphrase(wordCount, words, vocabulary) { random.nextInt(it) }
+
+    internal fun passphrase(wordCount: Int, words: List<String>, vocabulary: Set<String>, pick: (Int) -> Int): String {
+        checkWords(wordCount, words)
+        val distinct = words.toSet().size
+        val bits = passphraseBits(wordCount, words.size)
+        val check = bits >= PassphrasePolicy.MIN_BITS && bits < PASSPHRASE_CHECK_BELOW_BITS
+        var passphrase = ""
+        repeat(PASSPHRASE_DRAW_ATTEMPTS) {
+            val chosen = ArrayList<String>(wordCount)
+            while (chosen.size < wordCount) {
+                val word = words[pick(words.size)]
+                if (word !in chosen || distinct < wordCount) chosen.add(word)
+            }
+            passphrase = chosen.joinToString(" ")
+            if (!check || PassphrasePolicy.problem(passphrase, vocabulary) == null) return passphrase
+        }
+        return passphrase
+    }
+
+    fun recoveryKey(words: List<String>): String {
+        checkWords(Vault.RECOVERY_WORD_COUNT, words)
+        return List(Vault.RECOVERY_WORD_COUNT) { words[random.nextInt(words.size)] }.joinToString(" ")
+    }
+
+    private fun checkWords(wordCount: Int, words: List<String>) {
         if (wordCount < 1 || wordCount > 20) {
             throw VaultException(VaultText.text("Word count must be between 1 and 20."))
         }
         if (words.isEmpty()) throw VaultException(VaultText.text("The passphrase word list is empty."))
-        return List(wordCount) { words[random.nextInt(words.size)] }.joinToString(" ")
     }
-
-    fun recoveryKey(words: List<String>): String = passphrase(Vault.RECOVERY_WORD_COUNT, words)
 
     fun characterBits(length: Int, pool: String): Double = entropy(length, unique(pool).length)
 

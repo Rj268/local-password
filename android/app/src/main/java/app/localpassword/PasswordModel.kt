@@ -259,7 +259,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                 val wordlist = words
                 val made = withContext(Dispatchers.Default) {
                     if (useWords) {
-                        val text = Generator.passphrase(count, wordlist)
+                        val text = Generator.passphrase(count, wordlist, wordSet)
                         val bits = Generator.passphraseBits(count, wordlist.size)
                         Made(text, bits, if (Generator.isStrong(bits)) "" else text(R.string.add_words_to_reach_a_strong))
                     } else {
