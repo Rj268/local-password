@@ -87,7 +87,7 @@ class SiteTests(unittest.TestCase):
     def test_both_languages_have_the_same_sections_and_table(self) -> None:
         english, spanish = self.pages["en"], self.pages["es"]
         self.assertEqual(english.ids(), spanish.ids())
-        self.assertTrue({"features", "compare", "security", "download"} <= english.ids())
+        self.assertTrue({"features", "compare", "security", "download", "support"} <= english.ids())
         for tag in ("tr", "th", "td", "li", "h3", "img"):
             self.assertEqual(len(english.all(tag)), len(spanish.all(tag)), tag)
 
@@ -105,8 +105,10 @@ class SiteTests(unittest.TestCase):
 
     def test_honest_limits_stay_on_the_page(self) -> None:
         required = {
-            "en": ["Not yet", "No iPhone app.", "not code-signed", "There is no backdoor", "more than 180 days"],
-            "es": ["Todavía no", "No hay app para iPhone.", "no están firmadas", "No hay puerta trasera", "más de 180 días"],
+            "en": ["Not yet", "No iPhone app.", "not code-signed", "There is no backdoor", "more than 180 days",
+                   "no paid features", "Sponsors get the same app as everyone else"],
+            "es": ["Todavía no", "No hay app para iPhone.", "no están firmadas", "No hay puerta trasera", "más de 180 días",
+                   "sin funciones de pago", "Quien patrocina recibe la misma app que todos"],
         }
         for lang, phrases in required.items():
             text = " ".join("".join(self.pages[lang].text).split())
