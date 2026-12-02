@@ -6,7 +6,9 @@ import contextlib
 import hashlib
 import io
 import json
+import os
 import shutil
+import stat
 import sys
 import tempfile
 import unittest
@@ -97,6 +99,126 @@ class BuildRunTests(unittest.TestCase):
         self.assertIn("Build macOS DMGs: completed failure", message)
         self.assertIn("Build Intel Mac Monterey DMG: no run for v1.32.0", message)
         self.assertNotIn("Tests", message)
+
+
+class ReadyTests(unittest.TestCase):
+    def gh(self, release: str = "missing", builds: str = "success", tag_exists: bool = True):
+        def run(*command):
+            if command[:2] == ("git", "rev-parse"):
+                self.assertEqual(command[-1], "refs/tags/v1.32.0^{commit}")
+                if not tag_exists:
+                    raise dr.ReleaseError("git rev-parse --verify failed: fatal: Needed a single revision")
+                return COMMIT + "\n"
+            if command[:3] == ("gh", "run", "list"):
+                return json.dumps([
+                    {"name": name, "databaseId": 1, "headBranch": "v1.32.0", "status": "completed", "conclusion": builds}
+                    for name in dr.BUILDS
+                ])
+            if command[:3] == ("gh", "release", "view"):
+                if release == "missing":
+                    raise dr.ReleaseError("gh release view failed: release not found")
+                if release == "offline":
+                    raise dr.ReleaseError("gh release view failed: error connecting to api.github.com")
+                return '{"tagName": "v1.32.0"}'
+            if command[:3] == ("git", "show", "v1.32.0:password_app.py"):
+                return 'APP_VERSION = "1.32.0"\n'
+            if command[:3] == ("git", "show", "v1.32.0:android/app/build.gradle.kts"):
+                return 'versionCode = 13112\nversionName = "1.32.0"\n'
+            if command[:3] == ("git", "show", "v1.32.0:RELEASE_NOTES.md"):
+                return NOTES
+            raise AssertionError(command)
+        return run
+
+    def quietly(self, call):
+        with contextlib.redirect_stdout(io.StringIO()) as printed:
+            result = call()
+        return result, printed.getvalue()
+
+    def test_a_tag_whose_builds_passed_and_has_no_release_is_ready(self) -> None:
+        for automatic in (False, True):
+            with self.subTest(automatic=automatic):
+                self.assertTrue(self.quietly(lambda: dr.ready("v1.32.0", automatic, self.gh()))[0])
+
+    def test_automatic_runs_wait_quietly(self) -> None:
+        cases = {
+            "already released": ("v1.32.0", self.gh(release="published")),
+            "builds failed": ("v1.32.0", self.gh(builds="failure")),
+            "no such tag": ("v1.32.0", self.gh(tag_exists=False)),
+            "a branch, not a tag": ("main", self.gh()),
+        }
+        for case, (tag, gh) in cases.items():
+            with self.subTest(case=case):
+                ready, printed = self.quietly(lambda: dr.ready(tag, True, gh))
+                self.assertFalse(ready)
+                self.assertTrue(printed.startswith("Not drafting: "))
+                with self.assertRaises(dr.NotReady):
+                    dr.ready(tag, False, gh)
+
+    def test_an_unexpected_error_fails_even_when_automatic(self) -> None:
+        with self.assertRaises(dr.ReleaseError) as caught:
+            dr.ready("v1.32.0", True, self.gh(release="offline"))
+        self.assertNotIsInstance(caught.exception, dr.NotReady)
+
+    def test_an_automatic_draft_skips_a_release_that_already_exists(self) -> None:
+        out = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, out)
+        result, printed = self.quietly(lambda: dr.draft("v1.32.0", out, True, automatic=True, gh=self.gh(release="draft")))
+        self.assertIsNone(result)
+        self.assertIn("already exists", printed)
+        with self.assertRaises(dr.ReleaseError):
+            dr.draft("v1.32.0", out, True, gh=self.gh(release="draft"))
+        self.assertEqual(list(out.iterdir()), [])
+
+
+class SigningConfigTests(unittest.TestCase):
+    SECRETS = {
+        "ANDROID_KEYSTORE_BASE64": "a2V5c3RvcmUgYnl0ZXM=\n",
+        "ANDROID_KEYSTORE_PASSWORD": r"p@ss=w:rd\x y #!",
+        "ANDROID_KEY_ALIAS": "localpassword",
+        "ANDROID_KEY_PASSWORD": "second secret",
+    }
+
+    def setUp(self) -> None:
+        self.folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.folder)
+        self.keystore = self.folder / "release.keystore"
+        self.properties = self.folder / "keystore.properties"
+
+    def test_values_are_escaped_for_java_properties(self) -> None:
+        self.assertEqual(dr.properties_value("plain-Text_1.2"), "plain-Text_1.2")
+        self.assertEqual(dr.properties_value(r"a\b=c:d #!"), r"a\\b\=c\:d\ \#\!")
+        self.assertEqual(dr.properties_value(" lead\ttab\nline"), r"\ lead\ttab\nline")
+        self.assertEqual(dr.properties_value("é🔒"), r"\u00E9\uD83D\uDD12")
+
+    def test_the_keystore_and_properties_are_written_privately(self) -> None:
+        dr.signing_config(self.keystore, self.properties, self.SECRETS)
+        self.assertEqual(self.keystore.read_bytes(), b"keystore bytes")
+        self.assertEqual(self.properties.read_text(encoding="ascii").splitlines(), [
+            f"storeFile={dr.properties_value(str(self.keystore.resolve()))}",
+            r"storePassword=p@ss\=w\:rd\\x\ y\ \#\!",
+            "keyAlias=localpassword",
+            r"keyPassword=second\ secret",
+        ])
+        if os.name == "posix":
+            for path in (self.keystore, self.properties):
+                self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600)
+
+    def test_missing_secrets_are_named_without_their_values(self) -> None:
+        secrets = {**self.SECRETS, "ANDROID_KEY_ALIAS": "", "ANDROID_KEY_PASSWORD": ""}
+        del secrets["ANDROID_KEYSTORE_BASE64"]
+        with self.assertRaises(dr.ReleaseError) as caught:
+            dr.signing_config(self.keystore, self.properties, secrets)
+        message = str(caught.exception)
+        for name in ("ANDROID_KEYSTORE_BASE64", "ANDROID_KEY_ALIAS", "ANDROID_KEY_PASSWORD"):
+            self.assertIn(name, message)
+        self.assertNotIn(self.SECRETS["ANDROID_KEYSTORE_PASSWORD"], message)
+        self.assertFalse(self.keystore.exists() or self.properties.exists())
+
+    def test_a_keystore_that_is_not_base64_is_refused(self) -> None:
+        for value in ("abc", "!!!!"):
+            with self.subTest(value=value), self.assertRaises(dr.ReleaseError):
+                dr.signing_config(self.keystore, self.properties, {**self.SECRETS, "ANDROID_KEYSTORE_BASE64": value})
+        self.assertFalse(self.properties.exists())
 
 
 class DownloadedFileTests(unittest.TestCase):

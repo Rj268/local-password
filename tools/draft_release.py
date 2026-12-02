@@ -1,17 +1,30 @@
 #!/usr/bin/env python3
 """Collect a tag's CI builds, check them, and create a draft GitHub release.
 
-    draft_release.py draft v1.32.0 --out DIR [--create]
+    draft_release.py ready v1.32.0 [--automatic] [--github-output FILE]
+    draft_release.py draft v1.32.0 --out DIR [--apk APK] [--create]
     draft_release.py add-apk v1.32.0 LocalPassword-1.32.0-android.apk
+    draft_release.py check-apk APK
+    draft_release.py signing-config KEYSTORE PROPERTIES
+
+``ready`` reports whether every build on the tag has passed and no release
+exists yet; with ``--automatic`` it says so instead of failing, because the
+Draft release workflow runs after each build finishes.
 
 ``draft`` finds the tag's Tests, Linux, macOS, and Monterey builds, downloads
 their files, and checks each one: the build finished, its reports passed, its
 attestation names the tag and commit, and both Linux packages unpack to the
 same files. It then writes SHA256SUMS.txt and the release notes into DIR.
-With ``--create`` it creates the release as a draft; nothing is published.
+``--apk`` adds a signed Android APK after checking its certificate. With
+``--create`` it creates the release as a draft; nothing is published.
 
-``add-apk`` attaches the Android APK built on the maintainer's computer to that
-draft and adds its line to SHA256SUMS.txt.
+``add-apk`` attaches an APK built elsewhere to that draft and adds its line to
+SHA256SUMS.txt.
+
+``signing-config`` writes the release keystore and the ``keystore.properties``
+the Android build reads from the ANDROID_KEYSTORE_BASE64,
+ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, and ANDROID_KEY_PASSWORD
+environment variables, so CI can sign any tag without changing the build.
 
 Needs ``git`` and an authenticated ``gh``; ``draft`` also needs ``dpkg-deb``.
 """
@@ -19,6 +32,8 @@ Needs ``git`` and an authenticated ``gh``; ``draft`` also needs ``dpkg-deb``.
 from __future__ import annotations
 
 import argparse
+import base64
+import binascii
 import hashlib
 import json
 import os
@@ -37,12 +52,17 @@ BUILDS = ("Tests", "Build Linux Debian package", "Build macOS DMGs", "Build Inte
 PUBLISHED_DEB_BUILD = "LocalPassword-linux-ubuntu-22.04"
 OTHER_DEB_BUILD = "LocalPassword-linux-ubuntu-24.04"
 SUMS = "SHA256SUMS.txt"
+SIGNING_SECRETS = ("ANDROID_KEYSTORE_BASE64", "ANDROID_KEYSTORE_PASSWORD", "ANDROID_KEY_ALIAS", "ANDROID_KEY_PASSWORD")
 
 Run = Callable[..., str]
 
 
 class ReleaseError(Exception):
     pass
+
+
+class NotReady(ReleaseError):
+    """The tag cannot be drafted yet, or is already released."""
 
 
 def run(*command: str, cwd: Path = ROOT) -> str:
@@ -55,7 +75,7 @@ def run(*command: str, cwd: Path = ROOT) -> str:
 def version_of(tag: str) -> str:
     match = re.fullmatch(r"v(\d+\.\d+\.\d+)", tag)
     if not match:
-        raise ReleaseError(f"{tag!r} is not a release tag like v1.32.0.")
+        raise NotReady(f"{tag!r} is not a release tag like v1.32.0.")
     return match.group(1)
 
 
@@ -137,7 +157,7 @@ def tag_runs(tag: str, commit: str, gh: Run = run) -> dict[str, int]:
             continue
         chosen[name] = newest["databaseId"]
     if problems:
-        raise ReleaseError("Builds are not ready: " + "; ".join(problems) + ".")
+        raise NotReady("Builds are not ready: " + "; ".join(problems) + ".")
     return chosen
 
 
@@ -199,13 +219,101 @@ def write_sums(folder: Path, names: list[str]) -> Path:
     return path
 
 
-def draft(tag: str, out: Path, create: bool, gh: Run = run) -> Path:
+def tag_commit(tag: str, git: Run = run) -> str:
+    version_of(tag)
+    try:
+        return git("git", "rev-parse", "--verify", f"refs/tags/{tag}^{{commit}}").strip()
+    except ReleaseError:
+        raise NotReady(f"There is no tag {tag}.") from None
+
+
+def release_exists(tag: str, gh: Run = run) -> bool:
+    try:
+        gh("gh", "release", "view", tag, "--repo", REPO, "--json", "tagName")
+    except ReleaseError as exc:
+        if "release not found" in str(exc):
+            return False
+        raise
+    return True
+
+
+def ready(tag: str, automatic: bool, gh: Run = run) -> bool:
+    try:
+        tag_runs(tag, tag_commit(tag, gh), gh)
+        if release_exists(tag, gh):
+            raise NotReady(f"A release for {tag} already exists.")
+    except NotReady as exc:
+        if not automatic:
+            raise
+        print(f"Not drafting: {exc}")
+        return False
+    print(f"Every build for {tag} passed and it has no release yet.")
+    return True
+
+
+def check_apk(apk: Path, gh: Run = run) -> None:
+    if not apk.is_file():
+        raise ReleaseError(f"{apk} does not exist.")
+    certs = gh(apksigner(), "verify", "--print-certs", str(apk))
+    if f"certificate SHA-256 digest: {APK_CERT_SHA256}" not in certs:
+        raise ReleaseError(f"{apk.name} is not signed with the release key ({APK_CERT_SHA256[:16]}…).")
+
+
+def properties_value(text: str) -> str:
+    """Escape text the way java.util.Properties.store does, for keystore.properties."""
+    escaped = []
+    for char in text:
+        if char in "\\=:#! ":
+            escaped.append("\\" + char)
+        elif char in "\t\n\r\f":
+            escaped.append({"\t": "\\t", "\n": "\\n", "\r": "\\r", "\f": "\\f"}[char])
+        elif " " < char <= "~":
+            escaped.append(char)
+        else:
+            units = char.encode("utf-16-be")
+            escaped.extend(f"\\u{units[i]:02X}{units[i + 1]:02X}" for i in range(0, len(units), 2))
+    return "".join(escaped)
+
+
+def signing_config(keystore: Path, properties: Path, env: dict[str, str] | None = None) -> None:
+    env = os.environ if env is None else env
+    missing = [name for name in SIGNING_SECRETS if not env.get(name)]
+    if missing:
+        raise ReleaseError(f"Add these secrets to the android-release environment: {', '.join(missing)}.")
+    try:
+        key = base64.b64decode(env["ANDROID_KEYSTORE_BASE64"])
+    except (binascii.Error, ValueError):
+        raise ReleaseError("ANDROID_KEYSTORE_BASE64 is not base64.") from None
+    if not key:
+        raise ReleaseError("ANDROID_KEYSTORE_BASE64 decodes to nothing.")
+    values = {
+        "storeFile": str(keystore.resolve()),
+        "storePassword": env["ANDROID_KEYSTORE_PASSWORD"],
+        "keyAlias": env["ANDROID_KEY_ALIAS"],
+        "keyPassword": env["ANDROID_KEY_PASSWORD"],
+    }
+    for path, data in ((keystore, key), (properties, "".join(
+        f"{name}={properties_value(value)}\n" for name, value in values.items()).encode("ascii"))):
+        descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(descriptor, "wb") as handle:
+            handle.write(data)
+
+
+def draft(
+    tag: str, out: Path, create: bool, apk: Path | None = None, automatic: bool = False, gh: Run = run
+) -> Path | None:
     version = version_of(tag)
-    commit = gh("git", "rev-parse", f"{tag}^{{commit}}").strip()
+    commit = tag_commit(tag, gh)
     _, version_code = tag_versions(tag, gh)
     section = notes_section(gh("git", "show", f"{tag}:RELEASE_NOTES.md"), version)
-    if create and subprocess.run(["gh", "release", "view", tag, "--repo", REPO], capture_output=True).returncode == 0:
+    if create and release_exists(tag, gh):
+        if automatic:
+            print(f"Not drafting: a release for {tag} already exists.")
+            return None
         raise ReleaseError(f"A release for {tag} already exists.")
+    if apk is not None:
+        check_apk(apk, gh)
+        print(f"{apk.name} is signed with the release key.")
     runs = tag_runs(tag, commit, gh)
     downloads = out / "downloads"
     for name, run_id in runs.items():
@@ -222,6 +330,8 @@ def draft(tag: str, out: Path, create: bool, gh: Run = run) -> Path:
     print(f"All {len(files) + 1} files are attested for refs/tags/{tag} at {commit[:7]}.")
     staged = out / tag
     staged.mkdir(parents=True, exist_ok=True)
+    if apk is not None:
+        files[f"LocalPassword-{version}-android.apk"] = apk
     for name, path in files.items():
         shutil.copyfile(path, staged / name)
     sums = write_sums(staged, list(files))
@@ -234,7 +344,8 @@ def draft(tag: str, out: Path, create: bool, gh: Run = run) -> Path:
             "--title", f"Local Password {version}", "--notes-file", str(notes),
             *[str(staged / name) for name in sorted(files)], str(sums),
         )
-        print(f"Created a draft release for {tag}. Add the Android APK with add-apk, then publish it on GitHub.")
+        missing = "" if apk is not None else " Add the Android APK with add-apk, then"
+        print(f"Created a draft release for {tag}.{missing} Publish it on GitHub when it looks right.")
     return staged
 
 
@@ -252,11 +363,7 @@ def apksigner() -> str:
 def add_apk(tag: str, apk: Path, gh: Run = run) -> None:
     version = version_of(tag)
     name = f"LocalPassword-{version}-android.apk"
-    if not apk.is_file():
-        raise ReleaseError(f"{apk} does not exist.")
-    certs = gh(apksigner(), "verify", "--print-certs", str(apk))
-    if f"certificate SHA-256 digest: {APK_CERT_SHA256}" not in certs:
-        raise ReleaseError(f"{apk.name} is not signed with the release key ({APK_CERT_SHA256[:16]}…).")
+    check_apk(apk, gh)
     if gh("gh", "release", "view", tag, "--repo", REPO, "--json", "isDraft", "--jq", ".isDraft").strip() != "true":
         raise ReleaseError(f"The {tag} release is already published; add-apk only changes a draft.")
     with tempfile.TemporaryDirectory() as temp:
@@ -275,17 +382,40 @@ def add_apk(tag: str, apk: Path, gh: Run = run) -> None:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     commands = parser.add_subparsers(dest="command", required=True)
+    ready_parser = commands.add_parser("ready", help="check that the tag's builds passed and it has no release")
+    ready_parser.add_argument("tag")
+    ready_parser.add_argument("--automatic", action="store_true", help="report not-ready instead of failing")
+    ready_parser.add_argument("--github-output", type=Path, help="append ready=true|false and tag= to this file")
     draft_parser = commands.add_parser("draft", help="collect, check, and optionally create the draft release")
     draft_parser.add_argument("tag")
     draft_parser.add_argument("--out", type=Path, required=True)
+    draft_parser.add_argument("--apk", type=Path, help="signed Android APK to include")
     draft_parser.add_argument("--create", action="store_true", help="create the draft release on GitHub")
+    draft_parser.add_argument("--automatic", action="store_true", help="skip quietly if the release already exists")
     apk_parser = commands.add_parser("add-apk", help="attach the signed Android APK to the draft release")
     apk_parser.add_argument("tag")
     apk_parser.add_argument("apk", type=Path)
+    check_parser = commands.add_parser("check-apk", help="check an APK is signed with the release key")
+    check_parser.add_argument("apk", type=Path)
+    signing_parser = commands.add_parser("signing-config", help="write the keystore and keystore.properties for CI")
+    signing_parser.add_argument("keystore", type=Path)
+    signing_parser.add_argument("properties", type=Path)
     args = parser.parse_args(argv)
     try:
-        if args.command == "draft":
-            draft(args.tag, args.out, args.create)
+        if args.command == "ready":
+            is_ready = ready(args.tag, args.automatic)
+            if args.github_output:
+                with args.github_output.open("a", encoding="utf-8") as output:
+                    output.write(f"ready={'true' if is_ready else 'false'}\n")
+                    if is_ready:
+                        output.write(f"tag={args.tag}\n")
+        elif args.command == "draft":
+            draft(args.tag, args.out, args.create, args.apk, args.automatic)
+        elif args.command == "check-apk":
+            check_apk(args.apk)
+            print(f"{args.apk.name} is signed with the release key.")
+        elif args.command == "signing-config":
+            signing_config(args.keystore, args.properties)
         else:
             add_apk(args.tag, args.apk)
     except ReleaseError as exc:
