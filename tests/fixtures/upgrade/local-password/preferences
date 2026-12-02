@@ -1,0 +1,4 @@
+clipboard_clear_seconds=60
+auto_lock_seconds=900
+confirm_before_reveal=1
+lock_on_open=1

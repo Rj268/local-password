@@ -4,6 +4,11 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+    tags: ['v*']
+    paths:
+      - '.github/workflows/macos-dmg.yml'
+      - 'packaging/macos/**'
+  pull_request:
     paths:
       - '.github/workflows/macos-dmg.yml'
       - 'packaging/macos/**'
@@ -28,11 +33,16 @@ jobs:
             architecture: x86_64
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+      artifact-metadata: write
     env:
       HOMEBREW_NO_ANALYTICS: '1'
       PIP_DISABLE_PIP_VERSION_CHECK: '1'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Install Mac runtime and build dependencies
@@ -41,7 +51,7 @@ jobs:
           "$(brew --prefix python@3.14)/bin/python3.14" -m venv .venv-macos
           echo "$GITHUB_WORKSPACE/.venv-macos/bin" >> "$GITHUB_PATH"
           export PKG_CONFIG_PATH="$(brew --prefix libffi)/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
-          .venv-macos/bin/python -m pip install -r packaging/macos/build-requirements.txt
+          .venv-macos/bin/python -m pip install --require-hashes -r packaging/macos/build-requirements.txt
       - name: Test shared desktop code with empty test data
         run: |
           export XDG_DATA_HOME="$RUNNER_TEMP/desktop-unit-tests"
@@ -49,7 +59,12 @@ jobs:
           python -m unittest discover -s tests -t . -q
       - name: Build and verify native app and disk image
         run: bash packaging/macos/build.sh
-      - uses: actions/upload-artifact@v4
+      - name: Sign where the disk image was built
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: dist/macos-${{ matrix.architecture }}/*.dmg
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: LocalPassword-macos15-${{ matrix.architecture }}
           path: |

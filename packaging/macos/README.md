@@ -18,9 +18,9 @@ Use Settings to import or export an encrypted vault. Windows and Android vault f
 
 Build each architecture on a Mac of that architecture. GitHub Actions uses separate macOS 15 Apple Silicon and Intel runners. No signing credentials or personal vault files are needed.
 
-Install Homebrew's `python@3.14`, `gtk+3`, `gobject-introspection`, `cairo`, `pkgconf`, `adwaita-icon-theme`, and `librsvg`. Create a Python 3.14 virtual environment, install `packaging/macos/build-requirements.txt`, and run `bash packaging/macos/build.sh` with that environment active.
+Install Homebrew's `python@3.14`, `gtk+3`, `gobject-introspection`, `cairo`, `pkgconf`, `adwaita-icon-theme`, and `librsvg`. Create a Python 3.14 virtual environment, run `python -m pip install --require-hashes -r packaging/macos/build-requirements.txt`, and run `bash packaging/macos/build.sh` with that environment active. Every Python package in that file is pinned to an exact version and hash, so pip refuses anything else; Dependabot proposes updates weekly.
 
-The workflow tests the shared desktop code, creates an `.app`, checks native-library architecture and portability, verifies bundle integrity, creates and mounts the DMG read-only, and runs a synthetic save/unlock and UI smoke test from the mounted application. Build artifacts include the DMG, checksum, and verification reports. It does not publish a GitHub release automatically.
+The workflow tests the shared desktop code, creates an `.app`, checks native-library architecture and portability, verifies bundle integrity, creates and mounts the DMG read-only, and runs a synthetic save/unlock and UI smoke test from the mounted application. It then records a signed GitHub attestation of where the DMG was built (see [Checking a download](../../SECURITY.md#checking-a-download)). Build artifacts include the DMG, checksum, and verification reports. It does not publish a GitHub release automatically.
 
 ### Intel Monterey candidate
 

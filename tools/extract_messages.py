@@ -18,6 +18,7 @@ SOURCES = (
     "password_app.py",
     "vault_health.py",
     "breach_check.py",
+    "update_check.py",
     "totp.py",
     "browser_bridge.py",
     "vault_sync.py",

@@ -1,0 +1,214 @@
+{
+  "about": "Synthetic vaults for docs/VAULT_FORMAT.md. Regenerate with python3 tools/make_format_vectors.py.",
+  "vaults": [
+    {
+      "name": "lpv2",
+      "file": "4c5056320000400000000008000000013f17ef888fb29854bc02b7892f6083d7462b812a0784bba758cf1bf0b04253ef5695394b828dadce66a5eebe7645a419f95605dc7782fdc986df3704065227e18076ac29ada7dcd08520368eb6a0e3f159a78b641f8cfb542923271dff3ae1904716b9704eb3e4b3b308ad11f5e4d97532910d7c6ce8c0805a81cf7b0e1aae315bf68a28d31f5327072a322342a797ee2a914e2d4adda1ce3d8086e793d6c850053cfe42b5dede828c58877d20259f6099a4f2d156b40b2a7bdedc6c6332109ad7e0d6dbd1dc10449cbd47623d1df89527adbd9f2afb2eb3db49fa5b58e253b861219a85ea96ccbfead0e410848e339ed07d527011961ba0f5873840370358fe0d694cb7674c287eb9cbe5337c99ebe65f782fe86b300b16c3002e361dde6a4d54635065a66cbcabedafe6714b2105f8b926f25dbfcd09549634f7a949d3e26ddf7d68e1f761f575df4b03aa08d7454f7d2fb94d9f482e5beb77ddfe70b1685f7254672e8de325dbf3e1103782308c35848f09329e04339aaa88dcd501f54733c9fe0e8f6f7deb243d63874a7e8c1c4af30f7a5cd3ec5263e627a762b0dad06dd78bbb29802219fd4d22f5ca9d3dd69ab774e9bfd5d6dc866af10e6b13d7d537c0cd4ab1f87f3e6a997e3d32f27ad5c899f352e2cae9c7c0a28904ba588c7cedbdbf0161c1c82f97870df3dba430998dfe8fffe1fe5584dc424bf904dca160e6e7f3e5be45ebe05d82154e45e542ebea5e38859afb5a1cd134fea9a69a280ad2d9d3c019f960103c29cb64ce33aa6a4b959c8b7356ab797451204bfcb673ac8dcc5f3630707e2d7dad485cbcd082ffd079417cdb3c19bdefa51d4bb9750501789b9732dbc6956ce37528ced659249cce55d705c2ab7ac8143b0389b7168b49fb6b743b0b9569e31df509261dfd060c984f38ef67cf7cf1888518d32ed939239f7950cb67fbd6861b62fb55020edfa090fbfea19b88e01b0974acf6413880de6f9aeb343b1f0a4e90b474425daa70089224e009dda0752da79cc047535a448c36cd6ca5f72a345a",
+      "header": {
+        "magic": "LPV2",
+        "n": 16384,
+        "r": 8,
+        "p": 1,
+        "passphrase_salt": "3f17ef888fb29854bc02b7892f6083d7",
+        "recovery_salt": "462b812a0784bba758cf1bf0b04253ef"
+      },
+      "data_key": "d1c73305a5b034e4cf1995bd169e0e6a09fac721f25959c41bea78dd167b6f0e",
+      "plaintext": "[{\"name\": \"Email\", \"password\": \"Synthetic-Mail-Value-42!\", \"username\": \"person@example.com\", \"url\": \"https://mail.example.com\", \"notes\": \"Line one\\nLine two\", \"category\": \"Personal\", \"favorite\": true, \"created\": \"2026-11-01T09:00:00Z\", \"modified\": \"2026-11-20T10:30:00Z\", \"last_used\": \"2026-11-30T18:45:00Z\", \"history\": [{\"password\": \"Synthetic-Old-Value-1!\", \"replaced_at\": \"2026-11-20T10:30:00Z\"}], \"totp\": \"JBSWY3DPEHPK3PXP\", \"future_field\": \"kept as written\"}, {\"name\": \"Router\", \"password\": \"Synthetic-Router-Value-7#\", \"category\": \"Home\", \"archived\": true}]",
+      "entries": [
+        {
+          "name": "Email",
+          "password": "Synthetic-Mail-Value-42!",
+          "username": "person@example.com",
+          "url": "https://mail.example.com",
+          "notes": "Line one\nLine two",
+          "category": "Personal",
+          "favorite": true,
+          "archived": false,
+          "created": "2026-11-01T09:00:00Z",
+          "modified": "2026-11-20T10:30:00Z",
+          "last_used": "2026-11-30T18:45:00Z",
+          "history": [
+            {
+              "password": "Synthetic-Old-Value-1!",
+              "replaced_at": "2026-11-20T10:30:00Z"
+            }
+          ],
+          "extras": {
+            "totp": "JBSWY3DPEHPK3PXP",
+            "future_field": "kept as written"
+          }
+        },
+        {
+          "name": "Router",
+          "password": "Synthetic-Router-Value-7#",
+          "username": "",
+          "url": "",
+          "notes": "",
+          "category": "Home",
+          "favorite": false,
+          "archived": true,
+          "created": "",
+          "modified": "",
+          "last_used": "",
+          "history": [],
+          "extras": {}
+        }
+      ]
+    },
+    {
+      "name": "lpv1",
+      "file": "4c5056310000400000000008000000015f183bebf9bb0415b3c6054e8470e6184b60bf6f575c0cf744653160167694694b44f132342a54507e4dc32be3419e45d48f434949ea870a123b0b623f379f48291511b813ff82fc12ab9ce7449344edc380a23e991330b014227f369b76aefac9d2be420c5d2b754fa84f5cc3d26b17814284ea08548b8136a1524c2d90efd081beb11316d4fedbee192802648dd314b94715a35c19e6d2ed0ba5045ae49f640d577b71734f073d39a39e09be09cf3c20366fef775532cb03c0effd7624b7b0510a91ad16821347bfc63d9e467f2630388e81a224d2fc95564152296065d22167fc87f37c4624503eb949a07f77baf855f18ffc7ffe7afbc3110960af039b33b858c2c44a3eb51196a92ed2a9c6fc7e7bb1d7ba081048f4ec0f66ea5a601c5b70f26e8071d51fa2a071a22603da0f5dcdb105ffe76aee208762f8a365698fc70608e6fd0388825ddb6fdd1582b602d34328fc73b53514274540c33462cc08c13a1d7e9affd6a35d1421d22f6a070d136f5aab9963921d0d731277e77789a693f3871fa44dd48fb28bf9b660378834ea3dc467a3e1d46a38e5d4c94dfac1954228687c93b85526c29ab461f6616532f7a9b01fcb6b2cc1db45560bba78980c2e564c4cf7238c45d4d60c116be791cff7f4e3290f92db5318b6012cf5a890a03661ab9143440e59a2e4ad28e835ad9cd2c8393f18037d918fc591ac19c7ff418c332020556eb5fb6fed29591ccfb0c9b628d0b2c3dde80676aaad89528ca67536a318791d24e6ce87d4444f6c437791e17b2aad64d01e209491dde4ad2d69b939b8d713e29f4cba6eef61f847cb2827f2e287c658d8714b4f7eba0a3e0c545f",
+      "header": {
+        "magic": "LPV1",
+        "n": 16384,
+        "r": 8,
+        "p": 1,
+        "passphrase_salt": "5f183bebf9bb0415b3c6054e8470e618"
+      },
+      "data_key": "4de0e0dee5fd9ce7fe49686a966ea08a12990bc40cfb9e8a086df13b4076d22d",
+      "plaintext": "[{\"name\": \"Email\", \"password\": \"Synthetic-Mail-Value-42!\", \"username\": \"person@example.com\", \"url\": \"https://mail.example.com\", \"notes\": \"Line one\\nLine two\", \"category\": \"Personal\", \"favorite\": true, \"created\": \"2026-11-01T09:00:00Z\", \"modified\": \"2026-11-20T10:30:00Z\", \"last_used\": \"2026-11-30T18:45:00Z\", \"history\": [{\"password\": \"Synthetic-Old-Value-1!\", \"replaced_at\": \"2026-11-20T10:30:00Z\"}], \"totp\": \"JBSWY3DPEHPK3PXP\", \"future_field\": \"kept as written\"}, {\"name\": \"Router\", \"password\": \"Synthetic-Router-Value-7#\", \"category\": \"Home\", \"archived\": true}]",
+      "entries": [
+        {
+          "name": "Email",
+          "password": "Synthetic-Mail-Value-42!",
+          "username": "person@example.com",
+          "url": "https://mail.example.com",
+          "notes": "Line one\nLine two",
+          "category": "Personal",
+          "favorite": true,
+          "archived": false,
+          "created": "2026-11-01T09:00:00Z",
+          "modified": "2026-11-20T10:30:00Z",
+          "last_used": "2026-11-30T18:45:00Z",
+          "history": [
+            {
+              "password": "Synthetic-Old-Value-1!",
+              "replaced_at": "2026-11-20T10:30:00Z"
+            }
+          ],
+          "extras": {
+            "totp": "JBSWY3DPEHPK3PXP",
+            "future_field": "kept as written"
+          }
+        },
+        {
+          "name": "Router",
+          "password": "Synthetic-Router-Value-7#",
+          "username": "",
+          "url": "",
+          "notes": "",
+          "category": "Home",
+          "favorite": false,
+          "archived": true,
+          "created": "",
+          "modified": "",
+          "last_used": "",
+          "history": [],
+          "extras": {}
+        }
+      ]
+    }
+  ],
+  "unlock": [
+    {
+      "vault": "lpv2",
+      "secret": "vector café passphrase",
+      "outcome": "opens",
+      "why": "passphrase"
+    },
+    {
+      "vault": "lpv2",
+      "secret": "vector café passphrase",
+      "outcome": "opens",
+      "why": "the same passphrase typed decomposed (NFD)"
+    },
+    {
+      "vault": "lpv2",
+      "secret": "  ALPHA bravo  Charlie delta echo foxtrot golf hotel ",
+      "outcome": "opens",
+      "why": "recovery key, any case and spacing"
+    },
+    {
+      "vault": "lpv2",
+      "secret": "vector cafe passphrase",
+      "outcome": "wrong_secret",
+      "why": "missing accent"
+    },
+    {
+      "vault": "lpv2",
+      "secret": "short",
+      "outcome": "wrong_secret",
+      "why": "shorter than any passphrase"
+    },
+    {
+      "vault": "lpv1",
+      "secret": "vector café passphrase",
+      "outcome": "opens",
+      "why": "passphrase"
+    },
+    {
+      "vault": "lpv1",
+      "secret": "alpha bravo charlie delta echo foxtrot golf hotel",
+      "outcome": "wrong_secret",
+      "why": "LPV1 has no recovery key"
+    }
+  ],
+  "damaged": [
+    {
+      "vault": "lpv2",
+      "secret": "vector café passphrase",
+      "flip_byte": 758,
+      "outcome": "damaged",
+      "why": "last byte of the authentication tag"
+    },
+    {
+      "vault": "lpv2",
+      "secret": "vector café passphrase",
+      "flip_byte": 180,
+      "outcome": "damaged",
+      "why": "first byte of the entries ciphertext"
+    },
+    {
+      "vault": "lpv2",
+      "secret": "vector café passphrase",
+      "flip_byte": 7,
+      "outcome": "damaged",
+      "why": "scrypt N becomes 16385, not a power of two"
+    },
+    {
+      "vault": "lpv2",
+      "secret": "vector café passphrase",
+      "flip_byte": 20,
+      "outcome": "wrong_secret",
+      "why": "passphrase salt changed, so the derived key is different"
+    },
+    {
+      "vault": "lpv2",
+      "secret": "alpha bravo charlie delta echo foxtrot golf hotel",
+      "flip_byte": 40,
+      "outcome": "wrong_secret",
+      "why": "recovery salt changed, so the recovery key derives a different key"
+    },
+    {
+      "vault": "lpv2",
+      "secret": "alpha bravo charlie delta echo foxtrot golf hotel",
+      "flip_byte": 68,
+      "outcome": "damaged",
+      "why": "the passphrase wrap is part of the entries' associated data"
+    },
+    {
+      "vault": "lpv2",
+      "secret": "vector café passphrase",
+      "truncate": 195,
+      "outcome": "damaged",
+      "why": "too short to hold a tag"
+    },
+    {
+      "vault": "lpv1",
+      "secret": "vector café passphrase",
+      "flip_byte": 33,
+      "outcome": "wrong_secret",
+      "why": "LPV1 cannot tell a changed nonce from a wrong passphrase"
+    }
+  ]
+}

@@ -16,7 +16,9 @@ Uninstall from Settings > Apps, or run uninstall.ps1 in the install folder.
 Uninstall removes the app; it does not delete your vault file.
 
 Privacy: no account, no analytics. Optional breach checks send only a short
-hash prefix to Have I Been Pwned — never the password or vault.
+hash prefix to Have I Been Pwned — never the password or vault. Check for
+updates asks GitHub for the newest version only when you press it (or weekly
+if you turn that on) and downloads nothing.
 See PRIVACY.md and SECURITY.md in the project (or beside this build when included).
 
 Windows may say it protected your PC. Choose More info, then Run anyway.

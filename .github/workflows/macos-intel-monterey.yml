@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+    tags: ['v*']
     paths:
       - '.github/workflows/macos-intel-monterey.yml'
       - 'packaging/macos/intel-monterey.yml'
@@ -15,15 +16,20 @@ jobs:
   build:
     runs-on: macos-15-intel
     timeout-minutes: 60
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+      artifact-metadata: write
     env:
       CONDA_OVERRIDE_OSX: '12.0'
       MACOSX_DEPLOYMENT_TARGET: '12.0'
       PIP_DISABLE_PIP_VERSION_CHECK: '1'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: mamba-org/setup-micromamba@v3
+      - uses: mamba-org/setup-micromamba@f457c30a868e4760d3a6fcea5f25dc655b8edf39 # v3.2.1
         with:
           environment-file: packaging/macos/intel-monterey.yml
           init-shell: none
@@ -54,7 +60,11 @@ jobs:
           export DYLD_FALLBACK_LIBRARY_PATH="$CONDA_PREFIX/lib:${DYLD_FALLBACK_LIBRARY_PATH:-/usr/local/lib:/usr/lib}"
           python -c "from ctypes.util import find_library; assert find_library('gdk_pixbuf-2.0.0'), 'GdkPixbuf build library was not found'"
           bash packaging/macos/build.sh
-      - uses: actions/upload-artifact@v4
+      - name: Sign where the disk image was built
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: dist/macos-x86_64/*macos12-x86_64.dmg
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: LocalPassword-macos12-x86_64
           path: |

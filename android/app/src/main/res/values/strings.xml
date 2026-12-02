@@ -564,4 +564,16 @@
         <item quantity="other">Same password as %1$s other saved entries.</item>
     </plurals>
     <!-- End of vault module text -->
+    <string name="diagnostics">Diagnostics</string>
+    <string name="diagnostics_description">Off unless you turn it on. When on, a crash records only where it happened in the app\'s code: the error type and the file, line, and method names. Never the error text, passwords, or vault contents. Nothing is sent; export the records yourself to attach them to a bug report. Turning this off deletes them.</string>
+    <string name="record_crash_diagnostics">Record crash diagnostics</string>
+    <string name="diagnostics_off">Off. Nothing is recorded.</string>
+    <string name="diagnostics_on_none">On. No crashes recorded.</string>
+    <plurals name="diagnostics_recorded">
+        <item quantity="one">On. %1$d crash recorded on this phone.</item>
+        <item quantity="other">On. %1$d crashes recorded on this phone.</item>
+    </plurals>
+    <string name="export_diagnostics">Export diagnostics</string>
+    <string name="diagnostics_exported">Diagnostics exported. Read the file before you share it.</string>
+    <string name="could_not_write_diagnostics">Could not write the diagnostics file.</string>
 </resources>

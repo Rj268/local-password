@@ -3,6 +3,8 @@ Updated 1 December 2026
 
 Local Password stores passwords, usernames, websites, notes, and password history inside an encrypted vault on your device. Theme and app-lock preferences are stored locally. This Android build has no advertising, analytics, cloud account, crash telemetry, or online breach-check service.
 
+Crash diagnostics are off unless you turn on Record crash diagnostics in Settings. When on, a crash adds a record to the app's private storage: the time, app version, Android version number, the error's type, and the file, line, and method name of each step in the app's code that led to it. It never records the error message, values the code was handling, passwords, or vault contents. At most 20 records are kept, nothing is sent, and Export diagnostics saves a readable copy where you choose. Turning the switch off deletes the records.
+
 If you enable biometric unlock, an encrypted vault unlock secret is stored locally and protected by an Android Keystore key requiring strong biometric authentication. Android handles fingerprint/face recognition; Local Password does not receive biometric templates. Disabling biometric unlock removes this stored enrollment.
 
 When you choose Autofill, Android provides information about the requesting form. After you unlock and select a login, the chosen credentials are sent to that form. Check the destination before choosing an entry. No form information is sent to a Local Password server.

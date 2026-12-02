@@ -98,7 +98,7 @@
         <ul>
           <li>The vault is encrypted with AES-GCM, which also detects tampering. Your passphrase or recovery key goes through scrypt before it can open it, which makes guessing slow.</li>
           <li>New passphrases must pass a strength check of about 50 bits that counts common passwords, words, keyboard runs and years at their real cost.</li>
-          <li>Nothing is sent anywhere by default. The optional breach check sends the first five characters of a password's SHA-1 hash, never the password.</li>
+          <li>Nothing is sent anywhere by default. The optional breach check sends the first five characters of a password's SHA-1 hash, never the password. The desktop update check asks GitHub for the newest version number only when you press it, or weekly if you turn that on, and downloads nothing.</li>
           <li>A sync folder only ever holds encrypted files. The service that shares it sees file names, sizes and times, not your passwords, and never your passphrase.</li>
           <li>Browser fill matches the saved HTTPS site and port, needs your approval in the desktop app, and never submits the form.</li>
         </ul>

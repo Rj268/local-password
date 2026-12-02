@@ -1,0 +1,119 @@
+"""The vault file format in docs/VAULT_FORMAT.md, checked against the vectors Android also reads."""
+
+from __future__ import annotations
+
+import json
+import sys
+import unicodedata
+import unittest
+from pathlib import Path
+
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
+
+import password_app as app
+
+ROOT = Path(__file__).resolve().parents[1]
+RESOURCES = ROOT / "android/vault/src/test/resources"
+sys.path.insert(0, str(ROOT / "tools"))
+
+import make_format_vectors  # noqa: E402
+
+VECTORS = json.loads((RESOURCES / "format_vectors.json").read_text(encoding="utf-8"))
+VAULTS = {vault["name"]: vault for vault in VECTORS["vaults"]}
+
+
+def outcome(secret: str, blob: bytes) -> str:
+    try:
+        app.open_vault_bytes(secret, blob)
+    except ValueError as exc:
+        message = str(exc)
+        if message.startswith("That passphrase"):
+            return "wrong_secret"
+        if "damaged" in message or "could not be verified" in message:
+            return "damaged"
+        raise
+    return "opens"
+
+
+def scrypt(secret: str, salt: bytes, header: dict) -> bytes:
+    return Scrypt(salt=salt, length=32, n=header["n"], r=header["r"], p=header["p"]).derive(secret.encode("utf-8"))
+
+
+class VaultFormatTests(unittest.TestCase):
+    def test_vectors_match_what_the_desktop_writes_today(self) -> None:
+        current = make_format_vectors.render(make_format_vectors.build())
+        self.assertEqual((RESOURCES / "format_vectors.json").read_text(encoding="utf-8"), current)
+
+    def test_layout_follows_the_spec(self) -> None:
+        for name, vault in VAULTS.items():
+            with self.subTest(vault=name):
+                blob = bytes.fromhex(vault["file"])
+                header = vault["header"]
+                self.assertEqual(blob[:4], header["magic"].encode("ascii"))
+                self.assertEqual([int.from_bytes(blob[i:i + 4], "big") for i in (4, 8, 12)],
+                                 [header["n"], header["r"], header["p"]])
+                self.assertEqual(blob[16:32].hex(), header["passphrase_salt"])
+                plaintext = len(vault["plaintext"].encode("utf-8"))
+                if header["magic"] == "LPV2":
+                    self.assertEqual(blob[32:48].hex(), header["recovery_salt"])
+                    self.assertEqual(len(blob), 48 + 60 + 60 + 12 + plaintext + 16)
+                else:
+                    self.assertEqual(len(blob), 32 + 12 + plaintext + 16)
+
+    def test_spec_alone_decrypts_every_vector(self) -> None:
+        """Only scrypt and AES-GCM, as the spec describes them; no Local Password code."""
+        for name, vault in VAULTS.items():
+            with self.subTest(vault=name):
+                blob = bytes.fromhex(vault["file"])
+                header = vault["header"]
+                passphrase = unicodedata.normalize("NFC", make_format_vectors.PASSPHRASE)
+                salt = bytes.fromhex(header["passphrase_salt"])
+                if header["magic"] == "LPV1":
+                    key = scrypt(passphrase, salt, header)
+                    plain = AESGCM(key).decrypt(blob[32:44], blob[44:], blob[:32])
+                else:
+                    fixed = blob[:48]
+                    wraps = blob[48:168]
+                    keys = []
+                    for secret, salt_hex, wrap in (
+                        (passphrase, header["passphrase_salt"], wraps[:60]),
+                        (make_format_vectors.RECOVERY, header["recovery_salt"], wraps[60:]),
+                    ):
+                        kek = scrypt(secret, bytes.fromhex(salt_hex), header)
+                        keys.append(AESGCM(kek).decrypt(wrap[:12], wrap[12:], fixed))
+                    self.assertEqual(keys[0], keys[1])
+                    key = keys[0]
+                    plain = AESGCM(key).decrypt(blob[168:180], blob[180:], fixed + wraps)
+                self.assertEqual(key.hex(), vault["data_key"])
+                self.assertEqual(plain.decode("utf-8"), vault["plaintext"])
+                self.assertEqual(json.loads(plain), json.loads(vault["plaintext"]))
+
+    def test_desktop_reads_the_entries(self) -> None:
+        for name, vault in VAULTS.items():
+            with self.subTest(vault=name):
+                _key, items = app.open_vault_bytes(make_format_vectors.PASSPHRASE, bytes.fromhex(vault["file"]))
+                self.assertEqual([make_format_vectors.entry_json(item) for item in items], vault["entries"])
+
+    def test_unlock_outcomes(self) -> None:
+        for case in VECTORS["unlock"]:
+            with self.subTest(why=case["why"], vault=case["vault"]):
+                self.assertEqual(outcome(case["secret"], bytes.fromhex(VAULTS[case["vault"]]["file"])), case["outcome"])
+
+    def test_damaged_files(self) -> None:
+        for case in VECTORS["damaged"]:
+            with self.subTest(why=case["why"]):
+                blob = bytearray.fromhex(VAULTS[case["vault"]]["file"])
+                if "flip_byte" in case:
+                    blob[case["flip_byte"]] ^= 1
+                if "truncate" in case:
+                    del blob[case["truncate"]:]
+                self.assertEqual(outcome(case["secret"], bytes(blob)), case["outcome"])
+
+    def test_vault_sealed_on_android_opens_on_desktop(self) -> None:
+        blob = (RESOURCES / "android.vault").read_bytes()
+        self.assertTrue(blob.startswith(app.VAULT_MAGIC_V2))
+        for secret in (make_format_vectors.PASSPHRASE, make_format_vectors.RECOVERY):
+            with self.subTest(secret=secret[:6]):
+                _key, items = app.open_vault_bytes(secret, blob)
+                self.assertEqual([make_format_vectors.entry_json(item) for item in items], VAULTS["lpv2"]["entries"])

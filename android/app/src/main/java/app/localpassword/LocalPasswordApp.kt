@@ -174,6 +174,19 @@ private fun LocalPasswordContent(model: PasswordModel) {
             bytes.fill(0)
         }
     }
+    val exportDiagnostics = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val text = model.diagnosticsExportText() ?: return@rememberLauncherForActivityResult
+        try {
+            val output = context.contentResolver.openOutputStream(uri)
+                ?: throw java.io.IOException(resources.getString(R.string.could_not_open_the_selected_destination))
+            output.use { it.write(text.toByteArray(Charsets.UTF_8)); it.flush() }
+            model.status = resources.getString(R.string.diagnostics_exported)
+            model.error = ""
+        } catch (exc: Exception) {
+            model.error = resources.getString(R.string.could_not_write_diagnostics)
+        }
+    }
     val exportCsv = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
         val text = model.exportCsvText() ?: return@rememberLauncherForActivityResult
@@ -228,6 +241,7 @@ private fun LocalPasswordContent(model: PasswordModel) {
                             onExportCsv = { exportCsv.launch("local-password.csv") },
                             onExport = { exportVault.launch("saved.vault") },
                             onChooseSyncFolder = { chooseSyncFolder.launch(null) },
+                            onExportDiagnostics = { exportDiagnostics.launch("local-password-diagnostics.json") },
                         )
                     }
                     if (model.error.isNotEmpty()) {
@@ -1254,6 +1268,7 @@ private fun SettingsPane(
     onExportCsv: () -> Unit,
     onExport: () -> Unit,
     onChooseSyncFolder: () -> Unit,
+    onExportDiagnostics: () -> Unit,
 ) {
     val resources = LocalResources.current
     val context = LocalContext.current
@@ -1424,6 +1439,27 @@ private fun SettingsPane(
             title = stringResource(R.string.accessibility),
             description = stringResource(R.string.text_size_follows_android_s_display),
         ) { }
+        SettingsCard(
+            title = stringResource(R.string.diagnostics),
+            description = stringResource(R.string.diagnostics_description),
+        ) {
+            LaunchedEffect(Unit) { model.refreshDiagnostics() }
+            SettingsSwitchRow(
+                label = stringResource(R.string.record_crash_diagnostics),
+                supportingText = when {
+                    !model.crashDiagnosticsEnabled -> stringResource(R.string.diagnostics_off)
+                    model.diagnosticsCount == 0 -> stringResource(R.string.diagnostics_on_none)
+                    else -> pluralStringResource(R.plurals.diagnostics_recorded, model.diagnosticsCount, model.diagnosticsCount)
+                },
+                checked = model.crashDiagnosticsEnabled,
+                enabled = true,
+            ) { enabled -> model.setCrashDiagnostics(enabled) }
+            PrimaryActionButton(
+                stringResource(R.string.export_diagnostics),
+                enabled = model.diagnosticsCount > 0,
+                fillMaxWidth = true,
+            ) { onExportDiagnostics() }
+        }
         SettingsCard(title = stringResource(R.string.about_local_password)) {
             val version = remember(context) {
                 @Suppress("DEPRECATION")

@@ -19,7 +19,7 @@ for distribution in ('PyGObject', 'pycairo', 'cryptography', 'pyperclip'):
 a = Analysis(
     [str(root / 'packaging/macos/launcher.py')],
     pathex=[str(root)], binaries=[], datas=datas,
-    hiddenimports=['password_app', 'vault_sync', 'folder_sync', 'vault_model', 'vault_health', 'breach_check', 'totp', 'browser_bridge', 'i18n',
+    hiddenimports=['password_app', 'vault_sync', 'folder_sync', 'vault_model', 'vault_health', 'breach_check', 'update_check', 'crash_log', 'totp', 'browser_bridge', 'i18n',
                    'gi.repository.Gtk', 'gi.repository.Gdk',
                    'gi.repository.GLib', 'gi.repository.Gio', 'gi.repository.GdkPixbuf',
                    'gi.repository.Pango', 'gi.repository.PangoCairo', 'cairo'],

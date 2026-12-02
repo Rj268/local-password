@@ -172,6 +172,7 @@ class AutofillAuthenticationActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        CrashDiagnostics.install(this)
         installVaultText(this)
         window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
         saveToken = intent.getStringExtra(EXTRA_SAVE_TOKEN)

@@ -1,0 +1,150 @@
+# Vault file format
+
+This is the format of `saved.vault` and every other file Local Password seals
+with it: automatic backups, **Export vault** files, vaults sent over Wi-Fi, and
+`.lpsync` files in a sync folder. The desktop (`password_app.py`) and Android
+(`android/vault/.../Vault.kt`) implement it separately. Both test suites check
+the same vectors, described at the end, so the two cannot drift apart.
+
+Nothing in this document is secret. The security of a vault rests on the
+passphrase and the recovery key, not on the format being unknown.
+
+## Building blocks
+
+- **scrypt** (RFC 7914) turns a passphrase or recovery key into a 32-byte key.
+  New files use N = 2^15, r = 8, p = 1 (32 MiB of memory). Readers accept N
+  from 2^14 to 2^16 if it is a power of two, and only r = 8, p = 1. Anything
+  else is treated as a damaged file, so a changed header cannot make a reader
+  spend unbounded memory.
+- **AES-256-GCM** with a 12-byte random nonce and a 16-byte tag. Every
+  encryption uses a fresh nonce from the operating system's random source.
+- All integers are 4-byte unsigned big-endian.
+
+## LPV2 (current)
+
+Written by every version since recovery keys were added. A random 32-byte data
+key encrypts the entries. That key is stored twice, wrapped once by a key
+derived from the passphrase and once by a key derived from the recovery key.
+
+| Offset | Size | Field |
+| --- | --- | --- |
+| 0 | 4 | `LPV2` in ASCII |
+| 4 | 4 | scrypt N |
+| 8 | 4 | scrypt r |
+| 12 | 4 | scrypt p |
+| 16 | 16 | passphrase salt |
+| 32 | 16 | recovery salt |
+| 48 | 60 | passphrase wrap: nonce (12), then AES-GCM of the data key (32) and tag (16) |
+| 108 | 60 | recovery wrap, laid out the same way |
+| 168 | 12 | entries nonce |
+| 180 | rest | AES-GCM ciphertext of the entries, then the 16-byte tag |
+
+The first 48 bytes are the **header**.
+
+- Each wrap is `AES-GCM(key = scrypt(secret, salt), plaintext = data key,
+  associated data = header)`. Changing any header byte makes both wraps fail.
+- The entries are `AES-GCM(key = data key, plaintext = entries JSON,
+  associated data = header + passphrase wrap + recovery wrap)`, that is, the
+  first 168 bytes. Swapping in a wrap from another file makes the entries fail
+  to verify even when that wrap still opens.
+
+To open a file, a reader tries the secret as a passphrase, in each form listed
+under **Secrets**, then as a recovery key. If no wrap opens, the secret is
+wrong. If a wrap opens but the entries do not verify, the file is damaged.
+
+## LPV1 (read only)
+
+Early versions wrote this before recovery keys existed. Readers still open it;
+nothing writes it any more, and the next save turns it into LPV2.
+
+| Offset | Size | Field |
+| --- | --- | --- |
+| 0 | 4 | `LPV1` in ASCII |
+| 4 | 12 | scrypt N, r, p as in LPV2 |
+| 16 | 16 | salt |
+| 32 | 12 | nonce |
+| 44 | rest | AES-GCM ciphertext of the entries and tag; key = scrypt(passphrase, salt), associated data = the first 32 bytes |
+
+LPV1 cannot tell a wrong passphrase from a damaged file, so readers report
+both as a wrong passphrase.
+
+## Secrets
+
+- **Passphrase.** UTF-8 bytes of the text. New vaults use its composed form
+  (Unicode NFC). Readers try NFC, then NFD, then the text exactly as typed,
+  because vaults made up to version 1.31.10 used the text as typed and
+  keyboards differ in how they send accented letters. Input shorter than 8
+  characters is rejected before any key is derived. New passphrases must also
+  pass the strength check, which is not part of the format.
+- **Recovery key.** Eight words from the EFF large wordlist. Before deriving,
+  readers lower-case it and join the words with single spaces, so a key
+  written down in capitals or with extra spaces still works. The words are
+  plain ASCII, so the desktop's `casefold` and Android's `lowercase` give the
+  same result.
+
+## Entries
+
+The plaintext is a UTF-8 JSON array with one object per saved login:
+
+| Key | Type | Notes |
+| --- | --- | --- |
+| `name` | string | Required. One line, spaces collapsed, at most 80 characters. Unique; a later duplicate is dropped on read. |
+| `password` | string | Required. One line, not empty. |
+| `username` | string | At most 200 characters. |
+| `url` | string | At most 500 characters. |
+| `notes` | string | Line breaks as `\n`, at most 2000 characters. |
+| `category` | string | At most 40 characters. |
+| `favorite`, `archived` | boolean | |
+| `created`, `modified`, `last_used` | string | UTC times such as `2026-11-30T18:45:00Z`. |
+| `history` | array | Up to 5 earlier passwords, newest first, each `{"password": ..., "replaced_at": ...}`. |
+
+Keys that are left out, `null`, or empty mean "not set". Any other key is kept
+exactly as read and written back unchanged, so a newer version can add a field
+without an older one deleting it. The two-factor setup key is stored this way,
+as `totp`.
+
+## Sync-folder files
+
+A `.lpsync` file uses the LPV2 layout with the vault's own header, wraps and
+data key; only the plaintext differs. It is a JSON object with
+`"format": "local-password-sync"`, `"version": 1`, the device ID, the time it
+was written, the device's entries (each with the time this vault first saw
+that version), and recent deletions. `folder_sync.py` describes the merge.
+
+## Compatibility promises
+
+- A version that reads a file can write it back without losing fields.
+- A new layout would get a new magic (such as `LPV3`). Older versions reject a
+  file whose magic they do not know as damaged, and do not change it. A
+  release that starts writing a new layout cannot be rolled back without the
+  older app losing access to vaults saved since; [Rolling back](RELEASING.md#rolling-back)
+  says how to ship such a change in two releases. `tools/upgrade_check.py rollback`
+  checks, before each release, that the previous release still opens what this
+  one saves.
+
+## Test vectors
+
+`android/vault/src/test/resources/format_vectors.json` holds one LPV2 and one
+LPV1 vault, sealed from fixed salts, nonces and data key with N = 2^14 so tests
+stay fast. For each it lists the header fields, the data key, the exact
+plaintext and the decoded entries. It also lists unlock cases (the passphrase,
+the same passphrase decomposed, the recovery key in mixed case, wrong secrets)
+and damaged copies (a flipped byte or a cut-off file), each with its expected
+result: `opens`, `wrong_secret` or `damaged`.
+
+- `tests/test_vault_format.py` decrypts every vector using only scrypt and
+  AES-GCM as described here, then checks the desktop reader against every case
+  and that the vectors match what the desktop writes today.
+- `VaultFormatTest.kt` checks the Android reader against the same cases,
+  re-seals the vector and opens it with both secrets, and creates a vault the
+  Android way.
+- `android.vault` beside the vectors is one such Android-made vault. The
+  desktop test opens it with both secrets.
+
+Regenerate the vectors with `python3 tools/make_format_vectors.py`. To refresh
+`android.vault`, run the Android vault tests and copy
+`android/vault/build/format/android.vault` into the resources folder.
+
+The two apps word one message differently: when a wrap opens but the entries
+do not verify, the desktop says the contents could not be verified and Android
+says the file is damaged. Both refuse to open it.

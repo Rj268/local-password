@@ -11,6 +11,11 @@ Use this checklist from the repository root when preparing a public release. See
 - [x] Debian package includes `vault_sync.py`, privacy, and security docs
 - [x] Windows share text covers SmartScreen, vault path, and uninstall
 - [x] Recovery / import overwrite warnings remain in the UI
+- [x] Vault format written down with shared test vectors ([VAULT_FORMAT.md](VAULT_FORMAT.md))
+- [x] Desktop downloads built in CI with checksums and signed attestations; actions pinned; macOS packages hash-locked; Dependabot weekly
+- [x] Data from the previous release opens in this one (`tests/test_upgrade_path.py`), and the rollback check (`tools/upgrade_check.py rollback`)
+- [ ] Independent security review
+- [ ] Windows and macOS code signing
 
 ## Release preparation
 
@@ -18,10 +23,11 @@ Use this checklist from the repository root when preparing a public release. See
 
 Have an independent review of:
 
-- Vault format (LPV1/LPV2, scrypt, AES-GCM)
+- Vault format (LPV1/LPV2, scrypt, AES-GCM), against [VAULT_FORMAT.md](VAULT_FORMAT.md) and its test vectors
 - Send / Receive vault pairing
 - Desktop and Android clients
-- Optional HIBP breach-check path
+- Optional HIBP breach-check path and the optional update check (`update_check.py`)
+- What opt-in crash diagnostics record (`crash_log.py`, `CrashDiagnostics.kt`)
 
 Until that lands, say clearly that the project has not had a formal audit. [Supporting Local Password](SUSTAINABILITY.md) lists the programs that fund audits of open-source privacy tools.
 
@@ -30,41 +36,83 @@ Until that lands, say clearly that the project has not had a formal audit. [Supp
 - **Windows:** Sign `LocalPassword.exe` (and the installer/zip contents as needed) with a code-signing certificate so SmartScreen warnings ease over time.
 - **macOS:** Use Developer ID signing and notarization for notarized distribution. Existing DMGs are not notarized.
 
-Until signed, keep the “More info → Run anyway” note in `SHARE.txt`. The costs and free signing options are in [Supporting Local Password](SUSTAINABILITY.md); update its **Paid yet** column when one is paid.
+Until signed, keep the “More info → Run anyway” note in `SHARE.txt`. The costs and free signing options are in [Supporting Local Password](SUSTAINABILITY.md); update its **Paid yet** column when one is paid. Signing steps go in the build workflows, after the build and before the attestation step, so the attestation covers the signed file. Keep the certificates in repository secrets, never in the repository.
 
-### 3. Build the shareable packages
+What every release already has: SHA-256 checksums and a signed GitHub artifact attestation for each desktop download, and the Android release-key signature on the APK ([Checking a download](../SECURITY.md#checking-a-download)).
 
-On Windows, from an MSYS2 UCRT64 shell:
+### 3. Prepare the release
+
+1. `main` is green, and the week's Dependabot pull requests are merged or deliberately left for later ([Keeping dependencies current](#keeping-dependencies-current)).
+2. Rollback check against the release now on GitHub. Unpack it without installing it, and run the check with this checkout:
+
+   ```bash
+   gh release download v1.31.10 --repo Rj268/local-password --pattern 'local-password_*_all.deb' --dir /tmp/previous
+   dpkg -x /tmp/previous/local-password_1.31.10_all.deb /tmp/previous/deb
+   python3 tools/upgrade_check.py rollback /tmp/previous/deb/usr/share/local-password
+   ```
+
+   It must report that the previous release opened the vault this checkout saved, with both secrets, and kept every setting. If it fails, the release would strand anyone who goes back a version; see [Rolling back](#rolling-back).
+3. Bump the version in one commit:
+   - `APP_VERSION` in `password_app.py`.
+   - `versionName` and `versionCode` in `android/app/build.gradle.kts`. The version code must be higher than the last published one, and `PUBLISHED_VERSION_CODE` in `tests/test_release_pipeline.py` must hold that last published code.
+   - Rename **Unreleased** in `RELEASE_NOTES.md` to the version.
+   - The version mentioned in `README.md`, `packaging/macos/README.md`, `docs/BUILDING.md`, and both `site/` pages.
+   - Run `python3 tools/extract_messages.py`.
+4. Wait for that commit to pass on `main`.
+
+### 4. Tag, and let CI build the files
 
 ```bash
-bash packaging/windows/build.sh
+git tag v1.32.0
+git push origin v1.32.0
 ```
 
-Share `dist/windows/LocalPassword-windows.zip`. Recipients unzip and double-click **Install Local Password**.
+The tag push runs **Tests** (Windows ZIP), **Build Linux .deb** (one package each on Ubuntu 22.04 and 24.04, byte-for-byte the same), **Build macOS DMGs** (Apple Silicon and Intel), and **Build Intel Mac Monterey DMG**. Each build signs an attestation of what it built. If one did not start, run it on the tag with **Actions → (workflow) → Run workflow**, choosing the tag. Never move or reuse a published tag: attestations name the tag and the commit.
 
-Published Windows installers are available on [GitHub Releases](https://github.com/Rj268/local-password/releases/latest).
+Release only files built this way. Files built on a personal computer have no attestation, and `gh attestation verify` rejects them.
 
-On Debian/Ubuntu:
+### 5. Collect and check the files
 
 ```bash
-sh packaging/build-deb.sh
+TAG=v1.32.0
+COMMIT=$(git rev-parse "$TAG^{commit}")
+mkdir -p release
+for run in $(gh run list --repo Rj268/local-password --commit "$COMMIT" --event push --json databaseId --jq '.[].databaseId'); do
+  gh run download "$run" --repo Rj268/local-password --dir "release/$run"
+done
 ```
 
-Share the versioned `.deb` file produced in `dist/`.
+Then, for every `.deb`, `.zip`, and `.dmg` you will publish:
 
-### 4. Android / Google Play
+```bash
+gh attestation verify FILE --repo Rj268/local-password --source-ref "refs/tags/$TAG" --deny-self-hosted-runners
+```
+
+`--source-ref` matters: pull-request builds carry valid attestations too, and only this flag tells them apart from the tag build. Do not publish a file that fails. Also read each build's `smoke-test.json` and verification report, and confirm the two `.deb` files have the same SHA-256.
+
+### 6. Android
+
+The release key stays off CI, so the APK and app bundle are built on the maintainer's computer:
 
 ```bash
 cd android
 bash scripts/create-release-keystore.sh   # once; keep offline backup
-./gradlew :vault:test :app:bundleRelease
+./gradlew :vault:test :app:assembleRelease :app:bundleRelease
+"$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk
 ```
 
-Upload `app/build/outputs/bundle/release/app-release.aab` in Play Console.
-Use this repo’s `PRIVACY.md` as the listing privacy policy URL.
-Ship a sideload APK from GitHub Releases only if you want that channel too.
+The certificate SHA-256 digest must be `bb632177825face88f440d8acfa9a32b67f4d046be2e671f85edb28bde4e6ba7`, the key every earlier APK used. A different key cannot update installed copies. Upload `app/build/outputs/bundle/release/app-release.aab` in Play Console, with this repo’s `PRIVACY.md` as the listing privacy policy URL. The APK has no attestation; its signature is how people check it.
 
-### 5. Public page copy
+### 7. Publish
+
+Put the checked files in one folder with their release names, write `SHA256SUMS.txt` there (`sha256sum * > SHA256SUMS.txt`), and create the release as a **draft** with the notes for this version. Download a file or two from the draft, check them again with `sha256sum -c` and `gh attestation verify`, then publish.
+
+After publishing:
+
+- On the previous version, **Settings → Check for updates** should now offer the new release.
+- Commit the upgrade fixture made by the new release, so the next release is tested against it: unpack its `.deb` as in step 3, run `python3 tools/upgrade_check.py make /tmp/new/deb/usr/share/local-password`, and set `PUBLISHED_VERSION_CODE` to the new version code.
+
+### 8. Public page copy
 
 When you post a download link, include:
 
@@ -73,3 +121,19 @@ When you post a download link, include:
 - Link or quote `SECURITY.md` limits
 - “Not yet independently audited” until a review exists
 - Windows SmartScreen note until the build is signed
+
+## Rolling back
+
+Prefer a fixed release with a higher version over a rollback. When people need the previous version now:
+
+- **Mark the bad release as a pre-release** on GitHub instead of deleting it, so its files and attestations stay checkable. GitHub's latest release then points to the previous one, and **Check for updates** stops offering the bad version. People who installed it see "newest release", because their version is higher. Tell them in the release notes.
+- **Desktop:** install the previous package over the new one. On Debian or Ubuntu that is `sudo apt install --allow-downgrades ./local-password_1.31.10_all.deb`; on Windows and macOS, replace the app with the previous ZIP or DMG. Vault, preferences, and backups stay where they are. Settings the older version does not know (the weekly update check, crash diagnostics) are ignored, and are switched off the next time it saves preferences, because it writes only the settings it knows.
+- **Android:** Android never installs a lower version code over a higher one, and uninstalling deletes the vault. A rollback is a new release, built from the old code with a higher version code. Before anyone uninstalls, they must **Export vault** first.
+- **Vault format:** the rollback check in step 3 proves the previous release reads what this one writes. A release that writes a new vault format (a new magic such as `LPV3`; see [VAULT_FORMAT.md](VAULT_FORMAT.md)) breaks that, and older versions report the vault as damaged. Such a change must ship in two releases: first one that reads the new format, then, once that one is widely installed, one that writes it.
+- **Sync folder:** devices on different versions keep syncing; fields only the newer version knows are kept from the winning copy.
+
+## Keeping dependencies current
+
+- Every workflow action is pinned to a full commit SHA with its version in a comment; `tests/test_release_pipeline.py` fails on an unpinned action. Dependabot opens one grouped pull request a week for actions, one for the macOS build's Python packages, and one for the Android Gradle build ([.github/dependabot.yml](../.github/dependabot.yml)). Read the upstream release notes before merging, and check a new action SHA belongs to its tag: `gh api repos/OWNER/ACTION/git/ref/tags/vX.Y.Z`.
+- The macOS build installs `packaging/macos/build-requirements.txt` with `pip install --require-hashes`, so any file whose hash is not listed is refused. To change a version by hand, edit its `name==version` line and run `python3 tools/lock_macos_requirements.py`, which rewrites the hashes from PyPI.
+- Homebrew packages on macOS, the conda-forge environment of the Monterey build (`packaging/macos/intel-monterey.yml`), MSYS2 packages on Windows, and Ubuntu packages are not hash-pinned. Each comes from its distribution's signed repository, and the Monterey build records the exact packages in `conda-packages.txt` beside its DMG.

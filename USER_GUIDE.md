@@ -47,3 +47,8 @@ Coming from another password manager? Choose **Import passwords** in the welcome
 ## Privacy
 
 Nothing is uploaded for analytics or advertising. Passwords stay on your devices; a sync folder only ever holds encrypted files. See `PRIVACY.md` and `SECURITY.md`.
+
+## Updates and diagnostics
+
+- **Settings → Updates → Check for updates** (desktop) asks GitHub whether a newer release exists. Turn on **Check weekly** to have the app ask when it starts, at most once a week. When there is one, **Open release page** opens it in your browser; download and install it yourself, and check the file as [SECURITY.md](SECURITY.md#checking-a-download) describes.
+- **Settings → Diagnostics → Record crash diagnostics** (desktop and Android) is off until you turn it on. It keeps a note of where in the code an unexpected error happened, with no passwords or error text. To report a bug, choose **Export diagnostics**, read the file, and attach it if you are happy to. Turning the switch off deletes the notes.
