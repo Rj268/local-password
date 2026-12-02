@@ -51,6 +51,8 @@ ID stays `browser@localpassword.app`.
 - **Source code:** the ZIP is the source. Nothing is bundled, minified or
   generated except `manifest.json`, which `extensions/build.py` writes.
 - **Categories:** Privacy & Security.
+- **Contributions URL:** https://github.com/sponsors/Rj268, once GitHub has
+  approved the Sponsors profile. AMO accepts GitHub Sponsors there.
 - **Platforms:** desktop Firefox only. The extension needs the desktop app,
   which does not run on Android. The package needs Firefox 140 or later
   because of `data_collection_permissions`.
@@ -103,6 +105,10 @@ image.
 - **Autofill:** Android passes form details to the app on the device; the chosen
   login goes only to that form.
 - **Ads:** none. **Account required:** no, so reviewers need no login details.
+- **In-app purchases:** none. The app and this listing have no donation
+  link, because Play's payments policy allows outside payment links only in
+  narrow cases. Donations are asked for on the website and in the README; see
+  `docs/SUSTAINABILITY.md`.
 
 ### Still needed before submission
 
