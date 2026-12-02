@@ -1,0 +1,40 @@
+name: Draft release
+
+# Run by hand after a tag's builds finish. Collects their files, checks the
+# reports, attestations, and both Linux packages, and creates a draft release.
+# Nothing is published: attach the Android APK and publish on GitHub.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag whose builds have finished, such as v1.32.0
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  draft:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      actions: read
+      attestations: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Collect, check, and create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: /usr/bin/python3 tools/draft_release.py draft "$TAG" --out "$RUNNER_TEMP/release" --create
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: draft-release-notes
+          path: ${{ runner.temp }}/release/release-notes.md
+          if-no-files-found: ignore

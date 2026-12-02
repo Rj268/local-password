@@ -73,6 +73,21 @@ class ReleasePipelineTests(unittest.TestCase):
                     signs = any(s.get("uses", "").startswith(ATTEST) for s in body["steps"])
                     self.assertEqual("id-token" in body.get("permissions", {}), signs)
 
+    def test_draft_release_runs_by_hand_from_main_and_never_publishes(self) -> None:
+        self.assertEqual(set(triggers("draft-release.yml")), {"workflow_dispatch"})
+        job = WORKFLOWS["draft-release.yml"]["jobs"]["draft"]
+        self.assertEqual(job["if"], "github.ref == 'refs/heads/main'")
+        self.assertEqual(job["permissions"], {"contents": "write", "actions": "read", "attestations": "read"})
+        checkout = [s for s in job["steps"] if s.get("uses", "").startswith("actions/checkout@")]
+        self.assertEqual(checkout[0]["with"]["persist-credentials"], False)
+        runs = [s for s in job["steps"] if "run" in s]
+        self.assertEqual(len(runs), 1)
+        self.assertIn('tools/draft_release.py draft "$TAG"', runs[0]["run"])
+        self.assertEqual(runs[0]["env"]["TAG"], "${{ inputs.tag }}")
+        script = (ROOT / "tools/draft_release.py").read_text(encoding="utf-8")
+        self.assertIn('"--draft"', script)
+        self.assertNotIn("release edit", script)
+
     def test_macos_requirements_are_pinned_with_hashes(self) -> None:
         text = (ROOT / "packaging/macos/build-requirements.txt").read_text(encoding="utf-8")
         requirements = re.split(r"\n(?=\S)", "\n".join(line for line in text.splitlines() if not line.startswith("#")).strip())
