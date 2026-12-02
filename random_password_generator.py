@@ -133,7 +133,11 @@ def load_wordlist() -> tuple[str, ...]:
 
 
 def passphrase_entropy_bits(word_count: int, wordlist_size: int) -> float:
-    """Entropy of a passphrase drawn with replacement from a word list."""
+    """Entropy of a passphrase drawn with replacement from a word list.
+
+    ``generate_passphrase`` uses different words, which is under 0.04 bits less
+    for the EFF list at any allowed word count.
+    """
     if word_count <= 0 or wordlist_size <= 1:
         return 0.0
     return word_count * math.log2(wordlist_size)
@@ -160,13 +164,37 @@ def generate_passphrase(
     separator: str = " ",
     capitalize: bool = False,
 ) -> str:
-    """Build a passphrase of ``word_count`` words with a fixed separator."""
+    """Build a passphrase of ``word_count`` different words with a fixed separator.
+
+    From four to six EFF words, a draw the vault check would reject (a run of
+    common words) is drawn again, so a suggestion is always accepted as a vault
+    passphrase. That costs well under 0.01 bits against ``passphrase_entropy_bits``.
+    Seven or more words skip the check, which is slow on long text: even the seven
+    most common EFF words score about 64 bits.
+    """
     word_count = require_word_count(word_count)
     separator = require_separator(separator)
     words = load_wordlist() if wordlist is None else wordlist
     if not words:
         raise ValueError("The passphrase word list is empty.")
-    chosen = [secrets.choice(words) for _ in range(word_count)]
+    distinct = len(set(words))
+    bits = passphrase_entropy_bits(word_count, len(words))
+    check = PASSPHRASE_MIN_BITS <= bits < PASSPHRASE_CHECK_BELOW_BITS
+    for _ in range(PASSPHRASE_DRAW_ATTEMPTS):
+        passphrase = _draw_passphrase(words, word_count, distinct, separator, capitalize)
+        if not check or passphrase_problem(passphrase) is None:
+            return passphrase
+    return passphrase
+
+
+def _draw_passphrase(
+    words: tuple[str, ...], word_count: int, distinct: int, separator: str, capitalize: bool
+) -> str:
+    chosen: list[str] = []
+    while len(chosen) < word_count:
+        word = secrets.choice(words)
+        if word not in chosen or distinct < word_count:
+            chosen.append(word)
     if capitalize:
         chosen = [word[:1].upper() + word[1:] if word else word for word in chosen]
     return separator.join(chosen)
@@ -318,6 +346,9 @@ def strong_line_message() -> str:
 # shared vectors in android/vault/src/test/resources/passphrase_policy_vectors.json.
 PASSPHRASE_MIN_LENGTH = 8
 PASSPHRASE_MIN_BITS = 50
+# Rejected draws are about 1 in 2,000 at four words, so 100 tries never run out in practice.
+PASSPHRASE_DRAW_ATTEMPTS = 100
+PASSPHRASE_CHECK_BELOW_BITS = 80
 PASSPHRASE_STRONG_BITS = 65
 PASSPHRASE_VERY_STRONG_BITS = 80
 MAX_PATTERN_LENGTH = 24
