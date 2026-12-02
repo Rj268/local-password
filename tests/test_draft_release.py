@@ -143,7 +143,7 @@ class DownloadedFileTests(unittest.TestCase):
         folder = self.downloads / "41" / "LocalPassword-windows"
         sums = dr.write_sums(folder, ["LocalPassword-windows.zip"])
         digest = hashlib.sha256(b"LocalPassword-windows.zip").hexdigest()
-        self.assertEqual(sums.read_text(encoding="utf-8"), f"{digest}  LocalPassword-windows.zip\n")
+        self.assertEqual(sums.read_bytes(), f"{digest}  LocalPassword-windows.zip\n".encode())
 
     def test_attestation_must_name_the_tag_commit(self) -> None:
         def gh(*command):

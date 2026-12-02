@@ -195,7 +195,7 @@ def sha256(path: Path) -> str:
 def write_sums(folder: Path, names: list[str]) -> Path:
     lines = [f"{sha256(folder / name)}  {name}\n" for name in sorted(names)]
     path = folder / SUMS
-    path.write_text("".join(lines), encoding="utf-8")
+    path.write_text("".join(lines), encoding="utf-8", newline="\n")
     return path
 
 
@@ -266,7 +266,8 @@ def add_apk(tag: str, apk: Path, gh: Run = run) -> None:
         lines = [line for line in (folder / SUMS).read_text(encoding="utf-8").splitlines(keepends=True)
                  if not line.rstrip().endswith(f"  {name}")]
         lines.append(f"{sha256(folder / name)}  {name}\n")
-        (folder / SUMS).write_text("".join(sorted(lines, key=lambda line: line.split("  ", 1)[1])), encoding="utf-8")
+        ordered = sorted(lines, key=lambda line: line.split("  ", 1)[1])
+        (folder / SUMS).write_text("".join(ordered), encoding="utf-8", newline="\n")
         gh("gh", "release", "upload", tag, "--repo", REPO, "--clobber", str(folder / name), str(folder / SUMS))
     print(f"Added {name} and its checksum to the {tag} release.")
 
