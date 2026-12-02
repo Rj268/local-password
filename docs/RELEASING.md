@@ -71,31 +71,29 @@ The tag push runs **Tests** (Windows ZIP), **Build Linux .deb** (one package eac
 
 Release only files built this way. Files built on a personal computer have no attestation, and `gh attestation verify` rejects them.
 
-### 5. Collect and check the files
+### 5. Draft the release
+
+When all four builds on the tag have passed, run **Actions → Draft release → Run workflow** on `main` with the tag (`v1.32.0`). It runs `tools/draft_release.py`, which stops without drafting if anything below fails:
+
+- The tag holds the same version in `password_app.py` and `android/app/build.gradle.kts`, and `RELEASE_NOTES.md` has a section for it.
+- The newest push run of each build on the tag finished successfully. It downloads those runs.
+- Every `smoke-test.json`, `bundle-verification.json`, and `package-verification.json` names this version, and every check in them passed.
+- The two `.deb` files unpack to identical files. Their SHA-256 sums differ because each Ubuntu compresses with its own zstd. The Ubuntu 22.04 build is the one published.
+- Each file to publish has an attestation from the tag build and names the tag's commit:
+
+  ```bash
+  gh attestation verify FILE --repo Rj268/local-password --source-ref "refs/tags/$TAG" --deny-self-hosted-runners
+  ```
+
+  `--source-ref` matters: pull-request builds carry valid attestations too, and only this flag tells them apart from the tag build.
+
+It then writes `SHA256SUMS.txt` and creates a **draft** release with the notes for this version, the `.deb`, the three DMGs, the Windows ZIP, and the checksums. It never publishes, and it refuses to run if a release for the tag already exists. To check everything without creating a draft, run it on your computer instead:
 
 ```bash
-TAG=v1.32.0
-COMMIT=$(git rev-parse "$TAG^{commit}")
-mkdir -p release
-for run in $(gh run list --repo Rj268/local-password --commit "$COMMIT" --event push --json databaseId --jq '.[].databaseId'); do
-  gh run download "$run" --repo Rj268/local-password --dir "release/$run"
-done
+python3 tools/draft_release.py draft v1.32.0 --out release
 ```
 
-Then, for every `.deb`, `.zip`, and `.dmg` you will publish:
-
-```bash
-gh attestation verify FILE --repo Rj268/local-password --source-ref "refs/tags/$TAG" --deny-self-hosted-runners
-```
-
-`--source-ref` matters: pull-request builds carry valid attestations too, and only this flag tells them apart from the tag build. Do not publish a file that fails. Also read each build's `smoke-test.json` and verification report. The two `.deb` files have different SHA-256 sums because each Ubuntu compresses with its own zstd, but what they unpack to must be identical:
-
-```bash
-cmp <(dpkg-deb --fsys-tarfile A.deb) <(dpkg-deb --fsys-tarfile B.deb)
-cmp <(dpkg-deb --ctrl-tarfile A.deb) <(dpkg-deb --ctrl-tarfile B.deb)
-```
-
-Publish the Ubuntu 22.04 build.
+This leaves the files, `SHA256SUMS.txt`, and `release-notes.md` in `release/v1.32.0/`.
 
 ### 6. Android
 
@@ -105,14 +103,15 @@ The release key stays off CI, so the APK and app bundle are built on the maintai
 cd android
 bash scripts/create-release-keystore.sh   # once; keep offline backup
 ./gradlew :vault:test :app:assembleRelease :app:bundleRelease
-"$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk
+cd ..
+python3 tools/draft_release.py add-apk v1.32.0 android/app/build/outputs/apk/release/app-release.apk
 ```
 
-The certificate SHA-256 digest must be `bb632177825face88f440d8acfa9a32b67f4d046be2e671f85edb28bde4e6ba7`, the key every earlier APK used. A different key cannot update installed copies. Upload `app/build/outputs/bundle/release/app-release.aab` in Play Console, with this repo’s `PRIVACY.md` as the listing privacy policy URL. The APK has no attestation; its signature is how people check it.
+`add-apk` checks that the APK's certificate SHA-256 digest is `bb632177825face88f440d8acfa9a32b67f4d046be2e671f85edb28bde4e6ba7`, the key every earlier APK used, then attaches it to the draft as `LocalPassword-1.32.0-android.apk` and adds it to `SHA256SUMS.txt`. A different key cannot update installed copies, so it refuses one, and it never changes a release that is already published. It needs `apksigner` on `PATH` or under `$ANDROID_HOME/build-tools`. Upload `android/app/build/outputs/bundle/release/app-release.aab` in Play Console, with this repo’s `PRIVACY.md` as the listing privacy policy URL. The APK has no attestation; its signature is how people check it.
 
 ### 7. Publish
 
-Put the checked files in one folder with their release names, write `SHA256SUMS.txt` there (`sha256sum * > SHA256SUMS.txt`), and create the release as a **draft** with the notes for this version. Download a file or two from the draft, check them again with `sha256sum -c` and `gh attestation verify`, then publish.
+Open the draft under **Releases**, read the notes, and download a file or two to check again with `sha256sum -c SHA256SUMS.txt` and `gh attestation verify`. Then press **Publish release**.
 
 After publishing:
 
