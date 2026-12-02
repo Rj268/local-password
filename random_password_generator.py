@@ -538,6 +538,8 @@ def estimate_guess_bits(password: str, words: frozenset[str] | None = None) -> f
     char_bits = math.log2(pool) if pool > 1 else 0.0
     separator_bits = min(char_bits, math.log2(len(PASSPHRASE_SEPARATORS)))
     best = [0.0] + [math.inf] * len(text)
+    # runs[unit]: how many characters in a row, ending here, equal the one ``unit`` before.
+    runs = [0] * (len(text) // 2 + 1)
     for end in range(1, len(text) + 1):
         step = separator_bits if text[end - 1] in PASSPHRASE_SEPARATORS else char_bits
         best[end] = best[end - 1] + step
@@ -545,6 +547,14 @@ def estimate_guess_bits(password: str, words: frozenset[str] | None = None) -> f
             cost = _pattern_cost(text[start:end], text, start, vocabulary, char_bits)
             if cost is not None and best[start] + cost < best[end]:
                 best[end] = best[start] + cost
+        # Back-to-back copies of a unit cost the first copy plus log2(copies), at any length.
+        for unit in range(1, min(end - 1, len(runs) - 1) + 1):
+            runs[unit] = runs[unit] + 1 if text[end - 1] == text[end - 1 - unit] else 0
+            copies = (runs[unit] + unit) // unit
+            if copies >= 2:
+                cost = best[end - (copies - 1) * unit] + math.log2(copies)
+                if cost < best[end]:
+                    best[end] = cost
     return best[len(text)]
 
 

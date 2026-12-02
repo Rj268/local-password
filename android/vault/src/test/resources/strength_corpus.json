@@ -1,5 +1,5 @@
 {
-  "_comment": "Synthetic examples for the saved-password health check, shared by tests/test_strength_corpus.py and HealthStrengthTest.kt. Bits come from the desktop implementation. 'weak' must be flagged and 'strong' must not; 'known_misses' are human patterns the estimator does not model yet (keyboard zig-zags).",
+  "_comment": "Synthetic examples for the saved-password health check, shared by tests/test_strength_corpus.py and HealthStrengthTest.kt. Bits come from the desktop implementation; refresh them with python3 tools/make_passphrase_vectors.py. 'weak' must be flagged and 'strong' must not; 'known_misses' are human patterns the estimator does not model yet (keyboard zig-zags).",
   "pattern_weak_bits": 50,
   "strong_bits": 75,
   "weak": [
@@ -9,11 +9,11 @@
     },
     {
       "password": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      "bits": 17.98584193700334
+      "bits": 10.022367813028454
     },
     {
       "password": "Summer2026!Summer2026!",
-      "bits": 29.617154165810163
+      "bits": 23.69829092853557
     },
     {
       "password": "Qwerty123456!",
@@ -25,15 +25,15 @@
     },
     {
       "password": "Password123!Password123!",
-      "bits": 22.224359740203155
+      "bits": 16.054434738760843
     },
     {
       "password": "Welcome2026!Welcome2026!",
-      "bits": 29.868215929977882
+      "bits": 23.69829092853557
     },
     {
       "password": "Football#1Football#1",
-      "bits": 28.252879780213206
+      "bits": 22.609023590438483
     },
     {
       "password": "Letmein!2025!Letmein",
@@ -49,19 +49,19 @@
     },
     {
       "password": "Monkey!Monkey!Monkey!",
-      "bits": 27.121582998092382
+      "bits": 16.477125810583125
     },
     {
       "password": "Charlie2000Charlie2000",
-      "bits": 23.062565314132527
+      "bits": 17.14370207685793
     },
     {
       "password": "ILoveYou!ILoveYou!",
-      "bits": 24.23201331274659
+      "bits": 18.892163309861967
     },
     {
       "password": "Sunshine99Sunshine99",
-      "bits": 27.05209469763168
+      "bits": 16.45404219747008
     },
     {
       "password": "Tr0ub4dor&3",
@@ -73,7 +73,7 @@
     },
     {
       "password": "Pa$$w0rd!Pa$$w0rd!",
-      "bits": 24.394284741645468
+      "bits": 19.054434738760843
     },
     {
       "password": "Admin@123456789",

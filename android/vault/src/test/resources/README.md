@@ -8,7 +8,7 @@ Keep this fixture when cleaning the repository. It is test input, not a build ar
 
 # Passphrase policy vectors
 
-`passphrase_policy_vectors.json` holds the common-password list, limits, and expected strength estimates shared by `random_password_generator.py` (desktop) and `PassphrasePolicy.kt` (Android). Both test suites read it, so the two implementations cannot drift apart. When the rules change, change both implementations and regenerate the expected values from Python.
+`passphrase_policy_vectors.json` holds the common-password list, limits, and expected strength estimates shared by `random_password_generator.py` (desktop) and `PassphrasePolicy.kt` (Android). Both test suites read it, so the two implementations cannot drift apart. When the rules change, change both implementations, regenerate it with `python3 tools/make_passphrase_vectors.py`, and review the printed changes by hand.
 
 `totp_vectors.json` holds RFC 6238 test codes and the accepted and rejected setup-key forms shared by `totp.py` (desktop) and `Totp.kt` (Android). Both test suites read it.
 

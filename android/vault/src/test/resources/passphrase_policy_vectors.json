@@ -1,5 +1,5 @@
 {
-  "about": "Shared vectors for random_password_generator.py and PassphrasePolicy.kt. Regenerate from Python only when the rules change on both platforms.",
+  "about": "Shared vectors for random_password_generator.py and PassphrasePolicy.kt. Regenerate with python3 tools/make_passphrase_vectors.py when the rules change on both platforms.",
   "min_length": 8,
   "min_bits": 50,
   "max_pattern_length": 24,
@@ -252,7 +252,7 @@
     },
     {
       "passphrase": "hunter22",
-      "bits": 17.839695889967828,
+      "bits": 13.669770888525518,
       "accepted": false
     },
     {
@@ -282,12 +282,12 @@
     },
     {
       "passphrase": "Summer2026!Summer2026!",
-      "bits": 29.617154165810163,
+      "bits": 23.69829092853557,
       "accepted": false
     },
     {
       "passphrase": "monkeymonkeymonkey",
-      "bits": 18.839695889967828,
+      "bits": 9.084808387804362,
       "accepted": false
     },
     {
@@ -387,8 +387,8 @@
     },
     {
       "passphrase": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word ",
-      "bits": 138.201131820466,
-      "accepted": true
+      "bits": 25.352125347740742,
+      "accepted": false
     },
     {
       "passphrase": "a1b2c3d4e5f6g7h8",
@@ -399,6 +399,66 @@
       "passphrase": "Localpassword2026",
       "bits": 16.14370207685793,
       "accepted": false
+    },
+    {
+      "passphrase": "chariot chariot chariot chariot chariot chariot chariot chariot chariot chariot chariot chariot chariot chariot chariot chariot chariot chariot chariot chariot",
+      "bits": 24.98009493910697,
+      "accepted": false
+    },
+    {
+      "passphrase": "password password password password password password password password ",
+      "bits": 12.499845887083206,
+      "accepted": false
+    },
+    {
+      "passphrase": "iloveyouiloveyouiloveyouiloveyouiloveyouiloveyou",
+      "bits": 10.084808387804362,
+      "accepted": false
+    },
+    {
+      "passphrase": "Summer2026!Summer2026!Summer2026!Summer2026!Summer2026!",
+      "bits": 25.020219023422932,
+      "accepted": false
+    },
+    {
+      "passphrase": "abababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababab",
+      "bits": 16.40087943628218,
+      "accepted": false
+    },
+    {
+      "passphrase": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "bits": 12.70043971814109,
+      "accepted": false
+    },
+    {
+      "passphrase": "🔒key🔒key🔒key🔒key🔒key🔒key🔒key🔒key🔒key🔒key🔒key🔒key🔒key🔒key🔒key🔒key🔒key🔒key🔒key🔒key",
+      "bits": 23.341478103541235,
+      "accepted": false
+    },
+    {
+      "passphrase": "deputize sake sake walrus",
+      "bits": 43.77443751081734,
+      "accepted": false
+    },
+    {
+      "passphrase": "correct horse battery staple correct horse battery staple correct horse battery staple ",
+      "bits": 72.13383752235585,
+      "accepted": true
+    },
+    {
+      "passphrase": "zebra-quartz-mango-violin-cactus zebra-quartz-mango-violin-cactus",
+      "bits": 110.25890029081211,
+      "accepted": true
+    },
+    {
+      "passphrase": "frequent spring king theater",
+      "bits": 48.19182123770857,
+      "accepted": false
+    },
+    {
+      "passphrase": "deputize sake walrus quarry",
+      "bits": 57.69925001442312,
+      "accepted": true
     }
   ]
 }

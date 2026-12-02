@@ -136,6 +136,26 @@ class PassphrasePolicyTest {
     }
 
     @Test
+    fun backToBackRepeatsCostOneCopyAtAnyLength() {
+        for (repeated in listOf(List(20) { "chariot" }.joinToString(" "), "word ".repeat(60), "password ".repeat(8), "ab".repeat(128))) {
+            assertTrue(PassphrasePolicy.estimateBits(repeated, words) < 30, repeated.take(24))
+            assertNotNull(PassphrasePolicy.problem(repeated, words), repeated.take(24))
+        }
+        val once = PassphrasePolicy.estimateBits("correct horse battery staple ", words)
+        val thrice = PassphrasePolicy.estimateBits("correct horse battery staple ".repeat(3), words)
+        assertEquals(once + kotlin.math.log2(3.0), thrice, 1e-9)
+    }
+
+    @Test
+    fun adversarialRepeatsStayFast() {
+        for (text in listOf("ab".repeat(128), "abc".repeat(86), "a".repeat(256))) {
+            val started = System.nanoTime()
+            PassphrasePolicy.estimateBits(text, words)
+            assertTrue(System.nanoTime() - started < 1_000_000_000L, text.take(6))
+        }
+    }
+
+    @Test
     fun veryLongInputStaysFast() {
         val started = System.nanoTime()
         PassphrasePolicy.estimateBits("x".repeat(5000) + "word ".repeat(2000), words)
