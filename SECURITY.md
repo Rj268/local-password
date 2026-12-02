@@ -44,13 +44,29 @@ Local Password encrypts saved passwords on this computer. It is not a guarantee 
 - Losing both the passphrase and the recovery key makes the vault unrecoverable by design. There is no backdoor.
 - This project has not yet published an independent security audit. Treat that as an open item before relying on it for high-risk use.
 
+## Checking a download
+
+Every release lists the SHA-256 of each file in `SHA256SUMS.txt`. Check a download with `sha256sum -c --ignore-missing SHA256SUMS.txt` (Linux), `shasum -a 256 FILE` (macOS), or `Get-FileHash FILE` (Windows PowerShell). A matching checksum shows the file arrived intact; it does not show who made it, because the list sits beside the file.
+
+From the release after 1.31.10, the Windows ZIP, Linux `.deb`, and macOS DMGs are built by GitHub Actions from the tagged commit, and each carries a signed [GitHub artifact attestation](https://docs.github.com/actions/security-for-github-actions/using-artifact-attestations) (Sigstore). With the GitHub CLI, run:
+
+```sh
+gh attestation verify LocalPassword-windows.zip --repo Rj268/local-password
+```
+
+It succeeds only when the file is byte-for-byte what this repository's workflow built, and it names the workflow and commit. Version 1.31.10 and earlier were built before this and have no attestation.
+
+The Android APK is signed with the project's release key. `apksigner verify --print-certs` must report the certificate SHA-256 digest `bb632177825face88f440d8acfa9a32b67f4d046be2e671f85edb28bde4e6ba7`, and Android refuses to update an installed copy with an APK signed by any other key.
+
+None of this is code signing. Windows SmartScreen and macOS Gatekeeper still warn, because the desktop builds have no Authenticode certificate or Apple Developer ID yet.
+
 ## Public distribution status
 
 See the [release checklist](docs/RELEASING.md).
 
 1. Privacy policy: shipped as `PRIVACY.md` and summarized in Settings → About.
-2. Independent security review: still needed before claiming an audit.
-3. Code-sign Windows (and macOS when applicable) when certificates are available.
+2. Independent security review: still needed before claiming an audit. The vault format is written down in [docs/VAULT_FORMAT.md](docs/VAULT_FORMAT.md), with test vectors a reviewer can check against both apps.
+3. Code-sign Windows (and macOS when applicable) when certificates are available. Until then, downloads carry checksums and signed build attestations ([Checking a download](#checking-a-download)).
 4. Recovery and import overwrite warnings remain visible in the UI.
 
 ## Reporting issues

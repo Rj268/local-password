@@ -4,6 +4,7 @@ on:
   pull_request:
   push:
     branches: [main]
+    tags: ['v*']
   workflow_dispatch:
 
 permissions:
@@ -89,6 +90,11 @@ jobs:
     name: Desktop tests and build (Windows)
     runs-on: windows-2025
     timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+      artifact-metadata: write
     defaults:
       run:
         shell: msys2 {0}
@@ -123,3 +129,17 @@ jobs:
           for module in password_app vault_sync folder_sync vault_model vault_health breach_check totp browser_bridge i18n; do
             grep -q "$module" build/windows/LocalPassword/xref-LocalPassword.html
           done
+          (cd dist/windows && sha256sum LocalPassword-windows.zip > SHA256SUMS-windows.txt)
+      - name: Sign where the ZIP was built
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: dist/windows/LocalPassword-windows.zip
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: LocalPassword-windows
+          path: |
+            dist/windows/LocalPassword-windows.zip
+            dist/windows/SHA256SUMS-windows.txt
+          if-no-files-found: error
+          retention-days: 14
