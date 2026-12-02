@@ -78,7 +78,7 @@ F-Droid also reads. It contains the title, short and full descriptions for
 `en-US` and `es-419`, the 512 × 512 icon, a 1024 × 500 feature graphic for
 each language, and four 1080 × 1920 phone screenshots in `en-US` (Play shows
 them for Spanish too). Add `changelogs/VERSION_CODE.txt` (500 characters at
-most) for each release.
+most) for each release; `13112.txt` holds the 1.32.0 notes.
 
 The app blocks screenshots (`FLAG_SECURE`). The phone screenshots come from a
 local debug build with that line commented out, never committed, run with a
@@ -110,12 +110,56 @@ image.
   narrow cases. Donations are asked for on the website and in the README; see
   `docs/SUSTAINABILITY.md`.
 
+### Closed testing
+
+New personal developer accounts must run a closed test before Play allows a
+production release. When this was written, the rule for accounts created
+after November 2023 was at least 12 testers opted in for the last 14 days in
+a row; the Play Console dashboard shows the requirement for your account.
+The days count only while enough testers stay opted in, so recruit a few
+more than the minimum.
+
+1. Get the app bundle: the **Draft release** run for the tag has an artifact
+   `LocalPassword-android`; upload `bundle/release/app-release.aab` from it.
+   It is signed with the upload key (certificate SHA-256 `bb632177…6ba7`).
+2. **Test and release → Testing → Closed testing**: create a track (or use
+   **Alpha**), then under **Testers** add an email list or a Google Group.
+3. **Create new release** on that track, upload the bundle, and paste
+   `changelogs/VERSION_CODE.txt` for each language as the release notes.
+4. Review and roll out to the track, then copy the track's opt-in link from
+   **Testers** and send it with the invite below.
+5. Keep a note of feedback and what you changed because of it: the
+   production access form asks how testers were recruited, how they used the
+   app, and what feedback led to changes.
+
+Invite (English):
+
+> I'm testing Local Password, a free password manager that keeps your logins
+> in an encrypted vault on your phone, with no account and no ads. Google
+> needs testers to stay in the test for 14 days before it can go public.
+> Join with your Google account here: OPT-IN LINK, then install it from the
+> Play Store. Please keep it installed for the 14 days and try it a few
+> times: create a vault, save or import a few logins (test logins are fine),
+> fill one with Autofill, and lock and unlock it. Tell me anything that is
+> confusing or broken.
+
+Invitación (español):
+
+> Estoy probando Local Password, un gestor de contraseñas gratuito que guarda
+> tus inicios de sesión en una bóveda cifrada en tu teléfono, sin cuenta y
+> sin anuncios. Google pide que los probadores sigan en la prueba 14 días
+> antes de publicarla. Únete con tu cuenta de Google aquí: ENLACE, y luego
+> instálala desde Play Store. Mantenla instalada esos 14 días y úsala
+> algunas veces: crea una bóveda, guarda o importa algunos inicios de sesión
+> (pueden ser de prueba), rellena uno con Autocompletar, y bloquéala y
+> desbloquéala. Cuéntame lo que sea confuso o no funcione. La app está en
+> inglés por ahora.
+
 ### Still needed before submission
 
 - A support email address that someone reads. Play and the Chrome Web Store
   both show one on the listing; the GitHub no-reply address used for the
   Debian package cannot receive mail.
-- Check Play's current target API level (the app targets 36) and the
-  closed-testing rule for new personal developer accounts.
+- Check Play's current target API level (the app targets 36).
 - The content rating questionnaire (no user-generated content, ads or
   purchases).

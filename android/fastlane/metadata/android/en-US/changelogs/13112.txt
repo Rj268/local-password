@@ -1,0 +1,8 @@
+• Sync folder: keep your vault in step across devices with Syncthing or a similar app.
+• Save two-factor (TOTP) keys and copy the current code.
+• Autofill offers to save new logins.
+• Saved passwords lock after you leave the app (5 minutes by default), even with app lock off.
+• Stronger checks for new passphrases.
+• Send vault stops after three wrong pairing codes.
+• Optional crash diagnostics that stay on your phone.
+• Accessibility fixes.
