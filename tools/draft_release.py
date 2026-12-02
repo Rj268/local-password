@@ -1,0 +1,297 @@
+#!/usr/bin/env python3
+"""Collect a tag's CI builds, check them, and create a draft GitHub release.
+
+    draft_release.py draft v1.32.0 --out DIR [--create]
+    draft_release.py add-apk v1.32.0 LocalPassword-1.32.0-android.apk
+
+``draft`` finds the tag's Tests, Linux, macOS, and Monterey builds, downloads
+their files, and checks each one: the build finished, its reports passed, its
+attestation names the tag and commit, and both Linux packages unpack to the
+same files. It then writes SHA256SUMS.txt and the release notes into DIR.
+With ``--create`` it creates the release as a draft; nothing is published.
+
+``add-apk`` attaches the Android APK built on the maintainer's computer to that
+draft and adds its line to SHA256SUMS.txt.
+
+Needs ``git`` and an authenticated ``gh``; ``draft`` also needs ``dpkg-deb``.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+from typing import Callable
+
+ROOT = Path(__file__).resolve().parent.parent
+REPO = "Rj268/local-password"
+APK_CERT_SHA256 = "bb632177825face88f440d8acfa9a32b67f4d046be2e671f85edb28bde4e6ba7"
+BUILDS = ("Tests", "Build Linux Debian package", "Build macOS DMGs", "Build Intel Mac Monterey DMG")
+PUBLISHED_DEB_BUILD = "LocalPassword-linux-ubuntu-22.04"
+OTHER_DEB_BUILD = "LocalPassword-linux-ubuntu-24.04"
+SUMS = "SHA256SUMS.txt"
+
+Run = Callable[..., str]
+
+
+class ReleaseError(Exception):
+    pass
+
+
+def run(*command: str, cwd: Path = ROOT) -> str:
+    result = subprocess.run(command, cwd=cwd, capture_output=True, text=True)
+    if result.returncode != 0:
+        raise ReleaseError(f"{' '.join(command[:3])} failed: {(result.stderr or result.stdout).strip()}")
+    return result.stdout
+
+
+def version_of(tag: str) -> str:
+    match = re.fullmatch(r"v(\d+\.\d+\.\d+)", tag)
+    if not match:
+        raise ReleaseError(f"{tag!r} is not a release tag like v1.32.0.")
+    return match.group(1)
+
+
+def release_files(version: str) -> dict[str, str]:
+    """Published name -> artifact folder it comes from."""
+    return {
+        f"local-password_{version}_all.deb": PUBLISHED_DEB_BUILD,
+        f"LocalPassword-{version}-macos15-arm64.dmg": "LocalPassword-macos15-arm64",
+        f"LocalPassword-{version}-macos15-x86_64.dmg": "LocalPassword-macos15-x86_64",
+        f"LocalPassword-{version}-macos12-x86_64.dmg": "LocalPassword-macos12-x86_64",
+        "LocalPassword-windows.zip": "LocalPassword-windows",
+    }
+
+
+def tag_versions(tag: str, git: Run = run) -> tuple[str, int]:
+    app = git("git", "show", f"{tag}:password_app.py")
+    gradle = git("git", "show", f"{tag}:android/app/build.gradle.kts")
+    desktop = re.search(r'^APP_VERSION = "([^"]+)"$', app, re.M)
+    android = re.search(r'versionName = "([^"]+)"', gradle)
+    code = re.search(r"versionCode = (\d+)", gradle)
+    if not (desktop and android and code):
+        raise ReleaseError(f"Could not read the version at {tag}.")
+    if not desktop.group(1) == android.group(1) == version_of(tag):
+        raise ReleaseError(f"{tag} holds desktop {desktop.group(1)} and Android {android.group(1)}.")
+    return desktop.group(1), int(code.group(1))
+
+
+def notes_section(release_notes: str, version: str) -> str:
+    match = re.search(rf"^## {re.escape(version)}\n(.*?)(?=^## |\Z)", release_notes, re.M | re.S)
+    if not match or not match.group(1).strip():
+        raise ReleaseError(f"RELEASE_NOTES.md at the tag has no section for {version}.")
+    return match.group(1).strip()
+
+
+def release_notes(version: str, version_code: int, section: str) -> str:
+    tag = f"v{version}"
+    return f"""# Local Password {version}
+
+{section}
+
+## Downloads
+- **Windows:** extract the entire `LocalPassword-windows.zip` into a fresh folder and run **Install Local Password.cmd**. Python is bundled.
+- **Linux:** install `local-password_{version}_all.deb` with APT (`sudo apt install ./local-password_{version}_all.deb`). Package checks and smoke tests passed on Ubuntu 22.04 and 24.04.
+- **macOS 15+:** choose `arm64` for Apple Silicon or `x86_64` for Intel.
+- **Intel macOS 12+:** the `macos12-x86_64` DMG is **experimental**. Its binary compatibility checks passed, but runtime testing used macOS 15.
+- **Android:** use the signed APK for direct installation. It needs Android 8.0+, and the version code is {version_code}.
+
+## Checking a download
+Every desktop file here was built by GitHub Actions from the `{tag}` tag and has a signed attestation:
+
+```
+gh attestation verify FILE --repo {REPO} --source-ref refs/tags/{tag} --deny-self-hosted-runners
+```
+
+Checksums are in `{SUMS}` (`sha256sum -c {SUMS}`). The Android APK is signed with the same key as earlier releases, certificate SHA-256 `{APK_CERT_SHA256}`.
+
+## Installation
+Close the app before updating, and keep an encrypted vault backup. Check for version {version} in Settings after installing.
+
+Windows builds are not code-signed. Mac builds are ad-hoc signed, not Developer ID signed or notarized. Browser integration remains a separate development preview, and Safari is not included. No independent security audit has been published.
+"""
+
+
+def tag_runs(tag: str, commit: str, gh: Run = run) -> dict[str, int]:
+    listed = json.loads(gh(
+        "gh", "run", "list", "--repo", REPO, "--commit", commit, "--event", "push", "--limit", "100",
+        "--json", "databaseId,name,headBranch,status,conclusion",
+    ))
+    chosen: dict[str, int] = {}
+    problems = []
+    for name in BUILDS:
+        runs = [r for r in listed if r["name"] == name and r["headBranch"] == tag]
+        if not runs:
+            problems.append(f"{name}: no run for {tag}")
+            continue
+        newest = max(runs, key=lambda r: r["databaseId"])
+        if newest["status"] != "completed" or newest["conclusion"] != "success":
+            problems.append(f"{name}: {newest['status']} {newest['conclusion'] or ''}".strip())
+            continue
+        chosen[name] = newest["databaseId"]
+    if problems:
+        raise ReleaseError("Builds are not ready: " + "; ".join(problems) + ".")
+    return chosen
+
+
+def find_one(downloads: Path, folder: str, name: str) -> Path:
+    found = [p for p in downloads.rglob(name) if folder in p.relative_to(downloads).parts]
+    if len(found) != 1:
+        raise ReleaseError(f"Expected one {name} in {folder}, found {len(found)}.")
+    return found[0]
+
+
+def check_reports(downloads: Path, version: str) -> list[str]:
+    checked = []
+    for report in sorted(downloads.rglob("*.json")):
+        if report.name not in ("smoke-test.json", "bundle-verification.json", "package-verification.json"):
+            continue
+        data = json.loads(report.read_text(encoding="utf-8"))
+        where = "/".join(report.relative_to(downloads).parts[1:])
+        if data.get("version") != version:
+            raise ReleaseError(f"{where} is for version {data.get('version')}, not {version}.")
+        failed = [k for k, v in data.items() if isinstance(v, str) and v.startswith("fail")]
+        if data.get("result", "passed") != "passed" or failed:
+            raise ReleaseError(f"{where} did not pass: {failed or data.get('result')}.")
+        checked.append(where)
+    if not checked:
+        raise ReleaseError("The builds left no test reports.")
+    return checked
+
+
+def check_debs_match(published: Path, other: Path) -> None:
+    for part in ("--fsys-tarfile", "--ctrl-tarfile"):
+        left = subprocess.run(["dpkg-deb", part, str(published)], capture_output=True, check=True).stdout
+        right = subprocess.run(["dpkg-deb", part, str(other)], capture_output=True, check=True).stdout
+        if left != right:
+            raise ReleaseError(f"The Ubuntu 22.04 and 24.04 packages differ in {part[2:]}.")
+
+
+def check_attestation(path: Path, tag: str, commit: str, gh: Run = run) -> None:
+    out = gh(
+        "gh", "attestation", "verify", str(path), "--repo", REPO, "--source-ref", f"refs/tags/{tag}",
+        "--deny-self-hosted-runners", "--format", "json",
+    )
+    certificates = [a["verificationResult"]["signature"]["certificate"] for a in json.loads(out)]
+    if not any(c.get("sourceRepositoryDigest") == commit for c in certificates):
+        raise ReleaseError(f"{path.name}'s attestation does not name commit {commit}.")
+
+
+def sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for block in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def write_sums(folder: Path, names: list[str]) -> Path:
+    lines = [f"{sha256(folder / name)}  {name}\n" for name in sorted(names)]
+    path = folder / SUMS
+    path.write_text("".join(lines), encoding="utf-8")
+    return path
+
+
+def draft(tag: str, out: Path, create: bool, gh: Run = run) -> Path:
+    version = version_of(tag)
+    commit = gh("git", "rev-parse", f"{tag}^{{commit}}").strip()
+    _, version_code = tag_versions(tag, gh)
+    section = notes_section(gh("git", "show", f"{tag}:RELEASE_NOTES.md"), version)
+    if create and subprocess.run(["gh", "release", "view", tag, "--repo", REPO], capture_output=True).returncode == 0:
+        raise ReleaseError(f"A release for {tag} already exists.")
+    runs = tag_runs(tag, commit, gh)
+    downloads = out / "downloads"
+    for name, run_id in runs.items():
+        gh("gh", "run", "download", str(run_id), "--repo", REPO, "--dir", str(downloads / str(run_id)))
+        print(f"Downloaded {name} (run {run_id}).")
+    reports = check_reports(downloads, version)
+    print(f"{len(reports)} build reports passed.")
+    files = {name: find_one(downloads, folder, name) for name, folder in release_files(version).items()}
+    other_deb = find_one(downloads, OTHER_DEB_BUILD, f"local-password_{version}_all.deb")
+    check_debs_match(files[f"local-password_{version}_all.deb"], other_deb)
+    print("The Ubuntu 22.04 and 24.04 packages unpack to the same files.")
+    for path in [*files.values(), other_deb]:
+        check_attestation(path, tag, commit, gh)
+    print(f"All {len(files) + 1} files are attested for refs/tags/{tag} at {commit[:7]}.")
+    staged = out / tag
+    staged.mkdir(parents=True, exist_ok=True)
+    for name, path in files.items():
+        shutil.copyfile(path, staged / name)
+    sums = write_sums(staged, list(files))
+    notes = out / "release-notes.md"
+    notes.write_text(release_notes(version, version_code, section), encoding="utf-8")
+    print(sums.read_text(encoding="utf-8"), end="")
+    if create:
+        gh(
+            "gh", "release", "create", tag, "--repo", REPO, "--draft", "--verify-tag",
+            "--title", f"Local Password {version}", "--notes-file", str(notes),
+            *[str(staged / name) for name in sorted(files)], str(sums),
+        )
+        print(f"Created a draft release for {tag}. Add the Android APK with add-apk, then publish it on GitHub.")
+    return staged
+
+
+def apksigner() -> str:
+    found = shutil.which("apksigner")
+    if found:
+        return found
+    sdk = os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT")
+    tools = sorted(Path(sdk).glob("build-tools/*/apksigner")) if sdk else []
+    if not tools:
+        raise ReleaseError("apksigner was not found. Put it on PATH or set ANDROID_HOME.")
+    return str(tools[-1])
+
+
+def add_apk(tag: str, apk: Path, gh: Run = run) -> None:
+    version = version_of(tag)
+    name = f"LocalPassword-{version}-android.apk"
+    if not apk.is_file():
+        raise ReleaseError(f"{apk} does not exist.")
+    certs = gh(apksigner(), "verify", "--print-certs", str(apk))
+    if f"certificate SHA-256 digest: {APK_CERT_SHA256}" not in certs:
+        raise ReleaseError(f"{apk.name} is not signed with the release key ({APK_CERT_SHA256[:16]}…).")
+    if gh("gh", "release", "view", tag, "--repo", REPO, "--json", "isDraft", "--jq", ".isDraft").strip() != "true":
+        raise ReleaseError(f"The {tag} release is already published; add-apk only changes a draft.")
+    with tempfile.TemporaryDirectory() as temp:
+        folder = Path(temp)
+        gh("gh", "release", "download", tag, "--repo", REPO, "--pattern", SUMS, "--dir", str(folder))
+        shutil.copyfile(apk, folder / name)
+        lines = [line for line in (folder / SUMS).read_text(encoding="utf-8").splitlines(keepends=True)
+                 if not line.rstrip().endswith(f"  {name}")]
+        lines.append(f"{sha256(folder / name)}  {name}\n")
+        (folder / SUMS).write_text("".join(sorted(lines, key=lambda line: line.split("  ", 1)[1])), encoding="utf-8")
+        gh("gh", "release", "upload", tag, "--repo", REPO, "--clobber", str(folder / name), str(folder / SUMS))
+    print(f"Added {name} and its checksum to the {tag} release.")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    commands = parser.add_subparsers(dest="command", required=True)
+    draft_parser = commands.add_parser("draft", help="collect, check, and optionally create the draft release")
+    draft_parser.add_argument("tag")
+    draft_parser.add_argument("--out", type=Path, required=True)
+    draft_parser.add_argument("--create", action="store_true", help="create the draft release on GitHub")
+    apk_parser = commands.add_parser("add-apk", help="attach the signed Android APK to the draft release")
+    apk_parser.add_argument("tag")
+    apk_parser.add_argument("apk", type=Path)
+    args = parser.parse_args(argv)
+    try:
+        if args.command == "draft":
+            draft(args.tag, args.out, args.create)
+        else:
+            add_apk(args.tag, args.apk)
+    except ReleaseError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
