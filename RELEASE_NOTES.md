@@ -35,6 +35,7 @@ Security, data-safety, performance, and accessibility work. Not yet released.
 - Store-ready browser extension packages (`dist/extensions/store/`) with all icon sizes and an English and Spanish store name and summary, plus Google Play and browser store listing texts in English and Spanish, store screenshots, and a Play feature graphic. The Firefox package now needs Firefox 140 or later. Not submitted to any store; see `docs/STORE_LISTINGS.md`.
 - Linux: the Debian package has manual pages for `local-password` and `random-password-generator`, a Debian changelog and a machine-readable copyright file, and builds byte-for-byte the same from the same commit. `lintian --pedantic` reports nothing. A static project website in English and Spanish is in `site/`, not deployed.
 - Saved entries can hold a two-factor (TOTP) setup key or `otpauth://` link. Details show the current code with **Copy code** on desktop and Android. CSV import reads the TOTP columns from Bitwarden, 1Password, LastPass and KeePassXC, and CSV export writes a `totp` column. A key that cannot be read is kept and flagged so it can be fixed in **Edit**.
+- Desktop **Settings → About** has **Support the project**, which opens [Supporting Local Password](docs/SUSTAINABILITY.md) in your browser. The app sends nothing. The project takes donations through GitHub Sponsors; sponsors get the same app as everyone else, and the Android app has no donation link.
 
 ## 1.31.10
 

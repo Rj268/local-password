@@ -138,6 +138,7 @@ AUTO_LOCK_OPTIONS = (
 )
 APP_VERSION = "1.31.10"
 HIBP_USER_AGENT = f"LocalPassword/{APP_VERSION}"
+SUPPORT_URL = "https://github.com/Rj268/local-password/blob/main/docs/SUSTAINABILITY.md"
 THEME_LIGHT = "light"
 THEME_DARK = "dark"
 THEME_SYSTEM = "system"
@@ -4523,6 +4524,23 @@ class PasswordWindow:
         about_credit.set_line_wrap(True)
         about_credit.get_style_context().add_class("hint")
         about.pack_start(about_credit, False, False, 0)
+        about_support = gtk.Label(
+            label=(
+                _("Local Password is free for everyone, with no ads and no paid features. "
+                "Donations pay for code signing and an independent security review. "
+                "The button opens a web page in your browser; the app sends nothing.")
+            ),
+            xalign=0,
+        )
+        about_support.set_line_wrap(True)
+        about_support.get_style_context().add_class("hint")
+        about.pack_start(about_support, False, False, 0)
+        self.support_button = gtk.Button(label=_("Support the project"))
+        self.support_button.get_style_context().add_class("secondary")
+        self.support_button.set_halign(gtk.Align.START)
+        self.support_button.set_tooltip_text(_("Opens how to sponsor Local Password, in your browser"))
+        self.support_button.connect("clicked", lambda _button: webbrowser.open(SUPPORT_URL))
+        about.pack_start(self.support_button, False, False, 0)
         page.pack_start(about, False, False, 0)
 
     def _build_manager(self, page) -> None:
