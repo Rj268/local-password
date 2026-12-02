@@ -38,6 +38,17 @@ Until that lands, say clearly that the project has not had a formal audit. [Supp
 
 Until signed, keep the “More info → Run anyway” note in `SHARE.txt`. The costs and free signing options are in [Supporting Local Password](SUSTAINABILITY.md); update its **Paid yet** column when one is paid. Signing steps go in the build workflows, after the build and before the attestation step, so the attestation covers the signed file. Keep the certificates in repository secrets, never in the repository.
 
+**Android, once:** the Draft release workflow signs the APK and app bundle with the release key, which it reads from secrets in the `android-release` environment. In **Settings → Environments → New environment**, name it `android-release`, set **Deployment branches and tags** to **Selected branches and tags** with only `main`, and add four environment secrets. On a Mac, use `base64 -i` instead of `base64 -w0`:
+
+| Secret | Value |
+| --- | --- |
+| `ANDROID_KEYSTORE_BASE64` | the output of `base64 -w0 android/release.keystore` |
+| `ANDROID_KEYSTORE_PASSWORD` | `storePassword` from `android/keystore.properties` |
+| `ANDROID_KEY_ALIAS` | `keyAlias` from the same file |
+| `ANDROID_KEY_PASSWORD` | `keyPassword` from the same file |
+
+Only the workflow's `android` job can read them. It writes the keystore to the runner's temporary folder and deletes it when the build finishes. Anyone who can change workflows on `main` could make a workflow read these secrets, so keep `main` protected. Keep the offline backup of `release.keystore` either way: GitHub cannot give the secret back, and losing the key means no more updates for installed copies.
+
 What every release already has: SHA-256 checksums and a signed GitHub artifact attestation for each desktop download, and the Android release-key signature on the APK ([Checking a download](../SECURITY.md#checking-a-download)).
 
 ### 3. Prepare the release
@@ -73,21 +84,24 @@ Release only files built this way. Files built on a personal computer have no at
 
 ### 5. Draft the release
 
-When all four builds on the tag have passed, run **Actions → Draft release → Run workflow** on `main` with the tag (`v1.32.0`). It runs `tools/draft_release.py`, which stops without drafting if anything below fails:
+Nothing to do: **Draft release** starts by itself whenever one of the four builds finishes on a tag, and drafts once all four have passed. To start it by hand, for example after rerunning a build, use **Actions → Draft release → Run workflow** on `main` with the tag (`v1.32.0`). It runs `tools/draft_release.py`, which stops without drafting if anything below fails:
 
 - The tag holds the same version in `password_app.py` and `android/app/build.gradle.kts`, and `RELEASE_NOTES.md` has a section for it.
 - The newest push run of each build on the tag finished successfully. It downloads those runs.
 - Every `smoke-test.json`, `bundle-verification.json`, and `package-verification.json` names this version, and every check in them passed.
 - The two `.deb` files unpack to identical files. Their SHA-256 sums differ because each Ubuntu compresses with its own zstd. The Ubuntu 22.04 build is the one published.
-- Each file to publish has an attestation from the tag build and names the tag's commit:
+- Each desktop file has an attestation from the tag build and names the tag's commit:
 
   ```bash
   gh attestation verify FILE --repo Rj268/local-password --source-ref "refs/tags/$TAG" --deny-self-hosted-runners
   ```
 
   `--source-ref` matters: pull-request builds carry valid attestations too, and only this flag tells them apart from the tag build.
+- The Android APK, built and signed from the tag by the workflow's `android` job, carries the release key's certificate, SHA-256 `bb632177825face88f440d8acfa9a32b67f4d046be2e671f85edb28bde4e6ba7`. Every earlier APK used that key, and a different key cannot update installed copies.
 
-It then writes `SHA256SUMS.txt` and creates a **draft** release with the notes for this version, the `.deb`, the three DMGs, the Windows ZIP, and the checksums. It never publishes, and it refuses to run if a release for the tag already exists. To check everything without creating a draft, run it on your computer instead:
+It then writes `SHA256SUMS.txt` and creates a **draft** release with the notes for this version, the `.deb`, the three DMGs, the Windows ZIP, the APK as `LocalPassword-1.32.0-android.apk`, and the checksums. It never publishes, and it leaves an existing release for the tag alone. If the Android secrets are missing, the `android` job fails and names them, and nothing is drafted.
+
+To check the desktop files without creating a draft, run it on your computer instead:
 
 ```bash
 python3 tools/draft_release.py draft v1.32.0 --out release
@@ -97,7 +111,9 @@ This leaves the files, `SHA256SUMS.txt`, and `release-notes.md` in `release/v1.3
 
 ### 6. Android
 
-The release key stays off CI, so the APK and app bundle are built on the maintainer's computer:
+The signed app bundle for Google Play is in the same workflow run, in the `LocalPassword-android` artifact (`bundle/release/app-release.aab`), for 30 days. Upload it in Play Console, with this repo’s `PRIVACY.md` as the listing privacy policy URL. The APK has no attestation; its signature is how people check it.
+
+Without the CI secrets, build on your computer and attach the APK to the draft yourself (you can draft without CI by running `draft --create` locally):
 
 ```bash
 cd android
@@ -107,7 +123,7 @@ cd ..
 python3 tools/draft_release.py add-apk v1.32.0 android/app/build/outputs/apk/release/app-release.apk
 ```
 
-`add-apk` checks that the APK's certificate SHA-256 digest is `bb632177825face88f440d8acfa9a32b67f4d046be2e671f85edb28bde4e6ba7`, the key every earlier APK used, then attaches it to the draft as `LocalPassword-1.32.0-android.apk` and adds it to `SHA256SUMS.txt`. A different key cannot update installed copies, so it refuses one, and it never changes a release that is already published. It needs `apksigner` on `PATH` or under `$ANDROID_HOME/build-tools`. Upload `android/app/build/outputs/bundle/release/app-release.aab` in Play Console, with this repo’s `PRIVACY.md` as the listing privacy policy URL. The APK has no attestation; its signature is how people check it.
+`add-apk` makes the same certificate check, attaches the APK to the draft, and adds it to `SHA256SUMS.txt`. It never changes a release that is already published. It needs `apksigner` on `PATH` or under `$ANDROID_HOME/build-tools`.
 
 ### 7. Publish
 
