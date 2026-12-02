@@ -17,6 +17,11 @@ import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
 
 class PasswordAutofillService : AutofillService() {
+    override fun onCreate() {
+        super.onCreate()
+        CrashDiagnostics.install(this)
+    }
+
     override fun onFillRequest(
         request: FillRequest,
         cancellationSignal: android.os.CancellationSignal,

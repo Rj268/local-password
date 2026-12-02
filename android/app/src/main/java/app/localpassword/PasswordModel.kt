@@ -112,6 +112,10 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     var appLockEnabled by mutableStateOf(false)
     var autoLockSeconds by mutableIntStateOf(BackgroundLock.VAULT_LOCK_DEFAULT_SECONDS)
     var biometricEnabled by mutableStateOf(false)
+    var crashDiagnosticsEnabled by mutableStateOf(false)
+        private set
+    var diagnosticsCount by mutableIntStateOf(0)
+        private set
     var askEnableBiometric by mutableStateOf(false)
     var biometricEnrollmentCipher by mutableStateOf<Cipher?>(null)
         private set
@@ -216,6 +220,9 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         appLockEnabled = loadAppLockEnabled()
         autoLockSeconds = loadAutoLockSeconds()
         biometricEnabled = loadBiometricEnabled() && hasStoredUnlockSecret()
+        crashDiagnosticsEnabled = prefs().getBoolean(CrashDiagnostics.PREF_ENABLED, false)
+        if (!crashDiagnosticsEnabled) CrashDiagnostics.clear(diagnosticsFile())
+        refreshDiagnostics()
         // Retire the former UI-only biometric secret. The encrypted vault is untouched.
         getApplication<Application>().deleteSharedPreferences("local-password-secure")
         if (loadBiometricEnabled() && !biometricEnabled) {
@@ -1997,6 +2004,22 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun loadBiometricEnabled(): Boolean = prefs().getBoolean(PREF_BIOMETRIC, false)
+
+    fun setCrashDiagnostics(enabled: Boolean) {
+        prefs().edit().putBoolean(CrashDiagnostics.PREF_ENABLED, enabled).apply()
+        crashDiagnosticsEnabled = enabled
+        if (!enabled) CrashDiagnostics.clear(diagnosticsFile())
+        refreshDiagnostics()
+    }
+
+    fun refreshDiagnostics() {
+        diagnosticsCount = CrashDiagnostics.read(diagnosticsFile()).size
+    }
+
+    fun diagnosticsExportText(): String? =
+        CrashDiagnostics.read(diagnosticsFile()).takeIf { it.isNotEmpty() }?.let(CrashDiagnostics::exportText)
+
+    private fun diagnosticsFile() = CrashDiagnostics.file(getApplication())
 
     private fun prefs(): SharedPreferences =
         getApplication<Application>().getSharedPreferences("local-password", 0)
