@@ -1136,6 +1136,7 @@ object Vault {
         fun damaged() = VaultException(VaultText.text("The saved password file is damaged."))
         return when (val value = JSONTokener(text).nextValue()) {
             is JSONArray -> value
+
             is JSONObject -> {
                 val version = when (val raw = value.opt("version")) {
                     is Int -> raw.toLong()
@@ -1147,6 +1148,7 @@ object Vault {
                 if (value.has("meta") && value.opt("meta") !is JSONObject) throw damaged()
                 value.opt("entries") as? JSONArray ?: throw damaged()
             }
+
             else -> throw damaged()
         }
     }
