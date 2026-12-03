@@ -1,11 +1,8 @@
 package app.localpassword
 
 import android.app.Application
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.SharedPreferences
 import android.net.wifi.WifiManager
-import android.os.PersistableBundle
 import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
@@ -19,7 +16,6 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import java.io.File
 import java.util.Locale
-import java.util.UUID
 import javax.crypto.Cipher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -113,6 +109,8 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     var appLocked by mutableStateOf(false)
     var appLockEnabled by mutableStateOf(false)
     var autoLockSeconds by mutableIntStateOf(BackgroundLock.VAULT_LOCK_DEFAULT_SECONDS)
+    var clipboardClearSeconds by mutableIntStateOf(ClipboardGuard.DEFAULT_SECONDS)
+        private set
     var biometricEnabled by mutableStateOf(false)
     var crashDiagnosticsEnabled by mutableStateOf(false)
         private set
@@ -211,8 +209,6 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     private var pendingImportBlob: ByteArray? = null
     private var importGeneration = 0
     private var changeItems: List<SavedPassword>? = null
-    private var clipboardGeneration = 0
-    private var clipboardToken: String? = null
     private var lastUnlockSecret: String? = null
     private var authenticationGeneration = 0
     private var pendingLockJob: kotlinx.coroutines.Job? = null
@@ -225,6 +221,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     init {
         appLockEnabled = loadAppLockEnabled()
         autoLockSeconds = loadAutoLockSeconds()
+        clipboardClearSeconds = loadClipboardClearSeconds()
         biometricEnabled = loadBiometricEnabled() && hasStoredUnlockSecret()
         crashDiagnosticsEnabled = prefs().getBoolean(CrashDiagnostics.PREF_ENABLED, false)
         if (!crashDiagnosticsEnabled) CrashDiagnostics.clear(diagnosticsFile())
@@ -329,27 +326,26 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun copy(text: String) {
-        val clipboard = getApplication<Application>().getSystemService(ClipboardManager::class.java)
-        val token = UUID.randomUUID().toString()
-        val clip = ClipData.newPlainText("password", text)
-        clip.description.extras = PersistableBundle().apply {
-            putString(CLIPBOARD_TOKEN_KEY, token)
-            putBoolean("android.content.extra.IS_SENSITIVE", true)
+        val seconds = clipboardClearSeconds
+        ClipboardGuard.copy(getApplication(), text, seconds)
+        status = if (seconds > 0) plural(R.plurals.copied_clipboard_clears_in, seconds) else text(R.string.copied)
+    }
+
+    fun chooseClipboardClearSeconds(seconds: Int) {
+        if (seconds !in ClipboardGuard.OPTIONS) return
+        clipboardClearSeconds = seconds
+        prefs().edit().putInt(PREF_CLIPBOARD_CLEAR_SECONDS, seconds).apply()
+        status = if (seconds > 0) {
+            plural(R.plurals.copied_passwords_now_clear_after, seconds)
+        } else {
+            text(R.string.copied_passwords_now_stay_on_the_clipboard)
         }
-        clipboardToken = token
-        clipboard.setPrimaryClip(clip)
-        status = text(R.string.copied_clipboard_clear_is_scheduled_for)
-        val generation = ++clipboardGeneration
-        viewModelScope.launch {
-            delay(30_000)
-            if (generation != clipboardGeneration || clipboardToken != token) return@launch
-            val currentClip = clipboard.primaryClip
-            val stillOurs = currentClip?.description?.extras?.getString(CLIPBOARD_TOKEN_KEY) == token
-            if (stillOurs) {
-                clipboard.setPrimaryClip(ClipData.newPlainText("", ""))
-                clipboardToken = null
-            }
-        }
+    }
+
+    private fun loadClipboardClearSeconds(): Int {
+        val prefs = prefs()
+        val stored = if (prefs.contains(PREF_CLIPBOARD_CLEAR_SECONDS)) prefs.getInt(PREF_CLIPBOARD_CLEAR_SECONDS, 0) else null
+        return ClipboardGuard.seconds(stored)
     }
 
     fun copySavedSecret(item: SavedPassword, text: String) {
@@ -485,6 +481,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         if (appLocked) return
         // Keep the recovery-key dialog up until the user acknowledges it.
         if (recoveryKey != null) return
+        ClipboardGuard.clearNow(getApplication())
         closeOpenVault()
         appLocked = true
         status = text(R.string.locked)
@@ -497,6 +494,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         pendingLockJob = null
         if (!unlocked && opened == null) return
         if (recoveryKey != null) return
+        ClipboardGuard.clearNow(getApplication())
         closeOpenVault()
         status = announce
         error = ""
@@ -2067,7 +2065,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         private const val PREF_SYNC_DEVICE = "sync_device"
         private const val PREF_SYNC_WRITTEN = "sync_written"
         private const val FOLDER_SYNC_SECONDS = 45
-        private const val CLIPBOARD_TOKEN_KEY = "app.localpassword.clipboard.token"
+        private const val PREF_CLIPBOARD_CLEAR_SECONDS = "clipboard_clear_seconds"
     }
 }
 

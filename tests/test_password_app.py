@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import stat
 import string
+import subprocess
 import tempfile
 import unicodedata
 import unittest
@@ -1691,6 +1693,81 @@ class ClipboardTests(unittest.TestCase):
         ) as run:
             self.assertFalse(password_app.copy_with_xclip("secret-value"))
         run.assert_not_called()
+
+    def _window_with_pending_copy(self, value: str):
+        fake = type("FakeWindow", (), {})()
+        fake._clipboard_value = value
+        fake._clipboard_generation = 7
+        fake._clipboard_clear_source = 0
+        fake.cleared = []
+        fake._clear_clipboard_if_unchanged = fake.cleared.append
+        return fake
+
+    def test_a_pending_copy_is_cleared_at_once(self) -> None:
+        fake = self._window_with_pending_copy("secret-value")
+        password_app.PasswordWindow.clear_pending_clipboard(fake)
+        self.assertEqual(fake.cleared, [7])
+
+    def test_nothing_is_cleared_without_a_pending_copy(self) -> None:
+        fake = self._window_with_pending_copy("")
+        password_app.PasswordWindow.clear_pending_clipboard(fake)
+        self.assertEqual(fake.cleared, [])
+
+    def test_android_offers_the_same_clear_delays(self) -> None:
+        import re
+
+        guard = (Path(__file__).resolve().parents[1] / "android/app/src/main/java/app/localpassword/ClipboardGuard.kt").read_text(
+            encoding="utf-8"
+        )
+        options = re.search(r"val OPTIONS = listOf\(([^)]*)\)", guard).group(1)
+        self.assertEqual([int(n) for n in options.split(",")], [seconds for seconds, _label in password_app.CLIPBOARD_CLEAR_OPTIONS])
+        default = int(re.search(r"const val DEFAULT_SECONDS = (\d+)", guard).group(1))
+        self.assertEqual(default, password_app.DEFAULT_CLIPBOARD_CLEAR_SECONDS)
+
+    def test_quitting_and_locking_clear_a_pending_copy(self) -> None:
+        import inspect
+
+        destroyed = inspect.getsource(password_app.PasswordWindow._on_window_destroyed)
+        self.assertLess(destroyed.index("clear_pending_clipboard"), destroyed.index("_stop_folder_sync"))
+        lock = inspect.getsource(password_app.PasswordWindow._lock_saved)
+        self.assertIn("self.clear_pending_clipboard()", lock)
+
+
+@unittest.skipUnless(os.environ.get("DISPLAY") and shutil.which("xclip"), "needs a graphical session and xclip")
+class ClipboardClearWindowTests(unittest.TestCase):
+    """The real clipboard, through the window: copy, then lock clears it."""
+
+    def setUp(self) -> None:
+        import gi
+
+        gi.require_version("Gtk", "3.0")
+        gi.require_version("Gdk", "3.0")
+        from gi.repository import Gdk, Gtk
+
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        environment = patch.dict(os.environ, {"XDG_DATA_HOME": directory.name})
+        environment.start()
+        self.addCleanup(environment.stop)
+        self.window = password_app.PasswordWindow(Gtk, Gdk)
+        self.addCleanup(self.window.window.destroy)
+        self.window.preferences = password_app.Preferences(clipboard_clear_seconds=60)
+
+    def _clipboard_text(self) -> str:
+        result = subprocess.run(["xclip", "-selection", "clipboard", "-out"], capture_output=True, timeout=5)
+        return result.stdout.decode("utf-8", "replace")
+
+    def test_locking_clears_what_the_app_copied(self) -> None:
+        self.window.on_copy_text("copied-then-locked")
+        self.assertEqual(self._clipboard_text(), "copied-then-locked")
+        self.window._lock_saved()
+        self.assertEqual(self._clipboard_text(), "")
+
+    def test_locking_leaves_text_copied_elsewhere(self) -> None:
+        self.window.on_copy_text("copied-by-the-app")
+        subprocess.run(["xclip", "-selection", "clipboard", "-in"], input=b"user text", timeout=5, check=True)
+        self.window._lock_saved()
+        self.assertEqual(self._clipboard_text(), "user text")
 
 
 class WindowsPrepTests(unittest.TestCase):

@@ -1358,8 +1358,26 @@ private fun SettingsPane(
         }
 
         SettingsCard(
+            title = stringResource(R.string.clipboard),
+            description = stringResource(R.string.clipboard_clear_description)
+        ) {
+            listOf(
+                0 to stringResource(R.string.clipboard_clear_off),
+                15 to stringResource(R.string.n_15_seconds),
+                30 to stringResource(R.string.n_30_seconds),
+                60 to stringResource(R.string.n_1_minute)
+            ).forEach { (seconds, label) ->
+                SettingsChoiceRow(
+                    label = label,
+                    selected = model.clipboardClearSeconds == seconds,
+                    onSelect = { model.chooseClipboardClearSeconds(seconds) }
+                )
+            }
+        }
+
+        SettingsCard(
             title = stringResource(R.string.app_lock),
-            description = stringResource(R.string.copied_passwords_clear_from_the_clipboard)
+            description = stringResource(R.string.saved_passwords_always_lock_after_the_delay)
         ) {
             SettingsSwitchRow(
                 label = stringResource(R.string.lock_the_app),

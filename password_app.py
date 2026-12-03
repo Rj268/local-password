@@ -2701,6 +2701,22 @@ def copy_with_xclip(text: str) -> bool:
     return True
 
 
+def read_xclip() -> str | None:
+    """The clipboard text according to xclip, or None when xclip cannot say."""
+    if shutil.which("xclip") is None:
+        return None
+    try:
+        result = subprocess.run(
+            ["xclip", "-selection", "clipboard", "-out"],
+            check=False,
+            capture_output=True,
+            timeout=5,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return result.stdout.decode("utf-8", "replace") if result.returncode == 0 else None
+
+
 def _icon_candidates() -> list[Path]:
     here = Path(__file__).resolve().parent
     root = generator.app_root()
@@ -3005,7 +3021,7 @@ class PasswordWindow:
         self._build_manager(saved_inner)
         self._track_activity(self.window)
         self._arm_auto_lock_timer()
-        self.window.connect("destroy", lambda *_args: self._stop_folder_sync())
+        self.window.connect("destroy", lambda *_args: self._on_window_destroyed())
         self._arm_folder_timer()
         self._show_folder_settings()
 
@@ -3419,6 +3435,26 @@ class PasswordWindow:
             seconds, self._clear_clipboard_if_unchanged, generation
         )
 
+    def _on_window_destroyed(self) -> None:
+        # Runs before Gtk.main_quit, while the clipboard can still be read.
+        self.clear_pending_clipboard()
+        self._stop_folder_sync()
+
+    def clear_pending_clipboard(self) -> None:
+        """Clear a copied value now instead of when its timer fires (quit and lock).
+
+        Only clears what this app copied and only if it is still on the clipboard,
+        so text the user copied elsewhere afterwards is left alone.
+        """
+        if not self._clipboard_value:
+            return
+        if self._clipboard_clear_source:
+            from gi.repository import GLib
+
+            GLib.source_remove(self._clipboard_clear_source)
+            self._clipboard_clear_source = 0
+        self._clear_clipboard_if_unchanged(self._clipboard_generation)
+
     def _clear_clipboard_if_unchanged(self, generation: int) -> bool:
         self._clipboard_clear_source = 0
         if generation != self._clipboard_generation:
@@ -3432,24 +3468,23 @@ class PasswordWindow:
             current = generator.read_windows_clipboard_text()
             if current == expected:
                 generator.clear_windows_clipboard()
+        # Only clear if the copied text is still there: the user may have copied
+        # something else since. GTK reads whoever owns the clipboard, this app
+        # included; asking xclip while this app owns it would stall.
         try:
             clipboard = self.gtk.Clipboard.get(self.gdk.SELECTION_CLIPBOARD)
             current = clipboard.wait_for_text()
-            if current == expected:
+        except Exception:
+            clipboard, current = None, read_xclip()
+        if current != expected:
+            return False
+        if copy_with_xclip(""):
+            return False
+        if clipboard is not None:
+            try:
                 clipboard.set_text("", -1)
                 clipboard.store()
-        except Exception:
-            pass
-        if shutil.which("xclip") is not None:
-            try:
-                subprocess.run(
-                    ["xclip", "-selection", "clipboard", "-in"],
-                    input=b"",
-                    check=False,
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL,
-                )
-            except OSError:
+            except Exception:
                 pass
         return False
 
@@ -7930,6 +7965,7 @@ class PasswordWindow:
             self.show_section("saved")
 
     def _lock_saved(self) -> None:
+        self.clear_pending_clipboard()
         self.vault_key = None
         self.saved = []
         self.removed_entry = None

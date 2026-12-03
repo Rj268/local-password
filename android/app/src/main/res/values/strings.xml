@@ -14,7 +14,11 @@
     <string name="name_it_then_save_it">Name it, then save it.</string>
     <string name="could_not_generate_a_password">Could not generate a password.</string>
     <string name="those_words_do_not_match_the">Those words do not match the recovery key. Check what you wrote, or show the key again.</string>
-    <string name="copied_clipboard_clear_is_scheduled_for">Copied. Clipboard clear is scheduled for 30 seconds; Android may restrict clearing while this app is in the background.</string>
+    <string name="copied">Copied.</string>
+    <plurals name="copied_clipboard_clears_in">
+        <item quantity="one">Copied. Clipboard clears in %1$d second.</item>
+        <item quantity="other">Copied. Clipboard clears in %1$d seconds.</item>
+    </plurals>
     <string name="generate_a_password_first">Generate a password first.</string>
     <string name="those_passphrases_do_not_match">Those passphrases do not match.</string>
     <string name="saved">Saved.</string>
@@ -239,7 +243,18 @@
     <string name="dark">Dark</string>
     <string name="system">System</string>
     <string name="app_lock">App lock</string>
-    <string name="copied_passwords_clear_from_the_clipboard">Copied passwords clear from the clipboard after 30 seconds. Saved passwords always lock after the delay below; app lock also hides the generator.</string>
+    <string name="saved_passwords_always_lock_after_the_delay">Saved passwords always lock after the delay below; app lock also hides the generator.</string>
+    <string name="clipboard">Clipboard</string>
+    <string name="clipboard_clear_description">How long a copied password stays on the clipboard. Locking clears it at once.</string>
+    <string name="clipboard_clear_off">Off</string>
+    <string name="n_15_seconds">15 seconds</string>
+    <string name="n_30_seconds">30 seconds</string>
+    <string name="n_1_minute">1 minute</string>
+    <plurals name="copied_passwords_now_clear_after">
+        <item quantity="one">Copied passwords now clear from the clipboard after %1$d second.</item>
+        <item quantity="other">Copied passwords now clear from the clipboard after %1$d seconds.</item>
+    </plurals>
+    <string name="copied_passwords_now_stay_on_the_clipboard">Copied passwords now stay on the clipboard until you copy something else.</string>
     <string name="lock_the_app">Lock the app</string>
     <string name="the_app_asks_you_to_unlock">The app asks you to unlock when the selected delay ends.</string>
     <string name="the_generator_stays_open_saved_passwords">The generator stays open. Saved passwords lock when the delay ends.</string>
