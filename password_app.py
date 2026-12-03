@@ -7274,6 +7274,21 @@ class PasswordWindow:
                     added=outcome.added, updated=outcome.updated, removed=outcome.removed
                 )
             )
+        if outcome.conflicts:
+            parts.append(
+                ngettext(
+                    "{count} entry changed here was also changed or removed on another device. "
+                    "The newer change was kept; a password it replaced is under Previous.",
+                    "{count} entries changed here were also changed or removed on another device. "
+                    "The newer changes were kept; passwords they replaced are under Previous.",
+                    outcome.conflicts,
+                ).format(count=outcome.conflicts)
+            )
+        if outcome.clamped:
+            parts.append(
+                _("A device's clock is ahead, so its changes were dated 10 minutes from now. "
+                  "Check the date and time on your devices.")
+            )
         if outcome.other_passphrase:
             parts.append(
                 ngettext(

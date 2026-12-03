@@ -60,6 +60,11 @@ class FolderSyncTest {
                 listOf(result.added, result.updated, result.removed),
                 name
             )
+            assertEquals(
+                expect.getInt("conflicts") to expect.getInt("clamped"),
+                result.conflicts to result.clamped,
+                name
+            )
         }
     }
 

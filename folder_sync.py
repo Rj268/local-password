@@ -12,6 +12,10 @@ deletion. For each name the newest stamp wins, a deletion wins over versions tha
 are not newer, and the passwords of the versions that lose move to its history.
 Every device applies the same rules to the same files, so all of them settle on
 the same list. Android's FolderSync.kt follows these rules exactly.
+
+A stamp later than this device's clock plus MAX_CLOCK_SKEW is read as that bound,
+so a device whose clock runs ahead cannot win every later edit. The lowered stamp
+is what this device publishes.
 """
 
 from __future__ import annotations
@@ -41,6 +45,7 @@ MAX_SYNC_FILE = 32 * 1024 * 1024
 DELETION_DAYS = 180
 MAX_DELETIONS = 5000
 MAX_HISTORY = 5
+MAX_CLOCK_SKEW = timedelta(minutes=10)
 # Windows opens os.open descriptors in text mode, which would turn each \n byte of a
 # sealed file into \r\n.
 _BINARY = getattr(os, "O_BINARY", 0)
@@ -72,6 +77,11 @@ class MergeResult:
     added: int
     updated: int
     removed: int
+    # Names edited here since the last sync that a newer edit or deletion elsewhere
+    # replaced (the password edited here moves to history), and stamps lowered to
+    # now + MAX_CLOCK_SKEW.
+    conflicts: int = 0
+    clamped: int = 0
 
 
 @dataclass(frozen=True)
@@ -85,6 +95,8 @@ class SyncOutcome:
     other_passphrase: int = 0
     unreadable: int = 0
     wrote: bool = False
+    conflicts: int = 0
+    clamped: int = 0
 
 
 def settings_path() -> Path:
@@ -223,6 +235,11 @@ def _merge_history(winner: SavedPassword, losers: list[SavedPassword], replaced_
     return tuple(revisions)
 
 
+def _stamp_ceiling(now: str) -> str:
+    moment = datetime.strptime(now, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+    return (moment + MAX_CLOCK_SKEW).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
 def _stamp_floor(now: str) -> str:
     moment = datetime.strptime(now, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
     return (moment - timedelta(days=DELETION_DAYS)).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -237,18 +254,30 @@ def merge(
 ) -> MergeResult:
     """Merge this device's list with the other devices' copies. Pure; touches no files."""
     base_entries = base.entries if base else {}
-    deleted: dict[str, str] = dict(base.deleted) if base else {}
+    ceiling = _stamp_ceiling(now)
+    clamped = 0
+
+    def bound(stamp: str) -> str:
+        nonlocal clamped
+        if stamp > ceiling:
+            clamped += 1
+            return ceiling
+        return stamp
+
+    deleted: dict[str, str] = {name: bound(when) for name, when in base.deleted.items()} if base else {}
 
     ours: dict[str, tuple[dict, str]] = {}
     local_json: dict[str, dict] = {}
+    edited: set[str] = set()
     for item in local:
         entry = _to_json(item)
         local_json[item.name] = entry
         previous = base_entries.get(item.name)
-        if previous is not None:
-            stamp = previous[1] if _same(previous[0], entry) else now
+        if previous is not None and _same(previous[0], entry):
+            stamp = bound(previous[1])
         else:
-            stamp = item.modified or item.created
+            stamp = now if previous is not None else bound(item.modified or item.created)
+            edited.add(item.name)
         ours[item.name] = (entry, stamp)
     for name in base_entries:
         if name not in ours:
@@ -264,18 +293,23 @@ def merge(
             if name not in versions:
                 versions[name] = []
                 order.append(name)
-            versions[name].append((_to_json(_from_json(entry)), stamp))
+            versions[name].append((_to_json(_from_json(entry)), bound(stamp)))
         for name, when in peer.deleted.items():
+            when = bound(when)
             if when > deleted.get(name, ""):
                 deleted[name] = when
 
     items: list[SavedPassword] = []
     published: dict[str, tuple[dict, str]] = {}
+    conflicts = 0
     for name in order:
         ranked = sorted(versions[name], key=_version_key, reverse=True)
         winner_json, stamp = ranked[0]
+        lost_here = name in edited and not _same(winner_json, local_json[name])
         if deleted.get(name, "") >= stamp and name in deleted:
+            conflicts += name in edited
             continue
+        conflicts += lost_here
         winner = _from_json(winner_json)
         losers = [_from_json(entry) for entry, _stamp in ranked[1:]]
         last_used = max([winner.last_used, *(loser.last_used for loser in losers)])
@@ -311,7 +345,7 @@ def merge(
                                    or entry.get("last_used", "") != local_json[name].get("last_used", ""))
     )
     copy = DeviceCopy(device, now, published, dict(kept))
-    return MergeResult(items, copy, added, updated, removed)
+    return MergeResult(items, copy, added, updated, removed, conflicts, clamped)
 
 
 def encode_copy(copy: DeviceCopy) -> bytes:
@@ -498,6 +532,8 @@ def sync_folder(
         other_passphrase=other_passphrase,
         unreadable=unreadable,
         wrote=publish,
+        conflicts=result.conflicts,
+        clamped=result.clamped,
     )
 
 

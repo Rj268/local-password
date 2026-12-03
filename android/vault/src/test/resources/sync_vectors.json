@@ -46,7 +46,9 @@
     "deleted": {},
     "added": 0,
     "updated": 0,
-    "removed": 0
+    "removed": 0,
+    "conflicts": 0,
+    "clamped": 0
    }
   },
   {
@@ -117,7 +119,9 @@
     "deleted": {},
     "added": 0,
     "updated": 1,
-    "removed": 0
+    "removed": 0,
+    "conflicts": 0,
+    "clamped": 0
    }
   },
   {
@@ -168,7 +172,9 @@
     },
     "added": 0,
     "updated": 0,
-    "removed": 0
+    "removed": 0,
+    "conflicts": 0,
+    "clamped": 0
    }
   },
   {
@@ -241,7 +247,9 @@
     "deleted": {},
     "added": 0,
     "updated": 1,
-    "removed": 0
+    "removed": 0,
+    "conflicts": 0,
+    "clamped": 0
    }
   },
   {
@@ -300,7 +308,9 @@
     "deleted": {},
     "added": 1,
     "updated": 0,
-    "removed": 0
+    "removed": 0,
+    "conflicts": 0,
+    "clamped": 0
    }
   },
   {
@@ -359,7 +369,9 @@
     },
     "added": 1,
     "updated": 0,
-    "removed": 0
+    "removed": 0,
+    "conflicts": 0,
+    "clamped": 0
    }
   },
   {
@@ -418,7 +430,9 @@
     "deleted": {},
     "added": 1,
     "updated": 0,
-    "removed": 0
+    "removed": 0,
+    "conflicts": 0,
+    "clamped": 0
    }
   },
   {
@@ -477,7 +491,9 @@
     "deleted": {},
     "added": 1,
     "updated": 0,
-    "removed": 0
+    "removed": 0,
+    "conflicts": 0,
+    "clamped": 0
    }
   },
   {
@@ -524,7 +540,9 @@
     },
     "added": 0,
     "updated": 0,
-    "removed": 0
+    "removed": 0,
+    "conflicts": 0,
+    "clamped": 0
    }
   },
   {
@@ -574,7 +592,9 @@
     "deleted": {},
     "added": 1,
     "updated": 0,
-    "removed": 0
+    "removed": 0,
+    "conflicts": 0,
+    "clamped": 0
    }
   },
   {
@@ -643,7 +663,9 @@
     "deleted": {},
     "added": 0,
     "updated": 1,
-    "removed": 0
+    "removed": 0,
+    "conflicts": 0,
+    "clamped": 0
    }
   },
   {
@@ -708,7 +730,9 @@
     "deleted": {},
     "added": 0,
     "updated": 1,
-    "removed": 0
+    "removed": 0,
+    "conflicts": 1,
+    "clamped": 0
    }
   },
   {
@@ -741,7 +765,9 @@
     },
     "added": 0,
     "updated": 0,
-    "removed": 0
+    "removed": 0,
+    "conflicts": 0,
+    "clamped": 0
    }
   },
   {
@@ -852,7 +878,199 @@
     "deleted": {},
     "added": 1,
     "updated": 0,
-    "removed": 0
+    "removed": 0,
+    "conflicts": 0,
+    "clamped": 0
+   }
+  },
+  {
+   "name": "a_clock_ahead_is_bounded",
+   "note": "A peer stamped a day ahead is read, and published, as now + 10 minutes, so edits made after that win again; its deletion is bounded the same way.",
+   "now": "2026-12-01T09:00:00Z",
+   "device": "aaaaaaaaaaaaaaaa",
+   "local": [],
+   "base": null,
+   "peers": [
+    {
+     "device": "bbbbbbbbbbbbbbbb",
+     "written": "2026-12-01T00:00:00Z",
+     "entries": [
+      {
+       "changed": "2026-12-02T09:00:00Z",
+       "entry": {
+        "name": "Email",
+        "password": "ahead"
+       }
+      }
+     ],
+     "deleted": [
+      {
+       "name": "Gone",
+       "deleted": "2026-12-02T09:00:00Z"
+      }
+     ]
+    },
+    {
+     "device": "cccccccccccccccc",
+     "written": "2026-12-01T00:00:00Z",
+     "entries": [
+      {
+       "changed": "2026-12-01T08:00:00Z",
+       "entry": {
+        "name": "Email",
+        "password": "before"
+       }
+      }
+     ],
+     "deleted": []
+    }
+   ],
+   "expect": {
+    "items": [
+     {
+      "name": "Email",
+      "password": "ahead",
+      "history": [
+       {
+        "password": "before",
+        "replaced_at": "2026-12-01T09:10:00Z"
+       }
+      ]
+     }
+    ],
+    "stamps": {
+     "Email": "2026-12-01T09:10:00Z"
+    },
+    "deleted": {
+     "Gone": "2026-12-01T09:10:00Z"
+    },
+    "added": 1,
+    "updated": 0,
+    "removed": 0,
+    "conflicts": 0,
+    "clamped": 2
+   }
+  },
+  {
+   "name": "a_local_edit_that_loses_is_a_conflict",
+   "note": "Edited here and, later, on a peer: the peer wins, the password from here moves to history, and the merge counts one conflict.",
+   "now": "2026-12-01T09:00:00Z",
+   "device": "aaaaaaaaaaaaaaaa",
+   "local": [
+    {
+     "name": "Email",
+     "password": "mine",
+     "modified": "2026-12-01T01:00:00Z"
+    }
+   ],
+   "base": {
+    "device": "aaaaaaaaaaaaaaaa",
+    "written": "2026-12-01T00:00:00Z",
+    "entries": [
+     {
+      "changed": "2026-12-01T02:00:00Z",
+      "entry": {
+       "name": "Email",
+       "password": "one",
+       "modified": "2026-12-01T01:00:00Z"
+      }
+     }
+    ],
+    "deleted": []
+   },
+   "peers": [
+    {
+     "device": "bbbbbbbbbbbbbbbb",
+     "written": "2026-12-01T00:00:00Z",
+     "entries": [
+      {
+       "changed": "2026-12-01T09:05:00Z",
+       "entry": {
+        "name": "Email",
+        "password": "theirs",
+        "modified": "2026-12-01T09:05:00Z"
+       }
+      }
+     ],
+     "deleted": []
+    }
+   ],
+   "expect": {
+    "items": [
+     {
+      "name": "Email",
+      "password": "theirs",
+      "modified": "2026-12-01T09:05:00Z",
+      "history": [
+       {
+        "password": "mine",
+        "replaced_at": "2026-12-01T09:05:00Z"
+       }
+      ]
+     }
+    ],
+    "stamps": {
+     "Email": "2026-12-01T09:05:00Z"
+    },
+    "deleted": {},
+    "added": 0,
+    "updated": 1,
+    "removed": 0,
+    "conflicts": 1,
+    "clamped": 0
+   }
+  },
+  {
+   "name": "a_local_edit_deleted_later_is_a_conflict",
+   "note": "Edited here, deleted later on a peer: one conflict.",
+   "now": "2026-12-01T09:00:00Z",
+   "device": "aaaaaaaaaaaaaaaa",
+   "local": [
+    {
+     "name": "Email",
+     "password": "mine",
+     "modified": "2026-12-01T01:00:00Z"
+    }
+   ],
+   "base": {
+    "device": "aaaaaaaaaaaaaaaa",
+    "written": "2026-12-01T00:00:00Z",
+    "entries": [
+     {
+      "changed": "2026-12-01T02:00:00Z",
+      "entry": {
+       "name": "Email",
+       "password": "one",
+       "modified": "2026-12-01T01:00:00Z"
+      }
+     }
+    ],
+    "deleted": []
+   },
+   "peers": [
+    {
+     "device": "bbbbbbbbbbbbbbbb",
+     "written": "2026-12-01T00:00:00Z",
+     "entries": [],
+     "deleted": [
+      {
+       "name": "Email",
+       "deleted": "2026-12-01T09:05:00Z"
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "items": [],
+    "stamps": {},
+    "deleted": {
+     "Email": "2026-12-01T09:05:00Z"
+    },
+    "added": 0,
+    "updated": 0,
+    "removed": 1,
+    "conflicts": 1,
+    "clamped": 0
    }
   },
   {
@@ -915,7 +1133,9 @@
     "deleted": {},
     "added": 0,
     "updated": 0,
-    "removed": 0
+    "removed": 0,
+    "conflicts": 0,
+    "clamped": 0
    }
   }
  ]

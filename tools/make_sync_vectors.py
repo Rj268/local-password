@@ -85,6 +85,20 @@ def cases() -> list[dict]:
          [copy("b" * 16, [(e("Wiki", "win", history=history[:2]), T(7))]),
           copy("c" * 16, [(e("Wiki", "lose1", modified=T(5), history=history[2:]), T(5))]),
           copy("d" * 16, [(e("Wiki", "lose2", modified=T(6)), T(6))])]),
+        ("a_clock_ahead_is_bounded",
+         "A peer stamped a day ahead is read, and published, as now + 10 minutes, so edits made after "
+         "that win again; its deletion is bounded the same way.",
+         [], None,
+         [copy("b" * 16, [(e("Email", "ahead"), "2026-12-02T09:00:00Z")], {"Gone": "2026-12-02T09:00:00Z"}),
+          copy("c" * 16, [(e("Email", "before"), T(8))])]),
+        ("a_local_edit_that_loses_is_a_conflict",
+         "Edited here and, later, on a peer: the peer wins, the password from here moves to history, "
+         "and the merge counts one conflict.",
+         [e("Email", "mine", modified=T(1))], copy(DEVICE, [(e("Email", "one", modified=T(1)), T(2))]),
+         [copy("b" * 16, [(e("Email", "theirs", modified=T(9, 5)), T(9, 5))])]),
+        ("a_local_edit_deleted_later_is_a_conflict", "Edited here, deleted later on a peer: one conflict.",
+         [e("Email", "mine", modified=T(1))], copy(DEVICE, [(e("Email", "one", modified=T(1)), T(2))]),
+         [copy("b" * 16, [], {"Email": T(9, 5)})]),
         ("favorite_without_modified_change", "A favorite toggle is a change even though modified did not move.",
          [e("Email", "one", modified=T(1), favorite=True)], copy(DEVICE, [(e("Email", "one", modified=T(1)), T(2))]),
          [copy("b" * 16, [(e("Email", "one", modified=T(1)), T(2))])]),
@@ -114,6 +128,8 @@ def expected(case: dict) -> dict:
         "added": result.added,
         "updated": result.updated,
         "removed": result.removed,
+        "conflicts": result.conflicts,
+        "clamped": result.clamped,
     }
 
 

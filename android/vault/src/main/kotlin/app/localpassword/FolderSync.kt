@@ -19,7 +19,19 @@ data class DeviceCopy(
     val deleted: Map<String, String>
 )
 
-data class SyncMerge(val items: List<SavedPassword>, val copy: DeviceCopy, val added: Int, val updated: Int, val removed: Int)
+/**
+ * A merge's result. [conflicts] counts names edited here since the last sync that a newer
+ * edit or deletion elsewhere replaced; [clamped] counts stamps lowered to now + MAX_CLOCK_SKEW.
+ */
+data class SyncMerge(
+    val items: List<SavedPassword>,
+    val copy: DeviceCopy,
+    val added: Int,
+    val updated: Int,
+    val removed: Int,
+    val conflicts: Int = 0,
+    val clamped: Int = 0
+)
 
 data class SyncOutcome(
     val items: List<SavedPassword>?,
@@ -30,7 +42,9 @@ data class SyncOutcome(
     val devices: Int = 0,
     val otherPassphrase: Int = 0,
     val unreadable: Int = 0,
-    val wrote: Boolean = false
+    val wrote: Boolean = false,
+    val conflicts: Int = 0,
+    val clamped: Int = 0
 )
 
 /** The shared folder: a plain directory in tests, a Storage Access Framework tree on Android. */
@@ -90,6 +104,7 @@ object FolderSync {
     const val VERSION = 1
     const val MAX_SYNC_FILE = 32 * 1024 * 1024
     const val DELETION_DAYS = 180L
+    const val MAX_CLOCK_SKEW_MINUTES = 10L
     const val MAX_DELETIONS = 5000
     private const val MAX_HISTORY = 5
     private val FILE_PATTERN = Regex("^local-password-([0-9a-f]{16})[^/\\\\]*\\.lpsync$")
@@ -110,19 +125,33 @@ object FolderSync {
 
     fun merge(local: List<SavedPassword>, base: DeviceCopy?, peers: List<DeviceCopy>, device: String, now: String): SyncMerge {
         val baseEntries = base?.entries.orEmpty()
-        val deleted = base?.deleted.orEmpty().toMutableMap()
+        // A stamp later than this clock plus MAX_CLOCK_SKEW is read, and published, as that
+        // bound, so a device whose clock runs ahead cannot win every later edit.
+        val ceiling = Instant.parse(now).plus(MAX_CLOCK_SKEW_MINUTES, ChronoUnit.MINUTES).toString()
+        var clamped = 0
+
+        fun bound(stamp: String): String {
+            if (stamp <= ceiling) return stamp
+            clamped += 1
+            return ceiling
+        }
+
+        val deleted = base?.deleted.orEmpty().mapValues { bound(it.value) }.toMutableMap()
         val ours = linkedMapOf<String, Pair<JSONObject, String>>()
         val localJson = linkedMapOf<String, JSONObject>()
+        val edited = mutableSetOf<String>()
         for (item in local) {
             val entry = Vault.entryJson(item)
-            localJson[entry.getString("name")] = entry
-            val previous = baseEntries[entry.getString("name")]
-            val stamp = when {
-                previous == null -> item.modified.ifEmpty { item.created }
-                same(previous.first, entry) -> previous.second
-                else -> now
+            val name = entry.getString("name")
+            localJson[name] = entry
+            val previous = baseEntries[name]
+            val stamp = if (previous != null && same(previous.first, entry)) {
+                bound(previous.second)
+            } else {
+                edited.add(name)
+                if (previous != null) now else bound(item.modified.ifEmpty { item.created })
             }
-            ours[entry.getString("name")] = entry to stamp
+            ours[name] = entry to stamp
         }
         for (name in baseEntries.keys) {
             if (name !in ours) deleted[name] = maxOf(deleted[name].orEmpty(), now)
@@ -132,9 +161,10 @@ object FolderSync {
         for ((name, version) in ours) versions.getOrPut(name) { mutableListOf() }.add(version)
         for (peer in peers) {
             for ((name, version) in peer.entries) {
-                versions.getOrPut(name) { mutableListOf() }.add(version)
+                versions.getOrPut(name) { mutableListOf() }.add(version.first to bound(version.second))
             }
-            for ((name, whenDeleted) in peer.deleted) {
+            for ((name, stamped) in peer.deleted) {
+                val whenDeleted = bound(stamped)
                 if (whenDeleted > deleted[name].orEmpty()) deleted[name] = whenDeleted
             }
         }
@@ -143,11 +173,16 @@ object FolderSync {
         val published = linkedMapOf<String, Pair<JSONObject, String>>()
         val ranking = compareByDescending<Pair<JSONObject, String>> { it.second }
             .then { left, right -> compareBytes(tiebreak(right.first), tiebreak(left.first)) }
+        var conflicts = 0
         for ((name, found) in versions) {
             val ranked = found.sortedWith(ranking)
             val (winnerJson, stamp) = ranked.first()
             val deletedAt = deleted[name]
-            if (deletedAt != null && deletedAt >= stamp) continue
+            if (deletedAt != null && deletedAt >= stamp) {
+                if (name in edited) conflicts += 1
+                continue
+            }
+            if (name in edited && !same(winnerJson, localJson.getValue(name))) conflicts += 1
             val winner = Vault.entryOf(winnerJson)
             val losers = ranked.drop(1).map { Vault.entryOf(it.first) }
             val lastUsed = (listOf(winner.lastUsed) + losers.map { it.lastUsed }).max()
@@ -184,7 +219,7 @@ object FolderSync {
             val mine = localJson[name] ?: return@count false
             !same(version.first, mine) || version.first.optString("last_used") != mine.optString("last_used")
         }
-        return SyncMerge(items, DeviceCopy(device, now, published, kept), added, updated, removed)
+        return SyncMerge(items, DeviceCopy(device, now, published, kept), added, updated, removed, conflicts, clamped)
     }
 
     fun encode(copy: DeviceCopy): ByteArray {
@@ -343,7 +378,9 @@ object FolderSync {
             devices = peers.size,
             otherPassphrase = otherPassphrase,
             unreadable = unreadable,
-            wrote = publish
+            wrote = publish,
+            conflicts = result.conflicts,
+            clamped = result.clamped
         )
     }
 

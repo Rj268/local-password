@@ -304,6 +304,11 @@
     <string name="use_other_passphrase_confirm_title">Use the other device\'s passphrase on this phone?</string>
     <string name="use_other_passphrase_confirm_body">Your passwords here are kept and merged with that device\'s. Afterwards this vault opens only with the other device\'s passphrase or its recovery key, not the current ones. Biometric unlock turns off until you enable it again.</string>
     <string name="switched_to_other_passphrase">This vault now opens with the other device\'s passphrase and recovery key.</string>
+    <plurals name="sync_conflicts">
+        <item quantity="one">%1$d entry changed here was also changed or removed on another device. The newer change was kept; a password it replaced is under Previous.</item>
+        <item quantity="other">%1$d entries changed here were also changed or removed on another device. The newer changes were kept; passwords they replaced are under Previous.</item>
+    </plurals>
+    <string name="sync_clock_ahead">A device\'s clock is ahead, so its changes were dated 10 minutes from now. Check the date and time on your devices.</string>
     <plurals name="synced_with_devices">
         <item quantity="one">Synced with %1$d other device at %2$s.</item>
         <item quantity="other">Synced with %1$d other devices at %2$s.</item>

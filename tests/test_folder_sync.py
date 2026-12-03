@@ -390,6 +390,7 @@ class SharedVectorTests(unittest.TestCase):
                 self.assertEqual(result.copy.deleted, expect["deleted"])
                 self.assertEqual((result.added, result.updated, result.removed),
                                  (expect["added"], expect["updated"], expect["removed"]))
+                self.assertEqual((result.conflicts, result.clamped), (expect["conflicts"], expect["clamped"]))
 
 
 if __name__ == "__main__":
