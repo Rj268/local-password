@@ -4,8 +4,20 @@ Report bugs and propose changes through [GitHub Issues](https://github.com/Rj268
 
 Discuss substantial changes in an issue first. Keep pull requests focused, explain user-visible behavior, and record checks performed and platform limitations.
 
-Follow the [build and test guide](docs/BUILDING.md). Add regression coverage for changes to vault writes, duplicate handling, encryption, imports, and browser origin matching. Preserve vault compatibility and equivalent desktop/Android behavior; document platform differences.
+Follow the [build and test guide](docs/BUILDING.md). For a ready-made setup, open the repository in a dev container (`.devcontainer/`), or install the tools with `pip install -r requirements-dev.txt` after the system GTK packages in that guide. Add regression coverage for changes to vault writes, duplicate handling, encryption, imports, and browser origin matching. Preserve vault compatibility and equivalent desktop/Android behavior; document platform differences.
 
 Write new on-screen text as whole sentences through `_()` on desktop and `strings.xml` on Android; see [Translations](docs/BUILDING.md#translations). To translate, copy `po/local-password.pot` to `po/<language>.po` for desktop and add `values-<language>/strings.xml` for Android; leave strings marked `translatable="false"` alone.
 
 Do not commit personal vaults, credentials, signing material, generated installers, or personal test data. Preserve third-party licenses and attribution. Release packages belong in the appropriate distribution channel.
+
+## Where code goes
+
+- `password_app.py` is the desktop window and its pages. Do not add new non-UI logic to it.
+- New desktop logic that does not draw anything goes in its own module with no GTK import (like `vault_model.py`, `vault_health.py`, `folder_sync.py`), with its own tests. Such modules are type-checked in CI.
+- On Android, vault format and crypto belong in the `vault` module, which has no Android dependency; screens and Android services belong in `app`.
+- When one part of a large file is being changed anyway, moving it into its own module in a separate commit is welcome.
+
+## Security-sensitive changes
+
+Changes to the vault format or crypto, saving and backups, sync, Send/Receive vault, autofill and browser fill, the clipboard, imports and exports, or the release workflows need review from the code owners (`.github/CODEOWNERS`). Fill in the **Security-sensitive changes** section of the pull request template. This applies to pull requests written with AI coding tools in the same way: a person who understands the change reviews it before it is merged.
+

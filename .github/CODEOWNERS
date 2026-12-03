@@ -1,0 +1,32 @@
+# Owners review every change below. Once a second maintainer joins, add them
+# here and turn on "Require review from Code Owners" in the main ruleset.
+
+*                                   @Rj268
+
+# Vault format, crypto, saving, backups
+/password_app.py                    @Rj268
+/vault_model.py                     @Rj268
+/docs/VAULT_FORMAT.md               @Rj268
+/android/vault/                     @Rj268
+
+# Sync and device transfer
+/folder_sync.py                     @Rj268
+/vault_sync.py                      @Rj268
+
+# Autofill and browser fill
+/browser_bridge.py                  @Rj268
+/browser_native.py                  @Rj268
+/extensions/                        @Rj268
+/android/app/src/main/java/app/localpassword/*Autofill*  @Rj268
+/android/app/src/main/assets/trusted_browsers.json       @Rj268
+
+# Release, signing, and CI
+/.github/                           @Rj268
+/tools/draft_release.py             @Rj268
+/tools/play_upload.py               @Rj268
+/android/app/build.gradle.kts       @Rj268
+/packaging/                         @Rj268
+
+# Policies
+/SECURITY.md                        @Rj268
+/PRIVACY.md                         @Rj268

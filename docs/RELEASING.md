@@ -157,6 +157,20 @@ When you post a download link, include:
 - “Not yet independently audited” until a review exists
 - Windows SmartScreen note until the build is signed
 
+## Keys and continuity
+
+The project depends on a few secrets that only the maintainer holds. Losing one stops updates; leaking one lets someone else ship updates.
+
+| Secret | What it does | If lost |
+| --- | --- | --- |
+| Android release keystore (`BB:63…6B:A7`) | Signs the GitHub and Zapstore APK, and is the Play upload key until a separate upload key is registered | No more updates for GitHub and Zapstore installs |
+| Play upload key (once registered) | Signs the app bundle sent to Google Play | Ask Google to reset it in **Play app signing** |
+| Play app signing key | Held by Google | Google keeps it |
+| `rj268.dev@proton.me` | Project contact for security reports and the stores | Store listings and reports lose their contact |
+| GitHub account | Owns the repository, the ruleset and the environment secrets | The project cannot release |
+
+Keep an offline copy of each keystore and its passwords in two places, plus the recovery codes for the GitHub and email accounts. Write down, somewhere a trusted person can find it, who may act for the project if the maintainer cannot (for example, a co-maintainer who would publish a final release saying the app is no longer maintained). Update this table when a key or account changes.
+
 ## Rolling back
 
 Prefer a fixed release with a higher version over a rollback. When people need the previous version now:
