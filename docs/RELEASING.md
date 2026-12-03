@@ -70,7 +70,7 @@ The APK for GitHub and Zapstore must stay signed with the release key. The app b
    | `ANDROID_UPLOAD_KEY_ALIAS` | `upload` |
    | `ANDROID_UPLOAD_KEY_PASSWORD` | the upload key password |
 
-Until those secrets exist, the workflow signs the app bundle with the release key, which is the upload key Play has on record today. Adding them before Google confirms the reset makes Play refuse the bundle. Each run's summary names the certificate that signed the bundle; it must match **Upload key certificate** in Play Console. Keep an offline backup of `upload.keystore` as well.
+The upload key's certificate is SHA-256 `5842131a068d29be7720e6852c473933a50d294d4d60d98e5826b43418bf73ce` (`UPLOAD_CERT_SHA256` in `tools/draft_release.py`). Until those secrets exist, the workflow signs the app bundle with the release key. Add them only once Play Console shows the new key under **Upload key certificate** and the date it takes effect has passed; before that, Play refuses the bundle. The workflow checks which key signed the bundle and fails if it is not the one it expects. Keep an offline backup of `upload.keystore` as well.
 
 #### Google Play uploads (once)
 
@@ -186,8 +186,8 @@ The project depends on a few secrets that only the maintainer holds. Losing one 
 
 | Secret | What it does | If lost |
 | --- | --- | --- |
-| Android release keystore (`BB:63…6B:A7`) | Signs the GitHub and Zapstore APK, and is the Play upload key until a separate upload key is registered | No more updates for GitHub and Zapstore installs |
-| Play upload key (once registered) | Signs the app bundle sent to Google Play | Ask Google to reset it on the **App signing** page |
+| Android release keystore (`BB:63…6B:A7`) | Signs the GitHub and Zapstore APK, and the Play app bundle until the upload key's secrets are added | No more updates for GitHub and Zapstore installs |
+| Play upload keystore (`58:42…73:CE`) | Signs the app bundle sent to Google Play | Ask Google to reset it on the **App signing** page |
 | Play app signing key | Held by Google | Google keeps it |
 | `rj268.dev@proton.me` | Project contact for security reports and the stores | Store listings and reports lose their contact |
 | GitHub account | Owns the repository, the ruleset and the environment secrets | The project cannot release |

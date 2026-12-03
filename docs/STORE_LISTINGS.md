@@ -121,7 +121,8 @@ more than the minimum.
 
 1. Get the app bundle: the **Draft release** run for the tag has an artifact
    `LocalPassword-android`; upload `bundle/release/app-release.aab` from it.
-   It is signed with the upload key (certificate SHA-256 `bb632177…6ba7`).
+   It is signed with the Play upload key (certificate SHA-256 `5842131a…bf73ce`;
+   the release key `bb632177…6ba7` until the upload key's secrets are added).
    Google re-signs what it delivers with the Play app signing key
    (`c6a65e2d…e13b56`), so Play installs and GitHub or Zapstore installs
    cannot update each other ([SECURITY.md](../SECURITY.md#checking-a-download)).

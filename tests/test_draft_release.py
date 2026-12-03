@@ -301,6 +301,41 @@ class DownloadedFileTests(unittest.TestCase):
             dr.check_attestation(path, "v1.32.0", COMMIT, gh)
 
 
+class CheckBundleTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.folder)
+        self.aab = self.folder / "app-release.aab"
+        self.aab.write_bytes(b"aab")
+
+    @staticmethod
+    def keytool(digest: str):
+        fingerprint = ":".join(digest[i:i + 2] for i in range(0, 64, 2)).upper()
+
+        def run(*command):
+            assert command[:3] == ("keytool", "-printcert", "-jarfile"), command
+            return f"Signer #1:\n\nCertificate fingerprints:\n\t SHA1: 00:11\n\t SHA256: {fingerprint}\n"
+        return run
+
+    def test_the_bundle_must_carry_the_key_play_expects(self) -> None:
+        self.assertEqual(dr.check_bundle(self.aab, True, self.keytool(dr.UPLOAD_CERT_SHA256)), "upload key")
+        self.assertEqual(dr.check_bundle(self.aab, False, self.keytool(dr.APK_CERT_SHA256)), "release key")
+        with self.assertRaises(dr.ReleaseError):
+            dr.check_bundle(self.aab, True, self.keytool(dr.APK_CERT_SHA256))
+        with self.assertRaises(dr.ReleaseError):
+            dr.check_bundle(self.aab, False, self.keytool(dr.UPLOAD_CERT_SHA256))
+
+    def test_an_unsigned_or_missing_bundle_is_refused(self) -> None:
+        with self.assertRaises(dr.ReleaseError):
+            dr.check_bundle(self.aab, True, lambda *command: "Not a signed jar file\n")
+        with self.assertRaises(dr.ReleaseError):
+            dr.check_bundle(self.folder / "missing.aab", True, self.keytool(dr.UPLOAD_CERT_SHA256))
+
+    def test_the_upload_key_is_not_the_release_key(self) -> None:
+        self.assertRegex(dr.UPLOAD_CERT_SHA256, r"^[0-9a-f]{64}$")
+        self.assertNotEqual(dr.UPLOAD_CERT_SHA256, dr.APK_CERT_SHA256)
+
+
 class AddApkTests(unittest.TestCase):
     def setUp(self) -> None:
         self.folder = Path(tempfile.mkdtemp())

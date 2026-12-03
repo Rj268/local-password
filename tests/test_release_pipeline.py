@@ -124,6 +124,10 @@ class ReleasePipelineTests(unittest.TestCase):
         before_gradle = signing[0]["run"].split("./gradlew", 1)[0]
         for name in signing_secrets:
             self.assertIn(name, before_gradle.split("unset", 1)[1])
+        # Play is only sent a bundle signed with the key it has on record.
+        after_bundle = signing[0]["run"].split(":app:bundleRelease", 1)[1]
+        self.assertIn("draft_release.py check-bundle", after_bundle)
+        self.assertIn("check+=(--upload)", after_bundle)
 
     def test_android_builds_are_attested_and_the_gradle_wrapper_checked(self) -> None:
         android = steps("draft-release.yml", "android")

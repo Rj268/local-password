@@ -123,8 +123,11 @@ jobs:
             echo "::notice::No ANDROID_UPLOAD_* secrets, so the app bundle is signed with the release key."
           fi
           ./gradlew --console=plain :app:bundleRelease
-          { keytool -printcert -jarfile app/build/outputs/bundle/release/app-release.aab | grep -m1 'SHA256:' \
-            | sed 's/^[[:space:]]*/App bundle signed by certificate /' >> "$GITHUB_STEP_SUMMARY"; } || true
+          # Play refuses a bundle signed with a key it does not have on record.
+          check=()
+          if [ "$upload_key" = true ]; then check+=(--upload); fi
+          signed=$(/usr/bin/python3 ../../tools/draft_release.py check-bundle "${check[@]}" app/build/outputs/bundle/release/app-release.aab)
+          echo "$signed" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Check the APK is signed with the release key
         run: /usr/bin/python3 tools/draft_release.py check-apk tag/android/app/build/outputs/apk/release/app-release.apk
       - name: Sign where the APK and app bundle were built
