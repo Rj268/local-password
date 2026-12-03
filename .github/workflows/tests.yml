@@ -108,12 +108,16 @@ jobs:
         run: ./gradlew --continue :vault:test :app:testDebugUnitTest :app:lintDebug
       - name: Coverage report
         working-directory: android
-        # Report only for now; a floor follows once the numbers are known.
+        # vault must keep 90% line coverage; the app's unit tests are reported only,
+        # since most of the app is UI that the device tests cover.
         run: |
           set -o pipefail
           ./gradlew --console=plain :vault:koverHtmlReport :vault:koverLog :app:koverHtmlReportDebug :app:koverLogDebug \
             | tee "$RUNNER_TEMP/kover.txt"
-          { echo "Android line coverage:"; grep -i "line coverage" "$RUNNER_TEMP/kover.txt" | sed 's/^/- /'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo "Android line coverage:"
+            awk '/^> Task :/ {split($3, part, ":"); module = part[2]} /line coverage/ {print "- " module ": " $NF}' "$RUNNER_TEMP/kover.txt"
+          } >> "$GITHUB_STEP_SUMMARY"
+          ./gradlew --console=plain :vault:koverVerify
       - name: Keep the coverage report
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

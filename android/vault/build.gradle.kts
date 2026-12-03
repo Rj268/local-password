@@ -24,3 +24,15 @@ dependencies {
 tasks.test {
     useJUnitPlatform()
 }
+
+// The vault format and crypto core: CI fails if line coverage drops below this
+// (92.7% when it was set). Raise it as tests grow.
+kover {
+    reports {
+        verify {
+            rule {
+                minBound(90)
+            }
+        }
+    }
+}
