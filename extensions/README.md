@@ -43,7 +43,8 @@ Websites can read values entered into their own forms, just as when you type.
 2. Run `python extensions/build.py` to create development extension folders/ZIPs.
 3. Run `python extensions/build_native_host.py` to build the separate native
    host in `dist/browser-host/LocalPasswordBrowser/`. Keep that whole folder.
-   The existing 1.31.8 desktop executable is GUI-only and is not a native host.
+   The desktop app's executable (`LocalPassword.exe` and the macOS app) is
+   GUI-only and is not a native host.
 4. In Chrome or Brave, enable developer mode on the extensions page, choose
    **Load unpacked**, select `dist/extensions/chromium`, and copy its extension
    ID. Register this precise ID with the command below. Chrome and Brave may

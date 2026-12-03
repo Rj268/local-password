@@ -6,11 +6,11 @@ Run commands from the repository root unless stated otherwise.
 
 `.github/workflows/tests.yml` runs on every pull request and on pushes to `main`:
 
-- **desktop-linux** (Ubuntu 24.04): shell syntax checks, the desktop unit and GUI tests under Xvfb with an isolated data folder, and the browser extension tests (`node --test extensions/test-background.cjs`).
+- **desktop-linux** (Ubuntu 22.04 and 24.04): shell syntax checks, the desktop unit and GUI tests under Xvfb with an isolated data folder, and the browser extension tests (`node --test extensions/test-background.cjs`).
 - **android**: `./gradlew --continue :vault:test :app:testDebugUnitTest :app:lintDebug` with JDK 21 and Android API 37.
 - **desktop-windows** (MSYS2 UCRT64): the same desktop tests against the Windows clipboard and file locks, then `packaging/windows/build.sh`, checking the zip exists and the desktop modules were bundled.
 
-To make these required, enable branch protection for `main` in the repository settings and select the three jobs. Device tests (`connectedDebugAndroidTest`) need an emulator with a fingerprint and are run by hand; see [Device tests](#device-tests).
+A ruleset on `main` requires a pull request and makes four checks required: both desktop-linux runs, android, and desktop-windows. Device tests (`connectedDebugAndroidTest`) need an emulator with a fingerprint and are run by hand; see [Device tests](#device-tests).
 
 ## Desktop code layout
 
