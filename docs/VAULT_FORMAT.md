@@ -13,9 +13,12 @@ passphrase and the recovery key, not on the format being unknown.
 
 - **scrypt** (RFC 7914) turns a passphrase or recovery key into a 32-byte key.
   New files use N = 2^15, r = 8, p = 1 (32 MiB of memory). Readers accept N
-  from 2^14 to 2^16 if it is a power of two, and only r = 8, p = 1. Anything
-  else is treated as a damaged file, so a changed header cannot make a reader
-  spend unbounded memory.
+  from 2^14 to 2^18 (256 MiB) if it is a power of two, and only r = 8, p = 1.
+  Anything else is treated as a damaged file, so a changed header cannot make a
+  reader spend unbounded memory. Readers before 1.33.0 stop at 2^16; the wider
+  range lets a later release raise N without those readers being the ones
+  still installed. On Android, a phone that cannot spare 256 MiB says so
+  instead of opening the file.
 - **AES-256-GCM** with a 12-byte random nonce and a 16-byte tag. Every
   encryption uses a fresh nonce from the operating system's random source.
 - All integers are 4-byte unsigned big-endian.
@@ -86,7 +89,21 @@ both as a wrong passphrase.
 
 ## Entries
 
-The plaintext is a UTF-8 JSON array with one object per saved login:
+The plaintext is a UTF-8 JSON array with one object per saved login. Readers
+from 1.33.0 also accept that array wrapped in an object, which a later release
+may write:
+
+```json
+{"version": 2, "entries": [ ... ], "meta": {}}
+```
+
+`version` must be the whole number 2. A higher version is refused with a
+message that the vault needs a newer app, not as damaged; a lower one, a
+missing one or one that is not a whole number is damaged. `entries` must be an
+array and `meta`, if present, an object. `meta` is reserved, and other keys are
+ignored. Every release so far writes the bare array.
+
+Each object in the array:
 
 | Key | Type | Notes |
 | --- | --- | --- |
@@ -128,11 +145,14 @@ that version), and recent deletions. `folder_sync.py` describes the merge.
 
 `android/vault/src/test/resources/format_vectors.json` holds one LPV2 and one
 LPV1 vault, sealed from fixed salts, nonces and data key with N = 2^14 so tests
-stay fast. For each it lists the header fields, the data key, the exact
+stay fast, and `lpv2-next`, an LPV2 vault at N = 2^18 whose plaintext is the
+versioned object. For each it lists the header fields, the data key, the exact
 plaintext and the decoded entries. It also lists unlock cases (the passphrase,
-the same passphrase decomposed, the recovery key in mixed case, wrong secrets)
-and damaged copies (a flipped byte or a cut-off file), each with its expected
-result: `opens`, `wrong_secret` or `damaged`.
+the same passphrase decomposed, the recovery key in mixed case, wrong secrets),
+damaged copies (a flipped byte, a cut-off file, N = 2^19), each with its
+expected result: `opens`, `wrong_secret` or `damaged`, and `plaintext` cases:
+decrypted payloads with the result `opens` (and the names read), `newer` or
+`damaged`.
 
 - `tests/test_vault_format.py` decrypts every vector using only scrypt and
   AES-GCM as described here, then checks the desktop reader against every case
