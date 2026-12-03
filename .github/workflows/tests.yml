@@ -106,6 +106,22 @@ jobs:
       - name: Unit tests and lint
         working-directory: android
         run: ./gradlew --continue :vault:test :app:testDebugUnitTest :app:lintDebug
+      - name: Coverage report
+        working-directory: android
+        # Report only for now; a floor follows once the numbers are known.
+        run: |
+          set -o pipefail
+          ./gradlew --console=plain :vault:koverHtmlReport :vault:koverLog :app:koverHtmlReportDebug :app:koverLogDebug \
+            | tee "$RUNNER_TEMP/kover.txt"
+          { echo "Android line coverage:"; grep -i "line coverage" "$RUNNER_TEMP/kover.txt" | sed 's/^/- /'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep the coverage report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-coverage
+          path: |
+            android/vault/build/reports/kover/
+            android/app/build/reports/kover/
+          retention-days: 14
       - name: Keep test and lint reports
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
