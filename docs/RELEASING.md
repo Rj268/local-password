@@ -49,6 +49,15 @@ Until signed, keep the “More info → Run anyway” note in `SHARE.txt`. The c
 
 Only the workflow's `android` job can read them. It writes the keystore to the runner's temporary folder and deletes it when the build finishes. Anyone who can change workflows on `main` could make a workflow read these secrets, so keep `main` protected. Keep the offline backup of `release.keystore` either way: GitHub cannot give the secret back, and losing the key means no more updates for installed copies.
 
+#### Google Play uploads (once)
+
+The `play` job signs in to Google Play as a service account that may only release to testing tracks:
+
+1. In [Google Cloud Console](https://console.cloud.google.com/), create or pick a project, open **APIs & Services → Library**, and enable **Google Play Android Developer API**.
+2. **IAM & Admin → Service accounts → Create service account**. It needs no Cloud roles. Open it, then **Keys → Add key → Create new key → JSON**. Your browser downloads the key file.
+3. In Play Console, **Users and permissions → Invite new users**: enter the service account's email address, and under **App permissions** add Local Password with only **View app information** and **Release apps to testing tracks**. Do not give it production releases or account-wide permissions.
+4. In the `android-release` environment, add the secret `PLAY_SERVICE_ACCOUNT_JSON` with the whole contents of the key file, then delete the downloaded file. If the closed test is not Play's standard **Closed testing** (`alpha`) track, add an environment variable `PLAY_TRACK` with its track name; a wrong name makes the job list the real ones.
+
 What every release already has: SHA-256 checksums and a signed GitHub artifact attestation for each desktop download, and the Android release-key signature on the APK ([Checking a download](../SECURITY.md#checking-a-download)).
 
 ### 3. Prepare the release
@@ -67,6 +76,7 @@ What every release already has: SHA-256 checksums and a signed GitHub artifact a
    - `APP_VERSION` in `password_app.py`.
    - `versionName` and `versionCode` in `android/app/build.gradle.kts`. The version code must be higher than the last published one, and `PUBLISHED_VERSION` and `PUBLISHED_VERSION_CODE` in `tests/test_release_pipeline.py` must hold the last published release.
    - Rename **Unreleased** in `RELEASE_NOTES.md` to the version.
+   - Write the Play **What's new** text in `android/fastlane/metadata/android/en-US/changelogs/VERSION_CODE.txt` and `es-419/changelogs/VERSION_CODE.txt` (500 characters at most).
    - The version mentioned in `README.md`, `packaging/macos/README.md`, `docs/BUILDING.md`, and both `site/` pages.
    - Run `python3 tools/extract_messages.py`.
 4. Wait for that commit to pass on `main`.
@@ -111,7 +121,9 @@ This leaves the files, `SHA256SUMS.txt`, and `release-notes.md` in `release/v1.3
 
 ### 6. Android
 
-The signed app bundle for Google Play is in the same workflow run, in the `LocalPassword-android` artifact (`bundle/release/app-release.aab`), for 30 days. Upload it in Play Console, with this repo’s `PRIVACY.md` as the listing privacy policy URL. The APK has no attestation; its signature is how people check it.
+The signed app bundle for Google Play is in the same workflow run, in the `LocalPassword-android` artifact (`bundle/release/app-release.aab`), for 30 days. The APK has no attestation; its signature is how people check it.
+
+With the `PLAY_SERVICE_ACCOUNT_JSON` secret set (see [Google Play uploads](#google-play-uploads-once)), the workflow's `play` job puts that bundle on the Play testing track with the notes in `android/fastlane/metadata/android/*/changelogs/VERSION_CODE.txt`, which must exist for the new version code. Play reviews it before testers get it. It never touches production; promote the release in Play Console. Without the secret, the job skips and you upload the bundle in Play Console yourself, with this repo’s `PRIVACY.md` as the listing privacy policy URL.
 
 Without the CI secrets, build on your computer and attach the APK to the draft yourself (you can draft without CI by running `draft --create` locally):
 
