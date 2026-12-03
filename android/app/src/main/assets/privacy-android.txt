@@ -1,5 +1,5 @@
 Local Password — Android privacy information
-Updated 1 December 2026
+Updated 3 December 2026
 
 Local Password stores passwords, usernames, websites, notes, and password history inside an encrypted vault on your device. Theme and app-lock preferences are stored locally. This Android build has no advertising, analytics, cloud account, crash telemetry, or online breach-check service.
 
@@ -17,5 +17,5 @@ Copy sends data to Android's clipboard. Other apps and the operating system may 
 
 The app disables Android backup for its private data. Keep an encrypted backup and your recovery key. Uninstalling the app can remove the local vault. Losing both the passphrase and recovery key can make the vault unrecoverable.
 
-Project maintainer: Ronnie Samuel. Project and contact information: https://github.com/Rj268/local-password
+Project maintainer: Ronnie Samuel. Privacy and security contact: rj268.dev@proton.me. Project information: https://github.com/Rj268/local-password
 Never include real passwords, recovery keys, or vault contents in public issue reports.

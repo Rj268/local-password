@@ -15,7 +15,7 @@ Use this checklist from the repository root when preparing a public release. See
 - [x] Desktop downloads built in CI with checksums and signed attestations; actions pinned; macOS packages hash-locked; Dependabot weekly
 - [x] Data from the previous release opens in this one (`tests/test_upgrade_path.py`), and the rollback check (`tools/upgrade_check.py rollback`)
 - [ ] Independent security review
-- [ ] Windows and macOS code signing
+- [ ] Windows and macOS code signing ([CODE_SIGNING.md](CODE_SIGNING.md))
 
 ## Release preparation
 
@@ -49,6 +49,29 @@ Until signed, keep the “More info → Run anyway” note in `SHARE.txt`. The c
 
 Only the workflow's `android` job can read them. It writes the keystore to the runner's temporary folder and deletes it when the build finishes. Anyone who can change workflows on `main` could make a workflow read these secrets, so keep `main` protected. Keep the offline backup of `release.keystore` either way: GitHub cannot give the secret back, and losing the key means no more updates for installed copies.
 
+#### Separate Play upload key (once)
+
+The APK for GitHub and Zapstore must stay signed with the release key. The app bundle sent to Google Play can use its own upload key, so the release key is not the one that talks to Play. Google can reset a lost or leaked upload key; nobody can replace the release key.
+
+1. On your computer, create the upload key with a different password from the release key, and export its certificate:
+
+   ```bash
+   keytool -genkeypair -v -keystore upload.keystore -alias upload -keyalg RSA -keysize 4096 -validity 10000
+   keytool -export -rfc -keystore upload.keystore -alias upload -file upload_certificate.pem
+   ```
+
+2. In Play Console, open the **App signing** page (from **Protected with Play** in the left menu), then **Upload key → Request reset**, and upload `upload_certificate.pem`. Wait for Google to confirm the new upload key.
+3. Only then add four more secrets to `android-release`:
+
+   | Secret | Value |
+   | --- | --- |
+   | `ANDROID_UPLOAD_KEYSTORE_BASE64` | the output of `base64 -w0 upload.keystore` |
+   | `ANDROID_UPLOAD_KEYSTORE_PASSWORD` | the upload keystore password |
+   | `ANDROID_UPLOAD_KEY_ALIAS` | `upload` |
+   | `ANDROID_UPLOAD_KEY_PASSWORD` | the upload key password |
+
+The upload key's certificate is SHA-256 `5842131a068d29be7720e6852c473933a50d294d4d60d98e5826b43418bf73ce` (`UPLOAD_CERT_SHA256` in `tools/draft_release.py`). Until those secrets exist, the workflow signs the app bundle with the release key. Add them only once Play Console shows the new key under **Upload key certificate** and the date it takes effect has passed; before that, Play refuses the bundle. The workflow checks which key signed the bundle and fails if it is not the one it expects. Keep an offline backup of `upload.keystore` as well.
+
 #### Google Play uploads (once)
 
 The `play` job signs in to Google Play as a service account that may only release to testing tracks:
@@ -75,7 +98,8 @@ What every release already has: SHA-256 checksums and a signed GitHub artifact a
 3. Bump the version in one commit:
    - `APP_VERSION` in `password_app.py`.
    - `versionName` and `versionCode` in `android/app/build.gradle.kts`. The version code must be higher than the last published one, and `PUBLISHED_VERSION` and `PUBLISHED_VERSION_CODE` in `tests/test_release_pipeline.py` must hold the last published release.
-   - Rename **Unreleased** in `RELEASE_NOTES.md` to the version.
+   - Rename `## [Unreleased]` in `RELEASE_NOTES.md` to `## [VERSION] - DATE`, using the date you will tag, and start a new empty `## [Unreleased]` above it.
+   - If the release adds an Android permission, a network request, or a new kind of stored data, update `PRIVACY.md`, `android/app/src/main/assets/privacy-android.txt`, the Play **Data safety** answers, and the extension's store privacy answers ([STORE_LISTINGS.md](STORE_LISTINGS.md)) before tagging.
    - Write the Play **What's new** text in `android/fastlane/metadata/android/en-US/changelogs/VERSION_CODE.txt` and `es-419/changelogs/VERSION_CODE.txt` (500 characters at most).
    - The version mentioned in `README.md`, `packaging/macos/README.md`, `docs/BUILDING.md`, and both `site/` pages.
    - Run `python3 tools/extract_messages.py`.
@@ -121,7 +145,7 @@ This leaves the files, `SHA256SUMS.txt`, and `release-notes.md` in `release/v1.3
 
 ### 6. Android
 
-The signed app bundle for Google Play is in the same workflow run, in the `LocalPassword-android` artifact (`bundle/release/app-release.aab`), for 30 days. The APK has no attestation; its signature is how people check it.
+The signed app bundle for Google Play is in the same workflow run, in the `LocalPassword-android` artifact (`bundle/release/app-release.aab`), for 30 days. From the next release, the APK and the app bundle also carry a signed attestation from the Draft release workflow; the APK's certificate is still the main check.
 
 With the `PLAY_SERVICE_ACCOUNT_JSON` secret set (see [Google Play uploads](#google-play-uploads-once)), the workflow's `play` job puts that bundle on the Play testing track with the notes in `android/fastlane/metadata/android/*/changelogs/VERSION_CODE.txt`, which must exist for the new version code. Play reviews it before testers get it. It never touches production; promote the release in Play Console. Without the secret, the job skips and you upload the bundle in Play Console yourself, with this repo’s `PRIVACY.md` as the listing privacy policy URL.
 
@@ -155,6 +179,20 @@ When you post a download link, include:
 - Link or quote `SECURITY.md` limits
 - “Not yet independently audited” until a review exists
 - Windows SmartScreen note until the build is signed
+
+## Keys and continuity
+
+The project depends on a few secrets that only the maintainer holds. Losing one stops updates; leaking one lets someone else ship updates.
+
+| Secret | What it does | If lost |
+| --- | --- | --- |
+| Android release keystore (`BB:63…6B:A7`) | Signs the GitHub and Zapstore APK, and the Play app bundle until the upload key's secrets are added | No more updates for GitHub and Zapstore installs |
+| Play upload keystore (`58:42…73:CE`) | Signs the app bundle sent to Google Play | Ask Google to reset it on the **App signing** page |
+| Play app signing key | Held by Google | Google keeps it |
+| `rj268.dev@proton.me` | Project contact for security reports and the stores | Store listings and reports lose their contact |
+| GitHub account | Owns the repository, the ruleset and the environment secrets | The project cannot release |
+
+Keep an offline copy of each keystore and its passwords in two places, plus the recovery codes for the GitHub and email accounts. Write down, somewhere a trusted person can find it, who may act for the project if the maintainer cannot (for example, a co-maintainer who would publish a final release saying the app is no longer maintained). Update this table when a key or account changes.
 
 ## Rolling back
 

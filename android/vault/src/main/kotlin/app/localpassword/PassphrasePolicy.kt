@@ -45,12 +45,12 @@ object PassphrasePolicy {
         "secret", "secret123", "september", "shadow", "soccer", "spiderman", "spring", "starwars",
         "summer", "sunday", "sunshine", "superman", "temp", "temp123", "test", "test123",
         "testing", "thomas", "tigger", "trustno1", "twitter", "vault", "welcome", "welcome1",
-        "whatever", "windows", "winter", "zaq12wsx", "zxcvbnm",
+        "whatever", "windows", "winter", "zaq12wsx", "zxcvbnm"
     )
 
     private val LEET_TABLES = listOf(
         mapOf('0' to 'o', '1' to 'i', '3' to 'e', '4' to 'a', '5' to 's', '7' to 't', '@' to 'a', '$' to 's', '!' to 'i'),
-        mapOf('0' to 'o', '1' to 'l', '3' to 'e', '4' to 'a', '5' to 's', '7' to 't', '@' to 'a', '$' to 's', '!' to 'i'),
+        mapOf('0' to 'o', '1' to 'l', '3' to 'e', '4' to 'a', '5' to 's', '7' to 't', '@' to 'a', '$' to 's', '!' to 'i')
     )
 
     /** Why a new vault passphrase is not acceptable, or null when it is. */
@@ -63,7 +63,11 @@ object PassphrasePolicy {
         }
         val bits = estimateBits(passphrase, words)
         if (bits < MIN_BITS) {
-            return VaultText.text("That passphrase is too easy to guess (about %1\$s bits; %2\$s needed). Try four or more random words.", bits.roundToInt(), MIN_BITS)
+            return VaultText.text(
+                "That passphrase is too easy to guess (about %1\$s bits; %2\$s needed). Try four or more random words.",
+                bits.roundToInt(),
+                MIN_BITS
+            )
         }
         return null
     }
@@ -132,8 +136,7 @@ object PassphrasePolicy {
         return size + extras.size
     }
 
-    private fun isPunctuation(codePoint: Int): Boolean =
-        codePoint < 128 && PUNCTUATION.indexOf(codePoint.toChar()) >= 0
+    private fun isPunctuation(codePoint: Int): Boolean = codePoint < 128 && PUNCTUATION.indexOf(codePoint.toChar()) >= 0
 
     private fun patternCost(text: IntArray, start: Int, end: Int, words: Set<String>, charBits: Double): Double? {
         val token = text.copyOfRange(start, end)
@@ -143,7 +146,7 @@ object PassphrasePolicy {
             sequenceCost(token),
             keyboardCost(token),
             yearCost(token),
-            repeatCost(token, text, start, charBits),
+            repeatCost(token, text, start, charBits)
         )) {
             if (cost != null && (best == null || cost < best)) best = cost
         }

@@ -55,7 +55,7 @@ class VaultSyncTest {
                     val length = VaultSync.MAX_VAULT_BYTES + 1
                     connection.getOutputStream().write(
                         "OK".toByteArray(Charsets.US_ASCII) +
-                            byteArrayOf((length ushr 24).toByte(), (length ushr 16).toByte(), (length ushr 8).toByte(), length.toByte()),
+                            byteArrayOf((length ushr 24).toByte(), (length ushr 16).toByte(), (length ushr 8).toByte(), length.toByte())
                     )
                 }
             }.also { it.start() }
@@ -161,7 +161,7 @@ class VaultSyncTest {
         val (other, _) = Vault.create(
             "another-secret",
             "alpha bravo charlie delta echo foxtrot golf hotel",
-            listOf(SavedPassword("Bank", "horse")),
+            listOf(SavedPassword("Bank", "horse"))
         )
         assertNull(Vault.itemsFromSameVault(other, opened))
     }
@@ -172,7 +172,7 @@ class VaultSyncTest {
         val incoming = listOf(
             SavedPassword("Email", "alpha"),
             SavedPassword("Bank", "two"),
-            SavedPassword("Mail", "three"),
+            SavedPassword("Mail", "three")
         )
         val (merged, splits) = Vault.mergeSaved(local, incoming)
         assertEquals(1, splits)

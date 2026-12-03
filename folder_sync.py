@@ -158,7 +158,9 @@ def _from_json(entry: dict) -> SavedPassword:
 
 def _same(left: dict, right: dict) -> bool:
     """Equal apart from last_used, which every copy merges by taking the latest."""
-    strip = lambda entry: {key: value for key, value in entry.items() if key != "last_used"}
+    def strip(entry: dict) -> dict:
+        return {key: value for key, value in entry.items() if key != "last_used"}
+
     return json.dumps(strip(left), sort_keys=True, ensure_ascii=False) == json.dumps(
         strip(right), sort_keys=True, ensure_ascii=False
     )

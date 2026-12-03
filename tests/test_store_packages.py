@@ -54,7 +54,7 @@ class ExtensionPackageTests(unittest.TestCase):
 
     def test_store_zips_hold_exactly_the_listed_files(self) -> None:
         expected = {
-            "manifest.json", "background.js", "popup.html", "popup.css", "popup.js",
+            "manifest.json", "LICENSE", "background.js", "popup.html", "popup.css", "popup.js",
             "_locales/en/messages.json", "_locales/es/messages.json",
             "icons/icon-16.png", "icons/icon-32.png", "icons/icon-48.png", "icons/icon-128.png",
         }

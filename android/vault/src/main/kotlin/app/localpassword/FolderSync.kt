@@ -1,35 +1,25 @@
 package app.localpassword
 
-import org.json.JSONArray
-import org.json.JSONObject
 import java.io.File
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.time.Instant
 import java.time.temporal.ChronoUnit
+import org.json.JSONArray
+import org.json.JSONObject
 
 /** Where this device syncs. Holds no passwords. */
-data class SyncSettings(
-    val folder: String = "",
-    val device: String = "",
-    val written: String = "",
-)
+data class SyncSettings(val folder: String = "", val device: String = "", val written: String = "")
 
 /** One device's published state: name to (entry JSON, stamp), and deletions. */
 data class DeviceCopy(
     val device: String,
     val written: String,
     val entries: Map<String, Pair<JSONObject, String>>,
-    val deleted: Map<String, String>,
+    val deleted: Map<String, String>
 )
 
-data class SyncMerge(
-    val items: List<SavedPassword>,
-    val copy: DeviceCopy,
-    val added: Int,
-    val updated: Int,
-    val removed: Int,
-)
+data class SyncMerge(val items: List<SavedPassword>, val copy: DeviceCopy, val added: Int, val updated: Int, val removed: Int)
 
 data class SyncOutcome(
     val items: List<SavedPassword>?,
@@ -40,7 +30,7 @@ data class SyncOutcome(
     val devices: Int = 0,
     val otherPassphrase: Int = 0,
     val unreadable: Int = 0,
-    val wrote: Boolean = false,
+    val wrote: Boolean = false
 )
 
 /** The shared folder: a plain directory in tests, a Storage Access Framework tree on Android. */
@@ -105,7 +95,7 @@ object FolderSync {
     private val FILE_PATTERN = Regex("^local-password-([0-9a-f]{16})[^/\\\\]*\\.lpsync$")
     private val KNOWN = setOf(
         "name", "password", "username", "url", "notes", "category", "favorite", "archived",
-        "created", "modified", "last_used", "history",
+        "created", "modified", "last_used", "history"
     )
     private val random = SecureRandom()
 
@@ -118,13 +108,7 @@ object FolderSync {
     /** After the vault is replaced on purpose, merge without treating missing names as deleted. */
     fun forgetBase(settings: SyncSettings): SyncSettings = settings.copy(written = "")
 
-    fun merge(
-        local: List<SavedPassword>,
-        base: DeviceCopy?,
-        peers: List<DeviceCopy>,
-        device: String,
-        now: String,
-    ): SyncMerge {
+    fun merge(local: List<SavedPassword>, base: DeviceCopy?, peers: List<DeviceCopy>, device: String, now: String): SyncMerge {
         val baseEntries = base?.entries.orEmpty()
         val deleted = base?.deleted.orEmpty().toMutableMap()
         val ours = linkedMapOf<String, Pair<JSONObject, String>>()
@@ -256,14 +240,14 @@ object FolderSync {
         settings: SyncSettings,
         opened: OpenVault,
         local: List<SavedPassword>,
-        now: String = Vault.utcNow(),
+        now: String = Vault.utcNow()
     ): SyncOutcome {
         if (opened.recoveryWrap.isEmpty()) {
             throw VaultException(VaultText.text("Unlock the vault and add a recovery key before syncing it."))
         }
         if (!store.available) {
             throw VaultException(
-                VaultText.text("The sync folder is missing. Check that the sync app is running, or choose the folder again."),
+                VaultText.text("The sync folder is missing. Check that the sync app is running, or choose the folder again.")
             )
         }
         var device = settings.device.ifEmpty { newDeviceId() }
@@ -345,7 +329,7 @@ object FolderSync {
             devices = peers.size,
             otherPassphrase = otherPassphrase,
             unreadable = unreadable,
-            wrote = publish,
+            wrote = publish
         )
     }
 
@@ -381,7 +365,7 @@ object FolderSync {
             if (entry.optBoolean("favorite")) "1" else "0",
             if (entry.optBoolean("archived")) "1" else "0",
             entry.optString("created"),
-            entry.optString("modified"),
+            entry.optString("modified")
         )
         for (key in entry.keys().asSequence().filter { it !in KNOWN }.sorted()) {
             parts.add("$key=${extraText(entry.opt(key))}")
@@ -398,12 +382,16 @@ object FolderSync {
 
     private fun extraText(value: Any?): String = when (value) {
         is String -> value
+
         is JSONArray -> {
             val parts = (0 until value.length()).map { value.opt(it) }
             if (parts.all { it is String }) parts.joinToString("\u0001") { it as String } else ""
         }
+
         is Iterable<*> -> if (value.all { it is String }) value.joinToString("\u0001") { it as String } else ""
+
         is Boolean -> if (value) "true" else "false"
+
         else -> ""
     }
 
@@ -439,12 +427,15 @@ object FolderSync {
             .filter { !(skipLastUsed && it == "last_used") }
             .sorted()
             .joinToString(",", "{", "}") { JSONObject.quote(it) + ":" + canonical(value.opt(it)) }
+
         is JSONArray -> (0 until value.length()).joinToString(",", "[", "]") { canonical(value.opt(it)) }
+
         is String -> JSONObject.quote(value)
+
         null, JSONObject.NULL -> "null"
+
         else -> value.toString()
     }
 
-    private fun sha256(blob: ByteArray): String =
-        MessageDigest.getInstance("SHA-256").digest(blob).joinToString("") { "%02x".format(it) }
+    private fun sha256(blob: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(blob).joinToString("") { "%02x".format(it) }
 }

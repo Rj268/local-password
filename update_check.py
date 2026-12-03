@@ -29,7 +29,10 @@ _VERSION = re.compile(r"v?(\d{1,6})\.(\d{1,6})\.(\d{1,6})")
 def parse_version(text: str) -> tuple[int, int, int] | None:
     """`1.32.0` or `v1.32.0` as numbers; anything else is None."""
     match = _VERSION.fullmatch(text.strip()) if isinstance(text, str) else None
-    return tuple(int(part) for part in match.groups()) if match else None
+    if not match:
+        return None
+    major, minor, patch = (int(part) for part in match.groups())
+    return major, minor, patch
 
 
 @dataclass(frozen=True)

@@ -31,10 +31,17 @@ jobs:
       - name: Install GTK, Python bindings, and Xvfb
         run: |
           sudo apt-get update
-          sudo apt-get install -y python3-gi python3-gi-cairo gir1.2-gtk-3.0 python3-cryptography python3-pyperclip xclip xvfb
+          sudo apt-get install -y python3-gi python3-gi-cairo gir1.2-gtk-3.0 python3-cryptography python3-pyperclip python3-venv xclip xvfb
+      - name: Lint and type check
+        if: matrix.runner == 'ubuntu-24.04'
+        run: |
+          python3 -m venv --system-site-packages "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet coverage==7.18.0 ruff==0.16.9 mypy==2.3.1
+          "$RUNNER_TEMP/venv/bin/ruff" check --no-cache --output-format=github .
+          "$RUNNER_TEMP/venv/bin/mypy" --cache-dir "$RUNNER_TEMP/mypy"
       - name: Check shell scripts parse
         run: |
-          for script in android/scripts/*.sh packaging/windows/build.sh packaging/macos/build.sh; do
+          for script in android/scripts/*.sh packaging/windows/build.sh packaging/windows/msys2-packages.sh packaging/macos/build.sh; do
             bash -n "$script"
           done
           for script in packaging/build-deb.sh packaging/local-password packaging/random-password-generator; do
@@ -45,7 +52,29 @@ jobs:
           export HOME="$RUNNER_TEMP/home"
           export XDG_DATA_HOME="$RUNNER_TEMP/data"
           mkdir -p "$HOME" "$XDG_DATA_HOME"
-          xvfb-run -a /usr/bin/python3 -m unittest discover -s tests -t . -v
+          if [ -x "$RUNNER_TEMP/venv/bin/coverage" ]; then
+            export COVERAGE_FILE="$RUNNER_TEMP/.coverage"
+            xvfb-run -a "$RUNNER_TEMP/venv/bin/python" -m coverage run -m unittest discover -s tests -t . -v
+          else
+            xvfb-run -a /usr/bin/python3 -m unittest discover -s tests -t . -v
+          fi
+      - name: Coverage report
+        if: matrix.runner == 'ubuntu-24.04'
+        env:
+          COVERAGE_FILE: ${{ runner.temp }}/.coverage
+        run: |
+          "$RUNNER_TEMP/venv/bin/coverage" report --fail-under=70 | tee "$RUNNER_TEMP/coverage.txt"
+          "$RUNNER_TEMP/venv/bin/coverage" html -q -d "$RUNNER_TEMP/coverage-html"
+          tail -1 "$RUNNER_TEMP/coverage.txt" | awk '{print "Desktop line and branch coverage: " $NF}' >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep the coverage report
+        if: matrix.runner == 'ubuntu-24.04'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-coverage
+          path: |
+            ${{ runner.temp }}/coverage.txt
+            ${{ runner.temp }}/coverage-html/
+          retention-days: 14
       - name: Browser extension tests
         run: node --test extensions/test-background.cjs
 
@@ -61,9 +90,10 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
-      - name: Install Android platform 37
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0" > /dev/null
+      - name: Install Android platform 37.1
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;37.0.0" > /dev/null
       - name: Download build plugins (retries network errors)
         working-directory: android
         run: |
@@ -76,6 +106,46 @@ jobs:
       - name: Unit tests and lint
         working-directory: android
         run: ./gradlew --continue :vault:test :app:testDebugUnitTest :app:lintDebug
+      - name: Coverage report
+        working-directory: android
+        # vault must keep 90% line coverage; the app's unit tests are reported only,
+        # since most of the app is UI that the device tests cover.
+        run: |
+          set -o pipefail
+          ./gradlew --console=plain :vault:koverHtmlReport :vault:koverLog :app:koverHtmlReportDebug :app:koverLogDebug \
+            | tee "$RUNNER_TEMP/kover.txt"
+          { echo "Android line coverage:"
+            awk '/^> Task :/ {split($3, part, ":"); module = part[2]} /line coverage/ {print "- " module ": " $NF}' "$RUNNER_TEMP/kover.txt"
+          } >> "$GITHUB_STEP_SUMMARY"
+          ./gradlew --console=plain :vault:koverVerify
+      - name: Keep the coverage report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-coverage
+          path: |
+            android/vault/build/reports/kover/
+            android/app/build/reports/kover/
+          retention-days: 14
+      - name: Kotlin style (ktlint)
+        id: ktlint
+        working-directory: android
+        run: ./gradlew --console=plain ktlintCheck
+      - name: Suggest ktlint fixes as a patch
+        if: failure() && steps.ktlint.outcome == 'failure'
+        run: |
+          (cd android && ./gradlew --console=plain -q ktlintFormat) || true
+          git diff > "$RUNNER_TEMP/ktlint-fixes.patch"
+          echo "::group::ktlint-fixes.patch"
+          cat "$RUNNER_TEMP/ktlint-fixes.patch"
+          echo "::endgroup::"
+          echo "ktlint fixes are in the ktlint-fixes artifact: apply them with git apply ktlint-fixes.patch." >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep the ktlint fixes
+        if: failure() && steps.ktlint.outcome == 'failure'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ktlint-fixes
+          path: ${{ runner.temp }}/ktlint-fixes.patch
+          retention-days: 7
       - name: Keep test and lint reports
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -85,6 +155,30 @@ jobs:
             android/vault/build/reports/
             android/app/build/reports/
           retention-days: 7
+
+  desktop-macos:
+    name: Desktop tests (macOS)
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      HOMEBREW_NO_ANALYTICS: '1'
+      PIP_DISABLE_PIP_VERSION_CHECK: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install GTK and the Python packages the Mac build uses
+        run: |
+          brew install python@3.14 gtk+3 gobject-introspection cairo pkgconf adwaita-icon-theme librsvg
+          "$(brew --prefix python@3.14)/bin/python3.14" -m venv "$RUNNER_TEMP/venv"
+          export PKG_CONFIG_PATH="$(brew --prefix libffi)/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
+          "$RUNNER_TEMP/venv/bin/python" -m pip install --require-hashes -r packaging/macos/build-requirements.txt
+      - name: Desktop tests with isolated data
+        run: |
+          export HOME="$RUNNER_TEMP/home"
+          export XDG_DATA_HOME="$RUNNER_TEMP/data"
+          mkdir -p "$HOME" "$XDG_DATA_HOME"
+          "$RUNNER_TEMP/venv/bin/python" -m unittest discover -s tests -t . -v
 
   desktop-windows:
     name: Desktop tests and build (Windows)
@@ -106,13 +200,8 @@ jobs:
         with:
           msystem: UCRT64
           update: true
-          install: >-
-            mingw-w64-ucrt-x86_64-gtk3
-            mingw-w64-ucrt-x86_64-python
-            mingw-w64-ucrt-x86_64-python-gobject
-            mingw-w64-ucrt-x86_64-python-cryptography
-            mingw-w64-ucrt-x86_64-pyinstaller
-            mingw-w64-ucrt-x86_64-librsvg
+      - name: Install the MSYS2 packages pinned in packaging/windows/msys2-packages.lock
+        run: bash packaging/windows/msys2-packages.sh install
       - name: Desktop tests with isolated data, including the real clipboard
         env:
           # GUI tests skip without DISPLAY; GTK's Windows backend ignores its value.
@@ -130,6 +219,8 @@ jobs:
             grep -q "$module" build/windows/LocalPassword/xref-LocalPassword.html
           done
           (cd dist/windows && sha256sum LocalPassword-windows.zip > SHA256SUMS-windows.txt)
+          # Which MSYS2 packages (GTK, Python, OpenSSL, ...) this ZIP bundles.
+          pacman -Q > dist/windows/toolchain-versions.txt
       - name: Sign where the ZIP was built
         if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
@@ -141,5 +232,6 @@ jobs:
           path: |
             dist/windows/LocalPassword-windows.zip
             dist/windows/SHA256SUMS-windows.txt
+            dist/windows/toolchain-versions.txt
           if-no-files-found: error
           retention-days: 14

@@ -1,5 +1,6 @@
 plugins {
     kotlin("jvm")
+    id("org.jetbrains.kotlinx.kover")
 }
 
 java {
@@ -14,12 +15,24 @@ kotlin {
 }
 
 dependencies {
-    implementation("org.bouncycastle:bcprov-jdk18on:1.79")
-    implementation("org.json:json:20250517")
-    testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
+    implementation("org.bouncycastle:bcprov-jdk18on:1.87")
+    implementation("org.json:json:20260814")
+    testImplementation("org.junit.jupiter:junit-jupiter:6.1.3")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
 tasks.test {
     useJUnitPlatform()
+}
+
+// The vault format and crypto core: CI fails if line coverage drops below this
+// (92.7% when it was set). Raise it as tests grow.
+kover {
+    reports {
+        verify {
+            rule {
+                minBound(90)
+            }
+        }
+    }
 }

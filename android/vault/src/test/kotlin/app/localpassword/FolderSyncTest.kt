@@ -1,5 +1,6 @@
 package app.localpassword
 
+import java.io.File
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -11,7 +12,6 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.io.TempDir
-import java.io.File
 
 class FolderSyncTest {
     @TempDir
@@ -27,9 +27,15 @@ class FolderSyncTest {
     private fun items(array: JSONArray): List<SavedPassword> = (0 until array.length()).map { Vault.entryOf(array.getJSONObject(it)) }
 
     private fun canonical(value: Any?): String = when (value) {
-        is JSONObject -> value.keys().asSequence().sorted().joinToString(",", "{", "}") { JSONObject.quote(it) + ":" + canonical(value.opt(it)) }
+        is JSONObject -> value.keys().asSequence().sorted().joinToString(",", "{", "}") {
+            JSONObject.quote(it) + ":" +
+                canonical(value.opt(it))
+        }
+
         is JSONArray -> (0 until value.length()).joinToString(",", "[", "]") { canonical(value.opt(it)) }
+
         is String -> JSONObject.quote(value)
+
         else -> value.toString()
     }
 
@@ -52,7 +58,7 @@ class FolderSyncTest {
             assertEquals(
                 listOf(expect.getInt("added"), expect.getInt("updated"), expect.getInt("removed")),
                 listOf(result.added, result.updated, result.removed),
-                name,
+                name
             )
         }
     }
@@ -71,7 +77,13 @@ class FolderSyncTest {
 
         File(folder, "local-password-c0ffee00c0ffee00.lpsync").writeBytes(blob)
         val local = listOf(SavedPassword(name = "Old site", password = "x", modified = "2026-11-01T00:00:00Z"))
-        val outcome = FolderSync.sync(DirectorySyncStore(folder), SyncSettings(device = "a".repeat(16)), opened, local, "2026-11-30T13:00:00Z")
+        val outcome = FolderSync.sync(
+            DirectorySyncStore(folder),
+            SyncSettings(device = "a".repeat(16)),
+            opened,
+            local,
+            "2026-11-30T13:00:00Z"
+        )
         val merged = outcome.items!!
         assertEquals(listOf("Email", "Router"), merged.map { it.name })
         assertEquals("router-\u00e9-secret", merged[1].password)
@@ -106,11 +118,12 @@ class FolderSyncTest {
         val key = opened()
         val start = listOf(
             SavedPassword(name = "Email", password = "one", modified = stamp(1)),
-            SavedPassword(name = "Bank", password = "bank", modified = stamp(1)),
+            SavedPassword(name = "Bank", password = "bank", modified = stamp(1))
         )
         val a = Device(start, "a".repeat(16), key)
         val b = Device(start, "b".repeat(16), key)
-        a.sync(10); b.sync(11)
+        a.sync(10)
+        b.sync(11)
 
         a.items = a.items + SavedPassword(name = "Shop", password = "shop", modified = stamp(20))
         a.sync(21)
@@ -130,7 +143,12 @@ class FolderSyncTest {
 
         assertFalse(a.sync(50).wrote)
         assertFalse(b.sync(51).wrote)
-        assertEquals(a.items.map { it.name to it.password }.sortedBy { it.first }, b.items.map { it.name to it.password }.sortedBy { it.first })
+        assertEquals(
+            a.items.map {
+                it.name to it.password
+            }.sortedBy { it.first },
+            b.items.map { it.name to it.password }.sortedBy { it.first }
+        )
     }
 
     @Test
@@ -166,7 +184,8 @@ class FolderSyncTest {
         val start = listOf(SavedPassword(name = "Email", password = "one"), SavedPassword(name = "Bank", password = "b"))
         val a = Device(start, "a".repeat(16), key)
         val b = Device(start, "b".repeat(16), key)
-        a.sync(1); b.sync(2)
+        a.sync(1)
+        b.sync(2)
 
         a.items = listOf(a.entry("Email")!!)
         a.settings = FolderSync.forgetBase(a.settings)
@@ -182,7 +201,9 @@ class FolderSyncTest {
     fun refusesWithoutARecoveryKeyOrFolderAndRejectsNewerCopies() {
         val missing = DirectorySyncStore(File(folder, "gone"))
         assertThrows<VaultException> { FolderSync.sync(missing, SyncSettings(), opened(), emptyList()) }
-        val raw = String(FolderSync.encode(DeviceCopy("f".repeat(16), stamp(1), emptyMap(), emptyMap()))).replace("\"version\":1", "\"version\":2")
+        val raw = String(
+            FolderSync.encode(DeviceCopy("f".repeat(16), stamp(1), emptyMap(), emptyMap()))
+        ).replace("\"version\":1", "\"version\":2")
         val error = assertThrows<VaultException> { FolderSync.decode(raw.toByteArray()) }
         assertTrue(error.message!!.contains("newer version"))
         assertTrue(FolderSync.isDeviceFile("local-password-0123456789abcdef.sync-conflict-20261201-120000-ABC.lpsync"))

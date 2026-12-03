@@ -23,6 +23,14 @@ import sys
 image = Image.open(sys.argv[1]).convert('RGBA')
 image.save(sys.argv[2], format='ICNS')
 PY
+# The licences of the Python runtime, Python packages and native libraries the app bundles.
+if [ -n "${CONDA_PREFIX:-}" ]; then
+  $PYTHON tools/third_party_notices.py "$BUILD/THIRD_PARTY_NOTICES.txt" --conda "$CONDA_PREFIX"
+else
+  $PYTHON tools/third_party_notices.py "$BUILD/THIRD_PARTY_NOTICES.txt" \
+    --homebrew gtk+3 gobject-introspection cairo adwaita-icon-theme librsvg
+fi
+test -s "$BUILD/THIRD_PARTY_NOTICES.txt"
 $PYTHON -m PyInstaller --noconfirm --clean --distpath "$OUT" --workpath "$BUILD/pyinstaller" packaging/macos/LocalPassword.spec
 APP="$OUT/Local Password.app"
 $PYTHON packaging/macos/verify_bundle.py "$APP" "$ARCH" "$OUT/bundle-verification.json"
@@ -39,6 +47,7 @@ trap cleanup EXIT
 ln -s /Applications "$STAGE/Applications"
 cp packaging/macos/README.md "$STAGE/Read Me.md"
 cp LICENSE "$STAGE/LICENSE.txt"
+cp "$BUILD/THIRD_PARTY_NOTICES.txt" "$STAGE/Third-party notices.txt"
 DMG="$OUT/LocalPassword-$VERSION-macos${MACOSX_DEPLOYMENT_TARGET%%.*}-$ARCH.dmg"
 /usr/bin/hdiutil create -volname "Local Password $VERSION" -srcfolder "$STAGE" -format UDZO -ov "$DMG"
 /usr/bin/hdiutil verify "$DMG"

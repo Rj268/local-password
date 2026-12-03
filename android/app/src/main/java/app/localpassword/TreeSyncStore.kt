@@ -26,7 +26,7 @@ internal class TreeSyncStore(private val context: Context, private val tree: Uri
         val columns = arrayOf(
             DocumentsContract.Document.COLUMN_DOCUMENT_ID,
             DocumentsContract.Document.COLUMN_DISPLAY_NAME,
-            DocumentsContract.Document.COLUMN_SIZE,
+            DocumentsContract.Document.COLUMN_SIZE
         )
         val found = linkedMapOf<String, Child>()
         try {
@@ -114,7 +114,7 @@ internal class TreeSyncStore(private val context: Context, private val tree: Uri
                 resolver,
                 DocumentsContract.buildDocumentUriUsingTree(tree, parent),
                 "application/octet-stream",
-                name,
+                name
             ) ?: throw IOException(name)
         }
         val stream = resolver.openOutputStream(uri, "wt") ?: throw IOException(name)

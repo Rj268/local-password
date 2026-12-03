@@ -1,6 +1,14 @@
 # Release notes
 
-## 1.32.0
+All notable changes are listed here, newest first. Headings follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/): `## [VERSION] - DATE`, with the date the release tag was created. Versions without a date predate the release tags.
+
+## [Unreleased]
+
+- Licences of bundled libraries now ship with every download: `THIRD_PARTY_NOTICES.txt` in the Windows and Mac builds (written from the build environment, so it matches what is bundled), **Settings → About Local Password → Third-party licenses** on Android, and the MIT License inside the browser extension packages.
+- Development: CI adds a macOS desktop test job, ruff, mypy and ktlint checks, desktop and Android coverage reports, Gradle wrapper validation, Windows builds from pinned MSYS2 packages (checked weekly for updates), and build attestations for the Android APK and app bundle. Android builds with AGP 9.5.3, Kotlin 2.4.21, Gradle 9.9.3, Compose BOM 2026.11.01 and BouncyCastle 1.87, compiling against API 37.1 (still targeting 36). Release builds without a signing key now stop instead of producing an unsigned file, and the Play app bundle can be signed with a separate upload key, checked against the certificate Play has on record. New issue forms, a pull request template, CODEOWNERS, a dev container and `requirements-dev.txt`.
+- Documentation: the privacy policy covers the Android app and names a contact email (rj268.dev@proton.me), the security notes give the Google Play signing certificate and explain that Play and GitHub or Zapstore installs cannot update each other, and the README lists what is not supported yet (passkeys, iPhone, Safari).
+
+## [1.32.0] - 2026-12-02
 
 Available on [GitHub Releases](https://github.com/Rj268/local-password/releases/tag/v1.32.0) for Windows, macOS, Linux, and Android. Security, data-safety, performance, accessibility, sync, and release-readiness work. Vaults keep the same file format, and 1.31.10 still opens a vault saved by 1.32.0.
 
@@ -44,7 +52,7 @@ Available on [GitHub Releases](https://github.com/Rj268/local-password/releases/
 - The vault file format is written down in [docs/VAULT_FORMAT.md](docs/VAULT_FORMAT.md), with test vectors that the desktop and Android tests both check, so another implementation or a reviewer can test against them.
 - Development: workflow actions are pinned to commits, the macOS build installs hash-locked Python packages, and Dependabot proposes grouped updates weekly. Tests open a vault, preferences, and theme written by 1.31.10, and before each release `tools/upgrade_check.py rollback` checks that 1.31.10 still opens what the new version saves. [docs/RELEASING.md](docs/RELEASING.md) is now a full release and rollback runbook.
 
-## 1.31.10
+## [1.31.10] - 2026-11-12
 
 Available on [GitHub Releases](https://github.com/Rj268/local-password/releases/tag/v1.31.10) for Windows, macOS, Linux, and Android. Android is also available on [Zapstore](https://zapstore.dev/apps/app.localpassword). The Intel macOS 12 DMG is experimental and still needs testing on an actual Monterey Mac.
 
@@ -53,7 +61,7 @@ Available on [GitHub Releases](https://github.com/Rj268/local-password/releases/
 - Improve desktop editing with a larger dialog, scrolling, and password visibility controls.
 - Apply duplicate protection and explicit replacement to Android and the shared Windows, macOS, and Linux code.
 
-## 1.31.8 (Windows desktop)
+## [1.31.8] - 2026-10-17 (Windows desktop)
 
 - Android-style Create, Vault, and Settings flow adapted for desktop, with light and dark emerald themes.
 - Generator length slider and character switches, masked results, and a Save to Vault naming prompt.
@@ -61,7 +69,7 @@ Available on [GitHub Releases](https://github.com/Rj268/local-password/releases/
 - Atomic vault replacement preserves the previous file if saving fails. Payload-verification errors are distinguished from an incorrect unlock secret.
 - Desktop validation: 121 tests ran without failures; 3 platform-related skips.
 
-## 1.31.7 (Android)
+## [1.31.7] (Android)
 
 - Automatic biometric unlock on return to the app, including from recent apps, with passphrase fallback.
 - Android Autofill service with destination details, biometric unlock, and a login-selection panel.
@@ -69,58 +77,58 @@ Available on [GitHub Releases](https://github.com/Rj268/local-password/releases/
 - Updated dependencies and build tools; Android API 37 is required to compile. Target SDK remains 36; minimum SDK remains 26.
 - Closed-testing bundle uses version code 13109. Release checks passed 47 unit tests with 0 lint errors; 16 lint warnings remain.
 
-## 1.31.6 (Android)
+## [1.31.6] (Android)
 
 - Official diagonal-key Premium Emerald launcher icon for Google Play
 
-## 1.31.0
+## [1.31.0] - 2026-10-02
 
 - Public-release prep: `PRIVACY.md`, `LICENSE` (MIT), `PUBLIC_RELEASE.md` checklist
 - About summarizes the privacy policy; Debian package includes `vault_sync.py` and docs
 - Windows build bundles privacy/security docs and imports `vault_sync` explicitly
 
-## 1.30.5
+## [1.30.5]
 
 - Generate declutter: shorter hints, recovery warning only at passphrase prompts, clear stale “locked” status after unlock
 
-## 1.30.4
+## [1.30.4]
 
 - Dashboard locked state: one unlock path (header), hide empty stats and the extra Open vault / unlock hint
 
-## 1.30.3
+## [1.30.3]
 
 - Settings declutter: drop the page lede and long section essays; one short line per block, About stays detailed
 
-## 1.30.2
+## [1.30.2]
 
 - EFF wordlist credit lives only in Settings → About; removed the always-on window footer
 
-## 1.30.1
+## [1.30.1]
 
 - Saved page declutter: short lede, one filter strip (Needs attention + All/Favorites/Archived + sort), row actions are Show / Copy / Replace / **More**
 - Page Lock button hidden while unlocked (header Lock remains)
 
-## 1.30.0
+## [1.30.0]
 
 - Saved: **Check breaches** / per-row **Check breach** — optional Have I Been Pwned k-anonymity check (only a short hash prefix leaves this computer; vault never uploaded)
 - Breached passwords count toward Needs attention for the session until you lock or replace them
 
-## 1.29.2
+## [1.29.2]
 
 - Settings: optional **Lock on open** — when on, ask for the passphrase as soon as the app starts (off by default)
 
-## 1.29.1
+## [1.29.1]
 
 - Settings, Dashboard, and Generate controls scroll on short windows so About and other sections stay reachable
 
-## 1.29.0
+## [1.29.0]
 
 - Generate: **Also exclude** — leave out specific characters a site rejects
 - CLI: `--exclude`
 - Windows share text covers vault location, uninstall, and SmartScreen
 - Short `USER_GUIDE.md` for first-run and backup
 
-## 1.28.0
+## [1.28.0]
 
 Polish release that closes the main gaps from the product plan without more Stage-by-stage drips.
 

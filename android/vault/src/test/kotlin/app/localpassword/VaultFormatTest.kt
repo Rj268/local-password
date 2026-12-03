@@ -1,11 +1,11 @@
 package app.localpassword
 
+import java.io.File
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import java.io.File
 
 /** The vault file format in docs/VAULT_FORMAT.md, checked against the vectors the desktop also reads. */
 class VaultFormatTest {
@@ -45,12 +45,14 @@ class VaultFormatTest {
         "modified" to item.modified,
         "last_used" to item.lastUsed,
         "history" to item.history.map { mapOf("password" to it.password, "replaced_at" to it.replacedAt) },
-        "extras" to item.extras,
+        "extras" to item.extras
     )
 
     private fun expectedEntries(vault: String): List<Any?> = vaults.getValue(vault).getJSONArray("entries").plain()
 
-    private fun cases(key: String): List<JSONObject> = vectors.getJSONArray(key).let { list -> (0 until list.length()).map { list.getJSONObject(it) } }
+    private fun cases(key: String): List<JSONObject> = vectors.getJSONArray(key).let { list ->
+        (0 until list.length()).map { list.getJSONObject(it) }
+    }
 
     @Test
     fun androidReadsTheEntriesAndTheDataKey() {
@@ -66,7 +68,11 @@ class VaultFormatTest {
     @Test
     fun unlockOutcomes() {
         for (case in cases("unlock")) {
-            assertEquals(case.getString("outcome"), outcome(case.getString("secret"), bytes(case.getString("vault"))), case.getString("why"))
+            assertEquals(
+                case.getString("outcome"),
+                outcome(case.getString("secret"), bytes(case.getString("vault"))),
+                case.getString("why")
+            )
         }
     }
 

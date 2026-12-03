@@ -79,7 +79,11 @@ def _entry_strength(item: SavedPassword) -> tuple[float, bool]:
     if cached is not None and cached[0]() is item:
         return cached[1]
     result = _strength(item.password)
-    _strength_by_entry[key] = (weakref.ref(item, lambda _ref, key=key: _strength_by_entry.pop(key, None)), result)
+
+    def forget(_ref: weakref.ref, key: int = key) -> None:
+        _strength_by_entry.pop(key, None)
+
+    _strength_by_entry[key] = (weakref.ref(item, forget), result)
     return result
 
 

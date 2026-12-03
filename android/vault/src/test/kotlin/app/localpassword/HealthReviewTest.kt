@@ -12,7 +12,7 @@ class HealthReviewTest {
         val items = listOf(
             SavedPassword("First", "123", modified = "2020-01-01"),
             SavedPassword("Second", "123"),
-            SavedPassword("Archived", "123", archived = true),
+            SavedPassword("Archived", "123", archived = true)
         )
         val result = Vault.passwordHealthSummary(items, today)
         assertEquals(2, result.weakCount)
@@ -42,8 +42,12 @@ class HealthReviewTest {
     }
 
     @Test fun notesAndHistorySurviveEncryptedBackupAndRecovery() {
-        val item = SavedPassword("Login", "current", notes = "Recovery note\n第二行",
-            history = listOf(PasswordRevision("previous", "2026-01-01")))
+        val item = SavedPassword(
+            "Login",
+            "current",
+            notes = "Recovery note\n第二行",
+            history = listOf(PasswordRevision("previous", "2026-01-01"))
+        )
         val recovery = "one two three four five six seven eight"
         val (blob, created) = Vault.create("test passphrase", recovery, listOf(item))
         created.dek.fill(0)
@@ -52,7 +56,9 @@ class HealthReviewTest {
             try {
                 assertEquals(item.notes, opened.items.single().notes)
                 assertEquals(item.history, opened.items.single().history)
-            } finally { opened.dek.fill(0) }
+            } finally {
+                opened.dek.fill(0)
+            }
         }
         assertEquals(2000, Vault.cleanNotes("a".repeat(2000)).length)
         assertThrows<VaultException> { Vault.cleanNotes("a".repeat(2001)) }

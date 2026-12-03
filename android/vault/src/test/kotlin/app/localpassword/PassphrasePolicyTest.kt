@@ -1,12 +1,12 @@
 package app.localpassword
 
+import java.io.File
 import org.json.JSONObject
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import java.io.File
 
 class PassphrasePolicyTest {
     private val vectors = JSONObject(javaClass.getResourceAsStream("/passphrase_policy_vectors.json")!!.reader().readText())
@@ -97,10 +97,16 @@ class PassphrasePolicyTest {
     fun sixWordsAreCheckedAndSevenAreNot() {
         val list = List(words.size) { "aaaa" }
         var draws = 0
-        Generator.passphrase(6, list, words) { draws++; it - 1 }
+        Generator.passphrase(6, list, words) {
+            draws++
+            it - 1
+        }
         assertEquals(6 * Generator.PASSPHRASE_DRAW_ATTEMPTS, draws)
         draws = 0
-        val seven = Generator.passphrase(7, list, words) { draws++; it - 1 }
+        val seven = Generator.passphrase(7, list, words) {
+            draws++
+            it - 1
+        }
         assertEquals(7, draws)
         assertNotNull(PassphrasePolicy.problem(seven, words))
     }
@@ -109,7 +115,10 @@ class PassphrasePolicyTest {
     fun redrawingIsBounded() {
         val list = List(words.size) { "aaaa" }
         var draws = 0
-        val passphrase = Generator.passphrase(4, list, words) { draws++; it - 1 }
+        val passphrase = Generator.passphrase(4, list, words) {
+            draws++
+            it - 1
+        }
         assertEquals("aaaa aaaa aaaa aaaa", passphrase)
         assertEquals(4 * Generator.PASSPHRASE_DRAW_ATTEMPTS, draws)
     }

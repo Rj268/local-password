@@ -54,8 +54,10 @@ wrong. If a wrap opens but the entries do not verify, the file is damaged.
 
 ## LPV1 (read only)
 
-Early versions wrote this before recovery keys existed. Readers still open it;
-nothing writes it any more, and the next save turns it into LPV2.
+Early versions wrote this before recovery keys existed. Readers still open it.
+The desktop app still writes it for a vault that has no recovery key (when
+the recovery key was declined); every other save writes LPV2. Android never
+writes it. New writers must not produce it.
 
 | Offset | Size | Field |
 | --- | --- | --- |

@@ -1,0 +1,54 @@
+# Settings for the Python checks CI runs. The app itself has no build step:
+# see docs/BUILDING.md.
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"  # Ubuntu 22.04, the oldest supported system Python
+extend-exclude = ["build", "dist", "android", "po"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "UP"]
+ignore = [
+    "E501",  # Long lines: wrapped gradually as code is touched.
+    "B905",  # zip(strict=...) changes behaviour; add it where lengths must match.
+    "B023",  # The flagged closures are called inside the same loop iteration.
+]
+
+[tool.ruff.lint.per-file-ignores]
+# password_app.py re-exports helpers that moved to vault_health and breach_check;
+# tests and older imports still reach them through password_app.
+"password_app.py" = ["F401"]
+"packaging/windows/scrub_icons.py" = ["E402"]
+"tests/*" = ["E402"]
+
+[tool.mypy]
+python_version = "3.10"
+ignore_missing_imports = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+follow_imports = "silent"
+# Modules without a GTK import. password_app.py and the GTK dialogs are not
+# checked yet.
+files = [
+    "vault_model.py",
+    "vault_health.py",
+    "breach_check.py",
+    "update_check.py",
+    "crash_log.py",
+    "totp.py",
+    "folder_sync.py",
+    "vault_sync.py",
+    "browser_bridge.py",
+    "i18n.py",
+    "tools/draft_release.py",
+    "tools/play_upload.py",
+    "tools/third_party_notices.py",
+]
+
+[tool.coverage.run]
+branch = true
+source = ["."]
+omit = ["tests/*", "build/*", "dist/*", "android/*", "packaging/*", "extensions/*"]
+
+[tool.coverage.report]
+skip_empty = true

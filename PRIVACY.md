@@ -1,25 +1,38 @@
 # Privacy policy for Local Password
 
-Local Password is a local password manager. This policy describes what the free core does with your data.
+Local Password is a local password manager for Windows, macOS, Linux, and Android, with a browser extension for the desktop. This policy describes what the free core does with your data on each of them.
+
+Last updated: 3 December 2026.
 
 ## Short version
 
 - Your vault and passphrase stay on your device.
 - There is no account, analytics, advertising, or crash telemetry in the free core.
 - The only optional network uses are a breach check you start yourself and, on the desktop, an update check you start yourself or turn on to run weekly.
-- Desktop crash diagnostics are off unless you turn them on, and they never leave the device unless you export and share them.
+- Crash diagnostics (desktop and Android) are off unless you turn them on, and they never leave the device unless you export and share them.
 
 ## What stays on this device
 
 - Saved passwords live in an encrypted vault file on this computer (or phone).
 - Preferences such as theme, clipboard clear, auto-lock, lock-on-open, the update and diagnostics switches, and the date of the last update check stay on this device and hold no passwords.
-- **Crash diagnostics (desktop, off by default).** When you turn on **Record crash diagnostics** in Settings, an unexpected error adds a record to `diagnostics.jsonl` beside the vault: the time, app version, operating system family, Python version, the error's type, and the file name, line number, and function name of each step in the app's code that led to it. It never records the error message, values the code was handling, folder paths, passwords, or vault contents. At most 20 records are kept. **Export diagnostics** saves a readable copy where you choose, so you can read it before attaching it to a bug report. Turning the switch off deletes the records.
+- **Crash diagnostics (desktop and Android, off by default).** When you turn on **Record crash diagnostics** in Settings, an unexpected error adds a record on the device (on the desktop, `diagnostics.jsonl` beside the vault; on Android, the app's private storage): the time, app version, operating system family and version (and, on the desktop, the Python version), the error's type, and the file name, line number, and function name of each step in the app's code that led to it. It never records the error message, values the code was handling, folder paths, passwords, or vault contents. At most 20 records are kept. **Export diagnostics** saves a readable copy where you choose, so you can read it before attaching it to a bug report. Turning the switch off deletes the records.
 - Export vault, Import vault, Send vault, and Receive vault move the encrypted vault file. The passphrase is not inside those transfers.
+
+## Android app
+
+- **Biometric unlock.** If you turn it on, an encrypted secret that unlocks the vault is stored in the app's private storage, protected by an Android Keystore key that needs strong biometric authentication. Android recognizes your fingerprint or face; Local Password never receives biometric data. Turning biometric unlock off removes the stored secret.
+- **Autofill.** When you choose Local Password to fill a form, Android gives the app details of that form, such as the app or website asking and which fields it has. After you unlock and pick a login, only that login is sent to that form. Local Password remembers which app you filled a login into (its package name) so it can offer that login there again. No form details leave the phone.
+- **Clipboard.** Copy puts data on Android's clipboard. Other apps and the system may keep it; clearing it is best-effort.
+- **Backups and transfers.** Android backup is turned off for the app's private data. Encrypted backups, Export vault, Wi-Fi transfer, CSV export, and the sync folder go only where you choose, through Android's file picker. A document provider you choose may store files in its cloud.
+- **No online breach check and no update check.** The Android app's only network use is Wi-Fi transfer to a device you choose.
+- **Uninstalling** removes the vault stored in the app. Keep an encrypted backup and your recovery key.
+
+The app shows this information under **Settings → About Local Password → Privacy information**.
 
 ## What can leave this device
 
 - **Nothing by default.** Opening, generating, saving, locking, and exporting do not contact a Local Password server. There is no Local Password cloud account.
-- **Optional breach checks.** If you choose **Check breaches** (or **Check breach** on one row), the app contacts Have I Been Pwned’s Pwned Passwords service using k-anonymity: only the first five characters of a SHA-1 password hash are sent. The password, full hash, vault file, and passphrase are never sent. You can stay offline; the vault still works.
+- **Optional breach checks (desktop).** If you choose **Check breaches** (or **Check breach** on one row), the app contacts Have I Been Pwned’s Pwned Passwords service using k-anonymity: only the first five characters of a SHA-1 password hash are sent. The password, full hash, vault file, and passphrase are never sent. You can stay offline; the vault still works.
 - **LAN transfer.** Send vault / Receive vault talk to another device you choose on the same Wi-Fi. That is peer-to-peer for the encrypted file, not an upload to Local Password.
 - **Sync folder.** If you choose a sync folder, each device writes its encrypted vault there as a file named with a random device ID. The app or service that shares the folder (Syncthing, Dropbox, and so on) carries that file under its own privacy policy and can see its name, size, and change times, not its contents. The passphrase and recovery key are never written to the folder.
 - **Browser extension.** The Chrome, Brave, and Firefox extension talks only to the desktop app on the same computer. It receives only the login you approve, writes it into the page you are on, and stores or sends nothing else.
@@ -39,8 +52,8 @@ The free core does not collect names, emails, vault contents, usage analytics, a
 
 ## Contact
 
-For privacy or security concerns, use the private reporting form at https://github.com/Rj268/local-password/security. For other questions, open an issue at https://github.com/Rj268/local-password/issues. Do not include real vault passphrases, recovery keys, or decrypted password lists in reports.
+Email **rj268.dev@proton.me** with any privacy question or request. You do not need a GitHub account. To report a security problem privately, use the form at https://github.com/Rj268/local-password/security/advisories/new or email the same address with "Security" in the subject. For other questions, you can also open an issue at https://github.com/Rj268/local-password/issues. Do not include real vault passphrases, recovery keys, or decrypted password lists in reports.
 
 ## Changes
 
-If this policy changes, the updated text ships with the app and in `PRIVACY.md` in the project.
+If this policy changes, the updated text ships with the app and in `PRIVACY.md` in the project, with a new "Last updated" date. Releases that add a permission or a network request update this policy and the store data safety answers first.

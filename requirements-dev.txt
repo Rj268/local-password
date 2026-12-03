@@ -1,0 +1,11 @@
+# Tools for running the desktop app and its checks from source.
+# PyGObject needs the system GTK 3 and GObject introspection packages first;
+# docs/BUILDING.md lists them. The dev container installs everything.
+-r requirements.txt
+cryptography>=41
+PyGObject>=3.42
+pycairo>=1.20
+PyYAML>=6
+coverage>=7.6
+ruff==0.16.9
+mypy==2.3.1

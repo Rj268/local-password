@@ -43,6 +43,8 @@ def package_files(browser: str) -> dict[str, bytes]:
         name = f'_locales/{locale}/messages.json'
         files[name] = (ROOT / name).read_bytes()
     files['manifest.json'] = (json.dumps(manifest(browser), indent=2) + '\n').encode('utf-8')
+    # The MIT License asks for its notice to go with every copy. The extension has no third-party code.
+    files['LICENSE'] = (ROOT.parent / 'LICENSE').read_bytes()
     return files
 
 

@@ -12,6 +12,8 @@ datas = [(str(root / name), '.') for name in (
     'eff_large_wordlist.txt', 'eff_large_wordlist.LICENSE.txt',
     'LICENSE', 'PRIVACY.md', 'SECURITY.md', 'USER_GUIDE.md',
 )]
+# Written by tools/third_party_notices.py in build.sh before PyInstaller runs.
+datas += [(str(root / 'build/macos/THIRD_PARTY_NOTICES.txt'), '.')]
 datas += [(str(root / 'packaging/windows/local-password.png'), '.'),
           (str(root / 'packaging/macos/fonts.conf'), 'etc/fonts')]
 for distribution in ('PyGObject', 'pycairo', 'cryptography', 'pyperclip'):

@@ -6,11 +6,23 @@ Run commands from the repository root unless stated otherwise.
 
 `.github/workflows/tests.yml` runs on every pull request and on pushes to `main`:
 
-- **desktop-linux** (Ubuntu 24.04): shell syntax checks, the desktop unit and GUI tests under Xvfb with an isolated data folder, and the browser extension tests (`node --test extensions/test-background.cjs`).
-- **android**: `./gradlew --continue :vault:test :app:testDebugUnitTest :app:lintDebug` with JDK 21 and Android API 37.
-- **desktop-windows** (MSYS2 UCRT64): the same desktop tests against the Windows clipboard and file locks, then `packaging/windows/build.sh`, checking the zip exists and the desktop modules were bundled.
+- **desktop-linux** (Ubuntu 22.04 and 24.04): shell syntax checks, the desktop unit and GUI tests under Xvfb with an isolated data folder, and the browser extension tests (`node --test extensions/test-background.cjs`). On 24.04 it also runs `ruff check` and `mypy` with the settings in `pyproject.toml`, runs the tests under `coverage`, fails below 70% line and branch coverage (72% when this was set), and keeps the HTML report as the `desktop-coverage` artifact.
+- **android**: checks the Gradle wrapper JAR against Gradle's published checksums, then `./gradlew --continue :vault:test :app:testDebugUnitTest :app:lintDebug` with JDK 21 and Android API 37.1, then a Kover line coverage report for `vault` (which must stay at 90% or more; 92.7% when this was set) and the app's unit tests (reported only), kept as the `android-coverage` artifact, and `./gradlew ktlintCheck` for Kotlin style (Android Studio style, 140 columns, set in `.editorconfig`). When ktlint fails, the `ktlint-fixes` artifact has a patch with every fix ktlint can make. The wrapper also checks the Gradle download against `distributionSha256Sum`.
+- **desktop-macos** (macOS 15, Apple Silicon): the desktop tests with Homebrew GTK and the hash-locked Python packages the Mac build uses.
+- **desktop-windows** (MSYS2 UCRT64, with the packages pinned in `packaging/windows/msys2-packages.lock`): the same desktop tests against the Windows clipboard and file locks, then `packaging/windows/build.sh`, checking the zip exists and the desktop modules were bundled. The artifact includes `toolchain-versions.txt`, the MSYS2 packages that build bundled; the macOS DMG builds keep the same file for Homebrew and pip.
 
-To make these required, enable branch protection for `main` in the repository settings and select the three jobs. Device tests (`connectedDebugAndroidTest`) need an emulator with a fingerprint and are run by hand; see [Device tests](#device-tests).
+A ruleset on `main` requires a pull request and makes four checks required: both desktop-linux runs, android, and desktop-windows. Device tests (`connectedDebugAndroidTest`) need an emulator with a fingerprint and are run by hand; see [Device tests](#device-tests).
+
+### Lint, type check, and coverage on your computer
+
+```bash
+pip install -r requirements-dev.txt   # or use the dev container
+ruff check .
+mypy
+coverage run -m unittest discover -s tests -t . && coverage report
+```
+
+`mypy` checks the desktop modules that have no GTK import, listed in `pyproject.toml`; add a new GTK-free module there. Raise `--fail-under` in `.github/workflows/tests.yml` when coverage has grown.
 
 ## Desktop code layout
 
@@ -70,6 +82,8 @@ pacman -S --needed \
   mingw-w64-ucrt-x86_64-librsvg
 ```
 
+To bundle exactly what the published ZIP bundles, run `bash packaging/windows/msys2-packages.sh install` instead: it installs the package files pinned in `packaging/windows/msys2-packages.lock`, checking each SHA-256. CI does this. The **MSYS2 package lock** workflow checks every Monday for newer packages and, when there are some, fails with the new lock as its `msys2-packages-lock` artifact; commit that file to update the Windows build.
+
 Pillow is optional for a normal build when `packaging/windows/local-password.ico` is already in the repo. Install it only if you need to regenerate icons with `python packaging/windows/make_icon.py`.
 
 3. From the project folder, run `bash packaging/windows/build.sh`. The script removes SVG theme icons and leaves a PNG fallback, so the window can open. It also stamps the green key onto `LocalPassword.exe` and writes `dist/windows/LocalPassword-windows.zip`.
@@ -104,9 +118,9 @@ export ANDROID_HOME=/path/to/android-sdk
 ./gradlew :vault:test :app:assembleDebug
 ```
 
-Unit tests and lint, as CI runs them: `./gradlew --continue :vault:test :app:testDebugUnitTest :app:lintDebug`. Every vault change in `PasswordModel` goes through `VaultWriter`, which applies changes one at a time to the latest list, encrypts off the main thread, and only publishes the result while the vault is still open.
+Unit tests and lint, as CI runs them: `./gradlew --continue :vault:test :app:testDebugUnitTest :app:lintDebug ktlintCheck`; `./gradlew ktlintFormat` fixes most style findings. Every vault change in `PasswordModel` goes through `VaultWriter`, which applies changes one at a time to the latest list, encrypts off the main thread, and only publishes the result while the vault is still open.
 
-For Google Play, create an upload keystore with `bash scripts/create-release-keystore.sh` in `android/` (keep `release.keystore` and `keystore.properties` offline — never commit them), then build the App Bundle with `./gradlew :app:bundleRelease`. Upload `app/build/outputs/bundle/release/app-release.aab` in Play Console. Privacy policy URL: this repo’s `PRIVACY.md`. The listing text and icon are in `android/fastlane/metadata/android/`; [STORE_LISTINGS.md](STORE_LISTINGS.md) has the data safety answers and what is still missing.
+For Google Play, create an upload keystore with `bash scripts/create-release-keystore.sh` in `android/` (keep `release.keystore` and `keystore.properties` offline — never commit them), then build the App Bundle with `./gradlew :app:bundleRelease`. Without `keystore.properties`, release builds stop instead of producing an unsigned file; add `-PallowUnsigned` to build one anyway for local inspection. Upload `app/build/outputs/bundle/release/app-release.aab` in Play Console. Privacy policy URL: this repo’s `PRIVACY.md`. The listing text and icon are in `android/fastlane/metadata/android/`; [STORE_LISTINGS.md](STORE_LISTINGS.md) has the data safety answers and what is still missing.
 
 For sideloading a debug build during development:
 

@@ -31,7 +31,7 @@ class StringResourcesTest {
         "Vault commit verification failed",
         "Could not save biometric setup.",
         "Enable biometric unlock again.",
-        "Could not clear biometric setup.",
+        "Could not clear biometric setup."
     )
 
     private fun kotlinStrings(source: String): List<String> =
@@ -141,7 +141,8 @@ class StringResourcesTest {
 
     /** Arguments after the resource id in each `fn(R.string.name, ...)` call, counted at the top level. */
     private fun callArguments(source: String): List<Triple<String, String, Int>> {
-        val calls = Regex("\\b(stringResource|getString|text|pluralStringResource|plural|getQuantityString)\\(R\\.(string|plurals)\\.(\\w+)")
+        val calls =
+            Regex("\\b(stringResource|getString|text|pluralStringResource|plural|getQuantityString)\\(R\\.(string|plurals)\\.(\\w+)")
         return calls.findAll(source).map { match ->
             var depth = 0
             var commas = 0
@@ -150,12 +151,18 @@ class StringResourcesTest {
             while (true) {
                 val c = source[index]
                 if (inString) {
-                    if (c == '\\') index++ else if (c == '"') inString = false
-                } else when (c) {
-                    '"' -> inString = true
-                    '(', '[', '{' -> depth++
-                    ')', ']', '}' -> if (depth == 0) break else depth--
-                    ',' -> if (depth == 0) commas++
+                    if (c == '\\') {
+                        index++
+                    } else if (c == '"') {
+                        inString = false
+                    }
+                } else {
+                    when (c) {
+                        '"' -> inString = true
+                        '(', '[', '{' -> depth++
+                        ')', ']', '}' -> if (depth == 0) break else depth--
+                        ',' -> if (depth == 0) commas++
+                    }
                 }
                 index++
             }
@@ -172,7 +179,9 @@ class StringResourcesTest {
         val strings = resourceValues()
         val plurals = pluralValues()
         val calls = appSources.listFiles { file -> file.extension == "kt" }!!.flatMap { file ->
-            callArguments(file.readText()).map { (function, name, count) -> Triple("${file.name} $function($name)", name, count) to function }
+            callArguments(file.readText()).map { (function, name, count) ->
+                Triple("${file.name} $function($name)", name, count) to function
+            }
         }
         assertTrue(calls.size > 300)
         val wrong = calls.mapNotNull { (call, function) ->
@@ -180,7 +189,9 @@ class StringResourcesTest {
             val expected = when (function) {
                 // plural() passes its count as %1$d; the Android calls take the count once to pick the form.
                 "plural" -> highest(plurals.getValue(name).getValue("other"))
+
                 "pluralStringResource", "getQuantityString" -> highest(plurals.getValue(name).getValue("other")) + 1
+
                 else -> highest(strings[name] ?: error("$where: no string resource $name"))
             }
             if (count != expected) "$where passes $count, resource needs $expected" else null
@@ -199,7 +210,7 @@ class StringResourcesTest {
             assertEquals(
                 placeholder.findAll(forms.getValue("one")).map { it.value }.toSet(),
                 placeholder.findAll(forms.getValue("other")).map { it.value }.toSet(),
-                name,
+                name
             )
         }
     }

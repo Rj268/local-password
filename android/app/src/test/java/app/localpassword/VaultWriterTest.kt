@@ -5,8 +5,8 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -33,12 +33,21 @@ class VaultWriterTest {
 
     private val writer = VaultWriter(
         current = { open },
-        publish = { open = it; published++ },
-        read = { onRead(); "file".toByteArray() },
-        write = { blob -> onWrite(); written += String(blob) },
+        publish = {
+            open = it
+            published++
+        },
+        read = {
+            onRead()
+            "file".toByteArray()
+        },
+        write = { blob ->
+            onWrite()
+            written += String(blob)
+        },
         seal = { _, items -> items.joinToString(",") { it.name }.toByteArray() },
         compute = compute,
-        io = io,
+        io = io
     )
 
     @AfterEach
@@ -84,7 +93,12 @@ class VaultWriterTest {
     @Test
     fun aRejectedChangeWritesNothingAndReleasesTheLock() = runBlocking {
         assertThrows(VaultException::class.java) {
-            runBlocking { writer.update { items -> VaultWriter.entryNamed(items, "Gone"); items } }
+            runBlocking {
+                writer.update { items ->
+                    VaultWriter.entryNamed(items, "Gone")
+                    items
+                }
+            }
         }
         assertTrue(written.isEmpty())
         assertEquals(listOf("Mail", "Next"), writer.update { it + entry("Next") }!!.map { it.name })
@@ -105,11 +119,17 @@ class VaultWriterTest {
             publish = { open = it },
             read = { ByteArray(0) },
             write = { threads["write"] = Thread.currentThread().name },
-            seal = { _, _ -> threads["seal"] = Thread.currentThread().name; ByteArray(0) },
+            seal = { _, _ ->
+                threads["seal"] = Thread.currentThread().name
+                ByteArray(0)
+            },
             compute = compute,
-            io = io,
+            io = io
         )
-        tracked.update { threads["change"] = Thread.currentThread().name; it }
+        tracked.update {
+            threads["change"] = Thread.currentThread().name
+            it
+        }
         assertEquals("test-compute", threads["change"]?.substringBefore(" @"))
         assertEquals("test-compute", threads["seal"]?.substringBefore(" @"))
         assertEquals("test-io", threads["write"]?.substringBefore(" @"))
@@ -120,7 +140,11 @@ class VaultWriterTest {
         val writing = CountDownLatch(1)
         val release = CountDownLatch(1)
         val order = Collections.synchronizedList(mutableListOf<String>())
-        onWrite = { writing.countDown(); release.await(5, TimeUnit.SECONDS); order += "write" }
+        onWrite = {
+            writing.countDown()
+            release.await(5, TimeUnit.SECONDS)
+            order += "write"
+        }
         val change = launch(Dispatchers.Default) { writer.update { it + entry("New") } }
         assertTrue(writing.await(5, TimeUnit.SECONDS))
         onRead = { order += "read" }
@@ -162,7 +186,7 @@ class VaultWriterTest {
             seal = { _, items -> items.joinToString(",") { it.name }.toByteArray() },
             latest = { _, blob -> String(blob).split(",").map(::entry) },
             compute = compute,
-            io = io,
+            io = io
         )
     }
 
@@ -203,7 +227,13 @@ class VaultWriterTest {
         file.writer(arrayOf(vault(listOf(entry("Mail"))))).update { it + entry("Shop") }
 
         var seen = emptyList<String>()
-        assertEquals("checked", appWriter.sync { open -> seen = open.items.map { it.name }; null to "checked" })
+        assertEquals(
+            "checked",
+            appWriter.sync { open ->
+                seen = open.items.map { it.name }
+                null to "checked"
+            }
+        )
         assertEquals(listOf("Mail", "Shop"), seen)
         assertEquals("Mail,Shop", file.names)
 
@@ -239,7 +269,12 @@ class VaultWriterTest {
             }
         }
         assertTrue(inside.await(5, TimeUnit.SECONDS))
-        val saving = async(Dispatchers.Default) { writer.update { items -> order += "save"; items + entry("Saved") } }
+        val saving = async(Dispatchers.Default) {
+            writer.update { items ->
+                order += "save"
+                items + entry("Saved")
+            }
+        }
         Thread.sleep(50)
         release.countDown()
         syncing.join()
@@ -265,6 +300,6 @@ class VaultWriterTest {
         passphraseSalt = ByteArray(16),
         recoverySalt = ByteArray(16),
         passphraseWrap = ByteArray(48),
-        recoveryWrap = ByteArray(48),
+        recoveryWrap = ByteArray(48)
     )
 }

@@ -1,0 +1,65 @@
+name: MSYS2 package lock
+
+# The Windows build installs exactly the MSYS2 files pinned in
+# packaging/windows/msys2-packages.lock. Every week this resolves the newest
+# versions; when MSYS2 has updates (GTK, Python, OpenSSL, ...), the run fails and
+# its msys2-packages-lock artifact holds the new lock to commit.
+on:
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - packaging/windows/msys2-packages.*
+      - .github/workflows/msys2-lock.yml
+
+permissions:
+  contents: read
+
+jobs:
+  refresh:
+    name: Check the MSYS2 package lock
+    runs-on: windows-2025
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2.34.0
+        with:
+          msystem: UCRT64
+          update: true
+      - name: Resolve the newest packages
+        run: |
+          bash packaging/windows/msys2-packages.sh refresh "$RUNNER_TEMP/msys2-packages.lock"
+          echo "::group::New msys2-packages.lock"
+          cat "$RUNNER_TEMP/msys2-packages.lock"
+          echo "::endgroup::"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: msys2-packages-lock
+          path: ${{ runner.temp }}/msys2-packages.lock
+          retention-days: 14
+      - name: Compare with the committed lock
+        run: |
+          committed=packaging/windows/msys2-packages.lock
+          fresh="$RUNNER_TEMP/msys2-packages.lock"
+          # Base MSYS2 has no diff; compare the pinned lines and list changes with comm.
+          old=$( [ -f "$committed" ] && tr -d '\r' < "$committed" | grep -v '^#' | sort || true)
+          new=$(grep -v '^#' "$fresh" | sort)
+          if [ "$old" = "$new" ]; then
+            echo "The lock is current." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "Pinned now (-) and newest (+):"
+          comm -23 <(echo "$old") <(echo "$new") | sed 's/^/- /'
+          comm -13 <(echo "$old") <(echo "$new") | sed 's/^/+ /'
+          {
+            echo "MSYS2 has newer packages than packaging/windows/msys2-packages.lock."
+            echo "Commit the msys2-packages-lock artifact of this run as that file; the Windows tests then build with it."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::error::packaging/windows/msys2-packages.lock is out of date; see the run summary."
+          exit 1

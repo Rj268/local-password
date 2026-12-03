@@ -4,27 +4,27 @@ import android.app.Application
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.SharedPreferences
-import android.os.PersistableBundle
 import android.net.wifi.WifiManager
+import android.os.PersistableBundle
 import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.core.content.edit
 import androidx.core.net.toUri
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import java.io.File
+import java.util.Locale
+import java.util.UUID
 import javax.crypto.Cipher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.util.Locale
-import java.util.UUID
 
 class PasswordModel(app: Application) : AndroidViewModel(app) {
     private fun text(@StringRes id: Int, vararg args: Any): String = getApplication<Application>().getString(id, *args)
@@ -56,8 +56,10 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     private var lastGeneratorConfiguration: List<Any>? = null
 
     fun regenerateIfOptionsChanged() {
-        val configuration = listOf(wordsMode, length, wordCount, uppercase, lowercase, digits,
-            symbols, excludeAmbiguous, excludedCharacters, autoGenerate)
+        val configuration = listOf(
+            wordsMode, length, wordCount, uppercase, lowercase, digits,
+            symbols, excludeAmbiguous, excludedCharacters, autoGenerate
+        )
         val changed = lastGeneratorConfiguration != null && lastGeneratorConfiguration != configuration
         lastGeneratorConfiguration = configuration
         if (changed && autoGenerate && current.isNotEmpty()) generate()
@@ -126,6 +128,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     var saved by mutableStateOf<List<SavedPassword>>(emptyList())
     var revealed by mutableStateOf<String?>(null)
     var askNewPassphrase by mutableStateOf(false)
+
     // Parsed entries from a CSV chosen before any vault exists; createVault seals these instead.
     private var pendingCsvItems: List<SavedPassword>? = null
     var askUnlock by mutableStateOf(false)
@@ -133,6 +136,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     var askChangeNew by mutableStateOf(false)
     var recoveryKey by mutableStateOf<String?>(null)
         private set
+
     /** Words of the recovery key being asked back; null while the key itself is shown. */
     var recoveryCheckPositions by mutableStateOf<List<Int>?>(null)
         private set
@@ -162,7 +166,9 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     var pendingSaveReplacement by mutableStateOf<Pair<SavedPassword, String>?>(null)
         private set
 
-    fun cancelSaveReplacement() { pendingSaveReplacement = null }
+    fun cancelSaveReplacement() {
+        pendingSaveReplacement = null
+    }
 
     fun confirmSaveReplacement() {
         if (busy) return
@@ -198,7 +204,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         },
         read = { VaultFileStore.read(getApplication()) },
         write = { bytes -> VaultFileStore.write(getApplication(), bytes) },
-        latest = { open, blob -> Vault.itemsFromSameVault(blob, open) },
+        latest = { open, blob -> Vault.itemsFromSameVault(blob, open) }
     )
     private var offer: VaultSync.Offer? = null
     private var incomingBlob: ByteArray? = null
@@ -273,7 +279,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                                 ""
                             } else {
                                 text(R.string.these_options_stay_under_75_bits)
-                            },
+                            }
                         )
                     }
                 }
@@ -541,8 +547,12 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         cancelBiometricEnrollment()
         val lock: () -> Unit = when (BackgroundLock.action(appLockEnabled, appLocked, unlocked)) {
             BackgroundLock.Action.NONE -> return
+
             BackgroundLock.Action.LOCK_APP -> ::lockApp
-            BackgroundLock.Action.LOCK_VAULT -> { { lockVault(text(R.string.saved_passwords_locked_while_you_were)) } }
+
+            BackgroundLock.Action.LOCK_VAULT -> {
+                { lockVault(text(R.string.saved_passwords_locked_while_you_were)) }
+            }
         }
         pendingLockJob?.cancel()
         val wait = autoLockSeconds.coerceAtLeast(0)
@@ -1250,16 +1260,18 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                             category = updated.category,
                             favorite = updated.favorite,
                             archived = updated.archived,
-                            created = latest.created.ifEmpty { now },
+                            created = latest.created.ifEmpty { now }
                         ),
-                        Totp.text(updated),
+                        Totp.text(updated)
                     )
                     stamped = if (updated.password != latest.password) {
                         Vault.withChangedPassword(base, updated.password)
                     } else {
                         Vault.normalizeEntry(base.copy(modified = now))
                     }
-                    if (stamped.name != previous.name && items.any { it.name != previous.name && it.name.equals(stamped.name, ignoreCase = true) }) {
+                    if (stamped.name != previous.name &&
+                        items.any { it.name != previous.name && it.name.equals(stamped.name, ignoreCase = true) }
+                    ) {
                         throw VaultException(text(R.string.another_saved_password_already_uses_that))
                     }
                     listOf(stamped) + items.filter { it.name != previous.name }
@@ -1281,7 +1293,11 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         val pool = if (archivedOnly) saved.filter { it.archived } else Vault.activeSavedEntries(saved)
         val matches = pool.filter { item ->
             val matchesQuery = needle.isEmpty() || listOf(
-                item.name, item.username, item.url, item.notes, item.category,
+                item.name,
+                item.username,
+                item.url,
+                item.notes,
+                item.category
             ).any { it.lowercase(Locale.getDefault()).contains(needle) }
             val matchesFavorite = !favoritesOnly || item.favorite
             val matchesAttention = !needsAttentionOnly || healthReview.matches(item, pool, strength = healthStrength)
@@ -1714,8 +1730,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
 
     val syncing: Boolean get() = folderSettings.folder.isNotEmpty()
 
-    private fun folderStore(settings: SyncSettings = folderSettings) =
-        TreeSyncStore(getApplication(), settings.folder.toUri())
+    private fun folderStore(settings: SyncSettings = folderSettings) = TreeSyncStore(getApplication(), settings.folder.toUri())
 
     private fun loadFolderSettings(): SyncSettings {
         val prefs = prefs()
@@ -1723,7 +1738,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         return SyncSettings(
             folder = prefs.getString(PREF_SYNC_FOLDER, "").orEmpty(),
             device = if (Regex("[0-9a-f]{16}").matches(device)) device else "",
-            written = prefs.getString(PREF_SYNC_WRITTEN, "").orEmpty(),
+            written = prefs.getString(PREF_SYNC_WRITTEN, "").orEmpty()
         )
     }
 
@@ -1801,14 +1816,14 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
 
     private fun folderSummary(outcome: SyncOutcome): String {
         val time = java.time.LocalTime.now().format(
-            java.time.format.DateTimeFormatter.ofLocalizedTime(java.time.format.FormatStyle.SHORT),
+            java.time.format.DateTimeFormatter.ofLocalizedTime(java.time.format.FormatStyle.SHORT)
         )
         val parts = mutableListOf(
             if (outcome.devices > 0) {
                 plural(R.plurals.synced_with_devices, outcome.devices, time)
             } else {
                 text(R.string.sync_folder_checked_no_other, time)
-            },
+            }
         )
         if (outcome.items != null && outcome.added + outcome.updated + outcome.removed > 0) {
             parts += text(R.string.sync_changes_here, outcome.added, outcome.updated, outcome.removed)
@@ -1876,7 +1891,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         try {
             getApplication<Application>().contentResolver.releasePersistableUriPermission(
                 settings.folder.toUri(),
-                android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
             )
         } catch (_: SecurityException) {
         }
@@ -1994,7 +2009,6 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         lastUnlockSecret = secret
     }
 
-
     private fun loadAppLockEnabled(): Boolean = prefs().getBoolean(PREF_APP_LOCK, false)
 
     private fun loadAutoLockSeconds(): Int {
@@ -2021,15 +2035,13 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
 
     private fun diagnosticsFile() = CrashDiagnostics.file(getApplication())
 
-    private fun prefs(): SharedPreferences =
-        getApplication<Application>().getSharedPreferences("local-password", 0)
+    private fun prefs(): SharedPreferences = getApplication<Application>().getSharedPreferences("local-password", 0)
 
-    private fun hasStoredUnlockSecret(): Boolean =
-        try {
-            biometricStore.isEnrolled()
-        } catch (_: Exception) {
-            false
-        }
+    private fun hasStoredUnlockSecret(): Boolean = try {
+        biometricStore.isEnrolled()
+    } catch (_: Exception) {
+        false
+    }
 
     private fun clearStoredUnlockSecret() {
         try {
@@ -2039,12 +2051,11 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun loadWords(): List<String> {
-        return getApplication<Application>().assets.open("eff_large_wordlist.txt").bufferedReader().useLines { lines ->
+    private fun loadWords(): List<String> =
+        getApplication<Application>().assets.open("eff_large_wordlist.txt").bufferedReader().useLines { lines ->
             lines.mapNotNull { line -> line.trim().split(Regex("\\s+")).lastOrNull()?.takeIf { it.isNotEmpty() } }
                 .toList()
         }
-    }
 
     private data class Made(val text: String, val bits: Double, val note: String)
 

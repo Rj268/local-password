@@ -42,6 +42,15 @@ class VersionAndNotesTests(unittest.TestCase):
         with self.assertRaises(dr.ReleaseError):
             dr.notes_section(NOTES.replace("## 1.32.0", "## Unreleased"), "1.32.0")
 
+    def test_notes_accept_keep_a_changelog_headings(self) -> None:
+        dated = NOTES.replace("## 1.32.0", "## [1.32.0] - 2026-12-02").replace("## 1.31.10", "## [1.31.10]")
+        self.assertEqual(dr.notes_section(dated, "1.32.0"), "Available on GitHub.\n\n- Sync folder.")
+        self.assertEqual(dr.notes_section(dated, "1.31.10"), "- Older.")
+        with self.assertRaises(dr.ReleaseError):
+            dr.notes_section(dated.replace("## [1.32.0] - 2026-12-02", "## [Unreleased]"), "1.32.0")
+        with self.assertRaises(dr.ReleaseError):
+            dr.notes_section(dated, "1.32")
+
     def test_the_tag_must_hold_the_same_version_on_both_platforms(self) -> None:
         files = {
             "v1.32.0:password_app.py": 'APP_VERSION = "1.32.0"\n',
@@ -214,6 +223,16 @@ class SigningConfigTests(unittest.TestCase):
         self.assertNotIn(self.SECRETS["ANDROID_KEYSTORE_PASSWORD"], message)
         self.assertFalse(self.keystore.exists() or self.properties.exists())
 
+    def test_the_upload_key_comes_from_its_own_secrets(self) -> None:
+        upload = {name.replace("ANDROID_", "ANDROID_UPLOAD_", 1): value for name, value in self.SECRETS.items()}
+        self.assertEqual(set(upload), set(dr.UPLOAD_SIGNING_SECRETS))
+        dr.signing_config(self.keystore, self.properties, {**upload, "ANDROID_UPLOAD_KEY_ALIAS": "upload"},
+                          secrets=dr.UPLOAD_SIGNING_SECRETS)
+        self.assertIn("keyAlias=upload", self.properties.read_text(encoding="ascii").splitlines())
+        with self.assertRaises(dr.ReleaseError) as caught:
+            dr.signing_config(self.keystore, self.properties, self.SECRETS, secrets=dr.UPLOAD_SIGNING_SECRETS)
+        self.assertIn("ANDROID_UPLOAD_KEYSTORE_BASE64", str(caught.exception))
+
     def test_a_keystore_that_is_not_base64_is_refused(self) -> None:
         for value in ("abc", "!!!!"):
             with self.subTest(value=value), self.assertRaises(dr.ReleaseError):
@@ -280,6 +299,41 @@ class DownloadedFileTests(unittest.TestCase):
         digest = "0" * 40
         with self.assertRaises(dr.ReleaseError):
             dr.check_attestation(path, "v1.32.0", COMMIT, gh)
+
+
+class CheckBundleTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.folder)
+        self.aab = self.folder / "app-release.aab"
+        self.aab.write_bytes(b"aab")
+
+    @staticmethod
+    def keytool(digest: str):
+        fingerprint = ":".join(digest[i:i + 2] for i in range(0, 64, 2)).upper()
+
+        def run(*command):
+            assert command[:3] == ("keytool", "-printcert", "-jarfile"), command
+            return f"Signer #1:\n\nCertificate fingerprints:\n\t SHA1: 00:11\n\t SHA256: {fingerprint}\n"
+        return run
+
+    def test_the_bundle_must_carry_the_key_play_expects(self) -> None:
+        self.assertEqual(dr.check_bundle(self.aab, True, self.keytool(dr.UPLOAD_CERT_SHA256)), "upload key")
+        self.assertEqual(dr.check_bundle(self.aab, False, self.keytool(dr.APK_CERT_SHA256)), "release key")
+        with self.assertRaises(dr.ReleaseError):
+            dr.check_bundle(self.aab, True, self.keytool(dr.APK_CERT_SHA256))
+        with self.assertRaises(dr.ReleaseError):
+            dr.check_bundle(self.aab, False, self.keytool(dr.UPLOAD_CERT_SHA256))
+
+    def test_an_unsigned_or_missing_bundle_is_refused(self) -> None:
+        with self.assertRaises(dr.ReleaseError):
+            dr.check_bundle(self.aab, True, lambda *command: "Not a signed jar file\n")
+        with self.assertRaises(dr.ReleaseError):
+            dr.check_bundle(self.folder / "missing.aab", True, self.keytool(dr.UPLOAD_CERT_SHA256))
+
+    def test_the_upload_key_is_not_the_release_key(self) -> None:
+        self.assertRegex(dr.UPLOAD_CERT_SHA256, r"^[0-9a-f]{64}$")
+        self.assertNotEqual(dr.UPLOAD_CERT_SHA256, dr.APK_CERT_SHA256)
 
 
 class AddApkTests(unittest.TestCase):

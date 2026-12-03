@@ -11,55 +11,55 @@ import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
-import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.stringResource
-import androidx.core.content.ContextCompat
-import androidx.lifecycle.Lifecycle
-import kotlinx.coroutines.CancellationException
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.RadioButton
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -100,7 +100,7 @@ class AutofillAuthenticationActivity : FragmentActivity() {
             publish = { opened = it },
             read = { VaultFileStore.read(this) },
             write = { bytes -> VaultFileStore.write(this, bytes) },
-            latest = { open, blob -> Vault.itemsFromSameVault(blob, open) },
+            latest = { open, blob -> Vault.itemsFromSameVault(blob, open) }
         )
     }
 
@@ -124,13 +124,18 @@ class AutofillAuthenticationActivity : FragmentActivity() {
 
     private fun promptBiometric() {
         if (busy || activePrompt != null || accounts != null || existingName != null || !biometricAvailable || isFinishing ||
-            !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
+            !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+        ) {
+            return
+        }
         biometricAttempted = true
         authenticationGeneration++
         val generation = authenticationGeneration
         try {
             val cipher = biometricStore.decryptionCipher()
-            val prompt = BiometricPrompt(this, ContextCompat.getMainExecutor(this),
+            val prompt = BiometricPrompt(
+                this,
+                ContextCompat.getMainExecutor(this),
                 object : BiometricPrompt.AuthenticationCallback() {
                     override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                         if (generation != authenticationGeneration || activePrompt == null || isFinishing) return
@@ -148,15 +153,23 @@ class AutofillAuthenticationActivity : FragmentActivity() {
                         activePrompt = null
                         status = getString(R.string.use_your_passphrase_or_recovery_key)
                     }
-                })
+                }
+            )
             activePrompt = prompt
             error = ""
-            prompt.authenticate(BiometricPrompt.PromptInfo.Builder()
-                .setTitle(getString(R.string.unlock_local_password))
-                .setSubtitle(siteName?.let { getString(R.string.use_a_saved_password_for, it) } ?: getString(R.string.choose_a_saved_login))
-                .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
-                .setNegativeButtonText(getString(R.string.use_passphrase))
-                .build(), BiometricPrompt.CryptoObject(cipher))
+            prompt.authenticate(
+                BiometricPrompt.PromptInfo.Builder()
+                    .setTitle(getString(R.string.unlock_local_password))
+                    .setSubtitle(
+                        siteName?.let {
+                            getString(R.string.use_a_saved_password_for, it)
+                        } ?: getString(R.string.choose_a_saved_login)
+                    )
+                    .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+                    .setNegativeButtonText(getString(R.string.use_passphrase))
+                    .build(),
+                BiometricPrompt.CryptoObject(cipher)
+            )
         } catch (_: Exception) {
             activePrompt = null
             error = getString(R.string.biometric_unlock_is_unavailable_use_your)
@@ -218,66 +231,78 @@ class AutofillAuthenticationActivity : FragmentActivity() {
         }
         val notice = when {
             siteName != null -> getString(R.string.site_reported_by_check_it_matches, requestingAppName)
+
             origin.unverifiedDomain != null && saveRequest != null ->
                 getString(R.string.saved_for_the_app_not_for_the_site, requestingAppName, origin.unverifiedDomain)
+
             origin.unverifiedDomain != null ->
                 getString(R.string.says_this_is_but_it_is_not_a_browser, requestingAppName, origin.unverifiedDomain)
+
             saveRequest != null -> getString(R.string.check_the_app_before_saving_a_login)
+
             else -> getString(R.string.check_the_app_before_choosing_a)
         }
         val appearance = getSharedPreferences("local-password", MODE_PRIVATE)
             .getString("appearance", "light") ?: "light"
         setContent {
             LocalPasswordTheme(appearance) {
-                BoxWithConstraints(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)).safeDrawingPadding().imePadding(), contentAlignment = Alignment.BottomCenter) {
-                val panelMaxHeight = maxHeight
-                Surface(modifier = Modifier.fillMaxWidth().heightIn(max = panelMaxHeight),
-                    shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-                    color = MaterialTheme.colorScheme.surface) {
-                if (saveRequest != null) {
-                    AutofillSaveScreen(
-                        forName = siteName ?: requestingAppName,
-                        notice = notice,
-                        name = saveName,
-                        username = saveUsername,
-                        existingName = existingName,
-                        vaultMissing = vaultMissing,
-                        secret = enteredSecret,
-                        error = error,
-                        status = status,
-                        busy = busy,
-                        biometricAvailable = biometricAvailable,
-                        onNameChange = { saveName = it },
-                        onUsernameChange = { saveUsername = it },
-                        onSecretChange = { enteredSecret = it },
-                        onUnlock = { unlockAndLoad(enteredSecret) },
-                        onBiometricUnlock = ::promptBiometric,
-                        onUpdate = ::updateExisting,
-                        onSaveNew = ::saveNew,
-                        onCancel = { finishCancelled(null) },
-                    )
-                } else {
-                AutofillAuthenticationScreen(
-                    forName = siteName ?: requestingAppName,
-                    notice = notice,
-                    accounts = accounts,
-                    showAllAccounts = showAllAccounts,
-                    showAccountFallback = showAccountFallback,
-                    remembersApp = siteName == null && origin.packageName.isNotEmpty(),
-                    secret = enteredSecret,
-                    error = error,
-                    status = status,
-                    busy = busy,
-                    onSecretChange = { enteredSecret = it },
-                    onUnlock = { unlockAndLoad(enteredSecret) },
-                    biometricAvailable = biometricAvailable,
-                    onBiometricUnlock = ::promptBiometric,
-                    onShowAll = { showAllAccounts = true; accounts = allAccounts },
-                    onSelect = ::fill,
-                    onCancel = { finishCancelled(null) },
-                )
-                }
-                }
+                BoxWithConstraints(
+                    modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)).safeDrawingPadding().imePadding(),
+                    contentAlignment = Alignment.BottomCenter
+                ) {
+                    val panelMaxHeight = maxHeight
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().heightIn(max = panelMaxHeight),
+                        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+                        color = MaterialTheme.colorScheme.surface
+                    ) {
+                        if (saveRequest != null) {
+                            AutofillSaveScreen(
+                                forName = siteName ?: requestingAppName,
+                                notice = notice,
+                                name = saveName,
+                                username = saveUsername,
+                                existingName = existingName,
+                                vaultMissing = vaultMissing,
+                                secret = enteredSecret,
+                                error = error,
+                                status = status,
+                                busy = busy,
+                                biometricAvailable = biometricAvailable,
+                                onNameChange = { saveName = it },
+                                onUsernameChange = { saveUsername = it },
+                                onSecretChange = { enteredSecret = it },
+                                onUnlock = { unlockAndLoad(enteredSecret) },
+                                onBiometricUnlock = ::promptBiometric,
+                                onUpdate = ::updateExisting,
+                                onSaveNew = ::saveNew,
+                                onCancel = { finishCancelled(null) }
+                            )
+                        } else {
+                            AutofillAuthenticationScreen(
+                                forName = siteName ?: requestingAppName,
+                                notice = notice,
+                                accounts = accounts,
+                                showAllAccounts = showAllAccounts,
+                                showAccountFallback = showAccountFallback,
+                                remembersApp = siteName == null && origin.packageName.isNotEmpty(),
+                                secret = enteredSecret,
+                                error = error,
+                                status = status,
+                                busy = busy,
+                                onSecretChange = { enteredSecret = it },
+                                onUnlock = { unlockAndLoad(enteredSecret) },
+                                biometricAvailable = biometricAvailable,
+                                onBiometricUnlock = ::promptBiometric,
+                                onShowAll = {
+                                    showAllAccounts = true
+                                    accounts = allAccounts
+                                },
+                                onSelect = ::fill,
+                                onCancel = { finishCancelled(null) }
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -346,8 +371,11 @@ class AutofillAuthenticationActivity : FragmentActivity() {
                     showAccountFallback = matches.isNotEmpty() && active.size > matches.size
                 }
                 status = if (accounts.isNullOrEmpty()) {
-                    if (active.isEmpty()) getString(R.string.no_saved_passwords_are_available_to)
-                    else getString(R.string.no_saved_login_matches, siteName)
+                    if (active.isEmpty()) {
+                        getString(R.string.no_saved_passwords_are_available_to)
+                    } else {
+                        getString(R.string.no_saved_login_matches, siteName)
+                    }
                 } else {
                     getString(R.string.choose_a_saved_login_to_fill)
                 }
@@ -355,8 +383,11 @@ class AutofillAuthenticationActivity : FragmentActivity() {
                 throw exc
             } catch (exc: Exception) {
                 if (generation != authenticationGeneration) return@launch
-                error = if (exc is VaultException) exc.message ?: getString(R.string.could_not_unlock_the_vault)
-                    else getString(R.string.could_not_open_the_vault_try)
+                error = if (exc is VaultException) {
+                    exc.message ?: getString(R.string.could_not_unlock_the_vault)
+                } else {
+                    getString(R.string.could_not_open_the_vault_try)
+                }
                 status = ""
             } finally {
                 encryptedBlob?.fill(0)
@@ -499,7 +530,7 @@ private fun AutofillAuthenticationScreen(
     onBiometricUnlock: () -> Unit,
     onShowAll: () -> Unit,
     onSelect: (SavedPassword) -> Unit,
-    onCancel: () -> Unit,
+    onCancel: () -> Unit
 ) {
     val resources = LocalResources.current
     var selectedName by remember(accounts, showAllAccounts) {
@@ -508,18 +539,25 @@ private fun AutofillAuthenticationScreen(
     val selectedAccount = accounts?.firstOrNull { it.name == selectedName }
     LazyColumn(
         modifier = Modifier.fillMaxWidth().wrapContentHeight().padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Text(stringResource(R.string.local_password), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+            Text(
+                stringResource(R.string.local_password),
+                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.labelLarge
+            )
             Text(stringResource(R.string.use_saved_password), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
             AutofillOriginHeader(forName, notice)
         }
         if (accounts == null) {
             item {
                 if (biometricAvailable) {
-                    Button(onClick = onBiometricUnlock, enabled = !busy,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Button(
+                        onClick = onBiometricUnlock,
+                        enabled = !busy,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    ) {
                         Text(stringResource(R.string.unlock_with_biometrics))
                     }
                     Text(stringResource(R.string.or_use_your_passphrase_or_recovery), style = MaterialTheme.typography.bodyMedium)
@@ -532,11 +570,15 @@ private fun AutofillAuthenticationScreen(
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     enabled = !busy,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth()
                 )
                 if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
                 if (status.isNotEmpty()) Text(status, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Button(onClick = onUnlock, enabled = !busy && secret.isNotBlank(), modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                Button(
+                    onClick = onUnlock,
+                    enabled = !busy && secret.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                ) {
                     Text(if (busy) stringResource(R.string.unlocking) else stringResource(R.string.unlock_and_choose_login))
                 }
             }
@@ -550,23 +592,36 @@ private fun AutofillAuthenticationScreen(
             }
             if (showAllAccounts) {
                 item {
-                    Text(stringResource(R.string.these_logins_do_not_match_this),
-                        color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        stringResource(R.string.these_logins_do_not_match_this),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
                 }
             }
             items(accounts, key = { it.name }) { account ->
                 val selected = account.name == selectedName
-                Card(modifier = Modifier.fillMaxWidth()
+                Card(
+                    modifier = Modifier.fillMaxWidth()
                         .selectable(selected = selected, role = Role.RadioButton, onClick = { selectedName = account.name }),
-                    colors = CardDefaults.cardColors(containerColor = if (selected)
-                        MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer)) {
+                    colors = CardDefaults.cardColors(
+                        containerColor = if (selected) {
+                            MaterialTheme.colorScheme.secondaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainer
+                        }
+                    )
+                ) {
                     Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         RadioButton(selected = selected, onClick = null)
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(account.username.ifBlank { account.name }, style = MaterialTheme.typography.titleMedium)
                             if (account.username.isNotBlank()) Text(account.name, style = MaterialTheme.typography.bodySmall)
-                            Text("••••••••••••", style = MaterialTheme.typography.bodyLarge,
-                                modifier = Modifier.semantics { contentDescription = resources.getString(R.string.password_hidden) })
+                            Text(
+                                "••••••••••••",
+                                style = MaterialTheme.typography.bodyLarge,
+                                modifier = Modifier.semantics { contentDescription = resources.getString(R.string.password_hidden) }
+                            )
                             if (account.url.isNotBlank()) Text(account.url, style = MaterialTheme.typography.bodySmall)
                         }
                     }
@@ -574,15 +629,24 @@ private fun AutofillAuthenticationScreen(
             }
             if (accounts.isNotEmpty()) {
                 item {
-                    Button(onClick = { selectedAccount?.let(onSelect) }, enabled = selectedAccount != null,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                    Button(
+                        onClick = { selectedAccount?.let(onSelect) },
+                        enabled = selectedAccount != null,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
+                    ) {
                         Text(stringResource(R.string.fill_login))
                     }
-                    Text(stringResource(R.string.fills_the_form_you_choose_when), style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        stringResource(R.string.fills_the_form_you_choose_when),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     if (remembersApp) {
-                        Text(stringResource(R.string.the_login_you_fill_is_remembered), style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            stringResource(R.string.the_login_you_fill_is_remembered),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             }
@@ -595,8 +659,11 @@ private fun AutofillAuthenticationScreen(
 
 @androidx.compose.runtime.Composable
 private fun AutofillOriginHeader(forName: String, notice: String) {
-    Text(stringResource(R.string.for_name, forName), style = MaterialTheme.typography.bodyLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(
+        stringResource(R.string.for_name, forName),
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
     Text(notice, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
@@ -620,40 +687,67 @@ private fun AutofillSaveScreen(
     onBiometricUnlock: () -> Unit,
     onUpdate: () -> Unit,
     onSaveNew: () -> Unit,
-    onCancel: () -> Unit,
+    onCancel: () -> Unit
 ) {
     val resources = LocalResources.current
     LazyColumn(
         modifier = Modifier.fillMaxWidth().wrapContentHeight().padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Text(stringResource(R.string.local_password), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+            Text(
+                stringResource(R.string.local_password),
+                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.labelLarge
+            )
             Text(stringResource(R.string.save_login), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
             AutofillOriginHeader(forName, notice)
         }
         item {
-            OutlinedTextField(value = name, onValueChange = onNameChange, label = { Text(stringResource(R.string.name)) },
-                singleLine = true, enabled = !busy && existingName == null, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(value = username, onValueChange = onUsernameChange, label = { Text(stringResource(R.string.username)) },
-                singleLine = true, enabled = !busy && existingName == null, modifier = Modifier.fillMaxWidth())
-            Text("••••••••••••", style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.padding(top = 8.dp).semantics { contentDescription = resources.getString(R.string.password_hidden) })
+            OutlinedTextField(
+                value = name,
+                onValueChange = onNameChange,
+                label = { Text(stringResource(R.string.name)) },
+                singleLine = true,
+                enabled = !busy && existingName == null,
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = username,
+                onValueChange = onUsernameChange,
+                label = { Text(stringResource(R.string.username)) },
+                singleLine = true,
+                enabled = !busy && existingName == null,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Text(
+                "••••••••••••",
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.padding(top = 8.dp).semantics { contentDescription = resources.getString(R.string.password_hidden) }
+            )
         }
         item {
             when {
                 vaultMissing -> Text(stringResource(R.string.create_a_vault_before_saving_logins), color = MaterialTheme.colorScheme.error)
+
                 existingName != null -> {
-                    Text(stringResource(R.string.already_saved_here_with_a_different_password, existingName), style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        stringResource(R.string.already_saved_here_with_a_different_password, existingName),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
                     Button(onClick = onUpdate, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                         Text(stringResource(R.string.update_password))
                     }
                     TextButton(onClick = onSaveNew, enabled = !busy) { Text(stringResource(R.string.save_as_new_login)) }
                 }
+
                 else -> {
                     if (biometricAvailable) {
-                        Button(onClick = onBiometricUnlock, enabled = !busy,
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                        Button(
+                            onClick = onBiometricUnlock,
+                            enabled = !busy,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        ) {
                             Text(stringResource(R.string.unlock_with_biometrics))
                         }
                         Text(stringResource(R.string.or_use_your_passphrase_or_recovery), style = MaterialTheme.typography.bodyMedium)
@@ -666,9 +760,13 @@ private fun AutofillSaveScreen(
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                         enabled = !busy,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth()
                     )
-                    Button(onClick = onUnlock, enabled = !busy && secret.isNotBlank(), modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Button(
+                        onClick = onUnlock,
+                        enabled = !busy && secret.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    ) {
                         Text(if (busy) stringResource(R.string.saving_login) else stringResource(R.string.unlock_and_save))
                     }
                 }

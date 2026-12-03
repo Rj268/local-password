@@ -27,8 +27,7 @@ object CrashDiagnostics {
 
     fun file(context: Context): File = File(context.filesDir, FILE_NAME)
 
-    fun enabled(context: Context): Boolean =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(PREF_ENABLED, false)
+    fun enabled(context: Context): Boolean = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(PREF_ENABLED, false)
 
     /** One JSON line holding code locations only, innermost frame first. */
     fun describe(error: Throwable, version: String, sdk: Int, nowMillis: Long): String {
@@ -40,9 +39,11 @@ object CrashDiagnostics {
             "\"error\":${quote(error.javaClass.name)},\"frames\":[$frames]}"
     }
 
-    fun read(file: File): List<String> =
-        if (!file.isFile) emptyList()
-        else file.readLines(Charsets.UTF_8).filter { it.startsWith("{") && it.endsWith("}") }.takeLast(MAX_RECORDS)
+    fun read(file: File): List<String> = if (!file.isFile) {
+        emptyList()
+    } else {
+        file.readLines(Charsets.UTF_8).filter { it.startsWith("{") && it.endsWith("}") }.takeLast(MAX_RECORDS)
+    }
 
     @Synchronized
     fun append(file: File, record: String) {
@@ -62,8 +63,7 @@ object CrashDiagnostics {
     }
 
     /** Readable copy for a bug report. It is exactly what was recorded. */
-    fun exportText(records: List<String>): String =
-        "{\"local_password_diagnostics\":[\n${records.joinToString(",\n")}\n]}\n"
+    fun exportText(records: List<String>): String = "{\"local_password_diagnostics\":[\n${records.joinToString(",\n")}\n]}\n"
 
     /** Chain onto the process's crash handler; record only while [enabled] is true. */
     fun install(file: File, version: String, sdk: Int, enabled: () -> Boolean) {

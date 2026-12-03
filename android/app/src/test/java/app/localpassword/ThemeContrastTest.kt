@@ -18,7 +18,7 @@ class ThemeContrastTest {
             "onPrimaryContainer/primaryContainer" to (scheme.onPrimaryContainer to scheme.primaryContainer),
             "onSecondary/secondary" to (scheme.onSecondary to scheme.secondary),
             "onSecondaryContainer/secondaryContainer" to (scheme.onSecondaryContainer to scheme.secondaryContainer),
-            "onError/error" to (scheme.onError to scheme.error),
+            "onError/error" to (scheme.onError to scheme.error)
         )
         val surfaces = mapOf(
             "background" to scheme.background,
@@ -27,13 +27,13 @@ class ThemeContrastTest {
             "surfaceContainerLow" to scheme.surfaceContainerLow,
             "surfaceContainer" to scheme.surfaceContainer,
             "surfaceContainerHigh" to scheme.surfaceContainerHigh,
-            "surfaceContainerHighest" to scheme.surfaceContainerHighest,
+            "surfaceContainerHighest" to scheme.surfaceContainerHighest
         )
         val texts = mapOf(
             "onSurface" to scheme.onSurface,
             "onSurfaceVariant" to scheme.onSurfaceVariant,
             "primary" to scheme.primary,
-            "error" to scheme.error,
+            "error" to scheme.error
         )
         for ((surfaceName, surface) in surfaces) {
             for ((textName, text) in texts) pairs += "$textName/$surfaceName" to (text to surface)

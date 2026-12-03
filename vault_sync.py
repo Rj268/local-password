@@ -78,7 +78,7 @@ def _read_exact(connection: socket.socket, size: int) -> bytes | None:
     while len(buffer) < size:
         try:
             chunk = connection.recv(size - len(buffer))
-        except socket.timeout:
+        except TimeoutError:
             return None
         if not chunk:
             return None
@@ -243,7 +243,7 @@ def receive_vault(code: str, address: str | None = None, timeout: float = 90) ->
         while time.monotonic() < deadline:
             try:
                 packet, sender = udp.recvfrom(32)
-            except socket.timeout:
+            except TimeoutError:
                 continue
             if len(packet) < 6 or packet[:4] != MAGIC:
                 continue

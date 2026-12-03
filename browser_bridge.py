@@ -65,7 +65,7 @@ def address(folder: Path) -> str | None:
     """Where the app listens for the vault in [folder]; None when no private address fits."""
     if sys.platform == "win32":
         user = os.environ.get("USERNAME", "")
-        digest = hashlib.sha256(f"{user}\0{folder.resolve()}".encode("utf-8")).hexdigest()[:24]
+        digest = hashlib.sha256(f"{user}\0{folder.resolve()}".encode()).hexdigest()[:24]
         return rf"\\.\pipe\local-password-{digest}"
     path = folder / SOCKET_NAME
     if len(os.fsencode(str(path))) <= MAX_SOCKET_PATH:
@@ -128,8 +128,8 @@ class BridgeServer:
         self.folder = folder
         self.handle = handle
         self.address = address(folder)
-        self._listener = None
-        self._thread = None
+        self._listener: Listener | None = None
+        self._thread: threading.Thread | None = None
         self._busy = threading.Lock()
         self._stopping = False
 
@@ -177,7 +177,8 @@ class BridgeServer:
             # It must not authenticate: if the listener thread has already exited, nothing
             # answers the handshake and stop() would wait forever.
             try:
-                Client(self.address, family=_family()).close()
+                if self.address is not None:  # A listener exists only when an address did.
+                    Client(self.address, family=_family()).close()
             except Exception:
                 pass
             try:

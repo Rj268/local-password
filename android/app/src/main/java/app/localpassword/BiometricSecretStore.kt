@@ -41,13 +41,21 @@ internal class BiometricSecretStore(context: Context) {
 
     fun save(cipher: Cipher, secret: String) {
         val raw = secret.toByteArray(Charsets.UTF_8)
-        val encrypted = try { cipher.doFinal(raw) } finally { raw.fill(0) }
+        val encrypted = try {
+            cipher.doFinal(raw)
+        } finally {
+            raw.fill(0)
+        }
         try {
-            check(prefs.edit()
-                .putString("iv", Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
-                .putString("ciphertext", Base64.encodeToString(encrypted, Base64.NO_WRAP))
-                .commit()) { "Could not save biometric setup." }
-        } finally { encrypted.fill(0) }
+            check(
+                prefs.edit()
+                    .putString("iv", Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
+                    .putString("ciphertext", Base64.encodeToString(encrypted, Base64.NO_WRAP))
+                    .commit()
+            ) { "Could not save biometric setup." }
+        } finally {
+            encrypted.fill(0)
+        }
     }
 
     fun decryptionCipher(): Cipher {
@@ -60,8 +68,16 @@ internal class BiometricSecretStore(context: Context) {
 
     fun decrypt(cipher: Cipher): String {
         val encrypted = Base64.decode(prefs.getString("ciphertext", null)!!, Base64.NO_WRAP)
-        val raw = try { cipher.doFinal(encrypted) } finally { encrypted.fill(0) }
-        return try { raw.toString(Charsets.UTF_8) } finally { raw.fill(0) }
+        val raw = try {
+            cipher.doFinal(encrypted)
+        } finally {
+            encrypted.fill(0)
+        }
+        return try {
+            raw.toString(Charsets.UTF_8)
+        } finally {
+            raw.fill(0)
+        }
     }
 
     fun clear() {
@@ -70,5 +86,7 @@ internal class BiometricSecretStore(context: Context) {
         if (store.containsAlias(ALIAS)) store.deleteEntry(ALIAS)
     }
 
-    private companion object { const val ALIAS = "local-password-biometric-per-use-v1" }
+    private companion object {
+        const val ALIAS = "local-password-biometric-per-use-v1"
+    }
 }

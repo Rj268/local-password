@@ -1,0 +1,9 @@
+# MSYS2 UCRT64 packages the Windows build installs. msys2-packages.lock pins
+# these and all their dependencies; after changing this list, refresh the lock
+# (see msys2-packages.sh).
+mingw-w64-ucrt-x86_64-gtk3
+mingw-w64-ucrt-x86_64-python
+mingw-w64-ucrt-x86_64-python-gobject
+mingw-w64-ucrt-x86_64-python-cryptography
+mingw-w64-ucrt-x86_64-pyinstaller
+mingw-w64-ucrt-x86_64-librsvg

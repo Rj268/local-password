@@ -95,14 +95,18 @@ class ReleasePipelineTests(unittest.TestCase):
     def test_draft_release_keeps_the_signing_key_in_one_job(self) -> None:
         jobs = WORKFLOWS["draft-release.yml"]["jobs"]
         self.assertEqual(jobs["ready"]["permissions"], {"contents": "read", "actions": "read"})
-        self.assertEqual(jobs["android"]["permissions"], {"contents": "read"})
+        self.assertEqual(
+            jobs["android"]["permissions"],
+            {"contents": "read", "id-token": "write", "attestations": "write", "artifact-metadata": "write"},
+        )
         self.assertEqual(jobs["draft"]["permissions"], {"contents": "write", "actions": "read", "attestations": "read"})
         self.assertEqual(jobs["play"]["permissions"], {"contents": "read"})
         self.assertEqual(jobs["android"]["environment"], "android-release")
         self.assertEqual(jobs["play"]["environment"], "android-release")
         self.assertEqual(jobs["draft"]["needs"], ["ready", "android"])
         self.assertEqual(jobs["play"]["needs"], ["ready", "draft"])
-        secrets = {"android": set(draft_release.SIGNING_SECRETS), "play": {"PLAY_SERVICE_ACCOUNT_JSON"}}
+        signing_secrets = set(draft_release.SIGNING_SECRETS) | set(draft_release.UPLOAD_SIGNING_SECRETS)
+        secrets = {"android": signing_secrets, "play": {"PLAY_SERVICE_ACCOUNT_JSON"}}
         for name, job in jobs.items():
             with self.subTest(job=name):
                 self.assertEqual(set(re.findall(r"secrets\.(\w+)", yaml.safe_dump(job))), secrets.get(name, set()))
@@ -114,8 +118,53 @@ class ReleasePipelineTests(unittest.TestCase):
         self.assertIs(gradle[0]["with"]["cache-disabled"], True)
         signing = [s for s in jobs["android"]["steps"] if "signing-config" in s.get("run", "")]
         self.assertEqual(len(signing), 1)
-        self.assertEqual(set(signing[0]["env"]), set(draft_release.SIGNING_SECRETS))
+        self.assertEqual(set(signing[0]["env"]), signing_secrets)
         self.assertIn("trap 'rm -f", signing[0]["run"])
+        # Gradle never sees a signing secret in its environment.
+        before_gradle = signing[0]["run"].split("./gradlew", 1)[0]
+        for name in signing_secrets:
+            self.assertIn(name, before_gradle.split("unset", 1)[1])
+        # Play is only sent a bundle signed with the key it has on record.
+        after_bundle = signing[0]["run"].split(":app:bundleRelease", 1)[1]
+        self.assertIn("draft_release.py check-bundle", after_bundle)
+        self.assertIn("check+=(--upload)", after_bundle)
+
+    def test_android_builds_are_attested_and_the_gradle_wrapper_checked(self) -> None:
+        android = steps("draft-release.yml", "android")
+        attest = [s for s in android if s.get("uses", "").startswith(ATTEST)]
+        self.assertEqual(len(attest), 1)
+        for output in ("apk/release/app-release.apk", "bundle/release/app-release.aab"):
+            self.assertIn(output, attest[0]["with"]["subject-path"])
+        for workflow, job in (("draft-release.yml", "android"), ("tests.yml", "android")):
+            with self.subTest(workflow=workflow):
+                uses = [s.get("uses", "").split("@")[0] for s in steps(workflow, job)]
+                self.assertLess(uses.index("gradle/actions/wrapper-validation"), uses.index("gradle/actions/setup-gradle"))
+        wrapper = (ROOT / "android/gradle/wrapper/gradle-wrapper.properties").read_text(encoding="utf-8")
+        self.assertRegex(wrapper, r"(?m)^distributionSha256Sum=[0-9a-f]{64}$")
+
+    def test_windows_builds_bundle_the_pinned_msys2_packages(self) -> None:
+        windows = steps("tests.yml", "desktop-windows")
+        setup = [s for s in windows if s.get("uses", "").startswith("msys2/setup-msys2@")]
+        self.assertEqual(len(setup), 1)
+        self.assertNotIn("install", setup[0]["with"])
+        runs = [s.get("run", "") for s in windows]
+        install = next(i for i, run in enumerate(runs) if "msys2-packages.sh install" in run)
+        build = next(i for i, run in enumerate(runs) if "packaging/windows/build.sh" in run)
+        self.assertLess(install, build)
+        listed = (ROOT / "packaging/windows/msys2-packages.txt").read_text(encoding="utf-8").split()
+        for package in ("mingw-w64-ucrt-x86_64-gtk3", "mingw-w64-ucrt-x86_64-python", "mingw-w64-ucrt-x86_64-pyinstaller"):
+            self.assertIn(package, listed)
+        lock = ROOT / "packaging/windows/msys2-packages.lock"
+        if lock.exists():
+            pinned = [line.split() for line in lock.read_text(encoding="utf-8").splitlines() if line and not line.startswith("#")]
+            names = {name.rsplit("-", 3)[0] for name, _sum in pinned}
+            for name, digest in pinned:
+                self.assertRegex(name, r"^mingw-w64-ucrt-x86_64-[\w.+-]+-[^-]+-\d+-any\.pkg\.tar\.(zst|xz)$")
+                self.assertRegex(digest, r"^[0-9a-f]{64}$")
+            for package in listed:
+                if package.startswith("mingw-w64-"):
+                    self.assertIn(package, names)
+        self.assertIn("schedule", triggers("msys2-lock.yml"))
 
     def test_draft_release_only_drafts(self) -> None:
         draft = [s for s in WORKFLOWS["draft-release.yml"]["jobs"]["draft"]["steps"] if "run" in s]

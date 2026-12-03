@@ -11,6 +11,7 @@ object Generator {
     const val WEAK_ENTROPY_BITS = 50.0
     const val VERY_STRONG_ENTROPY_BITS = 100.0
     const val METER_CAP_BITS = 256.0
+
     // Rejected draws are about 1 in 2,000 at four words, so 100 tries never run out in practice.
     const val PASSPHRASE_DRAW_ATTEMPTS = 100
     const val PASSPHRASE_CHECK_BELOW_BITS = 80.0
@@ -113,8 +114,7 @@ object Generator {
         return size + extras.size
     }
 
-    fun passwordStrengthBits(password: String): Double =
-        entropy(password.length, estimatedPoolSize(password))
+    fun passwordStrengthBits(password: String): Double = entropy(password.length, estimatedPoolSize(password))
 
     fun strengthTier(entropyBits: Double): String = when {
         entropyBits < VERY_WEAK_ENTROPY_BITS -> "Very weak"
@@ -154,7 +154,7 @@ object Generator {
             "0123456789".filter { it in present },
             "abcdefghijklmnopqrstuvwxyz".filter { it in present },
             "ABCDEFGHIJKLMNOPQRSTUVWXYZ".filter { it in present },
-            PUNCTUATION.filter { it in present },
+            PUNCTUATION.filter { it in present }
         )
         val known = buckets.joinToString("").toSet()
         val extra = pool.filter { it !in known }

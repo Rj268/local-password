@@ -1,8 +1,5 @@
 package app.localpassword
 
-import org.bouncycastle.crypto.generators.SCrypt
-import org.json.JSONArray
-import org.json.JSONObject
 import java.security.GeneralSecurityException
 import java.security.SecureRandom
 import java.text.Normalizer
@@ -15,6 +12,9 @@ import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 import kotlin.math.roundToInt
+import org.bouncycastle.crypto.generators.SCrypt
+import org.json.JSONArray
+import org.json.JSONObject
 
 /**
  * The same saved.vault file the computer app writes.
@@ -22,10 +22,7 @@ import kotlin.math.roundToInt
  */
 class VaultException(message: String) : Exception(message)
 
-data class PasswordRevision(
-    val password: String,
-    val replacedAt: String = "",
-)
+data class PasswordRevision(val password: String, val replacedAt: String = "")
 
 data class SavedPassword(
     val name: String,
@@ -40,7 +37,7 @@ data class SavedPassword(
     val modified: String = "",
     val lastUsed: String = "",
     val history: List<PasswordRevision> = emptyList(),
-    val extras: Map<String, Any?> = emptyMap(),
+    val extras: Map<String, Any?> = emptyMap()
 )
 
 data class OpenVault(
@@ -52,15 +49,10 @@ data class OpenVault(
     val passphraseSalt: ByteArray,
     val recoverySalt: ByteArray,
     val passphraseWrap: ByteArray,
-    val recoveryWrap: ByteArray,
+    val recoveryWrap: ByteArray
 )
 
-data class PasswordHealth(
-    val weakCount: Int,
-    val reuseCount: Int,
-    val staleCount: Int,
-    val attentionCount: Int,
-)
+data class PasswordHealth(val weakCount: Int, val reuseCount: Int, val staleCount: Int, val attentionCount: Int)
 
 object Vault {
     const val MIN_PASSPHRASE_LENGTH = 8
@@ -85,10 +77,8 @@ object Vault {
         return passphrase
     }
 
-    fun normalizeRecoveryKey(recoveryKey: String): String {
-        return recoveryKey.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
-            .joinToString(" ") { it.lowercase(Locale.ROOT) }
-    }
+    fun normalizeRecoveryKey(recoveryKey: String): String = recoveryKey.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        .joinToString(" ") { it.lowercase(Locale.ROOT) }
 
     /**
      * The byte forms of a passphrase to try at unlock, in order. Accented text can
@@ -99,7 +89,7 @@ object Vault {
     fun passphraseForms(secret: String): List<String> = listOf(
         Normalizer.normalize(secret, Normalizer.Form.NFC),
         Normalizer.normalize(secret, Normalizer.Form.NFD),
-        secret,
+        secret
     ).distinct()
 
     fun create(passphrase: String, recoveryKey: String, items: List<SavedPassword>): Pair<ByteArray, OpenVault> {
@@ -130,12 +120,10 @@ object Vault {
         throw VaultException(VaultText.text("The saved password file is damaged."))
     }
 
-    fun itemsFromSameVault(blob: ByteArray, opened: OpenVault): List<SavedPassword>? {
-        return try {
-            sameKeyBytes(blob, opened)?.let { decodeSaved(it) }
-        } catch (_: VaultException) {
-            null
-        }
+    fun itemsFromSameVault(blob: ByteArray, opened: OpenVault): List<SavedPassword>? = try {
+        sameKeyBytes(blob, opened)?.let { decodeSaved(it) }
+    } catch (_: VaultException) {
+        null
     }
 
     /** Seal plaintext in the same LPV2 envelope, with the same key, as saved.vault. */
@@ -184,14 +172,13 @@ object Vault {
 
     internal fun entryOf(obj: JSONObject): SavedPassword = entryFromJson(obj)
 
-    fun mergeSaved(local: List<SavedPassword>, incoming: List<SavedPassword>): Pair<List<SavedPassword>, Int> {
-        return mergeEntries(local, incoming, conflictSuffix = " (other device)")
-    }
+    fun mergeSaved(local: List<SavedPassword>, incoming: List<SavedPassword>): Pair<List<SavedPassword>, Int> =
+        mergeEntries(local, incoming, conflictSuffix = " (other device)")
 
     fun mergeEntries(
         local: List<SavedPassword>,
         incoming: List<SavedPassword>,
-        conflictSuffix: String = " (imported)",
+        conflictSuffix: String = " (imported)"
     ): Pair<List<SavedPassword>, Int> {
         val merged = mutableListOf<SavedPassword>()
         val taken = mutableMapOf<String, Int>()
@@ -227,6 +214,7 @@ object Vault {
         val modified = when {
             local.modified.isNotEmpty() && incoming.modified.isNotEmpty() ->
                 maxOf(local.modified, incoming.modified)
+
             else -> local.modified.ifEmpty { incoming.modified }
         }
         return local.copy(
@@ -241,19 +229,16 @@ object Vault {
             lastUsed = when {
                 local.lastUsed.isNotEmpty() && incoming.lastUsed.isNotEmpty() ->
                     maxOf(local.lastUsed, incoming.lastUsed)
+
                 else -> local.lastUsed.ifEmpty { incoming.lastUsed }
             },
             history = mergeHistories(local.history, incoming.history, local.password),
-            extras = extras,
+            extras = extras
         )
     }
 
-    fun sortedSavedEntries(
-        items: List<SavedPassword>,
-        mode: String,
-        allItems: List<SavedPassword> = items,
-    ): List<SavedPassword> {
-        return when (mode) {
+    fun sortedSavedEntries(items: List<SavedPassword>, mode: String, allItems: List<SavedPassword> = items): List<SavedPassword> =
+        when (mode) {
             SAVED_SORT_RECENT -> {
                 val used = items.filter { it.lastUsed.isNotEmpty() }
                     .sortedWith(compareByDescending<SavedPassword> { it.lastUsed }.thenBy { it.name.lowercase(Locale.ROOT) })
@@ -261,6 +246,7 @@ object Vault {
                     .sortedBy { it.name.lowercase(Locale.ROOT) }
                 used + unused
             }
+
             SAVED_SORT_CHANGED -> {
                 val stamped = items.filter { it.modified.isNotEmpty() }
                     .sortedWith(compareByDescending<SavedPassword> { it.modified }.thenBy { it.name.lowercase(Locale.ROOT) })
@@ -268,21 +254,20 @@ object Vault {
                     .sortedBy { it.name.lowercase(Locale.ROOT) }
                 stamped + plain
             }
+
             else -> items.sortedWith(
                 compareBy(
                     { !entryNeedsAttention(it, allItems) },
                     { !it.favorite },
-                    { it.name.lowercase(Locale.ROOT) },
-                ),
+                    { it.name.lowercase(Locale.ROOT) }
+                )
             )
         }
-    }
 
-    fun touchLastUsed(items: List<SavedPassword>, item: SavedPassword, whenStamp: String = utcNow()): List<SavedPassword> {
-        return items.map { entry ->
+    fun touchLastUsed(items: List<SavedPassword>, item: SavedPassword, whenStamp: String = utcNow()): List<SavedPassword> =
+        items.map { entry ->
             if (entry.name == item.name) entry.copy(lastUsed = whenStamp) else entry
         }
-    }
 
     fun stampDate(stamp: String): String {
         val text = stamp.trim()
@@ -303,8 +288,7 @@ object Vault {
         return bits.joinToString(" · ")
     }
 
-    fun activeSavedEntries(items: List<SavedPassword>): List<SavedPassword> =
-        items.filter { !it.archived }
+    fun activeSavedEntries(items: List<SavedPassword>): List<SavedPassword> = items.filter { !it.archived }
 
     fun recentlyUsedEntries(items: List<SavedPassword>, limit: Int = 5): List<SavedPassword> {
         if (limit <= 0) return emptyList()
@@ -322,25 +306,19 @@ object Vault {
         return (stamped + plain).take(limit)
     }
 
-    fun setEntryFavorite(items: List<SavedPassword>, item: SavedPassword, favorite: Boolean): List<SavedPassword> {
-        return items.map { entry ->
-            if (entry.name == item.name) entry.copy(favorite = favorite) else entry
-        }
+    fun setEntryFavorite(items: List<SavedPassword>, item: SavedPassword, favorite: Boolean): List<SavedPassword> = items.map { entry ->
+        if (entry.name == item.name) entry.copy(favorite = favorite) else entry
     }
 
-    fun toggleEntryFavorite(items: List<SavedPassword>, item: SavedPassword): List<SavedPassword> {
-        return setEntryFavorite(items, item, !item.favorite)
+    fun toggleEntryFavorite(items: List<SavedPassword>, item: SavedPassword): List<SavedPassword> =
+        setEntryFavorite(items, item, !item.favorite)
+
+    fun setEntryArchived(items: List<SavedPassword>, item: SavedPassword, archived: Boolean): List<SavedPassword> = items.map { entry ->
+        if (entry.name == item.name) entry.copy(archived = archived) else entry
     }
 
-    fun setEntryArchived(items: List<SavedPassword>, item: SavedPassword, archived: Boolean): List<SavedPassword> {
-        return items.map { entry ->
-            if (entry.name == item.name) entry.copy(archived = archived) else entry
-        }
-    }
-
-    fun toggleEntryArchived(items: List<SavedPassword>, item: SavedPassword): List<SavedPassword> {
-        return setEntryArchived(items, item, !item.archived)
-    }
+    fun toggleEntryArchived(items: List<SavedPassword>, item: SavedPassword): List<SavedPassword> =
+        setEntryArchived(items, item, !item.archived)
 
     fun duplicateEntry(items: List<SavedPassword>, item: SavedPassword, whenStamp: String = utcNow()): List<SavedPassword> {
         if (items.none { it.name == item.name }) {
@@ -361,7 +339,7 @@ object Vault {
             modified = whenStamp,
             lastUsed = "",
             history = emptyList(),
-            extras = item.extras,
+            extras = item.extras
         )
         return listOf(fresh) + items
     }
@@ -369,17 +347,16 @@ object Vault {
     fun addEntry(items: List<SavedPassword>, item: SavedPassword): List<SavedPassword> {
         val fresh = normalizeEntry(item)
         if (items.any { it.name.equals(fresh.name, ignoreCase = true) }) {
-            throw VaultException(VaultText.text("A saved password already uses that name. Choose a different name, or use Edit in Vault to update it. Nothing was replaced."))
+            throw VaultException(
+                VaultText.text(
+                    "A saved password already uses that name. Choose a different name, or use Edit in Vault to update it. Nothing was replaced."
+                )
+            )
         }
         return listOf(fresh) + items
     }
 
-    fun renameEntry(
-        items: List<SavedPassword>,
-        item: SavedPassword,
-        newName: String,
-        whenStamp: String = utcNow(),
-    ): List<SavedPassword> {
+    fun renameEntry(items: List<SavedPassword>, item: SavedPassword, newName: String, whenStamp: String = utcNow()): List<SavedPassword> {
         if (items.none { it.name == item.name }) {
             throw VaultException(VaultText.text("That saved password is gone."))
         }
@@ -396,7 +373,7 @@ object Vault {
         items: List<SavedPassword>,
         item: SavedPassword,
         category: String,
-        whenStamp: String = utcNow(),
+        whenStamp: String = utcNow()
     ): List<SavedPassword> {
         if (items.none { it.name == item.name }) {
             throw VaultException(VaultText.text("That saved password is gone."))
@@ -411,7 +388,7 @@ object Vault {
         items: List<SavedPassword>,
         item: SavedPassword,
         username: String,
-        whenStamp: String = utcNow(),
+        whenStamp: String = utcNow()
     ): List<SavedPassword> {
         if (items.none { it.name == item.name }) {
             throw VaultException(VaultText.text("That saved password is gone."))
@@ -422,12 +399,7 @@ object Vault {
         return items.map { entry -> if (entry.name == item.name) updated else entry }
     }
 
-    fun setEntryUrl(
-        items: List<SavedPassword>,
-        item: SavedPassword,
-        url: String,
-        whenStamp: String = utcNow(),
-    ): List<SavedPassword> {
+    fun setEntryUrl(items: List<SavedPassword>, item: SavedPassword, url: String, whenStamp: String = utcNow()): List<SavedPassword> {
         if (items.none { it.name == item.name }) {
             throw VaultException(VaultText.text("That saved password is gone."))
         }
@@ -437,12 +409,7 @@ object Vault {
         return items.map { entry -> if (entry.name == item.name) updated else entry }
     }
 
-    fun setEntryNotes(
-        items: List<SavedPassword>,
-        item: SavedPassword,
-        notes: String,
-        whenStamp: String = utcNow(),
-    ): List<SavedPassword> {
+    fun setEntryNotes(items: List<SavedPassword>, item: SavedPassword, notes: String, whenStamp: String = utcNow()): List<SavedPassword> {
         if (items.none { it.name == item.name }) {
             throw VaultException(VaultText.text("That saved password is gone."))
         }
@@ -459,7 +426,7 @@ object Vault {
         "Social Media",
         "Shopping",
         "Entertainment",
-        "Other",
+        "Other"
     )
 
     fun categoryChoices(existing: List<SavedPassword> = emptyList()): List<String> {
@@ -492,7 +459,7 @@ object Vault {
     private fun mergeHistories(
         left: List<PasswordRevision>,
         right: List<PasswordRevision>,
-        currentPassword: String,
+        currentPassword: String
     ): List<PasswordRevision> {
         val merged = mutableListOf<PasswordRevision>()
         for (revision in left + right) {
@@ -576,9 +543,9 @@ object Vault {
                             category = csvCell(row, CSV_CATEGORY_KEYS),
                             created = now,
                             modified = now,
-                            extras = Totp.imported(csvCell(row, CSV_TOTP_KEYS)),
-                        ),
-                    ),
+                            extras = Totp.imported(csvCell(row, CSV_TOTP_KEYS))
+                        )
+                    )
                 )
             } catch (_: VaultException) {
                 continue
@@ -602,24 +569,20 @@ object Vault {
                         item.url,
                         item.notes,
                         item.category,
-                        Totp.text(item),
-                    ),
-                ),
+                        Totp.text(item)
+                    )
+                )
             )
         }
         return out.toString()
     }
 
-    private fun csvRow(fields: List<String>): String {
-        return fields.joinToString(",") { csvEscape(it) } + "\n"
-    }
+    private fun csvRow(fields: List<String>): String = fields.joinToString(",") { csvEscape(it) } + "\n"
 
-    private fun csvEscape(value: String): String {
-        return if (value.any { it == ',' || it == '"' || it == '\n' || it == '\r' }) {
-            "\"" + value.replace("\"", "\"\"") + "\""
-        } else {
-            value
-        }
+    private fun csvEscape(value: String): String = if (value.any { it == ',' || it == '"' || it == '\n' || it == '\r' }) {
+        "\"" + value.replace("\"", "\"\"") + "\""
+    } else {
+        value
     }
 
     private fun csvCell(row: Map<String, String>, keys: Set<String>): String {
@@ -647,11 +610,14 @@ object Vault {
                         inQuotes = false
                     }
                 }
+
                 !inQuotes && ch == '"' -> inQuotes = true
+
                 !inQuotes && ch == ',' -> {
                     row.add(field.toString())
                     field.clear()
                 }
+
                 !inQuotes && (ch == '\n' || ch == '\r') -> {
                     row.add(field.toString())
                     field.clear()
@@ -663,6 +629,7 @@ object Vault {
                         index += 1
                     }
                 }
+
                 else -> field.append(ch)
             }
             index += 1
@@ -680,6 +647,7 @@ object Vault {
     private val CSV_URL_KEYS = setOf("url", "website", "web site", "login_uri", "uri", "href")
     private val CSV_NOTES_KEYS = setOf("notes", "note", "comments", "extra")
     private val CSV_CATEGORY_KEYS = setOf("category", "folder", "group", "grouping")
+
     // Bitwarden login_totp, 1Password OTPAuth, KeePassXC TOTP, LastPass totp.
     private val CSV_TOTP_KEYS = setOf("totp", "login_totp", "otpauth", "otp")
 
@@ -711,13 +679,16 @@ object Vault {
         val others = names.filter { it != item.name }
         return when {
             others.isEmpty() -> ""
+
             others.size == 1 -> VaultText.text("Same password as %1\$s.", others[0])
+
             others.size == 2 -> VaultText.text("Same password as %1\$s and %2\$s.", others[0], others[1])
+
             else -> VaultText.plural(
                 "Same password as %1\$s other saved entry.",
                 "Same password as %1\$s other saved entries.",
                 others.size,
-                others.size,
+                others.size
             )
         }
     }
@@ -751,7 +722,13 @@ object Vault {
         val (bits, patterned) = strength.of(item)
         if (bits >= Generator.STRONG_ENTROPY_BITS) return ""
         val tier = Generator.strengthTierLabel(bits)
-        if (patterned) return VaultText.text("%1\$s password (about %2\$s bits): it follows a common password or pattern.", tier, bits.roundToInt())
+        if (patterned) {
+            return VaultText.text(
+                "%1\$s password (about %2\$s bits): it follows a common password or pattern.",
+                tier,
+                bits.roundToInt()
+            )
+        }
         return VaultText.text("%1\$s password (about %2\$s bits).", tier, bits.roundToInt())
     }
 
@@ -768,47 +745,34 @@ object Vault {
         }
     }
 
-    fun entryIsStale(
-        item: SavedPassword,
-        days: Int = STALE_PASSWORD_DAYS,
-        today: LocalDate? = null,
-    ): Boolean {
+    fun entryIsStale(item: SavedPassword, days: Int = STALE_PASSWORD_DAYS, today: LocalDate? = null): Boolean {
         val changed = entryChangedDay(item) ?: return false
         val ref = today ?: LocalDate.now(ZoneOffset.UTC)
         return ChronoUnit.DAYS.between(changed, ref) >= days
     }
 
-    fun staleWarningFor(
-        item: SavedPassword,
-        days: Int = STALE_PASSWORD_DAYS,
-        today: LocalDate? = null,
-    ): String {
+    fun staleWarningFor(item: SavedPassword, days: Int = STALE_PASSWORD_DAYS, today: LocalDate? = null): String {
         if (!entryIsStale(item, days, today)) return ""
         val day = stampDate(item.modified).ifEmpty { stampDate(item.created) }
         return VaultText.text("Not changed since %1\$s.", day)
     }
 
-    fun stalePasswordNames(
-        items: List<SavedPassword>,
-        days: Int = STALE_PASSWORD_DAYS,
-        today: LocalDate? = null,
-    ): List<String> =
+    fun stalePasswordNames(items: List<SavedPassword>, days: Int = STALE_PASSWORD_DAYS, today: LocalDate? = null): List<String> =
         items.filter { entryIsStale(it, days, today) }.map { it.name }
 
     fun entryNeedsAttention(
         item: SavedPassword,
         items: List<SavedPassword>,
         today: LocalDate? = null,
-        strength: StrengthCheck = StrengthCheck.DEFAULT,
-    ): Boolean =
-        strength.isWeak(item) ||
-            reuseWarningFor(item, items).isNotEmpty() ||
-            entryIsStale(item, today = today)
+        strength: StrengthCheck = StrengthCheck.DEFAULT
+    ): Boolean = strength.isWeak(item) ||
+        reuseWarningFor(item, items).isNotEmpty() ||
+        entryIsStale(item, today = today)
 
     fun passwordHealthSummary(
         items: List<SavedPassword>,
         today: LocalDate? = null,
-        strength: StrengthCheck = StrengthCheck.DEFAULT,
+        strength: StrengthCheck = StrengthCheck.DEFAULT
     ): PasswordHealth {
         val active = activeSavedEntries(items)
         val weakCount = weakPasswordNames(active, strength).size
@@ -818,11 +782,7 @@ object Vault {
         return PasswordHealth(weakCount, reuseCount, staleCount, attentionCount)
     }
 
-    fun historyAfterChange(
-        oldPassword: String,
-        history: List<PasswordRevision>,
-        replacedAt: String = utcNow(),
-    ): List<PasswordRevision> {
+    fun historyAfterChange(oldPassword: String, history: List<PasswordRevision>, replacedAt: String = utcNow()): List<PasswordRevision> {
         val secret = passwordLine(oldPassword)
         val revisions = mutableListOf(PasswordRevision(secret, replacedAt))
         for (item in history) {
@@ -846,8 +806,8 @@ object Vault {
             item.copy(
                 password = secret,
                 modified = utcNow(),
-                history = historyAfterChange(item.password, item.history),
-            ),
+                history = historyAfterChange(item.password, item.history)
+            )
         )
     }
 
@@ -871,27 +831,25 @@ object Vault {
         return listOf(normalizeEntry(stamped)) + items.filter { it.name != item.name }
     }
 
-    fun normalizeEntry(item: SavedPassword): SavedPassword {
-        return item.copy(
-            name = cleanName(item.name),
-            password = passwordLine(item.password),
-            username = cleanUsername(item.username),
-            url = cleanUrl(item.url),
-            notes = cleanNotes(item.notes),
-            category = cleanCategory(item.category),
-            created = item.created.trim(),
-            modified = item.modified.trim(),
-            lastUsed = item.lastUsed.trim(),
-            history = item.history.mapNotNull { revision ->
-                try {
-                    PasswordRevision(passwordLine(revision.password), revision.replacedAt.trim())
-                } catch (_: VaultException) {
-                    null
-                }
-            }.distinctBy { it.password }.take(MAX_PASSWORD_HISTORY),
-            extras = item.extras.filterKeys { it !in KNOWN_ENTRY_KEYS },
-        )
-    }
+    fun normalizeEntry(item: SavedPassword): SavedPassword = item.copy(
+        name = cleanName(item.name),
+        password = passwordLine(item.password),
+        username = cleanUsername(item.username),
+        url = cleanUrl(item.url),
+        notes = cleanNotes(item.notes),
+        category = cleanCategory(item.category),
+        created = item.created.trim(),
+        modified = item.modified.trim(),
+        lastUsed = item.lastUsed.trim(),
+        history = item.history.mapNotNull { revision ->
+            try {
+                PasswordRevision(passwordLine(revision.password), revision.replacedAt.trim())
+            } catch (_: VaultException) {
+                null
+            }
+        }.distinctBy { it.password }.take(MAX_PASSWORD_HISTORY),
+        extras = item.extras.filterKeys { it !in KNOWN_ENTRY_KEYS }
+    )
 
     fun cleanUsername(value: String): String {
         val text = value.trim()
@@ -958,7 +916,7 @@ object Vault {
             passphraseSalt,
             recoverySalt,
             passphraseWrap,
-            recoveryWrap,
+            recoveryWrap
         ) to raw
     }
 
@@ -985,22 +943,13 @@ object Vault {
         return OpenVault(decodeSaved(raw), dek, n, r, p, salt, ByteArray(0), ByteArray(0), ByteArray(0))
     }
 
-    private fun unlockDek(
-        secret: String,
-        salt: ByteArray,
-        wrapped: ByteArray,
-        n: Int,
-        r: Int,
-        p: Int,
-        header: ByteArray,
-    ): ByteArray? {
-        return try {
+    private fun unlockDek(secret: String, salt: ByteArray, wrapped: ByteArray, n: Int, r: Int, p: Int, header: ByteArray): ByteArray? =
+        try {
             val kek = derive(secret, salt, n, r, p)
             unwrap(kek, wrapped, header)
         } catch (_: VaultException) {
             null
         }
-    }
 
     private fun derive(secret: String, salt: ByteArray, n: Int, r: Int, p: Int): ByteArray {
         validateScryptParameters(n, r, p)
@@ -1044,31 +993,24 @@ object Vault {
         }
     }
 
-    private fun headerV2(n: Int, r: Int, p: Int, passphraseSalt: ByteArray, recoverySalt: ByteArray): ByteArray {
-        return MAGIC_V2 + intBytes(n) + intBytes(r) + intBytes(p) + passphraseSalt + recoverySalt
-    }
+    private fun headerV2(n: Int, r: Int, p: Int, passphraseSalt: ByteArray, recoverySalt: ByteArray): ByteArray =
+        MAGIC_V2 + intBytes(n) + intBytes(r) + intBytes(p) + passphraseSalt + recoverySalt
 
-    private fun headerV1(n: Int, r: Int, p: Int, salt: ByteArray): ByteArray {
-        return MAGIC_V1 + intBytes(n) + intBytes(r) + intBytes(p) + salt
-    }
+    private fun headerV1(n: Int, r: Int, p: Int, salt: ByteArray): ByteArray = MAGIC_V1 + intBytes(n) + intBytes(r) + intBytes(p) + salt
 
     private fun randomBytes(size: Int): ByteArray = ByteArray(size).also { random.nextBytes(it) }
 
-    private fun intBe(blob: ByteArray, offset: Int): Int {
-        return ((blob[offset].toInt() and 0xff) shl 24) or
-            ((blob[offset + 1].toInt() and 0xff) shl 16) or
-            ((blob[offset + 2].toInt() and 0xff) shl 8) or
-            (blob[offset + 3].toInt() and 0xff)
-    }
+    private fun intBe(blob: ByteArray, offset: Int): Int = ((blob[offset].toInt() and 0xff) shl 24) or
+        ((blob[offset + 1].toInt() and 0xff) shl 16) or
+        ((blob[offset + 2].toInt() and 0xff) shl 8) or
+        (blob[offset + 3].toInt() and 0xff)
 
-    private fun intBytes(value: Int): ByteArray {
-        return byteArrayOf(
-            (value ushr 24).toByte(),
-            (value ushr 16).toByte(),
-            (value ushr 8).toByte(),
-            value.toByte(),
-        )
-    }
+    private fun intBytes(value: Int): ByteArray = byteArrayOf(
+        (value ushr 24).toByte(),
+        (value ushr 16).toByte(),
+        (value ushr 8).toByte(),
+        value.toByte()
+    )
 
     private fun requireRecoveryKey(recoveryKey: String): String {
         val normalized = normalizeRecoveryKey(recoveryKey)
@@ -1193,8 +1135,8 @@ object Vault {
                 modified = obj.optString("modified", ""),
                 lastUsed = obj.optString("last_used", ""),
                 history = historyFromJson(obj.optJSONArray("history")),
-                extras = extras,
-            ),
+                extras = extras
+            )
         )
     }
 
@@ -1218,7 +1160,7 @@ object Vault {
     }
 
     private val KNOWN_ENTRY_KEYS = setOf(
-        "name", "password", "username", "url", "notes", "category", "favorite", "archived", "created", "modified", "history", "last_used",
+        "name", "password", "username", "url", "notes", "category", "favorite", "archived", "created", "modified", "history", "last_used"
     )
 }
 

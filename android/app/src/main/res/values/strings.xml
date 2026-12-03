@@ -311,6 +311,7 @@
     <string name="passphrases_use_the_eff_large_wordlist">Passphrases use the EFF large wordlist (CC BY 3.0 US). The EFF does not endorse this project.</string>
     <string name="source_code_and_licenses">Source code and licenses</string>
     <string name="privacy_information">Privacy information</string>
+    <string name="third_party_licenses">Third-party licenses</string>
     <string name="decrease">Decrease %1$s</string>
     <string name="increase">Increase %1$s</string>
     <string name="enter_the_6_digit_code_from">Enter the 6-digit code from the other device. Both devices need the same Wi-Fi. The passphrase is not sent.</string>
