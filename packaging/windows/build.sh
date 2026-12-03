@@ -117,6 +117,12 @@ WINDEST=$(cygpath -m "$DEST")
 WINBIN=$(cygpath -m "$PREFIX/bin")
 python "$WINROOT/packaging/windows/scrub_icons.py" "$WINDEST" "$WINBIN"
 cp "$ROOT/packaging/windows/SHARE.txt" "$DEST/Read-this.txt"
+# The licences of the Python runtime, Python packages and MSYS2 libraries bundled above.
+mkdir -p "$ROOT/build/windows"
+pacman -Qi > "$ROOT/build/windows/pacman-info.txt"
+python "$WINROOT/tools/third_party_notices.py" "$WINDEST/THIRD_PARTY_NOTICES.txt" \
+  --msys2 "$(cygpath -m "$PREFIX")" --pacman-info "$WINROOT/build/windows/pacman-info.txt"
+test -s "$DEST/THIRD_PARTY_NOTICES.txt"
 cp "$ROOT/packaging/windows/local-password.ico" "$DEST/local-password.ico"
 cp "$ROOT/packaging/windows/local-password.png" "$DEST/local-password.png"
 cp "$ROOT/packaging/windows/install.ps1" "$ROOT/dist/windows/install.ps1"

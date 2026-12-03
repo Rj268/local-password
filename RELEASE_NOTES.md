@@ -4,6 +4,7 @@ All notable changes are listed here, newest first. Headings follow [Keep a Chang
 
 ## [Unreleased]
 
+- Licences of bundled libraries now ship with every download: `THIRD_PARTY_NOTICES.txt` in the Windows and Mac builds (written from the build environment, so it matches what is bundled), **Settings → About Local Password → Third-party licenses** on Android, and the MIT License inside the browser extension packages.
 - Documentation: the privacy policy covers the Android app and names a contact email (rj268.dev@proton.me), the security notes give the Google Play signing certificate and explain that Play and GitHub or Zapstore installs cannot update each other, and the README lists what is not supported yet (passkeys, iPhone, Safari).
 
 ## [1.32.0] - 2026-12-02

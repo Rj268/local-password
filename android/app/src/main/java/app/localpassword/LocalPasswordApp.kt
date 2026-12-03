@@ -1279,6 +1279,13 @@ private fun SettingsPane(
             text = { Text(policy, modifier = Modifier.verticalScroll(rememberScrollState())) },
             confirmButton = { TextButton(onClick = { showPrivacy = false }) { Text(stringResource(R.string.close)) } })
     }
+    var showNotices by remember { mutableStateOf(false) }
+    if (showNotices) {
+        val notices = remember { context.assets.open("third_party_notices.txt").bufferedReader().use { it.readText() } }
+        AlertDialog(onDismissRequest = { showNotices = false }, title = { Text(stringResource(R.string.third_party_licenses)) },
+            text = { Text(notices, modifier = Modifier.verticalScroll(rememberScrollState())) },
+            confirmButton = { TextButton(onClick = { showNotices = false }) { Text(stringResource(R.string.close)) } })
+    }
     val canBiometric = remember(context) {
         val manager = BiometricManager.from(context)
         manager.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS
@@ -1471,6 +1478,7 @@ private fun SettingsPane(
                 style = MaterialTheme.typography.bodySmall)
             TextButton(onClick = { model.openUrl("https://github.com/Rj268/local-password") }) { Text(stringResource(R.string.source_code_and_licenses)) }
             TextButton(onClick = { showPrivacy = true }) { Text(stringResource(R.string.privacy_information)) }
+            TextButton(onClick = { showNotices = true }) { Text(stringResource(R.string.third_party_licenses)) }
         }
     }
 }

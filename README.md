@@ -63,4 +63,4 @@ Local Password is free for everyone, with no ads, tracking, or paid features. Do
 
 ## License and credits
 
-Local Password uses the [MIT License](LICENSE). The unmodified EFF large wordlist was created by Joseph Bonneau and the Electronic Frontier Foundation and is used under [CC BY 3.0 US](eff_large_wordlist.LICENSE.txt). EFF does not endorse this project.
+Local Password uses the [MIT License](LICENSE). The unmodified EFF large wordlist was created by Joseph Bonneau and the Electronic Frontier Foundation and is used under [CC BY 3.0 US](eff_large_wordlist.LICENSE.txt). EFF does not endorse this project. Each download also lists the licences of the libraries it bundles: `THIRD_PARTY_NOTICES.txt` in the Windows folder and inside the Mac app, **Third-party notices.txt** on the Mac disk image, and **Settings → About Local Password → Third-party licenses** on Android.

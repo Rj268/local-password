@@ -42,6 +42,7 @@ files = [
     "i18n.py",
     "tools/draft_release.py",
     "tools/play_upload.py",
+    "tools/third_party_notices.py",
 ]
 
 [tool.coverage.run]
