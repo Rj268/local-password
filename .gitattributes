@@ -1,0 +1,2 @@
+# Files read by scripts on Windows runners, where checkouts default to CRLF.
+packaging/windows/msys2-packages.* text eol=lf

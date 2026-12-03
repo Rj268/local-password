@@ -24,7 +24,7 @@ if [ "${MSYSTEM:-}" != "UCRT64" ]; then
 fi
 
 packages() {
-  grep -v '^[[:space:]]*\(#\|$\)' "$LIST"
+  tr -d '\r' < "$LIST" | grep -v '^[[:space:]]*\(#\|$\)'
 }
 
 case "${1:-}" in
@@ -35,11 +35,12 @@ case "${1:-}" in
     fi
     cache=$(mktemp -d)
     trap 'rm -rf "$cache"' EXIT
-    while read -r file sum; do
+    # A checkout with Windows line endings leaves a \r on each line.
+    tr -d '\r' < "$LOCK" | while read -r file sum; do
       case "$file" in ''|'#'*) continue ;; esac
       curl -fsSL --retry 4 --retry-delay 5 -o "$cache/$file" "$REPO/$file"
       echo "$sum  $cache/$file" | sha256sum --quiet -c -
-    done < "$LOCK"
+    done
     pacman -U --noconfirm --needed "$cache"/*.pkg.tar.*
     # Every package in the list must now be installed.
     pacman -Q $(packages) > /dev/null

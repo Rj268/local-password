@@ -47,7 +47,7 @@ jobs:
         run: |
           committed=packaging/windows/msys2-packages.lock
           fresh="$RUNNER_TEMP/msys2-packages.lock"
-          if [ -f "$committed" ] && diff <(grep -v '^#' "$committed") <(grep -v '^#' "$fresh"); then
+          if [ -f "$committed" ] && diff <(tr -d '\r' < "$committed" | grep -v '^#') <(grep -v '^#' "$fresh"); then
             echo "The lock is current." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
