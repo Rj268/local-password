@@ -47,10 +47,16 @@ jobs:
         run: |
           committed=packaging/windows/msys2-packages.lock
           fresh="$RUNNER_TEMP/msys2-packages.lock"
-          if [ -f "$committed" ] && diff <(tr -d '\r' < "$committed" | grep -v '^#') <(grep -v '^#' "$fresh"); then
+          # Base MSYS2 has no diff; compare the pinned lines and list changes with comm.
+          old=$( [ -f "$committed" ] && tr -d '\r' < "$committed" | grep -v '^#' | sort || true)
+          new=$(grep -v '^#' "$fresh" | sort)
+          if [ "$old" = "$new" ]; then
             echo "The lock is current." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
+          echo "Pinned now (-) and newest (+):"
+          comm -23 <(echo "$old") <(echo "$new") | sed 's/^/- /'
+          comm -13 <(echo "$old") <(echo "$new") | sed 's/^/+ /'
           {
             echo "MSYS2 has newer packages than packaging/windows/msys2-packages.lock."
             echo "Commit the msys2-packages-lock artifact of this run as that file; the Windows tests then build with it."
