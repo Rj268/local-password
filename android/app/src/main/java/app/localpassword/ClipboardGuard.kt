@@ -35,8 +35,7 @@ object ClipboardGuard {
     fun seconds(stored: Int?): Int = if (stored != null && stored in OPTIONS) stored else DEFAULT_SECONDS
 
     /** Whether to clear: the clipboard still holds this copy, or it cannot be read to check. */
-    internal fun shouldClear(clipReadable: Boolean, clipToken: String?, expected: String): Boolean =
-        !clipReadable || clipToken == expected
+    internal fun shouldClear(clipReadable: Boolean, clipToken: String?, expected: String): Boolean = !clipReadable || clipToken == expected
 
     fun copy(context: Context, text: String, clearAfterSeconds: Int) {
         val app = context.applicationContext
