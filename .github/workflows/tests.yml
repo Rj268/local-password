@@ -41,7 +41,7 @@ jobs:
           "$RUNNER_TEMP/venv/bin/mypy" --cache-dir "$RUNNER_TEMP/mypy"
       - name: Check shell scripts parse
         run: |
-          for script in android/scripts/*.sh packaging/windows/build.sh packaging/macos/build.sh; do
+          for script in android/scripts/*.sh packaging/windows/build.sh packaging/windows/msys2-packages.sh packaging/macos/build.sh; do
             bash -n "$script"
           done
           for script in packaging/build-deb.sh packaging/local-password packaging/random-password-generator; do
@@ -122,6 +122,23 @@ jobs:
             android/vault/build/reports/kover/
             android/app/build/reports/kover/
           retention-days: 14
+      - name: Kotlin style (ktlint)
+        id: ktlint
+        working-directory: android
+        run: ./gradlew --console=plain ktlintCheck
+      - name: Suggest ktlint fixes as a patch
+        if: failure() && steps.ktlint.outcome == 'failure'
+        run: |
+          (cd android && ./gradlew --console=plain -q ktlintFormat) || true
+          git diff > "$RUNNER_TEMP/ktlint-fixes.patch"
+          echo "ktlint fixes are in the ktlint-fixes artifact: apply them with git apply ktlint-fixes.patch." >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep the ktlint fixes
+        if: failure() && steps.ktlint.outcome == 'failure'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ktlint-fixes
+          path: ${{ runner.temp }}/ktlint-fixes.patch
+          retention-days: 7
       - name: Keep test and lint reports
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -176,13 +193,8 @@ jobs:
         with:
           msystem: UCRT64
           update: true
-          install: >-
-            mingw-w64-ucrt-x86_64-gtk3
-            mingw-w64-ucrt-x86_64-python
-            mingw-w64-ucrt-x86_64-python-gobject
-            mingw-w64-ucrt-x86_64-python-cryptography
-            mingw-w64-ucrt-x86_64-pyinstaller
-            mingw-w64-ucrt-x86_64-librsvg
+      - name: Install the MSYS2 packages pinned in packaging/windows/msys2-packages.lock
+        run: bash packaging/windows/msys2-packages.sh install
       - name: Desktop tests with isolated data, including the real clipboard
         env:
           # GUI tests skip without DISPLAY; GTK's Windows backend ignores its value.

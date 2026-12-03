@@ -142,6 +142,30 @@ class ReleasePipelineTests(unittest.TestCase):
         wrapper = (ROOT / "android/gradle/wrapper/gradle-wrapper.properties").read_text(encoding="utf-8")
         self.assertRegex(wrapper, r"(?m)^distributionSha256Sum=[0-9a-f]{64}$")
 
+    def test_windows_builds_bundle_the_pinned_msys2_packages(self) -> None:
+        windows = steps("tests.yml", "desktop-windows")
+        setup = [s for s in windows if s.get("uses", "").startswith("msys2/setup-msys2@")]
+        self.assertEqual(len(setup), 1)
+        self.assertNotIn("install", setup[0]["with"])
+        runs = [s.get("run", "") for s in windows]
+        install = next(i for i, run in enumerate(runs) if "msys2-packages.sh install" in run)
+        build = next(i for i, run in enumerate(runs) if "packaging/windows/build.sh" in run)
+        self.assertLess(install, build)
+        listed = (ROOT / "packaging/windows/msys2-packages.txt").read_text(encoding="utf-8").split()
+        for package in ("mingw-w64-ucrt-x86_64-gtk3", "mingw-w64-ucrt-x86_64-python", "mingw-w64-ucrt-x86_64-pyinstaller"):
+            self.assertIn(package, listed)
+        lock = ROOT / "packaging/windows/msys2-packages.lock"
+        if lock.exists():
+            pinned = [line.split() for line in lock.read_text(encoding="utf-8").splitlines() if line and not line.startswith("#")]
+            names = {name.rsplit("-", 3)[0] for name, _sum in pinned}
+            for name, digest in pinned:
+                self.assertRegex(name, r"^mingw-w64-ucrt-x86_64-[\w.+-]+-[^-]+-\d+-any\.pkg\.tar\.(zst|xz)$")
+                self.assertRegex(digest, r"^[0-9a-f]{64}$")
+            for package in listed:
+                if package.startswith("mingw-w64-"):
+                    self.assertIn(package, names)
+        self.assertIn("schedule", triggers("msys2-lock.yml"))
+
     def test_draft_release_only_drafts(self) -> None:
         draft = [s for s in WORKFLOWS["draft-release.yml"]["jobs"]["draft"]["steps"] if "run" in s]
         self.assertEqual(len(draft), 1)
