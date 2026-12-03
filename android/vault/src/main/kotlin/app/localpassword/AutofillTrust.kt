@@ -10,11 +10,7 @@ import org.json.JSONObject
  * domain, so [webDomain] is only believed when [trustedBrowser] is true: the app is
  * a browser on the allowlist and signed with that browser's certificate.
  */
-data class AutofillOrigin(
-    val packageName: String,
-    val webDomain: String?,
-    val trustedBrowser: Boolean,
-) {
+data class AutofillOrigin(val packageName: String, val webDomain: String?, val trustedBrowser: Boolean) {
     /** The site to match saved URLs against, or null when only the app can be identified. */
     val site: String? get() = webDomain?.takeIf { trustedBrowser }
 
@@ -84,7 +80,7 @@ object AutofillTrust {
         origin: AutofillOrigin,
         name: String,
         username: String,
-        password: String,
+        password: String
     ): List<SavedPassword> {
         val now = Vault.utcNow()
         val site = origin.site?.let { SiteMatch.host(it) }
@@ -94,7 +90,7 @@ object AutofillTrust {
             username = username.trim(),
             url = site?.let { "https://$it" }.orEmpty(),
             created = now,
-            modified = now,
+            modified = now
         )
         return Vault.addEntry(items, if (site == null) withLinkedApp(entry, origin.packageName) else entry)
     }

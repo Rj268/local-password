@@ -2,21 +2,10 @@
 
 package app.localpassword
 
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.LiveRegionMode
 import android.net.Uri
 import android.provider.Settings
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
@@ -31,7 +20,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
@@ -39,39 +31,47 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.ui.res.pluralStringResource
-import kotlinx.coroutines.delay
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -80,6 +80,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.delay
 
 private val Green: Color @Composable get() = MaterialTheme.colorScheme.primary
 private val Muted: Color @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant
@@ -104,7 +105,9 @@ private fun LocalPasswordContent(model: PasswordModel) {
     DisposableEffect(enrollmentCipher, activity) {
         val host = activity as? FragmentActivity
         val prompt = if (enrollmentCipher != null && host != null) {
-            BiometricPrompt(host, ContextCompat.getMainExecutor(host),
+            BiometricPrompt(
+                host,
+                ContextCompat.getMainExecutor(host),
                 object : BiometricPrompt.AuthenticationCallback() {
                     override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                         model.completeBiometricEnrollment(result.cryptoObject?.cipher)
@@ -114,7 +117,8 @@ private fun LocalPasswordContent(model: PasswordModel) {
                         model.cancelBiometricEnrollment()
                         model.error = resources.getString(R.string.biometric_setup_cancelled_your_passphrase_still)
                     }
-                }).also {
+                }
+            ).also {
                 try {
                     it.authenticate(
                         BiometricPrompt.PromptInfo.Builder()
@@ -123,14 +127,16 @@ private fun LocalPasswordContent(model: PasswordModel) {
                             .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
                             .setNegativeButtonText(resources.getString(R.string.cancel))
                             .build(),
-                        BiometricPrompt.CryptoObject(enrollmentCipher),
+                        BiometricPrompt.CryptoObject(enrollmentCipher)
                     )
                 } catch (_: Exception) {
                     model.cancelBiometricEnrollment()
                     model.error = resources.getString(R.string.biometric_setup_could_not_start_your)
                 }
             }
-        } else null
+        } else {
+            null
+        }
         onDispose { prompt?.cancelAuthentication() }
     }
     val importVault = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
@@ -165,7 +171,10 @@ private fun LocalPasswordContent(model: PasswordModel) {
         try {
             val output = context.contentResolver.openOutputStream(uri)
                 ?: throw java.io.IOException(resources.getString(R.string.could_not_open_the_selected_destination))
-            output.use { it.write(bytes); it.flush() }
+            output.use {
+                it.write(bytes)
+                it.flush()
+            }
             model.status = resources.getString(R.string.encrypted_vault_backup_written_keep_it)
             model.error = ""
         } catch (exc: Exception) {
@@ -180,7 +189,10 @@ private fun LocalPasswordContent(model: PasswordModel) {
         try {
             val output = context.contentResolver.openOutputStream(uri)
                 ?: throw java.io.IOException(resources.getString(R.string.could_not_open_the_selected_destination))
-            output.use { it.write(text.toByteArray(Charsets.UTF_8)); it.flush() }
+            output.use {
+                it.write(text.toByteArray(Charsets.UTF_8))
+                it.flush()
+            }
             model.status = resources.getString(R.string.diagnostics_exported)
             model.error = ""
         } catch (exc: Exception) {
@@ -194,7 +206,10 @@ private fun LocalPasswordContent(model: PasswordModel) {
         try {
             val output = context.contentResolver.openOutputStream(uri)
                 ?: throw java.io.IOException(resources.getString(R.string.could_not_open_the_selected_destination))
-            output.use { it.write(bytes); it.flush() }
+            output.use {
+                it.write(bytes)
+                it.flush()
+            }
             model.status = resources.getString(R.string.plaintext_csv_exported_protect_the_file)
             model.error = ""
         } catch (exc: Exception) {
@@ -212,10 +227,12 @@ private fun LocalPasswordContent(model: PasswordModel) {
                         model.scheduleBackgroundLock()
                     }
                 }
+
                 Lifecycle.Event.ON_START -> {
                     model.cancelBackgroundLock()
                     model.refreshFromFile()
                 }
+
                 else -> Unit
             }
         }
@@ -223,34 +240,45 @@ private fun LocalPasswordContent(model: PasswordModel) {
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-        Surface(modifier = Modifier.fillMaxSize(), color = page) {
-            if (model.appLocked) {
-                AppLockPane(model, ink, muted)
-            } else {
-                AppShell(model.section, onSectionChange = { model.closeEntry(); model.section = it }, detailKey = model.selectedEntryName) {
-                    if (model.section == "create") {
-                        CreatePane(model)
-                    } else if (model.section == "saved") {
-                        SavedPane(model, onImportCsv = launchCsvImport)
-                    } else {
-                        SettingsPane(
-                            model,
-                            muted,
-                            onImport = { importVault.launch(arrayOf("*/*")) },
-                            onImportCsv = launchCsvImport,
-                            onExportCsv = { exportCsv.launch("local-password.csv") },
-                            onExport = { exportVault.launch("saved.vault") },
-                            onChooseSyncFolder = { chooseSyncFolder.launch(null) },
-                            onExportDiagnostics = { exportDiagnostics.launch("local-password-diagnostics.json") },
-                        )
-                    }
-                    if (model.error.isNotEmpty()) {
-                        Text(model.error, color = Danger, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-                    }
-                    Text(model.status, color = muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+    Surface(modifier = Modifier.fillMaxSize(), color = page) {
+        if (model.appLocked) {
+            AppLockPane(model, ink, muted)
+        } else {
+            AppShell(model.section, onSectionChange = {
+                model.closeEntry()
+                model.section = it
+            }, detailKey = model.selectedEntryName) {
+                if (model.section == "create") {
+                    CreatePane(model)
+                } else if (model.section == "saved") {
+                    SavedPane(model, onImportCsv = launchCsvImport)
+                } else {
+                    SettingsPane(
+                        model,
+                        muted,
+                        onImport = { importVault.launch(arrayOf("*/*")) },
+                        onImportCsv = launchCsvImport,
+                        onExportCsv = { exportCsv.launch("local-password.csv") },
+                        onExport = { exportVault.launch("saved.vault") },
+                        onChooseSyncFolder = { chooseSyncFolder.launch(null) },
+                        onExportDiagnostics = { exportDiagnostics.launch("local-password-diagnostics.json") }
+                    )
                 }
+                if (model.error.isNotEmpty()) {
+                    Text(model.error, color = Danger, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                }
+                Text(
+                    model.status,
+                    color = muted,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.semantics {
+                        liveRegion =
+                            LiveRegionMode.Polite
+                    }
+                )
             }
         }
+    }
 
     if (model.askNewPassphrase) {
         PassphraseDialog(
@@ -260,7 +288,7 @@ private fun LocalPasswordContent(model: PasswordModel) {
             busy = model.busy,
             error = model.error,
             strength = model::passphraseStrength,
-            onDismiss = model::cancelNewVault,
+            onDismiss = model::cancelNewVault
         ) { phrase, again -> model.createVault(phrase, again) }
     }
     if (model.askUnlock) {
@@ -270,7 +298,7 @@ private fun LocalPasswordContent(model: PasswordModel) {
             confirm = false,
             busy = model.busy,
             error = model.error,
-            onDismiss = { model.askUnlock = false },
+            onDismiss = { model.askUnlock = false }
         ) { phrase, _ -> model.unlock(phrase, thenSave = model.section == "create" && model.current.isNotEmpty()) }
     }
     if (model.askChangeCurrent) {
@@ -280,7 +308,7 @@ private fun LocalPasswordContent(model: PasswordModel) {
             confirm = false,
             busy = model.busy,
             error = model.error,
-            onDismiss = { model.cancelChangePassphrase() },
+            onDismiss = { model.cancelChangePassphrase() }
         ) { phrase, _ -> model.confirmChangeCurrent(phrase) }
     }
     if (model.askChangeNew) {
@@ -291,7 +319,7 @@ private fun LocalPasswordContent(model: PasswordModel) {
             busy = model.busy,
             error = model.error,
             strength = model::passphraseStrength,
-            onDismiss = { model.cancelChangePassphrase() },
+            onDismiss = { model.cancelChangePassphrase() }
         ) { phrase, again -> model.confirmChangeNew(phrase, again) }
     }
     val offerCode = model.offerCode
@@ -311,7 +339,7 @@ private fun LocalPasswordContent(model: PasswordModel) {
             },
             confirmButton = {
                 TextButton(onClick = { model.cancelOffer() }) { Text(stringResource(R.string.cancel)) }
-            },
+            }
         )
     }
     if (model.askReceive) {
@@ -329,17 +357,23 @@ private fun LocalPasswordContent(model: PasswordModel) {
             },
             dismissButton = {
                 TextButton(onClick = model::cancelVaultImport) { Text(stringResource(R.string.cancel)) }
-            },
+            }
         )
     }
     if (model.askImportPassphrase) {
         PassphraseDialog(
-            title = if (model.pendingImportSource == "Wi-Fi transfer") stringResource(R.string.verify_received_vault) else stringResource(R.string.verify_backup),
+            title = if (model.pendingImportSource ==
+                "Wi-Fi transfer"
+            ) {
+                stringResource(R.string.verify_received_vault)
+            } else {
+                stringResource(R.string.verify_backup)
+            },
             body = stringResource(R.string.enter_the_passphrase_or_recovery_key),
             confirm = false,
             busy = model.busy,
             error = model.error,
-            onDismiss = { if (!model.busy) model.cancelVaultImport() },
+            onDismiss = { if (!model.busy) model.cancelVaultImport() }
         ) { phrase, _ -> model.unlockImportedVault(phrase) }
     }
     if (model.askJoinPassphrase) {
@@ -349,7 +383,7 @@ private fun LocalPasswordContent(model: PasswordModel) {
             confirm = false,
             busy = model.busy,
             error = model.error,
-            onDismiss = { model.cancelJoin() },
+            onDismiss = { model.cancelJoin() }
         ) { phrase, _ -> model.joinOtherDevice(phrase) }
     }
     if (model.pendingJoin != null) {
@@ -362,7 +396,7 @@ private fun LocalPasswordContent(model: PasswordModel) {
             },
             dismissButton = {
                 TextButton(onClick = model::cancelJoin) { Text(stringResource(R.string.cancel)) }
-            },
+            }
         )
     }
     if (model.askIncomingPassphrase) {
@@ -372,7 +406,7 @@ private fun LocalPasswordContent(model: PasswordModel) {
             confirm = false,
             busy = model.busy,
             error = model.error,
-            onDismiss = { model.dismissIncoming() },
+            onDismiss = { model.dismissIncoming() }
         ) { phrase, _ -> model.mergeWithIncomingPassphrase(phrase) }
     }
     val recovery = model.recoveryKey
@@ -387,11 +421,11 @@ private fun LocalPasswordContent(model: PasswordModel) {
                         recovery,
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp,
+                        fontSize = 16.sp
                     )
                     Text(
                         stringResource(R.string.it_opens_your_saved_passwords_if),
-                        color = Muted,
+                        color = Muted
                     )
                 }
             },
@@ -400,7 +434,7 @@ private fun LocalPasswordContent(model: PasswordModel) {
             },
             dismissButton = {
                 TextButton(onClick = { model.copy(recovery) }) { Text(stringResource(R.string.copy)) }
-            },
+            }
         )
     }
     if (recovery != null && checkPositions != null) {
@@ -420,9 +454,9 @@ private fun LocalPasswordContent(model: PasswordModel) {
                             keyboardOptions = KeyboardOptions(
                                 autoCorrectEnabled = false,
                                 keyboardType = KeyboardType.Password,
-                                imeAction = if (index == checkPositions.lastIndex) ImeAction.Done else ImeAction.Next,
+                                imeAction = if (index == checkPositions.lastIndex) ImeAction.Done else ImeAction.Next
                             ),
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth()
                         )
                     }
                     if (model.recoveryCheckError.isNotEmpty()) {
@@ -435,7 +469,7 @@ private fun LocalPasswordContent(model: PasswordModel) {
             },
             dismissButton = {
                 TextButton(onClick = model::showRecoveryKeyAgain) { Text(stringResource(R.string.show_key_again)) }
-            },
+            }
         )
     }
     if (model.askEnableBiometric) {
@@ -445,7 +479,7 @@ private fun LocalPasswordContent(model: PasswordModel) {
             confirm = false,
             busy = model.busy,
             error = model.error,
-            onDismiss = { model.askEnableBiometric = false },
+            onDismiss = { model.askEnableBiometric = false }
         ) { phrase, _ -> model.confirmEnableBiometric(phrase) }
     }
     if (model.askEnableAppLock) {
@@ -455,7 +489,7 @@ private fun LocalPasswordContent(model: PasswordModel) {
             confirm = false,
             busy = model.busy,
             error = model.error,
-            onDismiss = { model.askEnableAppLock = false },
+            onDismiss = { model.askEnableAppLock = false }
         ) { phrase, _ -> model.confirmEnableAppLock(phrase) }
     }
 }
@@ -483,7 +517,10 @@ private fun AppLockPane(model: PasswordModel, ink: Color, muted: Color) {
 
     fun promptBiometric() {
         if (!lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) ||
-            activePrompt != null || model.busy) return
+            activePrompt != null || model.busy
+        ) {
+            return
+        }
         val host = activity ?: return
         biometricPrompted = true
         val generation = ++promptGeneration
@@ -516,19 +553,19 @@ private fun AppLockPane(model: PasswordModel, ink: Color, muted: Color) {
                     model.error = errString.toString()
                     showPassphrase = true
                 }
-            },
+            }
         )
         activePrompt = prompt
         try {
-        prompt.authenticate(
-            BiometricPrompt.PromptInfo.Builder()
-                .setTitle(resources.getString(R.string.unlock_local_password))
-                .setSubtitle(resources.getString(R.string.confirm_fingerprint_or_face))
-                .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
-                .setNegativeButtonText(resources.getString(R.string.use_passphrase))
-                .build(),
-            BiometricPrompt.CryptoObject(cipher),
-        )
+            prompt.authenticate(
+                BiometricPrompt.PromptInfo.Builder()
+                    .setTitle(resources.getString(R.string.unlock_local_password))
+                    .setSubtitle(resources.getString(R.string.confirm_fingerprint_or_face))
+                    .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+                    .setNegativeButtonText(resources.getString(R.string.use_passphrase))
+                    .build(),
+                BiometricPrompt.CryptoObject(cipher)
+            )
         } catch (_: Exception) {
             activePrompt = null
             showPassphrase = true
@@ -544,6 +581,7 @@ private fun AppLockPane(model: PasswordModel, ink: Color, muted: Color) {
                 Lifecycle.Event.ON_RESUME -> {
                     resumed = true
                 }
+
                 Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP -> {
                     resumed = false
                     promptGeneration++
@@ -551,6 +589,7 @@ private fun AppLockPane(model: PasswordModel, ink: Color, muted: Color) {
                     activePrompt = null
                     biometricPrompted = false
                 }
+
                 else -> Unit
             }
         }
@@ -580,10 +619,16 @@ private fun AppLockPane(model: PasswordModel, ink: Color, muted: Color) {
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 40.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(stringResource(R.string.on_this_phone), color = Green, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 1.5.sp)
+            Text(
+                stringResource(R.string.on_this_phone),
+                color = Green,
+                fontWeight = FontWeight.Bold,
+                fontSize = 11.sp,
+                letterSpacing = 1.5.sp
+            )
             Text(stringResource(R.string.local_password), color = ink, fontWeight = FontWeight.Bold, fontSize = 32.sp)
         }
         ScreenSurface {
@@ -596,12 +641,12 @@ private fun AppLockPane(model: PasswordModel, ink: Color, muted: Color) {
                 TextButton(
                     onClick = { showPassphrase = !showPassphrase },
                     enabled = !model.busy,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
                         if (showPassphrase) stringResource(R.string.hide_passphrase) else stringResource(R.string.use_passphrase_instead),
                         color = Green,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.Bold
                     )
                 }
             } else {
@@ -615,12 +660,12 @@ private fun AppLockPane(model: PasswordModel, ink: Color, muted: Color) {
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth()
                 )
                 PrimaryActionButton(
                     if (biometricReady) stringResource(R.string.unlock_with_passphrase) else stringResource(R.string.unlock),
                     model.busy,
-                    fillMaxWidth = true,
+                    fillMaxWidth = true
                 ) {
                     model.unlock(phrase, thenSave = false)
                 }
@@ -635,12 +680,7 @@ private fun AppLockPane(model: PasswordModel, ink: Color, muted: Color) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun CredentialDetailsContent(
-    model: PasswordModel,
-    item: SavedPassword,
-    ink: Color,
-    muted: Color,
-) {
+fun CredentialDetailsContent(model: PasswordModel, item: SavedPassword, ink: Color, muted: Color) {
     val resources = LocalResources.current
     var more by remember(item.name) { mutableStateOf(false) }
     Column(
@@ -648,7 +688,7 @@ fun CredentialDetailsContent(
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.shapes.medium)
             .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text(
             buildString {
@@ -658,7 +698,7 @@ fun CredentialDetailsContent(
             },
             color = ink,
             fontWeight = FontWeight.Bold,
-            fontSize = 17.sp,
+            fontSize = 17.sp
         )
         val meta = listOf(item.username, item.category).filter { it.isNotEmpty() }
         if (meta.isNotEmpty()) {
@@ -685,8 +725,12 @@ fun CredentialDetailsContent(
         if (model.revealed == item.name) {
             Text(item.password, color = ink, fontFamily = FontFamily.Monospace)
         } else {
-            Text("••••••••••••", color = muted, fontFamily = FontFamily.Monospace,
-                modifier = Modifier.semantics { contentDescription = resources.getString(R.string.password_hidden) })
+            Text(
+                "••••••••••••",
+                color = muted,
+                fontFamily = FontFamily.Monospace,
+                modifier = Modifier.semantics { contentDescription = resources.getString(R.string.password_hidden) }
+            )
         }
         if (item.notes.isNotBlank()) {
             Text(item.notes, color = muted, fontSize = 13.sp)
@@ -696,7 +740,7 @@ fun CredentialDetailsContent(
         }
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalArrangement = Arrangement.spacedBy(0.dp),
+            verticalArrangement = Arrangement.spacedBy(0.dp)
         ) {
             TextButton(onClick = { model.revealed = if (model.revealed == item.name) null else item.name }) {
                 Text(if (model.revealed == item.name) stringResource(R.string.hide) else stringResource(R.string.show), color = Green)
@@ -715,7 +759,7 @@ fun CredentialDetailsContent(
         if (more) {
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalArrangement = Arrangement.spacedBy(0.dp),
+                verticalArrangement = Arrangement.spacedBy(0.dp)
             ) {
                 TextButton(onClick = { model.requestRemove(item) }, enabled = !model.busy) {
                     Text(stringResource(R.string.remove_entry), color = Danger)
@@ -731,7 +775,16 @@ fun CredentialDetailsContent(
                 }
                 Vault.optionalCopyFields(item).forEach { (label, value) ->
                     TextButton(onClick = { model.copySavedSecret(item, value) }) {
-                        Text(if (label == "Copy URL") stringResource(R.string.copy_url) else stringResource(R.string.copy_notes), color = Green)
+                        Text(
+                            if (label ==
+                                "Copy URL"
+                            ) {
+                                stringResource(R.string.copy_url)
+                            } else {
+                                stringResource(R.string.copy_notes)
+                            },
+                            color = Green
+                        )
                     }
                     if (label == "Copy URL" && Vault.browseableUrl(item.url) != null) {
                         TextButton(onClick = { model.openUrl(item.url) }) {
@@ -798,7 +851,7 @@ private fun OneTimeCode(model: PasswordModel, item: SavedPassword, ink: Color) {
             pluralStringResource(R.plurals.one_time_code_changes_in, left, Totp.grouped(code), left),
             color = ink,
             fontFamily = FontFamily.Monospace,
-            modifier = Modifier.align(Alignment.CenterVertically),
+            modifier = Modifier.align(Alignment.CenterVertically)
         )
         TextButton(onClick = { model.copySavedSecret(item, code) }, modifier = Modifier.semantics { contentDescription = copyLabel }) {
             Text(stringResource(R.string.copy_code), color = Green)
@@ -814,7 +867,7 @@ fun SavedPaneDialogs(model: PasswordModel, muted: Color, ink: Color) {
             busy = model.busy,
             error = model.error,
             onCancel = { model.cancelRename() },
-            onRename = { model.confirmRename(it) },
+            onRename = { model.confirmRename(it) }
         )
     }
     model.categorizing?.let { item ->
@@ -823,7 +876,7 @@ fun SavedPaneDialogs(model: PasswordModel, muted: Color, ink: Color) {
             busy = model.busy,
             error = model.error,
             onCancel = { model.cancelCategory() },
-            onSave = { model.confirmCategory(it) },
+            onSave = { model.confirmCategory(it) }
         )
     }
     model.editingUsername?.let { item ->
@@ -832,7 +885,7 @@ fun SavedPaneDialogs(model: PasswordModel, muted: Color, ink: Color) {
             busy = model.busy,
             error = model.error,
             onCancel = { model.cancelUsername() },
-            onSave = { model.confirmUsername(it) },
+            onSave = { model.confirmUsername(it) }
         )
     }
     model.editingUrl?.let { item ->
@@ -841,7 +894,7 @@ fun SavedPaneDialogs(model: PasswordModel, muted: Color, ink: Color) {
             busy = model.busy,
             error = model.error,
             onCancel = { model.cancelUrl() },
-            onSave = { model.confirmUrl(it) },
+            onSave = { model.confirmUrl(it) }
         )
     }
     model.editingNotes?.let { item ->
@@ -850,7 +903,7 @@ fun SavedPaneDialogs(model: PasswordModel, muted: Color, ink: Color) {
             busy = model.busy,
             error = model.error,
             onCancel = { model.cancelNotes() },
-            onSave = { model.confirmNotes(it) },
+            onSave = { model.confirmNotes(it) }
         )
     }
     model.historyFor?.let { item ->
@@ -860,48 +913,50 @@ fun SavedPaneDialogs(model: PasswordModel, muted: Color, ink: Color) {
                 onDismissRequest = { restoreIndex = null },
                 title = { Text(stringResource(R.string.restore_previous_password)) },
                 text = { Text(stringResource(R.string.this_changes_the_saved_password_for, item.name)) },
-                confirmButton = { TextButton(enabled = !model.busy, onClick = {
-                    restoreIndex?.let(model::restorePrevious)
-                    restoreIndex = null
-                }) { Text(stringResource(R.string.restore_in_vault)) } },
-                dismissButton = { TextButton(onClick = { restoreIndex = null }) { Text(stringResource(R.string.cancel)) } },
+                confirmButton = {
+                    TextButton(enabled = !model.busy, onClick = {
+                        restoreIndex?.let(model::restorePrevious)
+                        restoreIndex = null
+                    }) { Text(stringResource(R.string.restore_in_vault)) }
+                },
+                dismissButton = { TextButton(onClick = { restoreIndex = null }) { Text(stringResource(R.string.cancel)) } }
             )
         } else {
-        AlertDialog(
-            onDismissRequest = { model.cancelHistory() },
-            title = { Text(stringResource(R.string.previous_passwords)) },
-            text = {
-                Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        stringResource(R.string.earlier_passwords_for_copy_one_or, item.name, Vault.MAX_PASSWORD_HISTORY),
-                        color = muted,
-                    )
-                    item.history.forEachIndexed { index, revision ->
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(
-                                if (revision.replacedAt.isNotEmpty()) {
-                                    stringResource(R.string.replaced, revision.replacedAt)
-                                } else {
-                                    stringResource(R.string.previous_2, index + 1)
-                                },
-                                color = ink,
-                                modifier = Modifier.weight(1f),
-                                fontSize = 13.sp,
-                            )
-                            TextButton(onClick = { model.copyPrevious(revision.password) }) {
-                                Text(stringResource(R.string.copy))
-                            }
-                            TextButton(onClick = { restoreIndex = index }, enabled = !model.busy) {
-                                Text(stringResource(R.string.restore))
+            AlertDialog(
+                onDismissRequest = { model.cancelHistory() },
+                title = { Text(stringResource(R.string.previous_passwords)) },
+                text = {
+                    Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            stringResource(R.string.earlier_passwords_for_copy_one_or, item.name, Vault.MAX_PASSWORD_HISTORY),
+                            color = muted
+                        )
+                        item.history.forEachIndexed { index, revision ->
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(
+                                    if (revision.replacedAt.isNotEmpty()) {
+                                        stringResource(R.string.replaced, revision.replacedAt)
+                                    } else {
+                                        stringResource(R.string.previous_2, index + 1)
+                                    },
+                                    color = ink,
+                                    modifier = Modifier.weight(1f),
+                                    fontSize = 13.sp
+                                )
+                                TextButton(onClick = { model.copyPrevious(revision.password) }) {
+                                    Text(stringResource(R.string.copy))
+                                }
+                                TextButton(onClick = { restoreIndex = index }, enabled = !model.busy) {
+                                    Text(stringResource(R.string.restore))
+                                }
                             }
                         }
                     }
+                },
+                confirmButton = {
+                    TextButton(onClick = { model.cancelHistory() }) { Text(stringResource(R.string.close)) }
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = { model.cancelHistory() }) { Text(stringResource(R.string.close)) }
-            },
-        )
+            )
         }
     }
     model.pendingRemove?.let { item ->
@@ -914,7 +969,7 @@ fun SavedPaneDialogs(model: PasswordModel, muted: Color, ink: Color) {
             },
             dismissButton = {
                 TextButton(onClick = { model.cancelRemove() }) { Text(stringResource(R.string.cancel)) }
-            },
+            }
         )
     }
     model.pendingSaveReplacement?.let { pending ->
@@ -922,8 +977,12 @@ fun SavedPaneDialogs(model: PasswordModel, muted: Color, ink: Color) {
             onDismissRequest = { model.cancelSaveReplacement() },
             title = { Text(stringResource(R.string.replace_existing_password)) },
             text = { Text(stringResource(R.string.already_saved_replace_only_the_password, pending.first.name)) },
-            confirmButton = { TextButton(onClick = { model.confirmSaveReplacement() }, enabled = !model.busy) { Text(stringResource(R.string.replace_password)) } },
-            dismissButton = { TextButton(onClick = { model.cancelSaveReplacement() }) { Text(stringResource(R.string.cancel)) } },
+            confirmButton = {
+                TextButton(onClick = {
+                    model.confirmSaveReplacement()
+                }, enabled = !model.busy) { Text(stringResource(R.string.replace_password)) }
+            },
+            dismissButton = { TextButton(onClick = { model.cancelSaveReplacement() }) { Text(stringResource(R.string.cancel)) } }
         )
     }
     model.pendingReplace?.let { item ->
@@ -937,7 +996,7 @@ fun SavedPaneDialogs(model: PasswordModel, muted: Color, ink: Color) {
                 Text(
                     stringResource(R.string.replace_the_password_for_with_a, item.name) +
                         (if (reason.isNotEmpty()) " $reason" else "") +
-                        stringResource(R.string.the_new_password_is_saved_and),
+                        stringResource(R.string.the_new_password_is_saved_and)
                 )
             },
             confirmButton = {
@@ -947,22 +1006,18 @@ fun SavedPaneDialogs(model: PasswordModel, muted: Color, ink: Color) {
             },
             dismissButton = {
                 TextButton(onClick = { model.cancelReplace() }) { Text(stringResource(R.string.cancel)) }
-            },
+            }
         )
     }
     model.editing?.let { item ->
-        EditEntryDialog(item = item, busy = model.busy, error = model.error, onCancel = { model.cancelEdit() }, onSave = { model.saveEdit(it) })
+        EditEntryDialog(item = item, busy = model.busy, error = model.error, onCancel = {
+            model.cancelEdit()
+        }, onSave = { model.saveEdit(it) })
     }
 }
 
 @Composable
-private fun RenameEntryDialog(
-    item: SavedPassword,
-    busy: Boolean,
-    error: String,
-    onCancel: () -> Unit,
-    onRename: (String) -> Unit,
-) {
+private fun RenameEntryDialog(item: SavedPassword, busy: Boolean, error: String, onCancel: () -> Unit, onRename: (String) -> Unit) {
     var name by remember(item) { mutableStateOf(item.name) }
     AlertDialog(
         onDismissRequest = onCancel,
@@ -975,7 +1030,7 @@ private fun RenameEntryDialog(
                     onValueChange = { name = it },
                     label = { Text(stringResource(R.string.name)) },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth()
                 )
                 if (error.isNotEmpty()) {
                     Text(error, color = Danger)
@@ -989,18 +1044,12 @@ private fun RenameEntryDialog(
         },
         dismissButton = {
             TextButton(onClick = onCancel, enabled = !busy) { Text(stringResource(R.string.cancel)) }
-        },
+        }
     )
 }
 
 @Composable
-private fun CategoryEntryDialog(
-    item: SavedPassword,
-    busy: Boolean,
-    error: String,
-    onCancel: () -> Unit,
-    onSave: (String) -> Unit,
-) {
+private fun CategoryEntryDialog(item: SavedPassword, busy: Boolean, error: String, onCancel: () -> Unit, onSave: (String) -> Unit) {
     var category by remember(item) { mutableStateOf(item.category) }
     AlertDialog(
         onDismissRequest = onCancel,
@@ -1009,14 +1058,14 @@ private fun CategoryEntryDialog(
             Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     stringResource(R.string.category_for_pick_a_preset_or, item.name),
-                    color = Muted,
+                    color = Muted
                 )
                 OutlinedTextField(
                     value = category,
                     onValueChange = { category = it },
                     label = { Text(stringResource(R.string.category)) },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth()
                 )
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Vault.DEFAULT_CATEGORIES.take(4).forEach { label ->
@@ -1044,18 +1093,12 @@ private fun CategoryEntryDialog(
         },
         dismissButton = {
             TextButton(onClick = onCancel, enabled = !busy) { Text(stringResource(R.string.cancel)) }
-        },
+        }
     )
 }
 
 @Composable
-private fun UsernameEntryDialog(
-    item: SavedPassword,
-    busy: Boolean,
-    error: String,
-    onCancel: () -> Unit,
-    onSave: (String) -> Unit,
-) {
+private fun UsernameEntryDialog(item: SavedPassword, busy: Boolean, error: String, onCancel: () -> Unit, onSave: (String) -> Unit) {
     var username by remember(item) { mutableStateOf(item.username) }
     AlertDialog(
         onDismissRequest = onCancel,
@@ -1064,14 +1107,14 @@ private fun UsernameEntryDialog(
             Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     stringResource(R.string.username_for_leave_blank_to_clear, item.name),
-                    color = Muted,
+                    color = Muted
                 )
                 OutlinedTextField(
                     value = username,
                     onValueChange = { username = it },
                     label = { Text(stringResource(R.string.username)) },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth()
                 )
                 if (error.isNotEmpty()) {
                     Text(error, color = Danger)
@@ -1085,18 +1128,12 @@ private fun UsernameEntryDialog(
         },
         dismissButton = {
             TextButton(onClick = onCancel, enabled = !busy) { Text(stringResource(R.string.cancel)) }
-        },
+        }
     )
 }
 
 @Composable
-private fun UrlEntryDialog(
-    item: SavedPassword,
-    busy: Boolean,
-    error: String,
-    onCancel: () -> Unit,
-    onSave: (String) -> Unit,
-) {
+private fun UrlEntryDialog(item: SavedPassword, busy: Boolean, error: String, onCancel: () -> Unit, onSave: (String) -> Unit) {
     var url by remember(item) { mutableStateOf(item.url) }
     AlertDialog(
         onDismissRequest = onCancel,
@@ -1105,14 +1142,14 @@ private fun UrlEntryDialog(
             Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     stringResource(R.string.website_for_leave_blank_to_clear, item.name),
-                    color = Muted,
+                    color = Muted
                 )
                 OutlinedTextField(
                     value = url,
                     onValueChange = { url = it },
                     label = { Text(stringResource(R.string.url)) },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth()
                 )
                 if (error.isNotEmpty()) {
                     Text(error, color = Danger)
@@ -1126,18 +1163,12 @@ private fun UrlEntryDialog(
         },
         dismissButton = {
             TextButton(onClick = onCancel, enabled = !busy) { Text(stringResource(R.string.cancel)) }
-        },
+        }
     )
 }
 
 @Composable
-private fun NotesEntryDialog(
-    item: SavedPassword,
-    busy: Boolean,
-    error: String,
-    onCancel: () -> Unit,
-    onSave: (String) -> Unit,
-) {
+private fun NotesEntryDialog(item: SavedPassword, busy: Boolean, error: String, onCancel: () -> Unit, onSave: (String) -> Unit) {
     var notes by remember(item) { mutableStateOf(item.notes) }
     AlertDialog(
         onDismissRequest = onCancel,
@@ -1146,7 +1177,7 @@ private fun NotesEntryDialog(
             Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     stringResource(R.string.notes_for_are_stored_inside_the, item.name),
-                    color = Muted,
+                    color = Muted
                 )
                 OutlinedTextField(
                     value = notes,
@@ -1155,7 +1186,7 @@ private fun NotesEntryDialog(
                     supportingText = { Text(stringResource(R.string.n_2000_characters, notes.length)) },
                     isError = notes.length > 2000,
                     minLines = 3,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth()
                 )
                 if (error.isNotEmpty()) {
                     Text(error, color = Danger)
@@ -1169,18 +1200,12 @@ private fun NotesEntryDialog(
         },
         dismissButton = {
             TextButton(onClick = onCancel, enabled = !busy) { Text(stringResource(R.string.cancel)) }
-        },
+        }
     )
 }
 
 @Composable
-private fun EditEntryDialog(
-    item: SavedPassword,
-    busy: Boolean,
-    error: String,
-    onCancel: () -> Unit,
-    onSave: (SavedPassword) -> Unit,
-) {
+private fun EditEntryDialog(item: SavedPassword, busy: Boolean, error: String, onCancel: () -> Unit, onSave: (SavedPassword) -> Unit) {
     var name by remember(item) { mutableStateOf(item.name) }
     var username by remember(item) { mutableStateOf(item.username) }
     var url by remember(item) { mutableStateOf(item.url) }
@@ -1197,20 +1222,32 @@ private fun EditEntryDialog(
         title = { Text(stringResource(R.string.edit_saved_password)) },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(stringResource(R.string.name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = username, onValueChange = { username = it }, label = { Text(stringResource(R.string.username)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = url, onValueChange = { url = it }, label = { Text(stringResource(R.string.url)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = name, onValueChange = {
+                    name = it
+                }, label = { Text(stringResource(R.string.name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = username, onValueChange = {
+                    username = it
+                }, label = { Text(stringResource(R.string.username)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = url, onValueChange = {
+                    url = it
+                }, label = { Text(stringResource(R.string.url)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(
                     value = password,
                     onValueChange = { password = it },
                     label = { Text(stringResource(R.string.password)) },
                     singleLine = true,
-                    visualTransformation = if (showPassword) androidx.compose.ui.text.input.VisualTransformation.None else PasswordVisualTransformation(),
-                    modifier = Modifier.fillMaxWidth(),
+                    visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                    modifier = Modifier.fillMaxWidth()
                 )
-                TextButton(onClick = { showPassword = !showPassword }) { Text(if (showPassword) stringResource(R.string.hide_password) else stringResource(R.string.show_password)) }
-                OutlinedTextField(value = category, onValueChange = { category = it }, label = { Text(stringResource(R.string.category)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text(stringResource(R.string.notes)) }, modifier = Modifier.fillMaxWidth())
+                TextButton(onClick = {
+                    showPassword = !showPassword
+                }) { Text(if (showPassword) stringResource(R.string.hide_password) else stringResource(R.string.show_password)) }
+                OutlinedTextField(value = category, onValueChange = {
+                    category = it
+                }, label = { Text(stringResource(R.string.category)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = notes, onValueChange = {
+                    notes = it
+                }, label = { Text(stringResource(R.string.notes)) }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(
                     value = totp,
                     onValueChange = { totp = it.take(Totp.MAX_LENGTH) },
@@ -1218,13 +1255,19 @@ private fun EditEntryDialog(
                     supportingText = { Text(stringResource(R.string.two_factor_key_hint)) },
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth()
                 )
                 TextButton(onClick = { favorite = !favorite }) {
-                    Text(if (favorite) stringResource(R.string.favorite_on) else stringResource(R.string.favorite_off), color = if (favorite) Green else Muted)
+                    Text(
+                        if (favorite) stringResource(R.string.favorite_on) else stringResource(R.string.favorite_off),
+                        color = if (favorite) Green else Muted
+                    )
                 }
                 TextButton(onClick = { archived = !archived }) {
-                    Text(if (archived) stringResource(R.string.archived_on) else stringResource(R.string.archived_off), color = if (archived) Green else Muted)
+                    Text(
+                        if (archived) stringResource(R.string.archived_on) else stringResource(R.string.archived_off),
+                        color = if (archived) Green else Muted
+                    )
                 }
                 if (error.isNotEmpty()) {
                     Text(error, color = Danger)
@@ -1246,15 +1289,15 @@ private fun EditEntryDialog(
                             favorite = favorite,
                             archived = archived,
                             history = history,
-                            extras = item.extras + (Totp.KEY to totp),
-                        ),
+                            extras = item.extras + (Totp.KEY to totp)
+                        )
                     )
-                },
+                }
             ) { Text(stringResource(R.string.save)) }
         },
         dismissButton = {
             TextButton(onClick = onCancel, enabled = !busy) { Text(stringResource(R.string.cancel)) }
-        },
+        }
     )
 }
 
@@ -1268,23 +1311,29 @@ private fun SettingsPane(
     onExportCsv: () -> Unit,
     onExport: () -> Unit,
     onChooseSyncFolder: () -> Unit,
-    onExportDiagnostics: () -> Unit,
+    onExportDiagnostics: () -> Unit
 ) {
     val resources = LocalResources.current
     val context = LocalContext.current
     var showPrivacy by remember { mutableStateOf(false) }
     if (showPrivacy) {
         val policy = remember { context.assets.open("privacy-android.txt").bufferedReader().use { it.readText() } }
-        AlertDialog(onDismissRequest = { showPrivacy = false }, title = { Text(stringResource(R.string.privacy)) },
+        AlertDialog(
+            onDismissRequest = { showPrivacy = false },
+            title = { Text(stringResource(R.string.privacy)) },
             text = { Text(policy, modifier = Modifier.verticalScroll(rememberScrollState())) },
-            confirmButton = { TextButton(onClick = { showPrivacy = false }) { Text(stringResource(R.string.close)) } })
+            confirmButton = { TextButton(onClick = { showPrivacy = false }) { Text(stringResource(R.string.close)) } }
+        )
     }
     var showNotices by remember { mutableStateOf(false) }
     if (showNotices) {
         val notices = remember { context.assets.open("third_party_notices.txt").bufferedReader().use { it.readText() } }
-        AlertDialog(onDismissRequest = { showNotices = false }, title = { Text(stringResource(R.string.third_party_licenses)) },
+        AlertDialog(
+            onDismissRequest = { showNotices = false },
+            title = { Text(stringResource(R.string.third_party_licenses)) },
             text = { Text(notices, modifier = Modifier.verticalScroll(rememberScrollState())) },
-            confirmButton = { TextButton(onClick = { showNotices = false }) { Text(stringResource(R.string.close)) } })
+            confirmButton = { TextButton(onClick = { showNotices = false }) { Text(stringResource(R.string.close)) } }
+        )
     }
     val canBiometric = remember(context) {
         val manager = BiometricManager.from(context)
@@ -1293,31 +1342,45 @@ private fun SettingsPane(
     ScreenSurface {
         SettingsCard(
             title = stringResource(R.string.appearance),
-            description = stringResource(R.string.choose_a_theme_system_follows_your),
+            description = stringResource(R.string.choose_a_theme_system_follows_your)
         ) {
-            listOf("light" to stringResource(R.string.light), "dark" to stringResource(R.string.dark), "system" to stringResource(R.string.system)).forEach { (mode, label) ->
+            listOf(
+                "light" to stringResource(R.string.light),
+                "dark" to stringResource(R.string.dark),
+                "system" to stringResource(R.string.system)
+            ).forEach { (mode, label) ->
                 SettingsChoiceRow(
                     label = label,
                     selected = model.appearance == mode,
-                    onSelect = { model.chooseAppearance(mode) },
+                    onSelect = { model.chooseAppearance(mode) }
                 )
             }
         }
 
         SettingsCard(
             title = stringResource(R.string.app_lock),
-            description = stringResource(R.string.copied_passwords_clear_from_the_clipboard),
+            description = stringResource(R.string.copied_passwords_clear_from_the_clipboard)
         ) {
             SettingsSwitchRow(
                 label = stringResource(R.string.lock_the_app),
-                supportingText = if (model.appLockEnabled) stringResource(R.string.the_app_asks_you_to_unlock) else stringResource(R.string.the_generator_stays_open_saved_passwords),
+                supportingText = if (model.appLockEnabled) {
+                    stringResource(
+                        R.string.the_app_asks_you_to_unlock
+                    )
+                } else {
+                    stringResource(R.string.the_generator_stays_open_saved_passwords)
+                },
                 checked = model.appLockEnabled,
-                enabled = !model.busy && (model.hasVault() || model.appLockEnabled),
+                enabled = !model.busy && (model.hasVault() || model.appLockEnabled)
             ) { enabled ->
                 if (enabled) model.requestEnableAppLock() else model.disableAppLock()
             }
             if (!model.hasVault()) {
-                Text(stringResource(R.string.save_your_first_password_to_create), style = MaterialTheme.typography.bodyMedium, color = muted)
+                Text(
+                    stringResource(R.string.save_your_first_password_to_create),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = muted
+                )
             }
         }
         if (model.appLockEnabled || model.hasVault()) {
@@ -1327,18 +1390,18 @@ private fun SettingsPane(
                     stringResource(R.string.choose_when_the_app_locks_after)
                 } else {
                     stringResource(R.string.choose_when_saved_passwords_lock_after)
-                },
+                }
             ) {
                 listOf(
                     0 to stringResource(R.string.immediately),
                     60 to stringResource(R.string.n_1_min),
                     300 to stringResource(R.string.n_5_min),
-                    900 to stringResource(R.string.n_15_min),
+                    900 to stringResource(R.string.n_15_min)
                 ).forEach { (seconds, label) ->
                     SettingsChoiceRow(
                         label = label,
                         selected = model.autoLockSeconds == seconds,
-                        onSelect = { model.chooseAutoLockSeconds(seconds) },
+                        onSelect = { model.chooseAutoLockSeconds(seconds) }
                     )
                 }
                 if (model.appLockEnabled && canBiometric && model.hasVault()) {
@@ -1346,12 +1409,16 @@ private fun SettingsPane(
                         label = stringResource(R.string.biometric_unlock),
                         supportingText = stringResource(R.string.use_fingerprint_or_face_first_your),
                         checked = model.biometricEnabled,
-                        enabled = !model.busy,
+                        enabled = !model.busy
                     ) { enabled ->
                         if (enabled) model.requestEnableBiometric() else model.disableBiometric()
                     }
                 } else if (model.appLockEnabled && !canBiometric) {
-                    Text(stringResource(R.string.biometric_unlock_is_not_available_on), style = MaterialTheme.typography.bodyMedium, color = muted)
+                    Text(
+                        stringResource(R.string.biometric_unlock_is_not_available_on),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = muted
+                    )
                 }
                 val canLockNow = model.hasVault() && if (model.appLockEnabled) !model.appLocked else model.unlocked
                 PrimaryActionButton(stringResource(R.string.lock_now), enabled = canLockNow, fillMaxWidth = true) {
@@ -1362,24 +1429,26 @@ private fun SettingsPane(
 
         SettingsCard(
             title = stringResource(R.string.passphrase_and_recovery),
-            description = stringResource(R.string.changing_the_passphrase_reseals_the_vault),
+            description = stringResource(R.string.changing_the_passphrase_reseals_the_vault)
         ) {
             PrimaryActionButton(
                 stringResource(R.string.change_passphrase),
                 enabled = !model.busy && model.hasVault(),
-                fillMaxWidth = true,
+                fillMaxWidth = true
             ) { model.requestChangePassphrase() }
         }
 
         SettingsCard(
             title = stringResource(R.string.move_vault),
-            description = stringResource(R.string.wi_fi_send_keeps_the_passphrase),
+            description = stringResource(R.string.wi_fi_send_keeps_the_passphrase)
         ) {
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(AppSpacing.small),
-                verticalArrangement = Arrangement.spacedBy(AppSpacing.small),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.small)
             ) {
-                PrimaryActionButton(stringResource(R.string.send_vault), enabled = !model.busy && model.offerCode == null) { model.sendVault() }
+                PrimaryActionButton(stringResource(R.string.send_vault), enabled = !model.busy && model.offerCode == null) {
+                    model.sendVault()
+                }
                 PrimaryActionButton(stringResource(R.string.receive_vault), enabled = !model.busy) { model.askReceive = true }
                 PrimaryActionButton(stringResource(R.string.import_vault)) { onImport() }
                 PrimaryActionButton(stringResource(R.string.export_vault)) { onExport() }
@@ -1390,7 +1459,7 @@ private fun SettingsPane(
 
         SettingsCard(
             title = stringResource(R.string.sync_folder),
-            description = stringResource(R.string.sync_folder_description),
+            description = stringResource(R.string.sync_folder_description)
         ) {
             LaunchedEffect(model.syncing) { model.loadSyncFolderName() }
             Text(
@@ -1399,13 +1468,15 @@ private fun SettingsPane(
                     model.syncFolderName.isNotEmpty() -> stringResource(R.string.syncing_through, model.syncFolderName)
                     else -> stringResource(R.string.syncing_through_chosen_folder)
                 },
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodyMedium
             )
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(AppSpacing.small),
-                verticalArrangement = Arrangement.spacedBy(AppSpacing.small),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.small)
             ) {
-                PrimaryActionButton(stringResource(R.string.choose_sync_folder), enabled = !model.busy && model.hasVault()) { onChooseSyncFolder() }
+                PrimaryActionButton(stringResource(R.string.choose_sync_folder), enabled = !model.busy && model.hasVault()) {
+                    onChooseSyncFolder()
+                }
                 PrimaryActionButton(stringResource(R.string.sync_now), enabled = !model.busy && model.syncing) { model.syncNow() }
                 PrimaryActionButton(stringResource(R.string.turn_off_sync), enabled = !model.busy && model.syncing) { model.turnOffSync() }
             }
@@ -1419,22 +1490,22 @@ private fun SettingsPane(
                     model.syncStatus,
                     style = MaterialTheme.typography.bodySmall,
                     color = muted,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                 )
             }
         }
 
         SettingsCard(
             title = stringResource(R.string.android_autofill),
-            description = stringResource(R.string.use_local_password_to_fill_saved),
+            description = stringResource(R.string.use_local_password_to_fill_saved)
         ) {
             PrimaryActionButton(stringResource(R.string.choose_autofill_service), fillMaxWidth = true) {
                 try {
                     context.startActivity(
                         android.content.Intent(
                             Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE,
-                            Uri.parse("package:${context.packageName}"),
-                        ),
+                            Uri.parse("package:${context.packageName}")
+                        )
                     )
                 } catch (_: Exception) {
                     model.error = resources.getString(R.string.open_android_settings_and_choose_local)
@@ -1444,11 +1515,11 @@ private fun SettingsPane(
 
         SettingsCard(
             title = stringResource(R.string.accessibility),
-            description = stringResource(R.string.text_size_follows_android_s_display),
+            description = stringResource(R.string.text_size_follows_android_s_display)
         ) { }
         SettingsCard(
             title = stringResource(R.string.diagnostics),
-            description = stringResource(R.string.diagnostics_description),
+            description = stringResource(R.string.diagnostics_description)
         ) {
             LaunchedEffect(Unit) { model.refreshDiagnostics() }
             SettingsSwitchRow(
@@ -1459,12 +1530,12 @@ private fun SettingsPane(
                     else -> pluralStringResource(R.plurals.diagnostics_recorded, model.diagnosticsCount, model.diagnosticsCount)
                 },
                 checked = model.crashDiagnosticsEnabled,
-                enabled = true,
+                enabled = true
             ) { enabled -> model.setCrashDiagnostics(enabled) }
             PrimaryActionButton(
                 stringResource(R.string.export_diagnostics),
                 enabled = model.diagnosticsCount > 0,
-                fillMaxWidth = true,
+                fillMaxWidth = true
             ) { onExportDiagnostics() }
         }
         SettingsCard(title = stringResource(R.string.about_local_password)) {
@@ -1474,9 +1545,13 @@ private fun SettingsPane(
             }
             Text(stringResource(R.string.version, version), style = MaterialTheme.typography.bodyMedium)
             Text(stringResource(R.string.your_vault_is_stored_on_this))
-            Text(stringResource(R.string.passphrases_use_the_eff_large_wordlist),
-                style = MaterialTheme.typography.bodySmall)
-            TextButton(onClick = { model.openUrl("https://github.com/Rj268/local-password") }) { Text(stringResource(R.string.source_code_and_licenses)) }
+            Text(
+                stringResource(R.string.passphrases_use_the_eff_large_wordlist),
+                style = MaterialTheme.typography.bodySmall
+            )
+            TextButton(onClick = {
+                model.openUrl("https://github.com/Rj268/local-password")
+            }) { Text(stringResource(R.string.source_code_and_licenses)) }
             TextButton(onClick = { showPrivacy = true }) { Text(stringResource(R.string.privacy_information)) }
             TextButton(onClick = { showNotices = true }) { Text(stringResource(R.string.third_party_licenses)) }
         }
@@ -1484,25 +1559,25 @@ private fun SettingsPane(
 }
 
 @Composable
-private fun SettingsCard(
-    title: String,
-    description: String? = null,
-    content: @Composable ColumnScope.() -> Unit,
-) {
+private fun SettingsCard(title: String, description: String? = null, content: @Composable ColumnScope.() -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Column(
             modifier = Modifier.padding(AppSpacing.large),
             verticalArrangement = Arrangement.spacedBy(AppSpacing.small),
             content = {
                 Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-                if (description != null) Text(description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (description !=
+                    null
+                ) {
+                    Text(description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 content()
-            },
+            }
         )
     }
 }
@@ -1515,7 +1590,7 @@ private fun SettingsChoiceRow(label: String, selected: Boolean, onSelect: () -> 
             .heightIn(min = 52.dp)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onSelect)
             .padding(horizontal = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = Alignment.CenterVertically
     ) {
         RadioButton(selected = selected, onClick = null)
         Text(label, modifier = Modifier.padding(start = 8.dp), style = MaterialTheme.typography.bodyLarge)
@@ -1528,7 +1603,7 @@ private fun SettingsSwitchRow(
     supportingText: String,
     checked: Boolean,
     enabled: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
+    onCheckedChange: (Boolean) -> Unit
 ) {
     Row(
         modifier = Modifier
@@ -1537,7 +1612,7 @@ private fun SettingsSwitchRow(
             .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange)
             .padding(vertical = AppSpacing.small),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(AppSpacing.medium),
+        horizontalArrangement = Arrangement.spacedBy(AppSpacing.medium)
     ) {
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(label, style = MaterialTheme.typography.bodyLarge)
@@ -1546,33 +1621,53 @@ private fun SettingsSwitchRow(
         Switch(checked = checked, onCheckedChange = null, enabled = enabled)
     }
 }
+
 @Composable
 private fun PrimaryActionButton(
     label: String,
     busy: Boolean = false,
     enabled: Boolean = true,
     fillMaxWidth: Boolean = false,
-    onClick: () -> Unit,
+    onClick: () -> Unit
 ) {
     Button(
         onClick = onClick,
         enabled = enabled && !busy,
         modifier = Modifier
             .then(if (fillMaxWidth) Modifier.fillMaxWidth() else Modifier)
-            .heightIn(min = 48.dp),
+            .heightIn(min = 48.dp)
     ) {
         Text(label, style = MaterialTheme.typography.labelLarge)
     }
 }
+
 @Composable
 private fun Stepper(label: String, value: Int, min: Int, max: Int, ink: Color, muted: Color, onChange: (Int) -> Unit) {
     val resources = LocalResources.current
-    FlowRow(horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(AppSpacing.small), modifier = Modifier.fillMaxWidth()) {
+    FlowRow(
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalArrangement = Arrangement.spacedBy(AppSpacing.small),
+        modifier = Modifier.fillMaxWidth()
+    ) {
         Text(label, color = ink)
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = { onChange(value - 1) }, enabled = value > min, modifier = Modifier.semantics { contentDescription = resources.getString(R.string.decrease, label) }) { Text("−", color = Green, fontSize = 20.sp) }
+            TextButton(
+                onClick = { onChange(value - 1) },
+                enabled = value > min,
+                modifier = Modifier.semantics {
+                    contentDescription =
+                        resources.getString(R.string.decrease, label)
+                }
+            ) { Text("−", color = Green, fontSize = 20.sp) }
             Text(value.toString(), color = ink, fontWeight = FontWeight.Bold)
-            TextButton(onClick = { onChange(value + 1) }, enabled = value < max, modifier = Modifier.semantics { contentDescription = resources.getString(R.string.increase, label) }) { Text("+", color = Green, fontSize = 20.sp) }
+            TextButton(
+                onClick = { onChange(value + 1) },
+                enabled = value < max,
+                modifier = Modifier.semantics {
+                    contentDescription =
+                        resources.getString(R.string.increase, label)
+                }
+            ) { Text("+", color = Green, fontSize = 20.sp) }
         }
     }
 }
@@ -1592,14 +1687,14 @@ private fun ReceiveDialog(model: PasswordModel) {
                     onValueChange = { if (it.length <= 6) code = it },
                     label = { Text(stringResource(R.string.n_6_digit_code)) },
                     singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                 )
                 OutlinedTextField(
                     value = address,
                     onValueChange = { address = it },
                     label = { Text(stringResource(R.string.optional_address)) },
                     placeholder = { Text("192.168.1.20:12345") },
-                    singleLine = true,
+                    singleLine = true
                 )
                 if (model.error.isNotEmpty()) {
                     Text(model.error, color = Danger, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
@@ -1611,7 +1706,7 @@ private fun ReceiveDialog(model: PasswordModel) {
         },
         dismissButton = {
             TextButton(onClick = { model.askReceive = false }) { Text(stringResource(R.string.cancel)) }
-        },
+        }
     )
 }
 
@@ -1624,7 +1719,7 @@ private fun PassphraseDialog(
     error: String = "",
     strength: ((String) -> String)? = null,
     onDismiss: () -> Unit,
-    onSubmit: (String, String) -> Unit,
+    onSubmit: (String, String) -> Unit
 ) {
     var phrase by remember { mutableStateOf("") }
     var again by remember { mutableStateOf("") }
@@ -1638,20 +1733,28 @@ private fun PassphraseDialog(
                 Text(body)
                 OutlinedTextField(
                     value = phrase,
-                    onValueChange = { phrase = it; errorIsStale = true },
-                    label = { Text(if (confirm) stringResource(R.string.passphrase) else stringResource(R.string.passphrase_or_recovery_key)) },
+                    onValueChange = {
+                        phrase = it
+                        errorIsStale = true
+                    },
+                    label = {
+                        Text(if (confirm) stringResource(R.string.passphrase) else stringResource(R.string.passphrase_or_recovery_key))
+                    },
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
                 )
                 if (confirm) {
                     OutlinedTextField(
                         value = again,
-                        onValueChange = { again = it; errorIsStale = true },
+                        onValueChange = {
+                            again = it
+                            errorIsStale = true
+                        },
                         label = { Text(stringResource(R.string.repeat_the_passphrase)) },
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
                     )
                 }
                 if (strength != null) {
@@ -1659,12 +1762,12 @@ private fun PassphraseDialog(
                         Text(
                             strengthText,
                             style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                         )
                     }
                     Text(
                         stringResource(R.string.tip_four_random_words_such_as),
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodySmall
                     )
                 }
                 if (error.isNotEmpty() && !errorIsStale) {
@@ -1673,10 +1776,13 @@ private fun PassphraseDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { errorIsStale = false; onSubmit(phrase, again) }, enabled = !busy) { Text(stringResource(R.string.continue_action)) }
+            TextButton(onClick = {
+                errorIsStale = false
+                onSubmit(phrase, again)
+            }, enabled = !busy) { Text(stringResource(R.string.continue_action)) }
         },
         dismissButton = {
             TextButton(onClick = onDismiss, enabled = !busy) { Text(stringResource(R.string.cancel)) }
-        },
+        }
     )
 }

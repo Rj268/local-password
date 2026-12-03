@@ -26,7 +26,7 @@ internal val CSV_EXPORT_STEPS = listOf(
     CsvExportSteps("Bitwarden", R.string.csv_manager_bitwarden, R.string.csv_steps_bitwarden),
     CsvExportSteps("1Password", R.string.csv_manager_1password, R.string.csv_steps_1password),
     CsvExportSteps("LastPass", R.string.csv_manager_lastpass, R.string.csv_steps_lastpass),
-    CsvExportSteps("KeePassXC", R.string.csv_manager_keepassxc, R.string.csv_steps_keepassxc),
+    CsvExportSteps("KeePassXC", R.string.csv_manager_keepassxc, R.string.csv_steps_keepassxc)
 )
 
 @Composable
@@ -38,7 +38,7 @@ fun ImportFromAnotherApp(enabled: Boolean, onImportCsv: () -> Unit) {
         Button(onClick = onImportCsv, enabled = enabled) { Text(stringResource(R.string.import_passwords)) }
         TextButton(
             onClick = { showSteps = !showSteps },
-            modifier = Modifier.semantics { stateDescription = if (showSteps) expanded else collapsed },
+            modifier = Modifier.semantics { stateDescription = if (showSteps) expanded else collapsed }
         ) { Text(stringResource(R.string.how_to_export_from_another_password_manager)) }
         if (showSteps) {
             CSV_EXPORT_STEPS.forEach { step ->
@@ -47,7 +47,7 @@ fun ImportFromAnotherApp(enabled: Boolean, onImportCsv: () -> Unit) {
             Text(
                 stringResource(R.string.csv_export_note),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }

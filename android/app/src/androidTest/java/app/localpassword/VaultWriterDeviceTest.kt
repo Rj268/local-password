@@ -22,10 +22,14 @@ class VaultWriterDeviceTest {
         check(context.packageName == "app.localpassword.reviewtest") {
             "Device tests require the isolated reviewtest installation; never seed a real vault."
         }
-        val (blob, opened) = Vault.create(secret, "one two three four five six seven eight", listOf(
-            SavedPassword("Mail", "Synthetic-Mail-Password-42!"),
-            SavedPassword("Bank", "Synthetic-Bank-Password-42!"),
-        ))
+        val (blob, opened) = Vault.create(
+            secret,
+            "one two three four five six seven eight",
+            listOf(
+                SavedPassword("Mail", "Synthetic-Mail-Password-42!"),
+                SavedPassword("Bank", "Synthetic-Bank-Password-42!")
+            )
+        )
         opened.dek.fill(0)
         VaultFileStore.write(context, blob)
         model = onMain { PasswordModel(context.applicationContext as Application) }

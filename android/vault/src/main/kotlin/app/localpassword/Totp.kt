@@ -6,12 +6,7 @@ import java.util.Locale
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
-data class TotpConfig(
-    val secret: ByteArray,
-    val algorithm: String = "SHA1",
-    val digits: Int = 6,
-    val period: Int = 30,
-)
+data class TotpConfig(val secret: ByteArray, val algorithm: String = "SHA1", val digits: Int = 6, val period: Int = 30)
 
 /**
  * Time-based one-time codes (RFC 6238). The setup key lives in the entry's "totp"
@@ -20,17 +15,17 @@ data class TotpConfig(
 object Totp {
     const val KEY = "totp"
     const val MAX_LENGTH = 500
+
     // 80 bits, the shortest key in common use.
     private const val MIN_SECRET_BYTES = 10
     private val MACS = mapOf("SHA1" to "HmacSHA1", "SHA256" to "HmacSHA256", "SHA512" to "HmacSHA512")
     private const val BASE32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
 
     private fun invalid() = VaultException(
-        VaultText.text("That two-factor key was not recognized. Paste the setup key or the otpauth:// link the site shows."),
+        VaultText.text("That two-factor key was not recognized. Paste the setup key or the otpauth:// link the site shows.")
     )
 
-    private fun compact(text: String): String =
-        text.filterNot { it.isWhitespace() || it == '-' }.uppercase(Locale.ROOT).trimEnd('=')
+    private fun compact(text: String): String = text.filterNot { it.isWhitespace() || it == '-' }.uppercase(Locale.ROOT).trimEnd('=')
 
     private fun decodeSecret(text: String): ByteArray {
         val cleaned = compact(text)

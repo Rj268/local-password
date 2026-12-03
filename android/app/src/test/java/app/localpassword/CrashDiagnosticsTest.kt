@@ -43,7 +43,10 @@ class CrashDiagnosticsTest {
     @Test
     fun recordHoldsLocationsNotText() {
         val record = CrashDiagnostics.describe(caught(), "1.2.3", 36, 1_764_547_200_123)
-        assertTrue(record.startsWith("{\"time\":\"2025-12-01T00:00:00Z\",\"version\":\"1.2.3\",\"platform\":\"android\",\"sdk\":36,"), record)
+        assertTrue(
+            record.startsWith("{\"time\":\"2025-12-01T00:00:00Z\",\"version\":\"1.2.3\",\"platform\":\"android\",\"sdk\":36,"),
+            record
+        )
         assertTrue(record.contains("\"error\":\"java.lang.IllegalStateException\""), record)
         assertTrue(record.contains("[\"CrashDiagnosticsTest.kt\","), record)
         assertTrue(record.contains("app.localpassword.CrashDiagnosticsTest.failWithSecret\"]"), record)

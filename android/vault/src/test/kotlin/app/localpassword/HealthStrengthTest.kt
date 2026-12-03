@@ -1,13 +1,13 @@
 package app.localpassword
 
+import java.io.File
+import java.util.Random
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import java.io.File
-import java.util.Random
 
 class HealthStrengthTest {
     private val corpus = JSONObject(javaClass.getResourceAsStream("/strength_corpus.json")!!.reader().readText())
@@ -80,7 +80,7 @@ class HealthStrengthTest {
         val check = StrengthCheck(words)
         assertEquals(
             "Very weak password (about 25 bits): it follows a common password or pattern.",
-            Vault.strengthWarningFor(SavedPassword("Mail", "P@ssw0rd2024!"), check),
+            Vault.strengthWarningFor(SavedPassword("Mail", "P@ssw0rd2024!"), check)
         )
         assertEquals("Fair password (about 52 bits).", Vault.strengthWarningFor(SavedPassword("Mail", "kV7#pQ2!"), check))
         assertEquals("", Vault.strengthWarningFor(SavedPassword("Mail", "kV7#pQ2!xR9m"), check))

@@ -2,12 +2,12 @@ package app.localpassword
 
 import android.app.Activity
 import android.os.Bundle
+import android.text.InputType
 import android.view.View
 import android.view.autofill.AutofillManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
-import android.text.InputType
 
 /** A synthetic login screen installed only with the instrumentation APK. */
 class AutofillFixtureActivity : Activity() {
@@ -34,14 +34,16 @@ class AutofillFixtureActivity : Activity() {
         }
         layout.addView(username)
         layout.addView(password)
-        layout.addView(Button(this).apply {
-            isAllCaps = false
-            text = "Request Autofill"
-            setOnClickListener {
-                password.requestFocus()
-                getSystemService(AutofillManager::class.java).requestAutofill(password)
+        layout.addView(
+            Button(this).apply {
+                isAllCaps = false
+                text = "Request Autofill"
+                setOnClickListener {
+                    password.requestFocus()
+                    getSystemService(AutofillManager::class.java).requestAutofill(password)
+                }
             }
-        })
+        )
         setContentView(layout)
     }
 }

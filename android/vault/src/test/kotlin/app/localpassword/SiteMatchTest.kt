@@ -12,7 +12,7 @@ class SiteMatchTest {
             "http://example.com",
             "EXAMPLE.com.",
             " example.com/path?q=1 ",
-            "https://user:secret@example.com:8443/x",
+            "https://user:secret@example.com:8443/x"
         ).forEach { saved -> assertEquals(true, SiteMatch.sameSite(saved, "example.com"), saved) }
     }
 
@@ -36,7 +36,7 @@ class SiteMatchTest {
             "   " to "example.com",
             "https://" to "example.com",
             "https://exa mple.com" to "exa",
-            "example.com" to "",
+            "example.com" to ""
         ).forEach { (saved, requested) -> assertEquals(false, SiteMatch.sameSite(saved, requested), "$saved vs $requested") }
     }
 

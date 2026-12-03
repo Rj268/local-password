@@ -8,10 +8,12 @@ class CharacterOptionsTest {
     @Test fun defaultsPreserveExistingAlphabet() {
         assertEquals(Generator.characterPool(true, true, true), CharacterOptions().pool())
     }
+
     @Test fun casesCanBeSelectedIndependently() {
         assertEquals("ABCDEFGHIJKLMNOPQRSTUVWXYZ", CharacterOptions(lowercase = false, digits = false, symbols = false).pool())
         assertEquals("abcdefghijklmnopqrstuvwxyz", CharacterOptions(uppercase = false, digits = false, symbols = false).pool())
     }
+
     @Test fun exclusionsAreAppliedBeforeGenerationAndEstimation() {
         val pool = CharacterOptions(excludeAmbiguous = true, excluded = "abc@%abc").pool()
         assertFalse(pool.any { it in "0Oo1lI|abc@%" })
@@ -27,10 +29,12 @@ class CharacterOptionsTest {
             assertTrue(result.any { !it.isLetterOrDigit() })
         }
     }
+
     @Test fun emptyChoicesAndFullyExcludedAlphabetsAreRejected() {
         assertThrows<VaultException> { CharacterOptions(false, false, false, false).pool() }
         assertThrows<VaultException> { CharacterOptions(false, false, true, false, excluded = "0123456789").pool() }
     }
+
     @Test fun shortPasswordsStillRespectThePool() {
         val pool = CharacterOptions().pool()
         repeat(20) { assertTrue(Generator.password(1, pool).single() in pool) }

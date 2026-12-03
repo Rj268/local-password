@@ -70,7 +70,7 @@ class TotpTest {
         val (blob, _) = Vault.create(
             "correct horse battery",
             "alpha bravo charlie delta echo foxtrot golf hotel",
-            listOf(SavedPassword("Site", "secret", extras = mapOf("totp" to key))),
+            listOf(SavedPassword("Site", "secret", extras = mapOf("totp" to key)))
         )
         assertEquals(key, Totp.text(Vault.open("correct horse battery", blob).items.single()))
     }

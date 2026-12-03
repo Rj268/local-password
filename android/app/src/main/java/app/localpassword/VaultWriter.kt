@@ -26,7 +26,7 @@ internal class VaultWriter(
     /** The items in [ByteArray] when it is the open vault's file sealed with the same keys, else null. */
     private val latest: (OpenVault, ByteArray) -> List<SavedPassword>? = { _, _ -> null },
     private val compute: CoroutineDispatcher = Dispatchers.Default,
-    private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val io: CoroutineDispatcher = Dispatchers.IO
 ) {
     private val mutex = fileLock
 
@@ -48,33 +48,31 @@ internal class VaultWriter(
      * Returns the new items, or null when no vault is open or it was closed before
      * the write finished. [change] may throw [VaultException]; nothing is written then.
      */
-    suspend fun update(change: (List<SavedPassword>) -> List<SavedPassword>): List<SavedPassword>? =
-        mutex.withLock {
-            val open = current() ?: return@withLock null
-            val base = fromFile(open)
-            val next = withContext(compute) { change(base.items) }
-            val blob = withContext(compute) { seal(open, next) }
-            withContext(io) { write(blob) }
-            if (current() !== open) return@withLock null
-            publish(open.copy(items = next))
-            next
-        }
+    suspend fun update(change: (List<SavedPassword>) -> List<SavedPassword>): List<SavedPassword>? = mutex.withLock {
+        val open = current() ?: return@withLock null
+        val base = fromFile(open)
+        val next = withContext(compute) { change(base.items) }
+        val blob = withContext(compute) { seal(open, next) }
+        withContext(io) { write(blob) }
+        if (current() !== open) return@withLock null
+        publish(open.copy(items = next))
+        next
+    }
 
     /**
      * Writes a vault with new keys, built by [build] from the latest open items (null
      * when locked). Publishes it unless the open vault changed meanwhile, and returns
      * it either way so the caller can finish or wipe it.
      */
-    suspend fun rekey(build: (List<SavedPassword>?) -> Pair<ByteArray, OpenVault>): Rekeyed =
-        mutex.withLock {
-            val before = current()
-            val base = before?.let { fromFile(it) }
-            val (blob, fresh) = withContext(compute) { build(base?.items) }
-            withContext(io) { write(blob) }
-            val published = current() === before
-            if (published) publish(fresh)
-            Rekeyed(fresh, published)
-        }
+    suspend fun rekey(build: (List<SavedPassword>?) -> Pair<ByteArray, OpenVault>): Rekeyed = mutex.withLock {
+        val before = current()
+        val base = before?.let { fromFile(it) }
+        val (blob, fresh) = withContext(compute) { build(base?.items) }
+        withContext(io) { write(blob) }
+        val published = current() === before
+        if (published) publish(fresh)
+        Rekeyed(fresh, published)
+    }
 
     /**
      * Runs [merge] on [io] with the latest saved vault while no other change can start,
@@ -82,18 +80,17 @@ internal class VaultWriter(
      * Returns the second value, or null when no vault is open. A failed write throws,
      * so the caller can tell the merge was not kept.
      */
-    suspend fun <T> sync(merge: (OpenVault) -> Pair<List<SavedPassword>?, T>): T? =
-        mutex.withLock {
-            val open = current() ?: return@withLock null
-            val base = fromFile(open)
-            val (next, result) = withContext(io) { merge(base) }
-            if (next != null) {
-                val blob = withContext(compute) { seal(open, next) }
-                withContext(io) { write(blob) }
-                if (current() === open) publish(open.copy(items = next))
-            }
-            result
+    suspend fun <T> sync(merge: (OpenVault) -> Pair<List<SavedPassword>?, T>): T? = mutex.withLock {
+        val open = current() ?: return@withLock null
+        val base = fromFile(open)
+        val (next, result) = withContext(io) { merge(base) }
+        if (next != null) {
+            val blob = withContext(compute) { seal(open, next) }
+            withContext(io) { write(blob) }
+            if (current() === open) publish(open.copy(items = next))
         }
+        result
+    }
 
     /**
      * Shows changes another writer in this process saved, such as a login saved from

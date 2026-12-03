@@ -16,10 +16,14 @@ object SiteMatch {
         } else {
             authority.substringBefore(':')
         } ?: return null
-        val ascii = if (raw.startsWith("[")) raw else try {
-            IDN.toASCII(raw, IDN.ALLOW_UNASSIGNED)
-        } catch (_: IllegalArgumentException) {
-            return null
+        val ascii = if (raw.startsWith("[")) {
+            raw
+        } else {
+            try {
+                IDN.toASCII(raw, IDN.ALLOW_UNASSIGNED)
+            } catch (_: IllegalArgumentException) {
+                return null
+            }
         }
         return ascii.lowercase(Locale.ROOT).trimEnd('.').ifEmpty { null }
     }

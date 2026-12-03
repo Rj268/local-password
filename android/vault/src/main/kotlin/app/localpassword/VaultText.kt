@@ -17,9 +17,7 @@ object VaultText {
 
     fun text(english: String, vararg args: Any?): String = fill(messages.text(english), args)
 
-    fun plural(one: String, other: String, count: Int, vararg args: Any?): String =
-        fill(messages.plural(one, other, count), args)
+    fun plural(one: String, other: String, count: Int, vararg args: Any?): String = fill(messages.plural(one, other, count), args)
 
-    private fun fill(template: String, args: Array<out Any?>): String =
-        if (args.isEmpty()) template else String.format(template, *args)
+    private fun fill(template: String, args: Array<out Any?>): String = if (args.isEmpty()) template else String.format(template, *args)
 }

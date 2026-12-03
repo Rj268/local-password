@@ -1,10 +1,10 @@
 package app.localpassword
 
+import java.text.Normalizer
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
-import java.text.Normalizer
 
 class VaultTest {
     @Test
@@ -123,7 +123,7 @@ class VaultTest {
         val (blob, opened) = Vault.create(
             "correct horse",
             recovery,
-            listOf(SavedPassword("Bank", "horse-battery")),
+            listOf(SavedPassword("Bank", "horse-battery"))
         )
         assertEquals("LPV2", blob.copyOfRange(0, 4).toString(Charsets.US_ASCII))
         val again = Vault.open(recovery, blob)
@@ -137,7 +137,7 @@ class VaultTest {
         val items = listOf(
             SavedPassword("Email", "shared"),
             SavedPassword("Bank", "shared"),
-            SavedPassword("Unique", "solo"),
+            SavedPassword("Unique", "solo")
         )
         val groups = Vault.reusedPasswordGroups(items)
         assertEquals(setOf("shared"), groups.keys)
@@ -160,30 +160,30 @@ class VaultTest {
         val withNotes = SavedPassword(
             "Bank",
             "secret-value-here",
-            notes = "recovery codes\nkeep private",
+            notes = "recovery codes\nkeep private"
         )
         assertEquals(
             listOf("Copy notes" to "recovery codes\nkeep private"),
-            Vault.optionalCopyFields(withNotes),
+            Vault.optionalCopyFields(withNotes)
         )
         val both = SavedPassword(
             "Work",
             "secret-value-here",
             url = "https://work.example",
-            notes = "  desk drawer  ",
+            notes = "  desk drawer  "
         )
         assertEquals(
             listOf(
                 "Copy URL" to "https://work.example",
-                "Copy notes" to "  desk drawer  ",
+                "Copy notes" to "  desk drawer  "
             ),
-            Vault.optionalCopyFields(both),
+            Vault.optionalCopyFields(both)
         )
         val whitespaceOnly = SavedPassword(
             "Empty",
             "secret-value-here",
             url = "   ",
-            notes = "\n\t",
+            notes = "\n\t"
         )
         assertEquals(emptyList<Pair<String, String>>(), Vault.optionalCopyFields(whitespaceOnly))
     }
@@ -197,7 +197,7 @@ class VaultTest {
         val withUser = SavedPassword(
             "Mail",
             "secret-value-here",
-            username = "  me@example.com  ",
+            username = "  me@example.com  "
         )
         assertEquals("me@example.com\tsecret-value-here", Vault.loginCopyText(withUser))
     }
@@ -214,7 +214,10 @@ class VaultTest {
         assert(Generator.isWeakPassword(weak.password))
         assert(!Generator.isWeakPassword(strong.password))
         assertEquals(listOf("Old"), Vault.weakPasswordNames(items))
-        assert(Vault.strengthWarningFor(weak).startsWith("Very weak") || Vault.strengthWarningFor(weak).startsWith("Weak") || Vault.strengthWarningFor(weak).startsWith("Fair"))
+        assert(
+            Vault.strengthWarningFor(weak).startsWith("Very weak") || Vault.strengthWarningFor(weak).startsWith("Weak") ||
+                Vault.strengthWarningFor(weak).startsWith("Fair")
+        )
         assertEquals("", Vault.strengthWarningFor(strong))
         assert(Vault.entryNeedsAttention(weak, items, today = today))
         assert(!Vault.entryNeedsAttention(strong, items, today = today))
@@ -232,17 +235,17 @@ class VaultTest {
         val stale = SavedPassword(
             name = "Legacy",
             password = "correct-horse-battery-staple-extra",
-            modified = "2024-01-01T00:00:00Z",
+            modified = "2024-01-01T00:00:00Z"
         )
         val fresh = SavedPassword(
             name = "Current",
             password = "correct-horse-battery-staple-fresh",
-            modified = "2024-11-01T00:00:00Z",
+            modified = "2024-11-01T00:00:00Z"
         )
         val createdOnly = SavedPassword(
             name = "CreatedOnly",
             password = "correct-horse-battery-staple-created",
-            created = "2023-01-01T00:00:00Z",
+            created = "2023-01-01T00:00:00Z"
         )
         assert(Vault.entryIsStale(stale, today = today))
         assert(!Vault.entryIsStale(fresh, today = today))
@@ -251,7 +254,7 @@ class VaultTest {
         assertEquals("", Vault.staleWarningFor(fresh, today = today))
         assertEquals(
             listOf("Legacy", "CreatedOnly"),
-            Vault.stalePasswordNames(listOf(stale, fresh, createdOnly), today = today),
+            Vault.stalePasswordNames(listOf(stale, fresh, createdOnly), today = today)
         )
         assert(Vault.entryNeedsAttention(stale, listOf(stale, fresh), today = today))
         assert(!Vault.entryNeedsAttention(fresh, listOf(stale, fresh), today = today))
@@ -272,7 +275,7 @@ class VaultTest {
             notes = "keep",
             category = "web",
             favorite = true,
-            created = "2024-01-01T00:00:00Z",
+            created = "2024-01-01T00:00:00Z"
         )
         val fresh = Generator.strongReplacementPassword()
         assert(Generator.isStrong(Generator.passwordStrengthBits(fresh)))
@@ -300,14 +303,14 @@ class VaultTest {
             "Email",
             "correct-horse-battery-staple-extra",
             modified = recent,
-            lastUsed = "2024-11-20T00:00:00Z",
+            lastUsed = "2024-11-20T00:00:00Z"
         )
         val archived = SavedPassword(
             "Old",
             "abc123",
             archived = true,
             modified = "2020-01-01T00:00:00Z",
-            lastUsed = "2024-11-21T00:00:00Z",
+            lastUsed = "2024-11-21T00:00:00Z"
         )
         val items = listOf(active, archived)
         assertEquals(listOf("Email"), Vault.activeSavedEntries(items).map { it.name })
@@ -333,7 +336,7 @@ class VaultTest {
             favorite = true,
             created = "2020-01-01T00:00:00Z",
             modified = "2020-02-01T00:00:00Z",
-            lastUsed = "2020-03-01T00:00:00Z",
+            lastUsed = "2020-03-01T00:00:00Z"
         )
         val bank = SavedPassword("Bank", "other-secret-value")
         val same = Vault.setEntryCategory(listOf(email, bank), email, "Mail")
@@ -343,7 +346,7 @@ class VaultTest {
             listOf(email, bank),
             email,
             "  Work  ",
-            whenStamp = "2024-05-01T00:00:00Z",
+            whenStamp = "2024-05-01T00:00:00Z"
         )
         assertEquals("Work", updated[0].category)
         assertEquals("me", updated[0].username)
@@ -355,7 +358,7 @@ class VaultTest {
             updated,
             updated[0],
             "   ",
-            whenStamp = "2024-06-01T00:00:00Z",
+            whenStamp = "2024-06-01T00:00:00Z"
         )
         assertEquals("", cleared[0].category)
         assertEquals("2024-06-01T00:00:00Z", cleared[0].modified)
@@ -381,7 +384,7 @@ class VaultTest {
             url = "https://mail.example",
             notes = "work inbox",
             created = "2020-01-01T00:00:00Z",
-            modified = "2020-02-01T00:00:00Z",
+            modified = "2020-02-01T00:00:00Z"
         )
         val bank = SavedPassword("Bank", "other-secret-value")
         val sameUrl = Vault.setEntryUrl(listOf(email, bank), email, "https://mail.example")
@@ -390,7 +393,7 @@ class VaultTest {
             listOf(email, bank),
             email,
             "  https://new.example  ",
-            whenStamp = "2024-05-01T00:00:00Z",
+            whenStamp = "2024-05-01T00:00:00Z"
         )
         assertEquals("https://new.example", updatedUrl[0].url)
         assertEquals("2024-05-01T00:00:00Z", updatedUrl[0].modified)
@@ -400,14 +403,14 @@ class VaultTest {
             listOf(email, bank),
             email,
             "  keep private  ",
-            whenStamp = "2024-07-01T00:00:00Z",
+            whenStamp = "2024-07-01T00:00:00Z"
         )
         assertEquals("keep private", updatedNotes[0].notes)
         val clearedNotes = Vault.setEntryNotes(
             updatedNotes,
             updatedNotes[0],
             "\n",
-            whenStamp = "2024-08-01T00:00:00Z",
+            whenStamp = "2024-08-01T00:00:00Z"
         )
         assertEquals("", clearedNotes[0].notes)
         try {
@@ -418,7 +421,7 @@ class VaultTest {
         }
         assertEquals(
             listOf("Personal", "Work", "Banking", "Social Media", "Shopping", "Entertainment", "Other"),
-            Vault.DEFAULT_CATEGORIES,
+            Vault.DEFAULT_CATEGORIES
         )
         assert(Vault.categoryChoices(listOf(email.copy(category = "Custom"))).contains("Custom"))
     }
@@ -433,7 +436,7 @@ class VaultTest {
             favorite = true,
             created = "2020-01-01T00:00:00Z",
             modified = "2020-02-01T00:00:00Z",
-            lastUsed = "2020-03-01T00:00:00Z",
+            lastUsed = "2020-03-01T00:00:00Z"
         )
         val bank = SavedPassword("Bank", "other-secret-value")
         val same = Vault.setEntryUsername(listOf(email, bank), email, "me")
@@ -443,7 +446,7 @@ class VaultTest {
             listOf(email, bank),
             email,
             "  me@example.com  ",
-            whenStamp = "2024-05-01T00:00:00Z",
+            whenStamp = "2024-05-01T00:00:00Z"
         )
         assertEquals("me@example.com", updated[0].username)
         assertEquals("Mail", updated[0].category)
@@ -455,7 +458,7 @@ class VaultTest {
             updated,
             updated[0],
             "   ",
-            whenStamp = "2024-06-01T00:00:00Z",
+            whenStamp = "2024-06-01T00:00:00Z"
         )
         assertEquals("", cleared[0].username)
         assertEquals("2024-06-01T00:00:00Z", cleared[0].modified)
@@ -483,7 +486,7 @@ class VaultTest {
             favorite = true,
             created = "2020-01-01T00:00:00Z",
             modified = "2020-02-01T00:00:00Z",
-            lastUsed = "2020-03-01T00:00:00Z",
+            lastUsed = "2020-03-01T00:00:00Z"
         )
         val bank = SavedPassword("Bank", "other-secret-value")
         val same = Vault.renameEntry(listOf(email, bank), email, "Email")
@@ -493,7 +496,7 @@ class VaultTest {
             listOf(email, bank),
             email,
             "  Work email  ",
-            whenStamp = "2024-05-01T00:00:00Z",
+            whenStamp = "2024-05-01T00:00:00Z"
         )
         assertEquals(listOf("Work email", "Bank"), updated.map { it.name })
         assertEquals("me", updated[0].username)
@@ -528,7 +531,7 @@ class VaultTest {
             created = "2024-01-01T00:00:00Z",
             modified = "2024-02-01T00:00:00Z",
             lastUsed = "2024-03-01T00:00:00Z",
-            history = listOf(PasswordRevision("old-secret", "2024-01-15T00:00:00Z")),
+            history = listOf(PasswordRevision("old-secret", "2024-01-15T00:00:00Z"))
         )
         val other = SavedPassword(name = "Email", password = "secret-email-value")
         val updated = Vault.duplicateEntry(listOf(item, other), item, whenStamp = "2024-04-01T00:00:00Z")
@@ -562,7 +565,7 @@ class VaultTest {
             favorite = false,
             created = "2024-01-01T00:00:00Z",
             modified = "2024-02-01T00:00:00Z",
-            lastUsed = "2024-03-01T00:00:00Z",
+            lastUsed = "2024-03-01T00:00:00Z"
         )
         val other = SavedPassword(name = "Email", password = "secret-email-value", favorite = true)
         val updated = Vault.toggleEntryFavorite(listOf(item, other), item)
@@ -586,25 +589,25 @@ class VaultTest {
         val alpha = SavedPassword(
             name = "Alpha",
             password = "secret-alpha-value",
-            modified = "2024-01-02T00:00:00Z",
+            modified = "2024-01-02T00:00:00Z"
         )
         val beta = SavedPassword(
             name = "Beta",
             password = "secret-beta-value",
             modified = "2024-03-01T00:00:00Z",
-            lastUsed = "2024-02-01T12:30:00Z",
+            lastUsed = "2024-02-01T12:30:00Z"
         )
         val gamma = SavedPassword(
             name = "Gamma",
             password = "secret-gamma-value",
             modified = "2024-01-01T00:00:00Z",
-            lastUsed = "2024-04-01T08:00:00Z",
+            lastUsed = "2024-04-01T08:00:00Z"
         )
         assertEquals("Not used yet", Vault.lastUsedLabel(alpha))
         assertEquals("Last used 2024-02-01", Vault.lastUsedLabel(beta))
         assertEquals(
             listOf("Gamma", "Beta"),
-            Vault.recentlyUsedEntries(listOf(alpha, beta, gamma), 2).map { it.name },
+            Vault.recentlyUsedEntries(listOf(alpha, beta, gamma), 2).map { it.name }
         )
         assertEquals(listOf("Alpha"), Vault.recentlyUsedEntries(listOf(alpha), 5).map { it.name })
     }
@@ -620,7 +623,7 @@ class VaultTest {
             created = "2024-01-01T00:00:00Z",
             modified = "2024-02-01T00:00:00Z",
             lastUsed = "2024-03-01T00:00:00Z",
-            history = listOf(PasswordRevision("old-secret", "2024-01-15T00:00:00Z")),
+            history = listOf(PasswordRevision("old-secret", "2024-01-15T00:00:00Z"))
         )
         val email = SavedPassword(name = "Email", password = "secret-email-value")
         val removed = Vault.removeEntry(listOf(bank, email), bank)
@@ -635,7 +638,7 @@ class VaultTest {
         assertEquals(1, restored[0].history.size)
         val conflicted = Vault.restoreRemovedEntry(
             listOf(SavedPassword(name = "Bank", password = "other"), email),
-            bank,
+            bank
         )
         assertEquals("Bank (restored)", conflicted[0].name)
         assertEquals("secret-bank-value", conflicted[0].password)
@@ -652,13 +655,13 @@ class VaultTest {
         val createdOnly = SavedPassword(
             name = "Created",
             password = "secret-created-value",
-            created = "2024-01-15T09:00:00Z",
+            created = "2024-01-15T09:00:00Z"
         )
         val both = SavedPassword(
             name = "Both",
             password = "secret-both-value",
             created = "2024-01-15T09:00:00Z",
-            modified = "2024-03-20T18:30:00Z",
+            modified = "2024-03-20T18:30:00Z"
         )
         assertEquals("", Vault.entryDatesLabel(bare))
         assertEquals("Created 2024-01-15", Vault.entryDatesLabel(createdOnly))
@@ -671,32 +674,32 @@ class VaultTest {
             name = "Alpha",
             password = "secret-alpha-value",
             favorite = true,
-            modified = "2024-01-02T00:00:00Z",
+            modified = "2024-01-02T00:00:00Z"
         )
         val beta = SavedPassword(
             name = "Beta",
             password = "secret-beta-value",
             modified = "2024-03-01T00:00:00Z",
-            lastUsed = "2024-02-01T00:00:00Z",
+            lastUsed = "2024-02-01T00:00:00Z"
         )
         val gamma = SavedPassword(
             name = "Gamma",
             password = "secret-gamma-value",
             modified = "2024-01-01T00:00:00Z",
-            lastUsed = "2024-04-01T00:00:00Z",
+            lastUsed = "2024-04-01T00:00:00Z"
         )
         val items = listOf(alpha, beta, gamma)
         assertEquals(
             listOf("Alpha", "Beta", "Gamma"),
-            Vault.sortedSavedEntries(items, Vault.SAVED_SORT_NAME).map { it.name },
+            Vault.sortedSavedEntries(items, Vault.SAVED_SORT_NAME).map { it.name }
         )
         assertEquals(
             listOf("Gamma", "Beta", "Alpha"),
-            Vault.sortedSavedEntries(items, Vault.SAVED_SORT_RECENT).map { it.name },
+            Vault.sortedSavedEntries(items, Vault.SAVED_SORT_RECENT).map { it.name }
         )
         assertEquals(
             listOf("Beta", "Alpha", "Gamma"),
-            Vault.sortedSavedEntries(items, Vault.SAVED_SORT_CHANGED).map { it.name },
+            Vault.sortedSavedEntries(items, Vault.SAVED_SORT_CHANGED).map { it.name }
         )
         val stamped = Vault.touchLastUsed(items, alpha, whenStamp = "2024-05-01T00:00:00Z")
         assertEquals("2024-05-01T00:00:00Z", stamped[0].lastUsed)
@@ -760,14 +763,14 @@ class VaultTest {
                 username = "me@example.com",
                 url = "https://mail.example",
                 notes = "work mail",
-                category = "web",
+                category = "web"
             ),
             SavedPassword(
                 name = "Quoted, Name",
                 password = "pass,word",
                 username = "user",
-                url = "https://q.example",
-            ),
+                url = "https://q.example"
+            )
         )
         val text = Vault.formatPasswordCsv(items)
         assert(text.startsWith("name,username,password,url,notes,category,totp\n"))
@@ -788,7 +791,7 @@ class VaultTest {
         val (oldBlob, opened) = Vault.create(
             "old-passphrase",
             oldRecovery,
-            listOf(SavedPassword("Bank", "horse-battery")),
+            listOf(SavedPassword("Bank", "horse-battery"))
         )
         val newRecovery = "one two three four five six seven eight"
         val (freshBlob, _) = Vault.create("new-passphrase", newRecovery, opened.items)
@@ -819,7 +822,7 @@ class VaultTest {
             favorite = true,
             created = "2020-01-01T00:00:00Z",
             modified = "2020-02-01T00:00:00Z",
-            extras = mapOf("label_color" to "green", "priority" to 2),
+            extras = mapOf("label_color" to "green", "priority" to 2)
         )
         val (blob, _) = Vault.create("correct horse", recovery, listOf(rich))
         val opened = Vault.open("correct horse", blob)
@@ -837,8 +840,8 @@ class VaultTest {
                 "alpha",
                 url = "https://mail.example",
                 favorite = true,
-                extras = mapOf("custom" to "keep"),
-            ),
+                extras = mapOf("custom" to "keep")
+            )
         )
         val (merged, splits) = Vault.mergeSaved(local, incoming)
         assertEquals(0, splits)

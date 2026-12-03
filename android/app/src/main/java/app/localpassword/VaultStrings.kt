@@ -1,3 +1,6 @@
+// Keys are the vault module's exact English messages; keep them on one line.
+@file:Suppress("ktlint:standard:max-line-length")
+
 package app.localpassword
 
 import android.content.Context
@@ -6,8 +9,7 @@ import android.content.Context
 internal class AndroidVaultMessages(context: Context) : VaultMessages {
     private val context = context.applicationContext
 
-    override fun text(english: String): String =
-        VAULT_TEXT[english]?.let(context::getString) ?: english
+    override fun text(english: String): String = VAULT_TEXT[english]?.let(context::getString) ?: english
 
     override fun plural(one: String, other: String, count: Int): String =
         VAULT_PLURALS[one]?.let { context.resources.getQuantityString(it, count) } ?: super.plural(one, other, count)
@@ -19,7 +21,8 @@ internal fun installVaultText(context: Context) {
 
 // Keyed by the exact English text in the vault module; VaultTextCatalogTest keeps this in step with it.
 internal val VAULT_TEXT: Map<String, Int> = mapOf(
-    "These exclusions leave no characters. Enable a character type or remove an exclusion." to R.string.vault_these_exclusions_leave_no_characters_enable,
+    "These exclusions leave no characters. Enable a character type or remove an exclusion." to
+        R.string.vault_these_exclusions_leave_no_characters_enable,
     "Choose at least one character type." to R.string.vault_choose_at_least_one_character_type,
     "Password length must be between 1 and 1024." to R.string.vault_password_length_must_be_between_1,
     "Word count must be between 1 and 20." to R.string.vault_word_count_must_be_between_1,
@@ -32,7 +35,8 @@ internal val VAULT_TEXT: Map<String, Int> = mapOf(
     "Very strong" to R.string.vault_very_strong,
     "Use at least %1\$s characters for the passphrase." to R.string.vault_use_at_least_characters_for_the,
     "That passphrase is on lists of common passwords. Choose something else." to R.string.vault_that_passphrase_is_on_lists_of,
-    "That passphrase is too easy to guess (about %1\$s bits; %2\$s needed). Try four or more random words." to R.string.vault_that_passphrase_is_too_easy_to,
+    "That passphrase is too easy to guess (about %1\$s bits; %2\$s needed). Try four or more random words." to
+        R.string.vault_that_passphrase_is_too_easy_to,
     "Too weak" to R.string.vault_too_weak,
     "Acceptable" to R.string.vault_acceptable,
     "%1\$s: about %2\$s bits (estimate)." to R.string.vault_about_bits_estimate,
@@ -46,7 +50,8 @@ internal val VAULT_TEXT: Map<String, Int> = mapOf(
     "Created %1\$s" to R.string.vault_created,
     "Changed %1\$s" to R.string.vault_changed,
     "That saved password is gone." to R.string.vault_that_saved_password_is_gone,
-    "A saved password already uses that name. Choose a different name, or use Edit in Vault to update it. Nothing was replaced." to R.string.vault_a_saved_password_already_uses_that,
+    "A saved password already uses that name. Choose a different name, or use Edit in Vault to update it. Nothing was replaced." to
+        R.string.vault_a_saved_password_already_uses_that,
     "Another saved password already uses that name." to R.string.vault_another_saved_password_already_uses_that,
     "That CSV file is empty." to R.string.vault_that_csv_file_is_empty,
     "That CSV file has no header row." to R.string.vault_that_csv_file_has_no_header,
@@ -70,7 +75,8 @@ internal val VAULT_TEXT: Map<String, Int> = mapOf(
     "Name this password so you can recognize it later." to R.string.vault_name_this_password_so_you_can,
     "The name must be 80 characters or fewer." to R.string.vault_the_name_must_be_80_characters,
     "A saved password must be a single line." to R.string.vault_a_saved_password_must_be_a,
-    "Too many wrong pairing codes, so the offer stopped. Nothing was sent. Start a new offer to try again." to R.string.vault_too_many_wrong_pairing_codes_so,
+    "Too many wrong pairing codes, so the offer stopped. Nothing was sent. Start a new offer to try again." to
+        R.string.vault_too_many_wrong_pairing_codes_so,
     "The pairing code is 6 digits." to R.string.vault_the_pairing_code_is_6_digits,
     "Could not offer the vault on this network." to R.string.vault_could_not_offer_the_vault_on,
     "port %1\$s" to R.string.vault_port,
@@ -79,18 +85,22 @@ internal val VAULT_TEXT: Map<String, Int> = mapOf(
     "That pairing code was refused." to R.string.vault_that_pairing_code_was_refused,
     "The other device closed the connection." to R.string.vault_the_other_device_closed_the_connection,
     "Could not reach the other device." to R.string.vault_could_not_reach_the_other_device,
-    "That two-factor key was not recognized. Paste the setup key or the otpauth:// link the site shows." to R.string.vault_that_two_factor_key_was_not_recognized,
+    "That two-factor key was not recognized. Paste the setup key or the otpauth:// link the site shows." to
+        R.string.vault_that_two_factor_key_was_not_recognized,
     "The other device's address needs a port, such as 192.168.1.20:12345." to R.string.vault_the_other_device_s_address_needs,
-    "This vault is larger than %1\$s MB, too large to send over the network. Use Export vault and copy the file to the other device instead." to R.string.vault_this_vault_is_larger_than_mb,
-    "The other device's vault is larger than %1\$s MB, too large to receive over the network. Use Export vault on that device and copy the file here instead." to R.string.vault_the_other_device_s_vault_is_larger,
+    "This vault is larger than %1\$s MB, too large to send over the network. Use Export vault and copy the file to the other device instead." to
+        R.string.vault_this_vault_is_larger_than_mb,
+    "The other device's vault is larger than %1\$s MB, too large to receive over the network. Use Export vault on that device and copy the file here instead." to
+        R.string.vault_the_other_device_s_vault_is_larger,
     "A synced copy is damaged." to R.string.vault_a_synced_copy_is_damaged,
     "Saved passwords are locked. Unlock them and try again." to R.string.vault_saved_passwords_are_locked_unlock,
     "A synced copy was made by a newer version of Local Password. Update this device." to R.string.vault_a_synced_copy_was_made_by_a_newer,
     "Unlock the vault and add a recovery key before syncing it." to R.string.vault_unlock_the_vault_and_add_a_recovery_key,
-    "The sync folder is missing. Check that the sync app is running, or choose the folder again." to R.string.vault_the_sync_folder_is_missing,
+    "The sync folder is missing. Check that the sync app is running, or choose the folder again." to
+        R.string.vault_the_sync_folder_is_missing
 )
 
 // Keyed by the singular English text.
 internal val VAULT_PLURALS: Map<String, Int> = mapOf(
-    "Same password as %1\$s other saved entry." to R.plurals.vault_same_password_as_other_saved_entries,
+    "Same password as %1\$s other saved entry." to R.plurals.vault_same_password_as_other_saved_entries
 )

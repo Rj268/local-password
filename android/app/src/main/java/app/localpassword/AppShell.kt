@@ -22,7 +22,7 @@ fun ScreenSurface(content: @Composable ColumnScope.() -> Unit) {
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surface,
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Column(Modifier.padding(AppSpacing.large), verticalArrangement = Arrangement.spacedBy(AppSpacing.medium), content = content)
     }
@@ -36,17 +36,21 @@ fun AppShell(section: String, onSectionChange: (String) -> Unit, detailKey: Stri
         contentWindowInsets = WindowInsets.safeDrawing,
         bottomBar = {
             NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
-                listOf("create" to stringResource(R.string.create), "saved" to stringResource(R.string.vault), "settings" to stringResource(R.string.settings)).forEach { (route, label) ->
+                listOf(
+                    "create" to stringResource(R.string.create),
+                    "saved" to stringResource(R.string.vault),
+                    "settings" to stringResource(R.string.settings)
+                ).forEach { (route, label) ->
                     NavigationBarItem(
                         selected = section == route,
                         onClick = { onSectionChange(route) },
                         icon = { DestinationIcon(route) },
                         label = { Text(label) },
-                        alwaysShowLabel = true,
+                        alwaysShowLabel = true
                     )
                 }
             }
-        },
+        }
     ) { padding ->
         val listScroll = remember(section) { ScrollState(0) }
         val detailScroll = remember(detailKey) { ScrollState(0) }
@@ -54,13 +58,21 @@ fun AppShell(section: String, onSectionChange: (String) -> Unit, detailKey: Stri
         Column(
             Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)
                 .verticalScroll(scroll).padding(AppSpacing.page),
-            verticalArrangement = Arrangement.spacedBy(AppSpacing.large),
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.large)
         ) {
-            Text(stringResource(R.string.local_password), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             Text(
-                when (section) { "create" -> stringResource(R.string.create); "saved" -> stringResource(R.string.vault); else -> stringResource(R.string.settings) },
+                stringResource(R.string.local_password),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Text(
+                when (section) {
+                    "create" -> stringResource(R.string.create)
+                    "saved" -> stringResource(R.string.vault)
+                    else -> stringResource(R.string.settings)
+                },
                 style = MaterialTheme.typography.headlineLarge,
-                modifier = Modifier.semantics { heading() },
+                modifier = Modifier.semantics { heading() }
             )
             Text(
                 when (section) {
@@ -69,7 +81,7 @@ fun AppShell(section: String, onSectionChange: (String) -> Unit, detailKey: Stri
                     else -> stringResource(R.string.appearance_app_lock_and_vault_transfers)
                 },
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             content()
         }
@@ -83,16 +95,25 @@ private fun DestinationIcon(route: String) {
     Canvas(Modifier.size(24.dp)) {
         val u = size.width / 24f
         val stroke = 2f * u
-        fun line(x: Float, y: Float, x2: Float, y2: Float) =
-            drawLine(color, Offset(x * u, y * u), Offset(x2 * u, y2 * u), stroke)
+        fun line(x: Float, y: Float, x2: Float, y2: Float) = drawLine(color, Offset(x * u, y * u), Offset(x2 * u, y2 * u), stroke)
         when (route) {
-            "create" -> { line(12f, 4f, 12f, 20f); line(4f, 12f, 20f, 12f) }
+            "create" -> {
+                line(12f, 4f, 12f, 20f)
+                line(4f, 12f, 20f, 12f)
+            }
+
             "saved" -> {
-                drawRoundRect(color, Offset(5f * u, 10f * u), Size(14f * u, 11f * u),
-                    androidx.compose.ui.geometry.CornerRadius(2f * u), style = Stroke(stroke))
+                drawRoundRect(
+                    color,
+                    Offset(5f * u, 10f * u),
+                    Size(14f * u, 11f * u),
+                    androidx.compose.ui.geometry.CornerRadius(2f * u),
+                    style = Stroke(stroke)
+                )
                 drawArc(color, 180f, 180f, false, Offset(8f * u, 3f * u), Size(8f * u, 14f * u), style = Stroke(stroke))
                 line(12f, 14f, 12f, 17f)
             }
+
             else -> {
                 listOf(6f to 8f, 12f to 16f, 18f to 10f).forEach { (y, x) ->
                     line(3f, y, 21f, y)

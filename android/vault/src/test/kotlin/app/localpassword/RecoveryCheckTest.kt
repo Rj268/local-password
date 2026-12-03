@@ -36,7 +36,7 @@ class RecoveryCheckTest {
     @Test fun promptNamesTheWordsFromOne() {
         assertEquals(
             "To check you have the recovery key, type word 3 and word 7 from what you wrote down.",
-            RecoveryCheck.prompt(listOf(2, 6)),
+            RecoveryCheck.prompt(listOf(2, 6))
         )
     }
 }

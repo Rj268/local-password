@@ -22,11 +22,7 @@ class PasswordAutofillService : AutofillService() {
         CrashDiagnostics.install(this)
     }
 
-    override fun onFillRequest(
-        request: FillRequest,
-        cancellationSignal: android.os.CancellationSignal,
-        callback: FillCallback,
-    ) {
+    override fun onFillRequest(request: FillRequest, cancellationSignal: android.os.CancellationSignal, callback: FillCallback) {
         try {
             if (cancellationSignal.isCanceled) {
                 callback.onSuccess(null)
@@ -51,11 +47,16 @@ class PasswordAutofillService : AutofillService() {
                     this,
                     requestIds.incrementAndGet(),
                     authIntent,
-                    flags,
+                    flags
                 )
                 val presentation = RemoteViews(packageName, R.layout.autofill_suggestion).apply {
-                    setTextViewText(R.id.autofill_label, origin.site?.let { getString(R.string.use_saved_password_for_local_password, it) } ?: getString(R.string.use_saved_password_local_password))
+                    setTextViewText(
+                        R.id.autofill_label,
+                        origin.site?.let { getString(R.string.use_saved_password_for_local_password, it) }
+                            ?: getString(R.string.use_saved_password_local_password)
+                    )
                 }
+
                 @Suppress("DEPRECATION") // RemoteViews constructor supports API 26+, our minimum SDK.
                 val lockedDataset = Dataset.Builder(presentation)
                     .apply {
@@ -119,7 +120,7 @@ internal data class AutofillTargetFields(
     val saveUsernameId: AutofillId? = usernameId,
     val usernameValue: String = "",
     val passwordValue: String = "",
-    val newPasswordValue: String = "",
+    val newPasswordValue: String = ""
 ) {
     /** Asks Android to offer saving when the form is submitted; null when there is no password to save. */
     fun saveInfo(): SaveInfo? {
@@ -142,8 +143,7 @@ internal data class AutofillTargetFields(
             var passwordValue = ""
             var newPasswordValue = ""
 
-            fun text(node: AssistStructure.ViewNode): String =
-                node.autofillValue?.takeIf { it.isText }?.textValue?.toString().orEmpty()
+            fun text(node: AssistStructure.ViewNode): String = node.autofillValue?.takeIf { it.isText }?.textValue?.toString().orEmpty()
 
             fun visit(node: AssistStructure.ViewNode, inheritedDomain: String?) {
                 val nodeDomain = node.webDomain?.trim()?.takeIf { it.isNotEmpty() } ?: inheritedDomain
@@ -172,7 +172,16 @@ internal data class AutofillTargetFields(
             for (index in 0 until structure.windowNodeCount) {
                 visit(structure.getWindowNodeAt(index).rootViewNode, null)
             }
-            return AutofillTargetFields(username, password, domain, newPassword, saveUsername, usernameValue, passwordValue, newPasswordValue)
+            return AutofillTargetFields(
+                username,
+                password,
+                domain,
+                newPassword,
+                saveUsername,
+                usernameValue,
+                passwordValue,
+                newPasswordValue
+            )
         }
     }
 }

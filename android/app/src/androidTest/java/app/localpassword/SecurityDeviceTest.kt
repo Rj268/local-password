@@ -1,10 +1,10 @@
 package app.localpassword
 
-import android.content.Intent
 import android.content.ComponentName
+import android.content.Intent
 import android.os.ParcelFileDescriptor
-import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
@@ -33,7 +33,9 @@ class SecurityDeviceTest {
             val failed = runCatching { store.save(cipher, "synthetic-test-secret") }.isFailure
             assertTrue("Unapproved encryption must fail", failed)
             assertFalse(store.isEnrolled())
-        } finally { store.clear() }
+        } finally {
+            store.clear()
+        }
     }
 
     @Test fun unfinishedWriteRetainsPreviousVault() {
@@ -50,8 +52,11 @@ class SecurityDeviceTest {
         val previous = shell("settings get secure autofill_service")
         val device = UiDevice.getInstance(instrumentation)
         val secret = "review-test-passphrase"
-        val (blob, opened) = Vault.create(secret, "one two three four five six seven eight",
-            listOf(SavedPassword("Fixture login", "Synthetic-Password-42!", username = "fixture@example.test")))
+        val (blob, opened) = Vault.create(
+            secret,
+            "one two three four five six seven eight",
+            listOf(SavedPassword("Fixture login", "Synthetic-Password-42!", username = "fixture@example.test"))
+        )
         opened.dek.fill(0)
         VaultFileStore.write(context, blob)
         blob.fill(0)
@@ -69,16 +74,21 @@ class SecurityDeviceTest {
             assertTrue("Account chooser", device.wait(Until.hasObject(By.text("Fixture login")), 20000))
             assertTrue("Masked password is spoken as hidden", device.hasObject(By.desc("Password hidden")))
             device.findObject(By.text("Fixture login")).click()
-            assertTrue("Account row is one selectable radio option",
-                device.wait(Until.hasObject(By.checkable(true).checked(true).hasDescendant(By.text("Fixture login"))), 5000))
+            assertTrue(
+                "Account row is one selectable radio option",
+                device.wait(Until.hasObject(By.checkable(true).checked(true).hasDescendant(By.text("Fixture login"))), 5000)
+            )
             assertTrue("Fill button", device.wait(Until.hasObject(By.text("Fill login").enabled(true)), 15000))
             device.findObject(By.text("Fill login")).click()
             val fixture = instrumentation.context.packageName
             assertTrue("Username filled", device.wait(Until.hasObject(By.pkg(fixture).text("fixture@example.test")), 15000))
             assertTrue("Password filled", device.wait(Until.hasObject(By.pkg(fixture).text("Synthetic-Password-42!")), 15000))
         } finally {
-            if (previous == "null" || previous.isBlank()) shell("settings delete secure autofill_service")
-            else shell("settings put secure autofill_service $previous")
+            if (previous == "null" || previous.isBlank()) {
+                shell("settings delete secure autofill_service")
+            } else {
+                shell("settings put secure autofill_service $previous")
+            }
             device.pressHome()
         }
     }

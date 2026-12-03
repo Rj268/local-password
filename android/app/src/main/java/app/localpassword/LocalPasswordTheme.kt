@@ -1,16 +1,16 @@
 package app.localpassword
 
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.LocalActivity
 import androidx.activity.enableEdgeToEdge
-import androidx.fragment.app.FragmentActivity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
-import androidx.activity.compose.LocalActivity
 import androidx.compose.ui.unit.dp
+import androidx.fragment.app.FragmentActivity
 
 internal val EmeraldDark = darkColorScheme(
     primary = Color(0xFF72DBB4), onPrimary = Color(0xFF003828),
@@ -23,7 +23,7 @@ internal val EmeraldDark = darkColorScheme(
     surfaceContainer = Color(0xFF19271F), surfaceContainerHigh = Color(0xFF203027),
     surfaceContainerHighest = Color(0xFF293B30), surfaceContainerLow = Color(0xFF142219),
     outline = Color(0xFF86998D), outlineVariant = Color(0xFF3D5145),
-    error = Color(0xFFFFB4AB), onError = Color(0xFF690005),
+    error = Color(0xFFFFB4AB), onError = Color(0xFF690005)
 )
 
 internal val EmeraldLight = lightColorScheme(
@@ -37,7 +37,7 @@ internal val EmeraldLight = lightColorScheme(
     surfaceContainer = Color(0xFFE8F1E9), surfaceContainerHigh = Color(0xFFE2ECE3),
     surfaceContainerHighest = Color(0xFFDCE6DD), surfaceContainerLow = Color(0xFFEDF5EE),
     outline = Color(0xFF6E8275), outlineVariant = Color(0xFFBDCEC1),
-    error = Color(0xFFBA1A1A), onError = Color.White,
+    error = Color(0xFFBA1A1A), onError = Color.White
 )
 
 object AppSpacing {
@@ -57,20 +57,28 @@ fun LocalPasswordTheme(appearance: String, content: @Composable () -> Unit) {
     val activity = LocalActivity.current as? FragmentActivity
     SideEffect {
         activity?.enableEdgeToEdge(
-            statusBarStyle = if (dark) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
-                else SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
-            navigationBarStyle = if (dark) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
-                else SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
+            statusBarStyle = if (dark) {
+                SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+            } else {
+                SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+            },
+            navigationBarStyle = if (dark) {
+                SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+            } else {
+                SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+            }
         )
     }
     MaterialTheme(
         colorScheme = if (dark) EmeraldDark else EmeraldLight,
         typography = Typography(),
         shapes = Shapes(
-            extraSmall = RoundedCornerShape(8.dp), small = RoundedCornerShape(12.dp),
-            medium = RoundedCornerShape(16.dp), large = RoundedCornerShape(24.dp),
-            extraLarge = RoundedCornerShape(28.dp),
+            extraSmall = RoundedCornerShape(8.dp),
+            small = RoundedCornerShape(12.dp),
+            medium = RoundedCornerShape(16.dp),
+            large = RoundedCornerShape(24.dp),
+            extraLarge = RoundedCornerShape(28.dp)
         ),
-        content = content,
+        content = content
     )
 }

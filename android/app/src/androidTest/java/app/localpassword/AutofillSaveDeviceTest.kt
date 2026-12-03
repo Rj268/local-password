@@ -34,8 +34,11 @@ class AutofillSaveDeviceTest {
             shell("settings put secure autofill_service ${context.packageName}/app.localpassword.PasswordAutofillService")
             body()
         } finally {
-            if (previous == "null" || previous.isBlank()) shell("settings delete secure autofill_service")
-            else shell("settings put secure autofill_service $previous")
+            if (previous == "null" || previous.isBlank()) {
+                shell("settings delete secure autofill_service")
+            } else {
+                shell("settings put secure autofill_service $previous")
+            }
             device.pressHome()
         }
     }
@@ -70,8 +73,8 @@ class AutofillSaveDeviceTest {
     fun aFilledLoginIsRememberedForTheAppAndOfferedFirstNextTime() = withAutofill(
         listOf(
             SavedPassword("Fixture login", "Synthetic-Password-42!", username = "fixture@example.test"),
-            SavedPassword("Other login", "Synthetic-Other-42!", username = "other@example.test"),
-        ),
+            SavedPassword("Other login", "Synthetic-Other-42!", username = "other@example.test")
+        )
     ) {
         val fixture = instrumentation.context.packageName
         fun openChooser() {

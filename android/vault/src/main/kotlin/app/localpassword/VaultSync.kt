@@ -22,6 +22,7 @@ object VaultSync {
     private val MAGIC = "LPS1".toByteArray(Charsets.US_ASCII)
     private const val CODE_LENGTH = 6
     const val UDP_PORT = 39221
+
     // About 6,000 entries with full notes and history. 1.31.10 and earlier stop at 1 MiB.
     const val MAX_VAULT_BYTES = 16 * 1024 * 1024
     private const val MAX_VAULT_MEGABYTES = MAX_VAULT_BYTES / (1024 * 1024)
@@ -29,23 +30,22 @@ object VaultSync {
 
     fun tooLargeToSend(): String = VaultText.text(
         "This vault is larger than %1\$s MB, too large to send over the network. Use Export vault and copy the file to the other device instead.",
-        MAX_VAULT_MEGABYTES,
+        MAX_VAULT_MEGABYTES
     )
 
     fun tooLargeToReceive(): String = VaultText.text(
         "The other device's vault is larger than %1\$s MB, too large to receive over the network. Use Export vault on that device and copy the file here instead.",
-        MAX_VAULT_MEGABYTES,
+        MAX_VAULT_MEGABYTES
     )
+
     // Three guesses at a 6-digit code succeed with probability 3 in 1,000,000.
     const val MAX_WRONG_CODES = 3
     val TOO_MANY_WRONG_CODES: String
         get() = VaultText.text("Too many wrong pairing codes, so the offer stopped. Nothing was sent. Start a new offer to try again.")
     private val random = SecureRandom()
 
-    fun newPairingCode(): String {
-        return buildString(CODE_LENGTH) {
-            repeat(CODE_LENGTH) { append(random.nextInt(10)) }
-        }
+    fun newPairingCode(): String = buildString(CODE_LENGTH) {
+        repeat(CODE_LENGTH) { append(random.nextInt(10)) }
     }
 
     fun normalizeCode(code: String): String {
@@ -56,24 +56,26 @@ object VaultSync {
         return digits
     }
 
-    fun lanAddresses(): List<String> {
-        return try {
-            DatagramSocket().use { probe ->
-                probe.connect(InetAddress.getByName("192.0.2.1"), 9)
-                val address = probe.localAddress?.hostAddress ?: ""
-                if (address.isNotEmpty() && !address.startsWith("127.")) listOf(address) else emptyList()
-            }
-        } catch (_: IOException) {
-            emptyList()
+    fun lanAddresses(): List<String> = try {
+        DatagramSocket().use { probe ->
+            probe.connect(InetAddress.getByName("192.0.2.1"), 9)
+            val address = probe.localAddress?.hostAddress ?: ""
+            if (address.isNotEmpty() && !address.startsWith("127.")) listOf(address) else emptyList()
         }
+    } catch (_: IOException) {
+        emptyList()
     }
 
     class Offer(payload: ByteArray, code: String? = null) {
         val payload: ByteArray = payload.copyOf()
         val code: String = if (code == null) newPairingCode() else normalizeCode(code)
+
         @Volatile var port: Int = 0
+
         @Volatile var sent: Boolean = false
+
         @Volatile var error: String = ""
+
         @Volatile var wrongCodes: Int = 0
             private set
         val addresses: List<String> = lanAddresses()
@@ -212,7 +214,7 @@ object VaultSync {
                 (length ushr 24).toByte(),
                 (length ushr 16).toByte(),
                 (length ushr 8).toByte(),
-                length.toByte(),
+                length.toByte()
             )
             val output = connection.getOutputStream()
             output.write("OK".toByteArray(Charsets.US_ASCII))

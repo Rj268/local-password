@@ -32,17 +32,19 @@ class SignupFixtureActivity : Activity() {
         }
         layout.addView(username)
         layout.addView(password)
-        layout.addView(Button(this).apply {
-            isAllCaps = false
-            text = "Create account"
-            setOnClickListener {
-                // Hiding the form tells Android the sign-up finished, which offers to save it.
-                username.visibility = View.GONE
-                password.visibility = View.GONE
-                visibility = View.GONE
-                layout.addView(TextView(this@SignupFixtureActivity).apply { text = "Account created" })
+        layout.addView(
+            Button(this).apply {
+                isAllCaps = false
+                text = "Create account"
+                setOnClickListener {
+                    // Hiding the form tells Android the sign-up finished, which offers to save it.
+                    username.visibility = View.GONE
+                    password.visibility = View.GONE
+                    visibility = View.GONE
+                    layout.addView(TextView(this@SignupFixtureActivity).apply { text = "Account created" })
+                }
             }
-        })
+        )
         setContentView(layout)
     }
 }

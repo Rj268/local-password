@@ -2,11 +2,7 @@ package app.localpassword
 
 import java.util.UUID
 
-internal data class PendingAutofillSave(
-    val origin: AutofillOrigin,
-    val username: String,
-    val password: String,
-)
+internal data class PendingAutofillSave(val origin: AutofillOrigin, val username: String, val password: String)
 
 /**
  * Logins Android asked to save, held in this process until the save screen is done
