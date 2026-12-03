@@ -160,11 +160,12 @@ object VaultSync {
                 server.bind(InetSocketAddress(host, 0))
                 server.soTimeout = 200
                 tcp = server
-                port = server.localPort
                 // Beacons leave from the same address, which receivers connect back to.
                 val beacon = DatagramSocket(InetSocketAddress(host, 0))
                 beacon.broadcast = true
                 udp = beacon
+                // Set last: start() returns once the port is known, so both sockets are ready.
+                port = server.localPort
                 val deadline = System.nanoTime() + OFFER_SECONDS * 1_000_000_000L
                 var nextBeacon = 0L
                 while (!stop.get() && System.nanoTime() < deadline && !sent) {

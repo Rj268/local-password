@@ -223,12 +223,13 @@ class VaultOffer:
             tcp.listen(1)
             tcp.setblocking(False)
             self._tcp = tcp
-            self.port = int(tcp.getsockname()[1])
             udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
             udp.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
             # Beacons leave from the same address, which receivers connect back to.
             udp.bind((self.host, 0))
             self._udp = udp
+            # Set last: start() returns once the port is known, so both sockets are ready.
+            self.port = int(tcp.getsockname()[1])
             deadline = time.monotonic() + OFFER_SECONDS
             next_beacon = 0.0
             while not self._stop.is_set() and time.monotonic() < deadline and not self.sent:

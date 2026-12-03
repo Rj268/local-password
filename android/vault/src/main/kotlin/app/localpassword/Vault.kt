@@ -585,8 +585,7 @@ object Vault {
     private val spreadsheetFormulaStarts = setOf('=', '+', '-', '@', '\t', '\r', '\uff1d', '\uff0b', '\uff0d', '\uff20')
 
     /** Prefixes a cell a spreadsheet would run as a formula with an apostrophe. */
-    fun spreadsheetSafeCell(value: String): String =
-        if (value.isNotEmpty() && value[0] in spreadsheetFormulaStarts) "'$value" else value
+    fun spreadsheetSafeCell(value: String): String = if (value.isNotEmpty() && value[0] in spreadsheetFormulaStarts) "'$value" else value
 
     private fun csvRow(fields: List<String>): String = fields.joinToString(",") { csvEscape(it) } + "\n"
 
