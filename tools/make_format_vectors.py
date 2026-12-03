@@ -24,6 +24,8 @@ import password_app as app  # noqa: E402
 
 OUT = ROOT / "android/vault/src/test/resources/format_vectors.json"
 N = 2**14
+# The largest N readers accept, for a vault a later release may write.
+NEXT_N = 2**18
 PASSPHRASE = "vector café passphrase"
 RECOVERY = "alpha bravo charlie delta echo foxtrot golf hotel"
 ENTRIES = [
@@ -60,9 +62,19 @@ class Seeded:
         return out[:size]
 
 
-def seal(label: str, recovery: str | None) -> tuple[bytes, app.VaultKey]:
-    with tempfile.TemporaryDirectory() as directory, patch.object(app.os, "urandom", Seeded(label)):
-        material = app.new_vault_key(PASSPHRASE, recovery, n=N)
+def versioned_plaintext(items: list[app.SavedPassword]) -> bytes:
+    """The wrapper a later release may write; this one reads it but writes the bare list."""
+    wrapper = {"version": app.PLAINTEXT_VERSION, "entries": [app._entry_to_json(item) for item in items], "meta": {}}
+    return json.dumps(wrapper, ensure_ascii=False).encode("utf-8")
+
+
+def seal(label: str, recovery: str | None, n: int = N, encode=app._encode_saved) -> tuple[bytes, app.VaultKey]:
+    with (
+        tempfile.TemporaryDirectory() as directory,
+        patch.object(app.os, "urandom", Seeded(label)),
+        patch.object(app, "_encode_saved", encode),
+    ):
+        material = app.new_vault_key(PASSPHRASE, recovery, n=n)
         path = app.write_vault(material, ENTRIES, Path(directory) / "saved.vault", auto_backup=False)
         return path.read_bytes(), material
 
@@ -85,7 +97,7 @@ def entry_json(item: app.SavedPassword) -> dict:
     }
 
 
-def vault_vector(name: str, blob: bytes, material: app.VaultKey) -> dict:
+def vault_vector(name: str, blob: bytes, material: app.VaultKey, encode=app._encode_saved) -> dict:
     v2 = blob.startswith(app.VAULT_MAGIC_V2)
     header = {
         "magic": blob[:4].decode("ascii"),
@@ -101,7 +113,7 @@ def vault_vector(name: str, blob: bytes, material: app.VaultKey) -> dict:
         "file": blob.hex(),
         "header": header,
         "data_key": material.key.hex(),
-        "plaintext": app._encode_saved(ENTRIES).decode("utf-8"),
+        "plaintext": encode(ENTRIES).decode("utf-8"),
         "entries": [entry_json(item) for item in ENTRIES],
     }
 
@@ -109,11 +121,16 @@ def vault_vector(name: str, blob: bytes, material: app.VaultKey) -> dict:
 def build() -> dict:
     v2, v2_key = seal("lpv2", RECOVERY)
     v1, v1_key = seal("lpv1", None)
+    following, following_key = seal("lpv2-next", RECOVERY, n=NEXT_N, encode=versioned_plaintext)
     wraps = 48
     ciphertext_start = 48 + 2 * app.WRAP_LEN + 12
     return {
         "about": "Synthetic vaults for docs/VAULT_FORMAT.md. Regenerate with python3 tools/make_format_vectors.py.",
-        "vaults": [vault_vector("lpv2", v2, v2_key), vault_vector("lpv1", v1, v1_key)],
+        "vaults": [
+            vault_vector("lpv2", v2, v2_key),
+            vault_vector("lpv1", v1, v1_key),
+            vault_vector("lpv2-next", following, following_key, versioned_plaintext),
+        ],
         "unlock": [
             {"vault": "lpv2", "secret": PASSPHRASE, "outcome": "opens", "why": "passphrase"},
             {"vault": "lpv2", "secret": unicodedata.normalize("NFD", PASSPHRASE), "outcome": "opens",
@@ -124,6 +141,8 @@ def build() -> dict:
             {"vault": "lpv2", "secret": "short", "outcome": "wrong_secret", "why": "shorter than any passphrase"},
             {"vault": "lpv1", "secret": PASSPHRASE, "outcome": "opens", "why": "passphrase"},
             {"vault": "lpv1", "secret": RECOVERY, "outcome": "wrong_secret", "why": "LPV1 has no recovery key"},
+            {"vault": "lpv2-next", "secret": RECOVERY, "outcome": "opens",
+             "why": "scrypt N = 2^18 and the versioned plaintext, which a later release may write"},
         ],
         "damaged": [
             {"vault": "lpv2", "secret": PASSPHRASE, "flip_byte": len(v2) - 1, "outcome": "damaged",
@@ -132,6 +151,10 @@ def build() -> dict:
              "why": "first byte of the entries ciphertext"},
             {"vault": "lpv2", "secret": PASSPHRASE, "flip_byte": 7, "outcome": "damaged",
              "why": "scrypt N becomes 16385, not a power of two"},
+            {"vault": "lpv2-next", "secret": PASSPHRASE, "flip_byte": 5, "outcome": "damaged",
+             "why": "scrypt N becomes 2^18 + 2^16, not a power of two"},
+            {"vault": "lpv2-next", "secret": PASSPHRASE, "set_n": 2**19, "outcome": "damaged",
+             "why": "scrypt N = 2^19 is above what readers accept"},
             {"vault": "lpv2", "secret": PASSPHRASE, "flip_byte": 20, "outcome": "wrong_secret",
              "why": "passphrase salt changed, so the derived key is different"},
             {"vault": "lpv2", "secret": RECOVERY, "flip_byte": 40, "outcome": "wrong_secret",
@@ -143,7 +166,31 @@ def build() -> dict:
             {"vault": "lpv1", "secret": PASSPHRASE, "flip_byte": 33, "outcome": "wrong_secret",
              "why": "LPV1 cannot tell a changed nonce from a wrong passphrase"},
         ],
+        "plaintext": plaintext_cases(),
     }
+
+
+def plaintext_cases() -> list[dict]:
+    """Decrypted payloads and what a reader makes of them."""
+    entry = '{"name": "Email", "password": "Synthetic-Mail-Value-42!"}'
+    return [
+        {"plaintext": f"[{entry}]", "outcome": "opens", "names": ["Email"], "why": "the bare list written today"},
+        {"plaintext": f'{{"version": 2, "entries": [{entry}], "meta": {{}}}}', "outcome": "opens",
+         "names": ["Email"], "why": "the versioned wrapper"},
+        {"plaintext": f'{{"version": 2, "entries": [{entry}]}}', "outcome": "opens", "names": ["Email"],
+         "why": "meta may be left out"},
+        {"plaintext": f'{{"version": 2, "entries": [{entry}], "meta": {{"x": 1}}, "later": true}}',
+         "outcome": "opens", "names": ["Email"], "why": "unknown keys are ignored"},
+        {"plaintext": '{"version": 3, "entries": []}', "outcome": "newer", "why": "a version this reader does not know"},
+        {"plaintext": '{"version": 1, "entries": []}', "outcome": "damaged", "why": "version 1 is the bare list"},
+        {"plaintext": '{"entries": []}', "outcome": "damaged", "why": "no version"},
+        {"plaintext": '{"version": "2", "entries": []}', "outcome": "damaged", "why": "version is not a number"},
+        {"plaintext": '{"version": 2.5, "entries": []}', "outcome": "damaged", "why": "version is not a whole number"},
+        {"plaintext": '{"version": 2}', "outcome": "damaged", "why": "no entries"},
+        {"plaintext": '{"version": 2, "entries": {}}', "outcome": "damaged", "why": "entries is not a list"},
+        {"plaintext": '{"version": 2, "entries": [], "meta": []}', "outcome": "damaged", "why": "meta is not an object"},
+        {"plaintext": '"text"', "outcome": "damaged", "why": "neither a list nor a wrapper"},
+    ]
 
 
 def render(vectors: dict) -> str:

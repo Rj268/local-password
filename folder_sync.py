@@ -21,6 +21,7 @@ import json
 import os
 import re
 import secrets
+import sys
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -363,6 +364,27 @@ def _write_atomic(path: Path, blob: bytes) -> None:
     finally:
         os.close(descriptor)
     os.replace(temporary, path)
+    fsync_directory(path.parent)
+
+
+def fsync_directory(directory: Path) -> None:
+    """Flush a folder's entries, so a file just renamed into it survives a power cut.
+
+    Windows has no way to open a folder for this, and NTFS journals renames, so
+    it is skipped there. Elsewhere a file system that refuses is not an error.
+    """
+    if sys.platform == "win32":
+        return
+    try:
+        descriptor = os.open(directory, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+    except OSError:
+        return
+    try:
+        os.fsync(descriptor)
+    except OSError:
+        pass
+    finally:
+        os.close(descriptor)
 
 
 def peer_files(folder: Path, device: str) -> list[Path]:

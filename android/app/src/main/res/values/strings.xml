@@ -14,7 +14,11 @@
     <string name="name_it_then_save_it">Name it, then save it.</string>
     <string name="could_not_generate_a_password">Could not generate a password.</string>
     <string name="those_words_do_not_match_the">Those words do not match the recovery key. Check what you wrote, or show the key again.</string>
-    <string name="copied_clipboard_clear_is_scheduled_for">Copied. Clipboard clear is scheduled for 30 seconds; Android may restrict clearing while this app is in the background.</string>
+    <string name="copied">Copied.</string>
+    <plurals name="copied_clipboard_clears_in">
+        <item quantity="one">Copied. Clipboard clears in %1$d second.</item>
+        <item quantity="other">Copied. Clipboard clears in %1$d seconds.</item>
+    </plurals>
     <string name="generate_a_password_first">Generate a password first.</string>
     <string name="those_passphrases_do_not_match">Those passphrases do not match.</string>
     <string name="saved">Saved.</string>
@@ -107,6 +111,9 @@
     <string name="the_offer_was_cancelled_nothing_was">The offer was cancelled. Nothing was sent.</string>
     <string name="the_pairing_code_is_6_digits">The pairing code is 6 digits.</string>
     <string name="looking_for_the_other_device">Looking for the other device.</string>
+    <string name="pick_the_address_the_other_device_shows">Pick the address the other device shows. If none of these match it, cancel: another device may be pretending to offer a vault.</string>
+    <string name="nothing_was_received">Nothing was received.</string>
+    <string name="receiving_from">Receiving from %1$s.</string>
     <string name="could_not_receive_the_vault">Could not receive the vault.</string>
     <string name="nothing_was_merged">Nothing was merged.</string>
     <string name="the_offer_ended_nothing_was_sent">The offer ended. Nothing was sent.</string>
@@ -121,6 +128,11 @@
     <string name="enable_biometric_unlock">Enable biometric unlock</string>
     <string name="authorize_protection_of_your_vault_unlock">Authorize protection of your vault unlock secret</string>
     <string name="cancel">Cancel</string>
+    <string name="export_action">Export</string>
+    <string name="export_passwords_as_plaintext_csv">Export passwords as plaintext CSV?</string>
+    <string name="the_csv_file_is_not_encrypted">The CSV file is not encrypted. Anyone who can open that file can read every password. Delete it when you are done moving the entries.</string>
+    <string name="safe_to_open_in_a_spreadsheet">Safe to open in a spreadsheet</string>
+    <string name="puts_an_apostrophe_before_formula_cells">Puts \' before any cell that starts with = + - or @, so Excel or LibreOffice shows it instead of running it as a formula. Leave this off when importing into another password manager.</string>
     <string name="biometric_setup_could_not_start_your">Biometric setup could not start. Your passphrase still works.</string>
     <string name="could_not_open_that_backup_file">Could not open that backup file.</string>
     <string name="could_not_read_that_backup_file">Could not read that backup file. Your vault was not changed.</string>
@@ -141,7 +153,7 @@
     <string name="choose_a_new_passphrase_a_new">Choose a new passphrase. A new recovery key will be shown once. The old passphrase and recovery key will stop working.</string>
     <string name="send_vault">Send vault</string>
     <string name="on_the_other_device_choose_receive">On the other device, choose Receive vault and enter this code. Both devices need the same Wi-Fi. The passphrase stays on this phone.</string>
-    <string name="if_the_code_is_not_found">If the code is not found, enter this address: %1$s</string>
+    <string name="on_the_other_device_pick_this_address">On the other device, pick this address: %1$s</string>
     <string name="the_offer_lasts_two_minutes">The offer lasts two minutes.</string>
     <string name="replace_this_vault">Replace this vault?</string>
     <string name="your_current_vault_will_be_replaced">Your current vault will be replaced only after the selected backup is successfully unlocked. If verification fails or you cancel, the current vault stays unchanged.</string>
@@ -239,7 +251,18 @@
     <string name="dark">Dark</string>
     <string name="system">System</string>
     <string name="app_lock">App lock</string>
-    <string name="copied_passwords_clear_from_the_clipboard">Copied passwords clear from the clipboard after 30 seconds. Saved passwords always lock after the delay below; app lock also hides the generator.</string>
+    <string name="saved_passwords_always_lock_after_the_delay">Saved passwords always lock after the delay below; app lock also hides the generator.</string>
+    <string name="clipboard">Clipboard</string>
+    <string name="clipboard_clear_description">How long a copied password stays on the clipboard. Locking clears it at once.</string>
+    <string name="clipboard_clear_off">Off</string>
+    <string name="n_15_seconds">15 seconds</string>
+    <string name="n_30_seconds">30 seconds</string>
+    <string name="n_1_minute">1 minute</string>
+    <plurals name="copied_passwords_now_clear_after">
+        <item quantity="one">Copied passwords now clear from the clipboard after %1$d second.</item>
+        <item quantity="other">Copied passwords now clear from the clipboard after %1$d seconds.</item>
+    </plurals>
+    <string name="copied_passwords_now_stay_on_the_clipboard">Copied passwords now stay on the clipboard until you copy something else.</string>
     <string name="lock_the_app">Lock the app</string>
     <string name="the_app_asks_you_to_unlock">The app asks you to unlock when the selected delay ends.</string>
     <string name="the_generator_stays_open_saved_passwords">The generator stays open. Saved passwords lock when the delay ends.</string>
@@ -504,6 +527,8 @@
     <string name="vault_word">word %1$s</string>
     <string name="vault_that_passphrase_or_recovery_key_did">That passphrase or recovery key did not unlock the saved passwords.</string>
     <string name="vault_the_saved_password_file_is_damaged">The saved password file is damaged.</string>
+    <string name="vault_this_vault_was_saved_by_a_newer_version">This vault was saved by a newer version of Local Password. Update this app to open it.</string>
+    <string name="vault_this_phone_does_not_have_enough_memory">This phone does not have enough free memory to open this vault. Close other apps and try again.</string>
     <string name="vault_last_used">Last used %1$s</string>
     <string name="vault_not_used_yet">Not used yet</string>
     <string name="vault_created">Created %1$s</string>

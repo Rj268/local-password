@@ -138,6 +138,45 @@ class BridgeRoundTripTests(unittest.TestCase):
             {"ok": False, "error": "timed_out"},
         )
 
+    def test_a_client_that_never_answers_does_not_stall_later_fills(self):
+        from multiprocessing.connection import Client
+
+        self.serve(lambda origin: {"ok": True, "origin": origin, "username": "ana", "password": "pw"})
+        # Connects, then never answers the key check.
+        silent = Client(bridge.address(self.folder), family=bridge._family())
+        self.addCleanup(silent.close)
+        results = []
+        worker = threading.Thread(target=lambda: results.append(bridge.request_fill(self.folder, "https://example.com")))
+        worker.start()
+        worker.join(bridge.HANDSHAKE_SECONDS - 1)
+        self.assertFalse(worker.is_alive())
+        self.assertEqual(results[0]["password"], "pw")
+
+    def test_a_client_that_never_answers_is_dropped(self):
+        from multiprocessing.connection import Client
+
+        with mock.patch.object(bridge, "HANDSHAKE_SECONDS", 0.3):
+            self.serve(lambda origin: self.calls.append(origin))
+            silent = Client(bridge.address(self.folder), family=bridge._family())
+            self.addCleanup(silent.close)
+            self.assertTrue(silent.poll(5))
+            silent.recv_bytes(256)  # The challenge, left unanswered.
+            self.assertTrue(silent.poll(5))
+            with self.assertRaises(EOFError):
+                silent.recv_bytes(256)
+        self.assertEqual(self.calls, [])
+
+    def test_the_handshake_read_gives_up_at_its_deadline(self):
+        class Quiet:
+            def poll(self, seconds):
+                self.waited = seconds
+                return False
+
+        quiet = Quiet()
+        with self.assertRaises(TimeoutError):
+            bridge._Deadline(quiet, 2.0, clock=lambda: 10.0).recv_bytes(256)
+        self.assertEqual(quiet.waited, 2.0)
+
     def test_stopping_removes_the_key_and_the_channel(self):
         server = self.serve(lambda origin: {"ok": False, "error": "cancelled"})
         server.stop()

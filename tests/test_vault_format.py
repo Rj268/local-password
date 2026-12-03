@@ -108,7 +108,33 @@ class VaultFormatTests(unittest.TestCase):
                     blob[case["flip_byte"]] ^= 1
                 if "truncate" in case:
                     del blob[case["truncate"]:]
+                if "set_n" in case:
+                    blob[4:8] = case["set_n"].to_bytes(4, "big")
                 self.assertEqual(outcome(case["secret"], bytes(blob)), case["outcome"])
+
+    def test_plaintext_layouts(self) -> None:
+        for case in VECTORS["plaintext"]:
+            with self.subTest(why=case["why"]):
+                try:
+                    items = app._decode_saved(case["plaintext"].encode("utf-8"))
+                except ValueError as exc:
+                    got = "newer" if str(exc) == app.newer_vault_message() else "damaged"
+                    self.assertIn(got, ("newer", "damaged"))
+                    if got == "damaged":
+                        self.assertEqual(str(exc), "The saved password file is damaged.")
+                else:
+                    got = "opens"
+                    self.assertEqual([item.name for item in items], case["names"])
+                self.assertEqual(got, case["outcome"])
+
+    def test_this_release_still_writes_the_bare_list_and_n_2_15(self) -> None:
+        material = app.new_vault_key("correct horse battery staple")
+        self.assertEqual(material.n, 2**15)
+        self.assertIsInstance(json.loads(app._encode_saved([app.SavedPassword("A", "b")])), list)
+
+    def test_the_largest_accepted_n_is_2_18(self) -> None:
+        self.assertEqual(app.MAX_READ_SCRYPT_N, 2**18)
+        self.assertEqual(VAULTS["lpv2-next"]["header"]["n"], app.MAX_READ_SCRYPT_N)
 
     def test_vault_sealed_on_android_opens_on_desktop(self) -> None:
         blob = (RESOURCES / "android.vault").read_bytes()

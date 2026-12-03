@@ -12,7 +12,7 @@ class VaultSyncTest {
     @Test
     fun aPairingCodePullsTheVault() {
         val payload = "LPV2".toByteArray(Charsets.US_ASCII) + ByteArray(60)
-        val offer = VaultSync.Offer(payload, "123456")
+        val offer = VaultSync.Offer(payload, "123456", host = "127.0.0.1")
         offer.start()
         try {
             assertEquals("", offer.error)
@@ -29,7 +29,7 @@ class VaultSyncTest {
     @Test
     fun aThreeMegabyteVaultTransfers() {
         val payload = "LPV2".toByteArray(Charsets.US_ASCII) + ByteArray(3 * 1024 * 1024) { it.toByte() }
-        val offer = VaultSync.Offer(payload, "123456")
+        val offer = VaultSync.Offer(payload, "123456", host = "127.0.0.1")
         offer.start()
         try {
             assertArrayEquals(payload, VaultSync.receiveVault("123456", "127.0.0.1:${offer.port}", 10_000))
@@ -41,7 +41,7 @@ class VaultSyncTest {
     @Test
     fun anOversizedVaultIsRefusedAsTooLargeNotDamaged() {
         val payload = "LPV2".toByteArray(Charsets.US_ASCII) + ByteArray(VaultSync.MAX_VAULT_BYTES)
-        val error = assertThrows<VaultException> { VaultSync.Offer(payload, "123456") }
+        val error = assertThrows<VaultException> { VaultSync.Offer(payload, "123456", host = "127.0.0.1") }
         assertTrue(error.message!!.contains("too large to send"))
         assertTrue(error.message!!.contains("16 MB"))
     }
@@ -70,7 +70,7 @@ class VaultSyncTest {
     @Test
     fun aWrongCodeIsRefused() {
         val payload = "LPV2".toByteArray(Charsets.US_ASCII) + ByteArray(60)
-        val offer = VaultSync.Offer(payload, "123456")
+        val offer = VaultSync.Offer(payload, "123456", host = "127.0.0.1")
         offer.start()
         try {
             val error = assertThrows<VaultException> {
@@ -86,7 +86,7 @@ class VaultSyncTest {
     @Test
     fun theThirdWrongCodeStopsTheOffer() {
         val payload = "LPV2".toByteArray(Charsets.US_ASCII) + ByteArray(60)
-        val offer = VaultSync.Offer(payload, "123456")
+        val offer = VaultSync.Offer(payload, "123456", host = "127.0.0.1")
         offer.start()
         try {
             for (guess in listOf("000000", "111111", "222222")) {
@@ -109,7 +109,7 @@ class VaultSyncTest {
     @Test
     fun aTypoStillLeavesRoomForTheRightCode() {
         val payload = "LPV2".toByteArray(Charsets.US_ASCII) + ByteArray(60)
-        val offer = VaultSync.Offer(payload, "123456")
+        val offer = VaultSync.Offer(payload, "123456", host = "127.0.0.1")
         offer.start()
         try {
             for (guess in listOf("123465", "123546")) {
@@ -127,7 +127,7 @@ class VaultSyncTest {
     @Test
     fun connectionsThatAreNotPairingAttemptsDoNotCount() {
         val payload = "LPV2".toByteArray(Charsets.US_ASCII) + ByteArray(60)
-        val offer = VaultSync.Offer(payload, "123456")
+        val offer = VaultSync.Offer(payload, "123456", host = "127.0.0.1")
         offer.start()
         try {
             repeat(5) {
@@ -178,5 +178,99 @@ class VaultSyncTest {
         assertEquals(1, splits)
         assertEquals(listOf("Email", "Bank", "Bank (other device)", "Mail"), merged.map { it.name })
         assertEquals("two", merged[2].password)
+    }
+
+    private fun freeUdpPort(): Int = java.net.DatagramSocket(0, java.net.InetAddress.getLoopbackAddress()).use { it.localPort }
+
+    private fun beacon(magic: String, offerPort: Int?): ByteArray {
+        val head = magic.toByteArray(Charsets.US_ASCII)
+        return if (offerPort == null) head else head + byteArrayOf((offerPort ushr 8).toByte(), (offerPort and 0xff).toByte())
+    }
+
+    private fun send(port: Int, packets: List<ByteArray>) {
+        java.net.DatagramSocket().use { sender ->
+            for (packet in packets) {
+                sender.send(java.net.DatagramPacket(packet, packet.size, java.net.InetAddress.getLoopbackAddress(), port))
+            }
+        }
+    }
+
+    private fun findInBackground(port: Int, timeoutMs: Long, gatherMs: Long): Pair<Thread, MutableList<VaultSync.FoundOffer>> {
+        val result = java.util.Collections.synchronizedList(mutableListOf<VaultSync.FoundOffer>())
+        val listener = Thread { result += VaultSync.findOffers(timeoutMs, gatherMs, port) }
+        listener.start()
+        Thread.sleep(200)
+        return listener to result
+    }
+
+    @Test
+    fun everyDistinctOfferIsListedInTheOrderHeard() {
+        val port = freeUdpPort()
+        val (listener, result) = findInBackground(port, 5_000, 500)
+        send(
+            port,
+            listOf(
+                beacon("LPS1", 4100),
+                beacon("nope", 4200),
+                beacon("LPS1", null),
+                beacon("LPS1", 0),
+                beacon("LPS1", 4100),
+                beacon("LPS1", 4300)
+            )
+        )
+        listener.join(5_000)
+        assertFalse(listener.isAlive)
+        assertEquals(listOf("127.0.0.1:4100", "127.0.0.1:4300"), result.map { it.address })
+    }
+
+    @Test
+    fun listeningStopsSoonAfterTheFirstOffer() {
+        val port = freeUdpPort()
+        val started = System.nanoTime()
+        val (listener, result) = findInBackground(port, 30_000, 300)
+        send(port, listOf(beacon("LPS1", 5000)))
+        listener.join(5_000)
+        assertTrue(System.nanoTime() - started < 5_000_000_000L)
+        assertEquals(listOf(VaultSync.FoundOffer("127.0.0.1", 5000)), result.toList())
+    }
+
+    @Test
+    fun noOfferGivesAnEmptyList() {
+        assertEquals(emptyList<VaultSync.FoundOffer>(), VaultSync.findOffers(300, port = freeUdpPort()))
+    }
+
+    @Test
+    fun theListIsCapped() {
+        val port = freeUdpPort()
+        val (listener, result) = findInBackground(port, 5_000, 2_000)
+        send(port, (0 until 40).map { beacon("LPS1", 6000 + it) })
+        listener.join(5_000)
+        assertEquals(VaultSync.MAX_FOUND_OFFERS, result.size)
+    }
+
+    @Test
+    fun receivingNeedsAnAddress() {
+        val error = assertThrows<VaultException> { VaultSync.receiveVault("123456", "", 1_000) }
+        assertTrue(error.message!!.contains("needs a port"))
+    }
+
+    @Test
+    fun theOfferListensOnlyOnItsAddress() {
+        val payload = "LPV2".toByteArray(Charsets.US_ASCII) + ByteArray(60)
+        val offer = VaultSync.Offer(payload, "123456", host = "127.0.0.1")
+        offer.start()
+        try {
+            assertEquals("127.0.0.1", offer.host)
+            assertArrayEquals(payload, VaultSync.receiveVault("123456", "127.0.0.1:${offer.port}", 5_000))
+        } finally {
+            offer.stop()
+        }
+    }
+
+    @Test
+    fun withoutAnAddressTheOfferListensOnEveryInterface() {
+        val payload = "LPV2".toByteArray(Charsets.US_ASCII) + ByteArray(60)
+        val offer = VaultSync.Offer(payload, "123456")
+        assertEquals(offer.addresses.firstOrNull() ?: "0.0.0.0", offer.host)
     }
 }

@@ -126,6 +126,30 @@ class FetchRangeTests(unittest.TestCase):
                 self.assertEqual(str(caught.exception), message)
                 self.assertNotIn(PASSWORD, str(caught.exception))
 
+    def test_an_oversized_answer_is_refused_without_reading_it_all(self) -> None:
+        class Endless(FakeResponse):
+            asked: list[int | None] = []
+
+            def read(self, size=-1):
+                Endless.asked.append(size)
+                return b"A" * (size if size and size > 0 else 64 * 1024 * 1024)
+
+        with patch("breach_check.urllib.request.urlopen", lambda request, timeout=None: Endless()):
+            with self.assertRaises(ValueError) as caught:
+                breach_check.fetch_hibp_range("5BAA6")
+        self.assertEqual(str(caught.exception), "The breach list sent an unexpected answer. Try again later.")
+        self.assertEqual(Endless.asked, [breach_check.MAX_RANGE_BYTES + 1])
+
+    def test_an_answer_at_the_limit_is_read(self) -> None:
+        body = "A" * breach_check.MAX_RANGE_BYTES
+        with patch("breach_check.urllib.request.urlopen", CapturingOpen(body)):
+            self.assertEqual(len(breach_check.fetch_hibp_range("5BAA6")), breach_check.MAX_RANGE_BYTES)
+
+    def test_an_answer_that_is_not_text_is_refused(self) -> None:
+        with patch("breach_check.urllib.request.urlopen", lambda request, timeout=None: FakeResponse(b"\xff\xfe")):
+            with self.assertRaisesRegex(ValueError, "unexpected answer"):
+                breach_check.fetch_hibp_range("5BAA6")
+
     def test_app_user_agent_names_the_version(self) -> None:
         self.assertEqual(password_app.HIBP_USER_AGENT, f"LocalPassword/{password_app.APP_VERSION}")
 

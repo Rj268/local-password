@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import socket
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import password_app
 import vault_sync
@@ -15,7 +17,7 @@ import vault_sync
 class VaultSyncTests(unittest.TestCase):
     def test_pairing_code_pulls_the_vault(self) -> None:
         payload = b"LPV2" + b"\x00" * 60
-        offer = vault_sync.VaultOffer(payload, "123456")
+        offer = vault_sync.VaultOffer(payload, "123456", host="127.0.0.1")
         offer.start()
         try:
             self.assertEqual(offer.error, "")
@@ -29,7 +31,7 @@ class VaultSyncTests(unittest.TestCase):
     def test_a_three_megabyte_vault_transfers(self) -> None:
         payload = b"LPV2" + bytes(range(256)) * (3 * 1024 * 4)
         self.assertGreater(len(payload), 3 * 1024 * 1024)
-        offer = vault_sync.VaultOffer(payload, "123456")
+        offer = vault_sync.VaultOffer(payload, "123456", host="127.0.0.1")
         offer.start()
         try:
             received = vault_sync.receive_vault("123456", f"127.0.0.1:{offer.port}", timeout=10)
@@ -40,7 +42,7 @@ class VaultSyncTests(unittest.TestCase):
     def test_an_oversized_vault_is_refused_as_too_large_not_damaged(self) -> None:
         payload = b"LPV2" + b"\x00" * vault_sync.MAX_VAULT_BYTES
         with self.assertRaises(ValueError) as caught:
-            vault_sync.VaultOffer(payload, "123456")
+            vault_sync.VaultOffer(payload, "123456", host="127.0.0.1")
         self.assertIn("too large to send", str(caught.exception))
         self.assertIn("16 MB", str(caught.exception))
         self.assertNotIn("damaged", str(caught.exception))
@@ -57,8 +59,6 @@ class VaultSyncTests(unittest.TestCase):
                 connection.recv(10)
                 connection.sendall(b"OK" + (vault_sync.MAX_VAULT_BYTES + 1).to_bytes(4, "big"))
 
-        import threading
-
         thread = threading.Thread(target=answer, daemon=True)
         thread.start()
         try:
@@ -71,7 +71,7 @@ class VaultSyncTests(unittest.TestCase):
 
     def test_wrong_code_is_refused(self) -> None:
         payload = b"LPV2" + b"\x00" * 60
-        offer = vault_sync.VaultOffer(payload, "123456")
+        offer = vault_sync.VaultOffer(payload, "123456", host="127.0.0.1")
         offer.start()
         try:
             with self.assertRaisesRegex(ValueError, "refused"):
@@ -152,7 +152,7 @@ class PairingAttemptLimitTests(unittest.TestCase):
     payload = b"LPV2" + b"\x00" * 60
 
     def _offer(self) -> vault_sync.VaultOffer:
-        offer = vault_sync.VaultOffer(self.payload, "123456")
+        offer = vault_sync.VaultOffer(self.payload, "123456", host="127.0.0.1")
         offer.start()
         self.addCleanup(offer.stop)
         self.assertEqual(offer.error, "")
@@ -189,3 +189,122 @@ class PairingAttemptLimitTests(unittest.TestCase):
         self.assertEqual(offer.wrong_codes, 0)
         received = vault_sync.receive_vault("123456", f"127.0.0.1:{offer.port}", timeout=5)
         self.assertEqual(received, self.payload)
+
+
+def _free_udp_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+        probe.bind(("127.0.0.1", 0))
+        return int(probe.getsockname()[1])
+
+
+class FindOffersTests(unittest.TestCase):
+    """The receiver lists every offer it hears; it does not connect to the first."""
+
+    def _send(self, port: int, packets: list[bytes]) -> None:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sender:
+            for packet in packets:
+                sender.sendto(packet, ("127.0.0.1", port))
+
+    def test_distinct_offers_are_listed_in_the_order_heard(self) -> None:
+        port = _free_udp_port()
+        result: list[vault_sync.FoundOffer] = []
+        listener = threading.Thread(
+            target=lambda: result.extend(vault_sync.find_offers(timeout=5, gather=0.5, port=port))
+        )
+        listener.start()
+        time.sleep(0.2)
+        self._send(
+            port,
+            [
+                b"LPS1" + (4100).to_bytes(2, "big"),
+                b"nope" + (4200).to_bytes(2, "big"),
+                b"LPS1",
+                b"LPS1" + (0).to_bytes(2, "big"),
+                b"LPS1" + (4100).to_bytes(2, "big"),
+                b"LPS1" + (4300).to_bytes(2, "big"),
+            ],
+        )
+        listener.join(timeout=5)
+        self.assertFalse(listener.is_alive())
+        self.assertEqual(
+            [offer.address for offer in result],
+            ["127.0.0.1:4100", "127.0.0.1:4300"],
+        )
+
+    def test_listening_stops_soon_after_the_first_offer(self) -> None:
+        port = _free_udp_port()
+        started = time.monotonic()
+        result: list[vault_sync.FoundOffer] = []
+        listener = threading.Thread(
+            target=lambda: result.extend(vault_sync.find_offers(timeout=30, gather=0.3, port=port))
+        )
+        listener.start()
+        time.sleep(0.2)
+        self._send(port, [b"LPS1" + (5000).to_bytes(2, "big")])
+        listener.join(timeout=5)
+        self.assertLess(time.monotonic() - started, 5)
+        self.assertEqual(result, [vault_sync.FoundOffer("127.0.0.1", 5000)])
+
+    def test_no_offer_gives_an_empty_list(self) -> None:
+        self.assertEqual(vault_sync.find_offers(timeout=0.3, port=_free_udp_port()), [])
+
+    def test_the_list_is_capped(self) -> None:
+        port = _free_udp_port()
+        result: list[vault_sync.FoundOffer] = []
+        listener = threading.Thread(
+            target=lambda: result.extend(vault_sync.find_offers(timeout=5, gather=2, port=port))
+        )
+        listener.start()
+        time.sleep(0.2)
+        self._send(port, [b"LPS1" + (6000 + n).to_bytes(2, "big") for n in range(40)])
+        listener.join(timeout=5)
+        self.assertEqual(len(result), vault_sync.MAX_FOUND_OFFERS)
+
+    def test_receiving_needs_an_address(self) -> None:
+        with self.assertRaisesRegex(ValueError, "needs a port"):
+            vault_sync.receive_vault("123456", "", timeout=1)
+
+
+class OfferAddressTests(unittest.TestCase):
+    """The sender listens on this network's address, not on every interface."""
+
+    payload = b"LPV2" + b"\x00" * 60
+
+    def test_the_offer_listens_on_its_lan_address(self) -> None:
+        with patch.object(vault_sync, "lan_addresses", return_value=["127.0.0.1"]):
+            offer = vault_sync.VaultOffer(self.payload, "123456")
+        offer.start()
+        self.addCleanup(offer.stop)
+        self.assertEqual(offer.host, "127.0.0.1")
+        self.assertEqual(offer._tcp.getsockname()[0], "127.0.0.1")
+        self.assertEqual(offer._udp.getsockname()[0], "127.0.0.1")
+        received = vault_sync.receive_vault("123456", f"127.0.0.1:{offer.port}", timeout=5)
+        self.assertEqual(received, self.payload)
+
+    def test_without_a_route_the_offer_still_works(self) -> None:
+        with patch.object(vault_sync, "lan_addresses", return_value=[]):
+            offer = vault_sync.VaultOffer(self.payload, "123456")
+        self.assertEqual(offer.host, "0.0.0.0")
+
+
+class AndroidParityTests(unittest.TestCase):
+    """Both apps find offers the same way and never pull without an address."""
+
+    source = (
+        Path(__file__).resolve().parent.parent
+        / "android/vault/src/main/kotlin/app/localpassword/VaultSync.kt"
+    ).read_text(encoding="utf-8")
+
+    def test_the_listening_limits_match(self) -> None:
+        import re
+
+        gather = re.search(r"GATHER_MS = ([\d_]+)L", self.source)
+        cap = re.search(r"MAX_FOUND_OFFERS = (\d+)", self.source)
+        assert gather and cap
+        self.assertEqual(int(gather.group(1).replace("_", "")), int(vault_sync.GATHER_SECONDS * 1000))
+        self.assertEqual(int(cap.group(1)), vault_sync.MAX_FOUND_OFFERS)
+
+    def test_receiving_takes_a_required_address_on_both(self) -> None:
+        self.assertIn("fun receiveVault(code: String, address: String,", self.source)
+        self.assertIn('server.bind(InetSocketAddress(host, 0))', self.source)
+        self.assertNotIn('"0.0.0.0", 0', self.source)

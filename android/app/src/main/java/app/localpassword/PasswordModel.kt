@@ -1,11 +1,8 @@
 package app.localpassword
 
 import android.app.Application
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.SharedPreferences
 import android.net.wifi.WifiManager
-import android.os.PersistableBundle
 import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
@@ -19,7 +16,6 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import java.io.File
 import java.util.Locale
-import java.util.UUID
 import javax.crypto.Cipher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -113,6 +109,8 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     var appLocked by mutableStateOf(false)
     var appLockEnabled by mutableStateOf(false)
     var autoLockSeconds by mutableIntStateOf(BackgroundLock.VAULT_LOCK_DEFAULT_SECONDS)
+    var clipboardClearSeconds by mutableIntStateOf(ClipboardGuard.DEFAULT_SECONDS)
+        private set
     var biometricEnabled by mutableStateOf(false)
     var crashDiagnosticsEnabled by mutableStateOf(false)
         private set
@@ -148,6 +146,11 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     var offerCode by mutableStateOf<String?>(null)
     var offerWhere by mutableStateOf("")
     var askReceive by mutableStateOf(false)
+
+    /** Offers heard on this network, waiting for the user to pick one. */
+    var foundOffers by mutableStateOf<List<VaultSync.FoundOffer>?>(null)
+        private set
+    private var pendingReceiveCode: String? = null
     var askImportOverwrite by mutableStateOf(false)
     var askImportPassphrase by mutableStateOf(false)
     var pendingImportSource by mutableStateOf("backup")
@@ -211,8 +214,6 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     private var pendingImportBlob: ByteArray? = null
     private var importGeneration = 0
     private var changeItems: List<SavedPassword>? = null
-    private var clipboardGeneration = 0
-    private var clipboardToken: String? = null
     private var lastUnlockSecret: String? = null
     private var authenticationGeneration = 0
     private var pendingLockJob: kotlinx.coroutines.Job? = null
@@ -225,6 +226,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     init {
         appLockEnabled = loadAppLockEnabled()
         autoLockSeconds = loadAutoLockSeconds()
+        clipboardClearSeconds = loadClipboardClearSeconds()
         biometricEnabled = loadBiometricEnabled() && hasStoredUnlockSecret()
         crashDiagnosticsEnabled = prefs().getBoolean(CrashDiagnostics.PREF_ENABLED, false)
         if (!crashDiagnosticsEnabled) CrashDiagnostics.clear(diagnosticsFile())
@@ -329,27 +331,26 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun copy(text: String) {
-        val clipboard = getApplication<Application>().getSystemService(ClipboardManager::class.java)
-        val token = UUID.randomUUID().toString()
-        val clip = ClipData.newPlainText("password", text)
-        clip.description.extras = PersistableBundle().apply {
-            putString(CLIPBOARD_TOKEN_KEY, token)
-            putBoolean("android.content.extra.IS_SENSITIVE", true)
+        val seconds = clipboardClearSeconds
+        ClipboardGuard.copy(getApplication(), text, seconds)
+        status = if (seconds > 0) plural(R.plurals.copied_clipboard_clears_in, seconds) else text(R.string.copied)
+    }
+
+    fun chooseClipboardClearSeconds(seconds: Int) {
+        if (seconds !in ClipboardGuard.OPTIONS) return
+        clipboardClearSeconds = seconds
+        prefs().edit().putInt(PREF_CLIPBOARD_CLEAR_SECONDS, seconds).apply()
+        status = if (seconds > 0) {
+            plural(R.plurals.copied_passwords_now_clear_after, seconds)
+        } else {
+            text(R.string.copied_passwords_now_stay_on_the_clipboard)
         }
-        clipboardToken = token
-        clipboard.setPrimaryClip(clip)
-        status = text(R.string.copied_clipboard_clear_is_scheduled_for)
-        val generation = ++clipboardGeneration
-        viewModelScope.launch {
-            delay(30_000)
-            if (generation != clipboardGeneration || clipboardToken != token) return@launch
-            val currentClip = clipboard.primaryClip
-            val stillOurs = currentClip?.description?.extras?.getString(CLIPBOARD_TOKEN_KEY) == token
-            if (stillOurs) {
-                clipboard.setPrimaryClip(ClipData.newPlainText("", ""))
-                clipboardToken = null
-            }
-        }
+    }
+
+    private fun loadClipboardClearSeconds(): Int {
+        val prefs = prefs()
+        val stored = if (prefs.contains(PREF_CLIPBOARD_CLEAR_SECONDS)) prefs.getInt(PREF_CLIPBOARD_CLEAR_SECONDS, 0) else null
+        return ClipboardGuard.seconds(stored)
     }
 
     fun copySavedSecret(item: SavedPassword, text: String) {
@@ -485,6 +486,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         if (appLocked) return
         // Keep the recovery-key dialog up until the user acknowledges it.
         if (recoveryKey != null) return
+        ClipboardGuard.clearNow(getApplication())
         closeOpenVault()
         appLocked = true
         status = text(R.string.locked)
@@ -497,6 +499,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         pendingLockJob = null
         if (!unlocked && opened == null) return
         if (recoveryKey != null) return
+        ClipboardGuard.clearNow(getApplication())
         closeOpenVault()
         status = announce
         error = ""
@@ -1504,7 +1507,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun exportCsvText(): String? {
+    fun exportCsvText(spreadsheetSafe: Boolean = false): String? {
         val currentOpen = opened
         if (currentOpen == null || !unlocked) {
             error = text(R.string.unlock_the_vault_before_exporting_a)
@@ -1512,7 +1515,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
             return null
         }
         return try {
-            Vault.formatPasswordCsv(currentOpen.items).also {
+            Vault.formatPasswordCsv(currentOpen.items, spreadsheetSafe).also {
                 status = text(R.string.csv_is_ready_the_file_is)
                 error = ""
             }
@@ -1578,15 +1581,53 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         }
         askReceive = false
         error = ""
+        if (address.isNotBlank()) {
+            // An address the user typed needs no picking.
+            pullVault(code, address.trim())
+            return
+        }
         viewModelScope.launch {
             busy = true
             status = text(R.string.looking_for_the_other_device)
             try {
-                val blob = withContext(Dispatchers.IO) {
-                    withMulticastLock {
-                        VaultSync.receiveVault(code, address.trim().ifEmpty { null })
-                    }
+                val found = withContext(Dispatchers.IO) {
+                    withMulticastLock { VaultSync.findOffers() }
                 }
+                if (found.isEmpty()) {
+                    status = ""
+                    error = VaultSync.NO_OFFERS
+                } else {
+                    // The code goes only to the device the user picks, never to the first that answers.
+                    pendingReceiveCode = code
+                    foundOffers = found
+                }
+            } catch (exc: VaultException) {
+                error = exc.message ?: text(R.string.could_not_receive_the_vault)
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    fun receiveFrom(offer: VaultSync.FoundOffer) {
+        val code = pendingReceiveCode ?: return
+        pendingReceiveCode = null
+        foundOffers = null
+        pullVault(code, offer.address)
+    }
+
+    fun cancelReceivePick() {
+        pendingReceiveCode = null
+        foundOffers = null
+        status = text(R.string.nothing_was_received)
+    }
+
+    private fun pullVault(code: String, address: String) {
+        viewModelScope.launch {
+            busy = true
+            status = text(R.string.receiving_from, address)
+            try {
+                val blob = withContext(Dispatchers.IO) { VaultSync.receiveVault(code, address) }
                 applyReceived(blob)
             } catch (exc: VaultException) {
                 error = exc.message ?: text(R.string.could_not_receive_the_vault)
@@ -2067,7 +2108,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         private const val PREF_SYNC_DEVICE = "sync_device"
         private const val PREF_SYNC_WRITTEN = "sync_written"
         private const val FOLDER_SYNC_SECONDS = 45
-        private const val CLIPBOARD_TOKEN_KEY = "app.localpassword.clipboard.token"
+        private const val PREF_CLIPBOARD_CLEAR_SECONDS = "clipboard_clear_seconds"
     }
 }
 

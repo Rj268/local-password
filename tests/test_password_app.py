@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import stat
 import string
+import subprocess
 import tempfile
+import time
 import unicodedata
 import unittest
 from datetime import timedelta
@@ -873,6 +876,23 @@ class VaultTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             password_app.format_password_csv([])
 
+    def test_spreadsheet_safe_export_matches_the_android_vectors(self) -> None:
+        vectors = json.loads(
+            (Path(__file__).resolve().parents[1] / "android/vault/src/test/resources/csv_export_vectors.json").read_text(encoding="utf-8")
+        )
+        for case in vectors["cells"]:
+            with self.subTest(value=case["value"]):
+                self.assertEqual(password_app.spreadsheet_safe_cell(case["value"]), case["safe"])
+        items = [
+            password_app.SavedPassword(
+                entry["name"], entry["password"], username=entry["username"], url=entry["url"],
+                notes=entry["notes"], category=entry["category"],
+            )
+            for entry in vectors["entries"]
+        ]
+        self.assertEqual(password_app.format_password_csv(items), vectors["export"])
+        self.assertEqual(password_app.format_password_csv(items, spreadsheet_safe=True), vectors["safe_export"])
+
     def test_two_factor_keys_import_from_each_manager_and_export(self) -> None:
         key = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
         link = f"otpauth://totp/Site:me?secret={key}&issuer=Site"
@@ -1336,6 +1356,55 @@ class AppearanceTests(unittest.TestCase):
                 else:
                     os.environ["XDG_DATA_HOME"] = previous
 
+    def test_a_failed_settings_write_keeps_the_old_file(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "app" / "preferences"
+            password_app.store_preferences(password_app.Preferences(clipboard_clear_seconds=15), path)
+            before = path.read_bytes()
+            with patch("password_app.os.replace", side_effect=OSError("disk full")):
+                with self.assertRaises(OSError):
+                    password_app.store_preferences(password_app.Preferences(clipboard_clear_seconds=60), path)
+            self.assertEqual(path.read_bytes(), before)
+            self.assertEqual(sorted(p.name for p in path.parent.iterdir()), ["preferences"])
+
+    def test_settings_files_are_private_from_creation(self) -> None:
+        if os.name == "nt":
+            self.skipTest("POSIX permissions")
+        seen: list[int] = []
+        real_replace = os.replace
+
+        def check(source, target):
+            seen.append(stat.S_IMODE(os.stat(source).st_mode))
+            real_replace(source, target)
+
+        with tempfile.TemporaryDirectory() as directory:
+            previous = os.umask(0)
+            try:
+                with patch("password_app.os.replace", check):
+                    password_app.store_onboarding_done(Path(directory) / "onboarding")
+                    password_app.store_appearance_mode(password_app.THEME_DARK, Path(directory) / "appearance")
+                    password_app.store_preferences(password_app.Preferences(), Path(directory) / "preferences")
+            finally:
+                os.umask(previous)
+            self.assertEqual(seen, [0o600, 0o600, 0o600])
+            self.assertTrue(password_app.load_onboarding_done(Path(directory) / "onboarding"))
+
+    def test_saves_flush_the_folder_after_the_rename(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            with patch("folder_sync.fsync_directory") as flushed:
+                password_app.store_preferences(password_app.Preferences(), folder / "preferences")
+                password_app._atomic_write_vault(folder / "passwords.vault", b"LPV2" + b"\x00" * 60)
+                password_app.folder_sync._write_atomic(folder / "sync.json", b"{}")
+            self.assertEqual([call.args[0] for call in flushed.call_args_list], [folder, folder, folder])
+
+    def test_flushing_a_folder_never_fails_a_save(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            password_app.folder_sync.fsync_directory(Path(directory))
+            password_app.folder_sync.fsync_directory(Path(directory) / "missing")
+            with patch("folder_sync.os.fsync", side_effect=OSError("unsupported")):
+                password_app.folder_sync.fsync_directory(Path(directory))
+
     def test_vault_blob_helper_rejects_junk(self) -> None:
         self.assertFalse(password_app.is_vault_blob(b"not-a-vault"))
         self.assertFalse(password_app.is_vault_blob(b"LPV2" + b"\0" * 10))
@@ -1692,6 +1761,81 @@ class ClipboardTests(unittest.TestCase):
             self.assertFalse(password_app.copy_with_xclip("secret-value"))
         run.assert_not_called()
 
+    def _window_with_pending_copy(self, value: str):
+        fake = type("FakeWindow", (), {})()
+        fake._clipboard_value = value
+        fake._clipboard_generation = 7
+        fake._clipboard_clear_source = 0
+        fake.cleared = []
+        fake._clear_clipboard_if_unchanged = fake.cleared.append
+        return fake
+
+    def test_a_pending_copy_is_cleared_at_once(self) -> None:
+        fake = self._window_with_pending_copy("secret-value")
+        password_app.PasswordWindow.clear_pending_clipboard(fake)
+        self.assertEqual(fake.cleared, [7])
+
+    def test_nothing_is_cleared_without_a_pending_copy(self) -> None:
+        fake = self._window_with_pending_copy("")
+        password_app.PasswordWindow.clear_pending_clipboard(fake)
+        self.assertEqual(fake.cleared, [])
+
+    def test_android_offers_the_same_clear_delays(self) -> None:
+        import re
+
+        guard = (Path(__file__).resolve().parents[1] / "android/app/src/main/java/app/localpassword/ClipboardGuard.kt").read_text(
+            encoding="utf-8"
+        )
+        options = re.search(r"val OPTIONS = listOf\(([^)]*)\)", guard).group(1)
+        self.assertEqual([int(n) for n in options.split(",")], [seconds for seconds, _label in password_app.CLIPBOARD_CLEAR_OPTIONS])
+        default = int(re.search(r"const val DEFAULT_SECONDS = (\d+)", guard).group(1))
+        self.assertEqual(default, password_app.DEFAULT_CLIPBOARD_CLEAR_SECONDS)
+
+    def test_quitting_and_locking_clear_a_pending_copy(self) -> None:
+        import inspect
+
+        destroyed = inspect.getsource(password_app.PasswordWindow._on_window_destroyed)
+        self.assertLess(destroyed.index("clear_pending_clipboard"), destroyed.index("_stop_folder_sync"))
+        lock = inspect.getsource(password_app.PasswordWindow._lock_saved)
+        self.assertIn("self.clear_pending_clipboard()", lock)
+
+
+@unittest.skipUnless(os.environ.get("DISPLAY") and shutil.which("xclip"), "needs a graphical session and xclip")
+class ClipboardClearWindowTests(unittest.TestCase):
+    """The real clipboard, through the window: copy, then lock clears it."""
+
+    def setUp(self) -> None:
+        import gi
+
+        gi.require_version("Gtk", "3.0")
+        gi.require_version("Gdk", "3.0")
+        from gi.repository import Gdk, Gtk
+
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        environment = patch.dict(os.environ, {"XDG_DATA_HOME": directory.name})
+        environment.start()
+        self.addCleanup(environment.stop)
+        self.window = password_app.PasswordWindow(Gtk, Gdk)
+        self.addCleanup(self.window.window.destroy)
+        self.window.preferences = password_app.Preferences(clipboard_clear_seconds=60)
+
+    def _clipboard_text(self) -> str:
+        result = subprocess.run(["xclip", "-selection", "clipboard", "-out"], capture_output=True, timeout=5)
+        return result.stdout.decode("utf-8", "replace")
+
+    def test_locking_clears_what_the_app_copied(self) -> None:
+        self.window.on_copy_text("copied-then-locked")
+        self.assertEqual(self._clipboard_text(), "copied-then-locked")
+        self.window._lock_saved()
+        self.assertEqual(self._clipboard_text(), "")
+
+    def test_locking_leaves_text_copied_elsewhere(self) -> None:
+        self.window.on_copy_text("copied-by-the-app")
+        subprocess.run(["xclip", "-selection", "clipboard", "-in"], input=b"user text", timeout=5, check=True)
+        self.window._lock_saved()
+        self.assertEqual(self._clipboard_text(), "user text")
+
 
 class WindowsPrepTests(unittest.TestCase):
     def test_wordlist_lives_next_to_the_program(self) -> None:
@@ -1798,6 +1942,60 @@ class WindowsPrepTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PrivateExportTests(unittest.TestCase):
+    def setUp(self) -> None:
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.folder = Path(directory.name)
+
+    @unittest.skipIf(os.name == "nt", "POSIX permissions")
+    def test_a_new_export_is_private_even_with_an_open_umask(self) -> None:
+        path = self.folder / "export.csv"
+        previous = os.umask(0)
+        try:
+            password_app.write_private_export(path, b"name,password\nSite,secret\n")
+        finally:
+            os.umask(previous)
+        self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600)
+        self.assertEqual(path.read_bytes(), b"name,password\nSite,secret\n")
+
+    @unittest.skipIf(os.name == "nt", "POSIX permissions")
+    def test_replacing_a_readable_file_narrows_it_before_writing(self) -> None:
+        path = self.folder / "export.csv"
+        path.write_text("old")
+        os.chmod(path, 0o644)
+        modes = []
+        real_write = os.write
+
+        def watch(descriptor, data):
+            modes.append(stat.S_IMODE(os.fstat(descriptor).st_mode))
+            return real_write(descriptor, data)
+
+        with patch.object(password_app.os, "write", watch):
+            password_app.write_private_export(path, b"new")
+        self.assertEqual(modes, [0o600])
+        self.assertEqual(path.read_bytes(), b"new")
+
+    @unittest.skipUnless(hasattr(os, "O_NOFOLLOW"), "needs O_NOFOLLOW")
+    def test_a_symlink_at_the_path_is_refused(self) -> None:
+        target = self.folder / "elsewhere.txt"
+        target.write_text("keep")
+        link = self.folder / "export.csv"
+        link.symlink_to(target)
+        with self.assertRaises(OSError):
+            password_app.write_private_export(link, b"secret")
+        self.assertEqual(target.read_text(), "keep")
+
+    def test_both_exports_use_the_private_writer(self) -> None:
+        import inspect
+
+        for handler in (password_app.PasswordWindow.on_export_csv, password_app.PasswordWindow.on_export_vault):
+            with self.subTest(handler=handler.__name__):
+                source = inspect.getsource(handler)
+                self.assertIn("write_private_export(", source)
+                self.assertNotIn("os.chmod", source)
 
 
 class AtomicVaultTests(unittest.TestCase):
@@ -2335,6 +2533,109 @@ class NewPassphraseStrengthTests(unittest.TestCase):
     def test_unlocking_does_not_apply_the_new_passphrase_rules(self):
         result, _seen = self._answer(["password1"], confirm=False)
         self.assertEqual(result, "password1")
+
+
+@unittest.skipUnless(os.environ.get("DISPLAY"), "needs a graphical session")
+class ReceiveVaultPickTests(unittest.TestCase):
+    """Receiving lists the offers heard; the code goes only to the one picked."""
+
+    def setUp(self):
+        import gi
+
+        gi.require_version("Gtk", "3.0")
+        gi.require_version("Gdk", "3.0")
+        from gi.repository import Gdk, Gtk
+
+        self.gtk = Gtk
+        password_app.install_styles(Gtk, Gdk)
+        self.window = password_app.PasswordWindow(Gtk, Gdk)
+        self.found = [
+            password_app.vault_sync.FoundOffer("192.168.1.20", 4100),
+            password_app.vault_sync.FoundOffer("192.168.1.31", 4200),
+        ]
+
+    def tearDown(self):
+        self.window.window.destroy()
+        while self.gtk.events_pending():
+            self.gtk.main_iteration_do(False)
+
+    def _radios(self, dialog):
+        return [w for w in _gtk_descendants(dialog.get_content_area()) if isinstance(w, self.gtk.RadioButton)]
+
+    def test_every_offer_is_listed_and_the_picked_one_is_used(self):
+        gtk = self.gtk
+        seen: list[list[str]] = []
+
+        def pick_second(dialog):
+            radios = self._radios(dialog)
+            seen.append([radio.get_label() for radio in radios])
+            radios[1].set_active(True)
+            return gtk.ResponseType.OK
+
+        with patch.object(gtk.Dialog, "run", pick_second), patch.object(self.window, "_pull_vault") as pull:
+            self.window._pick_offer("123456", self.found)
+        self.assertEqual(seen, [["192.168.1.20:4100", "192.168.1.31:4200"]])
+        pull.assert_called_once_with("123456", "192.168.1.31:4200")
+
+    def test_a_single_offer_is_still_shown_to_confirm(self):
+        gtk = self.gtk
+        shown: list[int] = []
+
+        def cancel(dialog):
+            shown.append(len(self._radios(dialog)))
+            return gtk.ResponseType.CANCEL
+
+        with patch.object(gtk.Dialog, "run", cancel), patch.object(self.window, "_pull_vault") as pull, \
+                patch.object(password_app.vault_sync, "receive_vault") as receive:
+            self.window._pick_offer("123456", self.found[:1])
+        self.assertEqual(shown, [1])
+        pull.assert_not_called()
+        receive.assert_not_called()
+        self.assertEqual(self.window.sync_status.get_text(), "Nothing was received.")
+
+    def test_no_offers_says_so(self):
+        with patch.object(self.gtk.Dialog, "run") as run:
+            self.window._pick_offer("123456", [])
+        run.assert_not_called()
+        self.assertEqual(self.window.sync_status.get_text(), password_app.vault_sync.NO_OFFERS)
+
+    def test_the_code_is_not_sent_before_a_device_is_picked(self):
+        gtk = self.gtk
+
+        def enter_code(dialog):
+            entries = [w for w in _gtk_descendants(dialog.get_content_area()) if isinstance(w, gtk.Entry)]
+            entries[0].set_text("123456")
+            return gtk.ResponseType.OK
+
+        picked: list[tuple[str, list]] = []
+        with patch.object(gtk.Dialog, "run", enter_code), \
+                patch.object(password_app.vault_sync, "find_offers", return_value=self.found), \
+                patch.object(password_app.vault_sync, "receive_vault") as receive, \
+                patch.object(self.window, "_pick_offer", lambda code, found: picked.append((code, found)) and False):
+            self.window.on_receive_vault()
+            deadline = time.monotonic() + 5
+            while not picked and time.monotonic() < deadline:
+                while gtk.events_pending():
+                    gtk.main_iteration_do(False)
+                time.sleep(0.01)
+        self.assertEqual(picked, [("123456", self.found)])
+        receive.assert_not_called()
+
+    def test_a_typed_address_is_used_without_looking(self):
+        gtk = self.gtk
+
+        def enter_code_and_address(dialog):
+            entries = [w for w in _gtk_descendants(dialog.get_content_area()) if isinstance(w, gtk.Entry)]
+            entries[0].set_text("123456")
+            entries[1].set_text("192.168.1.20:4100")
+            return gtk.ResponseType.OK
+
+        with patch.object(gtk.Dialog, "run", enter_code_and_address), \
+                patch.object(password_app.vault_sync, "find_offers") as find, \
+                patch.object(self.window, "_pull_vault") as pull:
+            self.window.on_receive_vault()
+        find.assert_not_called()
+        pull.assert_called_once_with("123456", "192.168.1.20:4100")
 
 
 @unittest.skipUnless(os.environ.get("DISPLAY"), "needs a graphical session")

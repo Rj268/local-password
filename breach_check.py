@@ -14,6 +14,8 @@ from i18n import _, ngettext
 HIBP_RANGE_URL = "https://api.pwnedpasswords.com/range/{prefix}"
 HIBP_TIMEOUT_SECONDS = 15.0
 HIBP_USER_AGENT = "LocalPassword"
+# A padded range is about 40 KB. Anything far larger is not a range response.
+MAX_RANGE_BYTES = 2 * 1024 * 1024
 
 
 def password_sha1_hex(password: str) -> str:
@@ -59,13 +61,19 @@ def fetch_hibp_range(
     )
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
-            return response.read().decode("utf-8")
+            body = response.read(MAX_RANGE_BYTES + 1)
     except urllib.error.HTTPError as exc:
         raise ValueError(_("Breach list request failed ({code}).").format(code=exc.code)) from exc
     except urllib.error.URLError as exc:
         raise ValueError(_("Could not reach the breach list. Check the network and try again.")) from exc
     except TimeoutError as exc:
         raise ValueError(_("The breach list timed out. Try again.")) from exc
+    if len(body) > MAX_RANGE_BYTES:
+        raise ValueError(_("The breach list sent an unexpected answer. Try again later."))
+    try:
+        return body.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise ValueError(_("The breach list sent an unexpected answer. Try again later.")) from exc
 
 
 def check_passwords_pwned(

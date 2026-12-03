@@ -85,6 +85,12 @@ PASSPHRASE_LOSS_WARNING = (
 RECOVERY_WORD_COUNT = 8
 # scrypt memory is 128 * N * r bytes. 2**15 is 32 MB, slow enough to resist guessing.
 SCRYPT_N = 2**15
+# Readers accept up to 2^18 (256 MiB) so a later release can raise SCRYPT_N without
+# older installs calling the file damaged. Nothing writes more than SCRYPT_N yet.
+MAX_READ_SCRYPT_N = 2**18
+# Plaintext layout version this release can read in the {"version": ...} wrapper.
+# It still writes the bare list of entries.
+PLAINTEXT_VERSION = 2
 SCRYPT_R = 8
 SCRYPT_P = 1
 VAULT_MAGIC = b"LPV1"
@@ -1115,20 +1121,36 @@ def load_onboarding_done(path: Path | None = None) -> bool:
 
 def store_onboarding_done(path: Path | None = None) -> None:
     path = onboarding_path() if path is None else path
+    write_private_setting(path, b"done\n", _("The onboarding file is a link."))
+
+
+def write_private_setting(path: Path, payload: bytes, link_problem: str) -> None:
+    """Replace a small settings file in one step, private (0600) from creation.
+
+    A crash or full disk leaves the old file or the new one, never a half-written
+    one, and the folder entry is flushed so the change survives a power cut.
+    """
     if path.is_symlink():
-        raise ValueError(_("The onboarding file is a link."))
+        raise ValueError(link_problem)
     directory = path.parent
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
     os.chmod(directory, 0o700)
-    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC
-    if hasattr(os, "O_NOFOLLOW"):
-        flags |= os.O_NOFOLLOW
-    descriptor = os.open(path, flags, 0o600)
+    descriptor, temporary = tempfile.mkstemp(prefix=f".{path.name}-", suffix=".tmp", dir=directory)
     try:
-        os.write(descriptor, b"done\n")
+        with os.fdopen(descriptor, "wb") as stream:
+            stream.write(payload)
+            stream.flush()
+            os.fsync(stream.fileno())
+        # Recheck before replacement, including dangling symbolic links.
+        if path.is_symlink():
+            raise ValueError(link_problem)
+        os.replace(temporary, path)
     finally:
-        os.close(descriptor)
-    os.chmod(path, 0o600)
+        try:
+            os.unlink(temporary)
+        except FileNotFoundError:
+            pass
+    folder_sync.fsync_directory(directory)
 
 
 def system_prefers_dark() -> bool:
@@ -1203,21 +1225,7 @@ def store_appearance_mode(mode: str, path: Path | None = None) -> None:
     if chosen not in THEME_OPTIONS:
         raise ValueError(_("Choose light, dark, or system."))
     path = appearance_path() if path is None else path
-    if path.is_symlink():
-        raise ValueError(_("The appearance file is a link."))
-    directory = path.parent
-    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
-    os.chmod(directory, 0o700)
-    payload = f"{chosen}\n".encode()
-    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC
-    if hasattr(os, "O_NOFOLLOW"):
-        flags |= os.O_NOFOLLOW
-    descriptor = os.open(path, flags, 0o600)
-    try:
-        os.write(descriptor, payload)
-    finally:
-        os.close(descriptor)
-    os.chmod(path, 0o600)
+    write_private_setting(path, f"{chosen}\n".encode(), _("The appearance file is a link."))
 
 
 @dataclass(frozen=True)
@@ -1313,11 +1321,6 @@ def load_preferences(path: Path | None = None) -> Preferences:
 def store_preferences(prefs: Preferences, path: Path | None = None) -> None:
     """Remember clipboard, auto-lock, update, and diagnostics choices. Holds no passwords."""
     path = preferences_path() if path is None else path
-    if path.is_symlink():
-        raise ValueError(_("The preferences file is a link."))
-    directory = path.parent
-    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
-    os.chmod(directory, 0o700)
     payload = (
         f"clipboard_clear_seconds={prefs.clipboard_clear_seconds}\n"
         f"auto_lock_seconds={prefs.auto_lock_seconds}\n"
@@ -1327,15 +1330,7 @@ def store_preferences(prefs: Preferences, path: Path | None = None) -> None:
         f"last_update_check={prefs.last_update_check}\n"
         f"crash_diagnostics={'1' if prefs.crash_diagnostics else '0'}\n"
     ).encode()
-    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC
-    if hasattr(os, "O_NOFOLLOW"):
-        flags |= os.O_NOFOLLOW
-    descriptor = os.open(path, flags, 0o600)
-    try:
-        os.write(descriptor, payload)
-    finally:
-        os.close(descriptor)
-    os.chmod(path, 0o600)
+    write_private_setting(path, payload, _("The preferences file is a link."))
 
 
 def category_choices(existing: list[SavedPassword] | None = None) -> list[str]:
@@ -1696,7 +1691,7 @@ def new_vault_key(passphrase: str, recovery_key: str | None = None, *, n: int = 
 
 
 def _derive_key(passphrase: str, salt: bytes, n: int, r: int, p: int) -> bytes:
-    if r != SCRYPT_R or p != SCRYPT_P or n < 2**14 or n > 2**16 or n & (n - 1):
+    if r != SCRYPT_R or p != SCRYPT_P or n < 2**14 or n > MAX_READ_SCRYPT_N or n & (n - 1):
         raise ValueError(_("The saved password file is damaged."))
     kdf = Scrypt(salt=salt, length=32, n=n, r=r, p=p)
     return kdf.derive(passphrase.encode("utf-8"))
@@ -1836,6 +1831,8 @@ def _decode_saved(raw: bytes) -> list[SavedPassword]:
         parsed = json.loads(raw.decode("utf-8"))
     except (UnicodeError, json.JSONDecodeError) as exc:
         raise ValueError(_("The saved password file is damaged.")) from exc
+    if isinstance(parsed, dict):
+        parsed = _entries_from_versioned(parsed)
     if not isinstance(parsed, list):
         raise ValueError(_("The saved password file is damaged."))
     saved: list[SavedPassword] = []
@@ -1852,6 +1849,28 @@ def _decode_saved(raw: bytes) -> list[SavedPassword]:
         used.add(item.name)
         saved.append(item)
     return saved
+
+
+def newer_vault_message() -> str:
+    return _("This vault was saved by a newer version of Local Password. Update this app to open it.")
+
+
+def _entries_from_versioned(wrapper: dict) -> object:
+    """The entries inside {"version": 2, "entries": [...], "meta": {...}}.
+
+    The bare list stays what this release writes; reading the wrapper now lets a
+    later release write it without older installs calling the vault damaged.
+    Unknown keys are ignored, and "meta" is reserved.
+    """
+    version = wrapper.get("version")
+    if not isinstance(version, int) or isinstance(version, bool) or version < PLAINTEXT_VERSION:
+        raise ValueError(_("The saved password file is damaged."))
+    if version > PLAINTEXT_VERSION:
+        raise ValueError(newer_vault_message())
+    meta = wrapper.get("meta", {})
+    if not isinstance(meta, dict):
+        raise ValueError(_("The saved password file is damaged."))
+    return wrapper.get("entries")
 
 
 def _prefer_text(left: str, right: str) -> str:
@@ -2064,6 +2083,8 @@ def _atomic_write_vault(path: Path, blob: bytes) -> None:
             os.unlink(temporary)
         except FileNotFoundError:
             pass
+    # Without this, a power cut soon after can bring back the old vault.
+    folder_sync.fsync_directory(path.parent)
 
 
 def vault_backup_directory(path: Path | None = None) -> Path:
@@ -2523,17 +2544,52 @@ def entry_totp_text(item: SavedPassword) -> str:
     return value if isinstance(value, str) else ""
 
 
-def format_password_csv(items: list[SavedPassword]) -> str:
-    """Write vault entries as a portable plaintext CSV other managers can import."""
+def write_private_export(path: Path, data: bytes) -> None:
+    """Write an export so only this user can read it, from the first byte.
+
+    The file is created 0600 rather than chmod-ed after writing, an existing file
+    being replaced is narrowed to 0600 before anything is written, and a symlink
+    at the path is refused instead of followed.
+    """
+    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0)
+    descriptor = os.open(path, flags, 0o600)
+    try:
+        if hasattr(os, "fchmod"):
+            os.fchmod(descriptor, 0o600)
+        view = memoryview(data)
+        while view:
+            written = os.write(descriptor, view)
+            view = view[written:]
+        os.fsync(descriptor)
+    finally:
+        os.close(descriptor)
+
+
+# A cell starting with one of these runs as a formula in Excel or LibreOffice
+# (OWASP "CSV injection"), including the full-width forms.
+SPREADSHEET_FORMULA_STARTS = ("=", "+", "-", "@", "\t", "\r", "\uff1d", "\uff0b", "\uff0d", "\uff20")
+
+
+def spreadsheet_safe_cell(value: str) -> str:
+    """Prefix a cell a spreadsheet would run as a formula with an apostrophe."""
+    return "'" + value if value.startswith(SPREADSHEET_FORMULA_STARTS) else value
+
+
+def format_password_csv(items: list[SavedPassword], spreadsheet_safe: bool = False) -> str:
+    """Write vault entries as a portable plaintext CSV other managers can import.
+
+    With spreadsheet_safe, cells that a spreadsheet would run as formulas start
+    with an apostrophe. Some password managers keep that apostrophe on import,
+    so it is meant for files that will be opened in a spreadsheet.
+    """
     if not items:
         raise ValueError(_("There are no saved passwords to export."))
     buffer = io.StringIO()
     writer = csv.writer(buffer, lineterminator="\n")
     writer.writerow(["name", "username", "password", "url", "notes", "category", "totp"])
     for item in items:
-        writer.writerow(
-            [item.name, item.username, item.password, item.url, item.notes, item.category, entry_totp_text(item)]
-        )
+        row = [item.name, item.username, item.password, item.url, item.notes, item.category, entry_totp_text(item)]
+        writer.writerow([spreadsheet_safe_cell(cell) for cell in row] if spreadsheet_safe else row)
     return buffer.getvalue()
 
 
@@ -2699,6 +2755,22 @@ def copy_with_xclip(text: str) -> bool:
     except (OSError, subprocess.CalledProcessError):
         return False
     return True
+
+
+def read_xclip() -> str | None:
+    """The clipboard text according to xclip, or None when xclip cannot say."""
+    if shutil.which("xclip") is None:
+        return None
+    try:
+        result = subprocess.run(
+            ["xclip", "-selection", "clipboard", "-out"],
+            check=False,
+            capture_output=True,
+            timeout=5,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return result.stdout.decode("utf-8", "replace") if result.returncode == 0 else None
 
 
 def _icon_candidates() -> list[Path]:
@@ -3005,7 +3077,7 @@ class PasswordWindow:
         self._build_manager(saved_inner)
         self._track_activity(self.window)
         self._arm_auto_lock_timer()
-        self.window.connect("destroy", lambda *_args: self._stop_folder_sync())
+        self.window.connect("destroy", lambda *_args: self._on_window_destroyed())
         self._arm_folder_timer()
         self._show_folder_settings()
 
@@ -3419,6 +3491,26 @@ class PasswordWindow:
             seconds, self._clear_clipboard_if_unchanged, generation
         )
 
+    def _on_window_destroyed(self) -> None:
+        # Runs before Gtk.main_quit, while the clipboard can still be read.
+        self.clear_pending_clipboard()
+        self._stop_folder_sync()
+
+    def clear_pending_clipboard(self) -> None:
+        """Clear a copied value now instead of when its timer fires (quit and lock).
+
+        Only clears what this app copied and only if it is still on the clipboard,
+        so text the user copied elsewhere afterwards is left alone.
+        """
+        if not self._clipboard_value:
+            return
+        if self._clipboard_clear_source:
+            from gi.repository import GLib
+
+            GLib.source_remove(self._clipboard_clear_source)
+            self._clipboard_clear_source = 0
+        self._clear_clipboard_if_unchanged(self._clipboard_generation)
+
     def _clear_clipboard_if_unchanged(self, generation: int) -> bool:
         self._clipboard_clear_source = 0
         if generation != self._clipboard_generation:
@@ -3432,24 +3524,23 @@ class PasswordWindow:
             current = generator.read_windows_clipboard_text()
             if current == expected:
                 generator.clear_windows_clipboard()
+        # Only clear if the copied text is still there: the user may have copied
+        # something else since. GTK reads whoever owns the clipboard, this app
+        # included; asking xclip while this app owns it would stall.
         try:
             clipboard = self.gtk.Clipboard.get(self.gdk.SELECTION_CLIPBOARD)
             current = clipboard.wait_for_text()
-            if current == expected:
+        except Exception:
+            clipboard, current = None, read_xclip()
+        if current != expected:
+            return False
+        if copy_with_xclip(""):
+            return False
+        if clipboard is not None:
+            try:
                 clipboard.set_text("", -1)
                 clipboard.store()
-        except Exception:
-            pass
-        if shutil.which("xclip") is not None:
-            try:
-                subprocess.run(
-                    ["xclip", "-selection", "clipboard", "-in"],
-                    input=b"",
-                    check=False,
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL,
-                )
-            except OSError:
+            except Exception:
                 pass
         return False
 
@@ -3549,12 +3640,7 @@ class PasswordWindow:
             return
         path = Path(target)
         try:
-            path.write_bytes(blob)
-            if hasattr(os, "chmod"):
-                try:
-                    os.chmod(path, 0o600)
-                except OSError:
-                    pass
+            write_private_export(path, blob)
         except OSError:
             self._sync_note(_("Could not write that export file."))
             return
@@ -3886,7 +3972,22 @@ class PasswordWindow:
             _("The CSV file is not encrypted. Anyone who can open that file can read every password. "
             "Delete it when you are done moving the entries.")
         )
+        safe_check = gtk.CheckButton.new_with_label(_("Safe to open in a spreadsheet"))
+        safe_note = gtk.Label(
+            label=_("Puts ' before any cell that starts with = + - or @, so Excel or LibreOffice shows it instead of "
+            "running it as a formula. Leave this off when importing into another password manager.")
+        )
+        safe_note.set_line_wrap(True)
+        safe_note.set_max_width_chars(60)
+        safe_note.set_xalign(0)
+        safe_note.get_style_context().add_class("dim-label")
+        message_area = confirm.get_message_area()
+        message_area.pack_start(safe_check, False, False, 0)
+        message_area.pack_start(safe_note, False, False, 0)
+        safe_check.show()
+        safe_note.show()
         answer = confirm.run()
+        spreadsheet_safe = safe_check.get_active()
         confirm.destroy()
         if answer != gtk.ResponseType.OK:
             return
@@ -3912,14 +4013,8 @@ class PasswordWindow:
         if path.suffix.lower() != ".csv":
             path = path.with_suffix(".csv")
         try:
-            text = format_password_csv(self.saved)
-            with path.open("w", encoding="utf-8", newline="\n") as handle:
-                handle.write(text)
-            if hasattr(os, "chmod"):
-                try:
-                    os.chmod(path, 0o600)
-                except OSError:
-                    pass
+            text = format_password_csv(self.saved, spreadsheet_safe=spreadsheet_safe)
+            write_private_export(path, text.encode("utf-8"))
         except ValueError as exc:
             self._sync_note(str(exc))
             return
@@ -7255,7 +7350,7 @@ class PasswordWindow:
         where = offer.where()
         if where:
             address = gtk.Label(
-                label=_("If the code is not found, enter this address: {where}").format(where=where),
+                label=_("On the other device, pick this address: {where}").format(where=where),
                 xalign=0,
             )
             address.set_line_wrap(True)
@@ -7347,11 +7442,74 @@ class PasswordWindow:
             address = address_entry.get_text().strip()
             dialog.destroy()
             break
+        if address:
+            # An address the user typed needs no picking.
+            self._pull_vault(code, address)
+            return
         self._sync_note(_("Looking for the other device."))
+
+        def look() -> None:
+            try:
+                found = vault_sync.find_offers()
+            except ValueError as exc:
+                GLib.idle_add(self._sync_note, str(exc))
+                return
+            GLib.idle_add(self._pick_offer, code, found)
+
+        threading.Thread(target=look, name="vault-find", daemon=True).start()
+
+    def _pick_offer(self, code: str, found: list[vault_sync.FoundOffer]) -> bool:
+        """Ask which device to receive from. The code goes only to the one picked."""
+        if not found:
+            self._sync_note(vault_sync.NO_OFFERS)
+            return False
+        gtk = self.gtk
+        dialog = gtk.Dialog(title=_("Receive vault"), transient_for=self.window, modal=True)
+        self._match_dialog(dialog)
+        dialog.add_button(_("Cancel"), gtk.ResponseType.CANCEL)
+        dialog.add_button(_("Receive"), gtk.ResponseType.OK)
+        dialog.set_default_response(gtk.ResponseType.OK)
+        content = dialog.get_content_area()
+        content.set_margin_top(16)
+        content.set_margin_bottom(16)
+        content.set_margin_start(16)
+        content.set_margin_end(16)
+        content.set_spacing(8)
+        label = gtk.Label(
+            label=(
+                _("Pick the address the other device shows. "
+                "If none of these match it, cancel: another device may be pretending to offer a vault.")
+            ),
+            xalign=0,
+        )
+        label.set_line_wrap(True)
+        label.set_max_width_chars(42)
+        content.pack_start(label, False, False, 0)
+        choices: list[tuple[object, vault_sync.FoundOffer]] = []
+        group = None
+        for offer in found:
+            button = gtk.RadioButton.new_with_label_from_widget(group, offer.address)
+            group = group or button
+            content.pack_start(button, False, False, 0)
+            choices.append((button, offer))
+        dialog.show_all()
+        response = dialog.run()
+        picked = next((offer for button, offer in choices if button.get_active()), None)
+        dialog.destroy()
+        if response != gtk.ResponseType.OK or picked is None:
+            self._sync_note(_("Nothing was received."))
+            return False
+        self._pull_vault(code, picked.address)
+        return False
+
+    def _pull_vault(self, code: str, address: str) -> None:
+        from gi.repository import GLib
+
+        self._sync_note(_("Receiving from {address}.").format(address=address))
 
         def work() -> None:
             try:
-                blob = vault_sync.receive_vault(code, address or None)
+                blob = vault_sync.receive_vault(code, address)
             except ValueError as exc:
                 GLib.idle_add(self._sync_note, str(exc))
                 return
@@ -7372,7 +7530,7 @@ class PasswordWindow:
         path = vault_path()
         if not path.is_file():
             # Keep a received vault only once it unlocks here. Otherwise a device
-            # that answered the pairing broadcast first could plant its own vault.
+            # that only pretends to offer one could plant its own vault.
             message = _(
                 "Enter the passphrase or recovery key for the vault you received. "
                 "Nothing is saved until it unlocks."
@@ -7930,6 +8088,7 @@ class PasswordWindow:
             self.show_section("saved")
 
     def _lock_saved(self) -> None:
+        self.clear_pending_clipboard()
         self.vault_key = None
         self.saved = []
         self.removed_entry = None

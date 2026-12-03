@@ -23,3 +23,7 @@ Keep this fixture when cleaning the repository. It is test input, not a build ar
 `format_vectors.json` holds the vaults, unlock cases and damaged copies described in `docs/VAULT_FORMAT.md`, shared by `tests/test_vault_format.py` (desktop) and `VaultFormatTest.kt` (Android). Regenerate it with `python3 tools/make_format_vectors.py`. Its synthetic passphrase is `vector café passphrase` and its recovery phrase `alpha bravo charlie delta echo foxtrot golf hotel`.
 
 `android.vault` is a vault created by `Vault.create` on Android with the same secrets and entries. The desktop test opens it. To refresh it, run `./gradlew :vault:test` and copy `android/vault/build/format/android.vault` here.
+
+# CSV export
+
+`csv_export_vectors.json` holds the spreadsheet-safe CSV rule shared by `password_app.py` (desktop) and `Vault.kt` (Android): which cells get a leading apostrophe, and a whole export with the option off and on. Both test suites read it.
