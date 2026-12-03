@@ -10,6 +10,10 @@ val keystoreProperties = Properties()
 if (keystorePropertiesFile.exists()) {
     keystorePropertiesFile.inputStream().use { keystoreProperties.load(it) }
 }
+// A release build without keystore.properties would be unsigned. Stop it unless
+// -PallowUnsigned is given, for example to inspect the release build locally.
+val releaseSigningAvailable = keystorePropertiesFile.exists()
+val unsignedReleaseAllowed = providers.gradleProperty("allowUnsigned").isPresent
 
 android {
     namespace = "app.localpassword"
@@ -100,3 +104,16 @@ dependencies {
 }
 
 tasks.withType<Test>().configureEach { useJUnitPlatform() }
+
+tasks.matching { it.name in setOf("assembleRelease", "bundleRelease", "packageRelease", "signReleaseBundle") }.configureEach {
+    val signed = releaseSigningAvailable
+    val allowed = unsignedReleaseAllowed
+    doFirst {
+        if (!signed && !allowed) {
+            throw GradleException(
+                "No android/keystore.properties, so this release build would be unsigned. " +
+                    "Run scripts/create-release-keystore.sh, or pass -PallowUnsigned for an unsigned local build."
+            )
+        }
+    }
+}
