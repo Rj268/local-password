@@ -2523,17 +2523,52 @@ def entry_totp_text(item: SavedPassword) -> str:
     return value if isinstance(value, str) else ""
 
 
-def format_password_csv(items: list[SavedPassword]) -> str:
-    """Write vault entries as a portable plaintext CSV other managers can import."""
+def write_private_export(path: Path, data: bytes) -> None:
+    """Write an export so only this user can read it, from the first byte.
+
+    The file is created 0600 rather than chmod-ed after writing, an existing file
+    being replaced is narrowed to 0600 before anything is written, and a symlink
+    at the path is refused instead of followed.
+    """
+    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0)
+    descriptor = os.open(path, flags, 0o600)
+    try:
+        if hasattr(os, "fchmod"):
+            os.fchmod(descriptor, 0o600)
+        view = memoryview(data)
+        while view:
+            written = os.write(descriptor, view)
+            view = view[written:]
+        os.fsync(descriptor)
+    finally:
+        os.close(descriptor)
+
+
+# A cell starting with one of these runs as a formula in Excel or LibreOffice
+# (OWASP "CSV injection"), including the full-width forms.
+SPREADSHEET_FORMULA_STARTS = ("=", "+", "-", "@", "\t", "\r", "\uff1d", "\uff0b", "\uff0d", "\uff20")
+
+
+def spreadsheet_safe_cell(value: str) -> str:
+    """Prefix a cell a spreadsheet would run as a formula with an apostrophe."""
+    return "'" + value if value.startswith(SPREADSHEET_FORMULA_STARTS) else value
+
+
+def format_password_csv(items: list[SavedPassword], spreadsheet_safe: bool = False) -> str:
+    """Write vault entries as a portable plaintext CSV other managers can import.
+
+    With spreadsheet_safe, cells that a spreadsheet would run as formulas start
+    with an apostrophe. Some password managers keep that apostrophe on import,
+    so it is meant for files that will be opened in a spreadsheet.
+    """
     if not items:
         raise ValueError(_("There are no saved passwords to export."))
     buffer = io.StringIO()
     writer = csv.writer(buffer, lineterminator="\n")
     writer.writerow(["name", "username", "password", "url", "notes", "category", "totp"])
     for item in items:
-        writer.writerow(
-            [item.name, item.username, item.password, item.url, item.notes, item.category, entry_totp_text(item)]
-        )
+        row = [item.name, item.username, item.password, item.url, item.notes, item.category, entry_totp_text(item)]
+        writer.writerow([spreadsheet_safe_cell(cell) for cell in row] if spreadsheet_safe else row)
     return buffer.getvalue()
 
 
@@ -3584,12 +3619,7 @@ class PasswordWindow:
             return
         path = Path(target)
         try:
-            path.write_bytes(blob)
-            if hasattr(os, "chmod"):
-                try:
-                    os.chmod(path, 0o600)
-                except OSError:
-                    pass
+            write_private_export(path, blob)
         except OSError:
             self._sync_note(_("Could not write that export file."))
             return
@@ -3921,7 +3951,22 @@ class PasswordWindow:
             _("The CSV file is not encrypted. Anyone who can open that file can read every password. "
             "Delete it when you are done moving the entries.")
         )
+        safe_check = gtk.CheckButton.new_with_label(_("Safe to open in a spreadsheet"))
+        safe_note = gtk.Label(
+            label=_("Puts ' before any cell that starts with = + - or @, so Excel or LibreOffice shows it instead of "
+            "running it as a formula. Leave this off when importing into another password manager.")
+        )
+        safe_note.set_line_wrap(True)
+        safe_note.set_max_width_chars(60)
+        safe_note.set_xalign(0)
+        safe_note.get_style_context().add_class("dim-label")
+        message_area = confirm.get_message_area()
+        message_area.pack_start(safe_check, False, False, 0)
+        message_area.pack_start(safe_note, False, False, 0)
+        safe_check.show()
+        safe_note.show()
         answer = confirm.run()
+        spreadsheet_safe = safe_check.get_active()
         confirm.destroy()
         if answer != gtk.ResponseType.OK:
             return
@@ -3947,14 +3992,8 @@ class PasswordWindow:
         if path.suffix.lower() != ".csv":
             path = path.with_suffix(".csv")
         try:
-            text = format_password_csv(self.saved)
-            with path.open("w", encoding="utf-8", newline="\n") as handle:
-                handle.write(text)
-            if hasattr(os, "chmod"):
-                try:
-                    os.chmod(path, 0o600)
-                except OSError:
-                    pass
+            text = format_password_csv(self.saved, spreadsheet_safe=spreadsheet_safe)
+            write_private_export(path, text.encode("utf-8"))
         except ValueError as exc:
             self._sync_note(str(exc))
             return

@@ -32,6 +32,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -199,9 +200,11 @@ private fun LocalPasswordContent(model: PasswordModel) {
             model.error = resources.getString(R.string.could_not_write_diagnostics)
         }
     }
+    var askCsvExport by remember { mutableStateOf(false) }
+    var csvSpreadsheetSafe by remember { mutableStateOf(false) }
     val exportCsv = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
-        val text = model.exportCsvText() ?: return@rememberLauncherForActivityResult
+        val text = model.exportCsvText(spreadsheetSafe = csvSpreadsheetSafe) ?: return@rememberLauncherForActivityResult
         val bytes = text.toByteArray(Charsets.UTF_8)
         try {
             val output = context.contentResolver.openOutputStream(uri)
@@ -258,7 +261,10 @@ private fun LocalPasswordContent(model: PasswordModel) {
                         muted,
                         onImport = { importVault.launch(arrayOf("*/*")) },
                         onImportCsv = launchCsvImport,
-                        onExportCsv = { exportCsv.launch("local-password.csv") },
+                        onExportCsv = {
+                            csvSpreadsheetSafe = false
+                            askCsvExport = true
+                        },
                         onExport = { exportVault.launch("saved.vault") },
                         onChooseSyncFolder = { chooseSyncFolder.launch(null) },
                         onExportDiagnostics = { exportDiagnostics.launch("local-password-diagnostics.json") }
@@ -385,6 +391,43 @@ private fun LocalPasswordContent(model: PasswordModel) {
             error = model.error,
             onDismiss = { model.cancelJoin() }
         ) { phrase, _ -> model.joinOtherDevice(phrase) }
+    }
+    if (askCsvExport) {
+        AlertDialog(
+            onDismissRequest = { askCsvExport = false },
+            title = { Text(stringResource(R.string.export_passwords_as_plaintext_csv)) },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(stringResource(R.string.the_csv_file_is_not_encrypted))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .toggleable(
+                                value = csvSpreadsheetSafe,
+                                role = Role.Checkbox,
+                                onValueChange = { csvSpreadsheetSafe = it }
+                            ),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(checked = csvSpreadsheetSafe, onCheckedChange = null)
+                        Text(stringResource(R.string.safe_to_open_in_a_spreadsheet))
+                    }
+                    Text(
+                        stringResource(R.string.puts_an_apostrophe_before_formula_cells),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    askCsvExport = false
+                    exportCsv.launch("local-password.csv")
+                }) { Text(stringResource(R.string.export_action)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { askCsvExport = false }) { Text(stringResource(R.string.cancel)) }
+            }
+        )
     }
     if (model.pendingJoin != null) {
         AlertDialog(

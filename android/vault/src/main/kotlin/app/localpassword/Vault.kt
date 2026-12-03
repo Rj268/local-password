@@ -555,27 +555,38 @@ object Vault {
         return items
     }
 
-    fun formatPasswordCsv(items: List<SavedPassword>): String {
+    /**
+     * Writes entries as a plaintext CSV other managers can import. With
+     * [spreadsheetSafe], cells a spreadsheet would run as formulas start with an
+     * apostrophe; some managers keep it on import, so it is for files that will be
+     * opened in a spreadsheet.
+     */
+    fun formatPasswordCsv(items: List<SavedPassword>, spreadsheetSafe: Boolean = false): String {
         if (items.isEmpty()) throw VaultException(VaultText.text("There are no saved passwords to export."))
         val out = StringBuilder()
         out.append(csvRow(listOf("name", "username", "password", "url", "notes", "category", "totp")))
         for (item in items) {
-            out.append(
-                csvRow(
-                    listOf(
-                        item.name,
-                        item.username,
-                        item.password,
-                        item.url,
-                        item.notes,
-                        item.category,
-                        Totp.text(item)
-                    )
-                )
+            val cells = listOf(
+                item.name,
+                item.username,
+                item.password,
+                item.url,
+                item.notes,
+                item.category,
+                Totp.text(item)
             )
+            out.append(csvRow(if (spreadsheetSafe) cells.map(::spreadsheetSafeCell) else cells))
         }
         return out.toString()
     }
+
+    // A cell starting with one of these runs as a formula in Excel or LibreOffice
+    // (OWASP "CSV injection"), including the full-width forms.
+    private val spreadsheetFormulaStarts = setOf('=', '+', '-', '@', '\t', '\r', '\uff1d', '\uff0b', '\uff0d', '\uff20')
+
+    /** Prefixes a cell a spreadsheet would run as a formula with an apostrophe. */
+    fun spreadsheetSafeCell(value: String): String =
+        if (value.isNotEmpty() && value[0] in spreadsheetFormulaStarts) "'$value" else value
 
     private fun csvRow(fields: List<String>): String = fields.joinToString(",") { csvEscape(it) } + "\n"
 

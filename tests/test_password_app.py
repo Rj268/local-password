@@ -875,6 +875,23 @@ class VaultTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             password_app.format_password_csv([])
 
+    def test_spreadsheet_safe_export_matches_the_android_vectors(self) -> None:
+        vectors = json.loads(
+            (Path(__file__).resolve().parents[1] / "android/vault/src/test/resources/csv_export_vectors.json").read_text(encoding="utf-8")
+        )
+        for case in vectors["cells"]:
+            with self.subTest(value=case["value"]):
+                self.assertEqual(password_app.spreadsheet_safe_cell(case["value"]), case["safe"])
+        items = [
+            password_app.SavedPassword(
+                entry["name"], entry["password"], username=entry["username"], url=entry["url"],
+                notes=entry["notes"], category=entry["category"],
+            )
+            for entry in vectors["entries"]
+        ]
+        self.assertEqual(password_app.format_password_csv(items), vectors["export"])
+        self.assertEqual(password_app.format_password_csv(items, spreadsheet_safe=True), vectors["safe_export"])
+
     def test_two_factor_keys_import_from_each_manager_and_export(self) -> None:
         key = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
         link = f"otpauth://totp/Site:me?secret={key}&issuer=Site"
@@ -1875,6 +1892,60 @@ class WindowsPrepTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PrivateExportTests(unittest.TestCase):
+    def setUp(self) -> None:
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.folder = Path(directory.name)
+
+    @unittest.skipIf(os.name == "nt", "POSIX permissions")
+    def test_a_new_export_is_private_even_with_an_open_umask(self) -> None:
+        path = self.folder / "export.csv"
+        previous = os.umask(0)
+        try:
+            password_app.write_private_export(path, b"name,password\nSite,secret\n")
+        finally:
+            os.umask(previous)
+        self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600)
+        self.assertEqual(path.read_bytes(), b"name,password\nSite,secret\n")
+
+    @unittest.skipIf(os.name == "nt", "POSIX permissions")
+    def test_replacing_a_readable_file_narrows_it_before_writing(self) -> None:
+        path = self.folder / "export.csv"
+        path.write_text("old")
+        os.chmod(path, 0o644)
+        modes = []
+        real_write = os.write
+
+        def watch(descriptor, data):
+            modes.append(stat.S_IMODE(os.fstat(descriptor).st_mode))
+            return real_write(descriptor, data)
+
+        with patch.object(password_app.os, "write", watch):
+            password_app.write_private_export(path, b"new")
+        self.assertEqual(modes, [0o600])
+        self.assertEqual(path.read_bytes(), b"new")
+
+    @unittest.skipUnless(hasattr(os, "O_NOFOLLOW"), "needs O_NOFOLLOW")
+    def test_a_symlink_at_the_path_is_refused(self) -> None:
+        target = self.folder / "elsewhere.txt"
+        target.write_text("keep")
+        link = self.folder / "export.csv"
+        link.symlink_to(target)
+        with self.assertRaises(OSError):
+            password_app.write_private_export(link, b"secret")
+        self.assertEqual(target.read_text(), "keep")
+
+    def test_both_exports_use_the_private_writer(self) -> None:
+        import inspect
+
+        for handler in (password_app.PasswordWindow.on_export_csv, password_app.PasswordWindow.on_export_vault):
+            with self.subTest(handler=handler.__name__):
+                source = inspect.getsource(handler)
+                self.assertIn("write_private_export(", source)
+                self.assertNotIn("os.chmod", source)
 
 
 class AtomicVaultTests(unittest.TestCase):

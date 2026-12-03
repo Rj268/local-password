@@ -125,6 +125,11 @@
     <string name="enable_biometric_unlock">Enable biometric unlock</string>
     <string name="authorize_protection_of_your_vault_unlock">Authorize protection of your vault unlock secret</string>
     <string name="cancel">Cancel</string>
+    <string name="export_action">Export</string>
+    <string name="export_passwords_as_plaintext_csv">Export passwords as plaintext CSV?</string>
+    <string name="the_csv_file_is_not_encrypted">The CSV file is not encrypted. Anyone who can open that file can read every password. Delete it when you are done moving the entries.</string>
+    <string name="safe_to_open_in_a_spreadsheet">Safe to open in a spreadsheet</string>
+    <string name="puts_an_apostrophe_before_formula_cells">Puts \' before any cell that starts with = + - or @, so Excel or LibreOffice shows it instead of running it as a formula. Leave this off when importing into another password manager.</string>
     <string name="biometric_setup_could_not_start_your">Biometric setup could not start. Your passphrase still works.</string>
     <string name="could_not_open_that_backup_file">Could not open that backup file.</string>
     <string name="could_not_read_that_backup_file">Could not read that backup file. Your vault was not changed.</string>

@@ -1502,7 +1502,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun exportCsvText(): String? {
+    fun exportCsvText(spreadsheetSafe: Boolean = false): String? {
         val currentOpen = opened
         if (currentOpen == null || !unlocked) {
             error = text(R.string.unlock_the_vault_before_exporting_a)
@@ -1510,7 +1510,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
             return null
         }
         return try {
-            Vault.formatPasswordCsv(currentOpen.items).also {
+            Vault.formatPasswordCsv(currentOpen.items, spreadsheetSafe).also {
                 status = text(R.string.csv_is_ready_the_file_is)
                 error = ""
             }

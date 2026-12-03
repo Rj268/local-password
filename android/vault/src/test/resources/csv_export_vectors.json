@@ -1,0 +1,61 @@
+{
+  "comment": "Spreadsheet-safe CSV export, shared by password_app.py (desktop) and Vault.kt (Android). A cell that a spreadsheet would run as a formula gets a leading apostrophe; nothing else changes.",
+  "cells": [
+    {
+      "value": "=HYPERLINK(\"https://example.com\")",
+      "safe": "'=HYPERLINK(\"https://example.com\")"
+    },
+    {
+      "value": "+1 555 0100",
+      "safe": "'+1 555 0100"
+    },
+    {
+      "value": "-5",
+      "safe": "'-5"
+    },
+    {
+      "value": "@SUM(A1)",
+      "safe": "'@SUM(A1)"
+    },
+    {
+      "value": "\tcmd",
+      "safe": "'\tcmd"
+    },
+    {
+      "value": "\rcmd",
+      "safe": "'\rcmd"
+    },
+    {
+      "value": "＝1+1",
+      "safe": "'＝1+1"
+    },
+    {
+      "value": "plain",
+      "safe": "plain"
+    },
+    {
+      "value": "a=b",
+      "safe": "a=b"
+    },
+    {
+      "value": " =padded",
+      "safe": " =padded"
+    },
+    {
+      "value": "",
+      "safe": ""
+    }
+  ],
+  "entries": [
+    {
+      "name": "=cmd|' /C calc'!A0",
+      "username": "ada@example.com",
+      "password": "-Fixture-Pass-1",
+      "url": "https://example.com",
+      "notes": "line one\nline two",
+      "category": "Work"
+    }
+  ],
+  "export": "name,username,password,url,notes,category,totp\n=cmd|' /C calc'!A0,ada@example.com,-Fixture-Pass-1,https://example.com,\"line one\nline two\",Work,\n",
+  "safe_export": "name,username,password,url,notes,category,totp\n'=cmd|' /C calc'!A0,ada@example.com,'-Fixture-Pass-1,https://example.com,\"line one\nline two\",Work,\n"
+}
