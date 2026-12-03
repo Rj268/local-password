@@ -135,6 +135,9 @@ jobs:
         run: |
           (cd android && ./gradlew --console=plain -q ktlintFormat) || true
           git diff > "$RUNNER_TEMP/ktlint-fixes.patch"
+          echo "::group::ktlint-fixes.patch"
+          cat "$RUNNER_TEMP/ktlint-fixes.patch"
+          echo "::endgroup::"
           echo "ktlint fixes are in the ktlint-fixes artifact: apply them with git apply ktlint-fixes.patch." >> "$GITHUB_STEP_SUMMARY"
       - name: Keep the ktlint fixes
         if: failure() && steps.ktlint.outcome == 'failure'
