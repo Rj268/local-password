@@ -42,6 +42,15 @@ class VersionAndNotesTests(unittest.TestCase):
         with self.assertRaises(dr.ReleaseError):
             dr.notes_section(NOTES.replace("## 1.32.0", "## Unreleased"), "1.32.0")
 
+    def test_notes_accept_keep_a_changelog_headings(self) -> None:
+        dated = NOTES.replace("## 1.32.0", "## [1.32.0] - 2026-12-02").replace("## 1.31.10", "## [1.31.10]")
+        self.assertEqual(dr.notes_section(dated, "1.32.0"), "Available on GitHub.\n\n- Sync folder.")
+        self.assertEqual(dr.notes_section(dated, "1.31.10"), "- Older.")
+        with self.assertRaises(dr.ReleaseError):
+            dr.notes_section(dated.replace("## [1.32.0] - 2026-12-02", "## [Unreleased]"), "1.32.0")
+        with self.assertRaises(dr.ReleaseError):
+            dr.notes_section(dated, "1.32")
+
     def test_the_tag_must_hold_the_same_version_on_both_platforms(self) -> None:
         files = {
             "v1.32.0:password_app.py": 'APP_VERSION = "1.32.0"\n',

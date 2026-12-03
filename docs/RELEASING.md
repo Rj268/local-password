@@ -15,7 +15,7 @@ Use this checklist from the repository root when preparing a public release. See
 - [x] Desktop downloads built in CI with checksums and signed attestations; actions pinned; macOS packages hash-locked; Dependabot weekly
 - [x] Data from the previous release opens in this one (`tests/test_upgrade_path.py`), and the rollback check (`tools/upgrade_check.py rollback`)
 - [ ] Independent security review
-- [ ] Windows and macOS code signing
+- [ ] Windows and macOS code signing ([CODE_SIGNING.md](CODE_SIGNING.md))
 
 ## Release preparation
 
@@ -75,7 +75,8 @@ What every release already has: SHA-256 checksums and a signed GitHub artifact a
 3. Bump the version in one commit:
    - `APP_VERSION` in `password_app.py`.
    - `versionName` and `versionCode` in `android/app/build.gradle.kts`. The version code must be higher than the last published one, and `PUBLISHED_VERSION` and `PUBLISHED_VERSION_CODE` in `tests/test_release_pipeline.py` must hold the last published release.
-   - Rename **Unreleased** in `RELEASE_NOTES.md` to the version.
+   - Rename `## [Unreleased]` in `RELEASE_NOTES.md` to `## [VERSION] - DATE`, using the date you will tag, and start a new empty `## [Unreleased]` above it.
+   - If the release adds an Android permission, a network request, or a new kind of stored data, update `PRIVACY.md`, `android/app/src/main/assets/privacy-android.txt`, the Play **Data safety** answers, and the extension's store privacy answers ([STORE_LISTINGS.md](STORE_LISTINGS.md)) before tagging.
    - Write the Play **What's new** text in `android/fastlane/metadata/android/en-US/changelogs/VERSION_CODE.txt` and `es-419/changelogs/VERSION_CODE.txt` (500 characters at most).
    - The version mentioned in `README.md`, `packaging/macos/README.md`, `docs/BUILDING.md`, and both `site/` pages.
    - Run `python3 tools/extract_messages.py`.

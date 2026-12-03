@@ -104,7 +104,9 @@ def tag_versions(tag: str, git: Run = run) -> tuple[str, int]:
 
 
 def notes_section(release_notes: str, version: str) -> str:
-    match = re.search(rf"^## {re.escape(version)}\n(.*?)(?=^## |\Z)", release_notes, re.M | re.S)
+    # Accepts "## 1.32.0" and the Keep a Changelog form "## [1.32.0] - 2026-12-02".
+    heading = rf"^## (?:{re.escape(version)}|\[{re.escape(version)}\](?: - \d{{4}}-\d{{2}}-\d{{2}})?)\n"
+    match = re.search(rf"{heading}(.*?)(?=^## |\Z)", release_notes, re.M | re.S)
     if not match or not match.group(1).strip():
         raise ReleaseError(f"RELEASE_NOTES.md at the tag has no section for {version}.")
     return match.group(1).strip()
