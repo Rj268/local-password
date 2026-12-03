@@ -156,6 +156,20 @@ object FolderSync {
             published[name] = Vault.entryJson(merged) to stamp
         }
 
+        // Two devices can each create a name that differs only in letter case. Rename the same
+        // one every device would, publish it under the new name, and mark the old name deleted
+        // so the other devices drop it instead of renaming again.
+        val unique = Vault.distinctNames(items)
+        for ((before, after) in items.zip(unique)) {
+            if (before.name != after.name) {
+                published.remove(before.name)
+                published[after.name] = Vault.entryJson(after) to now
+                deleted[before.name] = maxOf(deleted[before.name].orEmpty(), now)
+            }
+        }
+        items.clear()
+        items.addAll(unique)
+
         val floor = Instant.parse(now).minus(DELETION_DAYS, ChronoUnit.DAYS).toString()
         val kept = deleted.entries
             .filter { it.value >= floor && it.key !in published }

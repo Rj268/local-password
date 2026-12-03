@@ -182,6 +182,58 @@ object Vault {
 
     internal fun entryOf(obj: JSONObject): SavedPassword = entryFromJson(obj)
 
+    /**
+     * Two entry names are the same name when their keys match: letter case is ignored, and so
+     * is whether accents are typed composed or decomposed. The composed (NFC) name upper-cased,
+     * then lower-cased, as the desktop computes it, so Gmail and gmail, or STRASSE and straße,
+     * are one name on both.
+     */
+    fun nameKey(name: String): String = Normalizer.normalize(name, Normalizer.Form.NFC).uppercase(Locale.ROOT).lowercase(Locale.ROOT)
+
+    /** name (2), name (3), ... the first whose key is not in [keys]; cut to fit 80 characters. */
+    fun numberedName(name: String, keys: Set<String>): String {
+        var number = 2
+        while (true) {
+            val suffix = " ($number)"
+            val base = if (name.length + suffix.length > 80) name.take(80 - suffix.length).trimEnd() else name
+            val candidate = base + suffix
+            if (nameKey(candidate) !in keys) return candidate
+            number += 1
+        }
+    }
+
+    /**
+     * Renames entries whose names are the same apart from letter case. In each group the name
+     * that sorts first by code point stays and the others become "name (2)" and so on, so every
+     * device picks the same renames whatever order it holds them in. Order and stamps are kept.
+     */
+    fun distinctNames(items: List<SavedPassword>): List<SavedPassword> {
+        val groups = linkedMapOf<String, MutableList<Int>>()
+        items.forEachIndexed { index, item -> groups.getOrPut(nameKey(item.name)) { mutableListOf() }.add(index) }
+        if (groups.values.all { it.size == 1 }) return items.toList()
+        val keys = groups.keys.toMutableSet()
+        val result = items.toMutableList()
+        for (key in groups.keys.sortedWith(::compareCodePoints)) {
+            val members = groups.getValue(key).sortedWith { left, right -> compareCodePoints(items[left].name, items[right].name) }
+            for (index in members.drop(1)) {
+                val fresh = numberedName(items[index].name, keys)
+                keys.add(nameKey(fresh))
+                result[index] = items[index].copy(name = fresh)
+            }
+        }
+        return result
+    }
+
+    /** Orders by Unicode code point, as Python compares strings; UTF-16 order differs above U+FFFF. */
+    internal fun compareCodePoints(left: String, right: String): Int {
+        val a = left.codePoints().toArray()
+        val b = right.codePoints().toArray()
+        for (index in 0 until minOf(a.size, b.size)) {
+            if (a[index] != b[index]) return a[index].compareTo(b[index])
+        }
+        return a.size.compareTo(b.size)
+    }
+
     fun mergeSaved(local: List<SavedPassword>, incoming: List<SavedPassword>): Pair<List<SavedPassword>, Int> =
         mergeEntries(local, incoming, conflictSuffix = " (other device)")
 
@@ -194,13 +246,13 @@ object Vault {
         val taken = mutableMapOf<String, Int>()
         var splits = 0
         for (item in local) {
-            taken[item.name] = merged.size
+            taken[nameKey(item.name)] = merged.size
             merged.add(item)
         }
         for (item in incoming) {
-            val slot = taken[item.name]
+            val slot = taken[nameKey(item.name)]
             if (slot == null) {
-                taken[item.name] = merged.size
+                taken[nameKey(item.name)] = merged.size
                 merged.add(item)
                 continue
             }
@@ -210,7 +262,7 @@ object Vault {
             }
             splits += 1
             val name = uniqueEntryName(item.name, taken, conflictSuffix)
-            taken[name] = merged.size
+            taken[nameKey(name)] = merged.size
             merged.add(item.copy(name = name))
         }
         return merged to splits
@@ -334,7 +386,7 @@ object Vault {
         if (items.none { it.name == item.name }) {
             throw VaultException(VaultText.text("That saved password is gone."))
         }
-        val taken = items.mapIndexed { index, entry -> entry.name to index }.toMap().toMutableMap()
+        val taken = items.mapIndexed { index, entry -> nameKey(entry.name) to index }.toMap()
         val label = uniqueEntryName(item.name, taken, " (copy)")
         val fresh = SavedPassword(
             name = label,
@@ -356,7 +408,7 @@ object Vault {
 
     fun addEntry(items: List<SavedPassword>, item: SavedPassword): List<SavedPassword> {
         val fresh = normalizeEntry(item)
-        if (items.any { it.name.equals(fresh.name, ignoreCase = true) }) {
+        if (items.any { nameKey(it.name) == nameKey(fresh.name) }) {
             throw VaultException(
                 VaultText.text(
                     "A saved password already uses that name. Choose a different name, or use Edit in Vault to update it. Nothing was replaced."
@@ -372,7 +424,7 @@ object Vault {
         }
         val label = cleanName(newName)
         if (label == item.name) return items.toList()
-        if (items.any { it.name != item.name && it.name.equals(label, ignoreCase = true) }) {
+        if (items.any { it.name != item.name && nameKey(it.name) == nameKey(label) }) {
             throw VaultException(VaultText.text("Another saved password already uses that name."))
         }
         val renamed = item.copy(name = label, modified = whenStamp)
@@ -457,8 +509,8 @@ object Vault {
     }
 
     fun restoreRemovedEntry(items: List<SavedPassword>, item: SavedPassword): List<SavedPassword> {
-        val taken = items.mapIndexed { index, entry -> entry.name to index }.toMap().toMutableMap()
-        val restored = if (item.name in taken) {
+        val taken = items.mapIndexed { index, entry -> nameKey(entry.name) to index }.toMap()
+        val restored = if (nameKey(item.name) in taken) {
             item.copy(name = uniqueEntryName(item.name, taken, " (restored)"))
         } else {
             item
@@ -486,13 +538,14 @@ object Vault {
         return merged
     }
 
+    /** [name] + [suffix], numbered until its [nameKey] is not in [taken], which holds name keys. */
     private fun uniqueEntryName(name: String, taken: Map<String, Int>, suffix: String): String {
         val limit = 80
         var room = limit - suffix.length
         val base = if (name.length + suffix.length > limit) name.take(room).trimEnd() else name
         var candidate = base + suffix
         var number = 2
-        while (candidate in taken) {
+        while (nameKey(candidate) in taken) {
             val numbered = if (suffix.endsWith(")")) {
                 "${suffix.dropLast(1)} $number)"
             } else {
@@ -539,8 +592,8 @@ object Vault {
                 unnamed += 1
                 cleanName("Imported $unnamed")
             }
-            val finalName = if (label in used) uniqueEntryName(label, used, " (imported)") else label
-            used[finalName] = 0
+            val finalName = if (nameKey(label) in used) uniqueEntryName(label, used, " (imported)") else label
+            used[nameKey(finalName)] = 0
             try {
                 items.add(
                     normalizeEntry(
@@ -1165,7 +1218,8 @@ object Vault {
                 saved.add(item)
             }
         }
-        return saved
+        // Names that differ only in letter case, from older versions or other apps, are renamed.
+        return distinctNames(saved)
     }
 
     private fun entryFromJson(obj: JSONObject): SavedPassword {

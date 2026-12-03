@@ -1273,7 +1273,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                         Vault.normalizeEntry(base.copy(modified = now))
                     }
                     if (stamped.name != previous.name &&
-                        items.any { it.name != previous.name && it.name.equals(stamped.name, ignoreCase = true) }
+                        items.any { it.name != previous.name && Vault.nameKey(it.name) == Vault.nameKey(stamped.name) }
                     ) {
                         throw VaultException(text(R.string.another_saved_password_already_uses_that))
                     }
@@ -2022,7 +2022,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     private fun persist(currentOpen: OpenVault) {
         val now = Vault.utcNow()
         val label = Vault.cleanName(name)
-        val existing = currentOpen.items.firstOrNull { it.name.equals(label, ignoreCase = true) }
+        val existing = currentOpen.items.firstOrNull { Vault.nameKey(it.name) == Vault.nameKey(label) }
         if (existing != null) {
             pendingSaveReplacement = existing to current
             return

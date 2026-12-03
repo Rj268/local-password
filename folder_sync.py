@@ -27,7 +27,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from i18n import _
-from vault_model import PasswordRevision, SavedPassword, utc_now
+from vault_model import PasswordRevision, SavedPassword, distinct_names, utc_now
 
 SYNC_FORMAT = "local-password-sync"
 SYNC_VERSION = 1
@@ -282,6 +282,17 @@ def merge(
         merged = replace(winner, history=_merge_history(winner, losers, stamp), last_used=last_used)
         items.append(merged)
         published[name] = (_to_json(merged), stamp)
+
+    # Two devices can each create a name that differs only in letter case. Rename
+    # the same one every device would, publish it under the new name, and mark
+    # the old name deleted so the other devices drop it instead of renaming again.
+    unique = distinct_names(items)
+    for before, after in zip(items, unique):
+        if before.name != after.name:
+            del published[before.name]
+            published[after.name] = (_to_json(after), now)
+            deleted[before.name] = max(deleted.get(before.name, ""), now)
+    items = unique
 
     floor = _stamp_floor(now)
     kept = sorted(

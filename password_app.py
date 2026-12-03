@@ -73,10 +73,18 @@ from vault_health import (
     tier_label,
     weak_password_names,
 )
-from vault_model import PasswordRevision, SavedPassword, active_saved_entries, stamp_date, utc_now
+from vault_model import (
+    MAX_NAME_LENGTH,
+    PasswordRevision,
+    SavedPassword,
+    active_saved_entries,
+    distinct_names,
+    name_key,
+    stamp_date,
+    utc_now,
+)
 
 METER_CAP_BITS = 256
-MAX_NAME_LENGTH = 80
 MIN_PASSPHRASE_LENGTH = generator.PASSPHRASE_MIN_LENGTH
 PASSPHRASE_TIP = _("Tip: four random words, such as a passphrase from Create, pass. Five or more are stronger.")
 PASSPHRASE_LOSS_WARNING = (
@@ -820,9 +828,9 @@ def duplicate_entry(
     when: str | None = None,
 ) -> list[SavedPassword]:
     """Copy a saved entry under a new name. History and last-used stay on the original."""
-    taken = {entry.name: index for index, entry in enumerate(existing)}
-    if item.name not in taken:
+    if not any(entry.name == item.name for entry in existing):
         raise ValueError(_("That saved password is gone."))
+    taken = {name_key(entry.name): index for index, entry in enumerate(existing)}
     stamp = when or utc_now()
     label = _unique_entry_name(item.name, taken, " (copy)")
     fresh = SavedPassword(
@@ -857,7 +865,7 @@ def rename_entry(
     label = clean_name(new_name)
     if label == item.name:
         return list(existing)
-    if any(label.casefold() == name.casefold() for name in taken if name != item.name):
+    if any(name_key(label) == name_key(name) for name in taken if name != item.name):
         raise ValueError(_("Another saved password already uses that name."))
     stamp = when or utc_now()
     renamed = replace(item, name=label, modified=stamp)
@@ -948,8 +956,8 @@ def restore_removed_entry(
     item: SavedPassword,
 ) -> list[SavedPassword]:
     """Put a removed entry back. If the name is taken, keep a unique restored name."""
-    taken = {entry.name: index for index, entry in enumerate(existing)}
-    if item.name in taken:
+    taken = {name_key(entry.name): index for index, entry in enumerate(existing)}
+    if name_key(item.name) in taken:
         label = _unique_entry_name(item.name, taken, " (restored)")
         item = replace(item, name=label)
     return [item] + list(existing)
@@ -1477,7 +1485,7 @@ def _password_line(password: str) -> str:
 def _legacy_name(used: set[str]) -> str:
     name = _("Untitled")
     number = 2
-    while name in used:
+    while name_key(name) in used:
         name = _("Untitled {number}").format(number=number)
         number += 1
     return name
@@ -1513,9 +1521,9 @@ def load_saved_passwords(path: Path | None = None) -> list[SavedPassword]:
         if not line:
             continue
         item = _record_from_line(line, used)
-        if item.name in used:
+        if name_key(item.name) in used:
             continue
-        used.add(item.name)
+        used.add(name_key(item.name))
         saved.append(item)
     return saved
 
@@ -1533,24 +1541,24 @@ def remember_named(
     names = [label] if len(passwords) == 1 else [f"{label} {i}" for i in range(1, len(passwords) + 1)]
     for entry_name in names:
         clean_name(entry_name)
-    taken = {entry.name.casefold() for entry in existing}
-    if not replace_existing and any(entry_name.casefold() in taken for entry_name in names):
+    taken = {name_key(entry.name) for entry in existing}
+    if not replace_existing and any(name_key(entry_name) in taken for entry_name in names):
         raise ValueError(_("A saved password already uses that name. Choose a different name, or use Edit in Vault to update it. Nothing was replaced."))
     now = utc_now()
     fresh = [SavedPassword(n, _password_line(p), created=now, modified=now) for n, p in zip(names, passwords)]
     if replace_existing:
-        by_name = {entry.name.casefold(): entry for entry in existing}
-        fresh = [with_changed_password(by_name[item.name.casefold()], item.password)
-                 if item.name.casefold() in by_name else item for item in fresh]
-        changed = {item.name for item in fresh}
-        return fresh + [item for item in existing if item.name not in changed]
+        by_name = {name_key(entry.name): entry for entry in existing}
+        fresh = [with_changed_password(by_name[name_key(item.name)], item.password)
+                 if name_key(item.name) in by_name else item for item in fresh]
+        changed = {name_key(item.name) for item in fresh}
+        return fresh + [item for item in existing if name_key(item.name) not in changed]
     return fresh + list(existing)
 
 
 def upsert_entry(existing: list[SavedPassword], item: SavedPassword, *, previous_name: str | None = None) -> list[SavedPassword]:
     """Insert or replace one vault entry. Renames drop the old name."""
     label = clean_name(item.name)
-    if any(entry.name.casefold() == label.casefold() and entry.name != previous_name for entry in existing):
+    if any(name_key(entry.name) == name_key(label) and entry.name != previous_name for entry in existing):
         raise ValueError(_("A saved password already uses that name. Choose a different name. Nothing was replaced."))
     if previous_name is not None and not any(entry.name == previous_name for entry in existing):
         raise ValueError(_("That saved password is gone."))
@@ -1848,7 +1856,8 @@ def _decode_saved(raw: bytes) -> list[SavedPassword]:
             continue
         used.add(item.name)
         saved.append(item)
-    return saved
+    # Names that differ only in letter case, from older versions or other apps, are renamed.
+    return distinct_names(saved)
 
 
 def newer_vault_message() -> str:
@@ -2396,12 +2405,12 @@ def merge_entries(
     taken: dict[str, int] = {}
     splits = 0
     for item in local:
-        taken[item.name] = len(merged)
+        taken[name_key(item.name)] = len(merged)
         merged.append(item)
     for item in incoming:
-        slot = taken.get(item.name)
+        slot = taken.get(name_key(item.name))
         if slot is None:
-            taken[item.name] = len(merged)
+            taken[name_key(item.name)] = len(merged)
             merged.append(item)
             continue
         if merged[slot].password == item.password:
@@ -2409,17 +2418,18 @@ def merge_entries(
             continue
         splits += 1
         name = _unique_entry_name(item.name, taken, conflict_suffix)
-        taken[name] = len(merged)
+        taken[name_key(name)] = len(merged)
         merged.append(replace(item, name=name))
     return merged, splits
 
 
 def _unique_entry_name(name: str, taken: dict[str, int], suffix: str) -> str:
+    """name + suffix, numbered until its name_key is not in taken (which holds name keys)."""
     room = MAX_NAME_LENGTH - len(suffix)
     base = name[:room].rstrip() if len(name) + len(suffix) > MAX_NAME_LENGTH else name
     candidate = f"{base}{suffix}"
     number = 2
-    while candidate in taken:
+    while name_key(candidate) in taken:
         if suffix.endswith(")"):
             numbered = f"{suffix[:-1]} {number})"
         else:
@@ -2505,9 +2515,9 @@ def parse_password_csv(text: str) -> list[SavedPassword]:
         except ValueError:
             unnamed += 1
             label = clean_name(_("Imported {unnamed}").format(unnamed=unnamed))
-        if label in used:
-            label = _unique_entry_name(label, {label: 0, **{n: 0 for n in used}}, " (imported)")
-        used.add(label)
+        if name_key(label) in used:
+            label = _unique_entry_name(label, dict.fromkeys(used, 0), " (imported)")
+        used.add(name_key(label))
         try:
             items.append(
                 SavedPassword(
@@ -8175,8 +8185,8 @@ class PasswordWindow:
 
     def _prepare_new_save(self, label, passwords):
         names = [label] if len(passwords) == 1 else [f"{label} {i}" for i in range(1, len(passwords) + 1)]
-        targets = {name.casefold() for name in names}
-        conflicts = [item.name for item in self.saved if item.name.casefold() in targets]
+        targets = {name_key(name) for name in names}
+        conflicts = [item.name for item in self.saved if name_key(item.name) in targets]
         confirmed = False
         if conflicts:
             dialog = self.gtk.MessageDialog(transient_for=self.window, modal=True,
@@ -8563,7 +8573,7 @@ class PasswordWindow:
                 problem.set_text(str(exc))
                 continue
             if any(
-                entry.name.casefold() == edited.name.casefold() and entry.name != item.name for entry in self.saved
+                name_key(entry.name) == name_key(edited.name) and entry.name != item.name for entry in self.saved
             ):
                 problem.set_text(_("Another saved password already uses that name."))
                 continue

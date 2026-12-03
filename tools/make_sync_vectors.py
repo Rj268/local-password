@@ -55,6 +55,11 @@ def cases() -> list[dict]:
          [copy("b" * 16, [(e("Email", "two", created=T(1), modified=T(3), username="me"), T(3))])]),
         ("same_stamp_ties_break_by_content", "Equal stamps: the larger tiebreak (password first) wins on every platform.",
          [], None, [copy("b" * 16, [(e("Shop", "bbb"), T(4))]), copy("c" * 16, [(e("Shop", "ccc"), T(4))])]),
+        ("names_that_differ_only_in_case_are_renamed",
+         "Gmail here and gmail on a peer: gmail sorts after Gmail, so every device renames it to gmail (2), "
+         "publishes that now and marks gmail deleted so the peer drops it instead of renaming again.",
+         [e("Gmail", "mine", created=T(1), modified=T(1))], None,
+         [copy("b" * 16, [(e("gmail", "theirs", created=T(2), modified=T(2)), T(2))])]),
         ("utf8_byte_order_not_utf16",
          "U+1F600 sorts after U+FF61 in UTF-8 bytes (and code points), before it in UTF-16 units.",
          [], None, [copy("b" * 16, [(e("Mail", "\uff61"), T(4))]), copy("c" * 16, [(e("Mail", "\U0001F600"), T(4))])]),
