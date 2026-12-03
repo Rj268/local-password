@@ -320,6 +320,21 @@ class TwoWindowTests(GuardTestCase):
         self.assertTrue(stored["Bank"].last_used, "locking saves the stamp")
         self.assertFalse(self.first._last_used_source)
 
+    def test_a_partial_breach_check_keeps_what_it_found(self) -> None:
+        mail = self.entry(self.first, "Mail")
+        digest = password_app.password_sha1_hex(mail.password)
+        self.first._breach_check_running = True
+        found = password_app.BreachResults({digest: 3}, failed=1, problem="The breach list timed out. Try again.")
+        self.first._breach_check_finished(found, None, None)
+        self.assertEqual(self.first.breach_counts[digest], 3)
+        self.assertFalse(self.first._breach_check_running)
+        text = self.first.status.get_text()
+        self.assertIn("1 found in known breaches (Mail)", text)
+        self.assertIn("1 password could not be checked (The breach list timed out. Try again)", text)
+
+        self.first._breach_check_finished(password_app.BreachResults({}, failed=2, problem="Offline."), None, None)
+        self.assertEqual(self.first.status.get_text(), "Offline.")
+
     def test_the_flush_timer_saves_last_used(self) -> None:
         mail = self.entry(self.first, "Mail")
         with patch.object(self.first, "on_copy_text"):

@@ -88,6 +88,68 @@ class ModuleBoundaryTests(unittest.TestCase):
                 self.assertNotIn(f"\n{name}", source)
 
 
+class CheckBreachesTests(unittest.TestCase):
+    @staticmethod
+    def passwords(count: int) -> list[str]:
+        # Distinct prefixes, so each password needs its own range request.
+        found: dict[str, str] = {}
+        index = 0
+        while len(found) < count:
+            value = f"synthetic-{index}"
+            found.setdefault(breach_check.password_sha1_hex(value)[:5], value)
+            index += 1
+        return list(found.values())
+
+    def test_ranges_are_fetched_in_parallel(self) -> None:
+        import threading
+        import time
+
+        lock = threading.Lock()
+        active = peak = 0
+
+        def fetch(prefix: str) -> str:
+            nonlocal active, peak
+            with lock:
+                active += 1
+                peak = max(peak, active)
+            time.sleep(0.05)
+            with lock:
+                active -= 1
+            return ""
+
+        values = self.passwords(12)
+        results = breach_check.check_breaches(values, fetch_range=fetch)
+        self.assertEqual(peak, breach_check.BREACH_WORKERS)
+        self.assertEqual(list(results.counts), [breach_check.password_sha1_hex(value) for value in values])
+        self.assertEqual(results.failed, 0)
+
+    def test_a_failed_range_keeps_the_others(self) -> None:
+        values = self.passwords(5)
+        broken = breach_check.password_sha1_hex(values[2])[:5]
+        hit = breach_check.password_sha1_hex(values[0])
+
+        def fetch(prefix: str) -> str:
+            if prefix == broken:
+                raise ValueError("The breach list timed out. Try again.")
+            return f"{hit[5:]}:7\n" if prefix == hit[:5] else ""
+
+        results = breach_check.check_breaches(values + [values[2]], fetch_range=fetch)
+        self.assertEqual(results.failed, 1, "a repeated password counts once")
+        self.assertEqual(results.problem, "The breach list timed out. Try again.")
+        self.assertEqual(len(results.counts), 4)
+        self.assertEqual(results.counts[hit], 7)
+        with self.assertRaises(ValueError):
+            breach_check.check_passwords_pwned(values, fetch_range=fetch)
+
+    def test_an_unexpected_error_is_a_failure_not_a_crash(self) -> None:
+        def fetch(prefix: str) -> str:
+            raise RuntimeError("boom")
+
+        results = breach_check.check_breaches(["one-value"], fetch_range=fetch)
+        self.assertEqual((results.counts, results.failed), ({}, 1))
+        self.assertEqual(results.problem, "Could not finish the breach check.")
+
+
 class FetchRangeTests(unittest.TestCase):
     def test_only_the_prefix_is_sent_with_padding(self) -> None:
         opener = CapturingOpen("1E4C9B93F3F0682250B6CF8331B7EE68FD8:9\r\n")

@@ -50,6 +50,8 @@ from breach_check import (
     HIBP_RANGE_URL,
     HIBP_TIMEOUT_SECONDS,
     breach_warning_for,
+    BreachResults,
+    check_breaches,
     check_passwords_pwned,
     fetch_hibp_range,
     match_hibp_range,
@@ -6837,7 +6839,7 @@ class PasswordWindow:
             from gi.repository import GLib
 
             try:
-                results = check_passwords_pwned(
+                results = check_breaches(
                     passwords,
                     fetch_range=lambda prefix: fetch_hibp_range(prefix, user_agent=HIBP_USER_AGENT),
                 )
@@ -6856,19 +6858,23 @@ class PasswordWindow:
 
     def _breach_check_finished(
         self,
-        results: dict[str, int] | None,
+        found: BreachResults | None,
         error: str | None,
         focus_name: str | None,
     ) -> bool:
         self._breach_check_running = False
         self.check_breaches_button.set_sensitive(True)
+        if found is not None and not found.counts:
+            # Nothing could be checked: report why, as before.
+            error = found.problem or _("Could not finish the breach check.")
         if error:
             self.status.set_text(error)
             if self.section == "saved":
                 self.manager_message.set_text(error)
                 self.manager_message.show()
             return False
-        assert results is not None
+        assert found is not None
+        results = found.counts
         self.breach_counts.update(results)
         hit_names = [
             item.name
@@ -6906,6 +6912,12 @@ class PasswordWindow:
                     checked,
                 ).format(checked=checked, hits=hits, named=named)
             )
+        if found.failed:
+            message += " " + ngettext(
+                "{count} password could not be checked ({problem}). Check again to finish.",
+                "{count} passwords could not be checked ({problem}). Check again to finish.",
+                found.failed,
+            ).format(count=found.failed, problem=found.problem.rstrip("."))
         self.status.set_text(message)
         self._refresh_saved_rows()
         if self.section == "dashboard":
