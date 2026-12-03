@@ -349,7 +349,7 @@ class FolderSyncTests(unittest.TestCase):
                     device.put(replace(current, last_used=_stamp(second)))
                 else:
                     device.sync(second)
-            for round_ in range(3):
+            for _round in range(3):
                 for device in devices:
                     second += 1
                     device.sync(second)

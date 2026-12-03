@@ -6,11 +6,22 @@ Run commands from the repository root unless stated otherwise.
 
 `.github/workflows/tests.yml` runs on every pull request and on pushes to `main`:
 
-- **desktop-linux** (Ubuntu 22.04 and 24.04): shell syntax checks, the desktop unit and GUI tests under Xvfb with an isolated data folder, and the browser extension tests (`node --test extensions/test-background.cjs`).
+- **desktop-linux** (Ubuntu 22.04 and 24.04): shell syntax checks, the desktop unit and GUI tests under Xvfb with an isolated data folder, and the browser extension tests (`node --test extensions/test-background.cjs`). On 24.04 it also runs `ruff check` and `mypy` with the settings in `pyproject.toml`, runs the tests under `coverage`, fails below 40% line and branch coverage, and keeps the HTML report as the `desktop-coverage` artifact.
 - **android**: `./gradlew --continue :vault:test :app:testDebugUnitTest :app:lintDebug` with JDK 21 and Android API 37.
 - **desktop-windows** (MSYS2 UCRT64): the same desktop tests against the Windows clipboard and file locks, then `packaging/windows/build.sh`, checking the zip exists and the desktop modules were bundled.
 
 A ruleset on `main` requires a pull request and makes four checks required: both desktop-linux runs, android, and desktop-windows. Device tests (`connectedDebugAndroidTest`) need an emulator with a fingerprint and are run by hand; see [Device tests](#device-tests).
+
+### Lint, type check, and coverage on your computer
+
+```bash
+pip install -r requirements-dev.txt   # or use the dev container
+ruff check .
+mypy
+coverage run -m unittest discover -s tests -t . && coverage report
+```
+
+`mypy` checks the desktop modules that have no GTK import, listed in `pyproject.toml`; add a new GTK-free module there. Raise `--fail-under` in `.github/workflows/tests.yml` when coverage has grown.
 
 ## Desktop code layout
 

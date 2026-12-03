@@ -25,7 +25,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
-from typing import Callable
+from collections.abc import Callable
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -76,12 +76,14 @@ def service_account(text: str | None) -> dict:
 
 def assertion(key: dict, now: int) -> str:
     from cryptography.hazmat.primitives import hashes, serialization
-    from cryptography.hazmat.primitives.asymmetric import padding
+    from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
     header = {"alg": "RS256", "typ": "JWT", "kid": key.get("private_key_id", "")}
     claims = {"iss": key["client_email"], "scope": SCOPE, "aud": key["token_uri"], "iat": now, "exp": now + 3600}
     signing_input = f"{b64url(json.dumps(header).encode())}.{b64url(json.dumps(claims).encode())}".encode()
     private_key = serialization.load_pem_private_key(key["private_key"].encode(), password=None)
+    if not isinstance(private_key, rsa.RSAPrivateKey):
+        raise PlayError("PLAY_SERVICE_ACCOUNT_JSON does not hold an RSA private key.")
     signature = private_key.sign(signing_input, padding.PKCS1v15(), hashes.SHA256())
     return f"{signing_input.decode()}.{b64url(signature)}"
 

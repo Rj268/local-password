@@ -43,7 +43,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from typing import Callable
+from collections.abc import Callable, Mapping
 
 ROOT = Path(__file__).resolve().parent.parent
 REPO = "Rj268/local-password"
@@ -277,8 +277,9 @@ def properties_value(text: str) -> str:
     return "".join(escaped)
 
 
-def signing_config(keystore: Path, properties: Path, env: dict[str, str] | None = None) -> None:
-    env = os.environ if env is None else env
+def signing_config(keystore: Path, properties: Path, env: Mapping[str, str] | None = None) -> None:
+    if env is None:
+        env = os.environ
     missing = [name for name in SIGNING_SECRETS if not env.get(name)]
     if missing:
         raise ReleaseError(f"Add these secrets to the android-release environment: {', '.join(missing)}.")

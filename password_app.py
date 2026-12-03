@@ -29,7 +29,7 @@ import time
 import unicodedata
 import webbrowser
 from contextlib import contextmanager
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timezone
 from pathlib import Path
 
@@ -1208,7 +1208,7 @@ def store_appearance_mode(mode: str, path: Path | None = None) -> None:
     directory = path.parent
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
     os.chmod(directory, 0o700)
-    payload = f"{chosen}\n".encode("utf-8")
+    payload = f"{chosen}\n".encode()
     flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC
     if hasattr(os, "O_NOFOLLOW"):
         flags |= os.O_NOFOLLOW
@@ -1326,7 +1326,7 @@ def store_preferences(prefs: Preferences, path: Path | None = None) -> None:
         f"check_updates_weekly={'1' if prefs.check_updates_weekly else '0'}\n"
         f"last_update_check={prefs.last_update_check}\n"
         f"crash_diagnostics={'1' if prefs.crash_diagnostics else '0'}\n"
-    ).encode("utf-8")
+    ).encode()
     flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC
     if hasattr(os, "O_NOFOLLOW"):
         flags |= os.O_NOFOLLOW
