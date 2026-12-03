@@ -146,6 +146,11 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     var offerCode by mutableStateOf<String?>(null)
     var offerWhere by mutableStateOf("")
     var askReceive by mutableStateOf(false)
+
+    /** Offers heard on this network, waiting for the user to pick one. */
+    var foundOffers by mutableStateOf<List<VaultSync.FoundOffer>?>(null)
+        private set
+    private var pendingReceiveCode: String? = null
     var askImportOverwrite by mutableStateOf(false)
     var askImportPassphrase by mutableStateOf(false)
     var pendingImportSource by mutableStateOf("backup")
@@ -1576,15 +1581,53 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         }
         askReceive = false
         error = ""
+        if (address.isNotBlank()) {
+            // An address the user typed needs no picking.
+            pullVault(code, address.trim())
+            return
+        }
         viewModelScope.launch {
             busy = true
             status = text(R.string.looking_for_the_other_device)
             try {
-                val blob = withContext(Dispatchers.IO) {
-                    withMulticastLock {
-                        VaultSync.receiveVault(code, address.trim().ifEmpty { null })
-                    }
+                val found = withContext(Dispatchers.IO) {
+                    withMulticastLock { VaultSync.findOffers() }
                 }
+                if (found.isEmpty()) {
+                    status = ""
+                    error = VaultSync.NO_OFFERS
+                } else {
+                    // The code goes only to the device the user picks, never to the first that answers.
+                    pendingReceiveCode = code
+                    foundOffers = found
+                }
+            } catch (exc: VaultException) {
+                error = exc.message ?: text(R.string.could_not_receive_the_vault)
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    fun receiveFrom(offer: VaultSync.FoundOffer) {
+        val code = pendingReceiveCode ?: return
+        pendingReceiveCode = null
+        foundOffers = null
+        pullVault(code, offer.address)
+    }
+
+    fun cancelReceivePick() {
+        pendingReceiveCode = null
+        foundOffers = null
+        status = text(R.string.nothing_was_received)
+    }
+
+    private fun pullVault(code: String, address: String) {
+        viewModelScope.launch {
+            busy = true
+            status = text(R.string.receiving_from, address)
+            try {
+                val blob = withContext(Dispatchers.IO) { VaultSync.receiveVault(code, address) }
                 applyReceived(blob)
             } catch (exc: VaultException) {
                 error = exc.message ?: text(R.string.could_not_receive_the_vault)

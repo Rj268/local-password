@@ -9,6 +9,7 @@ import stat
 import string
 import subprocess
 import tempfile
+import time
 import unicodedata
 import unittest
 from datetime import timedelta
@@ -2483,6 +2484,109 @@ class NewPassphraseStrengthTests(unittest.TestCase):
     def test_unlocking_does_not_apply_the_new_passphrase_rules(self):
         result, _seen = self._answer(["password1"], confirm=False)
         self.assertEqual(result, "password1")
+
+
+@unittest.skipUnless(os.environ.get("DISPLAY"), "needs a graphical session")
+class ReceiveVaultPickTests(unittest.TestCase):
+    """Receiving lists the offers heard; the code goes only to the one picked."""
+
+    def setUp(self):
+        import gi
+
+        gi.require_version("Gtk", "3.0")
+        gi.require_version("Gdk", "3.0")
+        from gi.repository import Gdk, Gtk
+
+        self.gtk = Gtk
+        password_app.install_styles(Gtk, Gdk)
+        self.window = password_app.PasswordWindow(Gtk, Gdk)
+        self.found = [
+            password_app.vault_sync.FoundOffer("192.168.1.20", 4100),
+            password_app.vault_sync.FoundOffer("192.168.1.31", 4200),
+        ]
+
+    def tearDown(self):
+        self.window.window.destroy()
+        while self.gtk.events_pending():
+            self.gtk.main_iteration_do(False)
+
+    def _radios(self, dialog):
+        return [w for w in _gtk_descendants(dialog.get_content_area()) if isinstance(w, self.gtk.RadioButton)]
+
+    def test_every_offer_is_listed_and_the_picked_one_is_used(self):
+        gtk = self.gtk
+        seen: list[list[str]] = []
+
+        def pick_second(dialog):
+            radios = self._radios(dialog)
+            seen.append([radio.get_label() for radio in radios])
+            radios[1].set_active(True)
+            return gtk.ResponseType.OK
+
+        with patch.object(gtk.Dialog, "run", pick_second), patch.object(self.window, "_pull_vault") as pull:
+            self.window._pick_offer("123456", self.found)
+        self.assertEqual(seen, [["192.168.1.20:4100", "192.168.1.31:4200"]])
+        pull.assert_called_once_with("123456", "192.168.1.31:4200")
+
+    def test_a_single_offer_is_still_shown_to_confirm(self):
+        gtk = self.gtk
+        shown: list[int] = []
+
+        def cancel(dialog):
+            shown.append(len(self._radios(dialog)))
+            return gtk.ResponseType.CANCEL
+
+        with patch.object(gtk.Dialog, "run", cancel), patch.object(self.window, "_pull_vault") as pull, \
+                patch.object(password_app.vault_sync, "receive_vault") as receive:
+            self.window._pick_offer("123456", self.found[:1])
+        self.assertEqual(shown, [1])
+        pull.assert_not_called()
+        receive.assert_not_called()
+        self.assertEqual(self.window.sync_status.get_text(), "Nothing was received.")
+
+    def test_no_offers_says_so(self):
+        with patch.object(self.gtk.Dialog, "run") as run:
+            self.window._pick_offer("123456", [])
+        run.assert_not_called()
+        self.assertEqual(self.window.sync_status.get_text(), password_app.vault_sync.NO_OFFERS)
+
+    def test_the_code_is_not_sent_before_a_device_is_picked(self):
+        gtk = self.gtk
+
+        def enter_code(dialog):
+            entries = [w for w in _gtk_descendants(dialog.get_content_area()) if isinstance(w, gtk.Entry)]
+            entries[0].set_text("123456")
+            return gtk.ResponseType.OK
+
+        picked: list[tuple[str, list]] = []
+        with patch.object(gtk.Dialog, "run", enter_code), \
+                patch.object(password_app.vault_sync, "find_offers", return_value=self.found), \
+                patch.object(password_app.vault_sync, "receive_vault") as receive, \
+                patch.object(self.window, "_pick_offer", lambda code, found: picked.append((code, found)) and False):
+            self.window.on_receive_vault()
+            deadline = time.monotonic() + 5
+            while not picked and time.monotonic() < deadline:
+                while gtk.events_pending():
+                    gtk.main_iteration_do(False)
+                time.sleep(0.01)
+        self.assertEqual(picked, [("123456", self.found)])
+        receive.assert_not_called()
+
+    def test_a_typed_address_is_used_without_looking(self):
+        gtk = self.gtk
+
+        def enter_code_and_address(dialog):
+            entries = [w for w in _gtk_descendants(dialog.get_content_area()) if isinstance(w, gtk.Entry)]
+            entries[0].set_text("123456")
+            entries[1].set_text("192.168.1.20:4100")
+            return gtk.ResponseType.OK
+
+        with patch.object(gtk.Dialog, "run", enter_code_and_address), \
+                patch.object(password_app.vault_sync, "find_offers") as find, \
+                patch.object(self.window, "_pull_vault") as pull:
+            self.window.on_receive_vault()
+        find.assert_not_called()
+        pull.assert_called_once_with("123456", "192.168.1.20:4100")
 
 
 @unittest.skipUnless(os.environ.get("DISPLAY"), "needs a graphical session")

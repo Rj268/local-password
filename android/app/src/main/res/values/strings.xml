@@ -111,6 +111,9 @@
     <string name="the_offer_was_cancelled_nothing_was">The offer was cancelled. Nothing was sent.</string>
     <string name="the_pairing_code_is_6_digits">The pairing code is 6 digits.</string>
     <string name="looking_for_the_other_device">Looking for the other device.</string>
+    <string name="pick_the_address_the_other_device_shows">Pick the address the other device shows. If none of these match it, cancel: another device may be pretending to offer a vault.</string>
+    <string name="nothing_was_received">Nothing was received.</string>
+    <string name="receiving_from">Receiving from %1$s.</string>
     <string name="could_not_receive_the_vault">Could not receive the vault.</string>
     <string name="nothing_was_merged">Nothing was merged.</string>
     <string name="the_offer_ended_nothing_was_sent">The offer ended. Nothing was sent.</string>
@@ -150,7 +153,7 @@
     <string name="choose_a_new_passphrase_a_new">Choose a new passphrase. A new recovery key will be shown once. The old passphrase and recovery key will stop working.</string>
     <string name="send_vault">Send vault</string>
     <string name="on_the_other_device_choose_receive">On the other device, choose Receive vault and enter this code. Both devices need the same Wi-Fi. The passphrase stays on this phone.</string>
-    <string name="if_the_code_is_not_found">If the code is not found, enter this address: %1$s</string>
+    <string name="on_the_other_device_pick_this_address">On the other device, pick this address: %1$s</string>
     <string name="the_offer_lasts_two_minutes">The offer lasts two minutes.</string>
     <string name="replace_this_vault">Replace this vault?</string>
     <string name="your_current_vault_will_be_replaced">Your current vault will be replaced only after the selected backup is successfully unlocked. If verification fails or you cancel, the current vault stays unchanged.</string>

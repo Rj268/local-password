@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -338,7 +339,7 @@ private fun LocalPasswordContent(model: PasswordModel) {
                     Text(stringResource(R.string.on_the_other_device_choose_receive))
                     Text(offerCode, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 32.sp, color = Green)
                     if (model.offerWhere.isNotEmpty()) {
-                        Text(stringResource(R.string.if_the_code_is_not_found, model.offerWhere))
+                        Text(stringResource(R.string.on_the_other_device_pick_this_address, model.offerWhere))
                     }
                     Text(stringResource(R.string.the_offer_lasts_two_minutes))
                 }
@@ -351,6 +352,7 @@ private fun LocalPasswordContent(model: PasswordModel) {
     if (model.askReceive) {
         ReceiveDialog(model)
     }
+    model.foundOffers?.let { found -> PickOfferDialog(model, found) }
     if (model.askImportOverwrite) {
         AlertDialog(
             onDismissRequest = { model.cancelVaultImport() },
@@ -1767,6 +1769,29 @@ private fun ReceiveDialog(model: PasswordModel) {
         },
         dismissButton = {
             TextButton(onClick = { model.askReceive = false }) { Text(stringResource(R.string.cancel)) }
+        }
+    )
+}
+
+@Composable
+private fun PickOfferDialog(model: PasswordModel, found: List<VaultSync.FoundOffer>) {
+    var picked by remember(found) { mutableStateOf(found.first()) }
+    AlertDialog(
+        onDismissRequest = { model.cancelReceivePick() },
+        title = { Text(stringResource(R.string.receive_vault)) },
+        text = {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState()).selectableGroup()) {
+                Text(stringResource(R.string.pick_the_address_the_other_device_shows), modifier = Modifier.padding(bottom = 8.dp))
+                for (offer in found) {
+                    SettingsChoiceRow(offer.address, selected = offer == picked) { picked = offer }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { model.receiveFrom(picked) }, enabled = !model.busy) { Text(stringResource(R.string.receive)) }
+        },
+        dismissButton = {
+            TextButton(onClick = { model.cancelReceivePick() }) { Text(stringResource(R.string.cancel)) }
         }
     )
 }

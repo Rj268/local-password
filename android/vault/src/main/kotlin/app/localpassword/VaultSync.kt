@@ -17,6 +17,10 @@ import java.util.concurrent.atomic.AtomicBoolean
  * Send the encrypted vault to another device on the same network.
  * The pairing code is checked before any bytes are sent. The passphrase is not
  * part of this exchange.
+ *
+ * The receiving device lists every offer it hears and the user picks the one whose
+ * address the sending device shows. It never sends the code to the first device
+ * that answers, so a device that only pretends to offer a vault cannot collect it.
  */
 object VaultSync {
     private val MAGIC = "LPS1".toByteArray(Charsets.US_ASCII)
@@ -27,6 +31,20 @@ object VaultSync {
     const val MAX_VAULT_BYTES = 16 * 1024 * 1024
     private const val MAX_VAULT_MEGABYTES = MAX_VAULT_BYTES / (1024 * 1024)
     private const val OFFER_SECONDS = 120
+
+    /** Listen this long after the first offer is heard, so the others show up too. */
+    const val GATHER_MS = 2_000L
+
+    /** More offers than this on one network are not worth listing. */
+    const val MAX_FOUND_OFFERS = 16
+
+    val NO_OFFERS: String
+        get() = VaultText.text("No device is offering a vault.")
+
+    /** A device offering a vault, as heard on this network. */
+    data class FoundOffer(val host: String, val port: Int) {
+        val address: String get() = "$host:$port"
+    }
 
     fun tooLargeToSend(): String = VaultText.text(
         "This vault is larger than %1\$s MB, too large to send over the network. Use Export vault and copy the file to the other device instead.",
@@ -66,7 +84,7 @@ object VaultSync {
         emptyList()
     }
 
-    class Offer(payload: ByteArray, code: String? = null) {
+    class Offer(payload: ByteArray, code: String? = null, host: String? = null) {
         val payload: ByteArray = payload.copyOf()
         val code: String = if (code == null) newPairingCode() else normalizeCode(code)
 
@@ -79,6 +97,13 @@ object VaultSync {
         @Volatile var wrongCodes: Int = 0
             private set
         val addresses: List<String> = lanAddresses()
+
+        /**
+         * Listen only on this network's address, not on every interface. With no
+         * route to find it, fall back to all interfaces so a network without a
+         * gateway still works.
+         */
+        val host: String = host ?: addresses.firstOrNull() ?: "0.0.0.0"
 
         private val stop = AtomicBoolean(false)
         private var thread: Thread? = null
@@ -132,11 +157,12 @@ object VaultSync {
             val server = ServerSocket()
             try {
                 server.reuseAddress = true
-                server.bind(InetSocketAddress("0.0.0.0", 0))
+                server.bind(InetSocketAddress(host, 0))
                 server.soTimeout = 200
                 tcp = server
                 port = server.localPort
-                val beacon = DatagramSocket()
+                // Beacons leave from the same address, which receivers connect back to.
+                val beacon = DatagramSocket(InetSocketAddress(host, 0))
                 beacon.broadcast = true
                 udp = beacon
                 val deadline = System.nanoTime() + OFFER_SECONDS * 1_000_000_000L
@@ -225,25 +251,31 @@ object VaultSync {
         }
     }
 
-    fun receiveVault(code: String, address: String? = null, timeoutMs: Long = 90_000): ByteArray {
-        val pairing = normalizeCode(code)
-        val deadline = System.nanoTime() + timeoutMs * 1_000_000L
-        if (!address.isNullOrBlank()) {
-            val (host, port) = splitAddress(address)
-            return pull(host, port, pairing, deadline)
-        }
+    /**
+     * Every device offering a vault on this network, in the order heard. Waits up to
+     * [timeoutMs] for the first offer, then listens [gatherMs] more. Nothing is sent
+     * to any of them: the user picks one by its address.
+     */
+    fun findOffers(
+        timeoutMs: Long = 60_000,
+        gatherMs: Long = GATHER_MS,
+        port: Int = UDP_PORT,
+        stop: AtomicBoolean? = null
+    ): List<FoundOffer> {
         val udp = DatagramSocket(null)
         try {
             udp.reuseAddress = true
-            udp.bind(InetSocketAddress(UDP_PORT))
-        } catch (exc: IOException) {
+            udp.bind(InetSocketAddress(port))
+        } catch (_: IOException) {
             udp.close()
             throw VaultException(VaultText.text("Could not listen for the other device."))
         }
-        udp.soTimeout = 500
+        udp.soTimeout = 200
+        val found = mutableListOf<FoundOffer>()
+        var deadline = System.nanoTime() + timeoutMs * 1_000_000L
         try {
             val buffer = ByteArray(32)
-            while (System.nanoTime() < deadline) {
+            while (System.nanoTime() < deadline && found.size < MAX_FOUND_OFFERS && stop?.get() != true) {
                 val packet = DatagramPacket(buffer, buffer.size)
                 try {
                     udp.receive(packet)
@@ -253,14 +285,25 @@ object VaultSync {
                 if (packet.length < 6) continue
                 val data = packet.data
                 if (!data.copyOfRange(0, 4).contentEquals(MAGIC)) continue
-                val port = ((data[4].toInt() and 0xff) shl 8) or (data[5].toInt() and 0xff)
+                val offerPort = ((data[4].toInt() and 0xff) shl 8) or (data[5].toInt() and 0xff)
                 val host = packet.address?.hostAddress ?: continue
-                return pull(host, port, pairing, deadline)
+                val offer = FoundOffer(host, offerPort)
+                if (offerPort == 0 || offer in found) continue
+                if (found.isEmpty()) deadline = minOf(deadline, System.nanoTime() + gatherMs * 1_000_000L)
+                found += offer
             }
         } finally {
             udp.close()
         }
-        throw VaultException(VaultText.text("No device is offering a vault."))
+        return found
+    }
+
+    /** Pulls a vault from the device at [address], which the user picked or typed. */
+    fun receiveVault(code: String, address: String, timeoutMs: Long = 90_000): ByteArray {
+        val pairing = normalizeCode(code)
+        val deadline = System.nanoTime() + timeoutMs * 1_000_000L
+        val (host, port) = splitAddress(address)
+        return pull(host, port, pairing, deadline)
     }
 
     private fun pull(host: String, port: Int, code: String, deadline: Long): ByteArray {

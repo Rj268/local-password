@@ -2,6 +2,10 @@
 
 The pairing code is checked before any bytes are sent. The passphrase is not
 part of this exchange. The offer stops when the window closes.
+
+The receiving device lists every offer it hears and the user picks the one whose
+address the sending device shows. It never sends the code to the first device
+that answers, so a device that only pretends to offer a vault cannot collect it.
 """
 
 from __future__ import annotations
@@ -12,6 +16,7 @@ import select
 import socket
 import threading
 import time
+from dataclasses import dataclass
 
 from i18n import _
 
@@ -25,6 +30,11 @@ OFFER_SECONDS = 120
 SEND_SECONDS = 60
 # Three guesses at a 6-digit code succeed with probability 3 in 1,000,000.
 MAX_WRONG_CODES = 3
+NO_OFFERS = _("No device is offering a vault.")
+# Listen this long after the first offer is heard, so the others show up too.
+GATHER_SECONDS = 2.0
+# More offers than this on one network are not worth listing.
+MAX_FOUND_OFFERS = 16
 TOO_MANY_WRONG_CODES = (
     _("Too many wrong pairing codes, so the offer stopped. Nothing was sent. "
     "Start a new offer to try again.")
@@ -73,6 +83,60 @@ def lan_addresses() -> list[str]:
     return found
 
 
+@dataclass(frozen=True)
+class FoundOffer:
+    """A device offering a vault, as heard on this network."""
+
+    host: str
+    port: int
+
+    @property
+    def address(self) -> str:
+        return f"{self.host}:{self.port}"
+
+
+def find_offers(
+    timeout: float = 60,
+    gather: float = GATHER_SECONDS,
+    port: int = UDP_PORT,
+    stop: threading.Event | None = None,
+) -> list[FoundOffer]:
+    """Every device offering a vault on this network, in the order heard.
+
+    Waits up to timeout for the first offer, then listens for gather seconds more.
+    Nothing is sent to any of them: the user picks one by its address.
+    """
+    udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    udp.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    try:
+        udp.bind(("", port))
+    except OSError as exc:
+        udp.close()
+        raise ValueError(_("Could not listen for the other device.")) from exc
+    udp.settimeout(0.2)
+    found: list[FoundOffer] = []
+    deadline = time.monotonic() + timeout
+    try:
+        while time.monotonic() < deadline and len(found) < MAX_FOUND_OFFERS:
+            if stop is not None and stop.is_set():
+                break
+            try:
+                packet, sender = udp.recvfrom(32)
+            except TimeoutError:
+                continue
+            if len(packet) < 6 or packet[:4] != MAGIC:
+                continue
+            offer = FoundOffer(sender[0], int.from_bytes(packet[4:6], "big"))
+            if offer.port == 0 or offer in found:
+                continue
+            if not found:
+                deadline = min(deadline, time.monotonic() + gather)
+            found.append(offer)
+    finally:
+        udp.close()
+    return found
+
+
 def _read_exact(connection: socket.socket, size: int) -> bytes | None:
     buffer = bytearray()
     while len(buffer) < size:
@@ -103,7 +167,7 @@ def _split_address(address: str) -> tuple[str, int]:
 class VaultOffer:
     """Share one vault until another device presents the pairing code."""
 
-    def __init__(self, payload: bytes, code: str | None = None) -> None:
+    def __init__(self, payload: bytes, code: str | None = None, host: str | None = None) -> None:
         if not payload.startswith(b"LPV"):
             raise ValueError(_("The saved password file is damaged."))
         if len(payload) > MAX_VAULT_BYTES:
@@ -112,6 +176,10 @@ class VaultOffer:
         self.code = normalize_code(code) if code is not None else new_pairing_code()
         self.port = 0
         self.addresses = lan_addresses()
+        # Listen only on this network's address, not on every interface. With no
+        # route to find it, fall back to all interfaces so a network without a
+        # gateway still works.
+        self.host = host or (self.addresses[0] if self.addresses else "0.0.0.0")
         self.sent = False
         self.error = ""
         self.wrong_codes = 0
@@ -151,14 +219,15 @@ class VaultOffer:
         tcp = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         tcp.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
-            tcp.bind(("0.0.0.0", 0))
+            tcp.bind((self.host, 0))
             tcp.listen(1)
             tcp.setblocking(False)
             self._tcp = tcp
             self.port = int(tcp.getsockname()[1])
             udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
             udp.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
-            udp.bind(("0.0.0.0", 0))
+            # Beacons leave from the same address, which receivers connect back to.
+            udp.bind((self.host, 0))
             self._udp = udp
             deadline = time.monotonic() + OFFER_SECONDS
             next_beacon = 0.0
@@ -224,34 +293,12 @@ class VaultOffer:
         self.sent = True
 
 
-def receive_vault(code: str, address: str | None = None, timeout: float = 90) -> bytes:
-    """Pull a vault from a device that is offering one."""
+def receive_vault(code: str, address: str, timeout: float = 90) -> bytes:
+    """Pull a vault from the device at address, which the user picked or typed."""
     pairing = normalize_code(code)
     deadline = time.monotonic() + timeout
-    if address and address.strip():
-        host, port = _split_address(address)
-        return _pull(host, port, pairing, deadline)
-    udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    udp.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    try:
-        udp.bind(("", UDP_PORT))
-    except OSError as exc:
-        udp.close()
-        raise ValueError(_("Could not listen for the other device.")) from exc
-    udp.settimeout(0.5)
-    try:
-        while time.monotonic() < deadline:
-            try:
-                packet, sender = udp.recvfrom(32)
-            except TimeoutError:
-                continue
-            if len(packet) < 6 or packet[:4] != MAGIC:
-                continue
-            port = int.from_bytes(packet[4:6], "big")
-            return _pull(sender[0], port, pairing, deadline)
-    finally:
-        udp.close()
-    raise ValueError(_("No device is offering a vault."))
+    host, port = _split_address(address)
+    return _pull(host, port, pairing, deadline)
 
 
 def _pull(host: str, port: int, code: str, deadline: float) -> bytes:

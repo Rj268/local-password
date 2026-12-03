@@ -7329,7 +7329,7 @@ class PasswordWindow:
         where = offer.where()
         if where:
             address = gtk.Label(
-                label=_("If the code is not found, enter this address: {where}").format(where=where),
+                label=_("On the other device, pick this address: {where}").format(where=where),
                 xalign=0,
             )
             address.set_line_wrap(True)
@@ -7421,11 +7421,74 @@ class PasswordWindow:
             address = address_entry.get_text().strip()
             dialog.destroy()
             break
+        if address:
+            # An address the user typed needs no picking.
+            self._pull_vault(code, address)
+            return
         self._sync_note(_("Looking for the other device."))
+
+        def look() -> None:
+            try:
+                found = vault_sync.find_offers()
+            except ValueError as exc:
+                GLib.idle_add(self._sync_note, str(exc))
+                return
+            GLib.idle_add(self._pick_offer, code, found)
+
+        threading.Thread(target=look, name="vault-find", daemon=True).start()
+
+    def _pick_offer(self, code: str, found: list[vault_sync.FoundOffer]) -> bool:
+        """Ask which device to receive from. The code goes only to the one picked."""
+        if not found:
+            self._sync_note(vault_sync.NO_OFFERS)
+            return False
+        gtk = self.gtk
+        dialog = gtk.Dialog(title=_("Receive vault"), transient_for=self.window, modal=True)
+        self._match_dialog(dialog)
+        dialog.add_button(_("Cancel"), gtk.ResponseType.CANCEL)
+        dialog.add_button(_("Receive"), gtk.ResponseType.OK)
+        dialog.set_default_response(gtk.ResponseType.OK)
+        content = dialog.get_content_area()
+        content.set_margin_top(16)
+        content.set_margin_bottom(16)
+        content.set_margin_start(16)
+        content.set_margin_end(16)
+        content.set_spacing(8)
+        label = gtk.Label(
+            label=(
+                _("Pick the address the other device shows. "
+                "If none of these match it, cancel: another device may be pretending to offer a vault.")
+            ),
+            xalign=0,
+        )
+        label.set_line_wrap(True)
+        label.set_max_width_chars(42)
+        content.pack_start(label, False, False, 0)
+        choices: list[tuple[object, vault_sync.FoundOffer]] = []
+        group = None
+        for offer in found:
+            button = gtk.RadioButton.new_with_label_from_widget(group, offer.address)
+            group = group or button
+            content.pack_start(button, False, False, 0)
+            choices.append((button, offer))
+        dialog.show_all()
+        response = dialog.run()
+        picked = next((offer for button, offer in choices if button.get_active()), None)
+        dialog.destroy()
+        if response != gtk.ResponseType.OK or picked is None:
+            self._sync_note(_("Nothing was received."))
+            return False
+        self._pull_vault(code, picked.address)
+        return False
+
+    def _pull_vault(self, code: str, address: str) -> None:
+        from gi.repository import GLib
+
+        self._sync_note(_("Receiving from {address}.").format(address=address))
 
         def work() -> None:
             try:
-                blob = vault_sync.receive_vault(code, address or None)
+                blob = vault_sync.receive_vault(code, address)
             except ValueError as exc:
                 GLib.idle_add(self._sync_note, str(exc))
                 return
@@ -7446,7 +7509,7 @@ class PasswordWindow:
         path = vault_path()
         if not path.is_file():
             # Keep a received vault only once it unlocks here. Otherwise a device
-            # that answered the pairing broadcast first could plant its own vault.
+            # that only pretends to offer one could plant its own vault.
             message = _(
                 "Enter the passphrase or recovery key for the vault you received. "
                 "Nothing is saved until it unlocks."
