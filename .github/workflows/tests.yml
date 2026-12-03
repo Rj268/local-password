@@ -63,7 +63,7 @@ jobs:
         env:
           COVERAGE_FILE: ${{ runner.temp }}/.coverage
         run: |
-          "$RUNNER_TEMP/venv/bin/coverage" report --fail-under=40 | tee "$RUNNER_TEMP/coverage.txt"
+          "$RUNNER_TEMP/venv/bin/coverage" report --fail-under=70 | tee "$RUNNER_TEMP/coverage.txt"
           "$RUNNER_TEMP/venv/bin/coverage" html -q -d "$RUNNER_TEMP/coverage-html"
           tail -1 "$RUNNER_TEMP/coverage.txt" | awk '{print "Desktop line and branch coverage: " $NF}' >> "$GITHUB_STEP_SUMMARY"
       - name: Keep the coverage report
