@@ -781,18 +781,20 @@ object Vault {
     // Bitwarden login_totp, 1Password OTPAuth, KeePassXC TOTP, LastPass totp.
     private val CSV_TOTP_KEYS = setOf("totp", "login_totp", "otpauth", "otp")
 
+    /** Seals [items] as LPV2. A key opened from an LPV1 file has no recovery key and is refused: LPV1 is read only. */
     fun seal(opened: OpenVault, items: List<SavedPassword>): ByteArray {
+        if (opened.recoveryWrap.isEmpty()) throw VaultException(LEGACY_READ_ONLY)
         val checked = items.map { normalizeEntry(it) }
-        if (opened.recoveryWrap.isNotEmpty()) {
-            val header = headerV2(opened.n, opened.r, opened.p, opened.passphraseSalt, opened.recoverySalt)
-            val associated = header + opened.passphraseWrap + opened.recoveryWrap
-            val (nonce, ciphertext) = encrypt(opened.dek, encodeSaved(checked), associated)
-            return header + opened.passphraseWrap + opened.recoveryWrap + nonce + ciphertext
-        }
-        val header = headerV1(opened.n, opened.r, opened.p, opened.passphraseSalt)
-        val (nonce, ciphertext) = encrypt(opened.dek, encodeSaved(checked), header)
-        return header + nonce + ciphertext
+        val header = headerV2(opened.n, opened.r, opened.p, opened.passphraseSalt, opened.recoverySalt)
+        val associated = header + opened.passphraseWrap + opened.recoveryWrap
+        val (nonce, ciphertext) = encrypt(opened.dek, encodeSaved(checked), associated)
+        return header + opened.passphraseWrap + opened.recoveryWrap + nonce + ciphertext
     }
+
+    private val LEGACY_READ_ONLY: String
+        get() = VaultText.text(
+            "This vault was made by an older version and has no recovery key, so it can only be read. Change the passphrase in Settings to add a recovery key, then save your change."
+        )
 
     fun utcNow(): String = Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS).toString()
 
@@ -1130,8 +1132,6 @@ object Vault {
 
     private fun headerV2(n: Int, r: Int, p: Int, passphraseSalt: ByteArray, recoverySalt: ByteArray): ByteArray =
         MAGIC_V2 + intBytes(n) + intBytes(r) + intBytes(p) + passphraseSalt + recoverySalt
-
-    private fun headerV1(n: Int, r: Int, p: Int, salt: ByteArray): ByteArray = MAGIC_V1 + intBytes(n) + intBytes(r) + intBytes(p) + salt
 
     private fun randomBytes(size: Int): ByteArray = ByteArray(size).also { random.nextBytes(it) }
 

@@ -138,6 +138,8 @@ SAVED_SORT_MODES = (SAVED_SORT_NAME, SAVED_SORT_RECENT, SAVED_SORT_CHANGED)
 SAVED_PAGE_SIZE = 100
 SEARCH_DEBOUNCE_MS = 150
 FOLDER_SYNC_SECONDS = 45
+# "Last used" stamps from copying are saved at most this long after the copy.
+LAST_USED_FLUSH_SECONDS = 300
 DEFAULT_CLIPBOARD_CLEAR_SECONDS = 30
 DEFAULT_AUTO_LOCK_SECONDS = 300
 CLIPBOARD_CLEAR_OPTIONS = (
@@ -1678,13 +1680,11 @@ def passphrase_forms(secret: str) -> list[str]:
     return forms
 
 
-def new_vault_key(passphrase: str, recovery_key: str | None = None, *, n: int = SCRYPT_N) -> VaultKey:
-    """Derive a key. The passphrase and recovery key are not kept."""
+def new_vault_key(passphrase: str, recovery_key: str, *, n: int = SCRYPT_N) -> VaultKey:
+    """Derive an LPV2 key. The passphrase and recovery key are not kept."""
     require_passphrase(passphrase)
     passphrase = unicodedata.normalize("NFC", passphrase)
     salt = os.urandom(16)
-    if recovery_key is None:
-        return VaultKey(_derive_key(passphrase, salt, n, SCRYPT_R, SCRYPT_P), salt, n, SCRYPT_R, SCRYPT_P)
     normalized = require_recovery_key(recovery_key)
     recovery_salt = os.urandom(16)
     header = _v2_header(n, SCRYPT_R, SCRYPT_P, salt, recovery_salt)
@@ -1973,6 +1973,10 @@ class VaultChangedError(ValueError):
 
 
 _ANY_FINGERPRINT = object()
+LEGACY_READ_ONLY_MESSAGE = _(
+    "This vault was made by an older version and has no recovery key, so it can only be read. "
+    "Lock it, unlock it again and add the recovery key it offers, then save your change."
+)
 
 
 def vault_fingerprint(path: Path | None = None) -> str | None:
@@ -2241,17 +2245,23 @@ def write_vault(
     *,
     auto_backup: bool = True,
     expect_fingerprint: object = _ANY_FINGERPRINT,
-) -> Path:
-    """Encrypt saved passwords. A later read needs the passphrase or the recovery key.
+) -> str:
+    """Encrypt saved passwords as LPV2. A later read needs the passphrase or the recovery key.
+
+    Returns the SHA-256 of the bytes written (a vault_fingerprint value), so callers
+    need not read the file back.
 
     With auto_backup, the previous file is copied to backups/ when the newest
     backup is more than a day old. A failed backup never blocks the save.
 
     With expect_fingerprint (a vault_fingerprint value, or None for no file),
     raises VaultChangedError instead of writing when the file on disk differs.
+    A key from an LPV1 vault, which has no recovery key, is refused: LPV1 is read only.
     """
     if material is None:
         raise ValueError(_("Saved passwords are locked. Unlock them and try again."))
+    if not material.recovery_wrap:
+        raise ValueError(LEGACY_READ_ONLY_MESSAGE)
     path = vault_path() if path is None else path
     directory = path.parent
     directory.mkdir(parents=True, exist_ok=True)
@@ -2261,20 +2271,9 @@ def write_vault(
         pass
     if path.is_symlink():
         raise ValueError(_("The saved password file is a symbolic link."))
-    if material.recovery_wrap:
-        header = _v2_header(material.n, material.r, material.p, material.salt, material.recovery_salt)
-        associated = header + material.passphrase_wrap + material.recovery_wrap
-        body = material.passphrase_wrap + material.recovery_wrap
-    else:
-        header = (
-            VAULT_MAGIC
-            + material.n.to_bytes(4, "big")
-            + material.r.to_bytes(4, "big")
-            + material.p.to_bytes(4, "big")
-            + material.salt
-        )
-        associated = header
-        body = b""
+    header = _v2_header(material.n, material.r, material.p, material.salt, material.recovery_salt)
+    associated = header + material.passphrase_wrap + material.recovery_wrap
+    body = material.passphrase_wrap + material.recovery_wrap
     nonce = os.urandom(12)
     ciphertext = AESGCM(material.key).encrypt(nonce, _encode_saved(items), associated)
     with _vault_write_lock(path):
@@ -2285,8 +2284,9 @@ def write_vault(
                 backup_vault_file(path)
             except (OSError, ValueError):
                 pass
-        _atomic_write_vault(path, header + body + nonce + ciphertext)
-    return path
+        blob = header + body + nonce + ciphertext
+        _atomic_write_vault(path, blob)
+    return hashlib.sha256(blob).hexdigest()
 
 
 def change_vault_credentials(
@@ -3009,18 +3009,17 @@ class PasswordWindow:
     def _commit_vault(self, items: list[SavedPassword]) -> None:
         """Write the vault, refusing when another window or app changed the file first."""
         try:
-            write_vault(self.vault_key, items, expect_fingerprint=self._vault_fingerprint)
+            self._vault_fingerprint = write_vault(self.vault_key, items, expect_fingerprint=self._vault_fingerprint)
         except VaultChangedError:
             self._reload_changed_vault()
             raise
-        try:
-            self._vault_fingerprint = vault_fingerprint()
-        except OSError:
-            self._vault_fingerprint = None
+        # Every write starts from self.saved, so it carries the "last used" stamps.
+        self._last_used_pending = False
         if not self._folder_syncing:
             self._schedule_folder_sync()
 
     def _reload_changed_vault(self) -> None:
+        self._last_used_pending = False  # Stamps kept in memory go with the stale list.
         try:
             blob = read_vault_blob()
             latest = items_from_same_vault(blob, self.vault_key)
@@ -3051,6 +3050,8 @@ class PasswordWindow:
         self.folder_outcome: folder_sync.SyncOutcome | None = None
         self._folder_syncing = False
         self._peer_cache = folder_sync.PeerCache()
+        self._last_used_pending = False
+        self._last_used_source = 0
         # Tests apply a sync in the same call instead of on a worker thread.
         self._folder_sync_inline = False
         self._folder_sync_source = 0
@@ -3614,6 +3615,7 @@ class PasswordWindow:
 
     def _on_window_destroyed(self) -> None:
         # Runs before Gtk.main_quit, while the clipboard can still be read.
+        self.flush_last_used()
         self.clear_pending_clipboard()
         self._stop_folder_sync()
 
@@ -8144,6 +8146,8 @@ class PasswordWindow:
                             )
                             return False
                         rewritten = True
+                    else:
+                        self.status.set_text(LEGACY_READ_ONLY_MESSAGE)
                 self.vault_key = material
                 if not rewritten:
                     # The setter fingerprints the file as it is now; the items came from blob.
@@ -8340,6 +8344,13 @@ class PasswordWindow:
             self.show_section("saved")
 
     def _lock_saved(self) -> None:
+        self.flush_last_used()
+        self._last_used_pending = False
+        if self._last_used_source:
+            from gi.repository import GLib
+
+            GLib.source_remove(self._last_used_source)
+            self._last_used_source = 0
         self.clear_pending_clipboard()
         self._peer_cache = folder_sync.PeerCache()
         self._close_import_report()
@@ -8409,23 +8420,52 @@ class PasswordWindow:
             self._sync_note(message)
 
     def on_copy_saved_secret(self, item: SavedPassword, text: str) -> None:
-        """Copy a field from a saved entry and mark that entry as recently used."""
+        """Copy a field from a saved entry and mark that entry as recently used.
+
+        The stamp is kept in memory and saved with the next change, at lock or quit,
+        or within LAST_USED_FLUSH_SECONDS, so copying does not rewrite the vault
+        (and wake every synced device) each time.
+        """
         self.on_copy_text(text)
         if self.vault_key is None or not text:
             return
         current = next((entry for entry in self.saved if entry.name == item.name), None)
         if current is None:
             return
-        try:
-            updated = touch_last_used(self.saved, current)
-            self._commit_vault(updated)
-        except (OSError, ValueError):
-            return
-        self.saved = updated
+        self.saved = touch_last_used(self.saved, current)
+        self._last_used_pending = True
+        self._arm_last_used_flush()
         if self.saved_sort_mode == SAVED_SORT_RECENT:
             self._refresh_saved_rows()
         elif self.section == "dashboard":
             self._refresh_dashboard()
+
+    def _arm_last_used_flush(self) -> None:
+        from gi.repository import GLib
+
+        if not self._last_used_source:
+            self._last_used_source = GLib.timeout_add_seconds(LAST_USED_FLUSH_SECONDS, self._last_used_timer)
+
+    def _last_used_timer(self) -> bool:
+        self._last_used_source = 0
+        if self._open_modal_windows():
+            # A dialog's caller writes with the list it read before; try again later.
+            self._arm_last_used_flush()
+            return False
+        self.flush_last_used()
+        return False
+
+    def flush_last_used(self) -> None:
+        """Save "last used" stamps kept in memory. Any vault write saves them too."""
+        if not self._last_used_pending or self.vault_key is None:
+            return
+        self._last_used_pending = False
+        try:
+            self._commit_vault(self.saved)
+        except VaultChangedError:
+            pass  # The file changed elsewhere and was reloaded; these stamps are dropped.
+        except (OSError, ValueError):
+            self._last_used_pending = True
 
     def _prepare_new_save(self, label, passwords):
         names = [label] if len(passwords) == 1 else [f"{label} {i}" for i in range(1, len(passwords) + 1)]

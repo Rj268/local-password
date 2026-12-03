@@ -6,6 +6,7 @@ import org.json.JSONObject
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 
 /** The vault file format in docs/VAULT_FORMAT.md, checked against the vectors the desktop also reads. */
 class VaultFormatTest {
@@ -119,6 +120,14 @@ class VaultFormatTest {
         assertEquals(1 shl 15, Vault.SCRYPT_N)
         assertEquals(1 shl 18, Vault.MAX_READ_SCRYPT_N)
         assertEquals(Vault.MAX_READ_SCRYPT_N, vaults.getValue("lpv2-next").getJSONObject("header").getInt("n"))
+    }
+
+    @Test
+    fun anLpv1VaultOpensButIsNeverWritten() {
+        val opened = Vault.open(passphrase, bytes("lpv1"))
+        assertEquals(expectedEntries("lpv1"), opened.items.map(::entryJson))
+        val refused = assertThrows<VaultException> { Vault.seal(opened, opened.items) }
+        assertTrue(refused.message.orEmpty().contains("can only be read"))
     }
 
     @Test

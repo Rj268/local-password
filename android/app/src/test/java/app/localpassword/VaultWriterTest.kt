@@ -284,6 +284,50 @@ class VaultWriterTest {
     }
 
     @Test
+    fun rememberedStampsWaitForTheNextWrite() = runBlocking {
+        val seen = mutableListOf<List<SavedPassword>>()
+        val stamping = VaultWriter(
+            current = { open },
+            publish = { open = it },
+            read = { "file".toByteArray() },
+            write = { blob -> written += String(blob) },
+            seal = { _, items ->
+                seen += items
+                items.joinToString(",") { it.name }.toByteArray()
+            },
+            compute = compute,
+            io = io
+        )
+        stamping.remember("Mail", "2026-12-01T10:00:00Z")
+        assertTrue(written.isEmpty(), "remembering writes nothing")
+        assertTrue(stamping.hasPendingLastUsed)
+        stamping.update { it + entry("Bank") }
+        assertEquals("2026-12-01T10:00:00Z", seen.last().first { it.name == "Mail" }.lastUsed)
+        assertEquals("2026-12-01T10:00:00Z", open!!.items.first { it.name == "Mail" }.lastUsed)
+        assertFalse(stamping.hasPendingLastUsed)
+        assertFalse(stamping.flush(), "nothing left to flush")
+    }
+
+    @Test
+    fun flushWritesStampsIntoTheVaultThatWasOpenEvenAfterLocking() = runBlocking {
+        val before = open!!
+        writer.remember("Mail", "2026-12-01T10:00:00Z")
+        writer.remember("Mail", "2026-12-01T09:00:00Z")
+        open = null
+        assertTrue(writer.flush(before))
+        assertEquals(listOf("Mail"), written)
+        assertEquals(0, published, "a locked vault stays locked")
+        assertFalse(writer.hasPendingLastUsed)
+    }
+
+    @Test
+    fun anOlderStampDoesNotReplaceANewerOne() {
+        val items = listOf(entry("Mail").copy(lastUsed = "2026-12-02T00:00:00Z"), entry("Bank"))
+        val stamped = VaultWriter.withStamps(items, mapOf("Mail" to "2026-12-01T00:00:00Z", "Bank" to "2026-12-01T00:00:00Z"))
+        assertEquals(listOf("2026-12-02T00:00:00Z", "2026-12-01T00:00:00Z"), stamped.map { it.lastUsed })
+    }
+
+    @Test
     fun entryNamedReportsAMissingEntry() {
         val error = assertThrows(VaultException::class.java) { VaultWriter.entryNamed(emptyList(), "Mail") }
         assertEquals("That saved password is gone.", error.message)

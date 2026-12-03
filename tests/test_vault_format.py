@@ -128,7 +128,7 @@ class VaultFormatTests(unittest.TestCase):
                 self.assertEqual(got, case["outcome"])
 
     def test_this_release_still_writes_the_bare_list_and_n_2_15(self) -> None:
-        material = app.new_vault_key("correct horse battery staple")
+        material = app.new_vault_key("correct horse battery staple", app.new_recovery_key())
         self.assertEqual(material.n, 2**15)
         self.assertIsInstance(json.loads(app._encode_saved([app.SavedPassword("A", "b")])), list)
 

@@ -98,6 +98,8 @@ internal val VAULT_TEXT: Map<String, Int> = mapOf(
         R.string.vault_the_other_device_s_vault_is_larger,
     "A synced copy is damaged." to R.string.vault_a_synced_copy_is_damaged,
     "Saved passwords are locked. Unlock them and try again." to R.string.vault_saved_passwords_are_locked_unlock,
+    "This vault was made by an older version and has no recovery key, so it can only be read. Change the passphrase in Settings to add a recovery key, then save your change." to
+        R.string.vault_lpv1_read_only,
     "A synced copy was made by a newer version of Local Password. Update this device." to R.string.vault_a_synced_copy_was_made_by_a_newer,
     "Unlock the vault and add a recovery key before syncing it." to R.string.vault_unlock_the_vault_and_add_a_recovery_key,
     "The sync folder is missing. Check that the sync app is running, or choose the folder again." to

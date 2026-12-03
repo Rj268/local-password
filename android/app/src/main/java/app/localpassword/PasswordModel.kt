@@ -384,18 +384,39 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         return ClipboardGuard.seconds(stored)
     }
 
+    /**
+     * Copies [text] and marks [item] as used. The stamp is shown now and saved with the
+     * next change, when the app locks or goes to the background, or within
+     * LAST_USED_FLUSH_MILLIS, so copying does not rewrite the vault each time.
+     */
     fun copySavedSecret(item: SavedPassword, text: String) {
         copy(text)
         if (text.isEmpty()) return
         val currentOpen = opened ?: return
         val current = currentOpen.items.firstOrNull { it.name == item.name } ?: return
+        val stamp = Vault.utcNow()
+        writer.remember(current.name, stamp)
+        saved = VaultWriter.withStamps(saved, mapOf(current.name to stamp))
+        if (lastUsedFlushJob?.isActive != true) {
+            lastUsedFlushJob = viewModelScope.launch {
+                delay(LAST_USED_FLUSH_MILLIS)
+                flushLastUsed()
+            }
+        }
+    }
+
+    private var lastUsedFlushJob: kotlinx.coroutines.Job? = null
+
+    /** Saves "last used" stamps kept in memory into [open], the open vault by default. */
+    private fun flushLastUsed(open: OpenVault? = opened) {
+        lastUsedFlushJob?.cancel()
+        lastUsedFlushJob = null
+        if (open == null || !writer.hasPendingLastUsed) return
         viewModelScope.launch {
             try {
-                writer.update { items ->
-                    Vault.touchLastUsed(items, VaultWriter.entryNamed(items, current.name))
-                }
+                writer.flush(open)
             } catch (_: VaultException) {
-                // Copy already succeeded; leave last-used alone if sealing fails.
+                // The copy already worked; the stamps wait for the next write.
             }
         }
     }
@@ -540,6 +561,8 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun closeOpenVault() {
+        // The stamps are written with the vault that was open, even though it closes now.
+        flushLastUsed(opened)
         stopFolderSync()
         askJoinPassphrase = false
         pendingJoin?.dek?.fill(0)
@@ -580,6 +603,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun scheduleBackgroundLock() {
+        flushLastUsed()
         stopFolderSync()
         authenticationGeneration++
         biometricUnlockCipher = null
@@ -2150,6 +2174,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         private const val PREF_SYNC_DEVICE = "sync_device"
         private const val PREF_SYNC_WRITTEN = "sync_written"
         private const val FOLDER_SYNC_SECONDS = 45
+        private const val LAST_USED_FLUSH_MILLIS = 5 * 60 * 1000L
         private const val PREF_CLIPBOARD_CLEAR_SECONDS = "clipboard_clear_seconds"
     }
 }

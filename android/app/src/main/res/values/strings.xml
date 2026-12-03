@@ -589,6 +589,7 @@
     <string name="vault_the_other_device_s_vault_is_larger">The other device\'s vault is larger than %1$s MB, too large to receive over the network. Use Export vault on that device and copy the file here instead.</string>
     <string name="vault_a_synced_copy_is_damaged">A synced copy is damaged.</string>
     <string name="vault_saved_passwords_are_locked_unlock">Saved passwords are locked. Unlock them and try again.</string>
+    <string name="vault_lpv1_read_only">This vault was made by an older version and has no recovery key, so it can only be read. Change the passphrase in Settings to add a recovery key, then save your change.</string>
     <string name="vault_a_synced_copy_was_made_by_a_newer">A synced copy was made by a newer version of Local Password. Update this device.</string>
     <string name="vault_unlock_the_vault_and_add_a_recovery_key">Unlock the vault and add a recovery key before syncing it.</string>
     <string name="vault_the_sync_folder_is_missing">The sync folder is missing. Check that the sync app is running, or choose the folder again.</string>

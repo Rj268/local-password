@@ -14,6 +14,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import password_app
+from tools.legacy_vault import legacy_key, write_legacy
 
 ROOT = Path(__file__).resolve().parent.parent
 FAST_N = 2**14
@@ -46,7 +47,7 @@ class GuardTestCase(unittest.TestCase):
         self.environment.stop()
         self.directory.cleanup()
 
-    def write(self, *names: str, **kwargs) -> Path:
+    def write(self, *names: str, **kwargs) -> str:
         items = [password_app.SavedPassword(name, f"Synthetic-{name}-Value-42!") for name in names]
         return password_app.write_vault(self.material, items, auto_backup=False, **kwargs)
 
@@ -63,6 +64,17 @@ class FingerprintTests(GuardTestCase):
         self.assertRegex(first, r"^[0-9a-f]{64}$")
         self.write("Mail", "Bank")
         self.assertNotEqual(password_app.vault_fingerprint(), first)
+
+    def test_write_returns_the_fingerprint_of_what_it_wrote(self) -> None:
+        written = self.write("Mail")
+        self.assertEqual(written, password_app.vault_fingerprint())
+
+    def test_an_lpv1_key_is_refused(self) -> None:
+        legacy = legacy_key("correct horse battery", n=FAST_N)
+        with self.assertRaises(ValueError) as refused:
+            password_app.write_vault(legacy, [password_app.SavedPassword("Mail", "x")], auto_backup=False)
+        self.assertIn("can only be read", str(refused.exception))
+        self.assertFalse(self.path.exists())
 
     def test_matching_fingerprint_writes(self) -> None:
         self.write("Mail")
@@ -116,7 +128,9 @@ class FingerprintTests(GuardTestCase):
 
     def test_received_vault_does_not_replace_one_that_appeared(self) -> None:
         other = password_app.new_vault_key("other horse battery", password_app.new_recovery_key(), n=FAST_N)
-        received = password_app.write_vault(other, [], Path(self.directory.name) / "sent.vault").read_bytes()
+        sent = Path(self.directory.name) / "sent.vault"
+        password_app.write_vault(other, [], sent)
+        received = sent.read_bytes()
         self.write("Mail")
         with self.assertRaises(password_app.VaultChangedError):
             password_app.store_vault_blob(received, expect_fingerprint=None)
@@ -285,6 +299,35 @@ class TwoWindowTests(GuardTestCase):
         self.assertIn("so it was locked", self.second.status.get_text())
         self.assertEqual(self.path.read_bytes(), before)
 
+    def test_copying_keeps_last_used_in_memory_until_a_write_or_lock(self) -> None:
+        before = self.path.read_bytes()
+        mail = self.entry(self.first, "Mail")
+        with patch.object(self.first, "on_copy_text"):
+            self.first.on_copy_saved_secret(mail, mail.password)
+        self.assertTrue(self.entry(self.first, "Mail").last_used)
+        self.assertEqual(self.path.read_bytes(), before, "copying does not rewrite the vault")
+        self.assertTrue(self.first._last_used_source, "a flush is scheduled")
+        self.first.on_toggle_favorite(self.entry(self.first, "Bank"))
+        stored = {item.name: item for item in password_app.items_from_same_vault(self.path.read_bytes(), self.material)}
+        self.assertTrue(stored["Mail"].last_used, "the next change saves the stamp")
+        self.assertFalse(self.first._last_used_pending)
+
+        bank = self.entry(self.first, "Bank")
+        with patch.object(self.first, "on_copy_text"):
+            self.first.on_copy_saved_secret(bank, bank.password)
+        self.first._lock_saved()
+        stored = {item.name: item for item in password_app.items_from_same_vault(self.path.read_bytes(), self.material)}
+        self.assertTrue(stored["Bank"].last_used, "locking saves the stamp")
+        self.assertFalse(self.first._last_used_source)
+
+    def test_the_flush_timer_saves_last_used(self) -> None:
+        mail = self.entry(self.first, "Mail")
+        with patch.object(self.first, "on_copy_text"):
+            self.first.on_copy_saved_secret(mail, mail.password)
+        self.assertFalse(self.first._last_used_timer())
+        stored = {item.name: item for item in password_app.items_from_same_vault(self.path.read_bytes(), self.material)}
+        self.assertTrue(stored["Mail"].last_used)
+
     def test_own_writes_do_not_trip_the_guard(self) -> None:
         for _ in range(3):
             self.first.on_toggle_favorite(self.entry(self.first, "Mail"))
@@ -322,7 +365,10 @@ class DialogWriteTests(GuardTestCase):
     def sync_writes(self, material, *names: str, answer: bool = True):
         def confirm(_recovery_key: str) -> bool:
             items = [password_app.SavedPassword(name, f"Synthetic-{name}-Value-42!") for name in names]
-            password_app.write_vault(material, items, auto_backup=False)
+            if material.recovery_wrap:
+                password_app.write_vault(material, items, auto_backup=False)
+            else:
+                write_legacy(material, items)
             return answer
 
         return patch.object(self.window, "_confirm_recovery_key", side_effect=confirm)
@@ -366,8 +412,8 @@ class DialogWriteTests(GuardTestCase):
         self.assertIn("created a vault here", self.window.status.get_text())
 
     def legacy_vault(self):
-        legacy = password_app.new_vault_key("correct horse battery", n=FAST_N)
-        password_app.write_vault(legacy, [password_app.SavedPassword("Mail", "old")], auto_backup=False)
+        legacy = legacy_key("correct horse battery", n=FAST_N)
+        write_legacy(legacy, [password_app.SavedPassword("Mail", "old")])
         return legacy
 
     def test_recovery_key_upgrade_keeps_a_change_made_during_the_dialog(self) -> None:
@@ -387,12 +433,11 @@ class DialogWriteTests(GuardTestCase):
             legacy, "Mail", "From laptop", answer=False
         ):
             self.assertTrue(self.window._ensure_vault_key())
+        self.assertIn("can only be read", self.window.status.get_text())
         before = self.path.read_bytes()
         self.window.on_toggle_favorite(next(item for item in self.window.saved if item.name == "Mail"))
-        self.assertEqual(self.path.read_bytes(), before)
+        self.assertEqual(self.path.read_bytes(), before, "an LPV1 vault is never written")
         self.assertEqual(sorted(self.stored()), ["From laptop", "Mail"])
-        self.assertIsNone(self.window.vault_key)
-        self.assertIn("so it was locked", self.window.status.get_text())
 
 
 @unittest.skipUnless(os.environ.get("DISPLAY"), "needs a graphical session")
