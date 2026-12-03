@@ -3050,6 +3050,9 @@ class PasswordWindow:
         self.folder_settings = folder_sync.load_settings()
         self.folder_outcome: folder_sync.SyncOutcome | None = None
         self._folder_syncing = False
+        self._peer_cache = folder_sync.PeerCache()
+        # Tests apply a sync in the same call instead of on a worker thread.
+        self._folder_sync_inline = False
         self._folder_sync_source = 0
         self._folder_timer_source = 0
 
@@ -7308,52 +7311,111 @@ class PasswordWindow:
         return " ".join(parts)
 
     def run_folder_sync(self, *, manual: bool = False) -> bool:
-        """Merge with the other devices' files in the sync folder. Returns True when it ran.
+        """Merge with the other devices' files in the sync folder. Returns True when it started.
 
-        Automatic runs wait while a dialog is open, since its caller writes with
-        the list it read before the dialog.
+        Reading, decrypting and merging the folder run on a worker thread. The GTK
+        thread then saves the merged list and writes this device's copy, only if the
+        vault, its key, the sync settings and the list are still the ones the worker
+        started from; otherwise nothing is written and the sync runs again. Automatic
+        runs wait while a dialog is open, and any run waits to apply while a dialog
+        opened since it started is open, since the dialog's caller writes with the
+        list it read before.
         """
         settings = self.folder_settings
         if not settings.folder or self.vault_key is None or self._folder_syncing:
             return False
-        if not manual and self._open_modal_windows():
+        already_open = self._open_modal_windows()
+        if not manual and already_open:
             return False
         self._folder_syncing = True
-        try:
+        key = self.vault_key
+        local = list(self.saved)
+        cache = self._peer_cache
+
+        def work() -> tuple[folder_sync.SyncPlan | None, str]:
             try:
-                outcome = folder_sync.sync_folder(Path(settings.folder), settings, self.vault_key, self.saved)
+                return folder_sync.plan_sync(Path(settings.folder), settings, key, local, cache=cache), ""
             except ValueError as exc:
-                self._folder_note(str(exc))
-                return True
+                return None, str(exc)
             except OSError:
-                self._folder_note(_("Could not write to the sync folder. Check that it still exists and is writable."))
-                return True
-            if outcome.items is not None:
-                # The new base is stored only after the merged list is saved here, so a
-                # failed save makes the next run read this device's file as a peer
-                # instead of counting what it lacks as deletions.
-                try:
-                    self._commit_vault(outcome.items)
-                except VaultChangedError as exc:
-                    self._folder_note(str(exc))
-                    return True
-                except (OSError, ValueError):
-                    self._folder_note(_("Could not save the synced passwords on this computer."))
-                    return True
-                self.saved = outcome.items
-                names = {item.name for item in outcome.items}
-                self.revealed_names &= names
-                self.expanded_entries &= names
-                self._refresh_saved_rows()
-                if self.section == "dashboard":
-                    self._refresh_dashboard()
-            self._store_folder_settings(outcome.settings)
-            self.folder_outcome = outcome
-            self._folder_note(self._folder_summary(outcome))
-            self._show_folder_settings()
+                return None, _("Could not write to the sync folder. Check that it still exists and is writable.")
+            except Exception:
+                # The GTK thread must always hear back, or sync would stay marked running.
+                return None, _("Sync stopped because of an unexpected error. It will try again later.")
+
+        def apply(result: tuple[folder_sync.SyncPlan | None, str]) -> bool:
+            if any(window not in already_open for window in self._open_modal_windows()):
+                from gi.repository import GLib
+
+                GLib.timeout_add(500, lambda: apply(result))  # Apply once the dialog has closed.
+                return False
+            try:
+                self._apply_folder_sync(settings, key, local, *result)
+            finally:
+                self._folder_syncing = False
+            return False
+
+        if self._folder_sync_inline:
+            apply(work())
             return True
-        finally:
-            self._folder_syncing = False
+
+        from gi.repository import GLib
+
+        def run() -> None:
+            result = work()
+            GLib.idle_add(lambda: apply(result))
+
+        threading.Thread(target=run, name="folder-sync", daemon=True).start()
+        return True
+
+    def _apply_folder_sync(
+        self,
+        settings: folder_sync.SyncSettings,
+        key,
+        local: list[SavedPassword],
+        plan: folder_sync.SyncPlan | None,
+        problem: str,
+    ) -> None:
+        if self.vault_key is not key or self.folder_settings != settings:
+            # Locked, rekeyed or sync settings changed while the worker ran. Nothing
+            # was written, so the folder and the settings still agree.
+            return
+        if plan is None:
+            self._folder_note(problem)
+            return
+        if self.saved != local:
+            # Edited here while the worker ran: merge again with the edit.
+            self._schedule_folder_sync()
+            return
+        items = plan.outcome.items
+        if items is not None:
+            # Save the merged list before publishing it, so a failed save leaves this
+            # device's file and stored base as they were.
+            self._folder_syncing = True
+            try:
+                self._commit_vault(items)
+            except VaultChangedError as exc:
+                self._folder_note(str(exc))
+                return
+            except (OSError, ValueError):
+                self._folder_note(_("Could not save the synced passwords on this computer."))
+                return
+            self.saved = items
+            names = {item.name for item in items}
+            self.revealed_names &= names
+            self.expanded_entries &= names
+            self._refresh_saved_rows()
+            if self.section == "dashboard":
+                self._refresh_dashboard()
+        try:
+            outcome = folder_sync.publish_sync(plan)
+        except OSError:
+            self._folder_note(_("Could not write to the sync folder. Check that it still exists and is writable."))
+            return
+        self._store_folder_settings(outcome.settings)
+        self.folder_outcome = outcome
+        self._folder_note(self._folder_summary(outcome))
+        self._show_folder_settings()
 
     def on_choose_sync_folder(self, *_args) -> None:
         gtk = self.gtk
@@ -8279,6 +8341,7 @@ class PasswordWindow:
 
     def _lock_saved(self) -> None:
         self.clear_pending_clipboard()
+        self._peer_cache = folder_sync.PeerCache()
         self._close_import_report()
         self.vault_key = None
         self.saved = []

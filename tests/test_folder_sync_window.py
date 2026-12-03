@@ -48,6 +48,7 @@ class FolderSyncWindowTests(unittest.TestCase):
                 window.vault_key = self.material
                 window.locked = False
                 window.show_section("saved")
+                window._folder_sync_inline = True
                 self.windows[name] = window
 
     def tearDown(self) -> None:
@@ -219,6 +220,128 @@ class FolderSyncWindowTests(unittest.TestCase):
         self.assertFalse(laptop._folder_timer_source)
         self.assertTrue(own.is_file(), "turning sync off leaves the other devices' copy of this device")
         self.assertIn(own.name, laptop.folder_status.get_text())
+
+    def settle(self, window: password_app.PasswordWindow) -> None:
+        deadline = time.monotonic() + 20
+        while window._folder_syncing and time.monotonic() < deadline:
+            self.gtk.main_iteration_do(False)
+            time.sleep(0.01)
+        self.assertFalse(window._folder_syncing, "the sync worker finished")
+
+    def test_sync_runs_on_a_worker_thread_and_applies_on_the_gtk_thread(self) -> None:
+        self.start_syncing("laptop", "desktop")
+        laptop, desktop = self.windows["laptop"], self.windows["desktop"]
+        with self.on("laptop"):
+            laptop.on_toggle_favorite(next(item for item in laptop.saved if item.name == "Mail"))
+        self.sync("laptop")
+        desktop._folder_sync_inline = False
+        threads: list[str] = []
+        real = sync.plan_sync
+
+        def spy(*args, **kwargs):
+            import threading
+
+            threads.append(threading.current_thread().name)
+            return real(*args, **kwargs)
+
+        with self.on("desktop"), patch.object(sync, "plan_sync", side_effect=spy):
+            self.assertTrue(desktop.run_folder_sync(manual=True))
+            self.assertFalse(desktop.run_folder_sync(manual=True), "one sync at a time")
+            self.settle(desktop)
+        self.assertEqual(threads, ["folder-sync"])
+        self.assertTrue(next(item for item in desktop.saved if item.name == "Mail").favorite)
+        self.assertTrue(self.stored("desktop")["Mail"].favorite)
+
+    def test_an_edit_while_the_worker_runs_is_kept(self) -> None:
+        self.start_syncing("laptop", "desktop")
+        laptop, desktop = self.windows["laptop"], self.windows["desktop"]
+        with self.on("laptop"):
+            laptop.on_toggle_favorite(next(item for item in laptop.saved if item.name == "Mail"))
+        self.sync("laptop")
+        desktop._folder_sync_inline = False
+        real = sync.plan_sync
+        own = self.folder / sync.file_name(desktop.folder_settings.device)
+        before = own.read_bytes()
+
+        def edit_then_sync(*args, **kwargs):
+            result = real(*args, **kwargs)
+            # An edit lands on the GTK thread before the result is applied.
+            from gi.repository import GLib
+
+            def edit() -> bool:
+                desktop.on_toggle_favorite(next(item for item in desktop.saved if item.name == "Bank"))
+                return False
+
+            GLib.idle_add(edit)
+            time.sleep(0.2)
+            return result
+
+        with self.on("desktop"), patch.object(sync, "plan_sync", side_effect=edit_then_sync):
+            desktop.run_folder_sync(manual=True)
+            self.settle(desktop)
+        self.assertTrue(self.stored("desktop")["Bank"].favorite, "the edit made during the sync was saved")
+        self.assertEqual(own.read_bytes(), before, "the stale merge was not published")
+        desktop._folder_sync_inline = True
+        if desktop._folder_sync_source:
+            from gi.repository import GLib
+
+            GLib.source_remove(desktop._folder_sync_source)
+            desktop._folder_sync_source = 0
+        self.sync("desktop")
+        stored = self.stored("desktop")
+        self.assertTrue(stored["Bank"].favorite and stored["Mail"].favorite, "the next run merges both")
+
+    def test_a_dialog_opened_during_the_sync_holds_the_result_back(self) -> None:
+        self.start_syncing("laptop", "desktop")
+        laptop, desktop = self.windows["laptop"], self.windows["desktop"]
+        with self.on("laptop"):
+            laptop.on_toggle_favorite(next(item for item in laptop.saved if item.name == "Mail"))
+        self.sync("laptop")
+        desktop._folder_sync_inline = False
+        dialog = self.gtk.Window(title="Edit")
+        dialog.set_modal(True)
+        dialog.set_transient_for(desktop.window)
+        with self.on("desktop"):
+            desktop.run_folder_sync(manual=True)
+            dialog.show()
+            deadline = time.monotonic() + 1.5
+            while time.monotonic() < deadline:
+                self.gtk.main_iteration_do(False)
+                time.sleep(0.01)
+            self.assertTrue(desktop._folder_syncing, "held back while the dialog is open")
+            self.assertFalse(next(item for item in desktop.saved if item.name == "Mail").favorite)
+            dialog.destroy()
+            self.settle(desktop)
+        self.assertTrue(next(item for item in desktop.saved if item.name == "Mail").favorite)
+
+    def test_locking_while_the_worker_runs_discards_its_result(self) -> None:
+        self.start_syncing("laptop", "desktop")
+        laptop, desktop = self.windows["laptop"], self.windows["desktop"]
+        with self.on("laptop"):
+            laptop.on_toggle_favorite(next(item for item in laptop.saved if item.name == "Mail"))
+        self.sync("laptop")
+        desktop._folder_sync_inline = False
+        with self.on("desktop"):
+            desktop.run_folder_sync(manual=True)
+            desktop._lock_saved()
+            self.settle(desktop)
+        self.assertEqual(desktop.saved, [])
+        self.assertFalse(self.stored("desktop")["Mail"].favorite, "nothing was written after the lock")
+
+    def test_unchanged_peer_files_are_not_opened_again(self) -> None:
+        self.start_syncing("laptop", "desktop")
+        laptop = self.windows["laptop"]
+        with self.on("desktop"), patch.object(password_app, "same_key_bytes", wraps=password_app.same_key_bytes) as opened:
+            self.sync("desktop")
+            self.sync("desktop")
+        # Each run opens this device's own file; the laptop's unchanged file was read
+        # once when sync started and comes from the cache since.
+        self.assertEqual(opened.call_count, 2)
+        with self.on("laptop"):
+            laptop.on_toggle_favorite(next(item for item in laptop.saved if item.name == "Bank"))
+        self.sync("laptop")
+        self.sync("desktop")
+        self.assertTrue(self.stored("desktop")["Bank"].favorite, "a changed peer file is read again")
 
     def test_the_vault_folder_itself_is_refused(self) -> None:
         laptop = self.windows["laptop"]
