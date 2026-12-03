@@ -527,6 +527,8 @@
     <string name="vault_word">word %1$s</string>
     <string name="vault_that_passphrase_or_recovery_key_did">That passphrase or recovery key did not unlock the saved passwords.</string>
     <string name="vault_the_saved_password_file_is_damaged">The saved password file is damaged.</string>
+    <string name="vault_this_vault_was_saved_by_a_newer_version">This vault was saved by a newer version of Local Password. Update this app to open it.</string>
+    <string name="vault_this_phone_does_not_have_enough_memory">This phone does not have enough free memory to open this vault. Close other apps and try again.</string>
     <string name="vault_last_used">Last used %1$s</string>
     <string name="vault_not_used_yet">Not used yet</string>
     <string name="vault_created">Created %1$s</string>

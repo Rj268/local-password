@@ -87,8 +87,38 @@ class VaultFormatTest {
             if (case.has("truncate")) {
                 blob = blob.copyOfRange(0, case.getInt("truncate"))
             }
+            if (case.has("set_n")) {
+                val n = case.getInt("set_n")
+                for (index in 0 until 4) blob[4 + index] = (n ushr (24 - 8 * index)).toByte()
+            }
             assertEquals(case.getString("outcome"), outcome(case.getString("secret"), blob), case.getString("why"))
         }
+    }
+
+    @Test
+    fun plaintextLayouts() {
+        for (case in cases("plaintext")) {
+            val why = case.getString("why")
+            val got = try {
+                val items = Vault.parseSaved(case.getString("plaintext"))
+                val names = case.getJSONArray("names").let { list -> (0 until list.length()).map { list.getString(it) } }
+                assertEquals(names, items.map { it.name }, why)
+                "opens"
+            } catch (exc: VaultException) {
+                if (exc.message == Vault.NEWER_VAULT) "newer" else "damaged"
+            } catch (_: Exception) {
+                // decodeSaved turns any other parse failure into "damaged".
+                "damaged"
+            }
+            assertEquals(case.getString("outcome"), got, why)
+        }
+    }
+
+    @Test
+    fun thisReleaseStillWritesTheBareListAndN215() {
+        assertEquals(1 shl 15, Vault.SCRYPT_N)
+        assertEquals(1 shl 18, Vault.MAX_READ_SCRYPT_N)
+        assertEquals(Vault.MAX_READ_SCRYPT_N, vaults.getValue("lpv2-next").getJSONObject("header").getInt("n"))
     }
 
     @Test

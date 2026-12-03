@@ -45,6 +45,8 @@ internal val VAULT_TEXT: Map<String, Int> = mapOf(
     "word %1\$s" to R.string.vault_word,
     "That passphrase or recovery key did not unlock the saved passwords." to R.string.vault_that_passphrase_or_recovery_key_did,
     "The saved password file is damaged." to R.string.vault_the_saved_password_file_is_damaged,
+    "This vault was saved by a newer version of Local Password. Update this app to open it." to R.string.vault_this_vault_was_saved_by_a_newer_version,
+    "This phone does not have enough free memory to open this vault. Close other apps and try again." to R.string.vault_this_phone_does_not_have_enough_memory,
     "Last used %1\$s" to R.string.vault_last_used,
     "Not used yet" to R.string.vault_not_used_yet,
     "Created %1\$s" to R.string.vault_created,

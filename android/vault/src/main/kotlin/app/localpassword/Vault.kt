@@ -15,6 +15,7 @@ import kotlin.math.roundToInt
 import org.bouncycastle.crypto.generators.SCrypt
 import org.json.JSONArray
 import org.json.JSONObject
+import org.json.JSONTokener
 
 /**
  * The same saved.vault file the computer app writes.
@@ -63,6 +64,15 @@ object Vault {
     const val SAVED_SORT_RECENT = "recent"
     const val SAVED_SORT_CHANGED = "changed"
     const val SCRYPT_N = 1 shl 15
+
+    /**
+     * Readers accept up to 2^18 (256 MiB) so a later release can raise [SCRYPT_N]
+     * without older installs calling the file damaged. Nothing writes more yet.
+     */
+    const val MAX_READ_SCRYPT_N = 1 shl 18
+
+    /** Plaintext layout version readable in the {"version": ...} wrapper. This release still writes the bare list. */
+    const val PLAINTEXT_VERSION = 2
     const val SCRYPT_R = 8
     const val SCRYPT_P = 1
     private const val WRAP_LEN = 60
@@ -963,11 +973,16 @@ object Vault {
 
     private fun derive(secret: String, salt: ByteArray, n: Int, r: Int, p: Int): ByteArray {
         validateScryptParameters(n, r, p)
-        return SCrypt.generate(secret.toByteArray(Charsets.UTF_8), salt, n, r, p, 32)
+        return try {
+            SCrypt.generate(secret.toByteArray(Charsets.UTF_8), salt, n, r, p, 32)
+        } catch (_: OutOfMemoryError) {
+            // 2^18 needs 256 MiB, more than some phones give one app.
+            throw VaultException(NOT_ENOUGH_MEMORY)
+        }
     }
 
     private fun validateScryptParameters(n: Int, r: Int, p: Int) {
-        if (r != SCRYPT_R || p != SCRYPT_P || n < (1 shl 14) || n > (1 shl 16) || n and (n - 1) != 0) {
+        if (r != SCRYPT_R || p != SCRYPT_P || n < (1 shl 14) || n > MAX_READ_SCRYPT_N || n and (n - 1) != 0) {
             throw VaultException(VaultText.text("The saved password file is damaged."))
         }
     }
@@ -1097,13 +1112,47 @@ object Vault {
         }
         return try {
             parseSaved(text)
+        } catch (exc: VaultException) {
+            throw exc
         } catch (_: Exception) {
             throw VaultException(VaultText.text("The saved password file is damaged."))
         }
     }
 
-    private fun parseSaved(text: String): List<SavedPassword> {
-        val array = JSONArray(text)
+    private val NOT_ENOUGH_MEMORY: String
+        get() = VaultText.text(
+            "This phone does not have enough free memory to open this vault. Close other apps and try again."
+        )
+
+    val NEWER_VAULT: String
+        get() = VaultText.text("This vault was saved by a newer version of Local Password. Update this app to open it.")
+
+    /**
+     * The entries of a decrypted payload: the bare list this release writes, or
+     * {"version": 2, "entries": [...], "meta": {...}}, which a later release may write.
+     * Unknown keys are ignored, and "meta" is reserved.
+     */
+    internal fun entriesArray(text: String): JSONArray {
+        fun damaged() = VaultException(VaultText.text("The saved password file is damaged."))
+        return when (val value = JSONTokener(text).nextValue()) {
+            is JSONArray -> value
+            is JSONObject -> {
+                val version = when (val raw = value.opt("version")) {
+                    is Int -> raw.toLong()
+                    is Long -> raw
+                    else -> throw damaged()
+                }
+                if (version < PLAINTEXT_VERSION) throw damaged()
+                if (version > PLAINTEXT_VERSION) throw VaultException(NEWER_VAULT)
+                if (value.has("meta") && value.opt("meta") !is JSONObject) throw damaged()
+                value.opt("entries") as? JSONArray ?: throw damaged()
+            }
+            else -> throw damaged()
+        }
+    }
+
+    internal fun parseSaved(text: String): List<SavedPassword> {
+        val array = entriesArray(text)
         val saved = mutableListOf<SavedPassword>()
         val used = mutableSetOf<String>()
         for (index in 0 until array.length()) {

@@ -107,6 +107,60 @@
           "extras": {}
         }
       ]
+    },
+    {
+      "name": "lpv2-next",
+      "file": "4c505632000400000000000800000001736f0a2e7d12a3319c2a70e28a49251d10324aff3d9675bb66881468cf638d7184e205ed56d6cd5c8f5129a85b709a30c07b169dad8e5726c6cc99bbd7cbde78701f0d28d6077dab6ef4c08969ea819571798d09d20ebbbda295e0502ed2834c760c8c95908cc87ab408de400174af2f6ea81e693cffb12e2384ce3a4ab35496b147ee6015debef42b805f744c68b46ebbe99d9bd9af8328ffe6b6c551db4bd0855dab64bdeda17321d0585e05531e88bc2679b1f184a7048557f058e0c292b95471529bbe995642ccb258932ffe40e9ff8a0e933162155231114855cc10a62fe284ab8996502bf1b11242a29c30544e605bc45997b198ef738c0117f259bfc201ecca19523e0f08b1b7c6d586a680b2624c56805073cb46b723ee6438a3b976c3d392f2dab1ce89d3da1a4d121603df348f9422e712782598200f65c0c0d5cfa297fd9bd3da66e40ff15a31d81b1fd6a99bd8987c9368f19d805567ff7f861cb92185053c64f18c62e084f578cb7055ffd7f6ad816ab81866bdb171e12fe1f51fe6a0965f0f21309e812b1de4f7958603e53fc6c90cfa4622b10772f2c374481514b4e9a640b96d93aa0b469b33bad57240bce671598ce44a4f1c4900aa0047e39be68bc6a2f2172b32e5154550d93c2a3e913e608f40d879c76427647802978289f67097f12ce15916d87bf55d2472b903a442f66bb9eeb099b18910b4efa6de1aac1356afa81fee452e88745b65642ac8607dce5c4cc02659b737cc9c9a5ba6b4d80b7c7cd4fae25d9fd090e9fcfcba7ef20a65c87882c38c0a5bcd49e36f5f54caaeef4618b391ae1901e5af8cdae7bcad2869467bdd7ad50789b997d1f7627914eaf5ffa0e91ce4a6d868de3ce27ddcf396716a1d3b6a35580e7becd5cbbb8e6ae955beca48feddc454c22b96f74507256e57f65430467bfae085fc6197b030256da3de6193c24aedf1ea6acc0bfee9899b6b43b1377c6bd5dc57e9e4acd6e892c3c3ff0566232a42b221a7690cd3902e921c05384f25c336114cadec6e3eb0313d21da189f32f1d2b82270d76d30ce944c2c8e8ee8967c243f56767d4ddef3338700cf6c1bb595d8fbbe52",
+      "header": {
+        "magic": "LPV2",
+        "n": 262144,
+        "r": 8,
+        "p": 1,
+        "passphrase_salt": "736f0a2e7d12a3319c2a70e28a49251d",
+        "recovery_salt": "10324aff3d9675bb66881468cf638d71"
+      },
+      "data_key": "02a3c17ff533f51488487f5732e8e03a159311ebd183126fb074bb79ba13a5f9",
+      "plaintext": "{\"version\": 2, \"entries\": [{\"name\": \"Email\", \"password\": \"Synthetic-Mail-Value-42!\", \"username\": \"person@example.com\", \"url\": \"https://mail.example.com\", \"notes\": \"Line one\\nLine two\", \"category\": \"Personal\", \"favorite\": true, \"created\": \"2026-11-01T09:00:00Z\", \"modified\": \"2026-11-20T10:30:00Z\", \"last_used\": \"2026-11-30T18:45:00Z\", \"history\": [{\"password\": \"Synthetic-Old-Value-1!\", \"replaced_at\": \"2026-11-20T10:30:00Z\"}], \"totp\": \"JBSWY3DPEHPK3PXP\", \"future_field\": \"kept as written\"}, {\"name\": \"Router\", \"password\": \"Synthetic-Router-Value-7#\", \"category\": \"Home\", \"archived\": true}], \"meta\": {}}",
+      "entries": [
+        {
+          "name": "Email",
+          "password": "Synthetic-Mail-Value-42!",
+          "username": "person@example.com",
+          "url": "https://mail.example.com",
+          "notes": "Line one\nLine two",
+          "category": "Personal",
+          "favorite": true,
+          "archived": false,
+          "created": "2026-11-01T09:00:00Z",
+          "modified": "2026-11-20T10:30:00Z",
+          "last_used": "2026-11-30T18:45:00Z",
+          "history": [
+            {
+              "password": "Synthetic-Old-Value-1!",
+              "replaced_at": "2026-11-20T10:30:00Z"
+            }
+          ],
+          "extras": {
+            "totp": "JBSWY3DPEHPK3PXP",
+            "future_field": "kept as written"
+          }
+        },
+        {
+          "name": "Router",
+          "password": "Synthetic-Router-Value-7#",
+          "username": "",
+          "url": "",
+          "notes": "",
+          "category": "Home",
+          "favorite": false,
+          "archived": true,
+          "created": "",
+          "modified": "",
+          "last_used": "",
+          "history": [],
+          "extras": {}
+        }
+      ]
     }
   ],
   "unlock": [
@@ -151,6 +205,12 @@
       "secret": "alpha bravo charlie delta echo foxtrot golf hotel",
       "outcome": "wrong_secret",
       "why": "LPV1 has no recovery key"
+    },
+    {
+      "vault": "lpv2-next",
+      "secret": "alpha bravo charlie delta echo foxtrot golf hotel",
+      "outcome": "opens",
+      "why": "scrypt N = 2^18 and the versioned plaintext, which a later release may write"
     }
   ],
   "damaged": [
@@ -174,6 +234,20 @@
       "flip_byte": 7,
       "outcome": "damaged",
       "why": "scrypt N becomes 16385, not a power of two"
+    },
+    {
+      "vault": "lpv2-next",
+      "secret": "vector café passphrase",
+      "flip_byte": 5,
+      "outcome": "damaged",
+      "why": "scrypt N becomes 2^18 + 2^16, not a power of two"
+    },
+    {
+      "vault": "lpv2-next",
+      "secret": "vector café passphrase",
+      "set_n": 524288,
+      "outcome": "damaged",
+      "why": "scrypt N = 2^19 is above what readers accept"
     },
     {
       "vault": "lpv2",
@@ -209,6 +283,85 @@
       "flip_byte": 33,
       "outcome": "wrong_secret",
       "why": "LPV1 cannot tell a changed nonce from a wrong passphrase"
+    }
+  ],
+  "plaintext": [
+    {
+      "plaintext": "[{\"name\": \"Email\", \"password\": \"Synthetic-Mail-Value-42!\"}]",
+      "outcome": "opens",
+      "names": [
+        "Email"
+      ],
+      "why": "the bare list written today"
+    },
+    {
+      "plaintext": "{\"version\": 2, \"entries\": [{\"name\": \"Email\", \"password\": \"Synthetic-Mail-Value-42!\"}], \"meta\": {}}",
+      "outcome": "opens",
+      "names": [
+        "Email"
+      ],
+      "why": "the versioned wrapper"
+    },
+    {
+      "plaintext": "{\"version\": 2, \"entries\": [{\"name\": \"Email\", \"password\": \"Synthetic-Mail-Value-42!\"}]}",
+      "outcome": "opens",
+      "names": [
+        "Email"
+      ],
+      "why": "meta may be left out"
+    },
+    {
+      "plaintext": "{\"version\": 2, \"entries\": [{\"name\": \"Email\", \"password\": \"Synthetic-Mail-Value-42!\"}], \"meta\": {\"x\": 1}, \"later\": true}",
+      "outcome": "opens",
+      "names": [
+        "Email"
+      ],
+      "why": "unknown keys are ignored"
+    },
+    {
+      "plaintext": "{\"version\": 3, \"entries\": []}",
+      "outcome": "newer",
+      "why": "a version this reader does not know"
+    },
+    {
+      "plaintext": "{\"version\": 1, \"entries\": []}",
+      "outcome": "damaged",
+      "why": "version 1 is the bare list"
+    },
+    {
+      "plaintext": "{\"entries\": []}",
+      "outcome": "damaged",
+      "why": "no version"
+    },
+    {
+      "plaintext": "{\"version\": \"2\", \"entries\": []}",
+      "outcome": "damaged",
+      "why": "version is not a number"
+    },
+    {
+      "plaintext": "{\"version\": 2.5, \"entries\": []}",
+      "outcome": "damaged",
+      "why": "version is not a whole number"
+    },
+    {
+      "plaintext": "{\"version\": 2}",
+      "outcome": "damaged",
+      "why": "no entries"
+    },
+    {
+      "plaintext": "{\"version\": 2, \"entries\": {}}",
+      "outcome": "damaged",
+      "why": "entries is not a list"
+    },
+    {
+      "plaintext": "{\"version\": 2, \"entries\": [], \"meta\": []}",
+      "outcome": "damaged",
+      "why": "meta is not an object"
+    },
+    {
+      "plaintext": "\"text\"",
+      "outcome": "damaged",
+      "why": "neither a list nor a wrapper"
     }
   ]
 }

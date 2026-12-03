@@ -85,6 +85,12 @@ PASSPHRASE_LOSS_WARNING = (
 RECOVERY_WORD_COUNT = 8
 # scrypt memory is 128 * N * r bytes. 2**15 is 32 MB, slow enough to resist guessing.
 SCRYPT_N = 2**15
+# Readers accept up to 2^18 (256 MiB) so a later release can raise SCRYPT_N without
+# older installs calling the file damaged. Nothing writes more than SCRYPT_N yet.
+MAX_READ_SCRYPT_N = 2**18
+# Plaintext layout version this release can read in the {"version": ...} wrapper.
+# It still writes the bare list of entries.
+PLAINTEXT_VERSION = 2
 SCRYPT_R = 8
 SCRYPT_P = 1
 VAULT_MAGIC = b"LPV1"
@@ -1685,7 +1691,7 @@ def new_vault_key(passphrase: str, recovery_key: str | None = None, *, n: int = 
 
 
 def _derive_key(passphrase: str, salt: bytes, n: int, r: int, p: int) -> bytes:
-    if r != SCRYPT_R or p != SCRYPT_P or n < 2**14 or n > 2**16 or n & (n - 1):
+    if r != SCRYPT_R or p != SCRYPT_P or n < 2**14 or n > MAX_READ_SCRYPT_N or n & (n - 1):
         raise ValueError(_("The saved password file is damaged."))
     kdf = Scrypt(salt=salt, length=32, n=n, r=r, p=p)
     return kdf.derive(passphrase.encode("utf-8"))
@@ -1825,6 +1831,8 @@ def _decode_saved(raw: bytes) -> list[SavedPassword]:
         parsed = json.loads(raw.decode("utf-8"))
     except (UnicodeError, json.JSONDecodeError) as exc:
         raise ValueError(_("The saved password file is damaged.")) from exc
+    if isinstance(parsed, dict):
+        parsed = _entries_from_versioned(parsed)
     if not isinstance(parsed, list):
         raise ValueError(_("The saved password file is damaged."))
     saved: list[SavedPassword] = []
@@ -1841,6 +1849,28 @@ def _decode_saved(raw: bytes) -> list[SavedPassword]:
         used.add(item.name)
         saved.append(item)
     return saved
+
+
+def newer_vault_message() -> str:
+    return _("This vault was saved by a newer version of Local Password. Update this app to open it.")
+
+
+def _entries_from_versioned(wrapper: dict) -> object:
+    """The entries inside {"version": 2, "entries": [...], "meta": {...}}.
+
+    The bare list stays what this release writes; reading the wrapper now lets a
+    later release write it without older installs calling the vault damaged.
+    Unknown keys are ignored, and "meta" is reserved.
+    """
+    version = wrapper.get("version")
+    if not isinstance(version, int) or isinstance(version, bool) or version < PLAINTEXT_VERSION:
+        raise ValueError(_("The saved password file is damaged."))
+    if version > PLAINTEXT_VERSION:
+        raise ValueError(newer_vault_message())
+    meta = wrapper.get("meta", {})
+    if not isinstance(meta, dict):
+        raise ValueError(_("The saved password file is damaged."))
+    return wrapper.get("entries")
 
 
 def _prefer_text(left: str, right: str) -> str:
