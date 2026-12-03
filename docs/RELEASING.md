@@ -49,6 +49,29 @@ Until signed, keep the “More info → Run anyway” note in `SHARE.txt`. The c
 
 Only the workflow's `android` job can read them. It writes the keystore to the runner's temporary folder and deletes it when the build finishes. Anyone who can change workflows on `main` could make a workflow read these secrets, so keep `main` protected. Keep the offline backup of `release.keystore` either way: GitHub cannot give the secret back, and losing the key means no more updates for installed copies.
 
+#### Separate Play upload key (once)
+
+The APK for GitHub and Zapstore must stay signed with the release key. The app bundle sent to Google Play can use its own upload key, so the release key is not the one that talks to Play. Google can reset a lost or leaked upload key; nobody can replace the release key.
+
+1. On your computer, create the upload key with a different password from the release key, and export its certificate:
+
+   ```bash
+   keytool -genkeypair -v -keystore upload.keystore -alias upload -keyalg RSA -keysize 4096 -validity 10000
+   keytool -export -rfc -keystore upload.keystore -alias upload -file upload_certificate.pem
+   ```
+
+2. In Play Console, open the **App signing** page (from **Protected with Play** in the left menu), then **Upload key → Request reset**, and upload `upload_certificate.pem`. Wait for Google to confirm the new upload key.
+3. Only then add four more secrets to `android-release`:
+
+   | Secret | Value |
+   | --- | --- |
+   | `ANDROID_UPLOAD_KEYSTORE_BASE64` | the output of `base64 -w0 upload.keystore` |
+   | `ANDROID_UPLOAD_KEYSTORE_PASSWORD` | the upload keystore password |
+   | `ANDROID_UPLOAD_KEY_ALIAS` | `upload` |
+   | `ANDROID_UPLOAD_KEY_PASSWORD` | the upload key password |
+
+Until those secrets exist, the workflow signs the app bundle with the release key, which is the upload key Play has on record today. Adding them before Google confirms the reset makes Play refuse the bundle. Each run's summary names the certificate that signed the bundle; it must match **Upload key certificate** in Play Console. Keep an offline backup of `upload.keystore` as well.
+
 #### Google Play uploads (once)
 
 The `play` job signs in to Google Play as a service account that may only release to testing tracks:
@@ -164,7 +187,7 @@ The project depends on a few secrets that only the maintainer holds. Losing one 
 | Secret | What it does | If lost |
 | --- | --- | --- |
 | Android release keystore (`BB:63…6B:A7`) | Signs the GitHub and Zapstore APK, and is the Play upload key until a separate upload key is registered | No more updates for GitHub and Zapstore installs |
-| Play upload key (once registered) | Signs the app bundle sent to Google Play | Ask Google to reset it in **Play app signing** |
+| Play upload key (once registered) | Signs the app bundle sent to Google Play | Ask Google to reset it on the **App signing** page |
 | Play app signing key | Held by Google | Google keeps it |
 | `rj268.dev@proton.me` | Project contact for security reports and the stores | Store listings and reports lose their contact |
 | GitHub account | Owns the repository, the ruleset and the environment secrets | The project cannot release |

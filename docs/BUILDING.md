@@ -118,7 +118,7 @@ export ANDROID_HOME=/path/to/android-sdk
 
 Unit tests and lint, as CI runs them: `./gradlew --continue :vault:test :app:testDebugUnitTest :app:lintDebug`. Every vault change in `PasswordModel` goes through `VaultWriter`, which applies changes one at a time to the latest list, encrypts off the main thread, and only publishes the result while the vault is still open.
 
-For Google Play, create an upload keystore with `bash scripts/create-release-keystore.sh` in `android/` (keep `release.keystore` and `keystore.properties` offline — never commit them), then build the App Bundle with `./gradlew :app:bundleRelease`. Upload `app/build/outputs/bundle/release/app-release.aab` in Play Console. Privacy policy URL: this repo’s `PRIVACY.md`. The listing text and icon are in `android/fastlane/metadata/android/`; [STORE_LISTINGS.md](STORE_LISTINGS.md) has the data safety answers and what is still missing.
+For Google Play, create an upload keystore with `bash scripts/create-release-keystore.sh` in `android/` (keep `release.keystore` and `keystore.properties` offline — never commit them), then build the App Bundle with `./gradlew :app:bundleRelease`. Without `keystore.properties`, release builds stop instead of producing an unsigned file; add `-PallowUnsigned` to build one anyway for local inspection. Upload `app/build/outputs/bundle/release/app-release.aab` in Play Console. Privacy policy URL: this repo’s `PRIVACY.md`. The listing text and icon are in `android/fastlane/metadata/android/`; [STORE_LISTINGS.md](STORE_LISTINGS.md) has the data safety answers and what is still missing.
 
 For sideloading a debug build during development:
 

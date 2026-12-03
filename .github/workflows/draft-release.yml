@@ -100,11 +100,31 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_UPLOAD_KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+          ANDROID_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+          ANDROID_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          ANDROID_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
         run: |
-          trap 'rm -f "$RUNNER_TEMP/release.keystore" keystore.properties' EXIT
+          trap 'rm -f "$RUNNER_TEMP/release.keystore" "$RUNNER_TEMP/upload.keystore" keystore.properties upload.properties' EXIT
+          # The APK for GitHub and Zapstore is signed with the release key.
           /usr/bin/python3 ../../tools/draft_release.py signing-config "$RUNNER_TEMP/release.keystore" keystore.properties
+          # The app bundle for Google Play is signed with the upload key once its secrets exist.
+          upload_key=false
+          if [ -n "$ANDROID_UPLOAD_KEYSTORE_BASE64" ]; then
+            /usr/bin/python3 ../../tools/draft_release.py signing-config --upload "$RUNNER_TEMP/upload.keystore" upload.properties
+            upload_key=true
+          fi
           unset ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD
-          ./gradlew --console=plain :vault:test :app:assembleRelease :app:bundleRelease
+          unset ANDROID_UPLOAD_KEYSTORE_BASE64 ANDROID_UPLOAD_KEYSTORE_PASSWORD ANDROID_UPLOAD_KEY_ALIAS ANDROID_UPLOAD_KEY_PASSWORD
+          ./gradlew --console=plain :vault:test :app:assembleRelease
+          if [ "$upload_key" = true ]; then
+            mv upload.properties keystore.properties
+          else
+            echo "::notice::No ANDROID_UPLOAD_* secrets, so the app bundle is signed with the release key."
+          fi
+          ./gradlew --console=plain :app:bundleRelease
+          { keytool -printcert -jarfile app/build/outputs/bundle/release/app-release.aab | grep -m1 'SHA256:' \
+            | sed 's/^[[:space:]]*/App bundle signed by certificate /' >> "$GITHUB_STEP_SUMMARY"; } || true
       - name: Check the APK is signed with the release key
         run: /usr/bin/python3 tools/draft_release.py check-apk tag/android/app/build/outputs/apk/release/app-release.apk
       - name: Sign where the APK and app bundle were built

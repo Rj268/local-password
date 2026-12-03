@@ -5,7 +5,7 @@
     draft_release.py draft v1.32.0 --out DIR [--apk APK] [--create]
     draft_release.py add-apk v1.32.0 LocalPassword-1.32.0-android.apk
     draft_release.py check-apk APK
-    draft_release.py signing-config KEYSTORE PROPERTIES
+    draft_release.py signing-config [--upload] KEYSTORE PROPERTIES
 
 ``ready`` reports whether every build on the tag has passed and no release
 exists yet; with ``--automatic`` it says so instead of failing, because the
@@ -25,6 +25,8 @@ SHA256SUMS.txt.
 the Android build reads from the ANDROID_KEYSTORE_BASE64,
 ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, and ANDROID_KEY_PASSWORD
 environment variables, so CI can sign any tag without changing the build.
+With ``--upload`` it reads the ANDROID_UPLOAD_* variables instead, for the
+separate key that signs the app bundle sent to Google Play.
 
 Needs ``git`` and an authenticated ``gh``; ``draft`` also needs ``dpkg-deb``.
 """
@@ -53,6 +55,13 @@ PUBLISHED_DEB_BUILD = "LocalPassword-linux-ubuntu-22.04"
 OTHER_DEB_BUILD = "LocalPassword-linux-ubuntu-24.04"
 SUMS = "SHA256SUMS.txt"
 SIGNING_SECRETS = ("ANDROID_KEYSTORE_BASE64", "ANDROID_KEYSTORE_PASSWORD", "ANDROID_KEY_ALIAS", "ANDROID_KEY_PASSWORD")
+# The Play upload key. Optional: without it the app bundle is signed with the release key.
+UPLOAD_SIGNING_SECRETS = (
+    "ANDROID_UPLOAD_KEYSTORE_BASE64",
+    "ANDROID_UPLOAD_KEYSTORE_PASSWORD",
+    "ANDROID_UPLOAD_KEY_ALIAS",
+    "ANDROID_UPLOAD_KEY_PASSWORD",
+)
 
 Run = Callable[..., str]
 
@@ -277,23 +286,26 @@ def properties_value(text: str) -> str:
     return "".join(escaped)
 
 
-def signing_config(keystore: Path, properties: Path, env: Mapping[str, str] | None = None) -> None:
+def signing_config(
+    keystore: Path, properties: Path, env: Mapping[str, str] | None = None, secrets: tuple[str, ...] = SIGNING_SECRETS
+) -> None:
     if env is None:
         env = os.environ
-    missing = [name for name in SIGNING_SECRETS if not env.get(name)]
+    keystore_name, store_password, key_alias, key_password = secrets
+    missing = [name for name in secrets if not env.get(name)]
     if missing:
         raise ReleaseError(f"Add these secrets to the android-release environment: {', '.join(missing)}.")
     try:
-        key = base64.b64decode(env["ANDROID_KEYSTORE_BASE64"])
+        key = base64.b64decode(env[keystore_name])
     except (binascii.Error, ValueError):
-        raise ReleaseError("ANDROID_KEYSTORE_BASE64 is not base64.") from None
+        raise ReleaseError(f"{keystore_name} is not base64.") from None
     if not key:
-        raise ReleaseError("ANDROID_KEYSTORE_BASE64 decodes to nothing.")
+        raise ReleaseError(f"{keystore_name} decodes to nothing.")
     values = {
         "storeFile": str(keystore.resolve()),
-        "storePassword": env["ANDROID_KEYSTORE_PASSWORD"],
-        "keyAlias": env["ANDROID_KEY_ALIAS"],
-        "keyPassword": env["ANDROID_KEY_PASSWORD"],
+        "storePassword": env[store_password],
+        "keyAlias": env[key_alias],
+        "keyPassword": env[key_password],
     }
     for path, data in ((keystore, key), (properties, "".join(
         f"{name}={properties_value(value)}\n" for name, value in values.items()).encode("ascii"))):
@@ -401,6 +413,7 @@ def main(argv: list[str] | None = None) -> int:
     check_parser = commands.add_parser("check-apk", help="check an APK is signed with the release key")
     check_parser.add_argument("apk", type=Path)
     signing_parser = commands.add_parser("signing-config", help="write the keystore and keystore.properties for CI")
+    signing_parser.add_argument("--upload", action="store_true", help="use the ANDROID_UPLOAD_* Play upload key")
     signing_parser.add_argument("keystore", type=Path)
     signing_parser.add_argument("properties", type=Path)
     args = parser.parse_args(argv)
@@ -418,7 +431,7 @@ def main(argv: list[str] | None = None) -> int:
             check_apk(args.apk)
             print(f"{args.apk.name} is signed with the release key.")
         elif args.command == "signing-config":
-            signing_config(args.keystore, args.properties)
+            signing_config(args.keystore, args.properties, secrets=UPLOAD_SIGNING_SECRETS if args.upload else SIGNING_SECRETS)
         else:
             add_apk(args.tag, args.apk)
     except ReleaseError as exc:

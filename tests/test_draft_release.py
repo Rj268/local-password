@@ -223,6 +223,16 @@ class SigningConfigTests(unittest.TestCase):
         self.assertNotIn(self.SECRETS["ANDROID_KEYSTORE_PASSWORD"], message)
         self.assertFalse(self.keystore.exists() or self.properties.exists())
 
+    def test_the_upload_key_comes_from_its_own_secrets(self) -> None:
+        upload = {name.replace("ANDROID_", "ANDROID_UPLOAD_", 1): value for name, value in self.SECRETS.items()}
+        self.assertEqual(set(upload), set(dr.UPLOAD_SIGNING_SECRETS))
+        dr.signing_config(self.keystore, self.properties, {**upload, "ANDROID_UPLOAD_KEY_ALIAS": "upload"},
+                          secrets=dr.UPLOAD_SIGNING_SECRETS)
+        self.assertIn("keyAlias=upload", self.properties.read_text(encoding="ascii").splitlines())
+        with self.assertRaises(dr.ReleaseError) as caught:
+            dr.signing_config(self.keystore, self.properties, self.SECRETS, secrets=dr.UPLOAD_SIGNING_SECRETS)
+        self.assertIn("ANDROID_UPLOAD_KEYSTORE_BASE64", str(caught.exception))
+
     def test_a_keystore_that_is_not_base64_is_refused(self) -> None:
         for value in ("abc", "!!!!"):
             with self.subTest(value=value), self.assertRaises(dr.ReleaseError):

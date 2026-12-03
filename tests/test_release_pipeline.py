@@ -105,7 +105,8 @@ class ReleasePipelineTests(unittest.TestCase):
         self.assertEqual(jobs["play"]["environment"], "android-release")
         self.assertEqual(jobs["draft"]["needs"], ["ready", "android"])
         self.assertEqual(jobs["play"]["needs"], ["ready", "draft"])
-        secrets = {"android": set(draft_release.SIGNING_SECRETS), "play": {"PLAY_SERVICE_ACCOUNT_JSON"}}
+        signing_secrets = set(draft_release.SIGNING_SECRETS) | set(draft_release.UPLOAD_SIGNING_SECRETS)
+        secrets = {"android": signing_secrets, "play": {"PLAY_SERVICE_ACCOUNT_JSON"}}
         for name, job in jobs.items():
             with self.subTest(job=name):
                 self.assertEqual(set(re.findall(r"secrets\.(\w+)", yaml.safe_dump(job))), secrets.get(name, set()))
@@ -117,8 +118,12 @@ class ReleasePipelineTests(unittest.TestCase):
         self.assertIs(gradle[0]["with"]["cache-disabled"], True)
         signing = [s for s in jobs["android"]["steps"] if "signing-config" in s.get("run", "")]
         self.assertEqual(len(signing), 1)
-        self.assertEqual(set(signing[0]["env"]), set(draft_release.SIGNING_SECRETS))
+        self.assertEqual(set(signing[0]["env"]), signing_secrets)
         self.assertIn("trap 'rm -f", signing[0]["run"])
+        # Gradle never sees a signing secret in its environment.
+        before_gradle = signing[0]["run"].split("./gradlew", 1)[0]
+        for name in signing_secrets:
+            self.assertIn(name, before_gradle.split("unset", 1)[1])
 
     def test_android_builds_are_attested_and_the_gradle_wrapper_checked(self) -> None:
         android = steps("draft-release.yml", "android")
