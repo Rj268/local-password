@@ -1768,7 +1768,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
             text(R.string.passwords_arrived_the_passphrase_was_not, extra)
         }
         replace(done) { items ->
-            val (merged, result) = Vault.mergeWithReport(items, incoming, conflictSuffix = " (other device)")
+            val (merged, result) = Vault.mergeSavedWithReport(items, incoming)
             report = result
             merged
         }
@@ -1909,6 +1909,8 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         if (outcome.items != null && outcome.added + outcome.updated + outcome.removed > 0) {
             parts += text(R.string.sync_changes_here, outcome.added, outcome.updated, outcome.removed)
         }
+        if (outcome.conflicts > 0) parts += plural(R.plurals.sync_conflicts, outcome.conflicts)
+        if (outcome.clamped > 0) parts += text(R.string.sync_clock_ahead)
         if (outcome.otherPassphrase > 0) parts += plural(R.plurals.sync_other_passphrase, outcome.otherPassphrase)
         if (outcome.unreadable > 0) parts += plural(R.plurals.sync_unreadable, outcome.unreadable)
         return parts.joinToString(" ")

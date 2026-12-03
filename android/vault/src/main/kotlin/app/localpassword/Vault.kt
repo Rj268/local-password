@@ -254,6 +254,10 @@ object Vault {
     fun mergeSaved(local: List<SavedPassword>, incoming: List<SavedPassword>): Pair<List<SavedPassword>, Int> =
         mergeEntries(local, incoming, conflictSuffix = " (other device)")
 
+    /** [mergeSaved], with the report [mergeWithReport] gives. */
+    fun mergeSavedWithReport(local: List<SavedPassword>, incoming: List<SavedPassword>): Pair<List<SavedPassword>, MergeReport> =
+        mergeWithReport(local, incoming, conflictSuffix = " (other device)")
+
     fun mergeEntries(
         local: List<SavedPassword>,
         incoming: List<SavedPassword>,
