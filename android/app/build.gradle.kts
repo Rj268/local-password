@@ -13,7 +13,12 @@ if (keystorePropertiesFile.exists()) {
 
 android {
     namespace = "app.localpassword"
-    compileSdk = 37
+    // Compose 1.13 needs Android API 37.1 to compile against.
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     defaultConfig {
         applicationId = "app.localpassword"
