@@ -97,12 +97,15 @@ class ReleasePipelineTests(unittest.TestCase):
         self.assertEqual(jobs["ready"]["permissions"], {"contents": "read", "actions": "read"})
         self.assertEqual(jobs["android"]["permissions"], {"contents": "read"})
         self.assertEqual(jobs["draft"]["permissions"], {"contents": "write", "actions": "read", "attestations": "read"})
+        self.assertEqual(jobs["play"]["permissions"], {"contents": "read"})
         self.assertEqual(jobs["android"]["environment"], "android-release")
+        self.assertEqual(jobs["play"]["environment"], "android-release")
         self.assertEqual(jobs["draft"]["needs"], ["ready", "android"])
+        self.assertEqual(jobs["play"]["needs"], ["ready", "draft"])
+        secrets = {"android": set(draft_release.SIGNING_SECRETS), "play": {"PLAY_SERVICE_ACCOUNT_JSON"}}
         for name, job in jobs.items():
             with self.subTest(job=name):
-                uses_secrets = "secrets." in yaml.safe_dump(job)
-                self.assertEqual(uses_secrets, name == "android")
+                self.assertEqual(set(re.findall(r"secrets\.(\w+)", yaml.safe_dump(job))), secrets.get(name, set()))
                 for step in job["steps"]:
                     if step.get("uses", "").startswith("actions/checkout@"):
                         self.assertIs(step["with"]["persist-credentials"], False)
@@ -123,6 +126,14 @@ class ReleasePipelineTests(unittest.TestCase):
         self.assertIn('"--draft"', script)
         for publishing in ("release edit", "--draft=false", "--latest"):
             self.assertNotIn(publishing, script)
+
+    def test_play_upload_stays_off_production_and_is_optional(self) -> None:
+        step = [s for s in WORKFLOWS["draft-release.yml"]["jobs"]["play"]["steps"] if "run" in s][0]
+        self.assertEqual(step["env"]["PLAY_TRACK"], "${{ vars.PLAY_TRACK || 'alpha' }}")
+        self.assertIn('if [ -z "$PLAY_SERVICE_ACCOUNT_JSON" ]', step["run"])
+        self.assertIn('--track "$PLAY_TRACK"', step["run"])
+        script = (ROOT / "tools/play_upload.py").read_text(encoding="utf-8")
+        self.assertIn('REFUSED_TRACKS = ("production",)', script)
 
     def test_macos_requirements_are_pinned_with_hashes(self) -> None:
         text = (ROOT / "packaging/macos/build-requirements.txt").read_text(encoding="utf-8")

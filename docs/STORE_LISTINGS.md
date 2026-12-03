@@ -128,6 +128,9 @@ more than the minimum.
    `changelogs/VERSION_CODE.txt` for each language as the release notes.
 4. Review and roll out to the track, then copy the track's opt-in link from
    **Testers** and send it with the invite below.
+   Once the `PLAY_SERVICE_ACCOUNT_JSON` secret is set ([docs/RELEASING.md](RELEASING.md#google-play-uploads-once)),
+   the Draft release workflow does steps 1 and 3 for every new tag, on the
+   `alpha` track or the one named in the `PLAY_TRACK` variable.
 5. Keep a note of feedback and what you changed because of it: the
    production access form asks how testers were recruited, how they used the
    app, and what feedback led to changes.

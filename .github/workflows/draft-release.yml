@@ -1,8 +1,9 @@
 name: Draft release
 
 # Runs after each tag build finishes, and by hand. Once all four builds on a tag
-# have passed, it builds and signs the Android APK, checks every file, and
-# creates a draft release. Nothing is published: a maintainer publishes on GitHub.
+# have passed, it builds and signs the Android APK, checks every file, creates a
+# draft release, and puts the app bundle on the Play testing track. Nothing is
+# published: a maintainer publishes on GitHub and promotes in Play Console.
 on:
   workflow_run:
     workflows: [Tests, Build Linux Debian package, Build macOS DMGs, Build Intel Mac Monterey DMG]
@@ -143,3 +144,32 @@ jobs:
           name: draft-release-notes
           path: ${{ runner.temp }}/release/release-notes.md
           if-no-files-found: ignore
+
+  play:
+    needs: [ready, draft]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: android-release
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: LocalPassword-android
+          path: ${{ runner.temp }}/android
+      - name: Put the app bundle on the Play testing track
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          PLAY_TRACK: ${{ vars.PLAY_TRACK || 'alpha' }}
+          TAG: ${{ needs.ready.outputs.tag }}
+        run: |
+          if [ -z "$PLAY_SERVICE_ACCOUNT_JSON" ]; then
+            echo "::notice::No PLAY_SERVICE_ACCOUNT_JSON secret in android-release, so nothing was sent to Google Play."
+            exit 0
+          fi
+          /usr/bin/python3 -c "import cryptography" 2>/dev/null || { sudo apt-get update && sudo apt-get install -y python3-cryptography; }
+          /usr/bin/python3 tools/play_upload.py "$TAG" "$RUNNER_TEMP/android/bundle/release/app-release.aab" --track "$PLAY_TRACK"
