@@ -353,6 +353,22 @@ private fun LocalPasswordContent(model: PasswordModel) {
         ReceiveDialog(model)
     }
     model.foundOffers?.let { found -> PickOfferDialog(model, found) }
+    val importReport = model.importReport
+    if (importReport.isNotEmpty() && model.recoveryKey == null && !model.askNewPassphrase) {
+        AlertDialog(
+            onDismissRequest = { model.dismissImportReport() },
+            title = { Text(stringResource(R.string.import_report_title)) },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (model.status.isNotEmpty()) Text(model.status)
+                    for (line in importReport) Text(line)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { model.dismissImportReport() }) { Text(stringResource(R.string.close)) }
+            }
+        )
+    }
     if (model.askImportOverwrite) {
         AlertDialog(
             onDismissRequest = { model.cancelVaultImport() },

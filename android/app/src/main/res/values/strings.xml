@@ -503,6 +503,19 @@
         <item quantity="one">Imported %1$d new entry from the CSV.</item>
         <item quantity="other">Imported %1$d new entries from the CSV.</item>
     </plurals>
+    <plurals name="import_already_saved">
+        <item quantity="one">%1$d was already saved with the same password; only empty details were filled in.</item>
+        <item quantity="other">%1$d were already saved with the same password; only empty details were filled in.</item>
+    </plurals>
+    <plurals name="import_rows_skipped">
+        <item quantity="one">%1$d row was skipped. Keep the CSV file until you have checked the list.</item>
+        <item quantity="other">%1$d rows were skipped. Keep the CSV file until you have checked the list.</item>
+    </plurals>
+    <string name="import_report_title">Import details</string>
+    <string name="import_renamed_line">Renamed to avoid a clash: %1$s → %2$s</string>
+    <string name="import_row_no_password">Row %1$d: no password.</string>
+    <string name="import_row_line_break">Row %1$d: the password has a line break.</string>
+    <string name="import_row_problem">Row %1$d: %2$s</string>
 
     <!-- Text from the vault module, found through VaultStrings.kt. Keep the English identical to the vault source. -->
     <string name="vault_these_exclusions_leave_no_characters_enable">These exclusions leave no characters. Enable a character type or remove an exclusion.</string>

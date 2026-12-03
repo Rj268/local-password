@@ -2394,6 +2394,15 @@ def merge_saved(
     return merge_entries(local, incoming, conflict_suffix=_(" (other device)"))
 
 
+@dataclass(frozen=True)
+class MergeReport:
+    """What a merge did: new entries, entries that matched one already saved, and renames."""
+
+    added: int = 0
+    matched: int = 0
+    renamed: tuple[tuple[str, str], ...] = ()
+
+
 def merge_entries(
     local: list[SavedPassword],
     incoming: list[SavedPassword],
@@ -2401,9 +2410,21 @@ def merge_entries(
     conflict_suffix: str = " (imported)",
 ) -> tuple[list[SavedPassword], int]:
     """Merge incoming entries. Same password fills empty fields; a clash gets a new name."""
+    merged, report = merge_with_report(local, incoming, conflict_suffix=conflict_suffix)
+    return merged, len(report.renamed)
+
+
+def merge_with_report(
+    local: list[SavedPassword],
+    incoming: list[SavedPassword],
+    *,
+    conflict_suffix: str = " (imported)",
+) -> tuple[list[SavedPassword], MergeReport]:
+    """merge_entries, also saying which incoming names were renamed and to what."""
     merged: list[SavedPassword] = []
     taken: dict[str, int] = {}
-    splits = 0
+    added = matched = 0
+    renamed: list[tuple[str, str]] = []
     for item in local:
         taken[name_key(item.name)] = len(merged)
         merged.append(item)
@@ -2412,15 +2433,18 @@ def merge_entries(
         if slot is None:
             taken[name_key(item.name)] = len(merged)
             merged.append(item)
+            added += 1
             continue
         if merged[slot].password == item.password:
             merged[slot] = _merge_matching_entry(merged[slot], item)
+            matched += 1
             continue
-        splits += 1
         name = _unique_entry_name(item.name, taken, conflict_suffix)
         taken[name_key(name)] = len(merged)
         merged.append(replace(item, name=name))
-    return merged, splits
+        added += 1
+        renamed.append((item.name, name))
+    return merged, MergeReport(added, matched, tuple(renamed))
 
 
 def _unique_entry_name(name: str, taken: dict[str, int], suffix: str) -> str:
@@ -2478,8 +2502,35 @@ def _csv_cell(row: dict[str, str], keys: tuple[str, ...]) -> str:
     return ""
 
 
+# Why a CSV row was not imported.
+SKIP_NO_PASSWORD = "no_password"
+SKIP_MULTILINE_PASSWORD = "multiline_password"
+SKIP_INVALID_FIELD = "invalid_field"
+
+
+@dataclass(frozen=True)
+class SkippedRow:
+    """A CSV row left out. row is the spreadsheet row number: the header is row 1."""
+
+    row: int
+    reason: str
+    detail: str = ""
+
+
+@dataclass(frozen=True)
+class CsvImport:
+    items: list[SavedPassword]
+    skipped: tuple[SkippedRow, ...] = ()
+    renamed: tuple[tuple[str, str], ...] = ()
+
+
 def parse_password_csv(text: str) -> list[SavedPassword]:
     """Read common password-manager CSV exports into vault entries."""
+    return read_password_csv(text).items
+
+
+def read_password_csv(text: str) -> CsvImport:
+    """parse_password_csv, also listing skipped rows and names repeated in the file."""
     raw = text.lstrip("\ufeff")
     if not raw.strip():
         raise ValueError(_("That CSV file is empty."))
@@ -2493,17 +2544,25 @@ def parse_password_csv(text: str) -> list[SavedPassword]:
         raise ValueError(_("That CSV file needs a password column."))
     now = utc_now()
     items: list[SavedPassword] = []
+    skipped: list[SkippedRow] = []
+    renamed: list[tuple[str, str]] = []
     used: set[str] = set()
     unnamed = 0
+    number = 1
     for row in reader:
-        if row is None:
+        # Rows with every cell empty are not rows at all, here and on Android, and
+        # are not counted, so row numbers match on both.
+        if row is None or not any(_row_cells(row)):
             continue
+        number += 1
         password = _csv_cell(row, CSV_PASSWORD_KEYS)
         if not password:
+            skipped.append(SkippedRow(number, SKIP_NO_PASSWORD))
             continue
         try:
             secret = _password_line(password)
         except ValueError:
+            skipped.append(SkippedRow(number, SKIP_MULTILINE_PASSWORD))
             continue
         name = _csv_cell(row, CSV_NAME_KEYS)
         if not name:
@@ -2515,28 +2574,76 @@ def parse_password_csv(text: str) -> list[SavedPassword]:
         except ValueError:
             unnamed += 1
             label = clean_name(_("Imported {unnamed}").format(unnamed=unnamed))
-        if name_key(label) in used:
-            label = _unique_entry_name(label, dict.fromkeys(used, 0), " (imported)")
-        used.add(name_key(label))
         try:
-            items.append(
-                SavedPassword(
-                    label,
-                    secret,
-                    username=clean_username(_csv_cell(row, CSV_USERNAME_KEYS)),
-                    url=clean_url(_csv_cell(row, CSV_URL_KEYS)),
-                    notes=clean_notes(_csv_cell(row, CSV_NOTES_KEYS)),
-                    category=clean_category(_csv_cell(row, CSV_CATEGORY_KEYS)),
-                    created=now,
-                    modified=now,
-                    extras=_imported_totp(_csv_cell(row, CSV_TOTP_KEYS)),
-                )
+            entry = SavedPassword(
+                label,
+                secret,
+                username=clean_username(_csv_cell(row, CSV_USERNAME_KEYS)),
+                url=clean_url(_csv_cell(row, CSV_URL_KEYS)),
+                notes=clean_notes(_csv_cell(row, CSV_NOTES_KEYS)),
+                category=clean_category(_csv_cell(row, CSV_CATEGORY_KEYS)),
+                created=now,
+                modified=now,
+                extras=_imported_totp(_csv_cell(row, CSV_TOTP_KEYS)),
             )
-        except ValueError:
+        except ValueError as exc:
+            skipped.append(SkippedRow(number, SKIP_INVALID_FIELD, str(exc)))
             continue
+        if name_key(label) in used:
+            fresh = _unique_entry_name(label, dict.fromkeys(used, 0), " (imported)")
+            renamed.append((label, fresh))
+            entry = replace(entry, name=fresh)
+        used.add(name_key(entry.name))
+        items.append(entry)
     if not items:
         raise ValueError(_("No password rows were found in that CSV file."))
-    return items
+    return CsvImport(items, tuple(skipped), tuple(renamed))
+
+
+def _row_cells(row: dict) -> list[str]:
+    """Every cell of a DictReader row, including cells beyond the header (kept under None)."""
+    cells: list[str] = []
+    for value in row.values():
+        if isinstance(value, list):
+            cells.extend(str(cell) for cell in value)
+        elif value is not None:
+            cells.append(str(value))
+    return cells
+
+
+def skipped_row_text(skipped: SkippedRow) -> str:
+    if skipped.reason == SKIP_NO_PASSWORD:
+        return _("Row {row}: no password.").format(row=skipped.row)
+    if skipped.reason == SKIP_MULTILINE_PASSWORD:
+        return _("Row {row}: the password has a line break.").format(row=skipped.row)
+    return _("Row {row}: {problem}").format(row=skipped.row, problem=skipped.detail)
+
+
+def import_details(
+    report: MergeReport,
+    skipped: tuple[SkippedRow, ...] = (),
+    renamed_in_file: tuple[tuple[str, str], ...] = (),
+) -> tuple[str, list[str]]:
+    """Extra sentences for an import's status, and one line per rename or skipped row."""
+    sentences: list[str] = []
+    if report.matched:
+        sentences.append(ngettext(
+            "{count} was already saved with the same password; only empty details were filled in.",
+            "{count} were already saved with the same password; only empty details were filled in.",
+            report.matched,
+        ).format(count=report.matched))
+    if skipped:
+        sentences.append(ngettext(
+            "{count} row was skipped. Keep the CSV file until you have checked the list below.",
+            "{count} rows were skipped. Keep the CSV file until you have checked the list below.",
+            len(skipped),
+        ).format(count=len(skipped)))
+    lines = [
+        _("Renamed to avoid a clash: {old} → {new}").format(old=old, new=new)
+        for old, new in (*renamed_in_file, *report.renamed)
+    ]
+    lines += [skipped_row_text(row) for row in skipped]
+    return " ".join(sentences), lines
 
 
 def _imported_totp(text: str) -> dict[str, object]:
@@ -2971,6 +3078,7 @@ class PasswordWindow:
         self.revealed_names: set[str] = set()
         self.breach_counts: dict[str, int] = {}
         self._breach_check_running = False
+        self._import_report: object | None = None
         self._update_check_running = False
         self._latest_release: UpdateResult | None = None
         self._clipboard_generation = 0
@@ -3852,8 +3960,8 @@ class PasswordWindow:
         ):
             self._sync_note(_("Unlock this computer's vault to merge. Nothing was changed."))
             return
-        before = len(self.saved)
-        merged, splits = merge_entries(self.saved, incoming, conflict_suffix=" (imported)")
+        merged, report = merge_with_report(self.saved, incoming, conflict_suffix=" (imported)")
+        splits = len(report.renamed)
         try:
             backup = backup_vault_file(vault_path(), reason="before-import")
         except (OSError, ValueError):
@@ -3875,7 +3983,7 @@ class PasswordWindow:
         self._update_lock_button()
         self.show_section("saved")
         self._refresh_saved_rows()
-        added = len(merged) - before
+        added = report.added
         if splits:
             note = ngettext(
                 "Merged {added} new entry ({splits} kept beside an existing name with a different password).",
@@ -3886,8 +3994,12 @@ class PasswordWindow:
             note = ngettext(
                 "Merged {added} new entry.", "Merged {added} new entries.", added
             ).format(added=added)
+        extra, details = import_details(report)
+        if extra:
+            note += " " + extra
         if backup is not None:
             note += " " + _("The previous vault was saved as {name}.").format(name=backup.name)
+        self._show_import_report(_("Import vault"), note, details)
         self._sync_note(note)
 
     def on_import_csv(self, *_args) -> None:
@@ -3924,16 +4036,17 @@ class PasswordWindow:
             self._sync_note(_("Could not read that CSV file."))
             return
         try:
-            incoming = parse_password_csv(text)
+            parsed = read_password_csv(text)
         except ValueError as exc:
             self._sync_note(str(exc))
             return
+        incoming = parsed.items
         if self.vault_key is None and not self._ensure_vault_key():
             self._sync_note(_("Nothing was imported. Unlock or create the vault to import a CSV."))
             return
         try:
-            before = len(self.saved)
-            updated, splits = merge_entries(self.saved, incoming, conflict_suffix=" (imported)")
+            updated, report = merge_with_report(self.saved, incoming, conflict_suffix=" (imported)")
+            splits = len(report.renamed) + len(parsed.renamed)
             self._backup_before("before-csv-import")
             self._commit_vault(updated)
         except ValueError as exc:
@@ -3944,7 +4057,7 @@ class PasswordWindow:
             return
         self.saved = updated
         self.locked = False
-        added = len(updated) - before
+        added = report.added
         self._refresh_saved_rows()
         self._refresh_dashboard()
         self.show_section("saved")
@@ -3958,9 +4071,61 @@ class PasswordWindow:
             note = ngettext(
                 "Imported {added} new entry from the CSV.", "Imported {added} new entries from the CSV.", added
             ).format(added=added)
+        extra, details = import_details(report, parsed.skipped, parsed.renamed)
+        if extra:
+            note += " " + extra
         self._sync_note(note)
         self.manager_message.set_text(note)
         self.manager_message.show()
+        self._show_import_report(_("Import passwords"), note, details)
+
+    def _show_import_report(self, title: str, summary: str, details: list[str]):
+        """List renamed entries and skipped rows. Nothing to list means no window."""
+        if not details:
+            return None
+        gtk = self.gtk
+        dialog = gtk.Dialog(title=title, transient_for=self.window, modal=False, destroy_with_parent=True)
+        self._match_dialog(dialog)
+        dialog.add_button(_("Close"), gtk.ResponseType.CLOSE)
+        content = dialog.get_content_area()
+        content.set_margin_top(16)
+        content.set_margin_bottom(16)
+        content.set_margin_start(16)
+        content.set_margin_end(16)
+        content.set_spacing(8)
+        label = gtk.Label(label=summary, xalign=0)
+        label.set_line_wrap(True)
+        label.set_max_width_chars(60)
+        content.pack_start(label, False, False, 0)
+        view = gtk.TextView()
+        view.set_editable(False)
+        view.set_cursor_visible(False)
+        view.set_wrap_mode(gtk.WrapMode.WORD_CHAR)
+        view.get_buffer().set_text("\n".join(details))
+        set_accessible_name(view, _("Renamed entries and skipped rows"))
+        scroller = gtk.ScrolledWindow()
+        scroller.set_min_content_height(160)
+        scroller.set_max_content_height(320)
+        scroller.set_propagate_natural_height(True)
+        scroller.add(view)
+        content.pack_start(scroller, True, True, 0)
+        dialog.connect("response", lambda widget, _response: widget.destroy())
+        dialog.connect("destroy", lambda widget: self._forget_import_report(widget))
+        self._close_import_report()
+        self._import_report = dialog
+        dialog.show_all()
+        return dialog
+
+    def _forget_import_report(self, dialog) -> None:
+        if self._import_report is dialog:
+            self._import_report = None
+
+    def _close_import_report(self) -> None:
+        """The report names entries, so it goes when the vault locks."""
+        dialog = self._import_report
+        self._import_report = None
+        if dialog is not None:
+            dialog.destroy()
 
     def on_export_csv(self, *_args) -> None:
         gtk = self.gtk
@@ -8099,6 +8264,7 @@ class PasswordWindow:
 
     def _lock_saved(self) -> None:
         self.clear_pending_clipboard()
+        self._close_import_report()
         self.vault_key = None
         self.saved = []
         self.removed_entry = None

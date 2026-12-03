@@ -55,6 +55,23 @@ data class OpenVault(
 
 data class PasswordHealth(val weakCount: Int, val reuseCount: Int, val staleCount: Int, val attentionCount: Int)
 
+/** How a merge went: entries [added] (renamed ones included), [matched] by name and password, and [renamed] old to new. */
+data class MergeReport(val added: Int = 0, val matched: Int = 0, val renamed: List<Pair<String, String>> = emptyList())
+
+/** A CSV row left out of an import: its [row] number (the header is row 1), a SKIP_ [reason] and any [detail]. */
+data class SkippedRow(val row: Int, val reason: String, val detail: String = "")
+
+/** A parsed CSV file: the [items] to import, the [skipped] rows and names [renamed] because the file repeats them. */
+data class CsvImport(
+    val items: List<SavedPassword>,
+    val skipped: List<SkippedRow> = emptyList(),
+    val renamed: List<Pair<String, String>> = emptyList()
+)
+
+const val SKIP_NO_PASSWORD = "no_password"
+const val SKIP_MULTILINE_PASSWORD = "multiline_password"
+const val SKIP_INVALID_FIELD = "invalid_field"
+
 object Vault {
     const val MIN_PASSPHRASE_LENGTH = 8
     const val RECOVERY_WORD_COUNT = 8
@@ -242,9 +259,21 @@ object Vault {
         incoming: List<SavedPassword>,
         conflictSuffix: String = " (imported)"
     ): Pair<List<SavedPassword>, Int> {
+        val (merged, report) = mergeWithReport(local, incoming, conflictSuffix)
+        return merged to report.renamed.size
+    }
+
+    /** [mergeEntries], also saying how many entries were added or matched and which were renamed to what. */
+    fun mergeWithReport(
+        local: List<SavedPassword>,
+        incoming: List<SavedPassword>,
+        conflictSuffix: String = " (imported)"
+    ): Pair<List<SavedPassword>, MergeReport> {
         val merged = mutableListOf<SavedPassword>()
         val taken = mutableMapOf<String, Int>()
-        var splits = 0
+        var added = 0
+        var matched = 0
+        val renamed = mutableListOf<Pair<String, String>>()
         for (item in local) {
             taken[nameKey(item.name)] = merged.size
             merged.add(item)
@@ -254,18 +283,21 @@ object Vault {
             if (slot == null) {
                 taken[nameKey(item.name)] = merged.size
                 merged.add(item)
+                added += 1
                 continue
             }
             if (merged[slot].password == item.password) {
                 merged[slot] = mergeMatching(merged[slot], item)
+                matched += 1
                 continue
             }
-            splits += 1
             val name = uniqueEntryName(item.name, taken, conflictSuffix)
             taken[nameKey(name)] = merged.size
             merged.add(item.copy(name = name))
+            added += 1
+            renamed.add(item.name to name)
         }
-        return merged to splits
+        return merged to MergeReport(added, matched, renamed)
     }
 
     private fun mergeMatching(local: SavedPassword, incoming: SavedPassword): SavedPassword {
@@ -558,7 +590,14 @@ object Vault {
         return candidate
     }
 
-    fun parsePasswordCsv(text: String): List<SavedPassword> {
+    fun parsePasswordCsv(text: String): List<SavedPassword> = readPasswordCsv(text).items
+
+    /**
+     * [parsePasswordCsv], also listing the rows it skipped and the names repeated in
+     * the file. Rows count the header as row 1; rows with every cell empty are not
+     * counted, as on the desktop.
+     */
+    fun readPasswordCsv(text: String): CsvImport {
         val raw = text.trimStart('\uFEFF')
         if (raw.isBlank()) throw VaultException(VaultText.text("That CSV file is empty."))
         val rows = readCsv(raw)
@@ -569,9 +608,12 @@ object Vault {
         }
         val now = utcNow()
         val items = mutableListOf<SavedPassword>()
+        val skipped = mutableListOf<SkippedRow>()
+        val renamed = mutableListOf<Pair<String, String>>()
         val used = linkedMapOf<String, Int>()
         var unnamed = 0
-        for (cells in rows.drop(1)) {
+        for ((offset, cells) in rows.drop(1).withIndex()) {
+            val number = offset + 2
             val row = linkedMapOf<String, String>()
             for (index in headers.indices) {
                 val key = headers[index]
@@ -579,7 +621,14 @@ object Vault {
                 row[key] = cells.getOrElse(index) { "" }
             }
             val password = csvCell(row, CSV_PASSWORD_KEYS)
-            if (password.isEmpty() || '\n' in password || '\r' in password) continue
+            if (password.isEmpty()) {
+                skipped.add(SkippedRow(number, SKIP_NO_PASSWORD))
+                continue
+            }
+            if ('\n' in password || '\r' in password) {
+                skipped.add(SkippedRow(number, SKIP_MULTILINE_PASSWORD))
+                continue
+            }
             var name = csvCell(row, CSV_NAME_KEYS)
             if (name.isEmpty()) {
                 val url = csvCell(row, CSV_URL_KEYS)
@@ -592,30 +641,34 @@ object Vault {
                 unnamed += 1
                 cleanName("Imported $unnamed")
             }
-            val finalName = if (nameKey(label) in used) uniqueEntryName(label, used, " (imported)") else label
-            used[nameKey(finalName)] = 0
-            try {
-                items.add(
-                    normalizeEntry(
-                        SavedPassword(
-                            name = finalName,
-                            password = password,
-                            username = csvCell(row, CSV_USERNAME_KEYS),
-                            url = csvCell(row, CSV_URL_KEYS),
-                            notes = csvCell(row, CSV_NOTES_KEYS),
-                            category = csvCell(row, CSV_CATEGORY_KEYS),
-                            created = now,
-                            modified = now,
-                            extras = Totp.imported(csvCell(row, CSV_TOTP_KEYS))
-                        )
+            var entry = try {
+                normalizeEntry(
+                    SavedPassword(
+                        name = label,
+                        password = password,
+                        username = csvCell(row, CSV_USERNAME_KEYS),
+                        url = csvCell(row, CSV_URL_KEYS),
+                        notes = csvCell(row, CSV_NOTES_KEYS),
+                        category = csvCell(row, CSV_CATEGORY_KEYS),
+                        created = now,
+                        modified = now,
+                        extras = Totp.imported(csvCell(row, CSV_TOTP_KEYS))
                     )
                 )
-            } catch (_: VaultException) {
+            } catch (error: VaultException) {
+                skipped.add(SkippedRow(number, SKIP_INVALID_FIELD, error.message.orEmpty()))
                 continue
             }
+            if (nameKey(entry.name) in used) {
+                val fresh = uniqueEntryName(entry.name, used, " (imported)")
+                renamed.add(entry.name to fresh)
+                entry = entry.copy(name = fresh)
+            }
+            used[nameKey(entry.name)] = 0
+            items.add(entry)
         }
         if (items.isEmpty()) throw VaultException(VaultText.text("No password rows were found in that CSV file."))
-        return items
+        return CsvImport(items, skipped, renamed)
     }
 
     /**
@@ -709,7 +762,7 @@ object Vault {
         }
         if (field.isNotEmpty() || row.isNotEmpty()) {
             row.add(field.toString())
-            rows.add(row.toList())
+            if (row.any { it.isNotEmpty() } || rows.isEmpty()) rows.add(row.toList())
         }
         return rows
     }
