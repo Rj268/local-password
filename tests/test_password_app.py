@@ -1356,6 +1356,55 @@ class AppearanceTests(unittest.TestCase):
                 else:
                     os.environ["XDG_DATA_HOME"] = previous
 
+    def test_a_failed_settings_write_keeps_the_old_file(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "app" / "preferences"
+            password_app.store_preferences(password_app.Preferences(clipboard_clear_seconds=15), path)
+            before = path.read_bytes()
+            with patch("password_app.os.replace", side_effect=OSError("disk full")):
+                with self.assertRaises(OSError):
+                    password_app.store_preferences(password_app.Preferences(clipboard_clear_seconds=60), path)
+            self.assertEqual(path.read_bytes(), before)
+            self.assertEqual(sorted(p.name for p in path.parent.iterdir()), ["preferences"])
+
+    def test_settings_files_are_private_from_creation(self) -> None:
+        if os.name == "nt":
+            self.skipTest("POSIX permissions")
+        seen: list[int] = []
+        real_replace = os.replace
+
+        def check(source, target):
+            seen.append(stat.S_IMODE(os.stat(source).st_mode))
+            real_replace(source, target)
+
+        with tempfile.TemporaryDirectory() as directory:
+            previous = os.umask(0)
+            try:
+                with patch("password_app.os.replace", check):
+                    password_app.store_onboarding_done(Path(directory) / "onboarding")
+                    password_app.store_appearance_mode(password_app.THEME_DARK, Path(directory) / "appearance")
+                    password_app.store_preferences(password_app.Preferences(), Path(directory) / "preferences")
+            finally:
+                os.umask(previous)
+            self.assertEqual(seen, [0o600, 0o600, 0o600])
+            self.assertTrue(password_app.load_onboarding_done(Path(directory) / "onboarding"))
+
+    def test_saves_flush_the_folder_after_the_rename(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            with patch("folder_sync.fsync_directory") as flushed:
+                password_app.store_preferences(password_app.Preferences(), folder / "preferences")
+                password_app._atomic_write_vault(folder / "passwords.vault", b"LPV2" + b"\x00" * 60)
+                password_app.folder_sync._write_atomic(folder / "sync.json", b"{}")
+            self.assertEqual([call.args[0] for call in flushed.call_args_list], [folder, folder, folder])
+
+    def test_flushing_a_folder_never_fails_a_save(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            password_app.folder_sync.fsync_directory(Path(directory))
+            password_app.folder_sync.fsync_directory(Path(directory) / "missing")
+            with patch("folder_sync.os.fsync", side_effect=OSError("unsupported")):
+                password_app.folder_sync.fsync_directory(Path(directory))
+
     def test_vault_blob_helper_rejects_junk(self) -> None:
         self.assertFalse(password_app.is_vault_blob(b"not-a-vault"))
         self.assertFalse(password_app.is_vault_blob(b"LPV2" + b"\0" * 10))

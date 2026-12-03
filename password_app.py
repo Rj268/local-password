@@ -1115,20 +1115,36 @@ def load_onboarding_done(path: Path | None = None) -> bool:
 
 def store_onboarding_done(path: Path | None = None) -> None:
     path = onboarding_path() if path is None else path
+    write_private_setting(path, b"done\n", _("The onboarding file is a link."))
+
+
+def write_private_setting(path: Path, payload: bytes, link_problem: str) -> None:
+    """Replace a small settings file in one step, private (0600) from creation.
+
+    A crash or full disk leaves the old file or the new one, never a half-written
+    one, and the folder entry is flushed so the change survives a power cut.
+    """
     if path.is_symlink():
-        raise ValueError(_("The onboarding file is a link."))
+        raise ValueError(link_problem)
     directory = path.parent
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
     os.chmod(directory, 0o700)
-    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC
-    if hasattr(os, "O_NOFOLLOW"):
-        flags |= os.O_NOFOLLOW
-    descriptor = os.open(path, flags, 0o600)
+    descriptor, temporary = tempfile.mkstemp(prefix=f".{path.name}-", suffix=".tmp", dir=directory)
     try:
-        os.write(descriptor, b"done\n")
+        with os.fdopen(descriptor, "wb") as stream:
+            stream.write(payload)
+            stream.flush()
+            os.fsync(stream.fileno())
+        # Recheck before replacement, including dangling symbolic links.
+        if path.is_symlink():
+            raise ValueError(link_problem)
+        os.replace(temporary, path)
     finally:
-        os.close(descriptor)
-    os.chmod(path, 0o600)
+        try:
+            os.unlink(temporary)
+        except FileNotFoundError:
+            pass
+    folder_sync.fsync_directory(directory)
 
 
 def system_prefers_dark() -> bool:
@@ -1203,21 +1219,7 @@ def store_appearance_mode(mode: str, path: Path | None = None) -> None:
     if chosen not in THEME_OPTIONS:
         raise ValueError(_("Choose light, dark, or system."))
     path = appearance_path() if path is None else path
-    if path.is_symlink():
-        raise ValueError(_("The appearance file is a link."))
-    directory = path.parent
-    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
-    os.chmod(directory, 0o700)
-    payload = f"{chosen}\n".encode()
-    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC
-    if hasattr(os, "O_NOFOLLOW"):
-        flags |= os.O_NOFOLLOW
-    descriptor = os.open(path, flags, 0o600)
-    try:
-        os.write(descriptor, payload)
-    finally:
-        os.close(descriptor)
-    os.chmod(path, 0o600)
+    write_private_setting(path, f"{chosen}\n".encode(), _("The appearance file is a link."))
 
 
 @dataclass(frozen=True)
@@ -1313,11 +1315,6 @@ def load_preferences(path: Path | None = None) -> Preferences:
 def store_preferences(prefs: Preferences, path: Path | None = None) -> None:
     """Remember clipboard, auto-lock, update, and diagnostics choices. Holds no passwords."""
     path = preferences_path() if path is None else path
-    if path.is_symlink():
-        raise ValueError(_("The preferences file is a link."))
-    directory = path.parent
-    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
-    os.chmod(directory, 0o700)
     payload = (
         f"clipboard_clear_seconds={prefs.clipboard_clear_seconds}\n"
         f"auto_lock_seconds={prefs.auto_lock_seconds}\n"
@@ -1327,15 +1324,7 @@ def store_preferences(prefs: Preferences, path: Path | None = None) -> None:
         f"last_update_check={prefs.last_update_check}\n"
         f"crash_diagnostics={'1' if prefs.crash_diagnostics else '0'}\n"
     ).encode()
-    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC
-    if hasattr(os, "O_NOFOLLOW"):
-        flags |= os.O_NOFOLLOW
-    descriptor = os.open(path, flags, 0o600)
-    try:
-        os.write(descriptor, payload)
-    finally:
-        os.close(descriptor)
-    os.chmod(path, 0o600)
+    write_private_setting(path, payload, _("The preferences file is a link."))
 
 
 def category_choices(existing: list[SavedPassword] | None = None) -> list[str]:
@@ -2064,6 +2053,8 @@ def _atomic_write_vault(path: Path, blob: bytes) -> None:
             os.unlink(temporary)
         except FileNotFoundError:
             pass
+    # Without this, a power cut soon after can bring back the old vault.
+    folder_sync.fsync_directory(path.parent)
 
 
 def vault_backup_directory(path: Path | None = None) -> Path:

@@ -115,7 +115,8 @@ class FolderSyncTests(unittest.TestCase):
         real_open = os.open
 
         def recording_open(path, flags, *args):
-            opened.append((Path(path).name, flags))
+            if not Path(path).is_dir():  # Folders are opened only to flush them.
+                opened.append((Path(path).name, flags))
             return real_open(path, flags & ~marker, *args)
 
         with patch.object(sync, "_BINARY", marker), patch.object(sync.os, "open", recording_open):

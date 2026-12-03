@@ -20,13 +20,16 @@ import secrets
 import sys
 import threading
 import time
-from multiprocessing.connection import Client, Listener
+from multiprocessing.connection import Client, Listener, answer_challenge, deliver_challenge
 from pathlib import Path
+from typing import Any, cast
 
 BROWSER_SESSION_SECONDS = 10 * 60
 REQUEST_SECONDS = 125
 MAX_REQUEST = 16 * 1024
 MAX_RESPONSE = 1024 * 1024
+# A client gets this long to prove it holds the key.
+HANDSHAKE_SECONDS = 5.0
 KEY_NAME = ".browser-bridge.key"
 SOCKET_NAME = ".browser-bridge.sock"
 # sockaddr_un.sun_path is 108 bytes on Linux and 104 on macOS.
@@ -117,6 +120,34 @@ def check_response(response: object, origin: str) -> dict:
     return {"ok": False, "error": "request_failed"}
 
 
+class _Deadline:
+    """A connection whose reads give up at a deadline instead of waiting forever."""
+
+    def __init__(self, connection, seconds: float, clock=time.monotonic) -> None:
+        self._connection = connection
+        self._clock = clock
+        self._deadline = clock() + seconds
+
+    def send_bytes(self, data: bytes) -> None:
+        self._connection.send_bytes(data)
+
+    def recv_bytes(self, maxlength: int | None = None) -> bytes:
+        if not self._connection.poll(max(0.0, self._deadline - self._clock())):
+            raise TimeoutError("the client did not answer in time")
+        return self._connection.recv_bytes(maxlength)
+
+
+def authenticate(connection, key: bytes, seconds: float = HANDSHAKE_SECONDS) -> None:
+    """The handshake Listener.accept() runs, with a deadline on every read.
+
+    Raises when the client does not prove it holds [key] within [seconds].
+    """
+    # Both only call send_bytes and recv_bytes, which _Deadline provides.
+    bounded = cast(Any, _Deadline(connection, seconds))
+    deliver_challenge(bounded, key)
+    answer_challenge(bounded, key)
+
+
 class BridgeServer:
     """Accepts fill requests from the browser host, one at a time, while the app runs.
 
@@ -132,6 +163,7 @@ class BridgeServer:
         self._thread: threading.Thread | None = None
         self._busy = threading.Lock()
         self._stopping = False
+        self._key = b""
 
     @property
     def key_path(self) -> Path:
@@ -150,9 +182,14 @@ class BridgeServer:
                     pass
             previous = os.umask(0o077)
             try:
-                self._listener = Listener(self.address, family=_family(), authkey=key)
+                # No authkey here: Listener.accept() would run the key check on the
+                # accepting thread with no time limit, so one client that never
+                # answers would stall every later fill. Each connection's own
+                # thread runs it instead, with a deadline.
+                self._listener = Listener(self.address, family=_family())
             finally:
                 os.umask(previous)
+            self._key = key
             descriptor = os.open(self.key_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
             with os.fdopen(descriptor, "w", encoding="ascii") as stream:
                 stream.write(key.hex())
@@ -193,12 +230,16 @@ class BridgeServer:
             except Exception:
                 if self._stopping or self._listener is None:
                     return
-                # A client that fails the key check lands here; keep listening.
                 continue
             threading.Thread(target=self._answer, args=(connection,), daemon=True).start()
 
     def _answer(self, connection) -> None:
         with connection:
+            try:
+                authenticate(connection, self._key, HANDSHAKE_SECONDS)
+            except Exception:
+                # A client without the key, or one that never answers, gets nothing.
+                return
             try:
                 if not connection.poll(10):
                     return
