@@ -1,0 +1,50 @@
+"""The published privacy policy, the in-app Android policy, and the security notes stay in step."""
+
+from __future__ import annotations
+
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+
+import draft_release  # noqa: E402
+
+CONTACT = "rj268.dev@proton.me"
+PLAY_APP_SIGNING_SHA256 = "c6a65e2de46846dab76679377d6ad86a16401134e680b2378fee7a71f4e13b56"
+
+
+def text(path: str) -> str:
+    return (ROOT / path).read_text(encoding="utf-8")
+
+
+class PrivacyPolicyTests(unittest.TestCase):
+    def test_both_policies_cover_what_the_android_app_does(self) -> None:
+        # Play links to PRIVACY.md; the app shows privacy-android.txt. Each Android feature that
+        # touches user data must appear in both.
+        policies = {"PRIVACY.md": text("PRIVACY.md"), "privacy-android.txt": text("android/app/src/main/assets/privacy-android.txt")}
+        for topic in ("crash diagnostics", "biometric", "autofill", "sync folder", "clipboard", "uninstall", CONTACT):
+            for name, policy in policies.items():
+                with self.subTest(topic=topic, policy=name):
+                    self.assertIn(topic, policy.lower())
+
+    def test_privacy_policy_is_dated(self) -> None:
+        self.assertRegex(text("PRIVACY.md"), r"Last updated: \d{1,2} [A-Z][a-z]+ \d{4}\.")
+
+    def test_contact_email_is_published(self) -> None:
+        for path in ("SECURITY.md", "README.md", "docs/STORE_LISTINGS.md", "docs/CODE_SIGNING.md"):
+            with self.subTest(path=path):
+                self.assertIn(CONTACT, text(path))
+
+
+class SigningIdentityTests(unittest.TestCase):
+    def test_security_notes_list_both_android_signing_certificates(self) -> None:
+        security = text("SECURITY.md")
+        self.assertIn(draft_release.APK_CERT_SHA256, security)
+        self.assertIn(PLAY_APP_SIGNING_SHA256, security)
+        self.assertIn("cannot update each other", security)
+
+
+if __name__ == "__main__":
+    unittest.main()

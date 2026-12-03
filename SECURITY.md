@@ -40,6 +40,7 @@ Local Password encrypts saved passwords on this computer. It is not a guarantee 
 - Breach checks need a network request to api.pwnedpasswords.com when you choose Check breaches. Turning the machine offline simply means that check cannot run; the vault still works.
 - Generator strength labels estimate search-space size from length and alphabet (or word count), which is accurate for generated passwords. The vault passphrase check and the saved-password health check use a pattern-aware estimate instead. None is a proof that a password is safe against every attacker. The pattern estimate only knows the EFF word list, a short common-password list, keyboard rows, sequences, years, and repeats; for example, it misses keyboard zig-zags such as `1q2w3e4r5t6y`.
 - Android Autofill does not check Digital Asset Links, so a native app that has never been linked to a login is offered every login, with a warning. Check the app before you choose one. A browser missing from the bundled list is treated as an app until the list is refreshed.
+- On Windows, the browser bridge's key file and named pipe rely on the per-user permissions of `%LOCALAPPDATA%` and Windows' default pipe access rules rather than permissions the app sets itself (it sets owner-only permissions on macOS and Linux). Another account on the same computer that can reach the pipe still has to prove it holds the key.
 - After you unlock for the browser, fills ask only for approval for 10 minutes or until the vault locks. During that window, another program running as your user that can read the bridge key could ask for a fill; it would still need your approval in the app. Malware running as your user is outside what Local Password can protect against.
 - Autofill site matching does not use the Public Suffix List, so it does not treat other subdomains (`login.example.com`) as the same site as `example.com`; save a separate entry for them.
 - Sync folder conflicts are decided by each change's timestamp, so a device whose clock runs ahead wins, and anyone who can write to the folder and knows the vault key can add or change entries. Deletions are remembered for 180 days; a device that has not synced for longer can bring deleted entries back. Fields that only a newer version understands are kept from the winning copy only. Android writes its file in place through the system file picker's provider, so a sync app can briefly see a partly written file; it fails authentication, is skipped, and is read again at the next sync.
@@ -59,7 +60,12 @@ gh attestation verify LocalPassword-windows.zip --repo Rj268/local-password --so
 
 Use the version you downloaded in `--source-ref`. The check succeeds only when the file is byte-for-byte what this repository's workflow built from that release tag. Without `--source-ref`, a file built for a pull request would also pass. Version 1.31.10 and earlier were built before this and have no attestation.
 
-The Android APK is signed with the project's release key. `apksigner verify --print-certs` must report the certificate SHA-256 digest `bb632177825face88f440d8acfa9a32b67f4d046be2e671f85edb28bde4e6ba7`, and Android refuses to update an installed copy with an APK signed by any other key.
+Android comes from two sources signed with different keys:
+
+- **GitHub Releases and Zapstore.** The APK is signed with the project's release key. `apksigner verify --print-certs` must report the certificate SHA-256 digest `bb632177825face88f440d8acfa9a32b67f4d046be2e671f85edb28bde4e6ba7`.
+- **Google Play.** Google signs the app it delivers with its Play app signing key, certificate SHA-256 `c6a65e2de46846dab76679377d6ad86a16401134e680b2378fee7a71f4e13b56`.
+
+Android refuses to update an installed copy with an APK signed by another key, so the Play version and the GitHub or Zapstore version cannot update each other. To switch, use **Export vault**, keep your passphrase or recovery key, uninstall, install from the other source, and import the vault. Uninstalling deletes the vault stored in the app.
 
 None of this is code signing. Windows SmartScreen and macOS Gatekeeper still warn, because the desktop builds have no Authenticode certificate or Apple Developer ID yet.
 
@@ -69,9 +75,9 @@ See the [release checklist](docs/RELEASING.md).
 
 1. Privacy policy: shipped as `PRIVACY.md` and summarized in Settings → About.
 2. Independent security review: still needed before claiming an audit. The vault format is written down in [docs/VAULT_FORMAT.md](docs/VAULT_FORMAT.md), with test vectors a reviewer can check against both apps.
-3. Code-sign Windows (and macOS when applicable) when certificates are available. Until then, downloads carry checksums and signed build attestations ([Checking a download](#checking-a-download)).
+3. Code-sign Windows (and macOS when applicable) when certificates are available; see [docs/CODE_SIGNING.md](docs/CODE_SIGNING.md). Until then, downloads carry checksums and signed build attestations ([Checking a download](#checking-a-download)).
 4. Recovery and import overwrite warnings remain visible in the UI.
 
 ## Reporting issues
 
-Use **Report a vulnerability** on the repository [Security page](https://github.com/Rj268/local-password/security) if available. If private reporting is unavailable, open an issue asking for a private reporting channel without including exploit details or sensitive data. Include the affected version, operating system, and reproduction steps using synthetic data. Never attach real vaults, passphrases, recovery keys, signing keys, or decrypted password lists.
+Use **Report a vulnerability** on the repository [Security page](https://github.com/Rj268/local-password/security/advisories/new). If you cannot use GitHub, email **rj268.dev@proton.me** with "Security" in the subject; do not put exploit details in a public issue. Include the affected version, operating system, and reproduction steps using synthetic data. Never attach real vaults, passphrases, recovery keys, signing keys, or decrypted password lists.

@@ -43,7 +43,7 @@ ID stays `browser@localpassword.app`.
   is written into the page the user chose and is not stored or sent anywhere
   else.
 - **Privacy policy:** https://github.com/Rj268/local-password/blob/main/PRIVACY.md
-- **Category:** Tools. **Support:** https://github.com/Rj268/local-password/issues
+- **Category:** Tools. **Support:** rj268.dev@proton.me and https://github.com/Rj268/local-password/issues
 
 ### Firefox Add-ons
 
@@ -122,6 +122,9 @@ more than the minimum.
 1. Get the app bundle: the **Draft release** run for the tag has an artifact
    `LocalPassword-android`; upload `bundle/release/app-release.aab` from it.
    It is signed with the upload key (certificate SHA-256 `bb632177…6ba7`).
+   Google re-signs what it delivers with the Play app signing key
+   (`c6a65e2d…e13b56`), so Play installs and GitHub or Zapstore installs
+   cannot update each other ([SECURITY.md](../SECURITY.md#checking-a-download)).
 2. **Test and release → Testing → Closed testing**: create a track (or use
    **Alpha**), then under **Testers** add an email list or a Google Group.
 3. **Create new release** on that track, upload the bundle, and paste
@@ -160,9 +163,11 @@ Invitación (español):
 
 ### Still needed before submission
 
-- A support email address that someone reads. Play and the Chrome Web Store
-  both show one on the listing; the GitHub no-reply address used for the
-  Debian package cannot receive mail.
-- Check Play's current target API level (the app targets 36).
-- The content rating questionnaire (no user-generated content, ads or
-  purchases).
+- Support email for every listing: **rj268.dev@proton.me**. Play and the
+  Chrome Web Store show it on the listing. (The GitHub no-reply address in the
+  Debian package cannot receive mail.)
+- Google Play: the content rating, data safety, target audience and other
+  App content declarations are done, the developer account is declared as
+  not a trader, and the app targets API 36. Recheck the data safety answers
+  whenever a release adds a permission or a network request
+  ([docs/RELEASING.md](RELEASING.md)).

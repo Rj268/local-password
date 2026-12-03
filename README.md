@@ -9,6 +9,8 @@ Generate passwords and passphrases, manage logins in an encrypted local vault, a
 
 Published release: **1.32.0** (Android version code **13112**). GitHub downloads include Windows, macOS, Linux, and the Android APK, plus SHA-256 checksums. Android **1.31.10** is also available on Zapstore.
 
+Google Play and the GitHub or Zapstore APK are signed with different keys, so one cannot update the other. To switch, use **Export vault** first, then import the vault into the new install ([details](SECURITY.md#checking-a-download)).
+
 | Platform | Package and status |
 | --- | --- |
 | Windows | Extract the entire ZIP and run **Install Local Password**. Python and supporting libraries are bundled. |
@@ -29,6 +31,12 @@ On Linux, run `sudo apt install ./local-password_VERSION_all.deb` from the downl
 
 Version 1.32.0 adds a sync folder, two-factor (TOTP) codes, Android Autofill saving, encrypted automatic backups, stronger checks on new vault passphrases, and signed build attestations for desktop downloads. [RELEASE_NOTES.md](RELEASE_NOTES.md) lists every change. Check your installed package's version before relying on these changes.
 
+## Not supported yet
+
+- **Passkeys (WebAuthn).** Local Password stores passwords and two-factor codes, not passkeys. Passkey support is on the roadmap but not scheduled.
+- **iPhone and iPad.** There is no iOS app, and none is planned for now. Vault files and the sync folder work on Windows, macOS, Linux, and Android only.
+- **Safari.** The browser extension covers Chrome, Brave, and Firefox.
+
 ## Browser integration
 
 Chrome, Brave, and Firefox integration is a [development preview](extensions/README.md) with a separate local native host. It fills only a user-approved login for the exact HTTPS origin. Chrome has had manual fill/cancellation testing; Brave and Firefox still need verification. Safari integration is not implemented.
@@ -37,7 +45,7 @@ Chrome, Brave, and Firefox integration is a [development preview](extensions/REA
 
 Saved passwords stay in a local encrypted vault. Keep an encrypted backup and the recovery key shown during setup. Losing both the passphrase and recovery key prevents unlocking the vault. CSV exports contain plaintext passwords.
 
-Optional breach checks contact Have I Been Pwned using a short hash prefix. Clipboard clearing is best-effort. The project has not published an independent security audit. Read the [privacy policy](PRIVACY.md) and [security notes](SECURITY.md).
+Optional breach checks contact Have I Been Pwned using a short hash prefix. Clipboard clearing is best-effort. The project has not published an independent security audit. Read the [privacy policy](PRIVACY.md) and [security notes](SECURITY.md). Privacy questions and private security reports can go to **rj268.dev@proton.me**.
 
 ## Documentation and development
 
