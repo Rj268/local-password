@@ -95,7 +95,10 @@ class ReleasePipelineTests(unittest.TestCase):
     def test_draft_release_keeps_the_signing_key_in_one_job(self) -> None:
         jobs = WORKFLOWS["draft-release.yml"]["jobs"]
         self.assertEqual(jobs["ready"]["permissions"], {"contents": "read", "actions": "read"})
-        self.assertEqual(jobs["android"]["permissions"], {"contents": "read"})
+        self.assertEqual(
+            jobs["android"]["permissions"],
+            {"contents": "read", "id-token": "write", "attestations": "write", "artifact-metadata": "write"},
+        )
         self.assertEqual(jobs["draft"]["permissions"], {"contents": "write", "actions": "read", "attestations": "read"})
         self.assertEqual(jobs["play"]["permissions"], {"contents": "read"})
         self.assertEqual(jobs["android"]["environment"], "android-release")
@@ -116,6 +119,19 @@ class ReleasePipelineTests(unittest.TestCase):
         self.assertEqual(len(signing), 1)
         self.assertEqual(set(signing[0]["env"]), set(draft_release.SIGNING_SECRETS))
         self.assertIn("trap 'rm -f", signing[0]["run"])
+
+    def test_android_builds_are_attested_and_the_gradle_wrapper_checked(self) -> None:
+        android = steps("draft-release.yml", "android")
+        attest = [s for s in android if s.get("uses", "").startswith(ATTEST)]
+        self.assertEqual(len(attest), 1)
+        for output in ("apk/release/app-release.apk", "bundle/release/app-release.aab"):
+            self.assertIn(output, attest[0]["with"]["subject-path"])
+        for workflow, job in (("draft-release.yml", "android"), ("tests.yml", "android")):
+            with self.subTest(workflow=workflow):
+                uses = [s.get("uses", "").split("@")[0] for s in steps(workflow, job)]
+                self.assertLess(uses.index("gradle/actions/wrapper-validation"), uses.index("gradle/actions/setup-gradle"))
+        wrapper = (ROOT / "android/gradle/wrapper/gradle-wrapper.properties").read_text(encoding="utf-8")
+        self.assertRegex(wrapper, r"(?m)^distributionSha256Sum=[0-9a-f]{64}$")
 
     def test_draft_release_only_drafts(self) -> None:
         draft = [s for s in WORKFLOWS["draft-release.yml"]["jobs"]["draft"]["steps"] if "run" in s]

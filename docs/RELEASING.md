@@ -122,7 +122,7 @@ This leaves the files, `SHA256SUMS.txt`, and `release-notes.md` in `release/v1.3
 
 ### 6. Android
 
-The signed app bundle for Google Play is in the same workflow run, in the `LocalPassword-android` artifact (`bundle/release/app-release.aab`), for 30 days. The APK has no attestation; its signature is how people check it.
+The signed app bundle for Google Play is in the same workflow run, in the `LocalPassword-android` artifact (`bundle/release/app-release.aab`), for 30 days. From the next release, the APK and the app bundle also carry a signed attestation from the Draft release workflow; the APK's certificate is still the main check.
 
 With the `PLAY_SERVICE_ACCOUNT_JSON` secret set (see [Google Play uploads](#google-play-uploads-once)), the workflow's `play` job puts that bundle on the Play testing track with the notes in `android/fastlane/metadata/android/*/changelogs/VERSION_CODE.txt`, which must exist for the new version code. Play reviews it before testers get it. It never touches production; promote the release in Play Console. Without the secret, the job skips and you upload the bundle in Play Console yourself, with this repo’s `PRIVACY.md` as the listing privacy policy URL.
 

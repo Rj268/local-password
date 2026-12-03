@@ -90,6 +90,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
       - name: Install Android platform 37
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0" > /dev/null
@@ -114,6 +115,30 @@ jobs:
             android/vault/build/reports/
             android/app/build/reports/
           retention-days: 7
+
+  desktop-macos:
+    name: Desktop tests (macOS)
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      HOMEBREW_NO_ANALYTICS: '1'
+      PIP_DISABLE_PIP_VERSION_CHECK: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install GTK and the Python packages the Mac build uses
+        run: |
+          brew install python@3.14 gtk+3 gobject-introspection cairo pkgconf adwaita-icon-theme librsvg
+          "$(brew --prefix python@3.14)/bin/python3.14" -m venv "$RUNNER_TEMP/venv"
+          export PKG_CONFIG_PATH="$(brew --prefix libffi)/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
+          "$RUNNER_TEMP/venv/bin/python" -m pip install --require-hashes -r packaging/macos/build-requirements.txt
+      - name: Desktop tests with isolated data
+        run: |
+          export HOME="$RUNNER_TEMP/home"
+          export XDG_DATA_HOME="$RUNNER_TEMP/data"
+          mkdir -p "$HOME" "$XDG_DATA_HOME"
+          "$RUNNER_TEMP/venv/bin/python" -m unittest discover -s tests -t . -v
 
   desktop-windows:
     name: Desktop tests and build (Windows)
@@ -159,6 +184,8 @@ jobs:
             grep -q "$module" build/windows/LocalPassword/xref-LocalPassword.html
           done
           (cd dist/windows && sha256sum LocalPassword-windows.zip > SHA256SUMS-windows.txt)
+          # Which MSYS2 packages (GTK, Python, OpenSSL, ...) this ZIP bundles.
+          pacman -Q > dist/windows/toolchain-versions.txt
       - name: Sign where the ZIP was built
         if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
@@ -170,5 +197,6 @@ jobs:
           path: |
             dist/windows/LocalPassword-windows.zip
             dist/windows/SHA256SUMS-windows.txt
+            dist/windows/toolchain-versions.txt
           if-no-files-found: error
           retention-days: 14

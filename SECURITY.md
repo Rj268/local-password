@@ -65,6 +65,12 @@ Android comes from two sources signed with different keys:
 - **GitHub Releases and Zapstore.** The APK is signed with the project's release key. `apksigner verify --print-certs` must report the certificate SHA-256 digest `bb632177825face88f440d8acfa9a32b67f4d046be2e671f85edb28bde4e6ba7`.
 - **Google Play.** Google signs the app it delivers with its Play app signing key, certificate SHA-256 `c6a65e2de46846dab76679377d6ad86a16401134e680b2378fee7a71f4e13b56`.
 
+From release 1.33.0, the APK from GitHub also has an attestation from the Draft release workflow, which builds it from the tag:
+
+```sh
+gh attestation verify LocalPassword-1.33.0-android.apk --repo Rj268/local-password --signer-workflow Rj268/local-password/.github/workflows/draft-release.yml
+```
+
 Android refuses to update an installed copy with an APK signed by another key, so the Play version and the GitHub or Zapstore version cannot update each other. To switch, use **Export vault**, keep your passphrase or recovery key, uninstall, install from the other source, and import the vault. Uninstalling deletes the vault stored in the app.
 
 None of this is code signing. Windows SmartScreen and macOS Gatekeeper still warn, because the desktop builds have no Authenticode certificate or Apple Developer ID yet.

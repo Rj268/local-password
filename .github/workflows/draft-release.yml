@@ -61,6 +61,9 @@ jobs:
     environment: android-release
     permissions:
       contents: read
+      id-token: write
+      attestations: write
+      artifact-metadata: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -74,6 +77,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
           cache-disabled: true
@@ -102,6 +106,12 @@ jobs:
           ./gradlew --console=plain :vault:test :app:assembleRelease :app:bundleRelease
       - name: Check the APK is signed with the release key
         run: /usr/bin/python3 tools/draft_release.py check-apk tag/android/app/build/outputs/apk/release/app-release.apk
+      - name: Sign where the APK and app bundle were built
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            tag/android/app/build/outputs/apk/release/app-release.apk
+            tag/android/app/build/outputs/bundle/release/app-release.aab
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: LocalPassword-android
