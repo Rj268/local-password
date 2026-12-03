@@ -36,6 +36,7 @@ Version 1.32.0 adds a sync folder, two-factor (TOTP) codes, Android Autofill sav
 - **Passkeys (WebAuthn).** Local Password stores passwords and two-factor codes, not passkeys. Passkey support is on the roadmap but not scheduled.
 - **iPhone and iPad.** There is no iOS app, and none is planned for now. Vault files and the sync folder work on Windows, macOS, Linux, and Android only.
 - **Safari.** The browser extension covers Chrome, Brave, and Firefox.
+- **Very large vaults.** Every save rewrites the whole vault. About 10,000 logins is the practical ceiling; [Size limits](docs/VAULT_FORMAT.md#size-limits) gives the numbers.
 
 ## Browser integration
 

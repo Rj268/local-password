@@ -407,7 +407,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
 
     private var lastUsedFlushJob: kotlinx.coroutines.Job? = null
 
-    /** Saves "last used" stamps kept in memory into [open], the open vault by default. */
+    /** Saves last-used stamps kept in memory into [open], the open vault by default. */
     private fun flushLastUsed(open: OpenVault? = opened) {
         lastUsedFlushJob?.cancel()
         lastUsedFlushJob = null

@@ -17,7 +17,7 @@ import kotlinx.coroutines.withContext
  * when the change started is still open, so locking during a write keeps the app
  * locked; the write itself still lands and shows after the next unlock.
  *
- * "Last used" stamps from copying are kept with [remember] instead of being written
+ * Last-used stamps from copying are kept with [remember] instead of being written
  * one by one; every write, and [flush], adds them to what it saves.
  */
 internal class VaultWriter(
@@ -33,10 +33,10 @@ internal class VaultWriter(
 ) {
     private val mutex = fileLock
 
-    // Entry name to "last used" stamp, not yet written.
+    // Entry name to last-used stamp, not yet written.
     private val pendingLastUsed = linkedMapOf<String, String>()
 
-    /** Keeps a "last used" stamp for the next write; nothing is written now. */
+    /** Keeps a last-used stamp for the next write; nothing is written now. */
     fun remember(name: String, stamp: String) = synchronized(pendingLastUsed) {
         if (stamp > pendingLastUsed[name].orEmpty()) pendingLastUsed[name] = stamp
     }
@@ -162,7 +162,7 @@ internal class VaultWriter(
     companion object {
         private val fileLock = Mutex()
 
-        /** [items] with each stamp in [stamps] that is newer than the entry's own "last used". */
+        /** [items] with each stamp in [stamps] that is newer than the entry's own last-used. */
         fun withStamps(items: List<SavedPassword>, stamps: Map<String, String>): List<SavedPassword> = if (stamps.isEmpty()) {
             items
         } else {
