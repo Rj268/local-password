@@ -43,10 +43,10 @@ class BreachCheckTest {
     fun onlyFivePrefixCharactersAreFetchedOncePerRange() {
         val asked = Collections.synchronizedList(mutableListOf<String>())
         val digest = BreachCheck.sha1Hex("password")
-        val results = BreachCheck.check(listOf("password", "password", "other")) { prefix ->
+        val results = BreachCheck.check(listOf("password", "password", "other"), fetch = { prefix ->
             asked += prefix
             if (prefix == digest.substring(0, 5)) "${digest.substring(5)}:42" else ""
-        }
+        })
         assertEquals(asked.size, asked.toSet().size)
         assertTrue(asked.all { it.length == 5 })
         assertEquals(42, results.counts[digest])
@@ -57,9 +57,9 @@ class BreachCheckTest {
     @Test
     fun aFailedRangeKeepsTheOthers() {
         val bad = BreachCheck.sha1Hex("bad").substring(0, 5)
-        val results = BreachCheck.check(listOf("good", "bad")) { prefix ->
+        val results = BreachCheck.check(listOf("good", "bad"), fetch = { prefix ->
             if (prefix == bad) throw IOException("offline") else ""
-        }
+        })
         assertEquals(1, results.failed)
         assertEquals(listOf(BreachCheck.sha1Hex("good")), results.counts.keys.toList())
         assertTrue(results.problem is IOException)

@@ -7,8 +7,8 @@ import java.net.SocketTimeoutException
 import java.net.URL
 import javax.net.ssl.HttpsURLConnection
 
-/** Why one range request failed; [message] is a string resource. */
-class BreachProblem(val message: Int) : IOException()
+/** Why one range request failed; [messageId] is a string resource. */
+class BreachProblem(val messageId: Int) : IOException()
 
 /**
  * The only code on Android that calls the breach service, and only when the person asks. It sends the 5-character

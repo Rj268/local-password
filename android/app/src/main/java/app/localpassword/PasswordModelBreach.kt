@@ -44,7 +44,7 @@ fun PasswordModel.checkBreaches(fetch: (String) -> String = BreachService::fetch
         }
         // Locked while the check ran: keep nothing.
         if (!unlocked) return@launch
-        val problem = (results.problem as? BreachProblem)?.message ?: R.string.could_not_finish_the_breach_check
+        val problem = (results.problem as? BreachProblem)?.messageId ?: R.string.could_not_finish_the_breach_check
         if (results.counts.isEmpty()) {
             error = text(problem)
             return@launch
