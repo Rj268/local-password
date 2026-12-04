@@ -48,15 +48,20 @@ class VaultSyncTest {
 
     @Test
     fun receivingAnOversizedVaultSaysItIsTooLarge() {
-        java.net.ServerSocket(0, 1, java.net.InetAddress.getByName("127.0.0.1")).use { server ->
+        // A version 1 sender: it refuses version 2, then announces more than the limit.
+        java.net.ServerSocket(0, 2, java.net.InetAddress.getByName("127.0.0.1")).use { server ->
             val answer = Thread {
-                server.accept().use { connection ->
-                    connection.getInputStream().readNBytes(10)
-                    val length = VaultSync.MAX_VAULT_BYTES + 1
-                    connection.getOutputStream().write(
-                        "OK".toByteArray(Charsets.US_ASCII) +
-                            byteArrayOf((length ushr 24).toByte(), (length ushr 16).toByte(), (length ushr 8).toByte(), length.toByte())
-                    )
+                val length = VaultSync.MAX_VAULT_BYTES + 1
+                val replies = listOf(
+                    "NO".toByteArray(Charsets.US_ASCII),
+                    "OK".toByteArray(Charsets.US_ASCII) +
+                        byteArrayOf((length ushr 24).toByte(), (length ushr 16).toByte(), (length ushr 8).toByte(), length.toByte())
+                )
+                for (reply in replies) {
+                    server.accept().use { connection ->
+                        connection.getInputStream().readNBytes(10)
+                        connection.getOutputStream().write(reply)
+                    }
                 }
             }.also { it.start() }
             val error = assertThrows<VaultException> {

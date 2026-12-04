@@ -12,7 +12,7 @@ Planned as three releases. When one is tagged, rename its heading to `## [VERSIO
 
 - Android can check your passwords against known breaches, like the desktop: only when you tap **Check breaches**, and only a 5-character hash prefix leaves the phone.
 - Browser fill is a real feature: every desktop build ships its helper, and **Settings → Browser fill** sets it up for your browsers in one step.
-- Placeholder: more Phase 6 highlights follow.
+- Wi-Fi transfer keeps the pairing code off the network: both devices run a password-authenticated key exchange, and the vault travels encrypted with the key it gives.
 
 #### New
 
@@ -20,8 +20,13 @@ Planned as three releases. When one is tagged, rename its heading to `## [VERSIO
 - Desktop: **Settings → Browser fill → Set up browser fill** registers the browser fill helper with Chrome, Chromium, Brave, Edge and Firefox for your user, and **Remove** undoes it. The helper now ships with the Windows ZIP, the macOS app and the Linux package, so there is nothing to build by hand.
 - The browser extension carries the app's version number, and its development build always has the same Chromium ID, so the app knows which extension to allow.
 
+#### Security
+
+- Send vault / Receive vault use CPace (X25519, SHA-512), a password-authenticated key exchange, on the desktop and Android. The pairing code never crosses the network, each connection allows one guess at it, and the vault is sent encrypted with AES-256-GCM under the agreed key. A device on 1.35 or earlier still works, using the older exchange; 1.37.0 removes it.
+
 #### For developers
 
+- `android/vault/src/test/resources/transfer_vectors.json` holds the key-exchange test vectors both apps check, including Elligator2 and low-order points.
 - `extensions/register_host.py` uses the same code as the app and finds the bundled helper by itself; the Windows and macOS builds check that the helper starts and answers.
 - A test fails when the Android app gains a permission or a network host that the privacy texts do not describe.
 - Android release builds are shrunk with R8 (unused code and resources removed, names kept for crash diagnostics), and the Tests workflow builds that release on every pull request.

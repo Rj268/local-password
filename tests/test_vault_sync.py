@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import socket
 import tempfile
 import threading
@@ -48,16 +49,18 @@ class VaultSyncTests(unittest.TestCase):
         self.assertNotIn("damaged", str(caught.exception))
 
     def test_receiving_an_oversized_vault_says_it_is_too_large(self) -> None:
+        # A version 1 sender: it refuses version 2, then announces more than the limit.
         server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         server.bind(("127.0.0.1", 0))
-        server.listen(1)
+        server.listen(2)
         port = server.getsockname()[1]
 
         def answer() -> None:
-            connection, _address = server.accept()
-            with connection:
-                connection.recv(10)
-                connection.sendall(b"OK" + (vault_sync.MAX_VAULT_BYTES + 1).to_bytes(4, "big"))
+            for reply in (b"NO", b"OK" + (vault_sync.MAX_VAULT_BYTES + 1).to_bytes(4, "big")):
+                connection, _address = server.accept()
+                with connection:
+                    connection.recv(10)
+                    connection.sendall(reply)
 
         thread = threading.Thread(target=answer, daemon=True)
         thread.start()
@@ -189,6 +192,165 @@ class PairingAttemptLimitTests(unittest.TestCase):
         self.assertEqual(offer.wrong_codes, 0)
         received = vault_sync.receive_vault("123456", f"127.0.0.1:{offer.port}", timeout=5)
         self.assertEqual(received, self.payload)
+
+
+VECTORS = json.loads(
+    (Path(__file__).resolve().parents[1] / "android/vault/src/test/resources/transfer_vectors.json").read_text(
+        encoding="utf-8"
+    )
+)
+
+
+class PakeVectorTests(unittest.TestCase):
+    """Version 2 derives the same keys as the Android app, from the shared vectors."""
+
+    def test_exchanges_match_the_shared_vectors(self) -> None:
+        self.assertEqual(VECTORS["ci"].encode(), vault_sync.TRANSFER_CI)
+        for case in VECTORS["exchanges"]:
+            with self.subTest(code=case["code"]):
+                sid = bytes.fromhex(case["sid"])
+                self.assertEqual(
+                    vault_sync.generator_string(case["code"].encode(), vault_sync.TRANSFER_CI, sid).hex(),
+                    case["generator_string"],
+                )
+                generator = vault_sync.calculate_generator(case["code"], sid)
+                self.assertEqual(generator.hex(), case["generator"])
+                receiver = vault_sync.x25519(bytes.fromhex(case["receiver_scalar"]), generator)
+                sender = vault_sync.x25519(bytes.fromhex(case["sender_scalar"]), generator)
+                self.assertEqual((receiver.hex(), sender.hex()), (case["receiver_point"], case["sender_point"]))
+                shared = vault_sync.x25519(bytes.fromhex(case["receiver_scalar"]), sender)
+                self.assertEqual(shared.hex(), case["shared"])
+                key = vault_sync.session_key(sid, shared, receiver, sender)
+                self.assertEqual(key.hex(), case["session_key"])
+                self.assertEqual(vault_sync._tag(key, vault_sync._SENDER_CONFIRMS).hex(), case["sender_tag"])
+                self.assertEqual(vault_sync._tag(key, vault_sync._RECEIVER_CONFIRMS).hex(), case["receiver_tag"])
+                sealed = vault_sync.seal(key, sid, bytes.fromhex(case["payload"]), bytes.fromhex(case["nonce"]))
+                self.assertEqual(sealed.hex(), case["sealed"])
+                self.assertEqual(vault_sync.unseal(key, sid, sealed).hex(), case["payload"])
+
+    def test_elligator2_matches_and_lands_on_the_curve(self) -> None:
+        p, a = vault_sync._FIELD, vault_sync._CURVE_A
+        for case in VECTORS["elligator2"]:
+            u = vault_sync.elligator2(int.from_bytes(bytes.fromhex(case["field_element"]), "little"))
+            self.assertEqual(u.to_bytes(32, "little").hex(), case["u"])
+            self.assertIn(pow((u**3 + a * u * u + u) % p, (p - 1) // 2, p), (0, 1))
+
+    def test_low_order_points_give_no_shared_key(self) -> None:
+        for point in VECTORS["low_order_points"]:
+            self.assertEqual(vault_sync.x25519(b"\x11" * 32, bytes.fromhex(point)), bytes(32))
+
+    def test_a_tampered_vault_is_refused(self) -> None:
+        sealed = bytearray(vault_sync.seal(b"k" * 64, b"s" * 16, b"LPV2 data"))
+        sealed[-1] ^= 1
+        with self.assertRaisesRegex(ValueError, "damaged"):
+            vault_sync.unseal(b"k" * 64, b"s" * 16, bytes(sealed))
+
+
+class _Recorder:
+    """Relays one connection and keeps every byte the receiver sends."""
+
+    def __init__(self, target: int) -> None:
+        self.server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        self.server.bind(("127.0.0.1", 0))
+        self.server.listen(1)
+        self.port = self.server.getsockname()[1]
+        self.sent = bytearray()
+        self.thread = threading.Thread(target=self._relay, args=(target,), daemon=True)
+        self.thread.start()
+
+    def _relay(self, target: int) -> None:
+        client, _address = self.server.accept()
+        upstream = socket.create_connection(("127.0.0.1", target))
+        with client, upstream:
+            def pump(source: socket.socket, sink: socket.socket, keep: bool) -> None:
+                while chunk := source.recv(65536):
+                    if keep:
+                        self.sent.extend(chunk)
+                    sink.sendall(chunk)
+                try:
+                    sink.shutdown(socket.SHUT_WR)
+                except OSError:
+                    pass
+
+            back = threading.Thread(target=pump, args=(upstream, client, False), daemon=True)
+            back.start()
+            pump(client, upstream, True)
+            back.join(timeout=5)
+        self.server.close()
+
+
+class ProtocolVersionTests(unittest.TestCase):
+    payload = b"LPV2" + bytes(range(60))
+
+    def _offer(self) -> vault_sync.VaultOffer:
+        offer = vault_sync.VaultOffer(self.payload, "123456", host="127.0.0.1")
+        offer.start()
+        self.addCleanup(offer.stop)
+        return offer
+
+    def test_the_code_never_crosses_the_network(self) -> None:
+        offer = self._offer()
+        relay = _Recorder(offer.port)
+        received = vault_sync.receive_vault("123456", f"127.0.0.1:{relay.port}", timeout=5)
+        relay.thread.join(timeout=5)
+        self.assertEqual(received, self.payload)
+        self.assertTrue(bytes(relay.sent).startswith(vault_sync.MAGIC_V2))
+        self.assertNotIn(b"123456", bytes(relay.sent))
+
+    def test_a_version_1_receiver_still_gets_the_vault(self) -> None:
+        offer = self._offer()
+        with socket.create_connection(("127.0.0.1", offer.port), timeout=5) as connection:
+            connection.sendall(b"LPS1123456")
+            self.assertEqual(vault_sync._read_exact(connection, 2), b"OK")
+            length = int.from_bytes(vault_sync._read_exact(connection, 4) or b"", "big")
+            self.assertEqual(vault_sync._read_exact(connection, length), self.payload)
+
+    def test_a_version_1_sender_is_reached_by_falling_back(self) -> None:
+        server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        server.bind(("127.0.0.1", 0))
+        server.listen(2)
+        port = server.getsockname()[1]
+        heard: list[bytes] = []
+
+        def old_sender() -> None:
+            for _attempt in range(2):
+                connection, _address = server.accept()
+                with connection:
+                    hello = vault_sync._read_exact(connection, 10) or b""
+                    heard.append(hello)
+                    if hello == b"LPS1123456":
+                        connection.sendall(b"OK" + len(self.payload).to_bytes(4, "big") + self.payload)
+                    else:
+                        connection.sendall(b"NO")
+
+        thread = threading.Thread(target=old_sender, daemon=True)
+        thread.start()
+        try:
+            self.assertEqual(vault_sync.receive_vault("123456", f"127.0.0.1:{port}", timeout=5), self.payload)
+        finally:
+            thread.join(timeout=5)
+            server.close()
+        self.assertEqual([hello[:4] for hello in heard], [b"LPS2", b"LPS1"])
+
+    def test_leaving_after_the_senders_answer_counts_as_a_guess(self) -> None:
+        offer = self._offer()
+        for _attempt in range(vault_sync.MAX_WRONG_CODES):
+            with socket.create_connection(("127.0.0.1", offer.port), timeout=5) as connection:
+                generator = vault_sync.calculate_generator("000000", b"\x01" * 16)
+                connection.sendall(b"LPS2" + b"\x01" * 16 + vault_sync.x25519(b"\x02" * 32, generator))
+                self.assertEqual(vault_sync._read_exact(connection, 2), b"OK")
+                vault_sync._read_exact(connection, 64)
+            _wait_for(lambda: offer.wrong_codes > _attempt)
+        self.assertEqual(offer.wrong_codes, vault_sync.MAX_WRONG_CODES)
+        self.assertEqual(offer.error, vault_sync.TOO_MANY_WRONG_CODES)
+        self.assertFalse(offer.sent)
+
+    def test_a_low_order_point_counts_as_a_guess(self) -> None:
+        offer = self._offer()
+        with socket.create_connection(("127.0.0.1", offer.port), timeout=5) as connection:
+            connection.sendall(b"LPS2" + b"\x01" * 16 + bytes(32))
+            self.assertEqual(vault_sync._read_exact(connection, 2), b"NO")
+        self.assertEqual(offer.wrong_codes, 1)
 
 
 def _free_udp_port() -> int:
