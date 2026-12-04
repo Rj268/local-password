@@ -9,7 +9,7 @@ from i18n import _
 
 PASSPHRASE_TIP = _("Tip: four random words, such as a passphrase from Create, pass. Five or more are stronger.")
 PASSPHRASE_LOSS_WARNING = (
-    _("If you lose both this passphrase and the recovery key, your saved passwords cannot be recovered.")
+    _("If you lose both this passphrase and the recovery key, your vault cannot be recovered.")
 )
 
 

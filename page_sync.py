@@ -317,7 +317,7 @@ class SyncPage:
     def on_sync_now(self, *_args) -> None:
         self._note_activity()
         if not self._unlock_for_folder(_("Unlock the vault to sync it.")):
-            self._folder_note(_("Saved passwords are locked."))
+            self._folder_note(_("The vault is locked."))
             return
         self.run_folder_sync(manual=True)
 

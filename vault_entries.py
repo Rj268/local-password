@@ -185,7 +185,7 @@ def duplicate_entry(
 ) -> list[SavedPassword]:
     """Copy a saved entry under a new name. History and last-used stay on the original."""
     if not any(entry.name == item.name for entry in existing):
-        raise ValueError(_("That saved password is gone."))
+        raise ValueError(_("That login is gone."))
     taken = {name_key(entry.name): index for index, entry in enumerate(existing)}
     stamp = when or utc_now()
     label = _unique_entry_name(item.name, taken, " (copy)")
@@ -217,12 +217,12 @@ def rename_entry(
     """Rename one saved entry. Refuses a name already used by another row."""
     taken = {entry.name for entry in existing}
     if item.name not in taken:
-        raise ValueError(_("That saved password is gone."))
+        raise ValueError(_("That login is gone."))
     label = clean_name(new_name)
     if label == item.name:
         return list(existing)
     if any(name_key(label) == name_key(name) for name in taken if name != item.name):
-        raise ValueError(_("Another saved password already uses that name."))
+        raise ValueError(_("Another login already uses that name."))
     stamp = when or utc_now()
     renamed = replace(item, name=label, modified=stamp)
     return [renamed] + [entry for entry in existing if entry.name != item.name]
@@ -231,7 +231,7 @@ def rename_entry(
 def remove_entry(existing: list[SavedPassword], item: SavedPassword) -> list[SavedPassword]:
     """Drop one saved entry by name."""
     if all(entry.name != item.name for entry in existing):
-        raise ValueError(_("That saved password is gone."))
+        raise ValueError(_("That login is gone."))
     return [entry for entry in existing if entry.name != item.name]
 
 

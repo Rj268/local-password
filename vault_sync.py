@@ -169,7 +169,7 @@ class VaultOffer:
 
     def __init__(self, payload: bytes, code: str | None = None, host: str | None = None) -> None:
         if not payload.startswith(b"LPV"):
-            raise ValueError(_("The saved password file is damaged."))
+            raise ValueError(_("The vault file is damaged."))
         if len(payload) > MAX_VAULT_BYTES:
             raise ValueError(too_large_to_send())
         self.payload = payload
@@ -321,10 +321,10 @@ def _pull(host: str, port: int, code: str, deadline: float) -> bytes:
         if length > MAX_VAULT_BYTES:
             raise ValueError(too_large_to_receive())
         if length < 48:
-            raise ValueError(_("The saved password file is damaged."))
+            raise ValueError(_("The vault file is damaged."))
         blob = _read_exact(connection, length)
         if blob is None or not blob.startswith(b"LPV"):
-            raise ValueError(_("The saved password file is damaged."))
+            raise ValueError(_("The vault file is damaged."))
         return blob
     finally:
         connection.close()

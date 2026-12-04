@@ -8,6 +8,7 @@ Planned as three releases. Rename each heading to `## [VERSION] - DATE` when it 
 
 ### 1.35.0
 
+- Wording: the app now says **vault** for the encrypted store and **logins** for what is in it, instead of mixing in "saved passwords". Desktop's **Lock on open** is now **Ask to unlock when the app opens**, which is what it does: the vault is encrypted on disk either way.
 - Editing has one place: **Edit** changes any field. The separate Rename, Category, Username, URL and Notes actions are gone from **Manage** on desktop and from each entry on Android, and Edit's category buttons now include the categories you made yourself.
 - Linux (.deb): browser fill works. The package left out a file the app needs to answer a browser, so every fill request failed.
 - The browser unlock dialog uses the app's colours; its background and text had drifted slightly.

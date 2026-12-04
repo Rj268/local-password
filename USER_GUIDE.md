@@ -15,7 +15,7 @@ Coming from another password manager? Choose **Import passwords** in the welcome
 - **Create** — Characters or Words. Use the length slider and switches to choose options. Use **Also exclude** when a site rejects certain symbols. Passwords stay masked until you choose **Show**. **Number of passwords** lets you generate a batch.
 - **Vault** — Search and filter saved accounts. Choose **View details** to show account details and password actions. Use the star to mark a favorite. Choose **Edit** to change any field (name, username, website, password, two-factor key, category or notes) in one place. Extra actions such as archive, duplicate, and history are under **Manage**. Long lists show 100 entries at a time; choose **Show more** at the bottom for the next 100. Search updates when you pause typing.
 - **Lock** — Hides the vault until you unlock with the passphrase or recovery key.
-- **Settings → Lock on open** — Optional. When on, the app asks for the passphrase as soon as it starts.
+- **Settings → Ask to unlock when the app opens** — Optional. When on, the app asks for the passphrase as soon as it starts. Your vault is encrypted on disk whether this is on or off.
 - **One window per vault** (desktop) — Opening Local Password again while it is open shows **Local Password is already open**; switch to the window you already have. If another app such as a sync tool replaces the vault file while it is open, your next change is not saved: the window shows the latest version so you can make the change again.
 - **Two-factor codes** — Optional. When a site offers an authenticator app, paste its setup key or `otpauth://` link into **Edit → Two-factor key (TOTP)**. The entry's details then show the current six-digit code and **Copy code**. CSV imports from Bitwarden, 1Password, LastPass, and KeePassXC bring these keys along. Keeping the code in the same vault as the password is convenient but means one passphrase protects both; keep a separate authenticator for accounts where you want two independent factors.
 - **Password health** — Weak means the password is short or follows a common pattern, such as a well-known password, a word with a year, a keyboard run, or a repeat. It is a local estimate, not a guarantee.
@@ -41,7 +41,7 @@ Coming from another password manager? Choose **Import passwords** in the welcome
 
 ## Android lock
 
-- Saved passwords lock after you leave the app, 5 minutes by default. Choose Immediately, 1, 5, or 15 minutes under **Settings → Lock delay**; **Lock now** locks right away. The generator stays usable.
+- The vault locks after you leave the app, 5 minutes by default. Choose Immediately, 1, 5, or 15 minutes under **Settings → Lock delay**; **Lock now** locks right away. The generator stays usable.
 - **Lock the app** (optional) hides the whole app, including the generator, and enables biometric unlock. With it on, the lock delay starts at Immediately unless you chose another.
 
 ## Privacy

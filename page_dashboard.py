@@ -43,7 +43,7 @@ class DashboardPage:
         saved_card.get_style_context().add_class("entry-card")
         self.dashboard_count = gtk.Label(label="0", xalign=0)
         self.dashboard_count.get_style_context().add_class("stat-value")
-        saved_caption = gtk.Label(label=_("Saved passwords"), xalign=0)
+        saved_caption = gtk.Label(label=_("Logins"), xalign=0)
         saved_caption.get_style_context().add_class("stat-label")
         saved_inner.pack_start(self.dashboard_count, False, False, 0)
         saved_inner.pack_start(saved_caption, False, False, 0)
@@ -193,8 +193,8 @@ class DashboardPage:
             )
         else:
             self.dashboard_lede.set_text(
-                _("Open Saved to copy a password or username, or Generate to make another. "
-                "Saved passwords look strong, unique, and recently changed.")
+                _("Open Vault to copy a password or username, or Generate to make another. "
+                "Your logins look strong, unique, and recently changed.")
             )
         self.dashboard_lock_value.set_text(_("Unlocked"))
         self.dashboard_empty.hide()

@@ -98,7 +98,7 @@ object AutofillTrust {
     /** Items with [name]'s password changed; the old one moves to its history. */
     fun updatePassword(items: List<SavedPassword>, name: String, password: String): List<SavedPassword> {
         val current = items.firstOrNull { it.name == name }
-            ?: throw VaultException(VaultText.text("That saved password is gone."))
+            ?: throw VaultException(VaultText.text("That login is gone."))
         val changed = Vault.withChangedPassword(current, password)
         return items.map { if (it.name == name) changed else it }
     }

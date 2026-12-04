@@ -97,7 +97,7 @@ class VaultTest {
             val error = assertThrows<VaultException> {
                 Vault.open("correct horse", malicious)
             }
-            assertEquals("The saved password file is damaged.", error.message)
+            assertEquals("The vault file is damaged.", error.message)
         }
     }
 

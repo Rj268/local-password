@@ -330,7 +330,7 @@ class VaultWriterTest {
     @Test
     fun entryNamedReportsAMissingEntry() {
         val error = assertThrows(VaultException::class.java) { VaultWriter.entryNamed(emptyList(), "Mail") }
-        assertEquals("That saved password is gone.", error.message)
+        assertEquals("That login is gone.", error.message)
     }
 
     private fun entry(name: String) = SavedPassword(name = name, password = "Synthetic-$name-42!")

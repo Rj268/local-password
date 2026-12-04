@@ -764,7 +764,7 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         return False
 
     def maybe_prompt_lock_on_open(self) -> bool:
-        """When Lock on open is on, ask for the passphrase as soon as the window appears."""
+        """When "Ask to unlock when the app opens" is on, ask for the passphrase as soon as the window appears."""
         if not self.preferences.lock_on_open:
             return False
         if self.vault_key is not None or not self.locked:
@@ -807,7 +807,7 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         for line in (
             _("Generate a strong password or word passphrase, then save it under a name."),
             _("The first save asks for a passphrase and shows a recovery key once. Write that key down."),
-            _("Saved passwords stay encrypted. Unlock with the passphrase or recovery key."),
+            _("Your vault stays encrypted. Unlock it with the passphrase or recovery key."),
             _("Use Create for passwords, Vault to search and manage, and Settings for backups."),
             _("Moving from another password manager? Import passwords reads its CSV export."),
         ):
@@ -915,7 +915,7 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
             return True
         self._idle_lock_source = 0
         self._lock_saved()
-        self.status.set_text(_("Saved passwords locked after sitting idle."))
+        self.status.set_text(_("The vault locked after sitting idle."))
         return False
 
     def _schedule_clipboard_clear(self, text: str) -> None:
@@ -1107,7 +1107,7 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         self.page_title.set_text(titles[section])
         self.page_subtitle.set_text({
             "generate": _("Make a password. Save it when you’re ready."),
-            "saved": _("Your saved passwords and account details."),
+            "saved": _("Your logins and account details."),
             "settings": _("Make Local Password work for you."),
             "dashboard": _("Your vault on this computer."),
         }[section])
@@ -1181,7 +1181,7 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         content.set_margin_end(16)
         content.set_spacing(8)
         if message is None and confirm:
-            message = _("Choose a passphrase to lock saved passwords. It is not stored.")
+            message = _("Choose a passphrase to lock the vault. It is not stored.")
         elif message is None:
             message = _("Enter the passphrase or the recovery key.")
         label = gtk.Label(label=message, xalign=0)
@@ -1276,7 +1276,7 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         stack.add_named(content, "key")
         label = gtk.Label(
             label=(
-                _("Write down this recovery key. It opens your saved passwords if you forget the passphrase. "
+                _("Write down this recovery key. It opens your vault if you forget the passphrase. "
                 "It will not be shown again.")
             ),
             xalign=0,
@@ -1415,7 +1415,7 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
             if vault.exists():
                 phrase = self._prompt_passphrase(confirm=False, message=message)
                 if phrase is None:
-                    self.status.set_text(_("Not saved. Saved passwords stay locked."))
+                    self.status.set_text(_("Not saved. The vault stays locked."))
                     return False
                 blob = read_vault_blob()
                 material, items = open_vault_bytes(phrase, blob)
@@ -1473,7 +1473,7 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
             self.status.set_text(str(exc))
             return False
         except OSError:
-            self.status.set_text(_("Could not lock the saved passwords."))
+            self.status.set_text(_("Could not lock the vault."))
             return False
 
     def start_browser_bridge(self) -> bool:
@@ -1611,9 +1611,9 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
     def _clear_stale_lock_status(self) -> None:
         """Drop Generate status text that still says locked after a successful unlock."""
         if self.status.get_text() in (
-            _("Saved passwords are locked."),
-            _("Saved passwords locked after sitting idle."),
-            _("The saved password file is damaged."),
+            _("The vault is locked."),
+            _("The vault locked after sitting idle."),
+            _("The vault file is damaged."),
         ):
             self.status.set_text(_("Generate a password. Name it, then save it."))
 
@@ -1664,7 +1664,7 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
             self.showing_saved = False
             self.save_ready = False
             self.save_button.set_sensitive(False)
-        self.status.set_text(_("Saved passwords are locked."))
+        self.status.set_text(_("The vault is locked."))
         self._update_lock_button()
         if self.section == "dashboard":
             self._refresh_dashboard()

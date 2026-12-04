@@ -100,12 +100,12 @@ def is_vault_blob(blob: bytes) -> bool:
 def read_vault_blob(path: Path | None = None) -> bytes:
     path = vault_path() if path is None else path
     if path.is_symlink():
-        raise ValueError(_("The saved password file is a symbolic link."))
+        raise ValueError(_("The vault file is a symbolic link."))
     if not path.is_file():
         raise ValueError(_("There is no vault on this computer yet."))
     blob = path.read_bytes()
     if not is_vault_blob(blob):
-        raise ValueError(_("The saved password file is damaged."))
+        raise ValueError(_("The vault file is damaged."))
     return blob
 
 
@@ -137,11 +137,11 @@ def load_saved_passwords(path: Path | None = None) -> list[SavedPassword]:
     """
     path = saved_passwords_path() if path is None else path
     if path.is_symlink():
-        raise ValueError(_("The saved password file is a symbolic link."))
+        raise ValueError(_("The vault file is a symbolic link."))
     if not path.exists():
         return []
     if not path.is_file():
-        raise ValueError(_("The saved password file is not a regular file."))
+        raise ValueError(_("The vault file is not a regular file."))
     used: set[str] = set()
     saved: list[SavedPassword] = []
     for line in path.read_text(encoding="utf-8").splitlines():
@@ -170,7 +170,7 @@ def remember_named(
         clean_name(entry_name)
     taken = {name_key(entry.name) for entry in existing}
     if not replace_existing and any(name_key(entry_name) in taken for entry_name in names):
-        raise ValueError(_("A saved password already uses that name. Choose a different name, or use Edit in Vault to update it. Nothing was replaced."))
+        raise ValueError(_("A login already uses that name. Choose a different name, or use Edit in Vault to update it. Nothing was replaced."))
     now = utc_now()
     fresh = [SavedPassword(n, _password_line(p), created=now, modified=now) for n, p in zip(names, passwords)]
     if replace_existing:
@@ -186,9 +186,9 @@ def upsert_entry(existing: list[SavedPassword], item: SavedPassword, *, previous
     """Insert or replace one vault entry. Renames drop the old name."""
     label = clean_name(item.name)
     if any(name_key(entry.name) == name_key(label) and entry.name != previous_name for entry in existing):
-        raise ValueError(_("A saved password already uses that name. Choose a different name. Nothing was replaced."))
+        raise ValueError(_("A login already uses that name. Choose a different name. Nothing was replaced."))
     if previous_name is not None and not any(entry.name == previous_name for entry in existing):
-        raise ValueError(_("That saved password is gone."))
+        raise ValueError(_("That login is gone."))
     now = utc_now()
     drop = {label}
     if previous_name:
@@ -276,7 +276,7 @@ def recovery_sheet_text(recovery_key: str, created: date | None = None) -> str:
     return (
         _(
             "Local Password recovery key\nCreated {value}\n\n{numbered}\n\nThis key opens "
-            "your saved passwords if you forget the passphrase.\nAnyone with this "
+            "your vault if you forget the passphrase.\nAnyone with this "
             "sheet and your vault file can open the vault.\nKeep it somewhere safe "
             "and private. Changing the passphrase replaces this key.\n"
         ).format(value=created.isoformat(), numbered=numbered)
@@ -325,7 +325,7 @@ def new_vault_key(passphrase: str, recovery_key: str, *, n: int = SCRYPT_N) -> V
 
 def _derive_key(passphrase: str, salt: bytes, n: int, r: int, p: int) -> bytes:
     if r != SCRYPT_R or p != SCRYPT_P or n < 2**14 or n > MAX_READ_SCRYPT_N or n & (n - 1):
-        raise ValueError(_("The saved password file is damaged."))
+        raise ValueError(_("The vault file is damaged."))
     kdf = Scrypt(salt=salt, length=32, n=n, r=r, p=p)
     return kdf.derive(passphrase.encode("utf-8"))
 
@@ -372,23 +372,23 @@ def _history_from_json(value: object) -> tuple[PasswordRevision, ...]:
     if value is None:
         return ()
     if not isinstance(value, list):
-        raise ValueError(_("The saved password file is damaged."))
+        raise ValueError(_("The vault file is damaged."))
     revisions: list[PasswordRevision] = []
     for entry in value:
         if not isinstance(entry, dict):
-            raise ValueError(_("The saved password file is damaged."))
+            raise ValueError(_("The vault file is damaged."))
         password = entry.get("password")
         replaced_at = entry.get("replaced_at", "")
         if not isinstance(password, str):
-            raise ValueError(_("The saved password file is damaged."))
+            raise ValueError(_("The vault file is damaged."))
         if replaced_at is None:
             replaced_at = ""
         if not isinstance(replaced_at, str):
-            raise ValueError(_("The saved password file is damaged."))
+            raise ValueError(_("The vault file is damaged."))
         try:
             secret = _password_line(password)
         except ValueError as exc:
-            raise ValueError(_("The saved password file is damaged.")) from exc
+            raise ValueError(_("The vault file is damaged.")) from exc
         if any(secret == kept.password for kept in revisions):
             continue
         revisions.append(PasswordRevision(secret, replaced_at.strip()))
@@ -399,7 +399,7 @@ def _history_from_json(value: object) -> tuple[PasswordRevision, ...]:
 
 def _entry_from_json(entry: dict) -> SavedPassword:
     if not isinstance(entry.get("name"), str) or not isinstance(entry.get("password"), str):
-        raise ValueError(_("The saved password file is damaged."))
+        raise ValueError(_("The vault file is damaged."))
     username = entry.get("username", "")
     url = entry.get("url", "")
     notes = entry.get("notes", "")
@@ -424,13 +424,13 @@ def _entry_from_json(entry: dict) -> SavedPassword:
     if last_used is None:
         last_used = ""
     if not isinstance(username, str) or not isinstance(url, str) or not isinstance(notes, str):
-        raise ValueError(_("The saved password file is damaged."))
+        raise ValueError(_("The vault file is damaged."))
     if not isinstance(category, str) or not isinstance(created, str) or not isinstance(modified, str):
-        raise ValueError(_("The saved password file is damaged."))
+        raise ValueError(_("The vault file is damaged."))
     if not isinstance(last_used, str):
-        raise ValueError(_("The saved password file is damaged."))
+        raise ValueError(_("The vault file is damaged."))
     if not isinstance(favorite, bool) or not isinstance(archived, bool):
-        raise ValueError(_("The saved password file is damaged."))
+        raise ValueError(_("The vault file is damaged."))
     history = _history_from_json(entry.get("history"))
     extras = {
         key: value
@@ -463,20 +463,20 @@ def _decode_saved(raw: bytes) -> list[SavedPassword]:
     try:
         parsed = json.loads(raw.decode("utf-8"))
     except (UnicodeError, json.JSONDecodeError) as exc:
-        raise ValueError(_("The saved password file is damaged.")) from exc
+        raise ValueError(_("The vault file is damaged.")) from exc
     if isinstance(parsed, dict):
         parsed = _entries_from_versioned(parsed)
     if not isinstance(parsed, list):
-        raise ValueError(_("The saved password file is damaged."))
+        raise ValueError(_("The vault file is damaged."))
     saved: list[SavedPassword] = []
     used: set[str] = set()
     for entry in parsed:
         if not isinstance(entry, dict):
-            raise ValueError(_("The saved password file is damaged."))
+            raise ValueError(_("The vault file is damaged."))
         try:
             item = _entry_from_json(entry)
         except ValueError as exc:
-            raise ValueError(_("The saved password file is damaged.")) from exc
+            raise ValueError(_("The vault file is damaged.")) from exc
         if item.name in used:
             continue
         used.add(item.name)
@@ -498,12 +498,12 @@ def _entries_from_versioned(wrapper: dict) -> object:
     """
     version = wrapper.get("version")
     if not isinstance(version, int) or isinstance(version, bool) or version < PLAINTEXT_VERSION:
-        raise ValueError(_("The saved password file is damaged."))
+        raise ValueError(_("The vault file is damaged."))
     if version > PLAINTEXT_VERSION:
         raise ValueError(newer_vault_message())
     meta = wrapper.get("meta", {})
     if not isinstance(meta, dict):
-        raise ValueError(_("The saved password file is damaged."))
+        raise ValueError(_("The vault file is damaged."))
     return wrapper.get("entries")
 
 
@@ -582,7 +582,7 @@ def _wrap_dek(kek: bytes, dek: bytes, header: bytes) -> bytes:
 
 def _unwrap_dek(kek: bytes, wrapped: bytes, header: bytes) -> bytes:
     if len(wrapped) != WRAP_LEN:
-        raise ValueError(_("The saved password file is damaged."))
+        raise ValueError(_("The vault file is damaged."))
     nonce, ciphertext = wrapped[:12], wrapped[12:]
     return AESGCM(kek).decrypt(nonce, ciphertext, header)
 
@@ -725,7 +725,7 @@ def fsync_directory(directory: Path) -> None:
 def _atomic_write_vault(path: Path, blob: bytes) -> None:
     """Commit complete encrypted bytes; failed writes leave the existing vault intact."""
     if path.is_symlink():
-        raise ValueError(_("The saved password file is a symbolic link."))
+        raise ValueError(_("The vault file is a symbolic link."))
     descriptor, temporary = tempfile.mkstemp(prefix=".vault-", suffix=".tmp", dir=path.parent)
     try:
         with os.fdopen(descriptor, "wb") as stream:
@@ -734,7 +734,7 @@ def _atomic_write_vault(path: Path, blob: bytes) -> None:
             os.fsync(stream.fileno())
         # Recheck before replacement, including dangling symbolic links.
         if path.is_symlink():
-            raise ValueError(_("The saved password file is a symbolic link."))
+            raise ValueError(_("The vault file is a symbolic link."))
         os.replace(temporary, path)
     finally:
         try:
@@ -800,7 +800,7 @@ def backup_vault_file(
     """
     path = vault_path() if path is None else path
     if path.is_symlink():
-        raise ValueError(_("The saved password file is a symbolic link."))
+        raise ValueError(_("The vault file is a symbolic link."))
     if not path.is_file():
         return None
     blob = path.read_bytes()
@@ -904,7 +904,7 @@ def write_vault(
     A key from an LPV1 vault, which has no recovery key, is refused: LPV1 is read only.
     """
     if material is None:
-        raise ValueError(_("Saved passwords are locked. Unlock them and try again."))
+        raise ValueError(_("The vault is locked. Unlock it and try again."))
     if not material.recovery_wrap:
         raise ValueError(LEGACY_READ_ONLY_MESSAGE)
     path = vault_path() if path is None else path
@@ -915,7 +915,7 @@ def write_vault(
     except OSError:
         pass
     if path.is_symlink():
-        raise ValueError(_("The saved password file is a symbolic link."))
+        raise ValueError(_("The vault file is a symbolic link."))
     header = _v2_header(material.n, material.r, material.p, material.salt, material.recovery_salt)
     associated = header + material.passphrase_wrap + material.recovery_wrap
     body = material.passphrase_wrap + material.recovery_wrap
@@ -972,21 +972,21 @@ def open_vault(secret: str, path: Path | None = None) -> tuple[VaultKey, list[Sa
     """Unlock saved passwords. A wrong passphrase or recovery key raises ValueError."""
     path = vault_path() if path is None else path
     if path.is_symlink():
-        raise ValueError(_("The saved password file is a symbolic link."))
+        raise ValueError(_("The vault file is a symbolic link."))
     if not path.is_file():
-        raise ValueError(_("The saved password file is damaged."))
+        raise ValueError(_("The vault file is damaged."))
     return open_vault_bytes(secret, path.read_bytes())
 
 
 def open_vault_bytes(secret: str, blob: bytes) -> tuple[VaultKey, list[SavedPassword]]:
     """Unlock a vault that is already in memory."""
     if len(secret) < MIN_PASSPHRASE_LENGTH:
-        raise ValueError(_("That passphrase or recovery key did not unlock the saved passwords."))
+        raise ValueError(_("That passphrase or recovery key did not unlock the vault."))
     if blob.startswith(VAULT_MAGIC_V2):
         return _open_vault_v2(secret, blob)
     if blob.startswith(VAULT_MAGIC):
         return _open_vault_v1(secret, blob)
-    raise ValueError(_("The saved password file is damaged."))
+    raise ValueError(_("The vault file is damaged."))
 
 
 def items_from_same_vault(blob: bytes, material: VaultKey) -> list[SavedPassword] | None:
@@ -1006,7 +1006,7 @@ def _sealed_prefix(material: VaultKey) -> bytes:
 def seal_bytes(material: VaultKey, raw: bytes) -> bytes:
     """Seal plaintext in the same LPV2 envelope, with the same key, as saved.vault."""
     if material is None or not material.recovery_wrap:
-        raise ValueError(_("Saved passwords are locked. Unlock them and try again."))
+        raise ValueError(_("The vault is locked. Unlock it and try again."))
     prefix = _sealed_prefix(material)
     nonce = os.urandom(12)
     return prefix + nonce + AESGCM(material.key).encrypt(nonce, raw, prefix)
@@ -1024,12 +1024,12 @@ def same_key_bytes(blob: bytes, material: VaultKey) -> bytes | None:
     if not blob.startswith(prefix):
         return None
     if len(blob) < len(prefix) + 12 + 16:
-        raise ValueError(_("The saved password file is damaged."))
+        raise ValueError(_("The vault file is damaged."))
     nonce = blob[len(prefix) : len(prefix) + 12]
     try:
         return AESGCM(material.key).decrypt(nonce, blob[len(prefix) + 12 :], prefix)
     except InvalidTag as exc:
-        raise ValueError(_("The saved password file is damaged.")) from exc
+        raise ValueError(_("The vault file is damaged.")) from exc
 
 
 def merge_saved(
@@ -1343,7 +1343,7 @@ def format_password_csv(items: list[SavedPassword], spreadsheet_safe: bool = Fal
     so it is meant for files that will be opened in a spreadsheet.
     """
     if not items:
-        raise ValueError(_("There are no saved passwords to export."))
+        raise ValueError(_("There are no logins to export."))
     buffer = io.StringIO()
     writer = csv.writer(buffer, lineterminator="\n")
     writer.writerow(["name", "username", "password", "url", "notes", "category", "totp"])
@@ -1369,12 +1369,12 @@ def store_vault_blob(
     raises VaultChangedError instead of writing when the file on disk differs.
     """
     if not blob.startswith((VAULT_MAGIC, VAULT_MAGIC_V2)):
-        raise ValueError(_("The saved password file is damaged."))
+        raise ValueError(_("The vault file is damaged."))
     path = vault_path() if path is None else path
     directory = path.parent
     directory.mkdir(parents=True, exist_ok=True)
     if path.is_symlink():
-        raise ValueError(_("The saved password file is a symbolic link."))
+        raise ValueError(_("The vault file is a symbolic link."))
     with _vault_write_lock(path):
         if expect_fingerprint is not _ANY_FINGERPRINT and vault_fingerprint(path) != expect_fingerprint:
             raise VaultChangedError(VAULT_CHANGED_MESSAGE)
@@ -1384,7 +1384,7 @@ def store_vault_blob(
 
 def _open_vault_v1(passphrase: str, blob: bytes) -> tuple[VaultKey, list[SavedPassword]]:
     if len(blob) < 44 + 16:
-        raise ValueError(_("The saved password file is damaged."))
+        raise ValueError(_("The vault file is damaged."))
     n = int.from_bytes(blob[4:8], "big")
     r = int.from_bytes(blob[8:12], "big")
     p = int.from_bytes(blob[12:16], "big")
@@ -1399,9 +1399,9 @@ def _open_vault_v1(passphrase: str, blob: bytes) -> tuple[VaultKey, list[SavedPa
         except InvalidTag:
             continue
         except ValueError as exc:
-            raise ValueError(_("The saved password file is damaged.")) from exc
+            raise ValueError(_("The vault file is damaged.")) from exc
         return VaultKey(key, salt, n, r, p), _decode_saved(raw)
-    raise ValueError(_("That passphrase did not unlock the saved passwords."))
+    raise ValueError(_("That passphrase did not unlock the vault."))
 
 
 def _open_vault_v2(secret: str, blob: bytes) -> tuple[VaultKey, list[SavedPassword]]:
@@ -1412,10 +1412,10 @@ def _open_vault_v2(secret: str, blob: bytes) -> tuple[VaultKey, list[SavedPasswo
 def open_sealed_bytes(secret: str, blob: bytes) -> tuple[VaultKey, bytes]:
     """Unlock an LPV2 envelope and return its key material and plaintext."""
     if len(secret) < MIN_PASSPHRASE_LENGTH or not blob.startswith(VAULT_MAGIC_V2):
-        raise ValueError(_("That passphrase or recovery key did not unlock the saved passwords."))
+        raise ValueError(_("That passphrase or recovery key did not unlock the vault."))
     fixed = 48 + WRAP_LEN + WRAP_LEN + 12
     if len(blob) < fixed + 16:
-        raise ValueError(_("The saved password file is damaged."))
+        raise ValueError(_("The vault file is damaged."))
     n = int.from_bytes(blob[4:8], "big")
     r = int.from_bytes(blob[8:12], "big")
     p = int.from_bytes(blob[12:16], "big")
@@ -1443,7 +1443,7 @@ def open_sealed_bytes(secret: str, blob: bytes) -> tuple[VaultKey, bytes]:
             header,
         )
     if dek is None:
-        raise ValueError(_("That passphrase or recovery key did not unlock the saved passwords."))
+        raise ValueError(_("That passphrase or recovery key did not unlock the vault."))
     try:
         raw = AESGCM(dek).decrypt(nonce, ciphertext, associated)
     except InvalidTag as exc:
@@ -1476,7 +1476,7 @@ def _unlock_dek(
     except InvalidTag:
         return None
     except ValueError as exc:
-        raise ValueError(_("The saved password file is damaged.")) from exc
+        raise ValueError(_("The vault file is damaged.")) from exc
 
 
 def erase_saved_file(path: Path) -> None:
@@ -1484,7 +1484,7 @@ def erase_saved_file(path: Path) -> None:
     if not path.exists():
         return
     if path.is_symlink() or not path.is_file():
-        raise ValueError(_("The saved password file is a symbolic link."))
+        raise ValueError(_("The vault file is a symbolic link."))
     size = path.stat().st_size
     flags = os.O_WRONLY
     if hasattr(os, "O_NOFOLLOW"):

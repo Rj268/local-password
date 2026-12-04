@@ -282,7 +282,7 @@ class SettingsPage:
         opened_fingerprint = hashlib.sha256(blob).hexdigest()
         new_phrase = self._prompt_passphrase(
             confirm=True,
-            message=_("Choose a new passphrase to lock saved passwords. It is not stored."),
+            message=_("Choose a new passphrase to lock the vault. It is not stored."),
         )
         if new_phrase is None:
             return
@@ -730,7 +730,7 @@ class SettingsPage:
                 self._sync_note(_("Unlock the vault before exporting a CSV."))
                 return
         if not self.saved:
-            self._sync_note(_("There are no saved passwords to export."))
+            self._sync_note(_("There are no logins to export."))
             return
         confirm = gtk.MessageDialog(
             transient_for=self.window,
@@ -864,7 +864,7 @@ class SettingsPage:
         self.confirm_reveal_button.connect("notify::active", lambda button, _: self._on_confirm_reveal_toggled(button))
 
         self.lock_on_open_button = self._switch_row(
-            security, _("Lock on open"), self.preferences.lock_on_open
+            security, _("Ask to unlock when the app opens"), self.preferences.lock_on_open
         )
         self.lock_on_open_button.connect("notify::active", lambda button, _: self._on_lock_on_open_toggled(button))
 

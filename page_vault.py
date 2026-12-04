@@ -98,7 +98,7 @@ class VaultPage:
 
     def _build_manager(self, page) -> None:
         gtk = self.gtk
-        self.saved_heading = gtk.Label(label=_("Saved passwords"), xalign=0)
+        self.saved_heading = gtk.Label(label=_("Logins"), xalign=0)
         self.saved_heading.get_style_context().add_class("section-title")
         page.pack_start(self.saved_heading, False, False, 0)
         saved_lede = gtk.Label(
@@ -137,7 +137,7 @@ class VaultPage:
         self.find_entry = gtk.Entry()
         self.find_entry.set_placeholder_text(_("Search name, username, URL, notes, category"))
         self.find_entry.connect("changed", self._on_search_changed)
-        set_accessible_name(self.find_entry, _("Search saved passwords"))
+        set_accessible_name(self.find_entry, _("Search logins"))
         page.pack_start(self.find_entry, False, False, 0)
 
         filter_row = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=8)
@@ -242,10 +242,10 @@ class VaultPage:
         plain = saved_passwords_path()
         try:
             if vault.is_symlink() or (plain.is_symlink() and not vault.exists()):
-                raise ValueError(_("The saved password file is a symbolic link."))
+                raise ValueError(_("The vault file is a symbolic link."))
             if vault.exists() or (plain.exists() and plain.is_file()):
                 self.locked = True
-                self.status.set_text(_("Saved passwords are locked."))
+                self.status.set_text(_("The vault is locked."))
         except ValueError as exc:
             self.locked = True
             self.status.set_text(str(exc))
@@ -306,7 +306,7 @@ class VaultPage:
             self.saved_heading.set_text(_("Saved"))
             self.saved_heading.show()
             self.manager_message.set_text(
-                _("Saved passwords are locked. The passphrase or the recovery key opens all of them. ")
+                _("The vault is locked. The passphrase or the recovery key opens it. ")
                 + PASSPHRASE_LOSS_WARNING
             )
             self.manager_message.show()
@@ -390,9 +390,9 @@ class VaultPage:
             if archived_only:
                 self.manager_message.set_text(_("No archived password matches that search."))
             elif attention_only:
-                self.manager_message.set_text(_("No saved password needs attention for that filter."))
+                self.manager_message.set_text(_("No login needs attention for that filter."))
             else:
-                self.manager_message.set_text(_("No saved password matches that search."))
+                self.manager_message.set_text(_("No login matches that search."))
             self.manager_message.show()
             if query.strip():
                 self._show_clear_search()
@@ -726,11 +726,11 @@ class VaultPage:
         """Star or clear Favorite on a Saved row without opening Edit."""
         self._note_activity()
         if self.vault_key is None:
-            self.status.set_text(_("Saved passwords are locked."))
+            self.status.set_text(_("The vault is locked."))
             return
         current = next((entry for entry in self.saved if entry.name == item.name), None)
         if current is None:
-            self.status.set_text(_("That saved password is gone."))
+            self.status.set_text(_("That login is gone."))
             return
         try:
             updated = toggle_entry_favorite(self.saved, current)
@@ -751,11 +751,11 @@ class VaultPage:
         """Archive or unarchive a Saved row without opening Edit."""
         self._note_activity()
         if self.vault_key is None:
-            self.status.set_text(_("Saved passwords are locked."))
+            self.status.set_text(_("The vault is locked."))
             return
         current = next((entry for entry in self.saved if entry.name == item.name), None)
         if current is None:
-            self.status.set_text(_("That saved password is gone."))
+            self.status.set_text(_("That login is gone."))
             return
         try:
             updated = toggle_entry_archived(self.saved, current)
@@ -776,11 +776,11 @@ class VaultPage:
         """Copy a Saved row under a new name ending in (copy)."""
         self._note_activity()
         if self.vault_key is None:
-            self.status.set_text(_("Saved passwords are locked."))
+            self.status.set_text(_("The vault is locked."))
             return
         current = next((entry for entry in self.saved if entry.name == item.name), None)
         if current is None:
-            self.status.set_text(_("That saved password is gone."))
+            self.status.set_text(_("That login is gone."))
             return
         try:
             updated = duplicate_entry(self.saved, current)
@@ -799,7 +799,7 @@ class VaultPage:
 
     def _confirm_breach_check(self, *, one: bool) -> bool:
         gtk = self.gtk
-        title = _("Check one password for breaches?") if one else _("Check saved passwords for breaches?")
+        title = _("Check one password for breaches?") if one else _("Check your logins for breaches?")
         dialog = gtk.Dialog(title=title, transient_for=self.window, modal=True)
         dialog.add_button(_("Cancel"), gtk.ResponseType.CANCEL)
         dialog.add_button(_("Check"), gtk.ResponseType.OK)
@@ -833,7 +833,7 @@ class VaultPage:
     def on_check_breaches(self, *_args) -> None:
         self._note_activity()
         if self.vault_key is None:
-            self.status.set_text(_("Unlock saved passwords before checking for breaches."))
+            self.status.set_text(_("Unlock the vault before checking for breaches."))
             return
         if self._breach_check_running:
             self.status.set_text(_("A breach check is already running."))
@@ -850,7 +850,7 @@ class VaultPage:
     def on_check_breach_one(self, item: SavedPassword) -> None:
         self._note_activity()
         if self.vault_key is None:
-            self.status.set_text(_("Unlock saved passwords before checking for breaches."))
+            self.status.set_text(_("Unlock the vault before checking for breaches."))
             return
         if self._breach_check_running:
             self.status.set_text(_("A breach check is already running."))
@@ -958,7 +958,7 @@ class VaultPage:
     def on_replace_password(self, item: SavedPassword) -> None:
         self._note_activity()
         if self.vault_key is None:
-            self.status.set_text(_("Saved passwords are locked."))
+            self.status.set_text(_("The vault is locked."))
             return
         if not self._confirm_replace_password(item):
             return
@@ -1004,7 +1004,7 @@ class VaultPage:
     def on_previous_passwords(self, item: SavedPassword) -> None:
         self._note_activity()
         if self.vault_key is None:
-            self.status.set_text(_("Saved passwords are locked."))
+            self.status.set_text(_("The vault is locked."))
             return
         if not item.history:
             self.status.set_text(_("There is no previous password for that entry."))
@@ -1079,11 +1079,11 @@ class VaultPage:
 
     def _restore_previous(self, item: SavedPassword, index: int) -> None:
         if self.vault_key is None:
-            self.status.set_text(_("Saved passwords are locked."))
+            self.status.set_text(_("The vault is locked."))
             return
         current = next((entry for entry in self.saved if entry.name == item.name), None)
         if current is None:
-            self.status.set_text(_("That saved password is gone."))
+            self.status.set_text(_("That login is gone."))
             return
         try:
             updated = restore_entry_password(self.saved, current, index)
@@ -1197,11 +1197,11 @@ class VaultPage:
 
     def on_remove(self, name: str) -> None:
         if self.vault_key is None:
-            self.status.set_text(_("Saved passwords are locked."))
+            self.status.set_text(_("The vault is locked."))
             return
         current = next((entry for entry in self.saved if entry.name == name), None)
         if current is None:
-            self.status.set_text(_("That saved password is gone."))
+            self.status.set_text(_("That login is gone."))
             return
         if not self._confirm_remove(name):
             return
@@ -1212,7 +1212,7 @@ class VaultPage:
             self.status.set_text(str(exc))
             return
         except OSError:
-            self.status.set_text(_("Could not remove the saved password."))
+            self.status.set_text(_("Could not remove the login."))
             return
         self.saved = updated
         self.removed_entry = current
@@ -1231,7 +1231,7 @@ class VaultPage:
         """Restore the last removed Saved entry."""
         self._note_activity()
         if self.vault_key is None:
-            self.status.set_text(_("Saved passwords are locked."))
+            self.status.set_text(_("The vault is locked."))
             return
         item = self.removed_entry
         if item is None:
@@ -1258,7 +1258,7 @@ class VaultPage:
 
     def _confirm_remove(self, name: str) -> bool:
         gtk = self.gtk
-        dialog = gtk.Dialog(title=_("Remove saved password"), transient_for=self.window, modal=True)
+        dialog = gtk.Dialog(title=_("Remove login"), transient_for=self.window, modal=True)
         self._match_dialog(dialog)
         dialog.add_button(_("Cancel"), gtk.ResponseType.CANCEL)
         remove = dialog.add_button(_("Remove"), gtk.ResponseType.OK)
@@ -1315,7 +1315,7 @@ class VaultPage:
 
     def on_edit_entry(self, item: SavedPassword) -> None:
         if self.vault_key is None:
-            self.status.set_text(_("Saved passwords are locked."))
+            self.status.set_text(_("The vault is locked."))
             return
         edited = self._edit_entry_dialog(item)
         if edited is None:
@@ -1362,7 +1362,7 @@ class VaultPage:
         self,
         item: SavedPassword,
         *,
-        title: str = _("Edit saved password"),
+        title: str = _("Edit login"),
         require_password: bool = False,
     ) -> SavedPassword | None:
         gtk = self.gtk
@@ -1493,7 +1493,7 @@ class VaultPage:
             if any(
                 name_key(entry.name) == name_key(edited.name) and entry.name != item.name for entry in self.saved
             ):
-                problem.set_text(_("Another saved password already uses that name."))
+                problem.set_text(_("Another login already uses that name."))
                 continue
             dialog.destroy()
             return edited

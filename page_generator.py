@@ -585,8 +585,12 @@ class GeneratorPage:
             dialog = self.gtk.MessageDialog(transient_for=self.window, modal=True,
                 message_type=self.gtk.MessageType.WARNING, buttons=self.gtk.ButtonsType.NONE,
                 text=_("Replace existing password?"))
-            dialog.format_secondary_text(_("Already saved: ") + ", ".join(conflicts) +
-                _("\n\nReplace only the password with the generated value? Account details stay unchanged. The old password stays under Previous. Update the website separately."))
+            dialog.format_secondary_text(
+                _(
+                    "Already saved: {names}\n\nReplace only the password with the generated value? Account "
+                    "details stay unchanged. The old password stays under Previous. Update the website separately."
+                ).format(names=", ".join(conflicts))
+            )
             dialog.add_button(_("Cancel"), self.gtk.ResponseType.CANCEL)
             dialog.add_button(_("Replace password"), self.gtk.ResponseType.OK)
             dialog.set_default_response(self.gtk.ResponseType.CANCEL)

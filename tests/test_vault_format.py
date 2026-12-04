@@ -121,7 +121,7 @@ class VaultFormatTests(unittest.TestCase):
                     got = "newer" if str(exc) == app.newer_vault_message() else "damaged"
                     self.assertIn(got, ("newer", "damaged"))
                     if got == "damaged":
-                        self.assertEqual(str(exc), "The saved password file is damaged.")
+                        self.assertEqual(str(exc), "The vault file is damaged.")
                 else:
                     got = "opens"
                     self.assertEqual([item.name for item in items], case["names"])

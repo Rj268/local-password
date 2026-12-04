@@ -2314,7 +2314,7 @@ class VaultSafetyWindowTests(unittest.TestCase):
         self.assertNotIn("safety", seen)
         self.assertIsNone(w.vault_key)
         self.assertEqual(w.saved, [])
-        self.assertEqual(w.status.get_text(), "Saved passwords locked after sitting idle.")
+        self.assertEqual(w.status.get_text(), "The vault locked after sitting idle.")
         self.assertEqual(password_app.vault_path().read_bytes(), self.before)
 
     def test_typing_in_a_dialog_counts_as_activity(self):

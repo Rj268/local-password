@@ -44,7 +44,7 @@ Chrome, Brave, and Firefox integration is a [development preview](extensions/REA
 
 ## Privacy and recovery
 
-Saved passwords stay in a local encrypted vault. Keep an encrypted backup and the recovery key shown during setup. Losing both the passphrase and recovery key prevents unlocking the vault. CSV exports contain plaintext passwords.
+Your logins stay in a local encrypted vault. Keep an encrypted backup and the recovery key shown during setup. Losing both the passphrase and recovery key prevents unlocking the vault. CSV exports contain plaintext passwords.
 
 Optional breach checks contact Have I Been Pwned using a short hash prefix. Clipboard clearing is best-effort. The project has not published an independent security audit. Read the [privacy policy](PRIVACY.md) and [security notes](SECURITY.md). Privacy questions and private security reports can go to **rj268.dev@proton.me**.
 
