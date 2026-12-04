@@ -14,9 +14,12 @@ from pathlib import Path
 from unittest.mock import patch
 
 import breach_check
+import folder_sync
 import password_app
+import preferences
 import vault_health
 import vault_model
+import vault_store
 
 ROOT = Path(__file__).resolve().parents[1]
 PASSWORD = "password"
@@ -49,7 +52,7 @@ class ModuleBoundaryTests(unittest.TestCase):
         script = (
             "import sys\n"
             "sys.modules['gi'] = None\n"
-            "import vault_model, breach_check, vault_health\n"
+            "import vault_model, breach_check, vault_health, vault_store, preferences, folder_sync\n"
             "assert 'password_app' not in sys.modules\n"
             "assert 'gi' not in [name for name, module in sys.modules.items() if module is not None]\n"
             "print('ok')\n"
@@ -64,6 +67,7 @@ class ModuleBoundaryTests(unittest.TestCase):
         moved = {
             vault_model: [
                 "PasswordRevision", "SavedPassword", "utc_now", "stamp_date", "active_saved_entries",
+                "clean_name", "clean_url", "with_changed_password", "MAX_NOTES_LENGTH",
             ],
             breach_check: [
                 "HIBP_RANGE_URL", "HIBP_TIMEOUT_SECONDS", "password_sha1_hex", "match_hibp_range",
@@ -75,15 +79,33 @@ class ModuleBoundaryTests(unittest.TestCase):
                 "entry_is_stale", "stale_warning_for", "stale_password_names", "HealthIndex",
                 "entry_needs_attention", "password_health_summary",
             ],
+            vault_store: [
+                "VaultKey", "write_vault", "open_vault", "vault_path", "same_key_bytes", "seal_bytes",
+                "open_sealed_bytes", "read_password_csv", "merge_with_report", "InstanceLock", "_entry_to_json",
+                "_encode_saved", "backup_vault_file", "fsync_directory", "SCRYPT_N", "LEGACY_READ_ONLY_MESSAGE",
+            ],
+            preferences: [
+                "Preferences", "load_preferences", "store_preferences", "load_appearance_mode", "THEME_DARK",
+                "AUTO_LOCK_OPTIONS", "load_onboarding_done",
+            ],
         }
         for module, names in moved.items():
             for name in names:
                 with self.subTest(name=name):
                     self.assertIs(getattr(password_app, name), getattr(module, name))
 
+    def test_folder_sync_uses_the_vault_store_not_the_window(self) -> None:
+        source = (ROOT / "folder_sync.py").read_text(encoding="utf-8")
+        self.assertNotIn("password_app", source)
+        self.assertIs(folder_sync.same_key_bytes, vault_store.same_key_bytes)
+        self.assertIs(folder_sync.fsync_directory, vault_store.fsync_directory)
+
     def test_each_name_is_defined_in_one_place(self) -> None:
         source = (ROOT / "password_app.py").read_text(encoding="utf-8")
-        for name in ("class SavedPassword", "class HealthIndex", "def fetch_hibp_range", "def utc_now"):
+        for name in (
+            "class SavedPassword", "class HealthIndex", "def fetch_hibp_range", "def utc_now",
+            "class VaultKey", "def write_vault", "class Preferences", "def clean_name",
+        ):
             with self.subTest(name=name):
                 self.assertNotIn(f"\n{name}", source)
 

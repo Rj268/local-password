@@ -1,4 +1,4 @@
-"""Saved entry records and the timestamps stored on them. No I/O."""
+"""Saved entry records, the timestamps stored on them, and the checks on each field. No I/O."""
 
 from __future__ import annotations
 
@@ -6,7 +6,30 @@ import unicodedata
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 
+from i18n import _
+
 MAX_NAME_LENGTH = 80
+MAX_USERNAME_LENGTH = 200
+MAX_URL_LENGTH = 500
+MAX_NOTES_LENGTH = 2000
+MAX_CATEGORY_LENGTH = 40
+KNOWN_ENTRY_KEYS = frozenset(
+    {
+        "name",
+        "password",
+        "username",
+        "url",
+        "notes",
+        "category",
+        "favorite",
+        "archived",
+        "created",
+        "modified",
+        "history",
+        "last_used",
+    }
+)
+MAX_PASSWORD_HISTORY = 5
 
 
 @dataclass(frozen=True)
@@ -96,3 +119,87 @@ def distinct_names(items: list[SavedPassword]) -> list[SavedPassword]:
             keys.add(name_key(fresh))
             result[index] = replace(items[index], name=fresh)
     return result
+
+
+def clean_username(value: str) -> str:
+    text = value.strip()
+    if len(text) > MAX_USERNAME_LENGTH:
+        raise ValueError(_("The username must be {MAX_USERNAME_LENGTH} characters or fewer.").format(MAX_USERNAME_LENGTH=MAX_USERNAME_LENGTH))
+    return text
+
+
+def clean_url(value: str) -> str:
+    text = value.strip()
+    if len(text) > MAX_URL_LENGTH:
+        raise ValueError(_("The URL must be {MAX_URL_LENGTH} characters or fewer.").format(MAX_URL_LENGTH=MAX_URL_LENGTH))
+    return text
+
+
+def clean_notes(value: str) -> str:
+    text = value.replace("\r\n", "\n").replace("\r", "\n").strip()
+    if len(text) > MAX_NOTES_LENGTH:
+        raise ValueError(_("Notes must be {MAX_NOTES_LENGTH} characters or fewer.").format(MAX_NOTES_LENGTH=MAX_NOTES_LENGTH))
+    return text
+
+
+def clean_category(value: str) -> str:
+    text = " ".join(value.strip().split())
+    if len(text) > MAX_CATEGORY_LENGTH:
+        raise ValueError(_("The category must be {MAX_CATEGORY_LENGTH} characters or fewer.").format(MAX_CATEGORY_LENGTH=MAX_CATEGORY_LENGTH))
+    return text
+
+
+def _history_after_change(
+    old_password: str,
+    history: tuple[PasswordRevision, ...],
+    *,
+    replaced_at: str | None = None,
+) -> tuple[PasswordRevision, ...]:
+    """Push the old password onto history, newest first, capped."""
+    secret = _password_line(old_password)
+    when = replaced_at or utc_now()
+    revisions: list[PasswordRevision] = [PasswordRevision(secret, when)]
+    for item in history:
+        try:
+            previous = _password_line(item.password)
+        except ValueError:
+            continue
+        if previous == secret:
+            continue
+        if any(previous == kept.password for kept in revisions):
+            continue
+        revisions.append(PasswordRevision(previous, item.replaced_at))
+        if len(revisions) >= MAX_PASSWORD_HISTORY:
+            break
+    return tuple(revisions[:MAX_PASSWORD_HISTORY])
+
+
+def with_changed_password(item: SavedPassword, new_password: str) -> SavedPassword:
+    """Swap the password and keep the old one in history."""
+    secret = _password_line(new_password)
+    if secret == item.password:
+        return item
+    return replace(
+        item,
+        password=secret,
+        modified=utc_now(),
+        history=_history_after_change(item.password, item.history),
+    )
+
+
+def clean_name(name: str) -> str:
+    """Collapse a purpose label to one short line."""
+    if "\n" in name or "\r" in name:
+        raise ValueError(_("The name must be a single line."))
+    cleaned = " ".join(name.split())
+    if not cleaned:
+        raise ValueError(_("Name this password so you can recognize it later."))
+    if len(cleaned) > MAX_NAME_LENGTH:
+        raise ValueError(_("The name must be {MAX_NAME_LENGTH} characters or fewer.").format(MAX_NAME_LENGTH=MAX_NAME_LENGTH))
+    return cleaned
+
+
+def _password_line(password: str) -> str:
+    if not password or "\n" in password or "\r" in password:
+        raise ValueError(_("A saved password must be a single line."))
+    return password

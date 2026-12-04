@@ -20,7 +20,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-import password_app as app  # noqa: E402
+import vault_store as app  # noqa: E402
 from legacy_vault import legacy_key, seal_legacy  # noqa: E402
 
 OUT = ROOT / "android/vault/src/test/resources/format_vectors.json"

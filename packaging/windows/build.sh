@@ -66,6 +66,8 @@ MSYS2_ARG_CONV_EXCL='*' python -m PyInstaller --noconfirm --windowed --onedir --
   --hidden-import vault_sync \
   --hidden-import folder_sync \
   --hidden-import vault_model \
+  --hidden-import vault_store \
+  --hidden-import preferences \
   --hidden-import vault_health \
   --hidden-import breach_check \
   --hidden-import update_check \

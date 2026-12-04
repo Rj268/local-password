@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-import password_app as app  # noqa: E402
+import vault_store as app  # noqa: E402
 
 
 def legacy_key(passphrase: str, *, n: int = app.SCRYPT_N) -> app.VaultKey:

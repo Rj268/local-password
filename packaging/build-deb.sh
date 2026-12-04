@@ -33,6 +33,8 @@ install -m 0644 \
   "$ROOT/vault_sync.py" \
   "$ROOT/folder_sync.py" \
   "$ROOT/vault_model.py" \
+  "$ROOT/vault_store.py" \
+  "$ROOT/preferences.py" \
   "$ROOT/vault_health.py" \
   "$ROOT/breach_check.py" \
   "$ROOT/update_check.py" \

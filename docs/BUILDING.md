@@ -26,8 +26,10 @@ coverage run -m unittest discover -s tests -t . && coverage report
 
 ## Desktop code layout
 
-- `password_app.py` — the GTK window, vault file format, backups, sync, and settings.
-- `vault_model.py` — the saved entry records. No I/O.
+- `password_app.py` — the GTK window.
+- `vault_model.py` — the saved entry records and the checks on each field. No I/O.
+- `vault_store.py` — the vault file: format, keys, write lock, backups, merges, and CSV import and export. No GTK.
+- `preferences.py` — this computer's settings (appearance, onboarding, Settings page choices). They hold no passwords.
 - `vault_health.py` — weak, reused, stale, and breached checks. `HealthIndex` groups reused passwords once per list so checking every entry stays linear.
 - `breach_check.py` — the Have I Been Pwned range client; the only desktop module that calls that service.
 - `update_check.py` — the optional check for a newer release; the only desktop module that contacts GitHub. It never downloads anything.

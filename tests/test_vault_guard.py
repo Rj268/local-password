@@ -157,7 +157,7 @@ class FingerprintTests(GuardTestCase):
         self.write("Mail")
         seen = password_app.vault_fingerprint()
         unsupported = OSError(errno.ENOLCK, "No locks available")
-        with patch("password_app._lock_stream", side_effect=unsupported):
+        with patch("vault_store._lock_stream", side_effect=unsupported):
             self.write("Mail", "Bank", expect_fingerprint=seen)
             self.assertEqual(self.names_on_disk(), ["Mail", "Bank"])
             with self.assertRaises(password_app.VaultChangedError):
@@ -166,7 +166,7 @@ class FingerprintTests(GuardTestCase):
 
     def test_other_lock_failures_stop_the_save(self) -> None:
         self.write("Mail")
-        with patch("password_app._lock_stream", side_effect=OSError(errno.EIO, "I/O error")):
+        with patch("vault_store._lock_stream", side_effect=OSError(errno.EIO, "I/O error")):
             with self.assertRaises(OSError):
                 self.write("Mail", "Bank")
         self.assertEqual(self.names_on_disk(), ["Mail"])
@@ -226,7 +226,7 @@ class InstanceLockTests(GuardTestCase):
         for code, opens in cases:
             with self.subTest(errno=errno.errorcode[code]):
                 lock = password_app.InstanceLock(password_app.instance_lock_path())
-                with patch("password_app._lock_stream", side_effect=OSError(code, "lock")):
+                with patch("vault_store._lock_stream", side_effect=OSError(code, "lock")):
                     self.assertIs(lock.acquire(), opens)
                 lock.release()
 

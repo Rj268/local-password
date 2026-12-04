@@ -331,7 +331,7 @@ class FolderSyncWindowTests(unittest.TestCase):
     def test_unchanged_peer_files_are_not_opened_again(self) -> None:
         self.start_syncing("laptop", "desktop")
         laptop = self.windows["laptop"]
-        with self.on("desktop"), patch.object(password_app, "same_key_bytes", wraps=password_app.same_key_bytes) as opened:
+        with self.on("desktop"), patch.object(sync, "same_key_bytes", wraps=sync.same_key_bytes) as opened:
             self.sync("desktop")
             self.sync("desktop")
         # Each run opens this device's own file; the laptop's unchanged file was read

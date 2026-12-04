@@ -16,6 +16,9 @@ ROOT = Path(__file__).resolve().parent.parent
 TEMPLATE = ROOT / "po" / "local-password.pot"
 SOURCES = (
     "password_app.py",
+    "vault_model.py",
+    "vault_store.py",
+    "preferences.py",
     "vault_health.py",
     "breach_check.py",
     "update_check.py",

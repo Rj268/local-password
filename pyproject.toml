@@ -31,6 +31,8 @@ follow_imports = "silent"
 # checked yet.
 files = [
     "vault_model.py",
+    "vault_store.py",
+    "preferences.py",
     "vault_health.py",
     "breach_check.py",
     "update_check.py",
