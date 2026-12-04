@@ -78,9 +78,11 @@ class ManifestTests(unittest.TestCase):
 class RegisterTests(unittest.TestCase):
     def setUp(self) -> None:
         self.directory = tempfile.TemporaryDirectory()
-        self.root = Path(self.directory.name)
+        # resolve(): macOS temporary folders sit behind the /var → /private/var link.
+        self.root = Path(self.directory.name).resolve()
         self.places = places(self.root)
-        self.host = self.root / "host"
+        # Windows accepts only a .exe helper; elsewhere the name does not matter.
+        self.host = self.root / "host.exe"
         self.host.write_text("#!/bin/sh\n", encoding="utf-8")
         self.host.chmod(self.host.stat().st_mode | stat.S_IXUSR)
 
@@ -99,7 +101,7 @@ class RegisterTests(unittest.TestCase):
         self.assertEqual(json.loads(path.read_text(encoding="utf-8"))["path"], str(self.host))
         self.assertEqual(browser_setup.registered(self.places), [brave])
         self.assertEqual(browser_setup.registered_host(brave, self.places), self.host)
-        self.assertEqual(list(path.parent.iterdir()), [path], "no temporary file is left behind")
+        self.assertEqual([p.name for p in path.parent.iterdir()], [path.name], "no temporary file is left behind")
         browser_setup.unregister(brave, places=self.places)
         self.assertEqual(browser_setup.registered(self.places), [])
         browser_setup.unregister(brave, places=self.places)
