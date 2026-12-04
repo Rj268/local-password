@@ -52,7 +52,13 @@ jobs:
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
             "platforms;android-37.1" "build-tools;37.0.0" "platform-tools" "emulator" "$SYSTEM_IMAGE" > /dev/null
-          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n ci -k "$SYSTEM_IMAGE" -d pixel_6
+          # avdmanager and the emulator can disagree on the default AVD folder, so name it for both.
+          echo "ANDROID_AVD_HOME=$HOME/.android/avd" >> "$GITHUB_ENV"
+          mkdir -p "$HOME/.android/avd"
+          echo no | ANDROID_AVD_HOME="$HOME/.android/avd" "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" \
+            create avd -n ci -k "$SYSTEM_IMAGE" -d pixel_6 -p "$HOME/.android/avd/ci.avd"
+          test -f "$HOME/.android/avd/ci.ini"
+          ANDROID_AVD_HOME="$HOME/.android/avd" "$ANDROID_HOME/emulator/emulator" -list-avds | grep -qx ci
       - name: Build the test APKs and the shrunk release APK
         working-directory: android
         run: |
