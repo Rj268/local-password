@@ -1451,6 +1451,14 @@ private fun SettingsPane(
             )
             TextButton(onClick = { model.openUrl(PasswordModel.USER_GUIDE_URL) }) { Text(stringResource(R.string.user_guide)) }
             TextButton(onClick = { model.openUrl(PasswordModel.REPORT_PROBLEM_URL) }) { Text(stringResource(R.string.report_a_problem)) }
+            // Tell a friend copies the website address in the app's language. No link tracking.
+            val websiteAddress = stringResource(R.string.website_address)
+            TextButton(onClick = { model.copy(websiteAddress) }) { Text(stringResource(R.string.tell_a_friend)) }
+            Text(
+                stringResource(R.string.tell_a_friend_copies_the_website),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             Text(stringResource(R.string.your_vault_is_stored_on_this))
             Text(
                 stringResource(R.string.passphrases_use_the_eff_large_wordlist),

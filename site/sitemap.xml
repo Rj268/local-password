@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url>
+    <loc>https://rj268.github.io/local-password/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://rj268.github.io/local-password/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://rj268.github.io/local-password/es/"/>
+  </url>
+  <url>
+    <loc>https://rj268.github.io/local-password/es/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://rj268.github.io/local-password/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://rj268.github.io/local-password/es/"/>
+  </url>
+</urlset>

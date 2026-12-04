@@ -678,4 +678,7 @@
         <item quantity="many">No se pudieron comprobar %1$d contraseñas (%2$s) Vuelve a comprobar para terminar.</item>
         <item quantity="other">No se pudieron comprobar %1$d contraseñas (%2$s) Vuelve a comprobar para terminar.</item>
     </plurals>
+    <string name="tell_a_friend">Recomendar a alguien</string>
+    <string name="tell_a_friend_copies_the_website">Copia la dirección del sitio web de Local Password para compartirla. No se envía nada.</string>
+    <string name="website_address">https://rj268.github.io/local-password/es/</string>
 </resources>

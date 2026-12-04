@@ -59,9 +59,18 @@ from vault_store import (
 
 SUPPORT_URL = "https://github.com/Rj268/local-password/blob/main/docs/SUSTAINABILITY.md"
 USER_GUIDE_URL = "https://github.com/Rj268/local-password/blob/main/USER_GUIDE.md"
+WEBSITE_URL = "https://rj268.github.io/local-password/"
 REPORT_PROBLEM_URL = "https://github.com/Rj268/local-password/issues/new/choose"
 # Until the extension is in the browser stores, its page explains how to add it.
 EXTENSION_URL = "https://github.com/Rj268/local-password/blob/main/extensions/README.md"
+
+
+def website_address() -> str:
+    """The website's page in the app's language: the Spanish page when the app is in Spanish."""
+    # Translators: this is the language of the app's text. Spanish uses "es"; leave it as "en" otherwise.
+    return WEBSITE_URL + "es/" if _("website-language:en") == "website-language:es" else WEBSITE_URL
+
+
 THIRD_PARTY_NOTICES = "THIRD_PARTY_NOTICES.txt"
 
 
@@ -1346,8 +1355,15 @@ class SettingsPage:
         about.pack_start(about_support, False, False, 0)
         self.support_button = gtk.Button(label=_("Support the project"))
         self.support_button.get_style_context().add_class("secondary")
-        self.support_button.set_halign(gtk.Align.START)
         self.support_button.set_tooltip_text(_("Opens how to sponsor Local Password, in your browser"))
         self.support_button.connect("clicked", lambda _button: webbrowser.open(SUPPORT_URL))
-        about.pack_start(self.support_button, False, False, 0)
+        # Tell a friend copies the website address in the app's language. No link tracking.
+        self.tell_friend_button = gtk.Button(label=_("Tell a friend"))
+        self.tell_friend_button.get_style_context().add_class("secondary")
+        self.tell_friend_button.set_tooltip_text(_("Copies the Local Password website address to share. Nothing is sent."))
+        self.tell_friend_button.connect("clicked", lambda _button: self.on_copy_text(website_address()))
+        share_row = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=8)
+        share_row.pack_start(self.support_button, False, False, 0)
+        share_row.pack_start(self.tell_friend_button, False, False, 0)
+        about.pack_start(share_row, False, False, 0)
         page.pack_start(about, False, False, 0)

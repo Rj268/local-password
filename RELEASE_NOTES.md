@@ -19,6 +19,7 @@ Planned as three releases. When one is tagged, rename its heading to `## [VERSIO
 - Android: **Vault → Check breaches** asks Have I Been Pwned whether your passwords appear in known leaks, after a confirmation that says what is sent. Only the first five characters of each password's SHA-1 hash are sent, with padded answers; results are kept until the vault locks, found passwords show a warning, and a **breached** filter lists them. The desktop and Android share the same test cases. The privacy policy and the in-app privacy information say so.
 - Desktop: **Settings → Browser fill → Set up browser fill** registers the browser fill helper with Chrome, Chromium, Brave, Edge and Firefox for your user, and **Remove** undoes it. The helper now ships with the Windows ZIP, the macOS app and the Linux package, so there is nothing to build by hand.
 - The browser extension carries the app's version number, and its development build always has the same Chromium ID, so the app knows which extension to allow.
+- **Settings → About → Tell a friend** copies the address of the project website, in the app's language, on the desktop and Android. Nothing is sent and the link carries no tracking. The extension's homepage link points to the website too.
 
 #### Security
 
@@ -32,6 +33,7 @@ Planned as three releases. When one is tagged, rename its heading to `## [VERSIO
 - Android release builds are shrunk with R8 (unused code and resources removed, names kept for crash diagnostics), and the Tests workflow builds that release on every pull request.
 - A nightly workflow runs the Android device tests on an emulator and checks that the shrunk release build installs and starts.
 - The Tests workflow loads the built extension in a real Chromium with Playwright and fills a local HTTPS page through a stand-in native host.
+- The project website (https://rj268.github.io/local-password/) is published from `site/` by the **Website** workflow whenever it changes on `main`. It has link-preview and search metadata, a sitemap, and one direct download button per system; `tests/test_site.py` checks that the download links, the JSON-LD version and the README agree.
 - The old Windows browser preview kit (`register-windows.ps1` and its ZIP) is gone; the Windows ZIP ships the helper and the app registers it.
 
 ### 1.35.0

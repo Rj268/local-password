@@ -2,6 +2,8 @@
 
 Generate passwords and passphrases, manage logins in an encrypted local vault, and fill logins using Android Autofill. Desktop apps share a Create, Vault, and Settings flow across Windows, macOS, and Linux.
 
+Website: **https://rj268.github.io/local-password/** (also [in Spanish](https://rj268.github.io/local-password/es/)).
+
 ## Downloads
 
 - **Desktop:** [Download v1.32.0](https://github.com/Rj268/local-password/releases/tag/v1.32.0). Choose your operating system and read that release's notes.

@@ -7,8 +7,45 @@
 <meta name="referrer" content="no-referrer">
 <title>Local Password — a password manager with no account and no cloud</title>
 <meta name="description" content="Generate passwords and keep logins in an encrypted vault on your own devices. No account, no Local Password server, no tracking. Windows, macOS, Linux and Android.">
-<link rel="alternate" hreflang="en" href="./">
-<link rel="alternate" hreflang="es" href="es/">
+<link rel="alternate" hreflang="en" href="https://rj268.github.io/local-password/">
+<link rel="alternate" hreflang="es" href="https://rj268.github.io/local-password/es/">
+<link rel="canonical" href="https://rj268.github.io/local-password/">
+<link rel="alternate" hreflang="x-default" href="https://rj268.github.io/local-password/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Local Password">
+<meta property="og:title" content="Local Password — a password manager with no account and no cloud">
+<meta property="og:description" content="Generate passwords and keep logins in an encrypted vault on your own devices. No account, no Local Password server, no tracking. Windows, macOS, Linux and Android.">
+<meta property="og:url" content="https://rj268.github.io/local-password/">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="es_ES">
+<meta property="og:image" content="https://rj268.github.io/local-password/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Local Password logo and the words: An encrypted vault on your device. No account, no tracking, no ads.">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Local Password",
+  "url": "https://rj268.github.io/local-password/",
+  "description": "Generate passwords and keep logins in an encrypted vault on your own devices. No account, no Local Password server, no tracking. Windows, macOS, Linux and Android.",
+  "inLanguage": "en",
+  "applicationCategory": "SecurityApplication",
+  "operatingSystem": "Windows, macOS, Linux, Android",
+  "softwareVersion": "1.32.0",
+  "license": "https://opensource.org/license/mit",
+  "isAccessibleForFree": true,
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "USD"
+  },
+  "downloadUrl": "https://github.com/Rj268/local-password/releases/latest",
+  "sameAs": "https://github.com/Rj268/local-password",
+  "image": "https://rj268.github.io/local-password/og.png"
+}
+</script>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -122,10 +159,12 @@
 <section id="download" aria-labelledby="download-title">
   <div class="wrap">
     <h2 id="download-title">Download</h2>
-    <p class="intro">The current release is 1.32.0. Each download comes with a SHA-256 checksum.</p>
+    <p class="intro">The current release is 1.32.0. Each button downloads one file straight from the GitHub release; check it against <a href="https://github.com/Rj268/local-password/releases/download/v1.32.0/SHA256SUMS.txt">SHA256SUMS.txt</a> or its build attestation (<a href="https://github.com/Rj268/local-password/blob/main/SECURITY.md#checking-a-download">how</a>).</p>
     <div class="cards">
-      <div class="card"><h3>Windows, macOS and Linux</h3><p><a href="https://github.com/Rj268/local-password/releases/latest">Get the desktop app on GitHub</a>. Linux has a Debian package for Ubuntu 22.04 and 24.04.</p></div>
-      <div class="card"><h3>Android</h3><p>Android 8.0 or later. <a href="https://zapstore.dev/apps/app.localpassword">Get it on Zapstore</a>, or download the APK from the <a href="https://github.com/Rj268/local-password/releases/latest">GitHub release</a>.</p></div>
+      <div class="card"><h3>Windows</h3><p>64-bit Windows. Extract the whole ZIP and run <strong>Install Local Password</strong>.</p><p class="get"><a class="button primary" href="https://github.com/Rj268/local-password/releases/download/v1.32.0/LocalPassword-windows.zip">Download for Windows</a></p></div>
+      <div class="card"><h3>macOS</h3><p>macOS 15 or later. Open the DMG and drag the app into Applications. On older Intel Macs, try the <a href="https://github.com/Rj268/local-password/releases/download/v1.32.0/LocalPassword-1.32.0-macos12-x86_64.dmg">experimental macOS 12 build</a>.</p><p class="get"><a class="button primary" href="https://github.com/Rj268/local-password/releases/download/v1.32.0/LocalPassword-1.32.0-macos15-arm64.dmg">Apple silicon</a> <a class="button secondary" href="https://github.com/Rj268/local-password/releases/download/v1.32.0/LocalPassword-1.32.0-macos15-x86_64.dmg">Intel</a></p></div>
+      <div class="card"><h3>Linux</h3><p>A Debian package for Ubuntu 22.04 and 24.04. Install it with apt, which also installs what it needs.</p><p class="get"><a class="button primary" href="https://github.com/Rj268/local-password/releases/download/v1.32.0/local-password_1.32.0_all.deb">Download for Linux</a></p></div>
+      <div class="card"><h3>Android</h3><p>Android 8.0 or later. <a href="https://zapstore.dev/apps/app.localpassword">Get it on Zapstore</a> for updates, or install the APK directly.</p><p class="get"><a class="button primary" href="https://github.com/Rj268/local-password/releases/download/v1.32.0/LocalPassword-1.32.0-android.apk">Download the APK</a></p></div>
       <div class="card"><h3>Browser extension</h3><p>A preview for Chrome, Brave and Firefox. <a href="https://github.com/Rj268/local-password/blob/main/extensions/README.md">Install it by hand</a>; it is not in the browser stores yet.</p></div>
     </div>
   </div>
