@@ -26,7 +26,7 @@ from pathlib import Path
 import crash_log
 import folder_sync
 import random_password_generator as generator
-from theme import app_stylesheet
+from theme import app_stylesheet, high_contrast_active
 import vault_sync
 from browser_bridge import BridgeServer, BrowserSession
 from totp import MAX_TOTP_LENGTH, TOTP_KEY, clean_totp, entry_totp, grouped_code, totp_code
@@ -440,6 +440,9 @@ def _icon_candidates() -> list[Path]:
 
 
 def install_styles(gtk, gdk) -> None:
+    """Add the app's colours, unless the desktop uses High Contrast, whose colours then show unchanged."""
+    if high_contrast_active(gtk):
+        return
     provider = gtk.CssProvider()
     provider.load_from_data(STYLES.encode("utf-8"))
     gtk.StyleContext.add_provider_for_screen(
@@ -603,7 +606,7 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
 
         self.window = gtk.Window(title=_("Local Password"))
         self.window.set_default_size(1040, 720)
-        self.window.set_size_request(760, 580)
+        self.window.set_size_request(640, 480)
         self.window.get_style_context().add_class("app")
         for icon in _icon_candidates():
             if icon.is_file():
@@ -740,7 +743,7 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         root.pack_start(self.settings_view, True, True, 0)
         self._build_settings(self._scroll_page(settings_shell))
         self.apply_dark()
-        self._build_manager(saved_inner)
+        self._build_manager(self._scroll_page(saved_inner))
         self._track_activity(self.window)
         self._arm_auto_lock_timer()
         self.window.connect("destroy", lambda *_args: self._on_window_destroyed())
@@ -1661,6 +1664,7 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
             self.strength.set_text(_("Result"))
             self.bits.set_text(_("Waiting to generate"))
             self.meter.set_fraction(0)
+            set_accessible_name(self.meter, _("Strength meter"), "")
             self.showing_saved = False
             self.save_ready = False
             self.save_button.set_sensitive(False)

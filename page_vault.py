@@ -208,12 +208,10 @@ class VaultPage:
         page.pack_start(self.import_panel, False, False, 0)
 
         self.saved_box = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=8)
-        self.saved_scroll = gtk.ScrolledWindow()
-        self.saved_scroll.set_policy(gtk.PolicyType.NEVER, gtk.PolicyType.AUTOMATIC)
-        self.saved_scroll.set_vexpand(True)
-        self.saved_scroll.set_min_content_height(240)
-        self.saved_scroll.add(self.saved_box)
-        page.pack_start(self.saved_scroll, True, True, 0)
+        # The whole page scrolls (see _scroll_page), so a short window still reaches every row.
+        self.saved_scroll = gtk.Box(orientation=gtk.Orientation.VERTICAL)
+        self.saved_scroll.pack_start(self.saved_box, False, False, 0)
+        page.pack_start(self.saved_scroll, False, False, 0)
 
         self.lock_button = gtk.Button(label=_("Unlock"))
         self.lock_button.get_style_context().add_class("primary")
@@ -303,7 +301,7 @@ class VaultPage:
             self.saved_actions_row.hide()
             self.saved_scroll.hide()
             self._hide_clear_search()
-            self.saved_heading.set_text(_("Saved"))
+            self.saved_heading.set_text(_("Logins"))
             self.saved_heading.show()
             self.manager_message.set_text(
                 _("The vault is locked. The passphrase or the recovery key opens it. ")
@@ -318,7 +316,7 @@ class VaultPage:
         if not self.saved:
             self.saved_scroll.hide()
             self._hide_clear_search()
-            self.saved_heading.set_text(_("Saved"))
+            self.saved_heading.set_text(_("Logins"))
             self.saved_heading.show()
             self.manager_message.set_text(
                 _("Nothing saved yet. Generate a password, Add password for an account you already use, "
@@ -372,7 +370,7 @@ class VaultPage:
             heading = ngettext("{count} archived", "{count} archived", count).format(count=count)
         else:
             count = len(active)
-            heading = ngettext("{count} saved", "{count} saved", count).format(count=count)
+            heading = ngettext("{count} login", "{count} logins", count).format(count=count)
             if weak_count:
                 heading += _(" · {weak_count} weak").format(weak_count=weak_count)
             if reuse_count:

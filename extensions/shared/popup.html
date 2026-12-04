@@ -1,8 +1,11 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Local Password</title>
 <link rel="stylesheet" href="popup.css"></head><body>
-<h1>Local Password</h1><p id="site"></p>
-<button id="fill">Choose saved login</button>
-<button id="cancel" hidden>Cancel pending request</button>
-<p id="status" role="status">Unlock and choose a login in the Local Password window. Passwords stay on this computer.</p>
+<main>
+<h1>Local Password</h1>
+<p><span data-i18n="popupSite">Site:</span> <span id="site"></span></p>
+<button id="fill" data-i18n="popupFill">Choose saved login</button>
+<button id="cancel" data-i18n="popupCancel" hidden>Cancel pending request</button>
+<p id="status" role="status" data-i18n="popupIntro">Unlock and choose a login in the Local Password window. Passwords stay on this computer.</p>
+</main>
 <script src="popup.js"></script></body></html>

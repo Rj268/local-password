@@ -6,5 +6,65 @@
   "extDescription": {
     "message": "Rellena un inicio de sesión desde tu bóveda de Local Password, solo cuando lo apruebas. Sin cuenta, sin nube, sin rastreo.",
     "description": "Store summary, at most 132 characters."
+  },
+  "popupSite": {
+    "message": "Sitio:",
+    "description": "Caption before the address of the open page."
+  },
+  "popupFill": {
+    "message": "Elegir inicio de sesión guardado",
+    "description": "Button that asks the desktop app for a login."
+  },
+  "popupCancel": {
+    "message": "Cancelar la solicitud pendiente",
+    "description": "Button that stops a request whose window is stuck."
+  },
+  "popupIntro": {
+    "message": "Desbloquea y elige un inicio de sesión en la ventana de Local Password. Las contraseñas se quedan en este equipo.",
+    "description": "Status line when the popup opens."
+  },
+  "popupNotHttps": {
+    "message": "Abre una página de inicio de sesión HTTPS para elegir un inicio de sesión guardado.",
+    "description": "Status when the tab is not HTTPS."
+  },
+  "popupContinue": {
+    "message": "Continúa en la ventana de Local Password. Después puedes volver a abrir esta ventana emergente.",
+    "description": "Status while the desktop window is open."
+  },
+  "popupFilled": {
+    "message": "Inicio de sesión rellenado. Revisa la página y después inicia sesión.",
+    "description": "Status after a fill."
+  },
+  "popupNoBridge": {
+    "message": "No se pudo conectar. Comprueba que el puente del navegador de Local Password esté instalado.",
+    "description": "Status when the desktop helper is missing."
+  },
+  "popupNoConnection": {
+    "message": "No se pudo conectar con Local Password.",
+    "description": "Status when the extension cannot reach its background page."
+  },
+  "errorNoMatchingLogin": {
+    "message": "No hay ningún inicio de sesión para este sitio. Guarda su URL HTTPS completa en tu bóveda de escritorio.",
+    "description": "No saved login matches the page."
+  },
+  "errorUnlockFailed": {
+    "message": "No se pudo desbloquear la bóveda. Vuelve a abrir la extensión para intentarlo de nuevo.",
+    "description": "Unlock failed."
+  },
+  "errorCancelled": {
+    "message": "Cancelado. No se rellenó nada.",
+    "description": "The user cancelled."
+  },
+  "errorTimedOut": {
+    "message": "La solicitud caducó. Elige un inicio de sesión guardado para intentarlo de nuevo.",
+    "description": "The request took too long."
+  },
+  "errorFormNotSupported": {
+    "message": "Este formulario no se pudo rellenar de forma segura. Usa la aplicación de escritorio para copiar tu inicio de sesión.",
+    "description": "The page's form is not one the extension fills."
+  },
+  "errorBusy": {
+    "message": "Hay una solicitud de inicio de sesión abierta. Usa Cancelar la solicitud pendiente si su ventana se quedó bloqueada.",
+    "description": "Another request is still open."
   }
 }

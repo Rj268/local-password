@@ -8,6 +8,10 @@ Planned as three releases. Rename each heading to `## [VERSION] - DATE` when it 
 
 ### 1.35.0
 
+- Desktop: the browser unlock dialog follows dark mode, and High Contrast themes (Windows or GTK) now show unchanged instead of being painted over with the app's colours.
+- Desktop: the window fits a 1366×768 screen at 150% scaling. The Vault page scrolls as a whole like the other pages instead of forcing the window taller, and the minimum size is 640×480.
+- Accessibility: the browser unlock dialog's fields are labelled and translated for screen readers, the strength meter says its level in words, and the browser extension popup has a main landmark and a labelled site line.
+- Browser extension: the popup's messages are translated (English and Spanish) instead of fixed in English.
 - Wording: the app now says **vault** for the encrypted store and **logins** for what is in it, instead of mixing in "saved passwords". Desktop's **Lock on open** is now **Ask to unlock when the app opens**, which is what it does: the vault is encrypted on disk either way.
 - Editing has one place: **Edit** changes any field. The separate Rename, Category, Username, URL and Notes actions are gone from **Manage** on desktop and from each entry on Android, and Edit's category buttons now include the categories you made yourself.
 - Linux (.deb): browser fill works. The package left out a file the app needs to answer a browser, so every fill request failed.

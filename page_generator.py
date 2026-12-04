@@ -383,6 +383,12 @@ class GeneratorPage:
         self._paint_strength(result.label)
         self.bits.set_text(result.bits_label)
         self.meter.set_fraction(result.fraction)
+        # The bar's colour and length carry the tier; screen readers get it in words.
+        set_accessible_name(
+            self.meter,
+            _("Strength meter"),
+            _("{label}, {bits}").format(label=tier_label(result.label), bits=result.bits_label),
+        )
         self.set_note(result.note)
         self.copy_button.set_sensitive(True)
         self.save_button.set_sensitive(True)

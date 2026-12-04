@@ -80,7 +80,7 @@ class DashboardPage:
         self.dashboard_add = gtk.Button(label=_("Add password"))
         self.dashboard_add.get_style_context().add_class("secondary")
         self.dashboard_add.connect("clicked", self.on_add_password)
-        self.dashboard_open_saved = gtk.Button(label=_("Open Saved"))
+        self.dashboard_open_saved = gtk.Button(label=_("Open Vault"))
         self.dashboard_open_saved.get_style_context().add_class("secondary")
         self.dashboard_open_saved.connect("clicked", lambda *_: self.show_section("saved"))
         actions.pack_start(self.dashboard_generate, False, False, 0)
@@ -186,8 +186,8 @@ class DashboardPage:
             )
             self.dashboard_lede.set_text(
                 ngettext(
-                    "Open Saved to review health. {detail} needs attention.",
-                    "Open Saved to review health. {detail} need attention.",
+                    "Open Vault to review health. {detail} needs attention.",
+                    "Open Vault to review health. {detail} need attention.",
                     attention_count,
                 ).format(detail=detail)
             )
