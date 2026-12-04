@@ -228,6 +228,28 @@ class PakeVectorTests(unittest.TestCase):
                 self.assertEqual(sealed.hex(), case["sealed"])
                 self.assertEqual(vault_sync.unseal(key, sid, sealed).hex(), case["payload"])
 
+    def test_the_drafts_own_vectors(self) -> None:
+        draft = VECTORS["draft"]
+        sid, ci = bytes.fromhex(draft["sid"]), bytes.fromhex(draft["ci"])
+        self.assertEqual(
+            vault_sync.generator_string(draft["prs"].encode(), ci, sid).hex(), draft["generator_string"]
+        )
+        generator = vault_sync.calculate_generator(draft["prs"], sid, ci)
+        self.assertEqual(generator.hex(), draft["generator"])
+        receiver = vault_sync.x25519(bytes.fromhex(draft["ya"]), generator)
+        sender = vault_sync.x25519(bytes.fromhex(draft["yb"]), generator)
+        self.assertEqual((receiver.hex(), sender.hex()), (draft["Ya"], draft["Yb"]))
+        shared = vault_sync.x25519(bytes.fromhex(draft["ya"]), sender)
+        self.assertEqual(shared.hex(), draft["K"])
+        self.assertEqual(vault_sync.x25519(bytes.fromhex(draft["yb"]), receiver), shared)
+        key = vault_sync.session_key(
+            sid, shared, receiver, sender, bytes.fromhex(draft["ada"]), bytes.fromhex(draft["adb"])
+        )
+        self.assertEqual(key.hex(), draft["isk_ir"])
+        scalar = bytes.fromhex(draft["low_order_scalar"])
+        for case in draft["low_order"]:
+            self.assertEqual(vault_sync.x25519(scalar, bytes.fromhex(case["u"])).hex(), case["q"], case["u"])
+
     def test_elligator2_matches_and_lands_on_the_curve(self) -> None:
         p, a = vault_sync._FIELD, vault_sync._CURVE_A
         for case in VECTORS["elligator2"]:

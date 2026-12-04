@@ -120,9 +120,11 @@ def x25519(scalar: bytes, point: bytes) -> bytes:
         return bytes(POINT_BYTES)
 
 
-def session_key(sid: bytes, shared: bytes, receiver_point: bytes, sender_point: bytes) -> bytes:
-    """CPace ISK, initiator-responder transcript; the receiver starts, with empty associated data."""
-    transcript = _lv_cat(receiver_point, b"") + _lv_cat(sender_point, b"")
+def session_key(
+    sid: bytes, shared: bytes, receiver_point: bytes, sender_point: bytes, receiver_data: bytes = b"", sender_data: bytes = b""
+) -> bytes:
+    """CPace ISK, initiator-responder transcript; the receiver starts. The transfer sends no associated data."""
+    transcript = _lv_cat(receiver_point, receiver_data) + _lv_cat(sender_point, sender_data)
     return hashlib.sha512(_lv_cat(CPACE_DSI + b"_ISK", sid, shared) + transcript).digest()
 
 

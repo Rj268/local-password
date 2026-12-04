@@ -98,9 +98,16 @@ object TransferPake {
         return if (X25519.calculateAgreement(scalar, 0, masked, 0, result, 0)) result else ByteArray(POINT_BYTES)
     }
 
-    /** CPace ISK, initiator-responder transcript; the receiver starts, with empty associated data. */
-    fun sessionKey(sid: ByteArray, shared: ByteArray, receiverPoint: ByteArray, senderPoint: ByteArray): ByteArray {
-        val transcript = lvCat(receiverPoint, ByteArray(0)) + lvCat(senderPoint, ByteArray(0))
+    /** CPace ISK, initiator-responder transcript; the receiver starts. The transfer sends no associated data. */
+    fun sessionKey(
+        sid: ByteArray,
+        shared: ByteArray,
+        receiverPoint: ByteArray,
+        senderPoint: ByteArray,
+        receiverData: ByteArray = ByteArray(0),
+        senderData: ByteArray = ByteArray(0)
+    ): ByteArray {
+        val transcript = lvCat(receiverPoint, receiverData) + lvCat(senderPoint, senderData)
         return MessageDigest.getInstance("SHA-512").digest(lvCat(DSI + "_ISK".toByteArray(Charsets.US_ASCII), sid, shared) + transcript)
     }
 

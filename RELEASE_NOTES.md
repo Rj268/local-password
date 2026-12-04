@@ -26,7 +26,7 @@ Planned as three releases. When one is tagged, rename its heading to `## [VERSIO
 
 #### For developers
 
-- `android/vault/src/test/resources/transfer_vectors.json` holds the key-exchange test vectors both apps check, including Elligator2 and low-order points.
+- `android/vault/src/test/resources/transfer_vectors.json` holds the key-exchange test vectors both apps check: the CPace draft's own X25519 vectors (draft 21) and this protocol's, including Elligator2 and low-order points.
 - `extensions/register_host.py` uses the same code as the app and finds the bundled helper by itself; the Windows and macOS builds check that the helper starts and answers.
 - A test fails when the Android app gains a permission or a network host that the privacy texts do not describe.
 - Android release builds are shrunk with R8 (unused code and resources removed, names kept for crash diagnostics), and the Tests workflow builds that release on every pull request.

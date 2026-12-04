@@ -62,6 +62,32 @@ class VaultSyncPakeTest {
     }
 
     @Test
+    fun theDraftsOwnVectors() {
+        val draft = vectors.getJSONObject("draft")
+        val sid = unhex(draft.getString("sid"))
+        val ci = unhex(draft.getString("ci"))
+        val prs = draft.getString("prs")
+        assertEquals(draft.getString("generator_string"), hex(TransferPake.generatorString(prs.toByteArray(Charsets.US_ASCII), ci, sid)))
+        val generator = TransferPake.calculateGenerator(prs, sid, ci)
+        assertEquals(draft.getString("generator"), hex(generator))
+        val ya = unhex(draft.getString("ya"))
+        val yb = unhex(draft.getString("yb"))
+        val receiver = TransferPake.x25519(ya, generator)
+        val sender = TransferPake.x25519(yb, generator)
+        assertEquals(draft.getString("Ya"), hex(receiver))
+        assertEquals(draft.getString("Yb"), hex(sender))
+        val shared = TransferPake.x25519(ya, sender)
+        assertEquals(draft.getString("K"), hex(shared))
+        assertArrayEquals(shared, TransferPake.x25519(yb, receiver))
+        val key = TransferPake.sessionKey(sid, shared, receiver, sender, unhex(draft.getString("ada")), unhex(draft.getString("adb")))
+        assertEquals(draft.getString("isk_ir"), hex(key))
+        val scalar = unhex(draft.getString("low_order_scalar"))
+        for (case in objects(draft.getJSONArray("low_order"))) {
+            assertEquals(case.getString("q"), hex(TransferPake.x25519(scalar, unhex(case.getString("u")))), case.getString("u"))
+        }
+    }
+
+    @Test
     fun elligator2MatchesTheDesktop() {
         for (case in objects(vectors.getJSONArray("elligator2"))) {
             val element = TransferPake.fromLittleEndian(unhex(case.getString("field_element")))
