@@ -2,7 +2,6 @@ package app.localpassword
 
 import android.app.Application
 import android.content.SharedPreferences
-import android.net.wifi.WifiManager
 import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
@@ -728,26 +727,6 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         biometricUnlockCipher = null
         lastUnlockSecret = null
         offer?.stop()
-    }
-
-    private inline fun <T> withMulticastLock(block: () -> T): T {
-        val lock = try {
-            val wifi = getApplication<Application>().applicationContext.getSystemService(WifiManager::class.java)
-            wifi?.createMulticastLock("local-password")?.also {
-                it.setReferenceCounted(false)
-                it.acquire()
-            }
-        } catch (_: SecurityException) {
-            null
-        }
-        try {
-            return block()
-        } finally {
-            try {
-                if (lock?.isHeld == true) lock.release()
-            } catch (_: RuntimeException) {
-            }
-        }
     }
 
     var syncFolderName by mutableStateOf("")

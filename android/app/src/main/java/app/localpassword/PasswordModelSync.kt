@@ -1,6 +1,7 @@
 package app.localpassword
 
 import android.app.Application
+import android.net.wifi.WifiManager
 import androidx.core.content.edit
 import androidx.core.net.toUri
 import androidx.lifecycle.viewModelScope
@@ -453,6 +454,27 @@ fun PasswordModel.confirmJoin() {
             error = exc.message ?: text(R.string.could_not_rewrite_the_vault_with)
         } finally {
             busy = false
+        }
+    }
+}
+
+/** Lets the phone hear other devices offering a vault on the network while [block] runs. */
+private inline fun <T> PasswordModel.withMulticastLock(block: () -> T): T {
+    val lock = try {
+        val wifi = getApplication<Application>().applicationContext.getSystemService(WifiManager::class.java)
+        wifi?.createMulticastLock("local-password")?.also {
+            it.setReferenceCounted(false)
+            it.acquire()
+        }
+    } catch (_: SecurityException) {
+        null
+    }
+    try {
+        return block()
+    } finally {
+        try {
+            if (lock?.isHeld == true) lock.release()
+        } catch (_: RuntimeException) {
         }
     }
 }
