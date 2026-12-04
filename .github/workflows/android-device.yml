@@ -133,9 +133,12 @@ jobs:
           adb="$ANDROID_HOME/platform-tools/adb"
           tools="$ANDROID_HOME/build-tools/37.0.0"
           apk=$(find android/app/build/outputs/apk/release -name '*.apk' | head -1)
-          # Sign with the debug key only to install it here; this APK is thrown away.
+          # Sign with a throwaway key made here, only so the emulator will install it; the key and
+          # this APK are deleted with the runner and never published.
+          keytool -genkeypair -keystore "$RUNNER_TEMP/throwaway.jks" -storepass throwaway -alias throwaway \
+            -keyalg RSA -keysize 2048 -validity 1 -dname "CN=CI throwaway" > /dev/null
           "$tools/zipalign" -f -p 4 "$apk" "$RUNNER_TEMP/aligned.apk"
-          "$tools/apksigner" sign --ks "$HOME/.android/debug.keystore" --ks-pass pass:android \
+          "$tools/apksigner" sign --ks "$RUNNER_TEMP/throwaway.jks" --ks-pass pass:throwaway \
             --out "$RUNNER_TEMP/release-check.apk" "$RUNNER_TEMP/aligned.apk"
           "$adb" install -r "$RUNNER_TEMP/release-check.apk"
           "$adb" logcat -c
