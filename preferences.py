@@ -16,7 +16,6 @@ from pathlib import Path
 from i18n import _
 from vault_store import data_directory, fsync_directory
 
-
 DEFAULT_CLIPBOARD_CLEAR_SECONDS = 30
 DEFAULT_AUTO_LOCK_SECONDS = 300
 CLIPBOARD_CLEAR_OPTIONS = (

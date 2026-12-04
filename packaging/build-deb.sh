@@ -35,6 +35,14 @@ install -m 0644 \
   "$ROOT/vault_model.py" \
   "$ROOT/vault_store.py" \
   "$ROOT/preferences.py" \
+  "$ROOT/vault_entries.py" \
+  "$ROOT/generation.py" \
+  "$ROOT/ui_common.py" \
+  "$ROOT/page_generator.py" \
+  "$ROOT/page_dashboard.py" \
+  "$ROOT/page_vault.py" \
+  "$ROOT/page_settings.py" \
+  "$ROOT/page_sync.py" \
   "$ROOT/vault_health.py" \
   "$ROOT/breach_check.py" \
   "$ROOT/update_check.py" \

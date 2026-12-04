@@ -13,6 +13,7 @@ from datetime import date
 from pathlib import Path
 from unittest.mock import patch
 
+import page_settings
 import password_app
 import update_check
 from update_check import UpdateResult, automatic_check_due, check_for_update, fetch_latest_tag, parse_version
@@ -179,7 +180,7 @@ class UpdateSettingsTests(unittest.TestCase):
         self.fail("timed out waiting for the update check")
 
     def run_check(self, **mocked) -> None:
-        with patch.object(password_app, "check_for_update", **mocked) as check:
+        with patch.object(page_settings, "check_for_update", **mocked) as check:
             self.window.check_updates_button.clicked()
             self.pump(lambda: not self.window._update_check_running)
         check.assert_called_once_with(password_app.APP_VERSION)
@@ -216,7 +217,7 @@ class UpdateSettingsTests(unittest.TestCase):
 
     def test_weekly_check_runs_only_when_turned_on_and_due(self) -> None:
         window = self.window
-        with patch.object(password_app, "check_for_update") as check:
+        with patch.object(page_settings, "check_for_update") as check:
             window.maybe_check_for_updates()
             self.pump()
             check.assert_not_called()

@@ -202,7 +202,7 @@ def choose_login(origin):
 def answer(origin):
     """The running app's reply, or this host's own unlock window when no app is listening."""
     import browser_bridge
-    from password_app import vault_path
+    from vault_store import vault_path
 
     response = browser_bridge.request_fill(vault_path().parent, origin)
     if response is not None:

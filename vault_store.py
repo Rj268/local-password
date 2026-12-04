@@ -47,7 +47,6 @@ from vault_model import (
     with_changed_password,
 )
 
-
 MIN_PASSPHRASE_LENGTH = generator.PASSPHRASE_MIN_LENGTH
 RECOVERY_WORD_COUNT = 8
 # scrypt memory is 128 * N * r bytes. 2**15 is 32 MB, slow enough to resist guessing.

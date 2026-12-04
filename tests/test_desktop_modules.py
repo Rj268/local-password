@@ -94,6 +94,41 @@ class ModuleBoundaryTests(unittest.TestCase):
                 with self.subTest(name=name):
                     self.assertIs(getattr(password_app, name), getattr(module, name))
 
+    def test_pages_and_helpers_load_without_gtk_or_the_window_module(self) -> None:
+        modules = "page_generator, page_dashboard, page_vault, page_settings, page_sync, vault_entries, generation, ui_common"
+        script = (
+            "import sys\n"
+            "sys.modules['gi'] = None\n"
+            f"import {modules}\n"
+            "assert 'password_app' not in sys.modules\n"
+            "print('ok')\n"
+        )
+        result = subprocess.run(
+            [sys.executable, "-c", script], cwd=ROOT, capture_output=True, text=True, timeout=60
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "ok")
+
+    def test_the_window_is_its_pages(self) -> None:
+        import page_dashboard
+        import page_generator
+        import page_settings
+        import page_sync
+        import page_vault
+
+        pages = (
+            page_generator.GeneratorPage, page_dashboard.DashboardPage, page_vault.VaultPage,
+            page_settings.SettingsPage, page_sync.SyncPage,
+        )
+        self.assertEqual(password_app.PasswordWindow.__bases__, pages)
+        seen: dict[str, str] = {}
+        for page in pages:
+            for name, value in vars(page).items():
+                if callable(value) and not name.startswith("__"):
+                    self.assertNotIn(name, seen, f"{name} is on {seen.get(name)} and {page.__name__}")
+                    seen[name] = page.__name__
+                    self.assertNotIn(name, vars(password_app.PasswordWindow), f"{name} is defined twice")
+
     def test_folder_sync_uses_the_vault_store_not_the_window(self) -> None:
         source = (ROOT / "folder_sync.py").read_text(encoding="utf-8")
         self.assertNotIn("password_app", source)

@@ -26,7 +26,11 @@ coverage run -m unittest discover -s tests -t . && coverage report
 
 ## Desktop code layout
 
-- `password_app.py` — the GTK window.
+- `password_app.py` — starts the app and holds the window's shared core: the unlocked key, locking, the clipboard, the passphrase and recovery-key dialogs, and browser fill. `PasswordWindow` is composed from one class per page:
+  - `page_generator.py` (Generate), `page_dashboard.py` (Dashboard), `page_vault.py` (Vault: the list, row actions, editors, breach check), `page_settings.py` (Settings, backups, import and export), and `page_sync.py` (sync folder, Send vault / Receive vault).
+  - The pages use the window's widgets through `self` and never import `password_app`; shared GTK helpers are in `ui_common.py`.
+- `generation.py` — password generation options and results. No GTK.
+- `vault_entries.py` — changes to saved entries (rename, favorite, archive, replace) and how the list is sorted and filtered. No I/O.
 - `vault_model.py` — the saved entry records and the checks on each field. No I/O.
 - `vault_store.py` — the vault file: format, keys, write lock, backups, merges, and CSV import and export. No GTK.
 - `preferences.py` — this computer's settings (appearance, onboarding, Settings page choices). They hold no passwords.

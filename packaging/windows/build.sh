@@ -68,6 +68,14 @@ MSYS2_ARG_CONV_EXCL='*' python -m PyInstaller --noconfirm --windowed --onedir --
   --hidden-import vault_model \
   --hidden-import vault_store \
   --hidden-import preferences \
+  --hidden-import vault_entries \
+  --hidden-import generation \
+  --hidden-import ui_common \
+  --hidden-import page_generator \
+  --hidden-import page_dashboard \
+  --hidden-import page_vault \
+  --hidden-import page_settings \
+  --hidden-import page_sync \
   --hidden-import vault_health \
   --hidden-import breach_check \
   --hidden-import update_check \
