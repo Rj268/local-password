@@ -260,6 +260,14 @@ class SyncPage:
             return
         self._store_folder_settings(outcome.settings)
         self.folder_outcome = outcome
+        if any((outcome.added, outcome.updated, outcome.removed, outcome.conflicts,
+                outcome.other_passphrase, outcome.unreadable)):
+            # Quiet syncs that changed nothing are not logged; they run every few minutes.
+            self._log_activity(
+                "sync", added=outcome.added, updated=outcome.updated, removed=outcome.removed,
+                conflicts=outcome.conflicts, devices=outcome.devices,
+                other_passphrase=outcome.other_passphrase, unreadable=outcome.unreadable,
+            )
         self._folder_note(self._folder_summary(outcome))
         self._show_folder_settings()
 
@@ -477,6 +485,7 @@ class SyncPage:
         offer.stop()
         dialog.destroy()
         if sent:
+            self._log_activity("send_vault")
             self._sync_note(_("The encrypted vault was sent. The passphrase stayed on this computer."))
         elif problem:
             self._sync_note(problem)
@@ -652,6 +661,7 @@ class SyncPage:
                 pass
             else:
                 self._forget_folder_base()
+                self._log_activity("receive_vault", entries=len(items))
                 if not material.recovery_wrap:
                     self._prepare_saved()
                     self.show_section("saved")
@@ -707,6 +717,7 @@ class SyncPage:
         merged, splits = merge_saved(self.saved, incoming)
         self._backup_before("before-merge")
         self._commit_vault(merged)
+        self._log_activity("receive_vault", added=max(len(merged) - len(self.saved), 0), renamed=splits)
         self.saved = merged
         self.locked = False
         self.show_section("saved")

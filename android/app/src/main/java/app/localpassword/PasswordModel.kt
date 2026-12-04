@@ -121,6 +121,10 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         internal set
     var diagnosticsCount by mutableIntStateOf(0)
         internal set
+    var activityLogEnabled by mutableStateOf(false)
+        internal set
+    var activityCount by mutableIntStateOf(0)
+        internal set
     var askEnableBiometric by mutableStateOf(false)
     var biometricEnrollmentCipher by mutableStateOf<Cipher?>(null)
         internal set
@@ -189,7 +193,9 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     internal var pendingReceiveCode: String? = null
     var askImportOverwrite by mutableStateOf(false)
     var askImportPassphrase by mutableStateOf(false)
-    var pendingImportSource by mutableStateOf("backup")
+
+    /** Where the vault being imported came from: [IMPORT_FROM_BACKUP] or [IMPORT_FROM_TRANSFER]. */
+    var pendingImportSource by mutableStateOf(IMPORT_FROM_BACKUP)
     var askIncomingPassphrase by mutableStateOf(false)
     var savedQuery by mutableStateOf("")
     var favoritesOnly by mutableStateOf(false)
@@ -261,6 +267,8 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         biometricEnabled = loadBiometricEnabled() && hasStoredUnlockSecret()
         crashDiagnosticsEnabled = prefs().getBoolean(CrashDiagnostics.PREF_ENABLED, false)
         if (!crashDiagnosticsEnabled) CrashDiagnostics.clear(diagnosticsFile())
+        activityLogEnabled = prefs().getBoolean(ActivityLog.PREF_ENABLED, false)
+        if (!activityLogEnabled) ActivityLog.clear(activityFile())
         refreshDiagnostics()
         // Retire the former UI-only biometric secret. The encrypted vault is untouched.
         getApplication<Application>().deleteSharedPreferences("local-password-secure")
@@ -808,6 +816,10 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         internal const val PREF_SYNC_DEVICE = "sync_device"
         internal const val PREF_SYNC_WRITTEN = "sync_written"
         internal const val FOLDER_SYNC_SECONDS = 45
+        const val USER_GUIDE_URL = "https://github.com/Rj268/local-password/blob/main/USER_GUIDE.md"
+        const val REPORT_PROBLEM_URL = "https://github.com/Rj268/local-password/issues/new/choose"
+        const val IMPORT_FROM_BACKUP = "backup"
+        const val IMPORT_FROM_TRANSFER = "transfer"
         private const val LAST_USED_FLUSH_MILLIS = 5 * 60 * 1000L
         internal const val PREF_CLIPBOARD_CLEAR_SECONDS = "clipboard_clear_seconds"
     }

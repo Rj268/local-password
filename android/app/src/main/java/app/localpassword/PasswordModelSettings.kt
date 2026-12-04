@@ -249,9 +249,30 @@ fun PasswordModel.setCrashDiagnostics(enabled: Boolean) {
 
 fun PasswordModel.refreshDiagnostics() {
     diagnosticsCount = CrashDiagnostics.read(diagnosticsFile()).size
+    activityCount = if (activityLogEnabled) ActivityLog.read(activityFile()).size else 0
 }
 
-fun PasswordModel.diagnosticsExportText(): String? =
-    CrashDiagnostics.read(diagnosticsFile()).takeIf { it.isNotEmpty() }?.let(CrashDiagnostics::exportText)
+fun PasswordModel.setActivityLog(enabled: Boolean) {
+    prefs().edit().putBoolean(ActivityLog.PREF_ENABLED, enabled).apply()
+    activityLogEnabled = enabled
+    if (!enabled) ActivityLog.clear(activityFile())
+    refreshDiagnostics()
+}
+
+/** Notes what a sync, import or transfer did, as counts only, when the user turned the log on. */
+internal fun PasswordModel.logActivity(event: String, counts: Map<String, Int> = emptyMap()) {
+    if (!activityLogEnabled) return
+    ActivityLog.note(activityFile(), event, counts)
+    refreshDiagnostics()
+}
+
+fun PasswordModel.diagnosticsExportText(): String? {
+    val records = CrashDiagnostics.read(diagnosticsFile())
+    val activity = if (activityLogEnabled) ActivityLog.read(activityFile()) else emptyList()
+    if (records.isEmpty() && activity.isEmpty()) return null
+    return CrashDiagnostics.exportText(records, activity.takeIf { activityLogEnabled })
+}
 
 internal fun PasswordModel.diagnosticsFile() = CrashDiagnostics.file(getApplication())
+
+internal fun PasswordModel.activityFile() = ActivityLog.file(getApplication())

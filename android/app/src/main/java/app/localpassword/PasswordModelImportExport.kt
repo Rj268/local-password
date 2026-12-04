@@ -8,7 +8,7 @@ import kotlinx.coroutines.withContext
 // Import and export: vault backups in, CSV in and out.
 // Part of PasswordModel; see the note on that class.
 
-fun PasswordModel.beginVaultImport(bytes: ByteArray, source: String = "backup") {
+fun PasswordModel.beginVaultImport(bytes: ByteArray, source: String = PasswordModel.IMPORT_FROM_BACKUP) {
     if (busy || bytes.size < 48 || (!bytes.startsWithMagic("LPV2") && !bytes.startsWithMagic("LPV1"))) {
         error = text(R.string.that_file_is_not_a_local)
         return
@@ -80,7 +80,11 @@ fun PasswordModel.unlockImportedVault(secret: String) {
             pendingImportBlob?.fill(0)
             pendingImportBlob = null
             scheduleFolderSync()
-            status = if (pendingImportSource == "Wi-Fi transfer") {
+            logActivity(
+                if (pendingImportSource == PasswordModel.IMPORT_FROM_TRANSFER) "receive_vault" else "import_vault",
+                mapOf("entries" to verified.items.size)
+            )
+            status = if (pendingImportSource == PasswordModel.IMPORT_FROM_TRANSFER) {
                 text(R.string.received_vault_verified_and_opened_the)
             } else {
                 text(R.string.backup_verified_and_imported)
@@ -139,6 +143,10 @@ fun PasswordModel.importCsv(text: String) {
             } else {
                 plural(R.plurals.imported_new_entries_from_csv, report.added)
             }
+            logActivity(
+                "import_csv",
+                mapOf("added" to report.added, "matched" to report.matched, "renamed" to splits, "skipped" to parsed.skipped.size)
+            )
             val (extra, lines) = importDetails(report, parsed.skipped, parsed.renamed)
             status = withExtra(summary, extra)
             importReport = lines

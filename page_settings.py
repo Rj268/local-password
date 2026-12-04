@@ -9,6 +9,7 @@ from dataclasses import replace
 from datetime import date
 from pathlib import Path
 
+import activity_log
 import crash_log
 from i18n import _, ngettext
 from preferences import (
@@ -21,6 +22,7 @@ from preferences import (
     THEME_OPTIONS,
     THEME_SYSTEM,
     _normalize_choice,
+    activity_path,
     diagnostics_path,
     resolve_dark_mode,
     store_appearance_mode,
@@ -54,6 +56,8 @@ from vault_store import (
 )
 
 SUPPORT_URL = "https://github.com/Rj268/local-password/blob/main/docs/SUSTAINABILITY.md"
+USER_GUIDE_URL = "https://github.com/Rj268/local-password/blob/main/USER_GUIDE.md"
+REPORT_PROBLEM_URL = "https://github.com/Rj268/local-password/issues/new/choose"
 # GTK reserves negative response ids; a custom button needs a positive one.
 IMPORT_REPLACE_RESPONSE = 1
 
@@ -222,13 +226,47 @@ class SettingsPage:
             ).format(count=count)
         else:
             text = _("On. No errors recorded.")
+        activity = len(activity_log.read(activity_path()))
+        if self.preferences.activity_log:
+            text += " " + ngettext(
+                "Activity log on: {count} event.",
+                "Activity log on: {count} events.",
+                activity,
+            ).format(count=activity)
         self.diagnostics_status.set_text(text)
-        self.export_diagnostics_button.set_sensitive(count > 0)
+        self.export_diagnostics_button.set_sensitive(count > 0 or activity > 0)
+
+    def _on_activity_log_toggled(self, button) -> None:
+        enabled = bool(button.get_active())
+        self.preferences = replace(self.preferences, activity_log=enabled)
+        self._persist_preferences()
+        if not enabled:
+            try:
+                activity_log.clear(activity_path())
+            except OSError:
+                self._sync_note(_("Could not delete the activity log."))
+        self._refresh_diagnostics()
+
+    def _toolkit_version(self) -> str:
+        gtk = self.gtk
+        try:
+            return f"GTK {gtk.get_major_version()}.{gtk.get_minor_version()}.{gtk.get_micro_version()}"
+        except (AttributeError, TypeError):
+            return ""
+
+    def _log_activity(self, event: str, **counts: int) -> None:
+        """Note what a sync, import or transfer did, as counts only, when the user turned the log on."""
+        if not self.preferences.activity_log:
+            return
+        activity_log.note(activity_path(), event, **counts)
+        if hasattr(self, "diagnostics_status"):
+            self._refresh_diagnostics()
 
     def on_export_diagnostics(self, *_args) -> None:
         gtk = self.gtk
         records = crash_log.read_records(diagnostics_path())
-        if not records:
+        activity = activity_log.read(activity_path()) if self.preferences.activity_log else []
+        if not records and not activity:
             self._refresh_diagnostics()
             return
         dialog = gtk.FileChooserDialog(
@@ -246,7 +284,10 @@ class SettingsPage:
         if response != gtk.ResponseType.OK or not target:
             return
         try:
-            Path(target).write_text(crash_log.export_text(records), encoding="utf-8")
+            Path(target).write_text(
+                crash_log.export_text(records, activity if self.preferences.activity_log else None),
+                encoding="utf-8",
+            )
         except OSError:
             self.diagnostics_status.set_text(_("Could not write that diagnostics file."))
             return
@@ -254,8 +295,8 @@ class SettingsPage:
             ngettext(
                 "Exported {count} record to {name}. Read it before you share it.",
                 "Exported {count} records to {name}. Read it before you share it.",
-                len(records),
-            ).format(count=len(records), name=Path(target).name)
+                len(records) + len(activity),
+            ).format(count=len(records) + len(activity), name=Path(target).name)
         )
 
     def on_change_passphrase(self, *_args) -> None:
@@ -590,6 +631,7 @@ class SettingsPage:
             note = ngettext(
                 "Merged {added} new entry.", "Merged {added} new entries.", added
             ).format(added=added)
+        self._log_activity("import_vault", added=added, matched=report.matched, renamed=splits)
         extra, details = import_details(report)
         if extra:
             note += " " + extra
@@ -667,6 +709,9 @@ class SettingsPage:
             note = ngettext(
                 "Imported {added} new entry from the CSV.", "Imported {added} new entries from the CSV.", added
             ).format(added=added)
+        self._log_activity(
+            "import_csv", added=added, matched=report.matched, renamed=splits, skipped=len(parsed.skipped)
+        )
         extra, details = import_details(report, parsed.skipped, parsed.renamed)
         if extra:
             note += " " + extra
@@ -1063,6 +1108,22 @@ class SettingsPage:
         self.crash_diagnostics_switch.connect(
             "notify::active", lambda button, _: self._on_crash_diagnostics_toggled(button)
         )
+        activity_hint = gtk.Label(
+            label=_(
+                "Also off unless you turn it on. When on, each sync, import and vault transfer notes "
+                "when it happened and how many logins it added, changed, removed, renamed or skipped. "
+                "Never names, usernames, addresses or passwords. It is exported with the diagnostics. "
+                "Turning it off deletes it."
+            ),
+            xalign=0,
+        )
+        activity_hint.set_line_wrap(True)
+        activity_hint.get_style_context().add_class("hint")
+        diagnostics.pack_start(activity_hint, False, False, 0)
+        self.activity_log_switch = self._switch_row(
+            diagnostics, _("Keep an activity log"), self.preferences.activity_log
+        )
+        self.activity_log_switch.connect("notify::active", lambda button, _: self._on_activity_log_toggled(button))
         self.diagnostics_status = gtk.Label(label="", xalign=0)
         self.diagnostics_status.set_line_wrap(True)
         self.diagnostics_status.get_style_context().add_class("hint")
@@ -1075,6 +1136,11 @@ class SettingsPage:
         page.pack_start(diagnostics, False, False, 0)
         if not self.preferences.crash_diagnostics:
             self._delete_diagnostics()
+        if not self.preferences.activity_log:
+            try:
+                activity_log.clear(activity_path())
+            except OSError:
+                pass
         self._refresh_diagnostics()
 
         about = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=10)
@@ -1085,6 +1151,34 @@ class SettingsPage:
         about_title = gtk.Label(label=_("Local Password {APP_VERSION}").format(APP_VERSION=self.APP_VERSION), xalign=0)
         about_title.get_style_context().add_class("saved-name")
         about.pack_start(about_title, False, False, 0)
+        self.support_info = crash_log.support_info(self.APP_VERSION, self._toolkit_version())
+        support_row = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=8)
+        support_text = gtk.Label(label=self.support_info, xalign=0)
+        support_text.set_line_wrap(True)
+        support_text.set_selectable(True)
+        support_text.get_style_context().add_class("hint")
+        support_row.pack_start(support_text, True, True, 0)
+        copy_support = gtk.Button(label=_("Copy"))
+        copy_support.get_style_context().add_class("secondary")
+        copy_support.set_valign(gtk.Align.CENTER)
+        copy_support.set_tooltip_text(_("Copies the version and system for a bug report. Nothing else."))
+        set_accessible_name(copy_support, _("Copy support info"))
+        copy_support.connect("clicked", lambda _button: self.on_copy_text(self.support_info))
+        support_row.pack_start(copy_support, False, False, 0)
+        about.pack_start(support_row, False, False, 0)
+        help_row = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=8)
+        self.user_guide_button = gtk.Button(label=_("User guide"))
+        self.report_problem_button = gtk.Button(label=_("Report a problem"))
+        for button, url, tip in (
+            (self.user_guide_button, USER_GUIDE_URL, _("Opens the user guide, in your browser")),
+            (self.report_problem_button, REPORT_PROBLEM_URL,
+             _("Opens the bug report form on GitHub, in your browser. Nothing is sent from the app.")),
+        ):
+            button.get_style_context().add_class("secondary")
+            button.set_tooltip_text(tip)
+            button.connect("clicked", lambda _button, target=url: webbrowser.open(target))
+            help_row.pack_start(button, False, False, 0)
+        about.pack_start(help_row, False, False, 0)
         about_body = gtk.Label(
             label=(
                 _("A local password manager and generator for this computer. "

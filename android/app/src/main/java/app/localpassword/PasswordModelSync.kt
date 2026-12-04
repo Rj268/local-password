@@ -161,6 +161,7 @@ private fun PasswordModel.watchOffer(started: VaultSync.Offer) {
         }
         if (offer !== started) return@launch
         if (started.sent) {
+            logActivity("send_vault")
             status = text(R.string.the_encrypted_vault_was_sent_the)
         } else if (started.error.isNotEmpty()) {
             error = started.error
@@ -176,7 +177,7 @@ private fun PasswordModel.watchOffer(started: VaultSync.Offer) {
 
 private suspend fun PasswordModel.applyReceived(blob: ByteArray) {
     if (!hasVault()) {
-        beginVaultImport(blob, source = text(R.string.wi_fi_transfer))
+        beginVaultImport(blob, source = PasswordModel.IMPORT_FROM_TRANSFER)
         return
     }
     val current = opened
@@ -218,6 +219,7 @@ private fun PasswordModel.finishMerge(incoming: List<SavedPassword>) {
         report = result
         merged
     }
+    logActivity("receive_vault", mapOf("added" to report.added, "matched" to report.matched, "renamed" to report.renamed.size))
     section = "saved"
 }
 
@@ -290,6 +292,22 @@ private suspend fun PasswordModel.syncFolder() {
         } ?: return
         if (folderSettings.folder != settings.folder) return
         storeFolderSettings(outcome.settings)
+        val counts = listOf(outcome.added, outcome.updated, outcome.removed, outcome.conflicts, outcome.otherPassphrase, outcome.unreadable)
+        if (counts.any { it > 0 }) {
+            // Quiet syncs that changed nothing are not logged; they run every few minutes.
+            logActivity(
+                "sync",
+                mapOf(
+                    "added" to outcome.added,
+                    "updated" to outcome.updated,
+                    "removed" to outcome.removed,
+                    "conflicts" to outcome.conflicts,
+                    "devices" to outcome.devices,
+                    "other_passphrase" to outcome.otherPassphrase,
+                    "unreadable" to outcome.unreadable
+                )
+            )
+        }
         syncOtherPassphrase = outcome.otherPassphrase > 0
         syncStatus = folderSummary(outcome)
     } catch (exc: VaultException) {

@@ -3,6 +3,7 @@
 package app.localpassword
 
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -386,9 +387,7 @@ private fun LocalPasswordContent(model: PasswordModel) {
     }
     if (model.askImportPassphrase) {
         PassphraseDialog(
-            title = if (model.pendingImportSource ==
-                "Wi-Fi transfer"
-            ) {
+            title = if (model.pendingImportSource == PasswordModel.IMPORT_FROM_TRANSFER) {
                 stringResource(R.string.verify_received_vault)
             } else {
                 stringResource(R.string.verify_backup)
@@ -1378,9 +1377,24 @@ private fun SettingsPane(
                 checked = model.crashDiagnosticsEnabled,
                 enabled = true
             ) { enabled -> model.setCrashDiagnostics(enabled) }
+            Text(
+                stringResource(R.string.activity_log_description),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            SettingsSwitchRow(
+                label = stringResource(R.string.keep_an_activity_log),
+                supportingText = if (model.activityLogEnabled) {
+                    pluralStringResource(R.plurals.activity_log_events, model.activityCount, model.activityCount)
+                } else {
+                    stringResource(R.string.diagnostics_off)
+                },
+                checked = model.activityLogEnabled,
+                enabled = true
+            ) { enabled -> model.setActivityLog(enabled) }
             PrimaryActionButton(
                 stringResource(R.string.export_diagnostics),
-                enabled = model.diagnosticsCount > 0,
+                enabled = model.diagnosticsCount > 0 || model.activityCount > 0,
                 fillMaxWidth = true
             ) { onExportDiagnostics() }
         }
@@ -1390,6 +1404,16 @@ private fun SettingsPane(
                 context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: resources.getString(R.string.unknown)
             }
             Text(stringResource(R.string.version, version), style = MaterialTheme.typography.bodyMedium)
+            val supportInfo = stringResource(R.string.support_info, version, Build.VERSION.RELEASE, Build.VERSION.SDK_INT)
+            Text(supportInfo, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            TextButton(onClick = { model.copy(supportInfo) }) { Text(stringResource(R.string.copy_support_info)) }
+            Text(
+                stringResource(R.string.help_links_open_in_browser),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            TextButton(onClick = { model.openUrl(PasswordModel.USER_GUIDE_URL) }) { Text(stringResource(R.string.user_guide)) }
+            TextButton(onClick = { model.openUrl(PasswordModel.REPORT_PROBLEM_URL) }) { Text(stringResource(R.string.report_a_problem)) }
             Text(stringResource(R.string.your_vault_is_stored_on_this))
             Text(
                 stringResource(R.string.passphrases_use_the_eff_large_wordlist),

@@ -106,6 +106,8 @@ def main() -> int:
             if re.search(r"[A-Za-z]", value)
             and i18n.PSEUDO_START not in value
             and value.lstrip("★ ") not in data
+            # The support info line stays in English so a bug report reads the same everywhere.
+            and not re.fullmatch(r"Local Password \d+\.\d+\.\d+ \([^)]*\)", value)
         }
     )
     print(json.dumps(unmarked, ensure_ascii=False, indent=1))

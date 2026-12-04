@@ -165,7 +165,11 @@ test('reopened popup exposes cancellation and unlocks the fill button afterward'
     addEventListener(name, fn) { this[name] = fn; }
   }]));
   let pending = true;
-  const popup = {URL, document: {getElementById: id => elements[id]}, chrome: {
+  const messages = JSON.parse(fs.readFileSync(path.join(__dirname, '_locales/en/messages.json'), 'utf8'));
+  const popup = {URL, document: {
+    getElementById: id => elements[id], documentElement: {}, querySelectorAll: () => []
+  }, chrome: {
+    i18n: {getMessage: key => messages[key]?.message || '', getUILanguage: () => 'en'},
     tabs: {query: async () => [{url: 'https://example.com/login'}]},
     runtime: {sendMessage: async ({action}) => {
       if (action === 'cancel') { pending = false; return {ok: true}; }

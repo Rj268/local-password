@@ -94,7 +94,6 @@
     <string name="could_not_receive_the_vault">Could not receive the vault.</string>
     <string name="nothing_was_merged">Nothing was merged.</string>
     <string name="the_offer_ended_nothing_was_sent">The offer ended. Nothing was sent.</string>
-    <string name="wi_fi_transfer">Wi-Fi transfer</string>
     <string name="unlock_this_phone_s_vault_to">Unlock this phone\'s vault to merge. The passphrase is not sent.</string>
     <string name="this_vault_uses_a_different_passphrase">This vault uses a different passphrase. Enter it to merge. It is not sent.</string>
     <string name="one_name_differed_so_both_copies"> One name differed, so both copies were kept.</string>
@@ -586,6 +585,17 @@
         <item quantity="one">On. %1$d crash recorded on this phone.</item>
         <item quantity="other">On. %1$d crashes recorded on this phone.</item>
     </plurals>
+    <string name="keep_an_activity_log">Keep an activity log</string>
+    <string name="activity_log_description">Also off unless you turn it on. When on, each sync, import and vault transfer notes when it happened and how many logins it added, changed, removed, renamed or skipped. Never names, usernames, addresses or passwords. It is exported with the diagnostics. Turning it off deletes it.</string>
+    <plurals name="activity_log_events">
+        <item quantity="one">On. %1$d event recorded.</item>
+        <item quantity="other">On. %1$d events recorded.</item>
+    </plurals>
+    <string name="support_info" translatable="false">Local Password %1$s (Android %2$s, API %3$d)</string>
+    <string name="copy_support_info">Copy support info</string>
+    <string name="user_guide">User guide</string>
+    <string name="report_a_problem">Report a problem</string>
+    <string name="help_links_open_in_browser">These open GitHub pages in your browser. Nothing is sent from the app.</string>
     <string name="export_diagnostics">Export diagnostics</string>
     <string name="diagnostics_exported">Diagnostics exported. Read the file before you share it.</string>
     <string name="could_not_write_diagnostics">Could not write the diagnostics file.</string>

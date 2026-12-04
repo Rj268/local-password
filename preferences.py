@@ -173,6 +173,7 @@ class Preferences:
     check_updates_weekly: bool = False
     last_update_check: str = ""
     crash_diagnostics: bool = False
+    activity_log: bool = False
 
 
 def preferences_path() -> Path:
@@ -182,6 +183,11 @@ def preferences_path() -> Path:
 def diagnostics_path() -> Path:
     """Opt-in crash records (crash_log.py). Holds code locations only."""
     return data_directory() / "local-password" / "diagnostics.jsonl"
+
+
+def activity_path() -> Path:
+    """Opt-in activity log (activity_log.py). Holds event kinds, counts and times only."""
+    return data_directory() / "local-password" / "activity.jsonl"
 
 
 def _normalize_choice(value: int, options: tuple[tuple[int, str], ...], default: int) -> int:
@@ -203,6 +209,7 @@ def load_preferences(path: Path | None = None) -> Preferences:
     lock_on_open = False
     weekly = False
     last_check = ""
+    activity = False
     diagnostics = False
     for raw in path.read_text(encoding="utf-8").splitlines():
         line = raw.strip()
@@ -222,6 +229,9 @@ def load_preferences(path: Path | None = None) -> Preferences:
             continue
         if key == "crash_diagnostics":
             diagnostics = _preference_flag(text)
+            continue
+        if key == "activity_log":
+            activity = _preference_flag(text)
             continue
         if key == "last_update_check":
             try:
@@ -249,6 +259,7 @@ def load_preferences(path: Path | None = None) -> Preferences:
         check_updates_weekly=weekly,
         last_update_check=last_check,
         crash_diagnostics=diagnostics,
+        activity_log=activity,
     )
 
 
@@ -263,5 +274,6 @@ def store_preferences(prefs: Preferences, path: Path | None = None) -> None:
         f"check_updates_weekly={'1' if prefs.check_updates_weekly else '0'}\n"
         f"last_update_check={prefs.last_update_check}\n"
         f"crash_diagnostics={'1' if prefs.crash_diagnostics else '0'}\n"
+        f"activity_log={'1' if prefs.activity_log else '0'}\n"
     ).encode()
     write_private_setting(path, payload, _("The preferences file is a link."))

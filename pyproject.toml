@@ -40,6 +40,7 @@ files = [
     "breach_check.py",
     "update_check.py",
     "crash_log.py",
+    "activity_log.py",
     "totp.py",
     "folder_sync.py",
     "vault_sync.py",
