@@ -301,3 +301,20 @@ fun PasswordModel.refreshAutofillEnabled() {
 
 /** An open vault always has a recovery key; a locked one is not asked about. */
 fun PasswordModel.hasRecoveryKey(): Boolean = opened?.recoveryWrap?.isNotEmpty() ?: true
+
+fun PasswordModel.vaultBackups(): List<VaultBackups.Backup> {
+    val directory = VaultBackups.directory(getApplication<android.app.Application>().filesDir)
+    return VaultBackups.list(directory)
+}
+
+/** Restoring goes through the verified import: the backup must unlock before it replaces the vault. */
+fun PasswordModel.restoreBackup(backup: VaultBackups.Backup) {
+    val bytes = try {
+        backup.file.readBytes()
+    } catch (_: java.io.IOException) {
+        error = text(R.string.could_not_read_the_vault_backup)
+        return
+    }
+    beginVaultImport(bytes, offerMerge = false)
+    bytes.fill(0)
+}

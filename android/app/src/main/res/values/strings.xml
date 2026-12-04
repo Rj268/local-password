@@ -131,8 +131,18 @@
     <string name="on_the_other_device_choose_receive">On the other device, choose Receive vault and enter this code. Both devices need the same Wi-Fi. The passphrase stays on this phone.</string>
     <string name="on_the_other_device_pick_this_address">On the other device, pick this address: %1$s</string>
     <string name="the_offer_lasts_two_minutes">The offer lasts two minutes.</string>
-    <string name="replace_this_vault">Replace this vault?</string>
-    <string name="your_current_vault_will_be_replaced">Your current vault will be replaced only after the selected backup is successfully unlocked. If verification fails or you cancel, the current vault stays unchanged.</string>
+    <string name="replace_this_vault">Replace this vault</string>
+    <string name="merge">Merge</string>
+    <string name="import_merge_keeps_everything">Merge keeps everything. If a name has a different password, the imported one is kept beside it.</string>
+    <string name="import_replace_makes_it_this_vault">Replace makes the imported file this phone\'s vault, with its passphrase. Nothing changes until the file unlocks.</string>
+    <string name="import_backs_up_first">Either way, the current vault is copied to Backups first.</string>
+    <string name="unlock_this_vault_to_merge">Unlock this phone\'s vault first, then import again to merge. Nothing was changed.</string>
+    <string name="restore_backup">Restore backup</string>
+    <string name="backups_description">An encrypted copy is kept each day you change the vault, and before each import, merge or CSV import (the last %1$d of each). A backup opens with the passphrase in use when it was made. Uninstalling the app deletes them, so keep exporting too.</string>
+    <string name="no_backups_yet">No automatic backups yet. One is kept each day you change the vault.</string>
+    <string name="backup_daily">daily copy</string>
+    <string name="backup_before_import">before an import or merge</string>
+    <string name="backup_row">%1$s, %2$s</string>
     <string name="continue_action">Continue</string>
     <string name="verify_received_vault">Verify received vault</string>
     <string name="verify_backup">Verify backup</string>
@@ -471,6 +481,10 @@
         <item quantity="one">Imported %1$d new entry (%2$d renamed to avoid clashes).</item>
         <item quantity="other">Imported %1$d new entries (%2$d renamed to avoid clashes).</item>
     </plurals>
+    <plurals name="merged_vault_entries">
+        <item quantity="one">Merged %1$d new entry.</item>
+        <item quantity="other">Merged %1$d new entries.</item>
+    </plurals>
     <plurals name="imported_new_entries_from_csv">
         <item quantity="one">Imported %1$d new entry from the CSV.</item>
         <item quantity="other">Imported %1$d new entries from the CSV.</item>
@@ -615,8 +629,8 @@
     <string name="checkup_sync_off">Sync folder: off.</string>
     <string name="checkup_passwords_below">Password health, below, lists weak and reused passwords.</string>
     <plurals name="checkup_copy_days">
-        <item quantity="one">The vault last left this device %d day ago.</item>
-        <item quantity="other">The vault last left this device %d days ago.</item>
+        <item quantity="one">The vault last left this device %1$d day ago.</item>
+        <item quantity="other">The vault last left this device %1$d days ago.</item>
     </plurals>
     <string name="export_diagnostics">Export diagnostics</string>
     <string name="diagnostics_exported">Diagnostics exported. Read the file before you share it.</string>

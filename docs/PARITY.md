@@ -1,0 +1,47 @@
+# Desktop and Android: what each app does
+
+Both apps read and write the same vault format ([VAULT_FORMAT.md](VAULT_FORMAT.md)) and share test vectors, so a vault moves between them unchanged. This page lists the features side by side. Where they differ, it says whether the difference is on purpose or still open.
+
+Last checked for release 1.35.0.
+
+## Same on both
+
+| Area | What both apps do |
+| --- | --- |
+| Create | Characters or Words, length, character switches, **Also exclude**, strength meter in words |
+| Vault | Search, favorites, categories, sort, archive, duplicate, password history, two-factor codes (TOTP), one **Edit** dialog for every field |
+| Password health | Weak, reused and older counts, worked out on the device, with review filters |
+| Import and export | **Import vault** (Merge by default, or Replace), **Export vault**, **Import CSV** with a report, **Export CSV** (with a spreadsheet-safe option) |
+| Automatic backups | A daily copy the first time the vault changes each day, and one before each import, merge or CSV import; the last 10 of each; **Restore backup**; changing the passphrase removes this vault's backups |
+| Sync folder | The same folder format and merge rules; **Use the other device's passphrase** |
+| Send / Receive vault | Wi-Fi transfer with a pairing code |
+| Get set up and Security checkup | Same rules and the 30-day reminder for a copy off the device (`vault_checkup.py`, `Checkup.kt`) |
+| Clipboard | Clears after a chosen delay, and when the vault locks |
+| Diagnostics | Opt-in crash diagnostics and activity log, with the same events and counts; **Export diagnostics** |
+| About | Version line with **Copy**, **User guide**, **Report a problem** |
+| Languages | English and Spanish |
+
+## Different on purpose
+
+| Area | Desktop | Android | Why |
+| --- | --- | --- | --- |
+| Filling logins | Browser extension, through the app | Android Autofill service | Each platform's own fill mechanism |
+| Get set up, third step | **Check for updates once a week** | **Turn on Autofill** | Android updates come from the store; desktop has no store |
+| Updates | **Check for updates** (opt-in, weekly) | None in the app | Google Play, Zapstore or the APK page handle updates |
+| Locking | Auto-lock after inactivity; **Ask to unlock when the app opens**; **Confirm before reveal** | Lock delay after leaving the app; **Lock the app** with biometric unlock | Phones leave the app constantly; desktops stay open in the background |
+| Where the cards live | Dashboard page | Top of the Vault screen | Android has no Dashboard |
+| Recovery sheet | **Print recovery sheet** at setup | **Show key again** | Printing from a phone is rare; writing the key down works on both |
+| One window | One window per vault, **already open** message | Not needed | Android runs one copy of an app |
+| Third-party licenses | **Settings → About**, in the Windows and macOS builds that bundle a Python runtime and GTK; the Linux package uses the system's libraries | **Settings → About** | Only builds that bundle libraries have notices to show |
+| Long lists | **Show more** every 100 entries | Lazy list | GTK lists slow down with thousands of rows |
+
+## Still open
+
+| Area | Desktop | Android | Next step |
+| --- | --- | --- | --- |
+| Breach check | **Vault → Check breaches** (opt-in; sends a 5-character hash prefix to Have I Been Pwned) | Not available | Adding it sends data from the phone, so the Play data-safety form and PRIVACY.md change with it. Decide before building. |
+| Several passwords at once | **Number of passwords** in Create | One at a time | Low demand on a phone; add if asked for. |
+
+## Keeping this page true
+
+When a change adds or changes a feature in one app, either make the same change in the other app in the same pull request, or add a row here saying why not. The pull request template asks which platforms a change touches.

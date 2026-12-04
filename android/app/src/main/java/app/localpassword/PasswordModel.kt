@@ -202,6 +202,14 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     var askImportOverwrite by mutableStateOf(false)
     var askImportPassphrase by mutableStateOf(false)
 
+    /** The vault file being imported is merged into this one rather than replacing it. */
+    var pendingImportMerge by mutableStateOf(false)
+        internal set
+
+    /** Import vault offers Merge; restoring an automatic backup only replaces, as on the desktop. */
+    var importOffersMerge by mutableStateOf(true)
+        internal set
+
     /** Where the vault being imported came from: [IMPORT_FROM_BACKUP] or [IMPORT_FROM_TRANSFER]. */
     var pendingImportSource by mutableStateOf(IMPORT_FROM_BACKUP)
     var askIncomingPassphrase by mutableStateOf(false)
@@ -652,12 +660,21 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                     return@launch
                 }
                 val recovery = Generator.recoveryKey(words)
+                val previous = withContext(Dispatchers.IO) {
+                    try {
+                        VaultFileStore.read(getApplication())
+                    } catch (_: VaultException) {
+                        null
+                    }
+                }
                 val rekeyed = writer.rekey { latest ->
                     val items = latest ?: fallback ?: throw VaultException(text(R.string.unlock_the_vault_before_changing_the))
                     Vault.create(passphrase, recovery, items)
                 }
                 askChangeNew = false
                 changeItems = null
+                // Backups sealed with the old passphrase and recovery key would still open with them.
+                previous?.let { old -> withContext(Dispatchers.IO) { VaultFileStore.removeBackupsSealedLike(getApplication(), old) } }
                 // The file now opens only with the new secrets, even if the app locked meanwhile.
                 // Re-enrollment must authorize encryption of the new secret.
                 val hadBiometrics = biometricEnabled
@@ -766,10 +783,11 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         replace({ text(R.string.saved) }) { items -> Vault.addEntry(items, item) }
     }
 
-    internal fun replace(done: () -> String, change: (List<SavedPassword>) -> List<SavedPassword>) {
+    internal fun replace(done: () -> String, backupReason: String? = null, change: (List<SavedPassword>) -> List<SavedPassword>) {
         viewModelScope.launch {
             busy = true
             try {
+                if (backupReason != null) withContext(Dispatchers.IO) { VaultFileStore.backup(getApplication(), backupReason) }
                 writer.update(change) ?: return@launch
                 status = done()
                 error = ""

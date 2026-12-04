@@ -375,15 +375,28 @@ private fun LocalPasswordContent(model: PasswordModel) {
     if (model.askImportOverwrite) {
         AlertDialog(
             onDismissRequest = { model.cancelVaultImport() },
-            title = { Text(stringResource(R.string.replace_this_vault)) },
+            title = { Text(stringResource(if (model.importOffersMerge) R.string.import_vault else R.string.restore_backup)) },
             text = {
-                Text(stringResource(R.string.your_current_vault_will_be_replaced))
+                Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.small)) {
+                    if (model.importOffersMerge) Text(stringResource(R.string.import_merge_keeps_everything))
+                    Text(stringResource(R.string.import_replace_makes_it_this_vault))
+                    Text(stringResource(R.string.import_backs_up_first))
+                }
             },
             confirmButton = {
-                TextButton(onClick = model::confirmVaultImportReplacement) { Text(stringResource(R.string.continue_action)) }
+                if (model.importOffersMerge) {
+                    TextButton(onClick = model::chooseVaultImportMerge) { Text(stringResource(R.string.merge)) }
+                } else {
+                    TextButton(onClick = model::confirmVaultImportReplacement) { Text(stringResource(R.string.replace_this_vault)) }
+                }
             },
             dismissButton = {
-                TextButton(onClick = model::cancelVaultImport) { Text(stringResource(R.string.cancel)) }
+                Row {
+                    if (model.importOffersMerge) {
+                        TextButton(onClick = model::confirmVaultImportReplacement) { Text(stringResource(R.string.replace_this_vault)) }
+                    }
+                    TextButton(onClick = model::cancelVaultImport) { Text(stringResource(R.string.cancel)) }
+                }
             }
         )
     }
@@ -1155,6 +1168,32 @@ private fun SettingsPane(
         )
     }
     var showNotices by remember { mutableStateOf(false) }
+    var showBackups by remember { mutableStateOf(false) }
+    if (showBackups) {
+        val backups = remember { model.vaultBackups() }
+        val format = remember { java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT) }
+        AlertDialog(
+            onDismissRequest = { showBackups = false },
+            title = { Text(stringResource(R.string.restore_backup)) },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(AppSpacing.small)
+                ) {
+                    Text(stringResource(R.string.backups_description, VaultBackups.MAX_BACKUPS))
+                    if (backups.isEmpty()) Text(stringResource(R.string.no_backups_yet))
+                    backups.forEach { backup ->
+                        val kind = stringResource(if (backup.daily) R.string.backup_daily else R.string.backup_before_import)
+                        TextButton(onClick = {
+                            showBackups = false
+                            model.restoreBackup(backup)
+                        }) { Text(stringResource(R.string.backup_row, format.format(java.util.Date(backup.millis)), kind)) }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showBackups = false }) { Text(stringResource(R.string.close)) } }
+        )
+    }
     if (showNotices) {
         val notices = remember { context.assets.open("third_party_notices.txt").bufferedReader().use { it.readText() } }
         AlertDialog(
@@ -1299,6 +1338,7 @@ private fun SettingsPane(
                 PrimaryActionButton(stringResource(R.string.receive_vault), enabled = !model.busy) { model.askReceive = true }
                 PrimaryActionButton(stringResource(R.string.import_vault)) { onImport() }
                 PrimaryActionButton(stringResource(R.string.export_vault)) { onExport() }
+                PrimaryActionButton(stringResource(R.string.restore_backup), enabled = !model.busy) { showBackups = true }
                 PrimaryActionButton(stringResource(R.string.import_csv), enabled = !model.busy) { onImportCsv() }
                 PrimaryActionButton(stringResource(R.string.export_csv), enabled = !model.busy) { onExportCsv() }
             }

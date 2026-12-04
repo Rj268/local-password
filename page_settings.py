@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import sys
 import threading
 import webbrowser
 from dataclasses import replace
@@ -58,6 +59,18 @@ from vault_store import (
 SUPPORT_URL = "https://github.com/Rj268/local-password/blob/main/docs/SUSTAINABILITY.md"
 USER_GUIDE_URL = "https://github.com/Rj268/local-password/blob/main/USER_GUIDE.md"
 REPORT_PROBLEM_URL = "https://github.com/Rj268/local-password/issues/new/choose"
+THIRD_PARTY_NOTICES = "THIRD_PARTY_NOTICES.txt"
+
+
+def third_party_notices_path() -> Path | None:
+    """The notices a Windows or macOS build ships with, or None when running from source or a .deb."""
+    candidates = []
+    bundle = getattr(sys, "_MEIPASS", None)
+    if bundle:
+        candidates.append(Path(bundle) / THIRD_PARTY_NOTICES)
+    if getattr(sys, "frozen", False):
+        candidates.append(Path(sys.executable).resolve().parent / THIRD_PARTY_NOTICES)
+    return next((path for path in candidates if path.is_file()), None)
 # GTK reserves negative response ids; a custom button needs a positive one.
 IMPORT_REPLACE_RESPONSE = 1
 
@@ -1179,6 +1192,14 @@ class SettingsPage:
             button.set_tooltip_text(tip)
             button.connect("clicked", lambda _button, target=url: webbrowser.open(target))
             help_row.pack_start(button, False, False, 0)
+        notices = third_party_notices_path()
+        if notices is not None:
+            # Windows and macOS builds bundle a Python runtime and GTK; their notices ship beside the app.
+            self.licenses_button = gtk.Button(label=_("Third-party licenses"))
+            self.licenses_button.get_style_context().add_class("secondary")
+            self.licenses_button.set_tooltip_text(_("Opens the licence notices that came with this build"))
+            self.licenses_button.connect("clicked", lambda _button: webbrowser.open(notices.as_uri()))
+            help_row.pack_start(self.licenses_button, False, False, 0)
         about.pack_start(help_row, False, False, 0)
         about_body = gtk.Label(
             label=(

@@ -78,6 +78,22 @@ class SupportInfoTests(unittest.TestCase):
                 self.assertIn(f"({expected}", crash_log.support_info("1.0.0"))
 
 
+class ThirdPartyNoticeTests(unittest.TestCase):
+    def test_notices_are_found_beside_a_built_app_only(self) -> None:
+        import page_settings
+
+        with patch.object(sys, "frozen", False, create=True):
+            self.assertIsNone(page_settings.third_party_notices_path())
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            (folder / "THIRD_PARTY_NOTICES.txt").write_text("notices", encoding="utf-8")
+            with patch.object(sys, "frozen", True, create=True), \
+                    patch.object(sys, "executable", str(folder / "LocalPassword.exe")):
+                self.assertEqual(page_settings.third_party_notices_path(), (folder / "THIRD_PARTY_NOTICES.txt").resolve())
+            with patch.object(sys, "_MEIPASS", directory, create=True):
+                self.assertEqual(page_settings.third_party_notices_path(), folder / "THIRD_PARTY_NOTICES.txt")
+
+
 @unittest.skipUnless(os.environ.get("DISPLAY"), "needs a graphical session")
 class SupportWindowTests(unittest.TestCase):
     def setUp(self) -> None:

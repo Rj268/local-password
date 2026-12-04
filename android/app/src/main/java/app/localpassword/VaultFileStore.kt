@@ -27,6 +27,14 @@ internal object VaultFileStore {
 
     @Throws(VaultException::class)
     fun write(context: Context, bytes: ByteArray) = synchronized(lock) {
+        // The first change each day keeps a copy of the vault as it was (VaultBackups).
+        val backups = VaultBackups.directory(context.filesDir)
+        if (file(context).isFile && VaultBackups.dailyDue(backups, System.currentTimeMillis())) {
+            try {
+                VaultBackups.save(backups, AtomicFile(file(context)).openRead().use { it.readBytes() })
+            } catch (_: IOException) {
+            }
+        }
         val atomicFile = AtomicFile(file(context))
         var stream: java.io.FileOutputStream? = null
         try {
@@ -44,6 +52,20 @@ internal object VaultFileStore {
             stream?.let(atomicFile::failWrite)
             throw VaultException(context.getString(R.string.could_not_confirm_the_vault_was_saved))
         }
+    }
+
+    /** Keeps a copy of the vault as it is now, before an import, merge or CSV import replaces or changes it. */
+    fun backup(context: Context, reason: String) = synchronized(lock) {
+        if (!file(context).isFile) return@synchronized
+        try {
+            VaultBackups.save(VaultBackups.directory(context.filesDir), AtomicFile(file(context)).openRead().use { it.readBytes() }, reason)
+        } catch (_: IOException) {
+        }
+    }
+
+    /** Removes the backups that the previous passphrase and recovery key would still open. */
+    fun removeBackupsSealedLike(context: Context, previous: ByteArray) = synchronized(lock) {
+        VaultBackups.removeSealedLike(VaultBackups.directory(context.filesDir), previous)
     }
 
     private const val VAULT_FILE_NAME = "saved.vault"

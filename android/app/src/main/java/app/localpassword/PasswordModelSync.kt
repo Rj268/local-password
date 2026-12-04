@@ -214,7 +214,7 @@ private fun PasswordModel.finishMerge(incoming: List<SavedPassword>) {
         importReport = importDetails(report).second
         text(R.string.passwords_arrived_the_passphrase_was_not, extra)
     }
-    replace(done) { items ->
+    replace(done, backupReason = VaultBackups.BEFORE_MERGE) { items ->
         val (merged, result) = Vault.mergeSavedWithReport(items, incoming)
         report = result
         merged
@@ -461,6 +461,8 @@ fun PasswordModel.confirmJoin() {
         busy = true
         error = ""
         try {
+            // As on the desktop, the vault as it was is kept in Backups; that copy opens with the current passphrase.
+            withContext(Dispatchers.IO) { VaultFileStore.backup(getApplication(), VaultBackups.BEFORE_MERGE) }
             val rekeyed = writer.rekey { latest ->
                 val items = latest ?: throw VaultException(text(R.string.unlock_to_start_syncing))
                 Vault.seal(other, items) to other.copy(items = items)
