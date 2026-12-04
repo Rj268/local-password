@@ -32,7 +32,7 @@ jobs:
   emulator:
     name: Emulator (API 35)
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -83,12 +83,16 @@ jobs:
               }
           }
           EOF
-          # Maven Central sometimes answers 429 Too Many Requests; the builds are safe to repeat.
+          # Maven Central sometimes answers 429 Too Many Requests for minutes at a time, and this
+          # workflow has no saved Gradle cache until it has run on main. The builds are safe to
+          # repeat, so back off for longer each time (1, 2, 4, then 8 minutes).
           retry() {
-            for attempt in 1 2 3; do
+            for attempt in 1 2 3 4 5; do
               "$@" && return 0
-              echo "Attempt $attempt failed; retrying in 30 seconds."
-              sleep 30
+              [ "$attempt" = 5 ] && break
+              wait=$((60 * (1 << (attempt - 1))))
+              echo "Attempt $attempt failed; retrying in $wait seconds."
+              sleep "$wait"
             done
             return 1
           }
