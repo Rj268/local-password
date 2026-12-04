@@ -70,8 +70,17 @@ jobs:
               }
           }
           EOF
-          ./gradlew --console=plain -I "$RUNNER_TEMP/reviewtest.init.gradle" :app:assembleDebug :app:assembleDebugAndroidTest
-          ./gradlew --console=plain :app:assembleRelease -PallowUnsigned
+          # Maven Central sometimes answers 429 Too Many Requests; the builds are safe to repeat.
+          retry() {
+            for attempt in 1 2 3; do
+              "$@" && return 0
+              echo "Attempt $attempt failed; retrying in 30 seconds."
+              sleep 30
+            done
+            return 1
+          }
+          retry ./gradlew --console=plain -I "$RUNNER_TEMP/reviewtest.init.gradle" :app:assembleDebug :app:assembleDebugAndroidTest
+          retry ./gradlew --console=plain :app:assembleRelease -PallowUnsigned
       - name: Start the emulator
         timeout-minutes: 15
         run: |
