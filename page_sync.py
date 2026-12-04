@@ -260,6 +260,9 @@ class SyncPage:
             return
         self._store_folder_settings(outcome.settings)
         self.folder_outcome = outcome
+        if outcome.settings.written:
+            # This computer's encrypted copy is in the sync folder.
+            self._note_copy_left_computer()
         if any((outcome.added, outcome.updated, outcome.removed, outcome.conflicts,
                 outcome.other_passphrase, outcome.unreadable)):
             # Quiet syncs that changed nothing are not logged; they run every few minutes.

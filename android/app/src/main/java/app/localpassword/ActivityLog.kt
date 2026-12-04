@@ -8,7 +8,7 @@ import java.time.temporal.ChronoUnit
 /**
  * Opt-in local activity log: what sync, imports and transfers did, as counts and times only.
  *
- * Support questions such as "a login I deleted came back" otherwise leave nothing to look at.
+ * Support questions such as why a deleted login came back otherwise leave nothing to look at.
  * When turned on, each sync, import and vault transfer adds one line: when it happened, what
  * kind of event it was, and how many logins it added, changed, removed, renamed or skipped.
  * Never a name, username, address, password or file path. Lines stay in one app-private file

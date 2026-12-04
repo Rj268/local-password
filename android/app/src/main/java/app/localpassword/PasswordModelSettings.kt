@@ -276,3 +276,28 @@ fun PasswordModel.diagnosticsExportText(): String? {
 internal fun PasswordModel.diagnosticsFile() = CrashDiagnostics.file(getApplication())
 
 internal fun PasswordModel.activityFile() = ActivityLog.file(getApplication())
+
+/** Remembers today as the day the vault last left this device (an export, or a sync that reached the folder). */
+fun PasswordModel.noteCopyLeftDevice() {
+    val stamp = Checkup.copyRecorded(lastCopy, java.time.LocalDate.now()) ?: return
+    prefs().edit { putString(Checkup.PREF_LAST_COPY, stamp) }
+    lastCopy = stamp
+}
+
+fun PasswordModel.hideSetup() {
+    prefs().edit { putBoolean(Checkup.PREF_SETUP_HIDDEN, true) }
+    setupHidden = true
+}
+
+/** Whether Local Password is the Autofill service; checked again each time the app comes back. */
+fun PasswordModel.refreshAutofillEnabled() {
+    val manager = getApplication<android.app.Application>().getSystemService(android.view.autofill.AutofillManager::class.java)
+    autofillEnabled = try {
+        manager?.hasEnabledAutofillServices() == true
+    } catch (_: RuntimeException) {
+        false
+    }
+}
+
+/** An open vault always has a recovery key; a locked one is not asked about. */
+fun PasswordModel.hasRecoveryKey(): Boolean = opened?.recoveryWrap?.isNotEmpty() ?: true

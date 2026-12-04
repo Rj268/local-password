@@ -125,6 +125,14 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         internal set
     var activityCount by mutableIntStateOf(0)
         internal set
+
+    /** The day the vault last left this device, as yyyy-mm-dd, or empty; see [Checkup]. */
+    var lastCopy by mutableStateOf("")
+        internal set
+    var setupHidden by mutableStateOf(false)
+        internal set
+    var autofillEnabled by mutableStateOf(false)
+        internal set
     var askEnableBiometric by mutableStateOf(false)
     var biometricEnrollmentCipher by mutableStateOf<Cipher?>(null)
         internal set
@@ -269,6 +277,9 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         if (!crashDiagnosticsEnabled) CrashDiagnostics.clear(diagnosticsFile())
         activityLogEnabled = prefs().getBoolean(ActivityLog.PREF_ENABLED, false)
         if (!activityLogEnabled) ActivityLog.clear(activityFile())
+        lastCopy = prefs().getString(Checkup.PREF_LAST_COPY, "") ?: ""
+        setupHidden = prefs().getBoolean(Checkup.PREF_SETUP_HIDDEN, false)
+        refreshAutofillEnabled()
         refreshDiagnostics()
         // Retire the former UI-only biometric secret. The encrypted vault is untouched.
         getApplication<Application>().deleteSharedPreferences("local-password-secure")

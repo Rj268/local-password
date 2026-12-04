@@ -55,6 +55,7 @@ fun SavedPane(model: PasswordModel, onImportCsv: () -> Unit) {
                         Text(stringResource(R.string.entry_removed_you_can_undo_this))
                         TextButton(onClick = model::undoRemove, enabled = !model.busy) { Text(stringResource(R.string.undo_removal)) }
                     }
+                    if (model.saved.any { !it.archived }) SetupAndCheckupCards(model)
                     val health = model.passwordHealthSummary()
                     Text(stringResource(R.string.password_health), style = MaterialTheme.typography.titleMedium)
                     Text(

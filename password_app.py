@@ -819,9 +819,22 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
             label.get_style_context().add_class("hint")
             content.pack_start(label, False, False, 0)
         content.pack_start(self._csv_export_help(), False, False, 0)
+        # Offered here as well as in Settings; it stays off unless chosen.
+        self.onboarding_updates = gtk.CheckButton(label=_("Check for updates once a week"))
+        self.onboarding_updates.set_active(self.preferences.check_updates_weekly)
+        content.pack_start(self.onboarding_updates, False, False, 0)
+        updates_hint = gtk.Label(
+            label=_("Asks GitHub whether a newer version exists. Nothing about your vault is sent."), xalign=0
+        )
+        updates_hint.set_line_wrap(True)
+        updates_hint.get_style_context().add_class("hint")
+        content.pack_start(updates_hint, False, False, 0)
         dialog.show_all()
         response = dialog.run()
+        weekly = self.onboarding_updates.get_active()
         dialog.destroy()
+        if weekly != self.preferences.check_updates_weekly:
+            self.weekly_updates_switch.set_active(weekly)
         try:
             store_onboarding_done()
         except OSError:

@@ -8,6 +8,10 @@
 4. Choose a passphrase. It must pass a strength check: common passwords, keyboard runs, and short patterns are refused. Four random words (the Words mode in **Create** makes them) pass; five or more are stronger. Write down the recovery key shown once.
 5. Next, type the two words of the recovery key that the app asks for. This checks you wrote it down; **Back** (desktop) or **Show key again** (Android) shows the key again. On the desktop, **Print recovery sheet** prints it instead.
 
+After the first save, **Get set up** (on the desktop Dashboard, and at the top of the Android Vault) lists three steps: the recovery key, a copy of the vault off this device (**Export vault** or a sync folder), and on Android **Autofill**, on the desktop **Check for updates once a week**. It goes away when they are done, or choose **Hide**. The desktop welcome also offers the weekly update check; it stays off unless you tick it.
+
+**Security checkup**, below it, is worked out on the device with nothing sent: when the vault last left this device (by export or sync, flagged after 30 days or if never), whether a sync folder is on, and how many passwords are weak or reused.
+
 Coming from another password manager? Choose **Import passwords** in the welcome dialog or on the empty Vault page. **How to export from another password manager** lists where to find the CSV export in Chrome or Edge, Firefox, Bitwarden, 1Password, LastPass, and KeePassXC. The export file is not encrypted: delete it after importing.
 
 ## Every day

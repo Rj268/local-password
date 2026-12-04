@@ -400,6 +400,7 @@ class SettingsPage:
             self._sync_note(_("Could not write that export file."))
             return
         self._sync_note(_("Exported the encrypted vault to {name}.").format(name=path.name))
+        self._note_copy_left_computer()
 
     def on_restore_backup(self, *_args) -> None:
         """Pick an automatic backup and import it through the verified import flow."""

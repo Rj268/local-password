@@ -292,6 +292,8 @@ private suspend fun PasswordModel.syncFolder() {
         } ?: return
         if (folderSettings.folder != settings.folder) return
         storeFolderSettings(outcome.settings)
+        // This device's encrypted copy is in the sync folder.
+        if (outcome.settings.written.isNotEmpty()) noteCopyLeftDevice()
         val counts = listOf(outcome.added, outcome.updated, outcome.removed, outcome.conflicts, outcome.otherPassphrase, outcome.unreadable)
         if (counts.any { it > 0 }) {
             // Quiet syncs that changed nothing are not logged; they run every few minutes.

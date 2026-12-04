@@ -81,6 +81,7 @@ MSYS2_ARG_CONV_EXCL='*' python -m PyInstaller --noconfirm --windowed --onedir --
   --hidden-import update_check \
   --hidden-import crash_log \
   --hidden-import activity_log \
+  --hidden-import vault_checkup \
   --hidden-import totp \
   --hidden-import browser_bridge \
   --hidden-import browser_native \

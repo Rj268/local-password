@@ -180,6 +180,7 @@ private fun LocalPasswordContent(model: PasswordModel) {
             }
             model.status = resources.getString(R.string.encrypted_vault_backup_written_keep_it)
             model.error = ""
+            model.noteCopyLeftDevice()
         } catch (exc: Exception) {
             model.error = exc.message ?: resources.getString(R.string.could_not_write_the_encrypted_vault)
         } finally {
@@ -236,6 +237,7 @@ private fun LocalPasswordContent(model: PasswordModel) {
                 Lifecycle.Event.ON_START -> {
                     model.cancelBackgroundLock()
                     model.refreshFromFile()
+                    model.refreshAutofillEnabled()
                 }
 
                 else -> Unit
@@ -1345,16 +1347,7 @@ private fun SettingsPane(
             description = stringResource(R.string.use_local_password_to_fill_saved)
         ) {
             PrimaryActionButton(stringResource(R.string.choose_autofill_service), fillMaxWidth = true) {
-                try {
-                    context.startActivity(
-                        android.content.Intent(
-                            Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE,
-                            Uri.parse("package:${context.packageName}")
-                        )
-                    )
-                } catch (_: Exception) {
-                    model.error = resources.getString(R.string.open_android_settings_and_choose_local)
-                }
+                openAutofillSettings(context, model)
             }
         }
 
@@ -1678,4 +1671,15 @@ private fun PassphraseDialog(
             TextButton(onClick = onDismiss, enabled = !busy) { Text(stringResource(R.string.cancel)) }
         }
     )
+}
+
+/** Opens Android's screen for choosing Local Password as the Autofill service. */
+internal fun openAutofillSettings(context: android.content.Context, model: PasswordModel) {
+    try {
+        context.startActivity(
+            android.content.Intent(Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE, Uri.parse("package:${context.packageName}"))
+        )
+    } catch (_: Exception) {
+        model.error = context.getString(R.string.open_android_settings_and_choose_local)
+    }
 }

@@ -39,6 +39,7 @@ coverage run -m unittest discover -s tests -t . && coverage report
 - `update_check.py` — the optional check for a newer release; the only desktop module that contacts GitHub. It never downloads anything.
 - `crash_log.py` — opt-in local crash diagnostics: error class and code locations only, never sent.
 - `activity_log.py` — opt-in local activity log: what each sync, import and transfer did, as counts and times only, never sent.
+- `vault_checkup.py` — the dashboard's Get set up steps and Security checkup lines, worked out offline from the last copy date, sync and password health.
 - `vault_sync.py` — Send vault / Receive vault.
 - `folder_sync.py` — the sync folder: per-device files, the three-way merge with deletion records, and settings. Android's copy is `FolderSync.kt` in the `vault` module; both are checked against the shared cases in `android/vault/src/test/resources/sync_vectors.json` (regenerate with `python3 tools/make_sync_vectors.py`).
 - `i18n.py` — looks up translations of on-screen text; see [Translations](#translations).

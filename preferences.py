@@ -174,6 +174,10 @@ class Preferences:
     last_update_check: str = ""
     crash_diagnostics: bool = False
     activity_log: bool = False
+    # The day the vault last left this computer: an export, or a sync that wrote or read the folder.
+    last_copy: str = ""
+    # The dashboard's Get set up card was hidden by the user.
+    setup_hidden: bool = False
 
 
 def preferences_path() -> Path:
@@ -211,6 +215,8 @@ def load_preferences(path: Path | None = None) -> Preferences:
     last_check = ""
     activity = False
     diagnostics = False
+    last_copy = ""
+    setup_hidden = False
     for raw in path.read_text(encoding="utf-8").splitlines():
         line = raw.strip()
         if not line or line.startswith("#") or "=" not in line:
@@ -233,11 +239,18 @@ def load_preferences(path: Path | None = None) -> Preferences:
         if key == "activity_log":
             activity = _preference_flag(text)
             continue
-        if key == "last_update_check":
+        if key == "setup_hidden":
+            setup_hidden = _preference_flag(text)
+            continue
+        if key in ("last_update_check", "last_copy"):
             try:
-                last_check = date.fromisoformat(text).isoformat()
+                day = date.fromisoformat(text).isoformat()
             except ValueError:
-                pass
+                continue
+            if key == "last_copy":
+                last_copy = day
+            else:
+                last_check = day
             continue
         try:
             number = int(text)
@@ -260,6 +273,8 @@ def load_preferences(path: Path | None = None) -> Preferences:
         last_update_check=last_check,
         crash_diagnostics=diagnostics,
         activity_log=activity,
+        last_copy=last_copy,
+        setup_hidden=setup_hidden,
     )
 
 
@@ -275,5 +290,7 @@ def store_preferences(prefs: Preferences, path: Path | None = None) -> None:
         f"last_update_check={prefs.last_update_check}\n"
         f"crash_diagnostics={'1' if prefs.crash_diagnostics else '0'}\n"
         f"activity_log={'1' if prefs.activity_log else '0'}\n"
+        f"last_copy={prefs.last_copy}\n"
+        f"setup_hidden={'1' if prefs.setup_hidden else '0'}\n"
     ).encode()
     write_private_setting(path, payload, _("The preferences file is a link."))
