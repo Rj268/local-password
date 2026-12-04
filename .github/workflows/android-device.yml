@@ -67,25 +67,32 @@ jobs:
           ./gradlew --console=plain -I "$RUNNER_TEMP/reviewtest.init.gradle" :app:assembleDebug :app:assembleDebugAndroidTest
           ./gradlew --console=plain :app:assembleRelease -PallowUnsigned
       - name: Start the emulator
+        timeout-minutes: 15
         run: |
-          "$ANDROID_HOME/emulator/emulator" -avd ci -no-window -no-audio -no-boot-anim -no-snapshot \
-            -gpu swiftshader_indirect -camera-back none > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          emulator="$ANDROID_HOME/emulator/emulator"
           adb="$ANDROID_HOME/platform-tools/adb"
-          "$adb" wait-for-device
+          "$emulator" -accel-check || true
+          "$emulator" -avd ci -no-window -no-audio -no-boot-anim -no-snapshot \
+            -gpu swiftshader_indirect -camera-back none > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          give_up() { echo "$1"; tail -80 "$RUNNER_TEMP/emulator.log"; exit 1; }
+          # Every wait is bounded, so a failed start shows the emulator's own log instead of hanging.
+          timeout 300 "$adb" wait-for-device || give_up "The emulator never appeared to adb."
           for attempt in $(seq 1 90); do
-            [ "$("$adb" shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break
+            [ "$(timeout 10 "$adb" shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break
             sleep 5
           done
-          [ "$("$adb" shell getprop sys.boot_completed | tr -d '\r')" = 1 ] || { tail -50 "$RUNNER_TEMP/emulator.log"; exit 1; }
+          [ "$(timeout 10 "$adb" shell getprop sys.boot_completed | tr -d '\r')" = 1 ] || give_up "The emulator did not finish booting."
           for setting in window_animation_scale transition_animation_scale animator_duration_scale; do
             "$adb" shell settings put global "$setting" 0
           done
       - name: Device tests (without fingerprint confirmation)
+        timeout-minutes: 30
         working-directory: android
         run: |
           ./gradlew --console=plain -I "$RUNNER_TEMP/reviewtest.init.gradle" :app:connectedDebugAndroidTest \
             "-Pandroid.testInstrumentationRunnerArguments.notClass=app.localpassword.BiometricDeviceTest,app.localpassword.SecurityDeviceTest#encryptionRequiresFreshBiometricAuthorization"
       - name: The shrunk release build starts
+        timeout-minutes: 5
         run: |
           adb="$ANDROID_HOME/platform-tools/adb"
           tools="$ANDROID_HOME/build-tools/37.0.0"
@@ -112,4 +119,5 @@ jobs:
           path: |
             android/app/build/reports/androidTests/
             android/app/build/outputs/androidTest-results/
+            ${{ runner.temp }}/emulator.log
           retention-days: 14
