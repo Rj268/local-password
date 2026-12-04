@@ -15,7 +15,7 @@ Last checked for release 1.36.0.
 | Import and export | **Import vault** (Merge by default, or Replace), **Export vault**, **Import CSV** with a report, **Export CSV** (with a spreadsheet-safe option) |
 | Automatic backups | A daily copy the first time the vault changes each day, and one before each import, merge or CSV import; the last 10 of each; **Restore backup**; changing the passphrase removes this vault's backups |
 | Sync folder | The same folder format and merge rules; **Use the other device's passphrase** |
-| Send / Receive vault | Wi-Fi transfer with a pairing code |
+| Send / Receive vault | Wi-Fi transfer with a pairing code, through a CPace key exchange; version 1 kept for 1.35 and earlier until 1.37.0 |
 | Get set up and Security checkup | Same rules and the 30-day reminder for a copy off the device (`vault_checkup.py`, `Checkup.kt`) |
 | Clipboard | Clears after a chosen delay, and when the vault locks |
 | Diagnostics | Opt-in crash diagnostics and activity log, with the same events and counts; **Export diagnostics** |
