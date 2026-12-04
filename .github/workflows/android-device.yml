@@ -1,0 +1,115 @@
+name: Android device tests
+
+# The instrumented tests and a start-up check of the shrunk release build, on an
+# emulator. Nightly and on demand: an emulator run takes about 20 minutes, too
+# slow for every pull request. The two tests that need a real fingerprint
+# confirmation (BiometricDeviceTest and SecurityDeviceTest's biometric case)
+# still run by hand; see docs/BUILDING.md#device-tests.
+
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+  # Also when this workflow, the device tests or the R8 rules change.
+  pull_request:
+    paths:
+      - '.github/workflows/android-device.yml'
+      - 'android/app/src/androidTest/**'
+      - 'android/app/proguard-rules.pro'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-device-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  API_LEVEL: '35'
+  SYSTEM_IMAGE: 'system-images;android-35;google_apis;x86_64'
+
+jobs:
+  emulator:
+    name: Emulator (API 35)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - name: Let the emulator use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install the SDK pieces and the emulator image
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-37.1" "build-tools;37.0.0" "platform-tools" "emulator" "$SYSTEM_IMAGE" > /dev/null
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n ci -k "$SYSTEM_IMAGE" -d pixel_6
+      - name: Build the test APKs and the shrunk release APK
+        working-directory: android
+        run: |
+          # The device tests refuse to run unless the app is the isolated reviewtest install.
+          cat > "$RUNNER_TEMP/reviewtest.init.gradle" <<'EOF'
+          allprojects { p ->
+              p.plugins.withId('com.android.application') {
+                  p.android.buildTypes.debug.applicationIdSuffix = '.reviewtest'
+              }
+          }
+          EOF
+          ./gradlew --console=plain -I "$RUNNER_TEMP/reviewtest.init.gradle" :app:assembleDebug :app:assembleDebugAndroidTest
+          ./gradlew --console=plain :app:assembleRelease -PallowUnsigned
+      - name: Start the emulator
+        run: |
+          "$ANDROID_HOME/emulator/emulator" -avd ci -no-window -no-audio -no-boot-anim -no-snapshot \
+            -gpu swiftshader_indirect -camera-back none > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          adb="$ANDROID_HOME/platform-tools/adb"
+          "$adb" wait-for-device
+          for attempt in $(seq 1 90); do
+            [ "$("$adb" shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break
+            sleep 5
+          done
+          [ "$("$adb" shell getprop sys.boot_completed | tr -d '\r')" = 1 ] || { tail -50 "$RUNNER_TEMP/emulator.log"; exit 1; }
+          for setting in window_animation_scale transition_animation_scale animator_duration_scale; do
+            "$adb" shell settings put global "$setting" 0
+          done
+      - name: Device tests (without fingerprint confirmation)
+        working-directory: android
+        run: |
+          ./gradlew --console=plain -I "$RUNNER_TEMP/reviewtest.init.gradle" :app:connectedDebugAndroidTest \
+            "-Pandroid.testInstrumentationRunnerArguments.notClass=app.localpassword.BiometricDeviceTest,app.localpassword.SecurityDeviceTest#encryptionRequiresFreshBiometricAuthorization"
+      - name: The shrunk release build starts
+        run: |
+          adb="$ANDROID_HOME/platform-tools/adb"
+          tools="$ANDROID_HOME/build-tools/37.0.0"
+          apk=$(find android/app/build/outputs/apk/release -name '*.apk' | head -1)
+          # Sign with the debug key only to install it here; this APK is thrown away.
+          "$tools/zipalign" -f -p 4 "$apk" "$RUNNER_TEMP/aligned.apk"
+          "$tools/apksigner" sign --ks "$HOME/.android/debug.keystore" --ks-pass pass:android \
+            --out "$RUNNER_TEMP/release-check.apk" "$RUNNER_TEMP/aligned.apk"
+          "$adb" install -r "$RUNNER_TEMP/release-check.apk"
+          "$adb" logcat -c
+          "$adb" shell am start -W -n app.localpassword/.MainActivity
+          sleep 10
+          "$adb" shell pidof app.localpassword || { "$adb" logcat -d -b crash; exit 1; }
+          if "$adb" logcat -d -b crash | grep -q "app.localpassword"; then
+            "$adb" logcat -d -b crash
+            exit 1
+          fi
+          echo "The R8-shrunk release APK installed and started without a crash." >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep the test reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-device-reports
+          path: |
+            android/app/build/reports/androidTests/
+            android/app/build/outputs/androidTest-results/
+          retention-days: 14

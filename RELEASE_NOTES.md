@@ -21,6 +21,8 @@ Planned as three releases. When one is tagged, rename its heading to `## [VERSIO
 #### For developers
 
 - A test fails when the Android app gains a permission or a network host that the privacy texts do not describe.
+- Android release builds are shrunk with R8 (unused code and resources removed, names kept for crash diagnostics), and the Tests workflow builds that release on every pull request.
+- A nightly workflow runs the Android device tests on an emulator and checks that the shrunk release build installs and starts.
 
 ### 1.35.0
 

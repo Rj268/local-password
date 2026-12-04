@@ -106,6 +106,14 @@ jobs:
       - name: Unit tests and lint
         working-directory: android
         run: ./gradlew --continue :vault:test :app:testDebugUnitTest :app:lintDebug
+      - name: Shrunk release build
+        working-directory: android
+        # Checks the R8 rules on every change; the signed build happens only in draft-release.yml.
+        run: |
+          ./gradlew --console=plain :app:assembleRelease -PallowUnsigned
+          apk=$(find app/build/outputs/apk/release -name '*.apk' | head -1)
+          ls -l "$apk"
+          echo "Release APK: $(du -k "$apk" | cut -f1) KB (shrunk with R8)" >> "$GITHUB_STEP_SUMMARY"
       - name: Coverage report
         working-directory: android
         # vault must keep 90% line coverage; the app's unit tests are reported only,
