@@ -870,21 +870,6 @@ fun CredentialDetailsContent(model: PasswordModel, item: SavedPassword, ink: Col
                 TextButton(onClick = { model.duplicateEntry(item) }, enabled = !model.busy) {
                     Text(stringResource(R.string.duplicate))
                 }
-                TextButton(onClick = { model.beginRename(item) }, enabled = !model.busy) {
-                    Text(stringResource(R.string.rename))
-                }
-                TextButton(onClick = { model.beginCategory(item) }, enabled = !model.busy) {
-                    Text(stringResource(R.string.category))
-                }
-                TextButton(onClick = { model.beginUsername(item) }, enabled = !model.busy) {
-                    Text(stringResource(R.string.username))
-                }
-                TextButton(onClick = { model.beginUrl(item) }, enabled = !model.busy) {
-                    Text(stringResource(R.string.url))
-                }
-                TextButton(onClick = { model.beginNotes(item) }, enabled = !model.busy) {
-                    Text(stringResource(R.string.notes))
-                }
             }
         }
     }
@@ -922,51 +907,6 @@ private fun OneTimeCode(model: PasswordModel, item: SavedPassword, ink: Color) {
 
 @Composable
 fun SavedPaneDialogs(model: PasswordModel, muted: Color, ink: Color) {
-    model.renaming?.let { item ->
-        RenameEntryDialog(
-            item = item,
-            busy = model.busy,
-            error = model.error,
-            onCancel = { model.cancelRename() },
-            onRename = { model.confirmRename(it) }
-        )
-    }
-    model.categorizing?.let { item ->
-        CategoryEntryDialog(
-            item = item,
-            busy = model.busy,
-            error = model.error,
-            onCancel = { model.cancelCategory() },
-            onSave = { model.confirmCategory(it) }
-        )
-    }
-    model.editingUsername?.let { item ->
-        UsernameEntryDialog(
-            item = item,
-            busy = model.busy,
-            error = model.error,
-            onCancel = { model.cancelUsername() },
-            onSave = { model.confirmUsername(it) }
-        )
-    }
-    model.editingUrl?.let { item ->
-        UrlEntryDialog(
-            item = item,
-            busy = model.busy,
-            error = model.error,
-            onCancel = { model.cancelUrl() },
-            onSave = { model.confirmUrl(it) }
-        )
-    }
-    model.editingNotes?.let { item ->
-        NotesEntryDialog(
-            item = item,
-            busy = model.busy,
-            error = model.error,
-            onCancel = { model.cancelNotes() },
-            onSave = { model.confirmNotes(it) }
-        )
-    }
     model.historyFor?.let { item ->
         var restoreIndex by remember(item) { mutableStateOf<Int?>(null) }
         if (restoreIndex != null) {
@@ -1071,202 +1011,22 @@ fun SavedPaneDialogs(model: PasswordModel, muted: Color, ink: Color) {
         )
     }
     model.editing?.let { item ->
-        EditEntryDialog(item = item, busy = model.busy, error = model.error, onCancel = {
+        EditEntryDialog(item = item, categories = Vault.categoryChoices(model.saved), busy = model.busy, error = model.error, onCancel = {
             model.cancelEdit()
         }, onSave = { model.saveEdit(it) })
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun RenameEntryDialog(item: SavedPassword, busy: Boolean, error: String, onCancel: () -> Unit, onRename: (String) -> Unit) {
-    var name by remember(item) { mutableStateOf(item.name) }
-    AlertDialog(
-        onDismissRequest = onCancel,
-        title = { Text(stringResource(R.string.rename_saved_password)) },
-        text = {
-            Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.rename_other_fields_stay_the_same, item.name), color = Muted)
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text(stringResource(R.string.name)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                if (error.isNotEmpty()) {
-                    Text(error, color = Danger)
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(enabled = !busy, onClick = { onRename(name) }) {
-                Text(stringResource(R.string.rename))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onCancel, enabled = !busy) { Text(stringResource(R.string.cancel)) }
-        }
-    )
-}
-
-@Composable
-private fun CategoryEntryDialog(item: SavedPassword, busy: Boolean, error: String, onCancel: () -> Unit, onSave: (String) -> Unit) {
-    var category by remember(item) { mutableStateOf(item.category) }
-    AlertDialog(
-        onDismissRequest = onCancel,
-        title = { Text(stringResource(R.string.category)) },
-        text = {
-            Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    stringResource(R.string.category_for_pick_a_preset_or, item.name),
-                    color = Muted
-                )
-                OutlinedTextField(
-                    value = category,
-                    onValueChange = { category = it },
-                    label = { Text(stringResource(R.string.category)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Vault.DEFAULT_CATEGORIES.take(4).forEach { label ->
-                        TextButton(onClick = { category = label }, enabled = !busy) {
-                            Text(label, color = Green, fontSize = 12.sp)
-                        }
-                    }
-                }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Vault.DEFAULT_CATEGORIES.drop(4).forEach { label ->
-                        TextButton(onClick = { category = label }, enabled = !busy) {
-                            Text(label, color = Green, fontSize = 12.sp)
-                        }
-                    }
-                }
-                if (error.isNotEmpty()) {
-                    Text(error, color = Danger)
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(enabled = !busy, onClick = { onSave(category) }) {
-                Text(stringResource(R.string.save))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onCancel, enabled = !busy) { Text(stringResource(R.string.cancel)) }
-        }
-    )
-}
-
-@Composable
-private fun UsernameEntryDialog(item: SavedPassword, busy: Boolean, error: String, onCancel: () -> Unit, onSave: (String) -> Unit) {
-    var username by remember(item) { mutableStateOf(item.username) }
-    AlertDialog(
-        onDismissRequest = onCancel,
-        title = { Text(stringResource(R.string.username)) },
-        text = {
-            Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    stringResource(R.string.username_for_leave_blank_to_clear, item.name),
-                    color = Muted
-                )
-                OutlinedTextField(
-                    value = username,
-                    onValueChange = { username = it },
-                    label = { Text(stringResource(R.string.username)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                if (error.isNotEmpty()) {
-                    Text(error, color = Danger)
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(enabled = !busy, onClick = { onSave(username) }) {
-                Text(stringResource(R.string.save))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onCancel, enabled = !busy) { Text(stringResource(R.string.cancel)) }
-        }
-    )
-}
-
-@Composable
-private fun UrlEntryDialog(item: SavedPassword, busy: Boolean, error: String, onCancel: () -> Unit, onSave: (String) -> Unit) {
-    var url by remember(item) { mutableStateOf(item.url) }
-    AlertDialog(
-        onDismissRequest = onCancel,
-        title = { Text(stringResource(R.string.website_url)) },
-        text = {
-            Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    stringResource(R.string.website_for_leave_blank_to_clear, item.name),
-                    color = Muted
-                )
-                OutlinedTextField(
-                    value = url,
-                    onValueChange = { url = it },
-                    label = { Text(stringResource(R.string.url)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                if (error.isNotEmpty()) {
-                    Text(error, color = Danger)
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(enabled = !busy, onClick = { onSave(url) }) {
-                Text(stringResource(R.string.save))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onCancel, enabled = !busy) { Text(stringResource(R.string.cancel)) }
-        }
-    )
-}
-
-@Composable
-private fun NotesEntryDialog(item: SavedPassword, busy: Boolean, error: String, onCancel: () -> Unit, onSave: (String) -> Unit) {
-    var notes by remember(item) { mutableStateOf(item.notes) }
-    AlertDialog(
-        onDismissRequest = onCancel,
-        title = { Text(stringResource(R.string.notes)) },
-        text = {
-            Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    stringResource(R.string.notes_for_are_stored_inside_the, item.name),
-                    color = Muted
-                )
-                OutlinedTextField(
-                    value = notes,
-                    onValueChange = { notes = it },
-                    label = { Text(stringResource(R.string.notes)) },
-                    supportingText = { Text(stringResource(R.string.n_2000_characters, notes.length)) },
-                    isError = notes.length > 2000,
-                    minLines = 3,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                if (error.isNotEmpty()) {
-                    Text(error, color = Danger)
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(enabled = !busy && notes.length <= 2000, onClick = { onSave(notes) }) {
-                Text(stringResource(R.string.save))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onCancel, enabled = !busy) { Text(stringResource(R.string.cancel)) }
-        }
-    )
-}
-
-@Composable
-private fun EditEntryDialog(item: SavedPassword, busy: Boolean, error: String, onCancel: () -> Unit, onSave: (SavedPassword) -> Unit) {
+private fun EditEntryDialog(
+    item: SavedPassword,
+    categories: List<String>,
+    busy: Boolean,
+    error: String,
+    onCancel: () -> Unit,
+    onSave: (SavedPassword) -> Unit
+) {
     var name by remember(item) { mutableStateOf(item.name) }
     var username by remember(item) { mutableStateOf(item.username) }
     var url by remember(item) { mutableStateOf(item.url) }
@@ -1306,6 +1066,13 @@ private fun EditEntryDialog(item: SavedPassword, busy: Boolean, error: String, o
                 OutlinedTextField(value = category, onValueChange = {
                     category = it
                 }, label = { Text(stringResource(R.string.category)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    categories.forEach { label ->
+                        TextButton(onClick = { category = label }, enabled = !busy) {
+                            Text(label, color = Green, fontSize = 12.sp)
+                        }
+                    }
+                }
                 OutlinedTextField(value = notes, onValueChange = {
                     notes = it
                 }, label = { Text(stringResource(R.string.notes)) }, modifier = Modifier.fillMaxWidth())

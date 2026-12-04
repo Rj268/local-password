@@ -90,7 +90,7 @@ from page_dashboard import DashboardPage
 from page_generator import GeneratorPage
 from page_settings import IMPORT_REPLACE_RESPONSE, SUPPORT_URL, SettingsPage
 from page_sync import FOLDER_SYNC_SECONDS, SyncPage
-from page_vault import SAVED_PAGE_SIZE, SEARCH_DEBOUNCE_MS, FieldEdit, VaultPage
+from page_vault import SAVED_PAGE_SIZE, SEARCH_DEBOUNCE_MS, VaultPage
 from generation import (
     character_pool,
     _count,
@@ -122,11 +122,7 @@ from vault_entries import (
     SAVED_SORT_NAME,
     SAVED_SORT_RECENT,
     set_entry_archived,
-    set_entry_category,
     set_entry_favorite,
-    set_entry_notes,
-    set_entry_url,
-    set_entry_username,
     sorted_saved_entries,
     toggle_entry_archived,
     toggle_entry_favorite,

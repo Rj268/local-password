@@ -8,6 +8,7 @@ Planned as three releases. Rename each heading to `## [VERSION] - DATE` when it 
 
 ### 1.35.0
 
+- Editing has one place: **Edit** changes any field. The separate Rename, Category, Username, URL and Notes actions are gone from **Manage** on desktop and from each entry on Android, and Edit's category buttons now include the categories you made yourself.
 - Linux (.deb): browser fill works. The package left out a file the app needs to answer a browser, so every fill request failed.
 - The browser unlock dialog uses the app's colours; its background and text had drifted slightly.
 - Android: a lock that lands while Settings is checking your passphrase (to turn on app lock, or to change the passphrase) now wins. Before, finishing that check a moment after the app went to the background could reopen the vault it had just locked.

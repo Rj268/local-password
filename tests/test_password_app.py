@@ -1055,144 +1055,6 @@ class VaultTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             password_app.rename_entry([bank], email, "Mailbox")
 
-    def test_set_entry_category_sets_clears_and_refuses_missing(self) -> None:
-        email = password_app.SavedPassword(
-            "Email",
-            "secret-value-here",
-            username="me",
-            category="Mail",
-            favorite=True,
-            created="2020-01-01T00:00:00Z",
-            modified="2020-02-01T00:00:00Z",
-            last_used="2020-03-01T00:00:00Z",
-        )
-        bank = password_app.SavedPassword("Bank", "other-secret-value")
-        same = password_app.set_entry_category([email, bank], email, "Mail")
-        self.assertEqual(same[0].category, "Mail")
-        self.assertEqual(same[0].modified, "2020-02-01T00:00:00Z")
-        updated = password_app.set_entry_category(
-            [email, bank],
-            email,
-            "  Work  ",
-            when="2024-05-01T00:00:00Z",
-        )
-        self.assertEqual(updated[0].category, "Work")
-        self.assertEqual(updated[0].username, "me")
-        self.assertTrue(updated[0].favorite)
-        self.assertEqual(updated[0].created, "2020-01-01T00:00:00Z")
-        self.assertEqual(updated[0].modified, "2024-05-01T00:00:00Z")
-        self.assertEqual(updated[0].last_used, "2020-03-01T00:00:00Z")
-        cleared = password_app.set_entry_category(
-            updated,
-            updated[0],
-            "   ",
-            when="2024-06-01T00:00:00Z",
-        )
-        self.assertEqual(cleared[0].category, "")
-        self.assertEqual(cleared[0].modified, "2024-06-01T00:00:00Z")
-        with self.assertRaises(ValueError):
-            password_app.set_entry_category([bank], email, "Mail")
-        with self.assertRaises(ValueError) as raised:
-            password_app.set_entry_category([email], email, "x" * 41)
-        self.assertIn("40 characters", str(raised.exception))
-
-    def test_set_entry_username_sets_clears_and_refuses_missing(self) -> None:
-        email = password_app.SavedPassword(
-            "Email",
-            "secret-value-here",
-            username="me",
-            category="Mail",
-            favorite=True,
-            created="2020-01-01T00:00:00Z",
-            modified="2020-02-01T00:00:00Z",
-            last_used="2020-03-01T00:00:00Z",
-        )
-        bank = password_app.SavedPassword("Bank", "other-secret-value")
-        same = password_app.set_entry_username([email, bank], email, "me")
-        self.assertEqual(same[0].username, "me")
-        self.assertEqual(same[0].modified, "2020-02-01T00:00:00Z")
-        updated = password_app.set_entry_username(
-            [email, bank],
-            email,
-            "  me@example.com  ",
-            when="2024-05-01T00:00:00Z",
-        )
-        self.assertEqual(updated[0].username, "me@example.com")
-        self.assertEqual(updated[0].category, "Mail")
-        self.assertTrue(updated[0].favorite)
-        self.assertEqual(updated[0].created, "2020-01-01T00:00:00Z")
-        self.assertEqual(updated[0].modified, "2024-05-01T00:00:00Z")
-        self.assertEqual(updated[0].last_used, "2020-03-01T00:00:00Z")
-        cleared = password_app.set_entry_username(
-            updated,
-            updated[0],
-            "   ",
-            when="2024-06-01T00:00:00Z",
-        )
-        self.assertEqual(cleared[0].username, "")
-        self.assertEqual(cleared[0].modified, "2024-06-01T00:00:00Z")
-        with self.assertRaises(ValueError):
-            password_app.set_entry_username([bank], email, "other")
-        with self.assertRaises(ValueError) as raised:
-            password_app.set_entry_username([email], email, "x" * 201)
-        self.assertIn("200 characters", str(raised.exception))
-
-    def test_set_entry_url_and_notes_set_clear_and_refuse_missing(self) -> None:
-        email = password_app.SavedPassword(
-            "Email",
-            "secret-value-here",
-            url="https://mail.example",
-            notes="work inbox",
-            created="2020-01-01T00:00:00Z",
-            modified="2020-02-01T00:00:00Z",
-        )
-        bank = password_app.SavedPassword("Bank", "other-secret-value")
-        same = password_app.set_entry_url([email, bank], email, "https://mail.example")
-        self.assertEqual(same[0].url, "https://mail.example")
-        updated = password_app.set_entry_url(
-            [email, bank],
-            email,
-            "  https://new.example  ",
-            when="2024-05-01T00:00:00Z",
-        )
-        self.assertEqual(updated[0].url, "https://new.example")
-        self.assertEqual(updated[0].modified, "2024-05-01T00:00:00Z")
-        cleared = password_app.set_entry_url(
-            updated, updated[0], "  ", when="2024-06-01T00:00:00Z"
-        )
-        self.assertEqual(cleared[0].url, "")
-        noted = password_app.set_entry_notes(
-            [email, bank],
-            email,
-            "  keep private  ",
-            when="2024-07-01T00:00:00Z",
-        )
-        self.assertEqual(noted[0].notes, "keep private")
-        cleared_notes = password_app.set_entry_notes(
-            noted, noted[0], "\n", when="2024-08-01T00:00:00Z"
-        )
-        self.assertEqual(cleared_notes[0].notes, "")
-        with self.assertRaises(ValueError):
-            password_app.set_entry_url([bank], email, "https://x")
-        self.assertEqual(
-            list(password_app.DEFAULT_CATEGORIES),
-            [
-                "Personal",
-                "Work",
-                "Banking",
-                "Social Media",
-                "Shopping",
-                "Entertainment",
-                "Other",
-            ],
-        )
-        self.assertIn(
-            "Custom",
-            password_app.category_choices(
-                [password_app.SavedPassword("X", "secret", category="Custom")]
-            ),
-        )
-
     def test_upsert_can_rename_and_edit_fields(self) -> None:
         existing = [
             password_app.SavedPassword(
@@ -1569,6 +1431,28 @@ class DesktopMirrorTests(unittest.TestCase):
             return self.gtk.ResponseType.CANCEL
         with patch.object(self.gtk.Dialog, "run", inspect):
             self.assertIsNone(self.window._edit_entry_dialog(password_app.SavedPassword("Example", "test")))
+
+    def test_editor_offers_the_vault_s_own_categories(self):
+        self.window.saved = [password_app.SavedPassword("Club", "x", category="Hobbies")]
+        chips = []
+
+        def inspect(dialog):
+            chips.extend(x.get_label() for x in _gtk_descendants(dialog) if isinstance(x, self.gtk.Button))
+            return self.gtk.ResponseType.CANCEL
+
+        with patch.object(self.gtk.Dialog, "run", inspect):
+            self.window._edit_entry_dialog(password_app.SavedPassword("Example", "test"))
+        self.assertIn("Hobbies", chips)
+        self.assertIn("Work", chips)
+
+    def test_manage_menu_edits_through_one_dialog(self):
+        item = password_app.SavedPassword("Example", "test")
+        labels = []
+        with patch.object(self.window, "_menu_action", lambda _menu, label, _callback: labels.append(label)):
+            self.window._saved_row_more_menu(item)
+        self.assertIn("Edit", labels)
+        for gone in ("Rename", "Category", "Username", "URL", "Notes"):
+            self.assertNotIn(gone, labels)
 
     def _totp_field(self, dialog):
         return next(

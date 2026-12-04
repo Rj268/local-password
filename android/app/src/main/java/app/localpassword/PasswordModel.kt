@@ -221,11 +221,6 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     }
 
     var editing by mutableStateOf<SavedPassword?>(null)
-    var renaming by mutableStateOf<SavedPassword?>(null)
-    var categorizing by mutableStateOf<SavedPassword?>(null)
-    var editingUsername by mutableStateOf<SavedPassword?>(null)
-    var editingUrl by mutableStateOf<SavedPassword?>(null)
-    var editingNotes by mutableStateOf<SavedPassword?>(null)
 
     internal var opened: OpenVault? = null
         set(value) {
@@ -564,11 +559,6 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         historyFor = null
         pendingSaveReplacement = null
         editing = null
-        renaming = null
-        categorizing = null
-        editingUsername = null
-        editingUrl = null
-        editingNotes = null
         askUnlock = false
         askNewPassphrase = false
         pendingCsvItems = null
