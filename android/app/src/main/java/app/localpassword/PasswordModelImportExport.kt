@@ -1,0 +1,182 @@
+package app.localpassword
+
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+// Import and export: vault backups in, CSV in and out.
+// Part of PasswordModel; see the note on that class.
+
+fun PasswordModel.beginVaultImport(bytes: ByteArray, source: String = "backup") {
+    if (busy || bytes.size < 48 || (!bytes.startsWithMagic("LPV2") && !bytes.startsWithMagic("LPV1"))) {
+        error = text(R.string.that_file_is_not_a_local)
+        return
+    }
+    pendingImportBlob?.fill(0)
+    importGeneration++
+    pendingImportBlob = bytes.copyOf()
+    pendingImportSource = source
+    error = ""
+    if (hasVault()) {
+        askImportOverwrite = true
+    } else {
+        askImportPassphrase = true
+    }
+}
+
+fun PasswordModel.confirmVaultImportReplacement() {
+    if (pendingImportBlob == null) return
+    askImportOverwrite = false
+    askImportPassphrase = true
+}
+
+fun PasswordModel.cancelVaultImport() {
+    importGeneration++
+    pendingImportBlob?.fill(0)
+    pendingImportBlob = null
+    askImportOverwrite = false
+    askImportPassphrase = false
+    status = text(R.string.vault_import_cancelled_your_existing_vault)
+    error = ""
+}
+
+fun PasswordModel.unlockImportedVault(secret: String) {
+    if (busy) return
+    val blob = pendingImportBlob?.copyOf() ?: return
+    val generation = importGeneration
+    viewModelScope.launch {
+        busy = true
+        error = ""
+        var imported: OpenVault? = null
+        try {
+            withContext(Dispatchers.Default) { imported = Vault.open(secret, blob) }
+            val verified = imported ?: return@launch
+            if (generation != importGeneration) return@launch
+            writer.writeFile(blob)
+            forgetFolderBase()
+            disableBiometric(announce = false)
+            if (generation != importGeneration) return@launch
+
+            generationVersion++
+            generationJob?.cancel()
+            generating = false
+            askSaveName = false
+            closeEntry()
+            opened?.dek?.fill(0)
+            opened = verified
+            imported = null
+            unlocked = true
+            saved = verified.items
+            lastRemoved = null
+            revealed = null
+            incomingBlob = null
+            askUnlock = false
+            askImportOverwrite = false
+            askImportPassphrase = false
+            rememberUnlockSecret(secret)
+            appLocked = false
+            section = "saved"
+            pendingImportBlob?.fill(0)
+            pendingImportBlob = null
+            scheduleFolderSync()
+            status = if (pendingImportSource == "Wi-Fi transfer") {
+                text(R.string.received_vault_verified_and_opened_the)
+            } else {
+                text(R.string.backup_verified_and_imported)
+            }
+        } catch (exc: VaultException) {
+            error = exc.message ?: text(R.string.that_passphrase_or_recovery_key_did_2)
+        } finally {
+            imported?.dek?.fill(0)
+            blob.fill(0)
+            busy = false
+        }
+    }
+}
+
+fun PasswordModel.importCsv(text: String) {
+    if (!hasVault()) {
+        viewModelScope.launch {
+            busy = true
+            error = ""
+            try {
+                val parsed = withContext(Dispatchers.Default) { Vault.readPasswordCsv(text) }
+                pendingCsvItems = parsed.items
+                val (extra, lines) = importDetails(MergeReport(), parsed.skipped, parsed.renamed)
+                pendingCsvReport = lines
+                status = withExtra(plural(R.plurals.choose_passphrase_for_imported_entries, parsed.items.size), extra)
+                askNewPassphrase = true
+            } catch (exc: VaultException) {
+                error = exc.message ?: text(R.string.could_not_import_that_csv_file)
+            } finally {
+                busy = false
+            }
+        }
+        return
+    }
+    val currentOpen = opened
+    if (currentOpen == null || !unlocked) {
+        error = text(R.string.unlock_the_vault_before_importing_a)
+        askUnlock = true
+        return
+    }
+    viewModelScope.launch {
+        busy = true
+        error = ""
+        try {
+            val parsed = withContext(Dispatchers.Default) { Vault.readPasswordCsv(text) }
+            var report = MergeReport()
+            writer.update { items ->
+                val (merged, done) = Vault.mergeWithReport(items, parsed.items, conflictSuffix = " (imported)")
+                report = done
+                merged
+            } ?: return@launch
+            section = "saved"
+            val splits = report.renamed.size + parsed.renamed.size
+            val summary = if (splits > 0) {
+                plural(R.plurals.imported_new_entries_renamed, report.added, splits)
+            } else {
+                plural(R.plurals.imported_new_entries_from_csv, report.added)
+            }
+            val (extra, lines) = importDetails(report, parsed.skipped, parsed.renamed)
+            status = withExtra(summary, extra)
+            importReport = lines
+        } catch (exc: VaultException) {
+            error = exc.message ?: text(R.string.could_not_import_that_csv_file)
+        } finally {
+            busy = false
+        }
+    }
+}
+
+fun PasswordModel.exportCsvText(spreadsheetSafe: Boolean = false): String? {
+    val currentOpen = opened
+    if (currentOpen == null || !unlocked) {
+        error = text(R.string.unlock_the_vault_before_exporting_a)
+        askUnlock = true
+        return null
+    }
+    return try {
+        Vault.formatPasswordCsv(currentOpen.items, spreadsheetSafe).also {
+            status = text(R.string.csv_is_ready_the_file_is)
+            error = ""
+        }
+    } catch (exc: VaultException) {
+        error = exc.message ?: text(R.string.could_not_export_a_csv)
+        null
+    }
+}
+
+fun PasswordModel.exportBytes(): ByteArray? {
+    if (!hasVault()) {
+        error = text(R.string.save_a_password_on_this_phone)
+        return null
+    }
+    return try {
+        VaultFileStore.read(getApplication())
+    } catch (exc: VaultException) {
+        error = exc.message ?: text(R.string.could_not_read_the_vault_backup)
+        null
+    }
+}
