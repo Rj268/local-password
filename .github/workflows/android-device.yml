@@ -50,8 +50,21 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: Install the SDK pieces and the emulator image
         run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
-            "platforms;android-37.1" "build-tools;37.0.0" "platform-tools" "emulator" "$SYSTEM_IMAGE" > /dev/null
+          # Downloads sometimes arrive cut short ("unknown archive"), so try up to three times.
+          image_dir="$ANDROID_HOME/system-images/android-$API_LEVEL/google_apis/x86_64"
+          for attempt in 1 2 3; do
+            if yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+                "platforms;android-37.1" "build-tools;37.0.0" "platform-tools" "emulator" "$SYSTEM_IMAGE" > /dev/null \
+                && test -f "$image_dir/system.img"; then
+              break
+            fi
+            if [ "$attempt" = 3 ]; then
+              echo "The SDK pieces did not install after three attempts."
+              exit 1
+            fi
+            echo "Attempt $attempt failed; retrying in 30 seconds."
+            sleep 30
+          done
           # avdmanager and the emulator can disagree on the default AVD folder, so name it for both.
           echo "ANDROID_AVD_HOME=$HOME/.android/avd" >> "$GITHUB_ENV"
           mkdir -p "$HOME/.android/avd"
