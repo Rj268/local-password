@@ -1,7 +1,8 @@
 <!doctype html>
 <!--
   Google Play feature graphic (1024 x 500). Render with headless Chrome, as in
-  docs/STORE_LISTINGS.md. Add ?lang=es for the es-419 listing.
+  docs/STORE_LISTINGS.md. Add ?lang=es for the es-419 listing, and ?size=share
+  for the website's 1200 x 630 link-preview image (site/og.png, site/es/og.png).
 -->
 <html lang="en">
 <head>
@@ -18,6 +19,12 @@
   h1 { margin: 0 0 18px; font-size: 64px; font-weight: 700; letter-spacing: -0.5px; }
   p { margin: 0; font-size: 30px; line-height: 1.3; color: #e3f3ed; }
   .points { margin-top: 26px; font-size: 24px; color: #bfe6d6; }
+  html.share, html.share body { width: 1200px; height: 630px; }
+  html.share body { gap: 72px; padding: 0 110px; }
+  html.share img { width: 240px; height: 240px; border-radius: 54px; }
+  html.share h1 { font-size: 76px; }
+  html.share p { font-size: 36px; }
+  html.share .points { font-size: 28px; }
 </style>
 </head>
 <body>
@@ -28,6 +35,9 @@
   <p class="points" id="points">No account · No tracking · No ads</p>
 </div>
 <script>
+  if (new URLSearchParams(location.search).get('size') === 'share') {
+    document.documentElement.classList.add('share');
+  }
   if (new URLSearchParams(location.search).get('lang') === 'es') {
     document.documentElement.lang = 'es';
     document.getElementById('tagline').textContent = 'Una bóveda cifrada en tu dispositivo.';

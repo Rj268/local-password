@@ -118,3 +118,21 @@ class SupportButtonTests(unittest.TestCase):
         with patch.object(password_app.webbrowser, "open", return_value=True) as opened:
             button.clicked()
         opened.assert_called_once_with(password_app.SUPPORT_URL)
+
+    def test_tell_a_friend_copies_the_website_address_and_opens_nothing(self) -> None:
+        import page_settings
+
+        button = self.window.tell_friend_button
+        self.assertEqual(button.get_label(), "Tell a friend")
+        with patch.object(self.window, "on_copy_text") as copied, patch.object(password_app.webbrowser, "open") as opened:
+            button.clicked()
+        copied.assert_called_once_with(page_settings.WEBSITE_URL)
+        opened.assert_not_called()
+
+    def test_the_website_address_follows_the_app_language(self) -> None:
+        import page_settings
+
+        spanish = {"website-language:en": "website-language:es"}
+        with patch.object(page_settings, "_", lambda text: spanish.get(text, text)):
+            self.assertEqual(page_settings.website_address(), page_settings.WEBSITE_URL + "es/")
+        self.assertEqual(page_settings.website_address(), page_settings.WEBSITE_URL)

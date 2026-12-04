@@ -3101,3 +3101,12 @@ msgstr "Abre la página de la extensión en tu navegador"
 
 msgid "Remove browser fill"
 msgstr "Quitar el relleno en el navegador"
+
+msgid "Tell a friend"
+msgstr "Recomendar a alguien"
+
+msgid "Copies the Local Password website address to share. Nothing is sent."
+msgstr "Copia la dirección del sitio web de Local Password para compartirla. No se envía nada."
+
+msgid "website-language:en"
+msgstr "website-language:es"

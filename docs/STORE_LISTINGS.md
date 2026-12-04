@@ -45,6 +45,7 @@ do not take the development ID.
 - **Data usage:** collects none of the listed data types. The approved login
   is written into the page the user chose and is not stored or sent anywhere
   else.
+- **Homepage:** https://rj268.github.io/local-password/ (the extension's `homepage_url` too)
 - **Privacy policy:** https://github.com/Rj268/local-password/blob/main/PRIVACY.md
 - **Category:** Tools. **Support:** rj268.dev@proton.me and https://github.com/Rj268/local-password/issues
 
@@ -54,6 +55,7 @@ do not take the development ID.
 - **Source code:** the ZIP is the source. Nothing is bundled, minified or
   generated except `manifest.json`, which `extensions/build.py` writes.
 - **Categories:** Privacy & Security.
+- **Homepage:** https://rj268.github.io/local-password/
 - **Contributions URL:** https://github.com/sponsors/Rj268, once GitHub has
   approved the Sponsors profile. AMO accepts GitHub Sponsors there.
 - **Platforms:** desktop Firefox only. The extension needs the desktop app,
@@ -96,6 +98,13 @@ google-chrome --headless=new --hide-scrollbars --window-size=1024,500 \
 Use `?lang=es` for `es-419`. Save the result as a 24-bit PNG without alpha;
 `tests/test_store_packages.py` checks the sizes and format of every store
 image.
+
+### Store settings
+
+- **Website:** https://rj268.github.io/local-password/. **Email:** rj268.dev@proton.me. **Privacy policy:**
+  https://github.com/Rj268/local-password/blob/main/PRIVACY.md
+- **Tell a friend** in Settings → About copies the website address; it is not a
+  store-rating prompt and adds no Google library.
 
 ### Data safety answers
 

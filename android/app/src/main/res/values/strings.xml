@@ -665,4 +665,7 @@
         <item quantity="one">%1$d password could not be checked (%2$s) Check again to finish.</item>
         <item quantity="other">%1$d passwords could not be checked (%2$s) Check again to finish.</item>
     </plurals>
+    <string name="tell_a_friend">Tell a friend</string>
+    <string name="tell_a_friend_copies_the_website">Copies the Local Password website address to share. Nothing is sent.</string>
+    <string name="website_address">https://rj268.github.io/local-password/</string>
 </resources>

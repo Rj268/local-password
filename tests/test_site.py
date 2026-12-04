@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import json
 import re
+import struct
 import unittest
 from html.parser import HTMLParser
 from pathlib import Path
@@ -11,6 +13,8 @@ from urllib.parse import urlsplit
 ROOT = Path(__file__).resolve().parents[1]
 SITE = ROOT / "site"
 PAGES = {"en": SITE / "index.html", "es": SITE / "es/index.html"}
+# Where .github/workflows/site.yml publishes site/.
+SITE_URL = "https://rj268.github.io/local-password/"
 
 
 class Page(HTMLParser):
@@ -30,10 +34,18 @@ class Page(HTMLParser):
     def all(self, tag: str) -> list[dict[str, str]]:
         return [attrs for name, attrs in self.tags if name == tag]
 
+    def meta(self, key: str) -> str:
+        values = [m["content"] for m in self.all("meta") if key in (m.get("property"), m.get("name"))]
+        assert len(values) == 1, key
+        return values[0]
+
     def ids(self) -> set[str]:
         return {attrs["id"] for _, attrs in self.tags if "id" in attrs}
 
     def local_target(self, reference: str) -> Path:
+        if reference.startswith(SITE_URL):
+            path = (SITE / urlsplit(reference[len(SITE_URL):]).path).resolve()
+            return path / "index.html" if reference.endswith("/") or path.is_dir() else path
         path = (self.path.parent / urlsplit(reference).path).resolve()
         return path / "index.html" if reference.endswith("/") or path.is_dir() else path
 
@@ -47,12 +59,13 @@ class SiteTests(unittest.TestCase):
             with self.subTest(lang=lang):
                 self.assertEqual(page.all("html")[0]["lang"], lang)
                 alternates = {a["hreflang"]: page.local_target(a["href"]) for a in page.all("link") if a.get("rel") == "alternate"}
-                self.assertEqual(alternates, {other: path for other, path in PAGES.items()})
+                self.assertEqual(alternates, {**PAGES, "x-default": PAGES["en"]})
 
     def test_no_scripts_and_a_strict_content_security_policy(self) -> None:
         for lang, page in self.pages.items():
             with self.subTest(lang=lang):
-                self.assertEqual(page.all("script"), [])
+                # Only the JSON-LD data block, which browsers never run.
+                self.assertEqual(page.all("script"), [{"type": "application/ld+json"}])
                 self.assertEqual(page.all("iframe"), [])
                 policies = [m["content"] for m in page.all("meta") if m.get("http-equiv") == "Content-Security-Policy"]
                 self.assertEqual(len(policies), 1)
@@ -61,7 +74,8 @@ class SiteTests(unittest.TestCase):
 
     def test_every_loaded_resource_is_a_file_in_the_site_folder(self) -> None:
         for lang, page in self.pages.items():
-            references = [a["src"] for a in page.all("img")] + [a["href"] for a in page.all("link")]
+            loaded = [a for a in page.all("link") if a.get("rel") not in {"canonical", "alternate"}]
+            references = [a["src"] for a in page.all("img")] + [a["href"] for a in loaded]
             for reference in references:
                 with self.subTest(lang=lang, reference=reference):
                     self.assertFalse(urlsplit(reference).scheme, "must not load from another site")
@@ -84,11 +98,47 @@ class SiteTests(unittest.TestCase):
                     else:
                         self.assertTrue(page.local_target(href).is_file())
 
+    def test_search_and_link_preview_metadata_point_at_the_published_pages(self) -> None:
+        published = re.search(r"Published release: \*\*([\d.]+)\*\*", (ROOT / "README.md").read_text(encoding="utf-8"))[1]
+        for lang, page in self.pages.items():
+            with self.subTest(lang=lang):
+                url = SITE_URL if lang == "en" else SITE_URL + "es/"
+                canonical = [a["href"] for a in page.all("link") if a.get("rel") == "canonical"]
+                self.assertEqual(canonical, [url])
+                self.assertEqual(page.local_target(url), PAGES[lang].resolve())
+                self.assertEqual(page.meta("og:url"), url)
+                self.assertEqual(page.meta("og:description"), page.meta("description"))
+                self.assertEqual(page.meta("twitter:card"), "summary_large_image")
+                image = page.local_target(page.meta("og:image"))
+                self.assertTrue(image.is_file())
+                data = image.read_bytes()
+                self.assertEqual(data[:8], b"\x89PNG\r\n\x1a\n")
+                self.assertEqual(struct.unpack(">II", data[16:24]), (1200, 630))
+                self.assertLess(len(data), 300_000)
+                ld = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', PAGES[lang].read_text(encoding="utf-8"), re.S)[1])
+                self.assertEqual(ld["url"], url)
+                self.assertEqual(ld["softwareVersion"], published)
+                self.assertEqual(ld["description"], page.meta("description"))
+
+    def test_sitemap_and_robots_list_both_pages(self) -> None:
+        sitemap = (SITE / "sitemap.xml").read_text(encoding="utf-8")
+        self.assertEqual(re.findall(r"<loc>(.*?)</loc>", sitemap), [SITE_URL, SITE_URL + "es/"])
+        self.assertIn(f"Sitemap: {SITE_URL}sitemap.xml", (SITE / "robots.txt").read_text(encoding="utf-8"))
+
+    def test_the_apps_and_the_extension_point_at_the_published_site(self) -> None:
+        settings = (ROOT / "page_settings.py").read_text(encoding="utf-8")
+        self.assertIn(f'WEBSITE_URL = "{SITE_URL}"', settings)
+        self.assertIn(f"'homepage_url': '{SITE_URL}'", (ROOT / "extensions/build.py").read_text(encoding="utf-8"))
+        for folder, url in (("values", SITE_URL), ("values-es", SITE_URL + "es/")):
+            strings = (ROOT / "android/app/src/main/res" / folder / "strings.xml").read_text(encoding="utf-8")
+            with self.subTest(folder=folder):
+                self.assertIn(f'<string name="website_address">{url}</string>', strings)
+
     def test_both_languages_have_the_same_sections_and_table(self) -> None:
         english, spanish = self.pages["en"], self.pages["es"]
         self.assertEqual(english.ids(), spanish.ids())
         self.assertTrue({"features", "compare", "security", "download", "support"} <= english.ids())
-        for tag in ("tr", "th", "td", "li", "h3", "img"):
+        for tag in ("tr", "th", "td", "li", "h3", "img", "meta", "link"):
             self.assertEqual(len(english.all(tag)), len(spanish.all(tag)), tag)
 
     def test_images_have_alt_text_and_table_headers_have_scope(self) -> None:
@@ -102,6 +152,20 @@ class SiteTests(unittest.TestCase):
         for lang, page in self.pages.items():
             with self.subTest(lang=lang):
                 self.assertEqual(set(re.findall(r"\b1\.\d+\.\d+\b", "".join(page.text))), {published})
+
+    def test_download_buttons_name_files_of_the_published_release(self) -> None:
+        published = re.search(r"Published release: \*\*([\d.]+)\*\*", (ROOT / "README.md").read_text(encoding="utf-8"))[1]
+        prefix = f"https://github.com/Rj268/local-password/releases/download/v{published}/"
+        expected = {
+            "LocalPassword-windows.zip", "SHA256SUMS.txt", f"local-password_{published}_all.deb",
+            f"LocalPassword-{published}-android.apk", f"LocalPassword-{published}-macos15-arm64.dmg",
+            f"LocalPassword-{published}-macos15-x86_64.dmg", f"LocalPassword-{published}-macos12-x86_64.dmg",
+        }
+        for lang, page in self.pages.items():
+            with self.subTest(lang=lang):
+                files = [a["href"] for a in page.all("a") if "/releases/download/" in a["href"]]
+                self.assertTrue(all(href.startswith(prefix) for href in files), files)
+                self.assertEqual({href[len(prefix):] for href in files}, expected)
 
     def test_honest_limits_stay_on_the_page(self) -> None:
         required = {

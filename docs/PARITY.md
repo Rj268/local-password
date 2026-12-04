@@ -19,7 +19,7 @@ Last checked for release 1.36.0.
 | Get set up and Security checkup | Same rules and the 30-day reminder for a copy off the device (`vault_checkup.py`, `Checkup.kt`) |
 | Clipboard | Clears after a chosen delay, and when the vault locks |
 | Diagnostics | Opt-in crash diagnostics and activity log, with the same events and counts; **Export diagnostics** |
-| About | Version line with **Copy**, **User guide**, **Report a problem** |
+| About | Version line with **Copy**, **User guide**, **Report a problem**, **Tell a friend** (copies the website address in the app's language) |
 | Languages | English and Spanish |
 
 ## Different on purpose
