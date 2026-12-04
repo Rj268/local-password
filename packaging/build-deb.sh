@@ -27,6 +27,8 @@ mkdir -p \
 
 install -m 0755 "$ROOT/packaging/local-password" "$PKG/usr/bin/local-password"
 install -m 0755 "$ROOT/packaging/random-password-generator" "$PKG/usr/bin/random-password-generator"
+# The browser fill helper. Browsers start it by path; Settings → Browser fill registers that path.
+install -D -m 0755 "$ROOT/packaging/local-password-browser-host" "$PKG/usr/lib/local-password/local-password-browser-host"
 install -m 0644 \
   "$ROOT/password_app.py" \
   "$ROOT/random_password_generator.py" \
@@ -52,6 +54,7 @@ install -m 0644 \
   "$ROOT/totp.py" \
   "$ROOT/browser_bridge.py" \
   "$ROOT/browser_native.py" \
+  "$ROOT/browser_setup.py" \
   "$ROOT/i18n.py" \
   "$ROOT/theme.py" \
   "$ROOT/eff_large_wordlist.txt" \

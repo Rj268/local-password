@@ -114,12 +114,23 @@ class ExtensionPackageTests(unittest.TestCase):
                     self.assertNotRegex(source, r"\beval\(|new Function|fetch\(|XMLHttpRequest|WebSocket|importScripts")
                     self.assertNotRegex(source, r"<script[^>]+src=[\"']https?:")
 
-    def test_development_zip_matches_the_store_zip(self) -> None:
+    def test_development_zip_matches_the_store_zip_apart_from_the_chromium_key(self) -> None:
         for browser in self.build.BROWSERS:
             development = self.output / f"local-password-{browser}-development.zip"
             store = self.output / "store" / f"local-password-{browser}-{self.build.VERSION}.zip"
-            self.assertEqual(development.read_bytes(), store.read_bytes())
             self.assertTrue((self.output / browser / "manifest.json").is_file())
+            if browser != "chromium":
+                self.assertEqual(development.read_bytes(), store.read_bytes())
+                continue
+            # Only the development build carries the public key that fixes its ID.
+            with zipfile.ZipFile(development) as left, zipfile.ZipFile(store) as right:
+                self.assertEqual(left.namelist(), right.namelist())
+                for name in left.namelist():
+                    if name != "manifest.json":
+                        self.assertEqual(left.read(name), right.read(name), name)
+                manifest = json.loads(left.read("manifest.json"))
+                self.assertEqual(manifest.pop("key"), self.build.DEVELOPMENT_KEY)
+                self.assertEqual(manifest, json.loads(right.read("manifest.json")))
 
 
 class ListingTextTests(unittest.TestCase):

@@ -41,6 +41,7 @@ files = [
     "update_check.py",
     "crash_log.py",
     "activity_log.py",
+    "browser_setup.py",
     "vault_checkup.py",
     "totp.py",
     "folder_sync.py",

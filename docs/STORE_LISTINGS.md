@@ -24,9 +24,11 @@ The name and summary come from `extensions/_locales/` (`extName`,
 `extDescription`), so each store shows them in the browser's language. Use
 `listing/<language>/description.txt` as the long description.
 
-The store assigns a new extension ID. Register that ID for the native host
-with `extensions/register_host.py`, as in `extensions/README.md`; the Firefox
-ID stays `browser@localpassword.app`.
+The store assigns a new extension ID. Once the listing is approved, add that
+ID to `CHROMIUM_STORE_IDS` in `browser_setup.py` so **Settings → Browser fill**
+allows it, and release the desktop app; the Firefox ID stays
+`browser@localpassword.app`. Store ZIPs leave out the development key, so they
+do not take the development ID.
 
 ### Chrome Web Store privacy tab
 
@@ -101,8 +103,14 @@ image.
   device unless the user moves the encrypted file: by backup, Wi-Fi transfer
   to their own device, or a sync folder they choose. None of these go to the
   developer.
-- **Internet permission:** used only for Wi-Fi transfer between the user's
-  own devices.
+- **Internet permission:** used for Wi-Fi transfer between the user's own
+  devices and, from 1.36.0, for the breach check the user starts with
+  **Check breaches**. That check sends only a 5-character prefix of a password
+  hash to Have I Been Pwned (k-anonymity), never a password or vault data, so
+  it stays **Data collected: none**: the prefix is shared by hundreds of
+  passwords and identifies neither the user nor a password. Before 1.36.0
+  ships, reread Play's *Data safety* guidance and update the form's
+  description of network use.
 - **Autofill:** Android passes form details to the app on the device; the chosen
   login goes only to that form.
 - **Ads:** none. **Account required:** no, so reviewers need no login details.

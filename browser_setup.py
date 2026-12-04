@@ -1,0 +1,187 @@
+"""Register the browser fill helper (the native messaging host) with the browsers on this computer.
+
+Registration writes one small JSON manifest per browser in the current user's
+profile (and, on Windows, one registry value pointing at it). It names the host
+program and the extensions allowed to start it. It never reads the vault.
+Settings → Browser fill and extensions/register_host.py both use this module.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+
+NAME = "app.localpassword.browser"
+FIREFOX_ID = "browser@localpassword.app"
+# The development build's ID, fixed by the public key extensions/build.py puts in its manifest.
+CHROMIUM_DEVELOPMENT_ID = "cnkniohdnbolmkjadoefbbbpdbbajdip"
+# IDs the Chrome Web Store and Edge Add-ons assign; add each one when its listing is approved.
+CHROMIUM_STORE_IDS: tuple[str, ...] = ()
+
+HOST_NAMES = {"win32": "LocalPasswordBrowser.exe"}
+DEFAULT_HOST_NAME = "LocalPasswordBrowser"
+LINUX_HOST = Path("/usr/lib/local-password/local-password-browser-host")
+
+
+@dataclass(frozen=True)
+class Browser:
+    key: str
+    label: str
+    firefox: bool
+    # Per platform: the browser's own profile folder (it exists once the browser has run), with / between parts.
+    linux: str
+    macos: str
+    windows: str
+    # Windows: HKEY_CURRENT_USER key under which NativeMessagingHosts lives.
+    registry: str
+
+
+BROWSERS = (
+    Browser("chrome", "Google Chrome", False, "google-chrome", "Google/Chrome", "Google/Chrome/User Data", r"Google\Chrome"),
+    Browser("chromium", "Chromium", False, "chromium", "Chromium", "Chromium/User Data", r"Chromium"),
+    Browser(
+        "brave",
+        "Brave",
+        False,
+        "BraveSoftware/Brave-Browser",
+        "BraveSoftware/Brave-Browser",
+        "BraveSoftware/Brave-Browser/User Data",
+        r"BraveSoftware\Brave-Browser",
+    ),
+    Browser("edge", "Microsoft Edge", False, "microsoft-edge", "Microsoft Edge", "Microsoft/Edge/User Data", r"Microsoft\Edge"),
+    Browser("firefox", "Firefox", True, ".mozilla", "Mozilla", "Mozilla/Firefox", "Mozilla"),
+)
+BY_KEY = {browser.key: browser for browser in BROWSERS}
+
+
+@dataclass(frozen=True)
+class Places:
+    """Where this user's browser folders are; tests point these at a temporary folder."""
+
+    platform: str
+    home: Path
+    config: Path
+    local_app_data: Path
+    app_data: Path
+
+    @classmethod
+    def current(cls) -> Places:
+        home = Path.home()
+        return cls(
+            platform=sys.platform,
+            home=home,
+            config=Path(os.environ.get("XDG_CONFIG_HOME") or home / ".config"),
+            local_app_data=Path(os.environ.get("LOCALAPPDATA") or home / "AppData" / "Local"),
+            app_data=Path(os.environ.get("APPDATA") or home / "AppData" / "Roaming"),
+        )
+
+
+def extension_ids(browser: Browser) -> list[str]:
+    return [FIREFOX_ID] if browser.firefox else [CHROMIUM_DEVELOPMENT_ID, *CHROMIUM_STORE_IDS]
+
+
+def valid_chromium_id(value: str) -> bool:
+    return re.fullmatch("[a-p]{32}", value) is not None
+
+
+def manifest(browser: Browser, host: Path, ids: list[str] | None = None) -> dict:
+    ids = ids or extension_ids(browser)
+    result: dict = {"name": NAME, "description": "Local Password browser fill", "path": str(host), "type": "stdio"}
+    if browser.firefox:
+        result["allowed_extensions"] = ids
+    else:
+        result["allowed_origins"] = [f"chrome-extension://{value}/" for value in ids]
+    return result
+
+
+def profile_folder(browser: Browser, places: Places) -> Path:
+    if places.platform == "win32":
+        root = places.app_data if browser.firefox else places.local_app_data
+        return root / browser.windows
+    if places.platform == "darwin":
+        return places.home / "Library" / "Application Support" / browser.macos
+    return (places.home if browser.firefox else places.config) / browser.linux
+
+
+def manifest_path(browser: Browser, places: Places) -> Path:
+    if places.platform == "win32":
+        return places.local_app_data / "LocalPasswordBrowser" / browser.key / f"{NAME}.json"
+    if places.platform == "darwin":
+        return profile_folder(browser, places) / "NativeMessagingHosts" / f"{NAME}.json"
+    folder = "native-messaging-hosts" if browser.firefox else "NativeMessagingHosts"
+    return profile_folder(browser, places) / folder / f"{NAME}.json"
+
+
+def registry_key(browser: Browser) -> str:
+    return "Software\\" + browser.registry + "\\NativeMessagingHosts\\" + NAME
+
+
+def installed(places: Places | None = None) -> list[Browser]:
+    """Browsers that have run for this user, so they have a profile folder."""
+    places = places or Places.current()
+    return [browser for browser in BROWSERS if profile_folder(browser, places).is_dir()]
+
+
+def registered(places: Places | None = None) -> list[Browser]:
+    places = places or Places.current()
+    return [browser for browser in BROWSERS if manifest_path(browser, places).is_file()]
+
+
+def registered_host(browser: Browser, places: Places | None = None) -> Path | None:
+    try:
+        data = json.loads(manifest_path(browser, places or Places.current()).read_text(encoding="utf-8"))
+        return Path(data["path"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def bundled_host(*, frozen: bool | None = None, executable: str | None = None) -> Path | None:
+    """The helper that ships with this copy of the app, or None when running from source without one."""
+    frozen = getattr(sys, "frozen", False) if frozen is None else frozen
+    executable = executable or sys.executable
+    name = HOST_NAMES.get(sys.platform, DEFAULT_HOST_NAME)
+    candidates = []
+    if frozen:
+        # Windows and macOS builds put it next to the app's own executable.
+        candidates.append(Path(executable).resolve().parent / name)
+    else:
+        here = Path(__file__).resolve().parent
+        if str(here).startswith("/usr/share/local-password"):
+            candidates.append(LINUX_HOST)
+        # A host built from source with python3 extensions/build_native_host.py.
+        candidates.append(here / "dist" / "browser-host" / "LocalPasswordBrowser" / name)
+    for path in candidates:
+        if path.is_file() and (sys.platform == "win32" or os.access(path, os.X_OK)):
+            return path
+    return None
+
+
+def register(browser: Browser, host: Path, *, ids: list[str] | None = None, places: Places | None = None) -> Path:
+    places = places or Places.current()
+    path = manifest_path(browser, places)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(path.name + ".tmp")
+    temporary.write_text(json.dumps(manifest(browser, host, ids), indent=2) + "\n", encoding="utf-8")
+    os.replace(temporary, path)
+    if places.platform == "win32":
+        import winreg  # type: ignore[import-not-found,unused-ignore]
+
+        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, registry_key(browser)) as key:  # type: ignore[attr-defined,unused-ignore]
+            winreg.SetValueEx(key, "", 0, winreg.REG_SZ, str(path))  # type: ignore[attr-defined,unused-ignore]
+    return path
+
+
+def unregister(browser: Browser, *, places: Places | None = None) -> None:
+    places = places or Places.current()
+    if places.platform == "win32":
+        import winreg  # type: ignore[import-not-found,unused-ignore]
+
+        try:
+            winreg.DeleteKey(winreg.HKEY_CURRENT_USER, registry_key(browser))  # type: ignore[attr-defined,unused-ignore]
+        except FileNotFoundError:
+            pass
+    manifest_path(browser, places).unlink(missing_ok=True)

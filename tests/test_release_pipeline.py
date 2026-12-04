@@ -199,7 +199,7 @@ class ReleasePipelineTests(unittest.TestCase):
     def test_dependabot_watches_every_pinned_ecosystem(self) -> None:
         config = yaml.safe_load((ROOT / ".github/dependabot.yml").read_text(encoding="utf-8"))
         watched = {(u["package-ecosystem"], u["directory"]): u for u in config["updates"]}
-        self.assertEqual(set(watched), {("github-actions", "/"), ("pip", "/packaging/macos"), ("gradle", "/android")})
+        self.assertEqual(set(watched), {("github-actions", "/"), ("pip", "/packaging/macos"), ("gradle", "/android"), ("npm", "/extensions/e2e")})
         for update in watched.values():
             self.assertEqual(update["schedule"]["interval"], "weekly")
             self.assertEqual(len(update["groups"]), 1)

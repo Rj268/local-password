@@ -1,0 +1,174 @@
+name: Android device tests
+
+# The instrumented tests and a start-up check of the shrunk release build, on an
+# emulator. Nightly and on demand: an emulator run takes about 20 minutes, too
+# slow for every pull request. The two tests that need a real fingerprint
+# confirmation (BiometricDeviceTest and SecurityDeviceTest's biometric case)
+# still run by hand; see docs/BUILDING.md#device-tests.
+
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+  # Also when this workflow, the device tests or the R8 rules change.
+  pull_request:
+    paths:
+      - '.github/workflows/android-device.yml'
+      - 'android/app/src/androidTest/**'
+      - 'android/app/proguard-rules.pro'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-device-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  API_LEVEL: '35'
+  SYSTEM_IMAGE: 'system-images;android-35;google_apis;x86_64'
+
+jobs:
+  emulator:
+    name: Emulator (API 35)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - name: Fetch Maven Central files through Google's mirror (test builds only)
+        run: |
+          mkdir -p "$HOME/.gradle/init.d"
+          cp .github/gradle/maven-central-mirror.gradle "$HOME/.gradle/init.d/"
+      - name: Let the emulator use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install the SDK pieces and the emulator image
+        run: |
+          # Downloads sometimes arrive cut short ("unknown archive"), so try up to three times.
+          image_dir="$ANDROID_HOME/system-images/android-$API_LEVEL/google_apis/x86_64"
+          for attempt in 1 2 3; do
+            if yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+                "platforms;android-37.1" "build-tools;37.0.0" "platform-tools" "emulator" "$SYSTEM_IMAGE" > /dev/null \
+                && test -f "$image_dir/system.img"; then
+              break
+            fi
+            if [ "$attempt" = 3 ]; then
+              echo "The SDK pieces did not install after three attempts."
+              exit 1
+            fi
+            echo "Attempt $attempt failed; retrying in 30 seconds."
+            sleep 30
+          done
+          # avdmanager and the emulator can disagree on the default AVD folder, so name it for both.
+          echo "ANDROID_AVD_HOME=$HOME/.android/avd" >> "$GITHUB_ENV"
+          mkdir -p "$HOME/.android/avd"
+          echo no | ANDROID_AVD_HOME="$HOME/.android/avd" "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" \
+            create avd -n ci -k "$SYSTEM_IMAGE" -d pixel_6 -p "$HOME/.android/avd/ci.avd"
+          test -f "$HOME/.android/avd/ci.ini"
+          ANDROID_AVD_HOME="$HOME/.android/avd" "$ANDROID_HOME/emulator/emulator" -list-avds | grep -qx ci
+      - name: Build the test APKs and the shrunk release APK
+        working-directory: android
+        run: |
+          # The device tests refuse to run unless the app is the isolated reviewtest install.
+          cat > "$RUNNER_TEMP/reviewtest.init.gradle" <<'EOF'
+          allprojects { p ->
+              p.plugins.withId('com.android.application') {
+                  p.android.buildTypes.debug.applicationIdSuffix = '.reviewtest'
+              }
+          }
+          EOF
+          # Maven Central sometimes answers 429 Too Many Requests for minutes at a time, and this
+          # workflow has no saved Gradle cache until it has run on main. The builds are safe to
+          # repeat, so back off for longer each time (1, 2, 4, then 8 minutes).
+          retry() {
+            for attempt in 1 2 3 4 5; do
+              "$@" && return 0
+              [ "$attempt" = 5 ] && break
+              wait=$((60 * (1 << (attempt - 1))))
+              echo "Attempt $attempt failed; retrying in $wait seconds."
+              sleep "$wait"
+            done
+            return 1
+          }
+          retry ./gradlew --console=plain -I "$RUNNER_TEMP/reviewtest.init.gradle" :app:assembleDebug :app:assembleDebugAndroidTest
+          retry ./gradlew --console=plain :app:assembleRelease -PallowUnsigned
+      - name: Start the emulator
+        timeout-minutes: 15
+        run: |
+          emulator="$ANDROID_HOME/emulator/emulator"
+          adb="$ANDROID_HOME/platform-tools/adb"
+          "$emulator" -accel-check || true
+          "$emulator" -avd ci -no-window -no-audio -no-boot-anim -no-snapshot \
+            -gpu swiftshader_indirect -camera-back none > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          give_up() { echo "$1"; tail -80 "$RUNNER_TEMP/emulator.log"; exit 1; }
+          # Every wait is bounded, so a failed start shows the emulator's own log instead of hanging.
+          timeout 300 "$adb" wait-for-device || give_up "The emulator never appeared to adb."
+          for attempt in $(seq 1 90); do
+            [ "$(timeout 10 "$adb" shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break
+            sleep 5
+          done
+          [ "$(timeout 10 "$adb" shell getprop sys.boot_completed | tr -d '\r')" = 1 ] || give_up "The emulator did not finish booting."
+          for setting in window_animation_scale transition_animation_scale animator_duration_scale; do
+            "$adb" shell settings put global "$setting" 0
+          done
+      - name: Device tests (without fingerprint confirmation)
+        timeout-minutes: 30
+        working-directory: android
+        run: |
+          ./gradlew --console=plain -I "$RUNNER_TEMP/reviewtest.init.gradle" :app:connectedDebugAndroidTest \
+            "-Pandroid.testInstrumentationRunnerArguments.notClass=app.localpassword.BiometricDeviceTest,app.localpassword.SecurityDeviceTest#encryptionRequiresFreshBiometricAuthorization"
+      - name: Show failing device tests
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          import glob
+          import xml.etree.ElementTree as ET
+          for path in glob.glob("android/app/build/outputs/androidTest-results/connected/**/*.xml", recursive=True):
+              for case in ET.parse(path).getroot().iter("testcase"):
+                  for problem in list(case.findall("failure")) + list(case.findall("error")):
+                      print(f"::error title=Device test failed::{case.get('classname')}.{case.get('name')}")
+                      print("\n".join((problem.text or problem.get("message") or "").splitlines()[:40]))
+          PY
+      - name: The shrunk release build starts
+        timeout-minutes: 5
+        run: |
+          adb="$ANDROID_HOME/platform-tools/adb"
+          tools="$ANDROID_HOME/build-tools/37.0.0"
+          apk=$(find android/app/build/outputs/apk/release -name '*.apk' | head -1)
+          # Sign with a throwaway key made here, only so the emulator will install it; the key and
+          # this APK are deleted with the runner and never published.
+          keytool -genkeypair -keystore "$RUNNER_TEMP/throwaway.jks" -storepass throwaway -alias throwaway \
+            -keyalg RSA -keysize 2048 -validity 1 -dname "CN=CI throwaway" > /dev/null
+          "$tools/zipalign" -f -p 4 "$apk" "$RUNNER_TEMP/aligned.apk"
+          "$tools/apksigner" sign --ks "$RUNNER_TEMP/throwaway.jks" --ks-pass pass:throwaway \
+            --out "$RUNNER_TEMP/release-check.apk" "$RUNNER_TEMP/aligned.apk"
+          "$adb" install -r "$RUNNER_TEMP/release-check.apk"
+          "$adb" logcat -c
+          "$adb" shell am start -W -n app.localpassword/.MainActivity
+          sleep 10
+          "$adb" shell pidof app.localpassword || { "$adb" logcat -d -b crash; exit 1; }
+          if "$adb" logcat -d -b crash | grep -q "app.localpassword"; then
+            "$adb" logcat -d -b crash
+            exit 1
+          fi
+          echo "The R8-shrunk release APK installed and started without a crash." >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep the test reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-device-reports
+          path: |
+            android/app/build/reports/androidTests/
+            android/app/build/outputs/androidTest-results/
+            ${{ runner.temp }}/emulator.log
+          retention-days: 14

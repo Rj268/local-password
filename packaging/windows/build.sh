@@ -85,6 +85,7 @@ MSYS2_ARG_CONV_EXCL='*' python -m PyInstaller --noconfirm --windowed --onedir --
   --hidden-import totp \
   --hidden-import browser_bridge \
   --hidden-import browser_native \
+  --hidden-import browser_setup \
   --hidden-import i18n \
   --hidden-import theme \
   --add-data "$WINROOT/eff_large_wordlist.txt;." \
@@ -99,6 +100,13 @@ MSYS2_ARG_CONV_EXCL='*' python -m PyInstaller --noconfirm --windowed --onedir --
   --add-data "$WINROOT/packaging/windows/local-password.png;." \
   --add-data "$WINROOT/packaging/windows/scrub_icons.py;." \
   "$WINROOT/password_app.py"
+
+# The browser fill helper: a console program the browser starts. It sits next to
+# LocalPassword.exe and shares its _internal folder, so Settings → Browser fill finds it.
+python "$WINROOT/extensions/build_native_host.py"
+HOST="$ROOT/dist/browser-host/LocalPasswordBrowser"
+cp "$HOST/LocalPasswordBrowser.exe" "$DEST/LocalPasswordBrowser.exe"
+cp -an "$HOST/_internal/." "$DEST/_internal/"
 
 mkdir -p \
   "$DEST/lib/girepository-1.0" \

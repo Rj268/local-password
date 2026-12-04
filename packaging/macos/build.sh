@@ -66,6 +66,9 @@ environment = {k: v for k, v in os.environ.items() if k in ('TMPDIR', 'USER', 'L
 environment.update(HOME=home, PATH='/usr/bin:/bin:/usr/sbin:/sbin')
 subprocess.run([executable, '--self-test', report], env=environment, check=True, timeout=90)
 PY
+# The bundled browser fill helper starts and answers, with the same bare environment.
+env -i HOME="$TEST_HOME" PATH=/usr/bin:/bin:/usr/sbin:/sbin TMPDIR="${TMPDIR:-/tmp}" \
+  $PYTHON "$ROOT/tools/check_browser_host.py" "$MOUNT/Local Password.app/Contents/MacOS/LocalPasswordBrowser"
 /usr/bin/codesign --verify --deep --strict "$MOUNT/Local Password.app"
 /usr/bin/hdiutil detach "$MOUNT" -quiet
 MOUNTED=0

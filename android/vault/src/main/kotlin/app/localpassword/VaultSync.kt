@@ -18,6 +18,11 @@ import java.util.concurrent.atomic.AtomicBoolean
  * The pairing code is checked before any bytes are sent. The passphrase is not
  * part of this exchange.
  *
+ * Both devices turn the pairing code into a shared key with CPace ([TransferPake]),
+ * so the code never crosses the network and each connection allows one guess at it.
+ * The vault is then sent encrypted with that key. Version 1 ("LPS1", the code in the
+ * clear) is still accepted for one release, so 1.35 and earlier can take part.
+ *
  * The receiving device lists every offer it hears and the user picks the one whose
  * address the sending device shows. It never sends the code to the first device
  * that answers, so a device that only pretends to offer a vault cannot collect it.
@@ -216,41 +221,90 @@ object VaultSync {
             }
         }
 
+        private fun wrongCode() {
+            val count = wrongCodes + 1
+            // Set the error before the count, so anyone who sees the third wrong code also sees why the offer stopped.
+            if (count >= MAX_WRONG_CODES) {
+                error = TOO_MANY_WRONG_CODES
+                stop.set(true)
+            }
+            wrongCodes = count
+        }
+
         private fun handle(connection: Socket) {
             connection.soTimeout = 5_000
-            val data = readExact(connection.getInputStream(), 4 + CODE_LENGTH) ?: run {
-                connection.getOutputStream().write("NO".toByteArray(Charsets.US_ASCII))
+            val magic = readExact(connection.getInputStream(), 4)
+            if (magic != null && magic.contentEquals(TransferPake.MAGIC_V2)) {
+                handleV2(connection)
                 return
             }
-            if (!data.copyOfRange(0, 4).contentEquals(MAGIC)) {
-                connection.getOutputStream().write("NO".toByteArray(Charsets.US_ASCII))
+            val rest = if (magic != null && magic.contentEquals(MAGIC)) readExact(connection.getInputStream(), CODE_LENGTH) else null
+            if (rest == null) {
+                connection.getOutputStream().write(NO)
                 return
             }
-            val presented = data.copyOfRange(4, 4 + CODE_LENGTH)
-            if (!MessageDigest.isEqual(presented, code.toByteArray(Charsets.US_ASCII))) {
-                wrongCodes += 1
-                if (wrongCodes >= MAX_WRONG_CODES) {
-                    error = TOO_MANY_WRONG_CODES
-                    stop.set(true)
-                }
-                connection.getOutputStream().write("NO".toByteArray(Charsets.US_ASCII))
+            // Version 1, for 1.35 and earlier: the code arrives in the clear. Drop in 1.37.0.
+            if (!MessageDigest.isEqual(rest, code.toByteArray(Charsets.US_ASCII))) {
+                wrongCode()
+                connection.getOutputStream().write(NO)
                 return
             }
-            val length = payload.size
-            val header = byteArrayOf(
-                (length ushr 24).toByte(),
-                (length ushr 16).toByte(),
-                (length ushr 8).toByte(),
-                length.toByte()
-            )
             val output = connection.getOutputStream()
-            output.write("OK".toByteArray(Charsets.US_ASCII))
-            output.write(header)
+            output.write(OK)
+            output.write(lengthBytes(payload.size))
             output.write(payload)
             output.flush()
             sent = true
         }
+
+        private fun handleV2(connection: Socket) {
+            val input = connection.getInputStream()
+            val output = connection.getOutputStream()
+            val hello = readExact(input, TransferPake.SID_BYTES + TransferPake.POINT_BYTES) ?: run {
+                output.write(NO)
+                return
+            }
+            val sid = hello.copyOfRange(0, TransferPake.SID_BYTES)
+            val receiverPoint = hello.copyOfRange(TransferPake.SID_BYTES, hello.size)
+            val scalar = TransferPake.randomBytes(32)
+            val senderPoint = TransferPake.x25519(scalar, TransferPake.calculateGenerator(code, sid))
+            val shared = TransferPake.x25519(scalar, receiverPoint)
+            if (shared.contentEquals(ByteArray(TransferPake.POINT_BYTES))) {
+                wrongCode()
+                output.write(NO)
+                return
+            }
+            val key = TransferPake.sessionKey(sid, shared, receiverPoint, senderPoint)
+            output.write(OK + senderPoint + TransferPake.senderTag(key))
+            output.flush()
+            // Any exchange that does not end with the receiver's confirmation was a guess at the code.
+            val confirmation = readExact(input, TransferPake.TAG_BYTES)
+            if (confirmation == null || !MessageDigest.isEqual(confirmation, TransferPake.receiverTag(key))) {
+                wrongCode()
+                try {
+                    output.write(NO)
+                } catch (_: IOException) {
+                }
+                return
+            }
+            val sealed = TransferPake.seal(key, sid, payload)
+            output.write(OK + lengthBytes(sealed.size) + sealed)
+            output.flush()
+            sent = true
+        }
     }
+
+    private class OlderSender : Exception()
+
+    private val OK = "OK".toByteArray(Charsets.US_ASCII)
+    private val NO = "NO".toByteArray(Charsets.US_ASCII)
+
+    private fun lengthBytes(length: Int) = byteArrayOf(
+        (length ushr 24).toByte(),
+        (length ushr 16).toByte(),
+        (length ushr 8).toByte(),
+        length.toByte()
+    )
 
     /**
      * Every device offering a vault on this network, in the order heard. Waits up to
@@ -304,32 +358,106 @@ object VaultSync {
         val pairing = normalizeCode(code)
         val deadline = System.nanoTime() + timeoutMs * 1_000_000L
         val (host, port) = splitAddress(address)
-        return pull(host, port, pairing, deadline)
+        return try {
+            pullV2(host, port, pairing, deadline)
+        } catch (_: OlderSender) {
+            // 1.35 and earlier answer version 2 with NO before any pairing step. Drop in 1.37.0.
+            pull(host, port, pairing, deadline)
+        }
     }
 
-    private fun pull(host: String, port: Int, code: String, deadline: Long): ByteArray {
+    private fun connect(host: String, port: Int, deadline: Long): Socket {
         val remaining = ((deadline - System.nanoTime()) / 1_000_000L).coerceAtLeast(1_000)
         val connection = Socket()
         try {
             connection.connect(InetSocketAddress(host, port), remaining.coerceAtMost(5_000).toInt())
             connection.soTimeout = remaining.coerceAtMost(10_000).toInt()
+        } catch (_: IOException) {
+            connection.close()
+            throw VaultException(VaultText.text("Could not reach the other device."))
+        }
+        return connection
+    }
+
+    private fun readLength(input: InputStream, overhead: Int): Int {
+        val lengthBytes = readExact(input, 4)
+            ?: throw VaultException(VaultText.text("The other device closed the connection."))
+        val length = ((lengthBytes[0].toInt() and 0xff) shl 24) or
+            ((lengthBytes[1].toInt() and 0xff) shl 16) or
+            ((lengthBytes[2].toInt() and 0xff) shl 8) or
+            (lengthBytes[3].toInt() and 0xff)
+        // A length above 2 GiB reads as negative.
+        if (length < 0 || length > MAX_VAULT_BYTES + overhead) throw VaultException(tooLargeToReceive())
+        if (length < 48 + overhead) throw VaultException(VaultText.text("The vault file is damaged."))
+        return length
+    }
+
+    private fun pullV2(host: String, port: Int, code: String, deadline: Long): ByteArray {
+        val connection = connect(host, port, deadline)
+        try {
+            val input = connection.getInputStream()
+            val output = connection.getOutputStream()
+            val sid = TransferPake.randomBytes(TransferPake.SID_BYTES)
+            val scalar = TransferPake.randomBytes(32)
+            val receiverPoint = TransferPake.x25519(scalar, TransferPake.calculateGenerator(code, sid))
+            output.write(TransferPake.MAGIC_V2 + sid + receiverPoint)
+            output.flush()
+            // An older sender closes after the first 10 bytes, which can reset the connection.
+            val marker = try {
+                readExact(input, 2)
+            } catch (_: IOException) {
+                null
+            }
+            if (marker == null || marker.contentEquals(NO)) throw OlderSender()
+            val answer = (if (marker.contentEquals(OK)) readExact(input, TransferPake.POINT_BYTES + TransferPake.TAG_BYTES) else null)
+                ?: throw VaultException(VaultText.text("The other device closed the connection."))
+            val senderPoint = answer.copyOfRange(0, TransferPake.POINT_BYTES)
+            val senderTag = answer.copyOfRange(TransferPake.POINT_BYTES, answer.size)
+            val shared = TransferPake.x25519(scalar, senderPoint)
+            val key = TransferPake.sessionKey(sid, shared, receiverPoint, senderPoint)
+            if (shared.contentEquals(ByteArray(TransferPake.POINT_BYTES)) ||
+                !MessageDigest.isEqual(senderTag, TransferPake.senderTag(key))
+            ) {
+                // Tell the sender, and wait until it has counted the wrong code.
+                output.write(ByteArray(TransferPake.TAG_BYTES))
+                output.flush()
+                readExact(input, 2)
+                throw VaultException(VaultText.text("That pairing code was refused."))
+            }
+            output.write(TransferPake.receiverTag(key))
+            output.flush()
+            val result = readExact(input, 2)
+            if (result == null || !result.contentEquals(OK)) {
+                throw VaultException(VaultText.text("That pairing code was refused."))
+            }
+            val sealed = readExact(input, readLength(input, TransferPake.SEAL_OVERHEAD))
+                ?: throw VaultException(VaultText.text("The vault file is damaged."))
+            val blob = TransferPake.unseal(key, sid, sealed)
+            if (blob.size < 3 || !blob.copyOfRange(0, 3).contentEquals("LPV".toByteArray(Charsets.US_ASCII))) {
+                throw VaultException(VaultText.text("The vault file is damaged."))
+            }
+            return blob
+        } catch (exc: VaultException) {
+            throw exc
+        } catch (exc: OlderSender) {
+            throw exc
+        } catch (_: IOException) {
+            throw VaultException(VaultText.text("The other device closed the connection."))
+        } finally {
+            connection.close()
+        }
+    }
+
+    private fun pull(host: String, port: Int, code: String, deadline: Long): ByteArray {
+        val connection = connect(host, port, deadline)
+        try {
             connection.getOutputStream().write(MAGIC + code.toByteArray(Charsets.US_ASCII))
             connection.getOutputStream().flush()
             val marker = readExact(connection.getInputStream(), 2)
-            if (marker == null || !marker.contentEquals("OK".toByteArray(Charsets.US_ASCII))) {
+            if (marker == null || !marker.contentEquals(OK)) {
                 throw VaultException(VaultText.text("That pairing code was refused."))
             }
-            val lengthBytes = readExact(connection.getInputStream(), 4)
-                ?: throw VaultException(VaultText.text("The other device closed the connection."))
-            val length = ((lengthBytes[0].toInt() and 0xff) shl 24) or
-                ((lengthBytes[1].toInt() and 0xff) shl 16) or
-                ((lengthBytes[2].toInt() and 0xff) shl 8) or
-                (lengthBytes[3].toInt() and 0xff)
-            // A length above 2 GiB reads as negative.
-            if (length < 0 || length > MAX_VAULT_BYTES) throw VaultException(tooLargeToReceive())
-            if (length < 48) {
-                throw VaultException(VaultText.text("The vault file is damaged."))
-            }
+            val length = readLength(connection.getInputStream(), 0)
             val blob = readExact(connection.getInputStream(), length)
                 ?: throw VaultException(VaultText.text("The vault file is damaged."))
             val magic = blob.copyOfRange(0, 3)

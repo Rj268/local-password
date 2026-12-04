@@ -77,6 +77,14 @@ jobs:
           retention-days: 14
       - name: Browser extension tests
         run: node --test extensions/test-background.cjs
+      - name: Browser extension in a real Chromium
+        if: matrix.runner == 'ubuntu-24.04'
+        run: |
+          # The built extension fills a local HTTPS page through a stand-in native host.
+          python3 extensions/build.py
+          npm ci --prefix extensions/e2e --ignore-scripts --no-audit --no-fund
+          npx --prefix extensions/e2e playwright install --with-deps chromium
+          node --test extensions/e2e/fill.test.cjs
 
   android:
     name: Android unit tests and lint
@@ -92,6 +100,10 @@ jobs:
           java-version: '21'
       - uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - name: Fetch Maven Central files through Google's mirror (test builds only)
+        run: |
+          mkdir -p "$HOME/.gradle/init.d"
+          cp .github/gradle/maven-central-mirror.gradle "$HOME/.gradle/init.d/"
       - name: Install Android platform 37.1
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;37.0.0" > /dev/null
       - name: Download build plugins (retries network errors)
@@ -106,6 +118,14 @@ jobs:
       - name: Unit tests and lint
         working-directory: android
         run: ./gradlew --continue :vault:test :app:testDebugUnitTest :app:lintDebug
+      - name: Shrunk release build
+        working-directory: android
+        # Checks the R8 rules on every change; the signed build happens only in draft-release.yml.
+        run: |
+          ./gradlew --console=plain :app:assembleRelease -PallowUnsigned
+          apk=$(find app/build/outputs/apk/release -name '*.apk' | head -1)
+          ls -l "$apk"
+          echo "Release APK: $(du -k "$apk" | cut -f1) KB (shrunk with R8)" >> "$GITHUB_STEP_SUMMARY"
       - name: Coverage report
         working-directory: android
         # vault must keep 90% line coverage; the app's unit tests are reported only,
@@ -214,10 +234,12 @@ jobs:
         run: |
           bash packaging/windows/build.sh
           test -f dist/windows/LocalPassword/LocalPassword.exe
+          # The browser fill helper sits beside the app and answers a request it must refuse.
+          python tools/check_browser_host.py dist/windows/LocalPassword/LocalPasswordBrowser.exe
           test -f dist/windows/LocalPassword-windows.zip
           # The Spanish catalog must sit in locale/ next to the bundled i18n module.
           find dist/windows/LocalPassword -path '*/locale/es/LC_MESSAGES/local-password.mo' | grep -q .
-          for module in password_app random_password_generator vault_sync folder_sync vault_model vault_store preferences vault_entries generation ui_common page_generator page_dashboard page_vault page_settings page_sync vault_health breach_check update_check crash_log activity_log vault_checkup totp browser_bridge browser_native i18n theme; do
+          for module in password_app random_password_generator vault_sync folder_sync vault_model vault_store preferences vault_entries generation ui_common page_generator page_dashboard page_vault page_settings page_sync vault_health breach_check update_check crash_log activity_log vault_checkup totp browser_bridge browser_native browser_setup i18n theme; do
             grep -q "$module" build/windows/LocalPassword/xref-LocalPassword.html
           done
           (cd dist/windows && sha256sum LocalPassword-windows.zip > SHA256SUMS-windows.txt)

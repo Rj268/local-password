@@ -6,12 +6,12 @@ Run commands from the repository root unless stated otherwise.
 
 `.github/workflows/tests.yml` runs on every pull request and on pushes to `main`:
 
-- **desktop-linux** (Ubuntu 22.04 and 24.04): shell syntax checks, the desktop unit and GUI tests under Xvfb with an isolated data folder, and the browser extension tests (`node --test extensions/test-background.cjs`). On 24.04 it also runs `ruff check` and `mypy` with the settings in `pyproject.toml`, runs the tests under `coverage`, fails below 70% line and branch coverage (72% when this was set), and keeps the HTML report as the `desktop-coverage` artifact.
+- **desktop-linux** (Ubuntu 22.04 and 24.04): shell syntax checks, the desktop unit and GUI tests under Xvfb with an isolated data folder, and the browser extension tests (`node --test extensions/test-background.cjs`). On 24.04 it also loads the built extension in a real Chromium with Playwright (`extensions/e2e/fill.test.cjs`, pinned by its `package-lock.json`): the toolbar popup fills a local HTTPS login page through a stand-in native host, so no vault is involved. Run it yourself with `python3 extensions/build.py`, `npm ci --prefix extensions/e2e` and `node --test extensions/e2e/fill.test.cjs`. On 24.04 it also runs `ruff check` and `mypy` with the settings in `pyproject.toml`, runs the tests under `coverage`, fails below 70% line and branch coverage (72% when this was set), and keeps the HTML report as the `desktop-coverage` artifact.
 - **android**: checks the Gradle wrapper JAR against Gradle's published checksums, then `./gradlew --continue :vault:test :app:testDebugUnitTest :app:lintDebug` with JDK 21 and Android API 37.1, then a Kover line coverage report for `vault` (which must stay at 90% or more; 92.7% when this was set) and the app's unit tests (reported only), kept as the `android-coverage` artifact, and `./gradlew ktlintCheck` for Kotlin style (Android Studio style, 140 columns, set in `.editorconfig`). When ktlint fails, the `ktlint-fixes` artifact has a patch with every fix ktlint can make. The wrapper also checks the Gradle download against `distributionSha256Sum`.
 - **desktop-macos** (macOS 15, Apple Silicon): the desktop tests with Homebrew GTK and the hash-locked Python packages the Mac build uses.
 - **desktop-windows** (MSYS2 UCRT64, with the packages pinned in `packaging/windows/msys2-packages.lock`): the same desktop tests against the Windows clipboard and file locks, then `packaging/windows/build.sh`, checking the zip exists and the desktop modules were bundled. The artifact includes `toolchain-versions.txt`, the MSYS2 packages that build bundled; the macOS DMG builds keep the same file for Homebrew and pip.
 
-A ruleset on `main` requires a pull request and makes four checks required: both desktop-linux runs, android, and desktop-windows. Device tests (`connectedDebugAndroidTest`) need an emulator with a fingerprint and are run by hand; see [Device tests](#device-tests).
+A ruleset on `main` requires a pull request and makes four checks required: both desktop-linux runs, android, and desktop-windows. Device tests (`connectedDebugAndroidTest`) run nightly on an emulator in `android-device.yml`, which also installs the R8-shrunk release APK and checks that it starts; the two tests that need a fingerprint confirmation are run by hand. See [Device tests](#device-tests).
 
 ### Lint, type check, and coverage on your computer
 
@@ -42,6 +42,8 @@ coverage run -m unittest discover -s tests -t . && coverage report
 - `vault_checkup.py` — the dashboard's Get set up steps and Security checkup lines, worked out offline from the last copy date, sync and password health.
 - `vault_sync.py` — Send vault / Receive vault.
 - `folder_sync.py` — the sync folder: per-device files, the three-way merge with deletion records, and settings. Android's copy is `FolderSync.kt` in the `vault` module; both are checked against the shared cases in `android/vault/src/test/resources/sync_vectors.json` (regenerate with `python3 tools/make_sync_vectors.py`).
+- `browser_native.py` and `browser_bridge.py` — browser fill: the helper a browser starts for the extension, and the local socket it uses to ask the open app.
+- `browser_setup.py` — registers that helper with Chrome, Chromium, Brave, Edge and Firefox for this user (**Settings → Browser fill**, or `extensions/register_host.py`), and finds the helper bundled with each package.
 - `i18n.py` — looks up translations of on-screen text; see [Translations](#translations).
 - `theme.py` — the desktop colour palette and the stylesheets built from it. `tests/test_theme.py` checks the brand colours against Android, the browser extension and the website.
 - `random_password_generator.py` — the generator and command line.
@@ -156,6 +158,10 @@ EOF
 ./gradlew -I /tmp/reviewtest.init.gradle :app:connectedDebugAndroidTest
 ```
 
+`.github/workflows/android-device.yml` runs these every night on an API 35 emulator (and on demand, and on pull requests that change the device tests or `proguard-rules.pro`), leaving out `BiometricDeviceTest` and `SecurityDeviceTest`'s biometric case. Run those two by hand before a release.
+
+Release builds are shrunk by R8 (`isMinifyEnabled` and `isShrinkResources`) but not renamed, so crash diagnostics keep readable names; the rules are in `android/app/proguard-rules.pro`. The Tests workflow builds the shrunk release on every pull request.
+
 `BiometricDeviceTest` waits for two fingerprint confirmations. On an emulator, send them with `adb emu finger touch 1` while the prompt is showing. The autofill tests (`SecurityDeviceTest`, `AutofillSaveDeviceTest`) temporarily switch the device's Autofill provider and restore it afterwards. `BrowserTrustDeviceTest` checks the installed Chrome against the bundled browser list, so run it on an image with Google Play.
 
 Autofill trusts the website a form reports only from the browsers in `app/src/main/assets/trusted_browsers.json`, a copy of Google's privileged-browser list with release signing certificates only. Refresh it before a release and commit both files it changes:
@@ -168,7 +174,7 @@ The script also rewrites the matching `<queries>` block in `AndroidManifest.xml`
 
 ## Store packages and website
 
-- `python3 extensions/build.py` writes the unpacked extension folders and development ZIPs to `dist/extensions/`, and byte-identical store ZIPs to `dist/extensions/store/`. Pass `--output DIR` to build elsewhere. Bump `VERSION` in that script for each store upload.
+- `python3 extensions/build.py` writes the unpacked extension folders and development ZIPs to `dist/extensions/`, and store ZIPs to `dist/extensions/store/`. They are identical except that the development Chromium manifest carries a public key, which fixes its ID to the one **Settings → Browser fill** allows. Pass `--output DIR` to build elsewhere. The version is the app's `APP_VERSION`, so each release bumps both.
 - `site/` is the static project website (English and Spanish). Preview it with `python3 -m http.server 8000 --bind 127.0.0.1 --directory site`.
 - `tests/test_store_packages.py` and `tests/test_site.py` run with the desktop tests and check package contents, store length limits, store image sizes, and that the site loads only its own files.
 - Store screenshots and the Play feature graphic are committed; [STORE_LISTINGS.md](STORE_LISTINGS.md) says how they were made and how to redo them.

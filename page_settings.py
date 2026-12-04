@@ -11,6 +11,7 @@ from datetime import date
 from pathlib import Path
 
 import activity_log
+import browser_setup
 import crash_log
 from i18n import _, ngettext
 from preferences import (
@@ -59,6 +60,8 @@ from vault_store import (
 SUPPORT_URL = "https://github.com/Rj268/local-password/blob/main/docs/SUSTAINABILITY.md"
 USER_GUIDE_URL = "https://github.com/Rj268/local-password/blob/main/USER_GUIDE.md"
 REPORT_PROBLEM_URL = "https://github.com/Rj268/local-password/issues/new/choose"
+# Until the extension is in the browser stores, its page explains how to add it.
+EXTENSION_URL = "https://github.com/Rj268/local-password/blob/main/extensions/README.md"
 THIRD_PARTY_NOTICES = "THIRD_PARTY_NOTICES.txt"
 
 
@@ -206,6 +209,65 @@ class SettingsPage:
             self.release_page_button.hide()
             self.update_available_button.hide()
         return False
+
+    def _refresh_browser_fill(self, message: str = "") -> None:
+        """Say which browsers can start the helper, and whether this copy of the app has one."""
+        host = browser_setup.bundled_host()
+        registered = browser_setup.registered()
+        if not message:
+            if host is None:
+                message = _(
+                    "This copy of the app has no browser helper. The Windows, macOS and Linux packages "
+                    "include one; from source, build it with python3 extensions/build_native_host.py."
+                )
+            elif not registered:
+                message = _("Not set up.")
+            elif any(browser_setup.registered_host(browser) != host for browser in registered):
+                message = _("Set up for another copy of the app. Choose Set up browser fill again.")
+            else:
+                message = _("Set up for: {browsers}.").format(browsers=", ".join(b.label for b in registered))
+        self.browser_status.set_text(message)
+        self.browser_setup_button.set_sensitive(host is not None)
+        self.browser_remove_button.set_sensitive(bool(registered))
+
+    def on_set_up_browser_fill(self, *_args) -> None:
+        self._note_activity()
+        host = browser_setup.bundled_host()
+        if host is None:
+            self._refresh_browser_fill()
+            return
+        browsers = browser_setup.installed()
+        if not browsers:
+            self._refresh_browser_fill(
+                _("No Chrome, Chromium, Brave, Edge or Firefox profile was found. Open the browser once, then try again.")
+            )
+            return
+        failed = []
+        for browser in browsers:
+            try:
+                browser_setup.register(browser, host)
+            except OSError:
+                failed.append(browser.label)
+        self._refresh_browser_fill()
+        if failed:
+            self.browser_status.set_text(
+                self.browser_status.get_text()
+                + " "
+                + _("Could not set up: {browsers}.").format(browsers=", ".join(failed))
+            )
+        else:
+            self.browser_status.set_text(
+                self.browser_status.get_text() + " " + _("Restart the browser, then use the extension's button.")
+            )
+
+    def on_remove_browser_fill(self, *_args) -> None:
+        self._note_activity()
+        for browser in browser_setup.registered():
+            try:
+                browser_setup.unregister(browser)
+            except OSError:
+                pass
+        self._refresh_browser_fill()
 
     def on_open_release_page(self, *_args) -> None:
         if self._latest_release is not None:
@@ -1059,6 +1121,42 @@ class SettingsPage:
         self.folder_status.get_style_context().add_class("hint")
         folder.pack_start(self.folder_status, False, False, 0)
         page.pack_start(folder, False, False, 0)
+
+        browser = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=10)
+        browser.get_style_context().add_class("settings-block")
+        browser_label = gtk.Label(label=_("BROWSER FILL"), xalign=0)
+        browser_label.get_style_context().add_class("eyebrow")
+        browser.pack_start(browser_label, False, False, 0)
+        browser_hint = gtk.Label(
+            label=_(
+                "Fill logins in Chrome, Brave, Edge or Firefox with the Local Password extension. "
+                "Set up lets those browsers start this app's browser helper: it adds one small file to "
+                "each browser's settings folder. Nothing is sent anywhere."
+            ),
+            xalign=0,
+        )
+        browser_hint.set_line_wrap(True)
+        browser_hint.get_style_context().add_class("hint")
+        browser.pack_start(browser_hint, False, False, 0)
+        browser_row = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=8)
+        self.browser_setup_button = gtk.Button(label=_("Set up browser fill"))
+        self.browser_remove_button = gtk.Button(label=_("Remove"))
+        self.browser_extension_button = gtk.Button(label=_("Get the extension"))
+        self.browser_extension_button.set_tooltip_text(_("Opens the extension's page, in your browser"))
+        set_accessible_name(self.browser_remove_button, _("Remove browser fill"))
+        for button in (self.browser_setup_button, self.browser_remove_button, self.browser_extension_button):
+            button.get_style_context().add_class("secondary")
+            browser_row.pack_start(button, False, False, 0)
+        self.browser_setup_button.connect("clicked", self.on_set_up_browser_fill)
+        self.browser_remove_button.connect("clicked", self.on_remove_browser_fill)
+        self.browser_extension_button.connect("clicked", lambda _button: webbrowser.open(EXTENSION_URL))
+        browser.pack_start(browser_row, False, False, 0)
+        self.browser_status = gtk.Label(label="", xalign=0)
+        self.browser_status.set_line_wrap(True)
+        self.browser_status.get_style_context().add_class("hint")
+        browser.pack_start(self.browser_status, False, False, 0)
+        page.pack_start(browser, False, False, 0)
+        self._refresh_browser_fill()
 
         updates = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=10)
         updates.get_style_context().add_class("settings-block")

@@ -35,12 +35,17 @@ Version 1.32.0 adds a sync folder, two-factor (TOTP) codes, Android Autofill sav
 
 - **Passkeys (WebAuthn).** Local Password stores passwords and two-factor codes, not passkeys. Passkey support is on the roadmap but not scheduled.
 - **iPhone and iPad.** There is no iOS app, and none is planned for now. Vault files and the sync folder work on Windows, macOS, Linux, and Android only.
-- **Safari.** The browser extension covers Chrome, Brave, and Firefox.
+- **Safari.** The browser extension covers Chrome, Chromium, Brave, Edge, and Firefox.
 - **Very large vaults.** Every save rewrites the whole vault. About 10,000 logins is the practical ceiling; [Size limits](docs/VAULT_FORMAT.md#size-limits) gives the numbers.
 
 ## Browser integration
 
-Chrome, Brave, and Firefox integration is a [development preview](extensions/README.md) with a separate local native host. It fills only a user-approved login for the exact HTTPS origin. Chrome has had manual fill/cancellation testing; Brave and Firefox still need verification. Safari integration is not implemented.
+The [browser extension](extensions/README.md) fills a login you approve in the desktop app into the current HTTPS page, for Chrome, Chromium, Brave, Edge and Firefox. Every desktop build ships the helper the browser talks to; **Settings → Browser fill** sets it up. The extension is not in the browser stores yet, so it is installed from this repository for now. Safari integration is not implemented.
+
+## Planned for 1.37.0
+
+- **Stronger key stretching.** New vaults move to scrypt N = 2^17 inside a versioned vault format. Every app since 1.33.0 already reads it ([vault format](docs/VAULT_FORMAT.md)); 1.37.0 starts writing it.
+- **Wi-Fi transfer version 1 removed.** 1.36.0 sends and receives with a key exchange that keeps the pairing code off the network, and still talks to 1.35 and earlier. 1.37.0 drops that fallback, so update both devices.
 
 ## Privacy and recovery
 

@@ -1,7 +1,9 @@
 Local Password — Android privacy information
-Updated 3 December 2026
+Updated 4 December 2026
 
-Local Password stores passwords, usernames, websites, notes, and password history inside an encrypted vault on your device. Theme and app-lock preferences are stored locally. This Android build has no advertising, analytics, cloud account, crash telemetry, or online breach-check service.
+Local Password stores passwords, usernames, websites, notes, and password history inside an encrypted vault on your device. Theme and app-lock preferences are stored locally. This Android build has no advertising, analytics, cloud account, or crash telemetry.
+
+If you tap Check breaches on the Vault screen and confirm, the app asks Have I Been Pwned (api.pwnedpasswords.com) whether your passwords appear in known leaks. Only the first five characters of each password's SHA-1 hash are sent; never the password, the full hash, or the vault. The service sees your IP address, as with any web request. Results are kept only until the vault locks. Nothing is sent unless you start a check.
 
 Crash diagnostics are off unless you turn on Record crash diagnostics in Settings. When on, a crash adds a record to the app's private storage: the time, app version, Android version number, the error's type, and the file, line, and method name of each step in the app's code that led to it. It never records the error message, values the code was handling, passwords, or vault contents. At most 20 records are kept, nothing is sent, and Export diagnostics saves a readable copy where you choose. Turning the switch off deletes the records.
 

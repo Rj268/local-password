@@ -644,4 +644,38 @@
     <string name="export_diagnostics">Exportar diagnóstico</string>
     <string name="diagnostics_exported">Diagnóstico exportado. Lee el archivo antes de compartirlo.</string>
     <string name="could_not_write_diagnostics">No se pudo escribir el archivo de diagnóstico.</string>
+    <string name="check_breaches">Comprobar filtraciones</string>
+    <string name="check_your_logins_for_breaches">¿Comprobar si tus inicios de sesión aparecen en filtraciones?</string>
+    <string name="breach_check_explanation">Esto pregunta a Have I Been Pwned si tus contraseñas aparecen en filtraciones conocidas. Solo salen de este teléfono los cinco primeros caracteres del hash SHA-1 de cada contraseña, nunca la contraseña, el hash completo ni tu bóveda. Los resultados se guardan hasta que se bloquea la bóveda.</string>
+    <string name="check">Comprobar</string>
+    <string name="checking_for_breaches">Comprobando filtraciones…</string>
+    <string name="breached_entries">%1$s filtradas</string>
+    <string name="unlock_the_vault_before_checking_for_breaches">Desbloquea la bóveda antes de comprobar filtraciones.</string>
+    <string name="a_breach_check_is_already_running">Ya hay una comprobación de filtraciones en curso.</string>
+    <string name="nothing_saved_to_check_yet">Aún no hay nada guardado que comprobar.</string>
+    <string name="could_not_finish_the_breach_check">No se pudo terminar la comprobación de filtraciones.</string>
+    <string name="breach_timed_out">La lista de filtraciones tardó demasiado. Vuelve a intentarlo.</string>
+    <string name="breach_unreachable">No se pudo contactar con la lista de filtraciones. Comprueba la red y vuelve a intentarlo.</string>
+    <string name="breach_request_failed">Falló la solicitud a la lista de filtraciones. Vuelve a intentarlo más tarde.</string>
+    <string name="breach_unexpected_answer">La lista de filtraciones dio una respuesta inesperada. Vuelve a intentarlo más tarde.</string>
+    <plurals name="breach_found">
+        <item quantity="one">Aparece en %2$s filtración conocida. Reemplázala.</item>
+        <item quantity="many">Aparece en %2$s filtraciones conocidas. Reemplázala.</item>
+        <item quantity="other">Aparece en %2$s filtraciones conocidas. Reemplázala.</item>
+    </plurals>
+    <plurals name="breach_none_found">
+        <item quantity="one">Se comprobó %1$d contraseña distinta. No aparece en filtraciones conocidas.</item>
+        <item quantity="many">Se comprobaron %1$d contraseñas distintas. Ninguna aparece en filtraciones conocidas.</item>
+        <item quantity="other">Se comprobaron %1$d contraseñas distintas. Ninguna aparece en filtraciones conocidas.</item>
+    </plurals>
+    <plurals name="breach_some_found">
+        <item quantity="one">Se comprobó %1$d contraseña distinta. %2$d aparece en filtraciones conocidas. Reemplaza esas contraseñas.</item>
+        <item quantity="many">Se comprobaron %1$d contraseñas distintas. %2$d aparecen en filtraciones conocidas. Reemplaza esas contraseñas.</item>
+        <item quantity="other">Se comprobaron %1$d contraseñas distintas. %2$d aparecen en filtraciones conocidas. Reemplaza esas contraseñas.</item>
+    </plurals>
+    <plurals name="breach_not_checked">
+        <item quantity="one">No se pudo comprobar %1$d contraseña (%2$s) Vuelve a comprobar para terminar.</item>
+        <item quantity="many">No se pudieron comprobar %1$d contraseñas (%2$s) Vuelve a comprobar para terminar.</item>
+        <item quantity="other">No se pudieron comprobar %1$d contraseñas (%2$s) Vuelve a comprobar para terminar.</item>
+    </plurals>
 </resources>

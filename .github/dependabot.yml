@@ -16,6 +16,14 @@ updates:
       macos-build:
         patterns: ['*']
 
+  - package-ecosystem: npm
+    directory: /extensions/e2e
+    schedule:
+      interval: weekly
+    groups:
+      extension-test:
+        patterns: ['*']
+
   - package-ecosystem: gradle
     directory: /android
     schedule:

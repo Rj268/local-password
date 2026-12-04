@@ -218,6 +218,14 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     var archivedOnly by mutableStateOf(false)
     var needsAttentionOnly by mutableStateOf(false)
     var healthReview by mutableStateOf(HealthReview.ALL)
+
+    /** Breach counts by password SHA-1 from checks the person ran; forgotten when the vault locks. */
+    var breachCounts by mutableStateOf<Map<String, Int>>(emptyMap())
+        internal set
+    var breachCheckRunning by mutableStateOf(false)
+        internal set
+    var askBreachCheck by mutableStateOf(false)
+    internal val breachDigests = HashMap<String, String>()
     var categoryFilter by mutableStateOf("all")
     var savedSortMode by mutableStateOf(Vault.SAVED_SORT_NAME)
     var pendingRemove by mutableStateOf<SavedPassword?>(null)
@@ -579,6 +587,10 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         opened = null
         unlocked = false
         saved = emptyList()
+        breachCounts = emptyMap()
+        breachDigests.clear()
+        askBreachCheck = false
+        if (healthReview == HealthReview.BREACHED) healthReview = HealthReview.ALL
         revealed = null
         lastRemoved = null
         pendingRemove = null

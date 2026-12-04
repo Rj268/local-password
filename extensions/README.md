@@ -1,12 +1,28 @@
-# Local Password browser integration — development preview
+# Local Password browser fill
 
-Chrome and Brave use the Chromium folder; Firefox uses its own manifest.
-`python extensions/build.py` also writes store-ready ZIPs to
-`dist/extensions/store/`; [docs/STORE_LISTINGS.md](../docs/STORE_LISTINGS.md)
-holds the listing texts and store answers. Nothing has been submitted to a
-store yet, and the extension is not part of a desktop release.
-Its interface is English; only the store name and summary are also in Spanish.
-"Local" here means on-device storage, not translated UI.
+The extension fills a login you approve in the Local Password desktop app into
+the current HTTPS page. Chrome, Chromium, Brave and Edge use the Chromium
+folder; Firefox uses its own manifest. The extension carries the desktop app's
+version number, so the two always match.
+
+`python extensions/build.py` writes development folders to `dist/extensions/`
+and store-ready ZIPs to `dist/extensions/store/`;
+[docs/STORE_LISTINGS.md](../docs/STORE_LISTINGS.md) holds the listing texts and
+store answers. Until the store listings are approved, install the development
+build as described below.
+
+## Turn it on
+
+1. Install the extension (see [Development installation](#development-installation)
+   until it is in the stores).
+2. In the desktop app, open **Settings → Browser fill** and select **Set up
+   browser fill**. The app registers its bundled helper with every browser
+   that has run on this computer for your user. **Remove** takes it away again.
+
+The helper ships with every desktop build: next to `LocalPassword.exe` on
+Windows, inside `Local Password.app/Contents/MacOS` on macOS, and at
+`/usr/lib/local-password/local-password-browser-host` in the Linux package.
+Run the setup again after moving the app, or after installing a browser.
 
 Click the toolbar button, then **Choose saved login**. If the Local Password
 desktop app is open, it asks for the vault passphrase or recovery key and lets
@@ -21,8 +37,8 @@ credential storage, local web server, automatic form submission, or background
 page scanning. The native host reaches the open app through a local socket in
 the vault folder (a named pipe on Windows), not the network. Both sides prove
 they hold a random key that the app writes to the vault folder, readable only by
-you, each time it starts and deletes when it quits. No vault writes are made by
-this preview.
+you, each time it starts and deletes when it quits. Browser fill never writes to
+the vault.
 
 If a request window is stuck or missing, reopen the popup and select **Cancel
 pending request**. Native connections also expire after two minutes. Cancelling
@@ -33,40 +49,38 @@ Only exact HTTPS origins match, including nondefault ports. Subdomains are
 separate sites. Save the full HTTPS website URL in each desktop entry. Archived
 entries are excluded. The extension fills only the top-level page, requires one
 visible password field, and refuses ambiguous username fields. Embedded login
-frames, HTTP pages and multi-step sign-ins need manual copy/paste in this preview.
+frames, HTTP pages and multi-step sign-ins need manual copy/paste.
 Websites can read values entered into their own forms, just as when you type.
 
 ## Development installation
 
-1. On the target operating system, install the same Python/GTK/cryptography
-   runtime used to build the desktop app, plus PyInstaller.
-2. Run `python extensions/build.py` to create development extension folders/ZIPs.
-3. Run `python extensions/build_native_host.py` to build the separate native
-   host in `dist/browser-host/LocalPasswordBrowser/`. Keep that whole folder.
-   The desktop app's executable (`LocalPassword.exe` and the macOS app) is
-   GUI-only and is not a native host.
-4. In Chrome or Brave, enable developer mode on the extensions page, choose
-   **Load unpacked**, select `dist/extensions/chromium`, and copy its extension
-   ID. Register this precise ID with the command below. Chrome and Brave may
-   assign different IDs, so register each browser separately.
-5. In Firefox, use `about:debugging`, **This Firefox**, **Load Temporary Add-on**,
-   and select `dist/extensions/firefox/manifest.json`. Temporary loading ends on
-   browser restart. The ID is `browser@localpassword.app`.
-6. Register only browsers you intend to use, with an absolute host path:
+1. Run `python extensions/build.py` to create the extension folders and ZIPs.
+2. In Chrome, Chromium, Brave or Edge, turn on developer mode on the extensions
+   page, choose **Load unpacked** and select `dist/extensions/chromium`. Its
+   manifest carries a public key, so the ID is always
+   `cnkniohdnbolmkjadoefbbbpdbbajdip`, the one the app registers. The store
+   ZIPs leave the key out; each store assigns its own ID, which goes in
+   `CHROMIUM_STORE_IDS` in `browser_setup.py` once a listing is approved.
+3. In Firefox, use `about:debugging`, **This Firefox**, **Load Temporary
+   Add-on**, and select `dist/extensions/firefox/manifest.json`. Temporary
+   loading ends on browser restart. The ID is `browser@localpassword.app`.
+4. Set up browser fill from the app's Settings, or from the command line:
 
 ```text
-python extensions/register_host.py --browser chrome --extension-id YOUR_EXTENSION_ID --host ABSOLUTE_HOST_PATH
-python extensions/register_host.py --browser brave --extension-id YOUR_EXTENSION_ID --host ABSOLUTE_HOST_PATH
-python extensions/register_host.py --browser firefox --extension-id browser@localpassword.app --host ABSOLUTE_HOST_PATH
+python extensions/register_host.py --browser chrome
+python extensions/register_host.py --browser firefox --host ABSOLUTE_HOST_PATH
+python extensions/register_host.py --browser brave --extension-id OTHER_ID
+python extensions/register_host.py --browser chrome --remove
 ```
 
-On Windows the host ends in `LocalPasswordBrowser.exe`; on Linux/macOS it is
-`LocalPasswordBrowser`. Registration writes per-user browser manifests and,
-on Windows, the browser's per-user native-messaging registry entry. It never
-reads vault contents. Use the same command with `--remove` to unregister.
-Install and register as your normal desktop user, not root. Linux sandboxed
-Snap/Flatpak browsers can need additional native-messaging integration and are
-not validated by this preview.
+Without `--host`, the script uses the helper that ships with this copy of the
+app, or one built from source with `python extensions/build_native_host.py`
+(it lands in `dist/browser-host/LocalPasswordBrowser/`; keep that whole
+folder). The desktop app's own executable is GUI-only and is not a helper.
+Registration writes one per-user manifest per browser and, on Windows, the
+browser's per-user registry entry. It never reads vault contents. Register as
+your normal desktop user, not root. Snap and Flatpak browsers on Linux can need
+extra native-messaging integration and are not tested.
 
 Use synthetic test entries before real accounts. Test approval/cancellation,
 wrong passphrase, wrong site/subdomain/port, archived entries, navigation during
@@ -75,12 +89,14 @@ unlock, and pages with multiple or embedded login forms.
 A real fill has been run on Linux in Chrome 157 and Firefox 161 with the store
 packages and the open desktop app: popup, unlock, choosing one of two matching
 logins, fill without submit. Both runs used `browser_native.py` from source as
-the host. The PyInstaller host from `build_native_host.py`, Brave, Windows and
-macOS still need the same check before public distribution.
+the host. The Tests workflow loads the extension in Chromium against a local
+HTTPS page, and the Windows and macOS builds check that the bundled helper
+starts and answers. A real fill with the bundled helper on Windows and macOS,
+and in Brave and Edge, is still to be run before the store submissions.
 
 ## Safari
 
-Safari is not included in this preview. It needs a Safari Web Extension target
+Safari is not supported yet. It needs a Safari Web Extension target
 in a containing macOS app, its own native message handler, and integration with
 the desktop vault. Reusing the Chromium host manifest does not implement Safari.
 Plan its build, sandbox access and signing with the later Apple developer work.

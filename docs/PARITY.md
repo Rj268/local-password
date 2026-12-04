@@ -2,7 +2,7 @@
 
 Both apps read and write the same vault format ([VAULT_FORMAT.md](VAULT_FORMAT.md)) and share test vectors, so a vault moves between them unchanged. This page lists the features side by side. Where they differ, it says whether the difference is on purpose or still open.
 
-Last checked for release 1.35.0.
+Last checked for release 1.36.0.
 
 ## Same on both
 
@@ -11,10 +11,11 @@ Last checked for release 1.35.0.
 | Create | Characters or Words, length, character switches, **Also exclude**, strength meter in words |
 | Vault | Search, favorites, categories, sort, archive, duplicate, password history, two-factor codes (TOTP), one **Edit** dialog for every field |
 | Password health | Weak, reused and older counts, worked out on the device, with review filters |
+| Breach check | **Check breaches** (opt-in, after a confirmation): sends only 5-character SHA-1 prefixes to Have I Been Pwned, keeps results until the vault locks, adds a **breached** filter; same rules and test cases (`breach_check.py`, `BreachCheck.kt`) |
 | Import and export | **Import vault** (Merge by default, or Replace), **Export vault**, **Import CSV** with a report, **Export CSV** (with a spreadsheet-safe option) |
 | Automatic backups | A daily copy the first time the vault changes each day, and one before each import, merge or CSV import; the last 10 of each; **Restore backup**; changing the passphrase removes this vault's backups |
 | Sync folder | The same folder format and merge rules; **Use the other device's passphrase** |
-| Send / Receive vault | Wi-Fi transfer with a pairing code |
+| Send / Receive vault | Wi-Fi transfer with a pairing code, through a CPace key exchange; version 1 kept for 1.35 and earlier until 1.37.0 |
 | Get set up and Security checkup | Same rules and the 30-day reminder for a copy off the device (`vault_checkup.py`, `Checkup.kt`) |
 | Clipboard | Clears after a chosen delay, and when the vault locks |
 | Diagnostics | Opt-in crash diagnostics and activity log, with the same events and counts; **Export diagnostics** |
@@ -25,7 +26,7 @@ Last checked for release 1.35.0.
 
 | Area | Desktop | Android | Why |
 | --- | --- | --- | --- |
-| Filling logins | Browser extension, through the app | Android Autofill service | Each platform's own fill mechanism |
+| Filling logins | Browser extension, through the app; **Settings → Browser fill** sets it up | Android Autofill service; **Turn on Autofill** sets it up | Each platform's own fill mechanism |
 | Get set up, third step | **Check for updates once a week** | **Turn on Autofill** | Android updates come from the store; desktop has no store |
 | Updates | **Check for updates** (opt-in, weekly) | None in the app | Google Play, Zapstore or the APK page handle updates |
 | Locking | Auto-lock after inactivity; **Ask to unlock when the app opens**; **Confirm before reveal** | Lock delay after leaving the app; **Lock the app** with biometric unlock | Phones leave the app constantly; desktops stay open in the background |
@@ -39,7 +40,6 @@ Last checked for release 1.35.0.
 
 | Area | Desktop | Android | Next step |
 | --- | --- | --- | --- |
-| Breach check | **Vault → Check breaches** (opt-in; sends a 5-character hash prefix to Have I Been Pwned) | Not available | Adding it sends data from the phone, so the Play data-safety form and PRIVACY.md change with it. Decide before building. |
 | Several passwords at once | **Number of passwords** in Create | One at a time | Low demand on a phone; add if asked for. |
 
 ## Keeping this page true

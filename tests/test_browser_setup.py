@@ -1,0 +1,166 @@
+"""Registering the browser fill helper, and the extension builds it is registered for."""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import json
+import stat
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import browser_setup
+import password_app
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "extensions"))
+
+import build as extension_build  # noqa: E402
+import register_host  # noqa: E402
+
+sys.path.insert(0, str(ROOT / "tools"))
+import check_browser_host  # noqa: E402
+
+
+def places(root: Path, platform: str = "linux") -> browser_setup.Places:
+    return browser_setup.Places(
+        platform=platform,
+        home=root / "home",
+        config=root / "home" / ".config",
+        local_app_data=root / "local",
+        app_data=root / "roaming",
+    )
+
+
+class ManifestTests(unittest.TestCase):
+    def test_chromium_browsers_allow_the_development_and_store_ids(self) -> None:
+        data = browser_setup.manifest(browser_setup.BY_KEY["chrome"], Path("/opt/host"))
+        self.assertEqual(data["name"], "app.localpassword.browser")
+        self.assertEqual(data["type"], "stdio")
+        self.assertEqual(data["path"], "/opt/host")
+        self.assertEqual(
+            data["allowed_origins"][0], f"chrome-extension://{browser_setup.CHROMIUM_DEVELOPMENT_ID}/"
+        )
+        self.assertNotIn("allowed_extensions", data)
+
+    def test_firefox_allows_its_fixed_id(self) -> None:
+        data = browser_setup.manifest(browser_setup.BY_KEY["firefox"], Path("/opt/host"))
+        self.assertEqual(data["allowed_extensions"], ["browser@localpassword.app"])
+        self.assertNotIn("allowed_origins", data)
+
+    def test_paths_follow_each_browser_and_platform(self) -> None:
+        root = Path("/r")
+        chrome, firefox, edge = (browser_setup.BY_KEY[key] for key in ("chrome", "firefox", "edge"))
+        name = "app.localpassword.browser.json"
+        self.assertEqual(
+            browser_setup.manifest_path(chrome, places(root)),
+            root / "home/.config/google-chrome/NativeMessagingHosts" / name,
+        )
+        self.assertEqual(
+            browser_setup.manifest_path(firefox, places(root)), root / "home/.mozilla/native-messaging-hosts" / name
+        )
+        self.assertEqual(
+            browser_setup.manifest_path(edge, places(root, "darwin")),
+            root / "home/Library/Application Support/Microsoft Edge/NativeMessagingHosts" / name,
+        )
+        self.assertEqual(
+            browser_setup.manifest_path(chrome, places(root, "win32")), root / "local/LocalPasswordBrowser/chrome" / name
+        )
+        self.assertEqual(
+            browser_setup.registry_key(firefox), r"Software\Mozilla\NativeMessagingHosts\app.localpassword.browser"
+        )
+        self.assertEqual(browser_setup.profile_folder(firefox, places(root, "win32")), root / "roaming/Mozilla/Firefox")
+
+
+class RegisterTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.directory = tempfile.TemporaryDirectory()
+        # resolve(): macOS temporary folders sit behind the /var → /private/var link.
+        self.root = Path(self.directory.name).resolve()
+        self.places = places(self.root)
+        # Windows accepts only a .exe helper; elsewhere the name does not matter.
+        self.host = self.root / "host.exe"
+        self.host.write_text("#!/bin/sh\n", encoding="utf-8")
+        self.host.chmod(self.host.stat().st_mode | stat.S_IXUSR)
+
+    def tearDown(self) -> None:
+        self.directory.cleanup()
+
+    def test_installed_browsers_are_the_ones_with_a_profile(self) -> None:
+        self.assertEqual(browser_setup.installed(self.places), [])
+        (self.root / "home/.config/BraveSoftware/Brave-Browser").mkdir(parents=True)
+        (self.root / "home/.mozilla").mkdir(parents=True)
+        self.assertEqual([b.key for b in browser_setup.installed(self.places)], ["brave", "firefox"])
+
+    def test_register_and_remove(self) -> None:
+        brave = browser_setup.BY_KEY["brave"]
+        path = browser_setup.register(brave, self.host, places=self.places)
+        self.assertEqual(json.loads(path.read_text(encoding="utf-8"))["path"], str(self.host))
+        self.assertEqual(browser_setup.registered(self.places), [brave])
+        self.assertEqual(browser_setup.registered_host(brave, self.places), self.host)
+        self.assertEqual([p.name for p in path.parent.iterdir()], [path.name], "no temporary file is left behind")
+        browser_setup.unregister(brave, places=self.places)
+        self.assertEqual(browser_setup.registered(self.places), [])
+        browser_setup.unregister(brave, places=self.places)
+
+    def test_bundled_host_is_found_next_to_a_frozen_app(self) -> None:
+        name = browser_setup.HOST_NAMES.get(sys.platform, browser_setup.DEFAULT_HOST_NAME)
+        executable = self.root / "LocalPassword"
+        self.assertIsNone(browser_setup.bundled_host(frozen=True, executable=str(executable)))
+        (self.root / name).write_text("", encoding="utf-8")
+        (self.root / name).chmod(0o755)
+        self.assertEqual(browser_setup.bundled_host(frozen=True, executable=str(executable)), self.root / name)
+
+    def test_command_line_registers_with_a_given_host(self) -> None:
+        with patch.object(browser_setup.Places, "current", return_value=self.places), patch("builtins.print"):
+            register_host.main(["--browser", "chrome", "--host", str(self.host)])
+            self.assertEqual([b.key for b in browser_setup.registered(self.places)], ["chrome"])
+            with self.assertRaises(SystemExit), patch("sys.stderr"):
+                register_host.main(["--browser", "chrome", "--host", str(self.host), "--extension-id", "not-an-id"])
+            register_host.main(["--browser", "chrome", "--remove"])
+        self.assertEqual(browser_setup.registered(self.places), [])
+
+
+class HostCheckTests(unittest.TestCase):
+    def test_the_build_check_accepts_the_helper_from_source(self) -> None:
+        reply = check_browser_host.check([sys.executable, str(ROOT / "browser_native.py")])
+        self.assertEqual(reply, {"ok": False, "error": "request_failed"})
+
+    def test_the_build_check_refuses_a_helper_that_does_not_answer(self) -> None:
+        with self.assertRaises(SystemExit):
+            check_browser_host.check([sys.executable, "-c", "pass"])
+
+    def test_windows_and_macos_builds_put_the_helper_next_to_the_app(self) -> None:
+        windows = (ROOT / "packaging/windows/build.sh").read_text(encoding="utf-8")
+        self.assertIn("extensions/build_native_host.py", windows)
+        self.assertIn('"$DEST/LocalPasswordBrowser.exe"', windows)
+        spec = (ROOT / "packaging/macos/LocalPassword.spec").read_text(encoding="utf-8")
+        self.assertIn("name='LocalPasswordBrowser'", spec)
+        self.assertIn("COLLECT(exe, host,", spec)
+        self.assertIn("check_browser_host.py", (ROOT / "packaging/macos/build.sh").read_text(encoding="utf-8"))
+        self.assertIn("check_browser_host.py", (ROOT / ".github/workflows/tests.yml").read_text(encoding="utf-8"))
+
+
+class ExtensionBuildTests(unittest.TestCase):
+    def test_extension_carries_the_app_version(self) -> None:
+        self.assertEqual(extension_build.VERSION, password_app.APP_VERSION)
+
+    def test_development_key_gives_the_id_the_app_registers(self) -> None:
+        digest = hashlib.sha256(base64.b64decode(extension_build.DEVELOPMENT_KEY)).hexdigest()[:32]
+        self.assertEqual("".join("abcdefghijklmnop"[int(c, 16)] for c in digest), browser_setup.CHROMIUM_DEVELOPMENT_ID)
+
+    def test_only_the_development_build_has_the_key(self) -> None:
+        self.assertEqual(extension_build.manifest("chromium")["key"], extension_build.DEVELOPMENT_KEY)
+        self.assertNotIn("key", extension_build.manifest("chromium", store=True))
+        self.assertNotIn("key", extension_build.manifest("firefox"))
+
+    def test_store_ids_are_well_formed(self) -> None:
+        for value in (browser_setup.CHROMIUM_DEVELOPMENT_ID, *browser_setup.CHROMIUM_STORE_IDS):
+            self.assertTrue(browser_setup.valid_chromium_id(value), value)
+
+
+if __name__ == "__main__":
+    unittest.main()
