@@ -25,7 +25,7 @@ a = Analysis(
     hiddenimports=['password_app', 'vault_sync', 'folder_sync', 'vault_model', 'vault_store', 'preferences',
                    'vault_entries', 'generation', 'ui_common', 'page_generator', 'page_dashboard', 'page_vault', 'page_settings', 'page_sync',
                    'vault_health', 'breach_check', 'update_check', 'crash_log', 'activity_log', 'vault_checkup', 'totp', 'browser_bridge',
-                   'browser_native', 'i18n', 'theme', 'random_password_generator',
+                   'browser_native', 'browser_setup', 'i18n', 'theme', 'random_password_generator',
                    'gi.repository.Gtk', 'gi.repository.Gdk',
                    'gi.repository.GLib', 'gi.repository.Gio', 'gi.repository.GdkPixbuf',
                    'gi.repository.Pango', 'gi.repository.PangoCairo', 'cairo'],
@@ -39,7 +39,23 @@ pyz = PYZ(a.pure)
 exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name='LocalPassword',
           console=False, debug=False, strip=False, upx=False,
           argv_emulation=False, codesign_identity=None)
-coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False, name='LocalPassword')
+# The browser fill helper: a console program the browser starts. It lands in
+# Contents/MacOS next to LocalPassword, where Settings → Browser fill looks for it.
+host_analysis = Analysis(
+    [str(root / 'browser_native.py')],
+    pathex=[str(root)], binaries=[], datas=[],
+    hiddenimports=list(a.hiddenimports),
+    hooksconfig={'gi': {'module-versions': {'Gtk': '3.0', 'Gdk': '3.0'},
+                        'icons': ['Adwaita', 'hicolor'], 'themes': ['Adwaita'],
+                        'languages': ['en']}},
+    runtime_hooks=[str(root / 'packaging/macos/runtime.py')],
+    excludes=['tkinter', 'pytest'], noarchive=False,
+)
+host = EXE(PYZ(host_analysis.pure), host_analysis.scripts, [], exclude_binaries=True, name='LocalPasswordBrowser',
+           console=True, debug=False, strip=False, upx=False,
+           argv_emulation=False, codesign_identity=None)
+coll = COLLECT(exe, host, a.binaries, a.datas, host_analysis.binaries, host_analysis.datas,
+               strip=False, upx=False, name='LocalPassword')
 app = BUNDLE(coll, name='Local Password.app',
              icon=str(root / 'build/macos/LocalPassword.icns'),
              bundle_identifier='app.localpassword.desktop',

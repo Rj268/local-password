@@ -26,7 +26,7 @@ Last checked for release 1.36.0.
 
 | Area | Desktop | Android | Why |
 | --- | --- | --- | --- |
-| Filling logins | Browser extension, through the app | Android Autofill service | Each platform's own fill mechanism |
+| Filling logins | Browser extension, through the app; **Settings → Browser fill** sets it up | Android Autofill service; **Turn on Autofill** sets it up | Each platform's own fill mechanism |
 | Get set up, third step | **Check for updates once a week** | **Turn on Autofill** | Android updates come from the store; desktop has no store |
 | Updates | **Check for updates** (opt-in, weekly) | None in the app | Google Play, Zapstore or the APK page handle updates |
 | Locking | Auto-lock after inactivity; **Ask to unlock when the app opens**; **Confirm before reveal** | Lock delay after leaving the app; **Lock the app** with biometric unlock | Phones leave the app constantly; desktops stay open in the background |

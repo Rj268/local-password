@@ -3062,3 +3062,42 @@ msgstr "La cantidad de contraseñas debe ser un número entero."
 #, python-brace-format
 msgid "Password count must be between 1 and {high}."
 msgstr "La cantidad de contraseñas debe estar entre 1 y {high}."
+
+msgid "This copy of the app has no browser helper. The Windows, macOS and Linux packages include one; from source, build it with python3 extensions/build_native_host.py."
+msgstr "Esta copia de la app no tiene el asistente del navegador. Los paquetes de Windows, macOS y Linux lo incluyen; desde el código fuente, créalo con python3 extensions/build_native_host.py."
+
+msgid "Not set up."
+msgstr "Sin configurar."
+
+msgid "Set up for another copy of the app. Choose Set up browser fill again."
+msgstr "Configurado para otra copia de la app. Vuelve a elegir Configurar el relleno en el navegador."
+
+msgid "Set up for: {browsers}."
+msgstr "Configurado para: {browsers}."
+
+msgid "No Chrome, Chromium, Brave, Edge or Firefox profile was found. Open the browser once, then try again."
+msgstr "No se encontró ningún perfil de Chrome, Chromium, Brave, Edge ni Firefox. Abre el navegador una vez y vuelve a intentarlo."
+
+msgid "Could not set up: {browsers}."
+msgstr "No se pudo configurar: {browsers}."
+
+msgid "Restart the browser, then use the extension's button."
+msgstr "Reinicia el navegador y luego usa el botón de la extensión."
+
+msgid "BROWSER FILL"
+msgstr "RELLENO EN EL NAVEGADOR"
+
+msgid "Fill logins in Chrome, Brave, Edge or Firefox with the Local Password extension. Set up lets those browsers start this app's browser helper: it adds one small file to each browser's settings folder. Nothing is sent anywhere."
+msgstr "Rellena inicios de sesión en Chrome, Brave, Edge o Firefox con la extensión de Local Password. Configurar permite que esos navegadores inicien el asistente del navegador de esta app: añade un pequeño archivo a la carpeta de ajustes de cada navegador. No se envía nada a ningún sitio."
+
+msgid "Set up browser fill"
+msgstr "Configurar el relleno en el navegador"
+
+msgid "Get the extension"
+msgstr "Obtener la extensión"
+
+msgid "Opens the extension's page, in your browser"
+msgstr "Abre la página de la extensión en tu navegador"
+
+msgid "Remove browser fill"
+msgstr "Quitar el relleno en el navegador"

@@ -11,15 +11,18 @@ Planned as three releases. When one is tagged, rename its heading to `## [VERSIO
 #### Highlights
 
 - Android can check your passwords against known breaches, like the desktop: only when you tap **Check breaches**, and only a 5-character hash prefix leaves the phone.
-- Placeholder: more Phase 6 highlights follow.
+- Browser fill is a real feature: every desktop build ships its helper, and **Settings → Browser fill** sets it up for your browsers in one step.
 - Placeholder: more Phase 6 highlights follow.
 
 #### New
 
 - Android: **Vault → Check breaches** asks Have I Been Pwned whether your passwords appear in known leaks, after a confirmation that says what is sent. Only the first five characters of each password's SHA-1 hash are sent, with padded answers; results are kept until the vault locks, found passwords show a warning, and a **breached** filter lists them. The desktop and Android share the same test cases. The privacy policy and the in-app privacy information say so.
+- Desktop: **Settings → Browser fill → Set up browser fill** registers the browser fill helper with Chrome, Chromium, Brave, Edge and Firefox for your user, and **Remove** undoes it. The helper now ships with the Windows ZIP, the macOS app and the Linux package, so there is nothing to build by hand.
+- The browser extension carries the app's version number, and its development build always has the same Chromium ID, so the app knows which extension to allow.
 
 #### For developers
 
+- `extensions/register_host.py` uses the same code as the app and finds the bundled helper by itself; the Windows and macOS builds check that the helper starts and answers.
 - A test fails when the Android app gains a permission or a network host that the privacy texts do not describe.
 - Android release builds are shrunk with R8 (unused code and resources removed, names kept for crash diagnostics), and the Tests workflow builds that release on every pull request.
 - A nightly workflow runs the Android device tests on an emulator and checks that the shrunk release build installs and starts.

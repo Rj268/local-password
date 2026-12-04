@@ -28,8 +28,9 @@ Coming from another password manager? Choose **Import passwords** in the welcome
 - **Autofill** (Android and the browser extension) — Offers logins whose saved website matches the site, counting `www.example.com` and `example.com` as the same. Other subdomains, such as `login.example.com`, need their own entry.
 - **Android: which site** — In Chrome, Firefox, Edge and other well-known browsers, Autofill shows the site and offers its logins. In other apps it offers the logins you filled into that app before; the first time, it offers every login and says the app is not a browser, so check you are in the app you expect.
 - **Android: save a new login** — After you sign up or sign in with a password Local Password does not have, Android offers to save it. Choose Save, then unlock to name it. If that site and username already have a different password, choose **Update password** or **Save as new login**.
+- **Settings → Browser fill** (desktop) — Install the Local Password extension in Chrome, Edge, Brave or Firefox, then select **Set up browser fill**. The app registers the helper it ships with in every browser you have used on this computer; **Remove** undoes it. Run it again after moving the app or installing another browser. **Get the extension** opens the install steps.
 - **Browser extension with the app open** — Unlock once in the app; for the next 10 minutes, or until the vault locks, each fill asks only which login to use. Nothing is filled or submitted without that choice.
-- **Vault → Check breaches** — Optional. Asks a public leak list whether a password appeared in known breaches. Only a short hash prefix is sent — not the password or vault. The password-health summary above search is calculated locally.
+- **Vault → Check breaches** (desktop and Android) — Optional. Asks a public leak list whether a password appeared in known breaches. Only a short hash prefix is sent — not the password or vault. The password-health summary above search is calculated locally.
 
 ## Backup
 
