@@ -222,11 +222,13 @@ object VaultSync {
         }
 
         private fun wrongCode() {
-            wrongCodes += 1
-            if (wrongCodes >= MAX_WRONG_CODES) {
+            val count = wrongCodes + 1
+            // Set the error before the count, so anyone who sees the third wrong code also sees why the offer stopped.
+            if (count >= MAX_WRONG_CODES) {
                 error = TOO_MANY_WRONG_CODES
                 stop.set(true)
             }
+            wrongCodes = count
         }
 
         private fun handle(connection: Socket) {

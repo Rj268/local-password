@@ -381,10 +381,12 @@ class VaultOffer:
             pass
 
     def _wrong_code(self) -> None:
-        self.wrong_codes += 1
-        if self.wrong_codes >= MAX_WRONG_CODES:
+        count = self.wrong_codes + 1
+        # Set the error before the count, so anyone who sees the third wrong code also sees why the offer stopped.
+        if count >= MAX_WRONG_CODES:
             self.error = TOO_MANY_WRONG_CODES
             self._stop.set()
+        self.wrong_codes = count
 
     def _handle(self, connection: socket.socket) -> None:
         connection.settimeout(5)
