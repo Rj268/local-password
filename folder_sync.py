@@ -25,13 +25,21 @@ import json
 import os
 import re
 import secrets
-import sys
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from i18n import _
 from vault_model import PasswordRevision, SavedPassword, distinct_names, utc_now
+from vault_store import (
+    _entry_from_json,
+    _entry_to_json,
+    fsync_directory,
+    open_sealed_bytes,
+    same_key_bytes,
+    seal_bytes,
+    vault_path,
+)
 
 SYNC_FORMAT = "local-password-sync"
 SYNC_VERSION = 1
@@ -132,8 +140,6 @@ class SyncPlan:
 
 
 def settings_path() -> Path:
-    from password_app import vault_path
-
     return vault_path().with_name("sync.json")
 
 
@@ -190,14 +196,10 @@ def forget_base(settings: SyncSettings) -> SyncSettings:
 
 
 def _to_json(item: SavedPassword) -> dict:
-    from password_app import _entry_to_json
-
     return _entry_to_json(item)
 
 
 def _from_json(entry: dict) -> SavedPassword:
-    from password_app import _entry_from_json
-
     return _entry_from_json(entry)
 
 
@@ -444,26 +446,6 @@ def _write_atomic(path: Path, blob: bytes) -> None:
     fsync_directory(path.parent)
 
 
-def fsync_directory(directory: Path) -> None:
-    """Flush a folder's entries, so a file just renamed into it survives a power cut.
-
-    Windows has no way to open a folder for this, and NTFS journals renames, so
-    it is skipped there. Elsewhere a file system that refuses is not an error.
-    """
-    if sys.platform == "win32":
-        return
-    try:
-        descriptor = os.open(directory, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
-    except OSError:
-        return
-    try:
-        os.fsync(descriptor)
-    except OSError:
-        pass
-    finally:
-        os.close(descriptor)
-
-
 def peer_files(folder: Path, device: str) -> list[Path]:
     own = file_name(device)
     try:
@@ -506,8 +488,6 @@ def plan_sync(
     not change since the last run are not read or decrypted again. Safe to run off
     the UI thread: it only reads the folder and its arguments.
     """
-    from password_app import same_key_bytes, seal_bytes
-
     if material is None or not material.recovery_wrap:
         raise ValueError(_("Unlock the vault and add a recovery key before syncing it."))
     if folder.is_symlink() or not folder.is_dir():
@@ -626,8 +606,6 @@ def publish_sync(plan: SyncPlan) -> SyncOutcome:
 
 def unlock_other_copy(folder: Path, settings: SyncSettings, material, secret: str):
     """Key material of a device copy that [secret] opens but this vault's key does not."""
-    from password_app import open_sealed_bytes, same_key_bytes
-
     for path in peer_files(folder, settings.device):
         blob = _read(path)
         if blob is None:

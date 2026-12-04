@@ -13,6 +13,7 @@ import sys
 from urllib.parse import urlsplit
 
 from i18n import _
+import theme
 
 MAX_MESSAGE = 16 * 1024
 
@@ -100,7 +101,7 @@ def choose_login(origin):
             dialog.set_icon_from_file(str(icon))
             break
     provider = Gtk.CssProvider()
-    provider.load_from_data(b"dialog { background: #f3f8f5; color: #183c32; font-family: Segoe UI, sans-serif; font-size: 11.25pt; } entry { padding: 10px; border-radius: 8px; background: white; color: #183c32; } button { padding: 8px 16px; border-radius: 8px; } button.suggested-action { background: #08775b; color: white; } .request-title { font-size: 16.5pt; font-weight: bold; }")
+    provider.load_from_data(theme.native_dialog_stylesheet().encode("utf-8"))
     Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
     dialog.set_default_size(480, 320)
     dialog.set_resizable(False)
@@ -201,7 +202,7 @@ def choose_login(origin):
 def answer(origin):
     """The running app's reply, or this host's own unlock window when no app is listening."""
     import browser_bridge
-    from password_app import vault_path
+    from vault_store import vault_path
 
     response = browser_bridge.request_fill(vault_path().parent, origin)
     if response is not None:

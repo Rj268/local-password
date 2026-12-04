@@ -1,0 +1,1139 @@
+"""The Settings page: preferences, updates, diagnostics, passphrase, backups, and import and export."""
+
+from __future__ import annotations
+
+import hashlib
+import threading
+import webbrowser
+from dataclasses import replace
+from datetime import date
+from pathlib import Path
+
+import crash_log
+from i18n import _, ngettext
+from preferences import (
+    AUTO_LOCK_OPTIONS,
+    CLIPBOARD_CLEAR_OPTIONS,
+    DEFAULT_AUTO_LOCK_SECONDS,
+    DEFAULT_CLIPBOARD_CLEAR_SECONDS,
+    THEME_DARK,
+    THEME_LIGHT,
+    THEME_OPTIONS,
+    THEME_SYSTEM,
+    _normalize_choice,
+    diagnostics_path,
+    resolve_dark_mode,
+    store_appearance_mode,
+    store_preferences,
+)
+from ui_common import label_control, set_accessible_name
+from update_check import UpdateResult, automatic_check_due, check_for_update
+from vault_model import SavedPassword
+from vault_store import (
+    CSV_EXPORT_NOTE,
+    CSV_EXPORT_STEPS,
+    IMPORT_MERGE,
+    IMPORT_REPLACE,
+    MAX_VAULT_BACKUPS,
+    VaultChangedError,
+    backup_vault_file,
+    change_vault_credentials,
+    format_password_csv,
+    import_details,
+    is_vault_blob,
+    list_vault_backups,
+    merge_with_report,
+    new_recovery_key,
+    open_vault_bytes,
+    read_password_csv,
+    read_vault_blob,
+    store_vault_blob,
+    vault_backup_directory,
+    vault_path,
+    write_private_export,
+)
+
+SUPPORT_URL = "https://github.com/Rj268/local-password/blob/main/docs/SUSTAINABILITY.md"
+# GTK reserves negative response ids; a custom button needs a positive one.
+IMPORT_REPLACE_RESPONSE = 1
+
+
+class SettingsPage:
+    """The Settings page: preferences, updates, diagnostics, passphrase, backups, and import and export.
+
+    A part of PasswordWindow: its methods use the window's widgets and state through self.
+    """
+
+    def set_theme_mode(self, mode: str) -> None:
+        chosen = mode.casefold().strip()
+        if chosen not in THEME_OPTIONS:
+            return
+        self.theme_mode = chosen
+        self.dark = resolve_dark_mode(chosen)
+        self.apply_dark()
+        self._style_theme_buttons()
+        try:
+            store_appearance_mode(chosen)
+        except OSError:
+            pass
+
+    def _style_theme_buttons(self) -> None:
+        buttons = getattr(self, "theme_buttons", None)
+        if not buttons:
+            return
+        for mode, button in buttons.items():
+            style = button.get_style_context()
+            if mode == self.theme_mode:
+                style.add_class("on")
+                style.remove_class("off")
+            else:
+                style.add_class("off")
+                style.remove_class("on")
+
+    def _persist_preferences(self) -> None:
+        try:
+            store_preferences(self.preferences)
+        except OSError:
+            self._sync_note(_("Could not save that setting on this computer."))
+
+    def _on_clipboard_clear_changed(self, *_args) -> None:
+        active = self.clipboard_clear_combo.get_active_id()
+        if active is None:
+            return
+        seconds = _normalize_choice(
+            int(active), CLIPBOARD_CLEAR_OPTIONS, DEFAULT_CLIPBOARD_CLEAR_SECONDS
+        )
+        self.preferences = replace(self.preferences, clipboard_clear_seconds=seconds)
+        self._persist_preferences()
+
+    def _on_auto_lock_changed(self, *_args) -> None:
+        active = self.auto_lock_combo.get_active_id()
+        if active is None:
+            return
+        seconds = _normalize_choice(int(active), AUTO_LOCK_OPTIONS, DEFAULT_AUTO_LOCK_SECONDS)
+        self.preferences = replace(self.preferences, auto_lock_seconds=seconds)
+        self._persist_preferences()
+        self._note_activity()
+        self._arm_auto_lock_timer()
+
+    def _on_confirm_reveal_toggled(self, button) -> None:
+        self.preferences = replace(
+            self.preferences, confirm_before_reveal=bool(button.get_active())
+        )
+        self._persist_preferences()
+
+    def _on_lock_on_open_toggled(self, button) -> None:
+        self.preferences = replace(
+            self.preferences, lock_on_open=bool(button.get_active())
+        )
+        self._persist_preferences()
+
+    def _on_weekly_updates_toggled(self, button) -> None:
+        self.preferences = replace(self.preferences, check_updates_weekly=bool(button.get_active()))
+        self._persist_preferences()
+
+    def on_check_for_updates(self, *_args) -> None:
+        self._start_update_check(automatic=False)
+
+    def maybe_check_for_updates(self) -> bool:
+        """The weekly check, which runs only after the user turns it on."""
+        if automatic_check_due(
+            self.preferences.check_updates_weekly, self.preferences.last_update_check, date.today()
+        ):
+            self._start_update_check(automatic=True)
+        return False
+
+    def _start_update_check(self, *, automatic: bool) -> None:
+        if self._update_check_running:
+            return
+        self._update_check_running = True
+        self.check_updates_button.set_sensitive(False)
+        if not automatic:
+            self.update_status.set_text(_("Asking GitHub for the newest release…"))
+
+        def worker() -> None:
+            from gi.repository import GLib
+
+            try:
+                result = check_for_update(self.APP_VERSION)
+                GLib.idle_add(self._update_check_finished, result, None, automatic)
+            except ValueError as exc:
+                GLib.idle_add(self._update_check_finished, None, str(exc), automatic)
+            except Exception:
+                GLib.idle_add(self._update_check_finished, None, _("Could not finish the update check."), automatic)
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _update_check_finished(self, result: UpdateResult | None, error: str | None, automatic: bool) -> bool:
+        self._update_check_running = False
+        self.check_updates_button.set_sensitive(True)
+        if result is None:
+            if not automatic:
+                self.update_status.set_text(error or _("Could not finish the update check."))
+            return False
+        self.preferences = replace(self.preferences, last_update_check=date.today().isoformat())
+        self._persist_preferences()
+        self._latest_release = result
+        if result.newer:
+            self.update_status.set_text(
+                _("Local Password {latest} is available. This is {APP_VERSION}.").format(
+                    latest=result.latest, APP_VERSION=self.APP_VERSION
+                )
+            )
+            self.release_page_button.show()
+            self.update_available_button.show()
+        else:
+            self.update_status.set_text(
+                _("You have the newest release ({APP_VERSION}).").format(APP_VERSION=self.APP_VERSION)
+            )
+            self.release_page_button.hide()
+            self.update_available_button.hide()
+        return False
+
+    def on_open_release_page(self, *_args) -> None:
+        if self._latest_release is not None:
+            webbrowser.open(self._latest_release.page_url)
+
+    def _delete_diagnostics(self) -> bool:
+        try:
+            crash_log.clear(diagnostics_path())
+        except OSError:
+            self._sync_note(_("Could not delete the diagnostics file."))
+            return False
+        return True
+
+    def _on_crash_diagnostics_toggled(self, button) -> None:
+        enabled = bool(button.get_active())
+        self.preferences = replace(self.preferences, crash_diagnostics=enabled)
+        self._persist_preferences()
+        if not enabled:
+            self._delete_diagnostics()
+        self._refresh_diagnostics()
+
+    def _refresh_diagnostics(self) -> None:
+        count = len(crash_log.read_records(diagnostics_path()))
+        if not self.preferences.crash_diagnostics:
+            text = _("Off. Nothing is recorded.")
+        elif count:
+            text = ngettext(
+                "On. {count} error recorded on this computer.",
+                "On. {count} errors recorded on this computer.",
+                count,
+            ).format(count=count)
+        else:
+            text = _("On. No errors recorded.")
+        self.diagnostics_status.set_text(text)
+        self.export_diagnostics_button.set_sensitive(count > 0)
+
+    def on_export_diagnostics(self, *_args) -> None:
+        gtk = self.gtk
+        records = crash_log.read_records(diagnostics_path())
+        if not records:
+            self._refresh_diagnostics()
+            return
+        dialog = gtk.FileChooserDialog(
+            title=_("Export diagnostics"),
+            transient_for=self.window,
+            action=gtk.FileChooserAction.SAVE,
+        )
+        dialog.add_button(_("Cancel"), gtk.ResponseType.CANCEL)
+        dialog.add_button(_("Export"), gtk.ResponseType.OK)
+        dialog.set_current_name("local-password-diagnostics.json")
+        dialog.set_do_overwrite_confirmation(True)
+        response = dialog.run()
+        target = dialog.get_filename()
+        dialog.destroy()
+        if response != gtk.ResponseType.OK or not target:
+            return
+        try:
+            Path(target).write_text(crash_log.export_text(records), encoding="utf-8")
+        except OSError:
+            self.diagnostics_status.set_text(_("Could not write that diagnostics file."))
+            return
+        self.diagnostics_status.set_text(
+            ngettext(
+                "Exported {count} record to {name}. Read it before you share it.",
+                "Exported {count} records to {name}. Read it before you share it.",
+                len(records),
+            ).format(count=len(records), name=Path(target).name)
+        )
+
+    def on_change_passphrase(self, *_args) -> None:
+        """Replace the vault passphrase and show a fresh recovery key once."""
+        self._note_activity()
+        if not vault_path().is_file():
+            self._sync_note(_("Save a password first. There is no vault to re-lock yet."))
+            return
+        current = self._prompt_passphrase(
+            confirm=False,
+            message=_("Enter the current passphrase or recovery key."),
+        )
+        if current is None:
+            return
+        try:
+            blob = read_vault_blob()
+            _material, items = open_vault_bytes(current, blob)
+        except ValueError as exc:
+            self._sync_note(str(exc))
+            return
+        except OSError:
+            self._sync_note(_("Could not read the vault on this computer."))
+            return
+        opened_fingerprint = hashlib.sha256(blob).hexdigest()
+        new_phrase = self._prompt_passphrase(
+            confirm=True,
+            message=_("Choose a new passphrase to lock saved passwords. It is not stored."),
+        )
+        if new_phrase is None:
+            return
+        recovery = new_recovery_key()
+        if not self._confirm_recovery_key(recovery):
+            self._sync_note(_("Passphrase not changed. Write down the recovery key to finish."))
+            return
+        try:
+            material, _shown = change_vault_credentials(
+                items,
+                new_phrase,
+                recovery_key=recovery,
+                expect_fingerprint=opened_fingerprint,
+            )
+        except VaultChangedError:
+            note = (
+                _("The vault was changed by another Local Password window or another app while "
+                "the new passphrase was chosen. The passphrase was not changed. Try again.")
+            )
+            if self.vault_key is not None:
+                try:
+                    self._reload_changed_vault()
+                except VaultChangedError:
+                    note += _(" The vault was locked; unlock it to load the latest version.")
+            self._sync_note(note)
+            return
+        except ValueError as exc:
+            self._sync_note(str(exc))
+            return
+        except OSError:
+            self._sync_note(_("Could not rewrite the vault with the new passphrase."))
+            return
+        self.vault_key = material
+        self.saved = items
+        self.locked = False
+        self.revealed_names.clear()
+        self._update_lock_button()
+        self._refresh_saved_rows()
+        if self.section == "dashboard":
+            self._refresh_dashboard()
+        self._sync_note(
+            _("Passphrase changed. The old passphrase and recovery key no longer open this vault, "
+            "and its backups sealed with them were removed. Backups of other vaults were kept.")
+        )
+
+    def on_export_vault(self, *_args) -> None:
+        gtk = self.gtk
+        try:
+            blob = read_vault_blob()
+        except ValueError as exc:
+            self._sync_note(str(exc))
+            return
+        except OSError:
+            self._sync_note(_("Could not read the vault on this computer."))
+            return
+        dialog = gtk.FileChooserDialog(
+            title=_("Export vault"),
+            transient_for=self.window,
+            action=gtk.FileChooserAction.SAVE,
+        )
+        dialog.add_button(_("Cancel"), gtk.ResponseType.CANCEL)
+        dialog.add_button(_("Export"), gtk.ResponseType.OK)
+        dialog.set_current_name("saved.vault")
+        dialog.set_do_overwrite_confirmation(True)
+        response = dialog.run()
+        target = dialog.get_filename()
+        dialog.destroy()
+        if response != gtk.ResponseType.OK or not target:
+            return
+        path = Path(target)
+        try:
+            write_private_export(path, blob)
+        except OSError:
+            self._sync_note(_("Could not write that export file."))
+            return
+        self._sync_note(_("Exported the encrypted vault to {name}.").format(name=path.name))
+
+    def on_restore_backup(self, *_args) -> None:
+        """Pick an automatic backup and import it through the verified import flow."""
+        self._note_activity()
+        folder = vault_backup_directory()
+        if not list_vault_backups():
+            self._sync_note(_("No automatic backups yet. One is kept each day you change the vault."))
+            return
+        self.on_import_vault(start_folder=folder, title=_("Restore backup"), offer_merge=False)
+
+    def on_import_vault(
+        self,
+        *_args,
+        start_folder: Path | None = None,
+        title: str = _("Import vault"),
+        offer_merge: bool = True,
+    ) -> None:
+        """Bring in a vault file only after it unlocks, backing up the current vault first.
+
+        With a vault already here, Import merges by default and replacing is an
+        explicit choice. Restore backup (``offer_merge=False``) replaces, since
+        going back to an earlier copy is the point.
+        """
+        gtk = self.gtk
+        self._note_activity()
+        dialog = gtk.FileChooserDialog(
+            title=title,
+            transient_for=self.window,
+            action=gtk.FileChooserAction.OPEN,
+        )
+        dialog.add_button(_("Cancel"), gtk.ResponseType.CANCEL)
+        dialog.add_button(_("Continue"), gtk.ResponseType.OK)
+        if start_folder is not None and start_folder.is_dir():
+            dialog.set_current_folder(str(start_folder))
+        response = dialog.run()
+        source = dialog.get_filename()
+        dialog.destroy()
+        if response != gtk.ResponseType.OK or not source:
+            return
+        try:
+            blob = Path(source).read_bytes()
+        except OSError:
+            self._sync_note(_("Could not read that vault file."))
+            return
+        if not is_vault_blob(blob):
+            self._sync_note(_("That file is not a Local Password vault. Nothing was replaced."))
+            return
+        message = (
+            _("Enter the passphrase or recovery key for the vault you are importing. "
+            "Nothing on this computer changes until it unlocks.")
+        )
+        while True:
+            secret = self._prompt_passphrase(confirm=False, message=message)
+            if secret is None:
+                self._sync_note(_("Import cancelled. The vault on this computer was not changed."))
+                return
+            try:
+                material, items = open_vault_bytes(secret, blob)
+            except ValueError as exc:
+                message = _("{exc} Try again, or cancel to keep the current vault.").format(exc=exc)
+                continue
+            break
+        current = vault_path()
+        backup: Path | None = None
+        if current.exists() and offer_merge:
+            choice = self._choose_import_action(len(items))
+            if choice is None:
+                self._sync_note(_("Import cancelled. The vault on this computer was not changed."))
+                return
+            if choice == IMPORT_MERGE:
+                self._merge_imported(items)
+                return
+        if current.exists() and not offer_merge:
+            count = len(items)
+            confirm = gtk.MessageDialog(
+                transient_for=self.window,
+                modal=True,
+                message_type=gtk.MessageType.WARNING,
+                buttons=gtk.ButtonsType.OK_CANCEL,
+                text=_("Replace the vault on this computer?"),
+            )
+            confirm.format_secondary_text(
+                ngettext(
+                    "The chosen vault unlocked and holds {count} entry. The current "
+                    "vault is copied to Backups first, so you can restore it later.",
+                    "The chosen vault unlocked and holds {count} entries. The current "
+                    "vault is copied to Backups first, so you can restore it later.",
+                    count,
+                ).format(count=count)
+            )
+            answer = confirm.run()
+            confirm.destroy()
+            if answer != gtk.ResponseType.OK:
+                self._sync_note(_("Import cancelled. The vault on this computer was not changed."))
+                return
+        if current.exists():
+            try:
+                backup = backup_vault_file(current, reason="before-import")
+            except (OSError, ValueError):
+                self._sync_note(_("Could not back up the current vault, so nothing was replaced."))
+                return
+        try:
+            store_vault_blob(blob)
+        except (OSError, ValueError) as exc:
+            self._sync_note(str(exc) if isinstance(exc, ValueError) else _("Could not import that vault."))
+            return
+        self._forget_folder_base()
+        self.removed_entry = None
+        self.undo_remove_button.hide()
+        self.revealed_names.clear()
+        self.breach_counts.clear()
+        kept = _(" The previous vault was saved as {name}.").format(name=backup.name) if backup is not None else ""
+        if not material.recovery_wrap:
+            self._prepare_saved()
+            self.show_section("saved")
+            self._sync_note(_("Vault imported. Unlock it to add a recovery key.") + kept)
+            return
+        self.vault_key = material
+        self.saved = items
+        self.locked = False
+        self.showing_saved = False
+        self._update_lock_button()
+        self.show_section("saved")
+        self._refresh_saved_rows()
+        self._sync_note(_("Vault imported and unlocked.") + kept)
+
+    def _csv_export_help(self, expanded: bool = False):
+        gtk = self.gtk
+        expander = gtk.Expander(label=_("How to export from another password manager"))
+        expander.set_expanded(expanded)
+        body = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=6)
+        body.set_margin_top(6)
+        for manager, steps in CSV_EXPORT_STEPS:
+            line = gtk.Label(label=f"{manager}: {steps}", xalign=0)
+            line.set_line_wrap(True)
+            line.set_selectable(True)
+            body.pack_start(line, False, False, 0)
+        note = gtk.Label(label=CSV_EXPORT_NOTE, xalign=0)
+        note.set_line_wrap(True)
+        note.get_style_context().add_class("hint")
+        body.pack_start(note, False, False, 0)
+        expander.add(body)
+        return expander
+
+    def _choose_import_action(self, incoming_count: int) -> str | None:
+        """Merge is the default. Replace is an explicit button. None means cancel."""
+        gtk = self.gtk
+        here = len(self.saved) if self.vault_key is not None else None
+        dialog = gtk.MessageDialog(
+            transient_for=self.window,
+            modal=True,
+            message_type=gtk.MessageType.QUESTION,
+            buttons=gtk.ButtonsType.NONE,
+            text=_("Add the imported passwords to this vault?"),
+        )
+        summary = ngettext(
+            "The chosen vault unlocked and holds {count} entry.",
+            "The chosen vault unlocked and holds {count} entries.",
+            incoming_count,
+        ).format(count=incoming_count)
+        if here is not None:
+            summary += " " + ngettext(
+                "This vault holds {count} entry.",
+                "This vault holds {count} entries.",
+                here,
+            ).format(count=here)
+        dialog.format_secondary_text(
+            summary
+            + "\n\n"
+            + _("Merge keeps everything. If a name has a different password, the imported one is kept beside it.")
+            + "\n\n"
+            + _("Replace makes the imported file this computer's vault, with its passphrase.")
+            + "\n\n"
+            + _("Either way, the current vault is copied to Backups first.")
+        )
+        dialog.add_button(_("Cancel"), gtk.ResponseType.CANCEL)
+        dialog.add_button(_("Replace this vault"), IMPORT_REPLACE_RESPONSE)
+        dialog.add_button(_("Merge"), gtk.ResponseType.OK)
+        dialog.set_default_response(gtk.ResponseType.OK)
+        response = dialog.run()
+        dialog.destroy()
+        if response == gtk.ResponseType.OK:
+            return IMPORT_MERGE
+        if response == IMPORT_REPLACE_RESPONSE:
+            return IMPORT_REPLACE
+        return None
+
+    def _merge_imported(self, incoming: list[SavedPassword]) -> None:
+        """Merge imported entries into this computer's vault after backing it up."""
+        if not self._ensure_vault_key(
+            _(
+                "Now enter the passphrase or recovery key for the vault on this computer, "
+                "so the imported passwords can be added to it."
+            )
+        ):
+            self._sync_note(_("Unlock this computer's vault to merge. Nothing was changed."))
+            return
+        merged, report = merge_with_report(self.saved, incoming, conflict_suffix=" (imported)")
+        splits = len(report.renamed)
+        try:
+            backup = backup_vault_file(vault_path(), reason="before-import")
+        except (OSError, ValueError):
+            self._sync_note(_("Could not back up the current vault, so nothing was merged."))
+            return
+        try:
+            self._commit_vault(merged)
+        except VaultChangedError as exc:
+            self._sync_note(_("{problem} Nothing was merged.").format(problem=exc))
+            return
+        except (OSError, ValueError):
+            self._sync_note(_("Could not save the merged vault. The vault on this computer was not changed."))
+            return
+        self.saved = merged
+        self.locked = False
+        self.removed_entry = None
+        self.undo_remove_button.hide()
+        self.revealed_names.clear()
+        self._update_lock_button()
+        self.show_section("saved")
+        self._refresh_saved_rows()
+        added = report.added
+        if splits:
+            note = ngettext(
+                "Merged {added} new entry ({splits} kept beside an existing name with a different password).",
+                "Merged {added} new entries ({splits} kept beside an existing name with a different password).",
+                added,
+            ).format(added=added, splits=splits)
+        else:
+            note = ngettext(
+                "Merged {added} new entry.", "Merged {added} new entries.", added
+            ).format(added=added)
+        extra, details = import_details(report)
+        if extra:
+            note += " " + extra
+        if backup is not None:
+            note += " " + _("The previous vault was saved as {name}.").format(name=backup.name)
+        self._show_import_report(_("Import vault"), note, details)
+        self._sync_note(note)
+
+    def on_import_csv(self, *_args) -> None:
+        gtk = self.gtk
+        dialog = gtk.FileChooserDialog(
+            title=_("Import CSV"),
+            transient_for=self.window,
+            action=gtk.FileChooserAction.OPEN,
+        )
+        dialog.add_button(_("Cancel"), gtk.ResponseType.CANCEL)
+        dialog.add_button(_("Import"), gtk.ResponseType.OK)
+        filt = gtk.FileFilter()
+        filt.set_name("CSV files")
+        filt.add_pattern("*.csv")
+        filt.add_pattern("*.txt")
+        dialog.add_filter(filt)
+        help_box = self._csv_export_help()
+        help_box.show_all()
+        dialog.set_extra_widget(help_box)
+        response = dialog.run()
+        source = dialog.get_filename()
+        dialog.destroy()
+        if response != gtk.ResponseType.OK or not source:
+            return
+        try:
+            text = Path(source).read_text(encoding="utf-8-sig")
+        except UnicodeDecodeError:
+            try:
+                text = Path(source).read_text(encoding="latin-1")
+            except OSError:
+                self._sync_note(_("Could not read that CSV file."))
+                return
+        except OSError:
+            self._sync_note(_("Could not read that CSV file."))
+            return
+        try:
+            parsed = read_password_csv(text)
+        except ValueError as exc:
+            self._sync_note(str(exc))
+            return
+        incoming = parsed.items
+        if self.vault_key is None and not self._ensure_vault_key():
+            self._sync_note(_("Nothing was imported. Unlock or create the vault to import a CSV."))
+            return
+        try:
+            updated, report = merge_with_report(self.saved, incoming, conflict_suffix=" (imported)")
+            splits = len(report.renamed) + len(parsed.renamed)
+            self._backup_before("before-csv-import")
+            self._commit_vault(updated)
+        except ValueError as exc:
+            self._sync_note(str(exc))
+            return
+        except OSError:
+            self._sync_note(_("Could not save the imported passwords."))
+            return
+        self.saved = updated
+        self.locked = False
+        added = report.added
+        self._refresh_saved_rows()
+        self._refresh_dashboard()
+        self.show_section("saved")
+        if splits:
+            note = ngettext(
+                "Imported {added} new entry ({splits} renamed to avoid clashes).",
+                "Imported {added} new entries ({splits} renamed to avoid clashes).",
+                added,
+            ).format(added=added, splits=splits)
+        else:
+            note = ngettext(
+                "Imported {added} new entry from the CSV.", "Imported {added} new entries from the CSV.", added
+            ).format(added=added)
+        extra, details = import_details(report, parsed.skipped, parsed.renamed)
+        if extra:
+            note += " " + extra
+        self._sync_note(note)
+        self.manager_message.set_text(note)
+        self.manager_message.show()
+        self._show_import_report(_("Import passwords"), note, details)
+
+    def _show_import_report(self, title: str, summary: str, details: list[str]):
+        """List renamed entries and skipped rows. Nothing to list means no window."""
+        if not details:
+            return None
+        gtk = self.gtk
+        dialog = gtk.Dialog(title=title, transient_for=self.window, modal=False, destroy_with_parent=True)
+        self._match_dialog(dialog)
+        dialog.add_button(_("Close"), gtk.ResponseType.CLOSE)
+        content = dialog.get_content_area()
+        content.set_margin_top(16)
+        content.set_margin_bottom(16)
+        content.set_margin_start(16)
+        content.set_margin_end(16)
+        content.set_spacing(8)
+        label = gtk.Label(label=summary, xalign=0)
+        label.set_line_wrap(True)
+        label.set_max_width_chars(60)
+        content.pack_start(label, False, False, 0)
+        view = gtk.TextView()
+        view.set_editable(False)
+        view.set_cursor_visible(False)
+        view.set_wrap_mode(gtk.WrapMode.WORD_CHAR)
+        view.get_buffer().set_text("\n".join(details))
+        set_accessible_name(view, _("Renamed entries and skipped rows"))
+        scroller = gtk.ScrolledWindow()
+        scroller.set_min_content_height(160)
+        scroller.set_max_content_height(320)
+        scroller.set_propagate_natural_height(True)
+        scroller.add(view)
+        content.pack_start(scroller, True, True, 0)
+        dialog.connect("response", lambda widget, _response: widget.destroy())
+        dialog.connect("destroy", lambda widget: self._forget_import_report(widget))
+        self._close_import_report()
+        self._import_report = dialog
+        dialog.show_all()
+        return dialog
+
+    def _forget_import_report(self, dialog) -> None:
+        if self._import_report is dialog:
+            self._import_report = None
+
+    def _close_import_report(self) -> None:
+        """The report names entries, so it goes when the vault locks."""
+        dialog = self._import_report
+        self._import_report = None
+        if dialog is not None:
+            dialog.destroy()
+
+    def on_export_csv(self, *_args) -> None:
+        gtk = self.gtk
+        if self.vault_key is None:
+            if not self._ensure_vault_key():
+                self._sync_note(_("Unlock the vault before exporting a CSV."))
+                return
+        if not self.saved:
+            self._sync_note(_("There are no saved passwords to export."))
+            return
+        confirm = gtk.MessageDialog(
+            transient_for=self.window,
+            modal=True,
+            message_type=gtk.MessageType.WARNING,
+            buttons=gtk.ButtonsType.OK_CANCEL,
+            text=_("Export passwords as plaintext CSV?"),
+        )
+        confirm.format_secondary_text(
+            _("The CSV file is not encrypted. Anyone who can open that file can read every password. "
+            "Delete it when you are done moving the entries.")
+        )
+        safe_check = gtk.CheckButton.new_with_label(_("Safe to open in a spreadsheet"))
+        safe_note = gtk.Label(
+            label=_("Puts ' before any cell that starts with = + - or @, so Excel or LibreOffice shows it instead of "
+            "running it as a formula. Leave this off when importing into another password manager.")
+        )
+        safe_note.set_line_wrap(True)
+        safe_note.set_max_width_chars(60)
+        safe_note.set_xalign(0)
+        safe_note.get_style_context().add_class("dim-label")
+        message_area = confirm.get_message_area()
+        message_area.pack_start(safe_check, False, False, 0)
+        message_area.pack_start(safe_note, False, False, 0)
+        safe_check.show()
+        safe_note.show()
+        answer = confirm.run()
+        spreadsheet_safe = safe_check.get_active()
+        confirm.destroy()
+        if answer != gtk.ResponseType.OK:
+            return
+        dialog = gtk.FileChooserDialog(
+            title=_("Export CSV"),
+            transient_for=self.window,
+            action=gtk.FileChooserAction.SAVE,
+        )
+        dialog.add_button(_("Cancel"), gtk.ResponseType.CANCEL)
+        dialog.add_button(_("Export"), gtk.ResponseType.OK)
+        dialog.set_current_name("local-password.csv")
+        dialog.set_do_overwrite_confirmation(True)
+        filt = gtk.FileFilter()
+        filt.set_name("CSV files")
+        filt.add_pattern("*.csv")
+        dialog.add_filter(filt)
+        response = dialog.run()
+        target = dialog.get_filename()
+        dialog.destroy()
+        if response != gtk.ResponseType.OK or not target:
+            return
+        path = Path(target)
+        if path.suffix.lower() != ".csv":
+            path = path.with_suffix(".csv")
+        try:
+            text = format_password_csv(self.saved, spreadsheet_safe=spreadsheet_safe)
+            write_private_export(path, text.encode("utf-8"))
+        except ValueError as exc:
+            self._sync_note(str(exc))
+            return
+        except OSError:
+            self._sync_note(_("Could not write that CSV file."))
+            return
+        note = ngettext(
+            "Exported {saved} entry to {name}.", "Exported {saved} entries to {name}.", len(self.saved)
+        ).format(saved=len(self.saved), name=path.name)
+        self._sync_note(note)
+
+    def _build_settings(self, page) -> None:
+        gtk = self.gtk
+        appearance = gtk.Label(label=_("APPEARANCE"), xalign=0)
+        appearance.get_style_context().add_class("eyebrow")
+        page.pack_start(appearance, False, False, 0)
+        theme_row = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=8)
+        self.theme_buttons: dict[str, object] = {}
+        for mode, label in (
+            (THEME_LIGHT, _("Light")),
+            (THEME_DARK, _("Dark")),
+            (THEME_SYSTEM, _("System")),
+        ):
+            button = gtk.Button(label=label)
+            button.get_style_context().add_class("mode")
+            button.connect("clicked", lambda *_args, chosen=mode: self.set_theme_mode(chosen))
+            theme_row.pack_start(button, False, False, 0)
+            self.theme_buttons[mode] = button
+        # Keep a dark_button alias for older tests that flip Dark.
+        self.dark_button = self.theme_buttons[THEME_DARK]
+        page.pack_start(theme_row, False, False, 0)
+        self._style_theme_buttons()
+
+        security = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=10)
+        security.get_style_context().add_class("settings-block")
+        security_label = gtk.Label(label=_("SECURITY"), xalign=0)
+        security_label.get_style_context().add_class("eyebrow")
+        security.pack_start(security_label, False, False, 0)
+        security_hint = gtk.Label(
+            label=_("Clipboard clear is best-effort. Optional breach checks are in Vault."),
+            xalign=0,
+        )
+        security_hint.set_line_wrap(True)
+        security_hint.get_style_context().add_class("hint")
+        security.pack_start(security_hint, False, False, 0)
+
+        clear_row = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=8)
+        clear_caption = gtk.Label(label=_("Clear clipboard"), xalign=0)
+        clear_caption.set_hexpand(True)
+        clear_row.pack_start(clear_caption, True, True, 0)
+        self.clipboard_clear_combo = gtk.ComboBoxText()
+        for seconds, label in CLIPBOARD_CLEAR_OPTIONS:
+            self.clipboard_clear_combo.append(str(seconds), label)
+        self.clipboard_clear_combo.set_active_id(str(self.preferences.clipboard_clear_seconds))
+        self.clipboard_clear_combo.connect("changed", self._on_clipboard_clear_changed)
+        label_control(clear_caption, self.clipboard_clear_combo)
+        clear_row.pack_start(self.clipboard_clear_combo, False, False, 0)
+        security.pack_start(clear_row, False, False, 0)
+
+        lock_row = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=8)
+        lock_caption = gtk.Label(label=_("Auto-lock"), xalign=0)
+        lock_caption.set_hexpand(True)
+        lock_row.pack_start(lock_caption, True, True, 0)
+        self.auto_lock_combo = gtk.ComboBoxText()
+        for seconds, label in AUTO_LOCK_OPTIONS:
+            self.auto_lock_combo.append(str(seconds), label)
+        self.auto_lock_combo.set_active_id(str(self.preferences.auto_lock_seconds))
+        self.auto_lock_combo.connect("changed", self._on_auto_lock_changed)
+        label_control(lock_caption, self.auto_lock_combo)
+        lock_row.pack_start(self.auto_lock_combo, False, False, 0)
+        security.pack_start(lock_row, False, False, 0)
+
+        self.confirm_reveal_button = self._switch_row(
+            security, _("Confirm before reveal"), self.preferences.confirm_before_reveal
+        )
+        self.confirm_reveal_button.connect("notify::active", lambda button, _: self._on_confirm_reveal_toggled(button))
+
+        self.lock_on_open_button = self._switch_row(
+            security, _("Lock on open"), self.preferences.lock_on_open
+        )
+        self.lock_on_open_button.connect("notify::active", lambda button, _: self._on_lock_on_open_toggled(button))
+
+        self.lock_now_button = gtk.Button(label=_("Lock vault now"))
+        self.lock_now_button.get_style_context().add_class("secondary")
+        self.lock_now_button.set_halign(gtk.Align.START)
+        self.lock_now_button.connect("clicked", self.on_lock_now)
+        security.pack_start(self.lock_now_button, False, False, 0)
+
+        self.change_passphrase_button = gtk.Button(label=_("Change passphrase"))
+        self.change_passphrase_button.get_style_context().add_class("secondary")
+        self.change_passphrase_button.set_halign(gtk.Align.START)
+        self.change_passphrase_button.connect("clicked", self.on_change_passphrase)
+        security.pack_start(self.change_passphrase_button, False, False, 0)
+        page.pack_start(security, False, False, 0)
+
+        files = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=10)
+        files.get_style_context().add_class("settings-block")
+        files_label = gtk.Label(label=_("VAULT FILE"), xalign=0)
+        files_label.get_style_context().add_class("eyebrow")
+        files.pack_start(files_label, False, False, 0)
+        files_hint = gtk.Label(
+            label=_("Vault exports stay encrypted. CSV export is plaintext — keep it private."),
+            xalign=0,
+        )
+        files_hint.set_line_wrap(True)
+        files_hint.get_style_context().add_class("hint")
+        files.pack_start(files_hint, False, False, 0)
+        file_row = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=8)
+        self.export_button = gtk.Button(label=_("Export vault"))
+        self.import_button = gtk.Button(label=_("Import vault"))
+        for button in (self.export_button, self.import_button):
+            button.get_style_context().add_class("secondary")
+            file_row.pack_start(button, True, True, 0)
+        self.export_button.connect("clicked", self.on_export_vault)
+        self.import_button.connect("clicked", self.on_import_vault)
+        files.pack_start(file_row, False, False, 0)
+        backup_hint = gtk.Label(
+            label=(
+                _(
+                    "An encrypted backup is kept each day you change the vault (last "
+                    "{MAX_VAULT_BACKUPS}), and before each import, merge, or CSV import "
+                    "(also the last {MAX_VAULT_BACKUPS})."
+                ).format(MAX_VAULT_BACKUPS=MAX_VAULT_BACKUPS)
+            ),
+            xalign=0,
+        )
+        backup_hint.set_line_wrap(True)
+        backup_hint.get_style_context().add_class("hint")
+        files.pack_start(backup_hint, False, False, 0)
+        self.restore_backup_button = gtk.Button(label=_("Restore backup"))
+        self.restore_backup_button.get_style_context().add_class("secondary")
+        self.restore_backup_button.set_halign(gtk.Align.START)
+        self.restore_backup_button.connect("clicked", self.on_restore_backup)
+        files.pack_start(self.restore_backup_button, False, False, 0)
+        csv_row = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=8)
+        self.import_csv_button = gtk.Button(label=_("Import CSV"))
+        self.export_csv_button = gtk.Button(label=_("Export CSV"))
+        for button in (self.import_csv_button, self.export_csv_button):
+            button.get_style_context().add_class("secondary")
+            csv_row.pack_start(button, True, True, 0)
+        self.import_csv_button.connect("clicked", self.on_import_csv)
+        self.export_csv_button.connect("clicked", self.on_export_csv)
+        files.pack_start(csv_row, False, False, 0)
+        page.pack_start(files, False, False, 0)
+
+        transfer = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=10)
+        transfer.get_style_context().add_class("settings-block")
+        transfer_label = gtk.Label(label=_("VAULT TRANSFER"), xalign=0)
+        transfer_label.get_style_context().add_class("eyebrow")
+        transfer.pack_start(transfer_label, False, False, 0)
+        sync_hint = gtk.Label(
+            label=_("Moves the encrypted vault on the same Wi-Fi. The passphrase stays here."),
+            xalign=0,
+        )
+        sync_hint.set_line_wrap(True)
+        sync_hint.get_style_context().add_class("hint")
+        transfer.pack_start(sync_hint, False, False, 0)
+        sync_row = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=8)
+        self.send_button = gtk.Button(label=_("Send vault"))
+        self.receive_button = gtk.Button(label=_("Receive vault"))
+        for button in (self.send_button, self.receive_button):
+            button.get_style_context().add_class("secondary")
+            sync_row.pack_start(button, True, True, 0)
+        self.send_button.connect("clicked", self.on_send_vault)
+        self.receive_button.connect("clicked", self.on_receive_vault)
+        transfer.pack_start(sync_row, False, False, 0)
+        self.sync_status = gtk.Label(label="", xalign=0)
+        self.sync_status.set_line_wrap(True)
+        self.sync_status.get_style_context().add_class("hint")
+        transfer.pack_start(self.sync_status, False, False, 0)
+        page.pack_start(transfer, False, False, 0)
+
+        folder = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=10)
+        folder.get_style_context().add_class("settings-block")
+        folder_label = gtk.Label(label=_("SYNC FOLDER"), xalign=0)
+        folder_label.get_style_context().add_class("eyebrow")
+        folder.pack_start(folder_label, False, False, 0)
+        folder_hint = gtk.Label(
+            label=_(
+                "Keeps your devices in step through a folder that Syncthing, Dropbox, iCloud Drive, "
+                "or a similar app shares. Each device writes its own encrypted file there. "
+                "The passphrase never leaves this computer."
+            ),
+            xalign=0,
+        )
+        folder_hint.set_line_wrap(True)
+        folder_hint.get_style_context().add_class("hint")
+        folder.pack_start(folder_hint, False, False, 0)
+        self.folder_path_label = gtk.Label(label="", xalign=0)
+        self.folder_path_label.set_line_wrap(True)
+        self.folder_path_label.set_selectable(True)
+        folder.pack_start(self.folder_path_label, False, False, 0)
+        folder_row = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=8)
+        self.choose_folder_button = gtk.Button(label=_("Choose sync folder"))
+        self.sync_now_button = gtk.Button(label=_("Sync now"))
+        self.stop_folder_button = gtk.Button(label=_("Turn off sync"))
+        for button in (self.choose_folder_button, self.sync_now_button, self.stop_folder_button):
+            button.get_style_context().add_class("secondary")
+            folder_row.pack_start(button, True, True, 0)
+        self.choose_folder_button.connect("clicked", self.on_choose_sync_folder)
+        self.sync_now_button.connect("clicked", self.on_sync_now)
+        self.stop_folder_button.connect("clicked", self.on_turn_off_folder_sync)
+        folder.pack_start(folder_row, False, False, 0)
+        self.join_device_button = gtk.Button(label=_("Use the other device's passphrase"))
+        self.join_device_button.get_style_context().add_class("secondary")
+        self.join_device_button.set_halign(gtk.Align.START)
+        self.join_device_button.set_no_show_all(True)
+        self.join_device_button.connect("clicked", self.on_join_other_device)
+        folder.pack_start(self.join_device_button, False, False, 0)
+        self.folder_status = gtk.Label(label="", xalign=0)
+        self.folder_status.set_line_wrap(True)
+        self.folder_status.get_style_context().add_class("hint")
+        folder.pack_start(self.folder_status, False, False, 0)
+        page.pack_start(folder, False, False, 0)
+
+        updates = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=10)
+        updates.get_style_context().add_class("settings-block")
+        updates_label = gtk.Label(label=_("UPDATES"), xalign=0)
+        updates_label.get_style_context().add_class("eyebrow")
+        updates.pack_start(updates_label, False, False, 0)
+        updates_hint = gtk.Label(
+            label=_(
+                "Asks GitHub for the newest release only when you press the button, or once a week "
+                "if you turn that on. GitHub sees this computer's IP address. "
+                "Nothing is downloaded or installed."
+            ),
+            xalign=0,
+        )
+        updates_hint.set_line_wrap(True)
+        updates_hint.get_style_context().add_class("hint")
+        updates.pack_start(updates_hint, False, False, 0)
+        self.check_updates_button = gtk.Button(label=_("Check for updates"))
+        self.check_updates_button.get_style_context().add_class("secondary")
+        self.check_updates_button.set_halign(gtk.Align.START)
+        self.check_updates_button.connect("clicked", self.on_check_for_updates)
+        updates.pack_start(self.check_updates_button, False, False, 0)
+        self.weekly_updates_switch = self._switch_row(
+            updates, _("Check weekly"), self.preferences.check_updates_weekly
+        )
+        self.weekly_updates_switch.connect("notify::active", lambda button, _: self._on_weekly_updates_toggled(button))
+        self.update_status = gtk.Label(label="", xalign=0)
+        self.update_status.set_line_wrap(True)
+        self.update_status.get_style_context().add_class("hint")
+        updates.pack_start(self.update_status, False, False, 0)
+        self.release_page_button = gtk.Button(label=_("Open release page"))
+        self.release_page_button.get_style_context().add_class("secondary")
+        self.release_page_button.set_halign(gtk.Align.START)
+        self.release_page_button.set_tooltip_text(_("Opens the release on GitHub, in your browser"))
+        self.release_page_button.set_no_show_all(True)
+        self.release_page_button.hide()
+        self.release_page_button.connect("clicked", self.on_open_release_page)
+        updates.pack_start(self.release_page_button, False, False, 0)
+        page.pack_start(updates, False, False, 0)
+
+        diagnostics = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=10)
+        diagnostics.get_style_context().add_class("settings-block")
+        diagnostics_label = gtk.Label(label=_("DIAGNOSTICS"), xalign=0)
+        diagnostics_label.get_style_context().add_class("eyebrow")
+        diagnostics.pack_start(diagnostics_label, False, False, 0)
+        diagnostics_hint = gtk.Label(
+            label=_(
+                "Off unless you turn it on. When on, an unexpected error records only where it happened "
+                "in the app's code: the error type and the file, line, and function names. Never the "
+                "error text, passwords, or vault contents. Nothing is sent; export the records yourself "
+                "to attach them to a bug report. Turning this off deletes them."
+            ),
+            xalign=0,
+        )
+        diagnostics_hint.set_line_wrap(True)
+        diagnostics_hint.get_style_context().add_class("hint")
+        diagnostics.pack_start(diagnostics_hint, False, False, 0)
+        self.crash_diagnostics_switch = self._switch_row(
+            diagnostics, _("Record crash diagnostics"), self.preferences.crash_diagnostics
+        )
+        self.crash_diagnostics_switch.connect(
+            "notify::active", lambda button, _: self._on_crash_diagnostics_toggled(button)
+        )
+        self.diagnostics_status = gtk.Label(label="", xalign=0)
+        self.diagnostics_status.set_line_wrap(True)
+        self.diagnostics_status.get_style_context().add_class("hint")
+        diagnostics.pack_start(self.diagnostics_status, False, False, 0)
+        self.export_diagnostics_button = gtk.Button(label=_("Export diagnostics"))
+        self.export_diagnostics_button.get_style_context().add_class("secondary")
+        self.export_diagnostics_button.set_halign(gtk.Align.START)
+        self.export_diagnostics_button.connect("clicked", self.on_export_diagnostics)
+        diagnostics.pack_start(self.export_diagnostics_button, False, False, 0)
+        page.pack_start(diagnostics, False, False, 0)
+        if not self.preferences.crash_diagnostics:
+            self._delete_diagnostics()
+        self._refresh_diagnostics()
+
+        about = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=10)
+        about.get_style_context().add_class("settings-block")
+        about_label = gtk.Label(label=_("ABOUT"), xalign=0)
+        about_label.get_style_context().add_class("eyebrow")
+        about.pack_start(about_label, False, False, 0)
+        about_title = gtk.Label(label=_("Local Password {APP_VERSION}").format(APP_VERSION=self.APP_VERSION), xalign=0)
+        about_title.get_style_context().add_class("saved-name")
+        about.pack_start(about_title, False, False, 0)
+        about_body = gtk.Label(
+            label=(
+                _("A local password manager and generator for this computer. "
+                "Passwords stay in an encrypted vault you unlock with a passphrase "
+                "or recovery key. No account, analytics, or advertising telemetry.")
+            ),
+            xalign=0,
+        )
+        about_body.set_line_wrap(True)
+        about_body.get_style_context().add_class("hint")
+        about.pack_start(about_body, False, False, 0)
+        about_privacy = gtk.Label(
+            label=(
+                _("Privacy: the vault stays on this device. Optional breach checks send "
+                "only a short password-hash prefix to Have I Been Pwned — never the "
+                "password or vault. Check for updates asks GitHub only for the newest version number. "
+                "Full text: PRIVACY.md. Limits: SECURITY.md.")
+            ),
+            xalign=0,
+        )
+        about_privacy.set_line_wrap(True)
+        about_privacy.get_style_context().add_class("hint")
+        about.pack_start(about_privacy, False, False, 0)
+        about_credit = gtk.Label(
+            label=(
+                _("Passphrases use the EFF large wordlist, created by Joseph Bonneau "
+                "and the Electronic Frontier Foundation, under CC BY 3.0 US. "
+                "The EFF does not endorse this project.")
+            ),
+            xalign=0,
+        )
+        about_credit.set_line_wrap(True)
+        about_credit.get_style_context().add_class("hint")
+        about.pack_start(about_credit, False, False, 0)
+        about_support = gtk.Label(
+            label=(
+                _("Local Password is free for everyone, with no ads and no paid features. "
+                "Donations pay for code signing and an independent security review. "
+                "The button opens a web page in your browser; the app sends nothing.")
+            ),
+            xalign=0,
+        )
+        about_support.set_line_wrap(True)
+        about_support.get_style_context().add_class("hint")
+        about.pack_start(about_support, False, False, 0)
+        self.support_button = gtk.Button(label=_("Support the project"))
+        self.support_button.get_style_context().add_class("secondary")
+        self.support_button.set_halign(gtk.Align.START)
+        self.support_button.set_tooltip_text(_("Opens how to sponsor Local Password, in your browser"))
+        self.support_button.connect("clicked", lambda _button: webbrowser.open(SUPPORT_URL))
+        about.pack_start(self.support_button, False, False, 0)
+        page.pack_start(about, False, False, 0)

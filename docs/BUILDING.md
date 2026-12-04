@@ -26,8 +26,14 @@ coverage run -m unittest discover -s tests -t . && coverage report
 
 ## Desktop code layout
 
-- `password_app.py` — the GTK window, vault file format, backups, sync, and settings.
-- `vault_model.py` — the saved entry records. No I/O.
+- `password_app.py` — starts the app and holds the window's shared core: the unlocked key, locking, the clipboard, the passphrase and recovery-key dialogs, and browser fill. `PasswordWindow` is composed from one class per page:
+  - `page_generator.py` (Generate), `page_dashboard.py` (Dashboard), `page_vault.py` (Vault: the list, row actions, editors, breach check), `page_settings.py` (Settings, backups, import and export), and `page_sync.py` (sync folder, Send vault / Receive vault).
+  - The pages use the window's widgets through `self` and never import `password_app`; shared GTK helpers are in `ui_common.py`.
+- `generation.py` — password generation options and results. No GTK.
+- `vault_entries.py` — changes to saved entries (rename, favorite, archive, replace) and how the list is sorted and filtered. No I/O.
+- `vault_model.py` — the saved entry records and the checks on each field. No I/O.
+- `vault_store.py` — the vault file: format, keys, write lock, backups, merges, and CSV import and export. No GTK.
+- `preferences.py` — this computer's settings (appearance, onboarding, Settings page choices). They hold no passwords.
 - `vault_health.py` — weak, reused, stale, and breached checks. `HealthIndex` groups reused passwords once per list so checking every entry stays linear.
 - `breach_check.py` — the Have I Been Pwned range client; the only desktop module that calls that service.
 - `update_check.py` — the optional check for a newer release; the only desktop module that contacts GitHub. It never downloads anything.
@@ -35,9 +41,10 @@ coverage run -m unittest discover -s tests -t . && coverage report
 - `vault_sync.py` — Send vault / Receive vault.
 - `folder_sync.py` — the sync folder: per-device files, the three-way merge with deletion records, and settings. Android's copy is `FolderSync.kt` in the `vault` module; both are checked against the shared cases in `android/vault/src/test/resources/sync_vectors.json` (regenerate with `python3 tools/make_sync_vectors.py`).
 - `i18n.py` — looks up translations of on-screen text; see [Translations](#translations).
+- `theme.py` — the desktop colour palette and the stylesheets built from it. `tests/test_theme.py` checks the brand colours against Android, the browser extension and the website.
 - `random_password_generator.py` — the generator and command line.
 
-`password_app` re-exports the names that moved, so `password_app.SavedPassword` and similar still work. New files must be added to `packaging/build-deb.sh` and `packaging/linux/verify-package.py`; the PyInstaller builds list them as hidden imports.
+`password_app` re-exports the names that moved, so `password_app.SavedPassword` and similar still work. New files must be added to `packaging/build-deb.sh` and `packaging/linux/verify-package.py`, and to the hidden imports in `packaging/windows/build.sh`, `packaging/macos/LocalPassword.spec`, `extensions/build_native_host.py` and the Windows check in `.github/workflows/tests.yml`. `tests/test_desktop_modules.py` fails if any of those lists misses a module the app imports.
 
 ## Translations
 

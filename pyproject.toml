@@ -31,6 +31,11 @@ follow_imports = "silent"
 # checked yet.
 files = [
     "vault_model.py",
+    "vault_store.py",
+    "preferences.py",
+    "vault_entries.py",
+    "generation.py",
+    "ui_common.py",
     "vault_health.py",
     "breach_check.py",
     "update_check.py",
@@ -40,6 +45,7 @@ files = [
     "vault_sync.py",
     "browser_bridge.py",
     "i18n.py",
+    "theme.py",
     "tools/draft_release.py",
     "tools/play_upload.py",
     "tools/third_party_notices.py",

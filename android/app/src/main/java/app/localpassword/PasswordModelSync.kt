@@ -1,0 +1,480 @@
+package app.localpassword
+
+import android.app.Application
+import android.net.wifi.WifiManager
+import androidx.core.content.edit
+import androidx.core.net.toUri
+import androidx.lifecycle.viewModelScope
+import app.localpassword.PasswordModel.Companion.FOLDER_SYNC_SECONDS
+import app.localpassword.PasswordModel.Companion.PREF_SYNC_DEVICE
+import app.localpassword.PasswordModel.Companion.PREF_SYNC_FOLDER
+import app.localpassword.PasswordModel.Companion.PREF_SYNC_WRITTEN
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+// Moving the vault between devices: Send vault / Receive vault and the sync folder.
+// Part of PasswordModel; see the note on that class.
+
+fun PasswordModel.sendVault() {
+    if (busy || offerCode != null) return
+    if (!hasVault()) {
+        error = text(R.string.save_a_password_on_this_phone)
+        return
+    }
+    viewModelScope.launch {
+        busy = true
+        error = ""
+        try {
+            val bytes = writer.readFile()
+            val started = withContext(Dispatchers.IO) {
+                VaultSync.Offer(bytes).also { it.start() }
+            }
+            if (started.error.isNotEmpty() || started.port == 0) {
+                started.stop()
+                error = started.error.ifEmpty { text(R.string.could_not_offer_the_vault_on) }
+                return@launch
+            }
+            offer?.stop()
+            offer = started
+            offerCode = started.code
+            offerWhere = started.where()
+            watchOffer(started)
+        } catch (exc: VaultException) {
+            error = exc.message ?: text(R.string.could_not_offer_the_vault_on)
+        } finally {
+            busy = false
+        }
+    }
+}
+
+fun PasswordModel.cancelOffer() {
+    val current = offer
+    val sent = current?.sent == true
+    current?.stop()
+    offer = null
+    offerCode = null
+    offerWhere = ""
+    status = if (sent) {
+        text(R.string.the_encrypted_vault_was_sent_the)
+    } else {
+        text(R.string.the_offer_was_cancelled_nothing_was)
+    }
+}
+
+fun PasswordModel.receiveVault(code: String, address: String) {
+    if (busy) return
+    try {
+        VaultSync.normalizeCode(code)
+    } catch (exc: VaultException) {
+        error = exc.message ?: text(R.string.the_pairing_code_is_6_digits)
+        return
+    }
+    askReceive = false
+    error = ""
+    if (address.isNotBlank()) {
+        // An address the user typed needs no picking.
+        pullVault(code, address.trim())
+        return
+    }
+    viewModelScope.launch {
+        busy = true
+        status = text(R.string.looking_for_the_other_device)
+        try {
+            val found = withContext(Dispatchers.IO) {
+                withMulticastLock { VaultSync.findOffers() }
+            }
+            if (found.isEmpty()) {
+                status = ""
+                error = VaultSync.NO_OFFERS
+            } else {
+                // The code goes only to the device the user picks, never to the first that answers.
+                pendingReceiveCode = code
+                foundOffers = found
+            }
+        } catch (exc: VaultException) {
+            error = exc.message ?: text(R.string.could_not_receive_the_vault)
+        } finally {
+            busy = false
+        }
+    }
+}
+
+fun PasswordModel.receiveFrom(offer: VaultSync.FoundOffer) {
+    val code = pendingReceiveCode ?: return
+    pendingReceiveCode = null
+    foundOffers = null
+    pullVault(code, offer.address)
+}
+
+fun PasswordModel.cancelReceivePick() {
+    pendingReceiveCode = null
+    foundOffers = null
+    status = text(R.string.nothing_was_received)
+}
+
+private fun PasswordModel.pullVault(code: String, address: String) {
+    viewModelScope.launch {
+        busy = true
+        status = text(R.string.receiving_from, address)
+        try {
+            val blob = withContext(Dispatchers.IO) { VaultSync.receiveVault(code, address) }
+            applyReceived(blob)
+        } catch (exc: VaultException) {
+            error = exc.message ?: text(R.string.could_not_receive_the_vault)
+        } finally {
+            busy = false
+        }
+    }
+}
+
+fun PasswordModel.mergeWithIncomingPassphrase(secret: String) {
+    val blob = incomingBlob ?: return
+    val current = opened ?: return
+    viewModelScope.launch {
+        busy = true
+        error = ""
+        try {
+            val foreign = withContext(Dispatchers.Default) { Vault.open(secret, blob) }
+            incomingBlob = null
+            askIncomingPassphrase = false
+            finishMerge(foreign.items)
+        } catch (exc: VaultException) {
+            error = exc.message ?: text(R.string.that_passphrase_or_recovery_key_did)
+        } finally {
+            busy = false
+        }
+    }
+}
+
+fun PasswordModel.dismissIncoming() {
+    askIncomingPassphrase = false
+    incomingBlob = null
+    status = text(R.string.nothing_was_merged)
+}
+
+private fun PasswordModel.watchOffer(started: VaultSync.Offer) {
+    viewModelScope.launch {
+        while (offer === started && !started.sent && started.error.isEmpty()) {
+            delay(400)
+        }
+        if (offer !== started) return@launch
+        if (started.sent) {
+            status = text(R.string.the_encrypted_vault_was_sent_the)
+        } else if (started.error.isNotEmpty()) {
+            error = started.error
+        } else {
+            status = text(R.string.the_offer_ended_nothing_was_sent)
+        }
+        offerCode = null
+        offerWhere = ""
+        started.stop()
+        if (offer === started) offer = null
+    }
+}
+
+private suspend fun PasswordModel.applyReceived(blob: ByteArray) {
+    if (!hasVault()) {
+        beginVaultImport(blob, source = text(R.string.wi_fi_transfer))
+        return
+    }
+    val current = opened
+    if (current == null) {
+        incomingBlob = blob
+        askUnlock = true
+        section = "saved"
+        status = text(R.string.unlock_this_phone_s_vault_to)
+        return
+    }
+    mergeInto(current, blob)
+}
+
+internal suspend fun PasswordModel.mergeInto(current: OpenVault, blob: ByteArray) {
+    val same = withContext(Dispatchers.Default) { Vault.itemsFromSameVault(blob, current) }
+    if (same != null) {
+        incomingBlob = null
+        finishMerge(same)
+        return
+    }
+    incomingBlob = blob
+    askIncomingPassphrase = true
+    status = text(R.string.this_vault_uses_a_different_passphrase)
+}
+
+private fun PasswordModel.finishMerge(incoming: List<SavedPassword>) {
+    var report = MergeReport()
+    val done = {
+        val extra = when (report.renamed.size) {
+            0 -> ""
+            1 -> text(R.string.one_name_differed_so_both_copies)
+            else -> text(R.string.names_differed_so_both_copies_were, report.renamed.size)
+        }
+        importReport = importDetails(report).second
+        text(R.string.passwords_arrived_the_passphrase_was_not, extra)
+    }
+    replace(done) { items ->
+        val (merged, result) = Vault.mergeSavedWithReport(items, incoming)
+        report = result
+        merged
+    }
+    section = "saved"
+}
+
+private fun PasswordModel.folderStore(settings: SyncSettings = folderSettings) = TreeSyncStore(getApplication(), settings.folder.toUri())
+
+internal fun PasswordModel.loadFolderSettings(): SyncSettings {
+    val prefs = prefs()
+    val device = prefs.getString(PREF_SYNC_DEVICE, "").orEmpty()
+    return SyncSettings(
+        folder = prefs.getString(PREF_SYNC_FOLDER, "").orEmpty(),
+        device = if (Regex("[0-9a-f]{16}").matches(device)) device else "",
+        written = prefs.getString(PREF_SYNC_WRITTEN, "").orEmpty()
+    )
+}
+
+private fun PasswordModel.storeFolderSettings(settings: SyncSettings) {
+    folderSettings = settings
+    prefs().edit {
+        putString(PREF_SYNC_FOLDER, settings.folder)
+        putString(PREF_SYNC_DEVICE, settings.device)
+        putString(PREF_SYNC_WRITTEN, settings.written)
+    }
+}
+
+/** The vault was replaced on purpose: merge it next time instead of deleting what it lacks. */
+internal fun PasswordModel.forgetFolderBase() {
+    if (syncing && folderSettings.written.isNotEmpty()) storeFolderSettings(FolderSync.forgetBase(folderSettings))
+}
+
+/** Syncs shortly after an unlock or a save, then every [FOLDER_SYNC_SECONDS] while the app is open. */
+internal fun PasswordModel.scheduleFolderSync() {
+    if (!syncing || opened == null) return
+    folderSoonJob?.cancel()
+    folderSoonJob = viewModelScope.launch {
+        delay(500)
+        syncFolder()
+    }
+    if (folderLoopJob?.isActive != true) {
+        folderLoopJob = viewModelScope.launch {
+            while (syncing && opened != null) {
+                delay(FOLDER_SYNC_SECONDS * 1000L)
+                syncFolder()
+            }
+        }
+    }
+}
+
+internal fun PasswordModel.stopFolderSync() {
+    folderSoonJob?.cancel()
+    folderSoonJob = null
+    folderLoopJob?.cancel()
+    folderLoopJob = null
+}
+
+/**
+ * Merges with the other devices' files in the sync folder. The new merge base is
+ * stored only after the merged vault is written here, so a failed write makes the
+ * next sync read this phone's file as another device's instead of counting what it
+ * lacks as deletions.
+ */
+private suspend fun PasswordModel.syncFolder() {
+    val settings = folderSettings
+    if (settings.folder.isEmpty() || opened == null || folderSyncing) return
+    folderSyncing = true
+    try {
+        val store = folderStore(settings)
+        val outcome = writer.sync { open ->
+            val result = FolderSync.sync(store, settings, open, open.items)
+            result.items to result
+        } ?: return
+        if (folderSettings.folder != settings.folder) return
+        storeFolderSettings(outcome.settings)
+        syncOtherPassphrase = outcome.otherPassphrase > 0
+        syncStatus = folderSummary(outcome)
+    } catch (exc: VaultException) {
+        syncStatus = exc.message ?: text(R.string.sync_could_not_write)
+    } catch (_: SecurityException) {
+        syncStatus = text(R.string.sync_folder_access_lost)
+    } catch (_: java.io.IOException) {
+        syncStatus = text(R.string.sync_could_not_write)
+    } catch (_: IllegalArgumentException) {
+        syncStatus = text(R.string.sync_folder_access_lost)
+    } finally {
+        folderSyncing = false
+    }
+}
+
+private fun PasswordModel.folderSummary(outcome: SyncOutcome): String {
+    val time = java.time.LocalTime.now().format(
+        java.time.format.DateTimeFormatter.ofLocalizedTime(java.time.format.FormatStyle.SHORT)
+    )
+    val parts = mutableListOf(
+        if (outcome.devices > 0) {
+            plural(R.plurals.synced_with_devices, outcome.devices, time)
+        } else {
+            text(R.string.sync_folder_checked_no_other, time)
+        }
+    )
+    if (outcome.items != null && outcome.added + outcome.updated + outcome.removed > 0) {
+        parts += text(R.string.sync_changes_here, outcome.added, outcome.updated, outcome.removed)
+    }
+    if (outcome.conflicts > 0) parts += plural(R.plurals.sync_conflicts, outcome.conflicts)
+    if (outcome.clamped > 0) parts += text(R.string.sync_clock_ahead)
+    if (outcome.otherPassphrase > 0) parts += plural(R.plurals.sync_other_passphrase, outcome.otherPassphrase)
+    if (outcome.unreadable > 0) parts += plural(R.plurals.sync_unreadable, outcome.unreadable)
+    return parts.joinToString(" ")
+}
+
+/** Remembers the folder the user picked and the access Android granted to it. */
+fun PasswordModel.chooseSyncFolder(tree: android.net.Uri) {
+    val resolver = getApplication<Application>().contentResolver
+    val flags = android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+    try {
+        resolver.takePersistableUriPermission(tree, flags)
+    } catch (_: SecurityException) {
+        syncStatus = text(R.string.sync_folder_access_lost)
+        return
+    }
+    val current = folderSettings
+    val same = current.folder == tree.toString()
+    if (!same) releaseFolder(current)
+    storeFolderSettings(SyncSettings(tree.toString(), current.device, if (same) current.written else ""))
+    syncOtherPassphrase = false
+    viewModelScope.launch {
+        syncFolderName = withContext(Dispatchers.IO) { folderStore().displayName() }
+    }
+    if (opened == null) {
+        syncStatus = text(R.string.unlock_to_start_syncing)
+        if (hasVault()) askUnlock = true
+        return
+    }
+    syncNow()
+}
+
+fun PasswordModel.syncNow() {
+    if (!syncing) return
+    if (opened == null) {
+        syncStatus = text(R.string.unlock_to_start_syncing)
+        askUnlock = true
+        return
+    }
+    folderSoonJob?.cancel()
+    viewModelScope.launch { syncFolder() }
+    scheduleFolderSync()
+}
+
+fun PasswordModel.turnOffSync() {
+    val settings = folderSettings
+    if (settings.folder.isEmpty()) return
+    stopFolderSync()
+    releaseFolder(settings)
+    storeFolderSettings(SyncSettings("", settings.device, ""))
+    syncFolderName = ""
+    syncOtherPassphrase = false
+    syncStatus = if (settings.device.isEmpty()) {
+        text(R.string.sync_is_off)
+    } else {
+        text(R.string.sync_turned_off_keeps_file, FolderSync.fileName(settings.device))
+    }
+}
+
+private fun PasswordModel.releaseFolder(settings: SyncSettings) {
+    if (settings.folder.isEmpty()) return
+    try {
+        getApplication<Application>().contentResolver.releasePersistableUriPermission(
+            settings.folder.toUri(),
+            android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        )
+    } catch (_: SecurityException) {
+    }
+}
+
+/** Called when Settings shows the folder, so its name survives a restart. */
+fun PasswordModel.loadSyncFolderName() {
+    if (!syncing || syncFolderName.isNotEmpty()) return
+    viewModelScope.launch {
+        syncFolderName = withContext(Dispatchers.IO) { folderStore().displayName() }
+    }
+}
+
+fun PasswordModel.requestJoinOtherDevice() {
+    if (!syncing || opened == null) return
+    error = ""
+    askJoinPassphrase = true
+}
+
+fun PasswordModel.joinOtherDevice(secret: String) {
+    val current = opened ?: return
+    val settings = folderSettings
+    viewModelScope.launch {
+        busy = true
+        error = ""
+        try {
+            val other = withContext(Dispatchers.IO) {
+                FolderSync.unlockOtherCopy(folderStore(settings), settings, current, secret)
+            }
+            if (other == null) {
+                error = text(R.string.other_passphrase_did_not_open)
+                return@launch
+            }
+            askJoinPassphrase = false
+            pendingJoin = other
+        } catch (_: SecurityException) {
+            error = text(R.string.sync_folder_access_lost)
+        } finally {
+            busy = false
+        }
+    }
+}
+
+fun PasswordModel.cancelJoin() {
+    askJoinPassphrase = false
+    pendingJoin?.dek?.fill(0)
+    pendingJoin = null
+}
+
+fun PasswordModel.confirmJoin() {
+    val other = pendingJoin ?: return
+    pendingJoin = null
+    viewModelScope.launch {
+        busy = true
+        error = ""
+        try {
+            val rekeyed = writer.rekey { latest ->
+                val items = latest ?: throw VaultException(text(R.string.unlock_to_start_syncing))
+                Vault.seal(other, items) to other.copy(items = items)
+            }
+            // The stored biometric secret opens only the old keys.
+            disableBiometric(announce = false)
+            lastUnlockSecret = null
+            status = text(R.string.switched_to_other_passphrase)
+            if (rekeyed.published) syncNow() else rekeyed.vault.dek.fill(0)
+        } catch (exc: VaultException) {
+            error = exc.message ?: text(R.string.could_not_rewrite_the_vault_with)
+        } finally {
+            busy = false
+        }
+    }
+}
+
+/** Lets the phone hear other devices offering a vault on the network while [block] runs. */
+private inline fun <T> PasswordModel.withMulticastLock(block: () -> T): T {
+    val lock = try {
+        val wifi = getApplication<Application>().applicationContext.getSystemService(WifiManager::class.java)
+        wifi?.createMulticastLock("local-password")?.also {
+            it.setReferenceCounted(false)
+            it.acquire()
+        }
+    } catch (_: SecurityException) {
+        null
+    }
+    try {
+        return block()
+    } finally {
+        try {
+            if (lock?.isHeld == true) lock.release()
+        } catch (_: RuntimeException) {
+        }
+    }
+}

@@ -14,9 +14,12 @@ from pathlib import Path
 from unittest.mock import patch
 
 import breach_check
+import folder_sync
 import password_app
+import preferences
 import vault_health
 import vault_model
+import vault_store
 
 ROOT = Path(__file__).resolve().parents[1]
 PASSWORD = "password"
@@ -49,7 +52,7 @@ class ModuleBoundaryTests(unittest.TestCase):
         script = (
             "import sys\n"
             "sys.modules['gi'] = None\n"
-            "import vault_model, breach_check, vault_health\n"
+            "import vault_model, breach_check, vault_health, vault_store, preferences, folder_sync\n"
             "assert 'password_app' not in sys.modules\n"
             "assert 'gi' not in [name for name, module in sys.modules.items() if module is not None]\n"
             "print('ok')\n"
@@ -64,6 +67,7 @@ class ModuleBoundaryTests(unittest.TestCase):
         moved = {
             vault_model: [
                 "PasswordRevision", "SavedPassword", "utc_now", "stamp_date", "active_saved_entries",
+                "clean_name", "clean_url", "with_changed_password", "MAX_NOTES_LENGTH",
             ],
             breach_check: [
                 "HIBP_RANGE_URL", "HIBP_TIMEOUT_SECONDS", "password_sha1_hex", "match_hibp_range",
@@ -75,17 +79,140 @@ class ModuleBoundaryTests(unittest.TestCase):
                 "entry_is_stale", "stale_warning_for", "stale_password_names", "HealthIndex",
                 "entry_needs_attention", "password_health_summary",
             ],
+            vault_store: [
+                "VaultKey", "write_vault", "open_vault", "vault_path", "same_key_bytes", "seal_bytes",
+                "open_sealed_bytes", "read_password_csv", "merge_with_report", "InstanceLock", "_entry_to_json",
+                "_encode_saved", "backup_vault_file", "fsync_directory", "SCRYPT_N", "LEGACY_READ_ONLY_MESSAGE",
+            ],
+            preferences: [
+                "Preferences", "load_preferences", "store_preferences", "load_appearance_mode", "THEME_DARK",
+                "AUTO_LOCK_OPTIONS", "load_onboarding_done",
+            ],
         }
         for module, names in moved.items():
             for name in names:
                 with self.subTest(name=name):
                     self.assertIs(getattr(password_app, name), getattr(module, name))
 
+    def test_pages_and_helpers_load_without_gtk_or_the_window_module(self) -> None:
+        modules = "page_generator, page_dashboard, page_vault, page_settings, page_sync, vault_entries, generation, ui_common"
+        script = (
+            "import sys\n"
+            "sys.modules['gi'] = None\n"
+            f"import {modules}\n"
+            "assert 'password_app' not in sys.modules\n"
+            "print('ok')\n"
+        )
+        result = subprocess.run(
+            [sys.executable, "-c", script], cwd=ROOT, capture_output=True, text=True, timeout=60
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "ok")
+
+    def test_the_window_is_its_pages(self) -> None:
+        import page_dashboard
+        import page_generator
+        import page_settings
+        import page_sync
+        import page_vault
+
+        pages = (
+            page_generator.GeneratorPage, page_dashboard.DashboardPage, page_vault.VaultPage,
+            page_settings.SettingsPage, page_sync.SyncPage,
+        )
+        self.assertEqual(password_app.PasswordWindow.__bases__, pages)
+        seen: dict[str, str] = {}
+        for page in pages:
+            for name, value in vars(page).items():
+                if callable(value) and not name.startswith("__"):
+                    self.assertNotIn(name, seen, f"{name} is on {seen.get(name)} and {page.__name__}")
+                    seen[name] = page.__name__
+                    self.assertNotIn(name, vars(password_app.PasswordWindow), f"{name} is defined twice")
+
+    def test_folder_sync_uses_the_vault_store_not_the_window(self) -> None:
+        source = (ROOT / "folder_sync.py").read_text(encoding="utf-8")
+        self.assertNotIn("password_app", source)
+        self.assertIs(folder_sync.same_key_bytes, vault_store.same_key_bytes)
+        self.assertIs(folder_sync.fsync_directory, vault_store.fsync_directory)
+
     def test_each_name_is_defined_in_one_place(self) -> None:
         source = (ROOT / "password_app.py").read_text(encoding="utf-8")
-        for name in ("class SavedPassword", "class HealthIndex", "def fetch_hibp_range", "def utc_now"):
+        for name in (
+            "class SavedPassword", "class HealthIndex", "def fetch_hibp_range", "def utc_now",
+            "class VaultKey", "def write_vault", "class Preferences", "def clean_name",
+        ):
             with self.subTest(name=name):
                 self.assertNotIn(f"\n{name}", source)
+
+
+def _local_imports(entry: str) -> set[str]:
+    """Every repository module ``entry`` reaches through imports, itself included."""
+    import ast
+
+    local = {path.stem for path in ROOT.glob("*.py")}
+    found: set[str] = set()
+    pending = [entry]
+    while pending:
+        name = pending.pop()
+        if name in found:
+            continue
+        found.add(name)
+        tree = ast.parse((ROOT / f"{name}.py").read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                names = [alias.name for alias in node.names]
+            elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+                names = [node.module]
+            else:
+                continue
+            pending.extend(n.split(".")[0] for n in names if n.split(".")[0] in local)
+    return found
+
+
+class PackagingListTests(unittest.TestCase):
+    """Each desktop build lists its modules by hand; none may miss one the app imports."""
+
+    def setUp(self) -> None:
+        self.app = _local_imports("password_app")
+        self.host = _local_imports("browser_native")
+
+    def read(self, path: str) -> str:
+        return (ROOT / path).read_text(encoding="utf-8")
+
+    def assert_lists(self, listed: set[str], needed: set[str]) -> None:
+        self.assertEqual(sorted(needed - listed), [])
+
+    def test_app_reaches_the_browser_dialog_and_palette(self) -> None:
+        self.assertTrue({"browser_native", "theme", "folder_sync", "i18n"} <= self.app)
+
+    def test_debian_package_installs_every_module(self) -> None:
+        import re
+
+        self.assert_lists(set(re.findall(r'"\$ROOT/(\w+)\.py"', self.read("packaging/build-deb.sh"))), self.app)
+        self.assert_lists(
+            set(re.findall(r"'(\w+)\.py'", self.read("packaging/linux/verify-package.py"))), self.app
+        )
+
+    def test_windows_build_and_its_check_name_every_module(self) -> None:
+        import re
+
+        listed = set(re.findall(r"--hidden-import (\w+)", self.read("packaging/windows/build.sh")))
+        self.assert_lists(listed | {"password_app"}, self.app)
+        loop = re.search(r"for module in ([\w ]+); do", self.read(".github/workflows/tests.yml"))
+        self.assert_lists(set(loop[1].split()), self.app)
+
+    def test_macos_build_names_every_module(self) -> None:
+        import re
+
+        spec = self.read("packaging/macos/LocalPassword.spec")
+        hidden = re.search(r"hiddenimports=\[(.*?)\]", spec, re.S)[1]
+        self.assert_lists(set(re.findall(r"'(\w+)'", hidden)), self.app)
+
+    def test_browser_host_build_names_every_module(self) -> None:
+        import re
+
+        listed = set(re.findall(r"'--hidden-import', '(\w+)'", self.read("extensions/build_native_host.py")))
+        self.assert_lists(listed | {"browser_native"}, self.host | self.app)
 
 
 class CheckBreachesTests(unittest.TestCase):

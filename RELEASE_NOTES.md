@@ -4,7 +4,13 @@ All notable changes are listed here, newest first. Headings follow [Keep a Chang
 
 ## [Unreleased]
 
-Planned as two releases. Rename each heading to `## [VERSION] - DATE` when it is tagged.
+Planned as three releases. Rename each heading to `## [VERSION] - DATE` when it is tagged.
+
+### 1.35.0
+
+- Linux (.deb): browser fill works. The package left out a file the app needs to answer a browser, so every fill request failed.
+- The browser unlock dialog uses the app's colours; its background and text had drifted slightly.
+- Android: a lock that lands while Settings is checking your passphrase (to turn on app lock, or to change the passphrase) now wins. Before, finishing that check a moment after the app went to the background could reopen the vault it had just locked.
 
 ### 1.34.0
 
@@ -16,6 +22,7 @@ Planned as two releases. Rename each heading to `## [VERSION] - DATE` when it is
 - Vaults from before recovery keys (LPV1) are now read only on both apps until a recovery key is added; the desktop offers one at unlock, and Android adds one when you change the passphrase. Before, the desktop kept saving in the old format when the recovery key was declined.
 - Desktop breach checks ask about four hash ranges at a time, and a failed request no longer discards the rest: the results found are kept and the status says how many passwords could not be checked.
 - [docs/VAULT_FORMAT.md](docs/VAULT_FORMAT.md#size-limits) gives the practical vault size: about 460 bytes per typical entry, Send vault up to 16 MB, sync files up to 32 MiB, and about 10,000 entries as the practical ceiling.
+
 ### 1.33.0
 
 - Copied passwords now clear when saved passwords lock and when the desktop window closes, not only when the timer runs out. Android gains the same clipboard setting as desktop (**Settings → Clipboard**: 15 seconds, 30 seconds by default, 1 minute, or never), and its timer keeps running after you switch to another app to paste. Both apps leave the clipboard alone if you copied something else since. Desktop on Linux with xclip no longer wipes text copied after the password.

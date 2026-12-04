@@ -33,13 +33,25 @@ install -m 0644 \
   "$ROOT/vault_sync.py" \
   "$ROOT/folder_sync.py" \
   "$ROOT/vault_model.py" \
+  "$ROOT/vault_store.py" \
+  "$ROOT/preferences.py" \
+  "$ROOT/vault_entries.py" \
+  "$ROOT/generation.py" \
+  "$ROOT/ui_common.py" \
+  "$ROOT/page_generator.py" \
+  "$ROOT/page_dashboard.py" \
+  "$ROOT/page_vault.py" \
+  "$ROOT/page_settings.py" \
+  "$ROOT/page_sync.py" \
   "$ROOT/vault_health.py" \
   "$ROOT/breach_check.py" \
   "$ROOT/update_check.py" \
   "$ROOT/crash_log.py" \
   "$ROOT/totp.py" \
   "$ROOT/browser_bridge.py" \
+  "$ROOT/browser_native.py" \
   "$ROOT/i18n.py" \
+  "$ROOT/theme.py" \
   "$ROOT/eff_large_wordlist.txt" \
   "$ROOT/eff_large_wordlist.LICENSE.txt" \
   "$ROOT/packaging/local-password.svg" \

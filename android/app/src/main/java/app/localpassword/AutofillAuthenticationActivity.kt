@@ -88,7 +88,6 @@ class AutofillAuthenticationActivity : FragmentActivity() {
     private var saveUsername by mutableStateOf("")
     private var existingName by mutableStateOf<String?>(null)
     private var vaultMissing by mutableStateOf(false)
-    private var authenticationGeneration = 0
     private val biometricStore by lazy { BiometricSecretStore(this) }
     private var biometricAvailable by mutableStateOf(false)
     private var biometricAttempted = false
@@ -103,6 +102,10 @@ class AutofillAuthenticationActivity : FragmentActivity() {
             latest = { open, blob -> Vault.itemsFromSameVault(blob, open) }
         )
     }
+    private val unlocker = VaultUnlocker(
+        read = { withContext(Dispatchers.IO) { VaultFileStore.read(this@AutofillAuthenticationActivity) } },
+        wipeRead = true
+    )
 
     override fun onResume() {
         super.onResume()
@@ -129,8 +132,8 @@ class AutofillAuthenticationActivity : FragmentActivity() {
             return
         }
         biometricAttempted = true
-        authenticationGeneration++
-        val generation = authenticationGeneration
+        unlocker.cancel()
+        val generation = unlocker.begin()
         try {
             val cipher = biometricStore.decryptionCipher()
             val prompt = BiometricPrompt(
@@ -138,7 +141,7 @@ class AutofillAuthenticationActivity : FragmentActivity() {
                 ContextCompat.getMainExecutor(this),
                 object : BiometricPrompt.AuthenticationCallback() {
                     override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-                        if (generation != authenticationGeneration || activePrompt == null || isFinishing) return
+                        if (!unlocker.isCurrent(generation) || activePrompt == null || isFinishing) return
                         activePrompt = null
                         try {
                             check(result.cryptoObject?.cipher === cipher)
@@ -149,7 +152,7 @@ class AutofillAuthenticationActivity : FragmentActivity() {
                     }
 
                     override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
-                        if (generation != authenticationGeneration || activePrompt == null) return
+                        if (!unlocker.isCurrent(generation) || activePrompt == null) return
                         activePrompt = null
                         status = getString(R.string.use_your_passphrase_or_recovery_key)
                     }
@@ -309,7 +312,7 @@ class AutofillAuthenticationActivity : FragmentActivity() {
     }
 
     override fun onStop() {
-        authenticationGeneration++
+        unlocker.cancel()
         val prompt = activePrompt
         activePrompt = null
         prompt?.cancelAuthentication()
@@ -338,20 +341,14 @@ class AutofillAuthenticationActivity : FragmentActivity() {
 
     private fun unlockAndLoad(secret: String) {
         if (busy || secret.isBlank() || vaultMissing) return
-        val generation = authenticationGeneration
+        val attempt = unlocker.begin()
         lifecycleScope.launch {
             busy = true
             error = ""
             status = getString(R.string.unlocking_vault)
-            var encryptedBlob: ByteArray? = null
             var unlockedForSave: List<SavedPassword>? = null
             try {
-                encryptedBlob = withContext(Dispatchers.IO) { VaultFileStore.read(this@AutofillAuthenticationActivity) }
-                val vault = withContext(Dispatchers.Default) { Vault.open(secret, encryptedBlob!!) }
-                if (generation != authenticationGeneration) {
-                    vault.dek.fill(0)
-                    return@launch
-                }
+                val vault = unlocker.open(secret, attempt) ?: return@launch
                 forgetVault()
                 opened = vault
                 enteredSecret = ""
@@ -382,7 +379,7 @@ class AutofillAuthenticationActivity : FragmentActivity() {
             } catch (exc: CancellationException) {
                 throw exc
             } catch (exc: Exception) {
-                if (generation != authenticationGeneration) return@launch
+                if (!unlocker.isCurrent(attempt)) return@launch
                 error = if (exc is VaultException) {
                     exc.message ?: getString(R.string.could_not_unlock_the_vault)
                 } else {
@@ -390,7 +387,6 @@ class AutofillAuthenticationActivity : FragmentActivity() {
                 }
                 status = ""
             } finally {
-                encryptedBlob?.fill(0)
                 busy = false
                 // Saving takes busy itself, so it starts only once the unlock has let go.
                 unlockedForSave?.let(::offerSave)

@@ -14,7 +14,7 @@ import unicodedata
 import unittest
 from datetime import timedelta
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import password_app
 from tools.legacy_vault import legacy_key, write_legacy
@@ -1393,7 +1393,11 @@ class AppearanceTests(unittest.TestCase):
     def test_saves_flush_the_folder_after_the_rename(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory)
-            with patch("folder_sync.fsync_directory") as flushed:
+            flushed = MagicMock()
+            # One function, imported by each module that saves a file.
+            with patch("vault_store.fsync_directory", flushed), patch("preferences.fsync_directory", flushed), patch(
+                "folder_sync.fsync_directory", flushed
+            ):
                 password_app.store_preferences(password_app.Preferences(), folder / "preferences")
                 password_app._atomic_write_vault(folder / "passwords.vault", b"LPV2" + b"\x00" * 60)
                 password_app.folder_sync._write_atomic(folder / "sync.json", b"{}")
@@ -2118,7 +2122,7 @@ class VaultBackupTests(unittest.TestCase):
 
     def test_a_failed_backup_never_blocks_the_save(self):
         password_app.write_vault(self.material, [password_app.SavedPassword("A", "secret-a")], self.path)
-        with patch("password_app.backup_vault_file", side_effect=OSError("disk full")):
+        with patch("vault_store.backup_vault_file", side_effect=OSError("disk full")):
             password_app.write_vault(self.material, [password_app.SavedPassword("B", "secret-b")], self.path)
         self.assertEqual(
             password_app.open_vault("backup-passphrase", self.path)[1],
