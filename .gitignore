@@ -32,3 +32,6 @@ local.properties
 # Local publishing credentials and environment configuration
 .env
 .env.*
+
+# The extension browser test installs Playwright here.
+node_modules/

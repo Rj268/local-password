@@ -1,0 +1,11 @@
+{
+  "name": "local-password-extension-e2e",
+  "private": true,
+  "description": "Loads the built extension in Chromium and fills a local HTTPS page.",
+  "scripts": {
+    "test": "node --test fill.test.cjs"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}

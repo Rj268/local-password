@@ -77,6 +77,14 @@ jobs:
           retention-days: 14
       - name: Browser extension tests
         run: node --test extensions/test-background.cjs
+      - name: Browser extension in a real Chromium
+        if: matrix.runner == 'ubuntu-24.04'
+        run: |
+          # The built extension fills a local HTTPS page through a stand-in native host.
+          python3 extensions/build.py
+          npm ci --prefix extensions/e2e --ignore-scripts --no-audit --no-fund
+          npx --prefix extensions/e2e playwright install --with-deps chromium
+          node --test extensions/e2e/fill.test.cjs
 
   android:
     name: Android unit tests and lint
