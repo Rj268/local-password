@@ -29,6 +29,30 @@ class PrivacyPolicyTests(unittest.TestCase):
                 with self.subTest(topic=topic, policy=name):
                     self.assertIn(topic, policy.lower())
 
+    def test_android_permissions_and_hosts_are_the_ones_the_policies_describe(self) -> None:
+        # Adding a permission or a network host must come with updated policies and Data safety notes
+        # (docs/RELEASING.md); this list changes only together with them.
+        import re
+
+        manifest = text("android/app/src/main/AndroidManifest.xml")
+        permissions = set(re.findall(r'<uses-permission android:name="android\.permission\.(\w+)"', manifest))
+        self.assertEqual(
+            permissions, {"INTERNET", "ACCESS_WIFI_STATE", "CHANGE_WIFI_MULTICAST_STATE", "USE_BIOMETRIC"}
+        )
+        sources = [
+            *(ROOT / "android/app/src/main/java").rglob("*.kt"),
+            *(ROOT / "android/vault/src/main/kotlin").rglob("*.kt"),
+        ]
+        hosts = {
+            host
+            for path in sources
+            for host in re.findall(r"https://([a-z0-9.-]+\.[a-z]+)", path.read_text(encoding="utf-8"))
+        }
+        # github.com pages open in the browser when tapped; the app itself only calls the breach service.
+        self.assertEqual(hosts, {"github.com", "api.pwnedpasswords.com"})
+        self.assertIn("api.pwnedpasswords.com", text("android/app/src/main/assets/privacy-android.txt"))
+        self.assertIn("Check breaches", text("docs/STORE_LISTINGS.md"))
+
     def test_privacy_policy_is_dated(self) -> None:
         self.assertRegex(text("PRIVACY.md"), r"Last updated: \d{1,2} [A-Z][a-z]+ \d{4}\.")
 

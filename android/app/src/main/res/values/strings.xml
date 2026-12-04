@@ -635,4 +635,34 @@
     <string name="export_diagnostics">Export diagnostics</string>
     <string name="diagnostics_exported">Diagnostics exported. Read the file before you share it.</string>
     <string name="could_not_write_diagnostics">Could not write the diagnostics file.</string>
+    <string name="check_breaches">Check breaches</string>
+    <string name="check_your_logins_for_breaches">Check your logins for breaches?</string>
+    <string name="breach_check_explanation">This asks Have I Been Pwned whether your passwords appear in known leaks. Only the first five characters of each password\'s SHA-1 hash leave this phone, never the password, the full hash or your vault. Results are kept until the vault locks.</string>
+    <string name="check">Check</string>
+    <string name="checking_for_breaches">Checking for breaches…</string>
+    <string name="breached_entries">%1$s breached</string>
+    <string name="unlock_the_vault_before_checking_for_breaches">Unlock the vault before checking for breaches.</string>
+    <string name="a_breach_check_is_already_running">A breach check is already running.</string>
+    <string name="nothing_saved_to_check_yet">Nothing saved to check yet.</string>
+    <string name="could_not_finish_the_breach_check">Could not finish the breach check.</string>
+    <string name="breach_timed_out">The breach list timed out. Try again.</string>
+    <string name="breach_unreachable">Could not reach the breach list. Check the network and try again.</string>
+    <string name="breach_request_failed">The breach list request failed. Try again later.</string>
+    <string name="breach_unexpected_answer">The breach list sent an unexpected answer. Try again later.</string>
+    <plurals name="breach_found">
+        <item quantity="one">Found in %2$s known breach. Replace it.</item>
+        <item quantity="other">Found in %2$s known breaches. Replace it.</item>
+    </plurals>
+    <plurals name="breach_none_found">
+        <item quantity="one">Checked %1$d distinct password. None were found in known breaches.</item>
+        <item quantity="other">Checked %1$d distinct passwords. None were found in known breaches.</item>
+    </plurals>
+    <plurals name="breach_some_found">
+        <item quantity="one">Checked %1$d distinct password. %2$d found in known breaches. Replace those passwords.</item>
+        <item quantity="other">Checked %1$d distinct passwords. %2$d found in known breaches. Replace those passwords.</item>
+    </plurals>
+    <plurals name="breach_not_checked">
+        <item quantity="one">%1$d password could not be checked (%2$s) Check again to finish.</item>
+        <item quantity="other">%1$d passwords could not be checked (%2$s) Check again to finish.</item>
+    </plurals>
 </resources>

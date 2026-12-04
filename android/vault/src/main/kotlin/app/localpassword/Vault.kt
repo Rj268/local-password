@@ -53,7 +53,7 @@ data class OpenVault(
     val recoveryWrap: ByteArray
 )
 
-data class PasswordHealth(val weakCount: Int, val reuseCount: Int, val staleCount: Int, val attentionCount: Int)
+data class PasswordHealth(val weakCount: Int, val reuseCount: Int, val staleCount: Int, val attentionCount: Int, val breachedCount: Int = 0)
 
 /** How a merge went: entries [added] (renamed ones included), [matched] by name and password, and [renamed] old to new. */
 data class MergeReport(val added: Int = 0, val matched: Int = 0, val renamed: List<Pair<String, String>> = emptyList())
@@ -896,22 +896,25 @@ object Vault {
         item: SavedPassword,
         items: List<SavedPassword>,
         today: LocalDate? = null,
-        strength: StrengthCheck = StrengthCheck.DEFAULT
+        strength: StrengthCheck = StrengthCheck.DEFAULT,
+        breached: (SavedPassword) -> Boolean = { false }
     ): Boolean = strength.isWeak(item) ||
         reuseWarningFor(item, items).isNotEmpty() ||
-        entryIsStale(item, today = today)
+        entryIsStale(item, today = today) ||
+        breached(item)
 
     fun passwordHealthSummary(
         items: List<SavedPassword>,
         today: LocalDate? = null,
-        strength: StrengthCheck = StrengthCheck.DEFAULT
+        strength: StrengthCheck = StrengthCheck.DEFAULT,
+        breached: (SavedPassword) -> Boolean = { false }
     ): PasswordHealth {
         val active = activeSavedEntries(items)
         val weakCount = weakPasswordNames(active, strength).size
         val reuseCount = reusedPasswordGroups(active).size
         val staleCount = stalePasswordNames(active, today = today).size
-        val attentionCount = active.count { entryNeedsAttention(it, active, today = today, strength = strength) }
-        return PasswordHealth(weakCount, reuseCount, staleCount, attentionCount)
+        val attentionCount = active.count { entryNeedsAttention(it, active, today = today, strength = strength, breached = breached) }
+        return PasswordHealth(weakCount, reuseCount, staleCount, attentionCount, active.count(breached))
     }
 
     fun historyAfterChange(oldPassword: String, history: List<PasswordRevision>, replacedAt: String = utcNow()): List<PasswordRevision> {

@@ -66,10 +66,15 @@ fun SavedPane(model: PasswordModel, onImportCsv: () -> Unit) {
                         }
                     )
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(AppSpacing.small)) {
-                        listOf(
+                        listOfNotNull(
                             HealthReview.WEAK to stringResource(R.string.potentially_weak, health.weakCount),
                             HealthReview.REUSED to stringResource(R.string.reuse_groups, health.reuseCount),
-                            HealthReview.OLDER to stringResource(R.string.older_entries, health.staleCount)
+                            HealthReview.OLDER to stringResource(R.string.older_entries, health.staleCount),
+                            if (health.breachedCount > 0) {
+                                HealthReview.BREACHED to stringResource(R.string.breached_entries, health.breachedCount)
+                            } else {
+                                null
+                            }
                         ).forEach { (reason, label) ->
                             FilterChip(
                                 selected = model.needsAttentionOnly && model.healthReview == reason,
@@ -83,6 +88,27 @@ fun SavedPane(model: PasswordModel, onImportCsv: () -> Unit) {
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant
                     )
+                    OutlinedButton(
+                        onClick = model::requestBreachCheck,
+                        enabled = !model.busy && !model.breachCheckRunning
+                    ) {
+                        Text(
+                            stringResource(
+                                if (model.breachCheckRunning) R.string.checking_for_breaches else R.string.check_breaches
+                            )
+                        )
+                    }
+                    if (model.askBreachCheck) {
+                        AlertDialog(
+                            onDismissRequest = { model.askBreachCheck = false },
+                            title = { Text(stringResource(R.string.check_your_logins_for_breaches)) },
+                            text = { Text(stringResource(R.string.breach_check_explanation)) },
+                            confirmButton = { Button(onClick = { model.checkBreaches() }) { Text(stringResource(R.string.check)) } },
+                            dismissButton = {
+                                TextButton(onClick = { model.askBreachCheck = false }) { Text(stringResource(R.string.cancel)) }
+                            }
+                        )
+                    }
                     OutlinedTextField(
                         value = model.savedQuery,
                         onValueChange = { model.savedQuery = it },

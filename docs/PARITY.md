@@ -2,7 +2,7 @@
 
 Both apps read and write the same vault format ([VAULT_FORMAT.md](VAULT_FORMAT.md)) and share test vectors, so a vault moves between them unchanged. This page lists the features side by side. Where they differ, it says whether the difference is on purpose or still open.
 
-Last checked for release 1.35.0.
+Last checked for release 1.36.0.
 
 ## Same on both
 
@@ -11,6 +11,7 @@ Last checked for release 1.35.0.
 | Create | Characters or Words, length, character switches, **Also exclude**, strength meter in words |
 | Vault | Search, favorites, categories, sort, archive, duplicate, password history, two-factor codes (TOTP), one **Edit** dialog for every field |
 | Password health | Weak, reused and older counts, worked out on the device, with review filters |
+| Breach check | **Check breaches** (opt-in, after a confirmation): sends only 5-character SHA-1 prefixes to Have I Been Pwned, keeps results until the vault locks, adds a **breached** filter; same rules and test cases (`breach_check.py`, `BreachCheck.kt`) |
 | Import and export | **Import vault** (Merge by default, or Replace), **Export vault**, **Import CSV** with a report, **Export CSV** (with a spreadsheet-safe option) |
 | Automatic backups | A daily copy the first time the vault changes each day, and one before each import, merge or CSV import; the last 10 of each; **Restore backup**; changing the passphrase removes this vault's backups |
 | Sync folder | The same folder format and merge rules; **Use the other device's passphrase** |
@@ -39,7 +40,6 @@ Last checked for release 1.35.0.
 
 | Area | Desktop | Android | Next step |
 | --- | --- | --- | --- |
-| Breach check | **Vault → Check breaches** (opt-in; sends a 5-character hash prefix to Have I Been Pwned) | Not available | Adding it sends data from the phone, so the Play data-safety form and PRIVACY.md change with it. Decide before building. |
 | Several passwords at once | **Number of passwords** in Create | One at a time | Low demand on a phone; add if asked for. |
 
 ## Keeping this page true

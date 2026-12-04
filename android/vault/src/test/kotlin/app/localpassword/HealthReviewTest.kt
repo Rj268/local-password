@@ -21,6 +21,21 @@ class HealthReviewTest {
         assertEquals(2, result.attentionCount)
     }
 
+    @Test fun breachedEntriesNeedAttentionOnlyWhenACheckFoundThem() {
+        val found = SavedPassword("Found", "Distinct-secret-28!", modified = today.toString())
+        val clean = found.copy(name = "Clean", password = "Another-distinct-secret-91!")
+        val items = listOf(found, clean, found.copy(name = "Archived", archived = true))
+        val breached = { item: SavedPassword -> item.password == found.password }
+        assertEquals(0, Vault.passwordHealthSummary(items, today).breachedCount)
+        val result = Vault.passwordHealthSummary(items, today, breached = breached)
+        assertEquals(1, result.breachedCount)
+        assertEquals(1, result.attentionCount)
+        assertTrue(HealthReview.BREACHED.matches(found, items, today, breached = breached))
+        assertFalse(HealthReview.BREACHED.matches(clean, items, today, breached = breached))
+        assertTrue(HealthReview.ALL.matches(found, items, today, breached = breached))
+        assertFalse(HealthReview.BREACHED.matches(found, items, today))
+    }
+
     @Test fun filtersIdentifyReuseAndAgeBoundaryWithoutUnknownDateWarnings() {
         val older = SavedPassword("Older", "Distinct-secret-28!", modified = today.minusDays(180).toString())
         val recent = older.copy(name = "Recent", modified = today.minusDays(179).toString())

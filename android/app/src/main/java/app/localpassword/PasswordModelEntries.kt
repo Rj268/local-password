@@ -204,7 +204,8 @@ fun PasswordModel.filteredSaved(): List<SavedPassword> {
             item.category
         ).any { it.lowercase(Locale.getDefault()).contains(needle) }
         val matchesFavorite = !favoritesOnly || item.favorite
-        val matchesAttention = !needsAttentionOnly || healthReview.matches(item, pool, strength = healthStrength)
+        val matchesAttention =
+            !needsAttentionOnly || healthReview.matches(item, pool, strength = healthStrength, breached = { isBreached(it) })
         val matchesCategory = categoryFilter == "all" || item.category == categoryFilter
         matchesQuery && matchesFavorite && matchesAttention && matchesCategory
     }
@@ -246,7 +247,8 @@ fun PasswordModel.reusedPasswordCount(): Int = Vault.reusedPasswordGroups(saved)
 
 fun PasswordModel.weakPasswordCount(): Int = Vault.weakPasswordNames(saved, healthStrength).size
 
-fun PasswordModel.passwordHealthSummary(): PasswordHealth = Vault.passwordHealthSummary(saved, strength = healthStrength)
+fun PasswordModel.passwordHealthSummary(): PasswordHealth =
+    Vault.passwordHealthSummary(saved, strength = healthStrength, breached = { isBreached(it) })
 
 fun PasswordModel.staleWarning(item: SavedPassword): String = Vault.staleWarningFor(item)
 

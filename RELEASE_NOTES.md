@@ -6,6 +6,22 @@ All notable changes are listed here, newest first. Headings follow [Keep a Chang
 
 Planned as three releases. When one is tagged, rename its heading to `## [VERSION] - DATE` and its `####` group headings to `###`. Each release starts with three to five highlights, then **New**, **Security**, **Fixes** and **For developers**.
 
+### 1.36.0
+
+#### Highlights
+
+- Android can check your passwords against known breaches, like the desktop: only when you tap **Check breaches**, and only a 5-character hash prefix leaves the phone.
+- Placeholder: more Phase 6 highlights follow.
+- Placeholder: more Phase 6 highlights follow.
+
+#### New
+
+- Android: **Vault → Check breaches** asks Have I Been Pwned whether your passwords appear in known leaks, after a confirmation that says what is sent. Only the first five characters of each password's SHA-1 hash are sent, with padded answers; results are kept until the vault locks, found passwords show a warning, and a **breached** filter lists them. The desktop and Android share the same test cases. The privacy policy and the in-app privacy information say so.
+
+#### For developers
+
+- A test fails when the Android app gains a permission or a network host that the privacy texts do not describe.
+
 ### 1.35.0
 
 #### Highlights

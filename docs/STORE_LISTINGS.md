@@ -101,8 +101,14 @@ image.
   device unless the user moves the encrypted file: by backup, Wi-Fi transfer
   to their own device, or a sync folder they choose. None of these go to the
   developer.
-- **Internet permission:** used only for Wi-Fi transfer between the user's
-  own devices.
+- **Internet permission:** used for Wi-Fi transfer between the user's own
+  devices and, from 1.36.0, for the breach check the user starts with
+  **Check breaches**. That check sends only a 5-character prefix of a password
+  hash to Have I Been Pwned (k-anonymity), never a password or vault data, so
+  it stays **Data collected: none**: the prefix is shared by hundreds of
+  passwords and identifies neither the user nor a password. Before 1.36.0
+  ships, reread Play's *Data safety* guidance and update the form's
+  description of network use.
 - **Autofill:** Android passes form details to the app on the device; the chosen
   login goes only to that form.
 - **Ads:** none. **Account required:** no, so reviewers need no login details.

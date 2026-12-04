@@ -797,6 +797,10 @@ fun CredentialDetailsContent(model: PasswordModel, item: SavedPassword, ink: Col
         if (stale.isNotEmpty()) {
             Text(stale, color = Danger, fontSize = 13.sp)
         }
+        val breach = model.breachWarning(item)
+        if (breach.isNotEmpty()) {
+            Text(breach, color = Danger, fontSize = 13.sp)
+        }
         if (model.revealed == item.name) {
             Text(item.password, color = ink, fontFamily = FontFamily.Monospace)
         } else {
@@ -1003,7 +1007,7 @@ fun SavedPaneDialogs(model: PasswordModel, muted: Color, ink: Color) {
     model.pendingReplace?.let { item ->
         val strength = model.strengthWarning(item)
         val reuse = model.reuseWarning(item)
-        val reason = listOf(strength, reuse).filter { it.isNotEmpty() }.joinToString(" ")
+        val reason = listOf(model.breachWarning(item), strength, reuse).filter { it.isNotEmpty() }.joinToString(" ")
         AlertDialog(
             onDismissRequest = { model.cancelReplace() },
             title = { Text(stringResource(R.string.replace_password)) },
