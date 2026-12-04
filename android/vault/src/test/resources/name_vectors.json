@@ -1,0 +1,154 @@
+{
+ "about": "Entry-name rule shared by tests/test_vault_names.py and NameRuleTest.kt: names are the same when NFC, then upper-case, then lower-case match. See docs/VAULT_FORMAT.md.",
+ "same": [
+  [
+   "Gmail",
+   "gmail"
+  ],
+  [
+   "GMAIL",
+   "gmail"
+  ],
+  [
+   "STRASSE",
+   "straße"
+  ],
+  [
+   "ΟΔΟΣ",
+   "οδος"
+  ],
+  [
+   "ὈΔΥΣΣΕΎΣ",
+   "ὀδυσσεύς"
+  ],
+  [
+   "café",
+   "café"
+  ],
+  [
+   "ﬁle",
+   "FILE"
+  ],
+  [
+   "İstanbul",
+   "i̇stanbul"
+  ],
+  [
+   "ı",
+   "I"
+  ]
+ ],
+ "different": [
+  [
+   "Bank",
+   "Bank 2"
+  ],
+  [
+   "résumé",
+   "resume"
+  ],
+  [
+   "Mail",
+   "Mail "
+  ],
+  [
+   "Gmail",
+   "G mail"
+  ]
+ ],
+ "distinct": {
+  "names": [
+   "gmail",
+   "Gmail",
+   "Bank",
+   "GMAIL",
+   "Gmail (2)",
+   "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxA",
+   "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxa"
+  ],
+  "expect": [
+   "gmail (4)",
+   "Gmail (3)",
+   "Bank",
+   "GMAIL",
+   "Gmail (2)",
+   "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxA",
+   "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx (2)"
+  ]
+ },
+ "merge": {
+  "local": [
+   [
+    "Gmail",
+    "a"
+   ],
+   [
+    "Bank",
+    "b"
+   ]
+  ],
+  "incoming": [
+   [
+    "gmail",
+    "a"
+   ],
+   [
+    "GMAIL",
+    "z"
+   ],
+   [
+    "BANK",
+    "b"
+   ],
+   [
+    "bank (imported)",
+    "q"
+   ]
+  ],
+  "expect": [
+   [
+    "Gmail",
+    "a"
+   ],
+   [
+    "Bank",
+    "b"
+   ],
+   [
+    "GMAIL (imported)",
+    "z"
+   ],
+   [
+    "bank (imported)",
+    "q"
+   ]
+  ],
+  "splits": 1
+ },
+ "csv": {
+  "text": "name,password\nBank,one\nBANK,two\nbank (imported),three\n",
+  "expect": [
+   "Bank",
+   "BANK (imported)",
+   "bank (imported) (imported)"
+  ]
+ },
+ "decode": {
+  "plaintext": "[{\"name\": \"Gmail\", \"password\": \"a\"}, {\"name\": \"gmail\", \"password\": \"b\"}, {\"name\": \"Gmail\", \"password\": \"c\"}, {\"name\": \"GMAIL\", \"password\": \"d\"}]",
+  "expect": [
+   [
+    "Gmail (2)",
+    "a"
+   ],
+   [
+    "gmail (3)",
+    "b"
+   ],
+   [
+    "GMAIL",
+    "d"
+   ]
+  ],
+  "why": "an exact repeat is dropped; names that differ only in case are renamed, keeping the one that sorts first"
+ }
+}

@@ -58,9 +58,11 @@ wrong. If a wrap opens but the entries do not verify, the file is damaged.
 ## LPV1 (read only)
 
 Early versions wrote this before recovery keys existed. Readers still open it.
-The desktop app still writes it for a vault that has no recovery key (when
-the recovery key was declined); every other save writes LPV2. Android never
-writes it. New writers must not produce it.
+From 1.34.0 neither app writes it: an LPV1 vault opens read only until a
+recovery key is added (desktop offers one when it unlocks; on Android, change
+the passphrase), and the next save writes LPV2. Up to 1.33.0 the desktop app
+kept writing LPV1 when the recovery key was declined. New writers must not
+produce it.
 
 | Offset | Size | Field |
 | --- | --- | --- |
@@ -107,7 +109,7 @@ Each object in the array:
 
 | Key | Type | Notes |
 | --- | --- | --- |
-| `name` | string | Required. One line, spaces collapsed, at most 80 characters. Unique; a later duplicate is dropped on read. |
+| `name` | string | Required. One line, spaces collapsed, at most 80 characters. Unique ignoring letter case (see below). |
 | `password` | string | Required. One line, not empty. |
 | `username` | string | At most 200 characters. |
 | `url` | string | At most 500 characters. |
@@ -116,6 +118,15 @@ Each object in the array:
 | `favorite`, `archived` | boolean | |
 | `created`, `modified`, `last_used` | string | UTC times such as `2026-11-30T18:45:00Z`. |
 | `history` | array | Up to 5 earlier passwords, newest first, each `{"password": ..., "replaced_at": ...}`. |
+
+Two names are the same name when their composed (NFC) forms match after
+upper-casing and then lower-casing, so `Gmail`, `GMAIL` and `gmail`, or `STRASSE`
+and `straße`, are one name. Readers drop an exact repeat of a name and, from
+1.34.0, rename names that differ only in letter case: in each such group the name
+that sorts first by Unicode code point stays and the others get ` (2)`, ` (3)` and
+so on, the first number whose name is free. Every device picks the same renames,
+so folder sync converges. `name_vectors.json` beside the format vectors holds
+cases both apps check.
 
 Keys that are left out, `null`, or empty mean "not set". Any other key is kept
 exactly as read and written back unchanged, so a newer version can add a field
@@ -129,6 +140,29 @@ data key; only the plaintext differs. It is a JSON object with
 `"format": "local-password-sync"`, `"version": 1`, the device ID, the time it
 was written, the device's entries (each with the time this vault first saw
 that version), and recent deletions. `folder_sync.py` describes the merge.
+
+From 1.34.0 a reader treats any entry or deletion time later than its own
+clock plus 10 minutes as that bound, and writes the lowered time, so a device
+whose clock runs ahead cannot win every later edit. Files larger than 32 MiB
+are not read.
+
+## Size limits
+
+The format sets no maximum number of entries, but every save rewrites and
+re-encrypts the whole file, and a few features have byte limits:
+
+- A typical entry (name, password, username, address, category, times and two
+  earlier passwords) takes about 460 bytes; a 200-character note adds about
+  210. Measured on desktop, a vault of 10,000 such entries is about 4.6 MB,
+  saves in about 60 ms and decodes in about 120 ms.
+- **Send vault** moves files up to 16 MB, about 35,000 typical entries.
+- A `.lpsync` file over 32 MiB is skipped by the other devices.
+- The desktop vault list was measured with 2,000 entries (a keystroke in
+  search about 52 ms) and shows 100 at a time.
+
+Up to about 10,000 entries is a practical ceiling on both apps. Android was not
+timed at that size. Each automatic backup is a full copy, so 10 daily and 10
+event backups of a 4.6 MB vault use about 92 MB.
 
 ## Compatibility promises
 

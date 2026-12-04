@@ -55,6 +55,23 @@ data class OpenVault(
 
 data class PasswordHealth(val weakCount: Int, val reuseCount: Int, val staleCount: Int, val attentionCount: Int)
 
+/** How a merge went: entries [added] (renamed ones included), [matched] by name and password, and [renamed] old to new. */
+data class MergeReport(val added: Int = 0, val matched: Int = 0, val renamed: List<Pair<String, String>> = emptyList())
+
+/** A CSV row left out of an import: its [row] number (the header is row 1), a SKIP_ [reason] and any [detail]. */
+data class SkippedRow(val row: Int, val reason: String, val detail: String = "")
+
+/** A parsed CSV file: the [items] to import, the [skipped] rows and names [renamed] because the file repeats them. */
+data class CsvImport(
+    val items: List<SavedPassword>,
+    val skipped: List<SkippedRow> = emptyList(),
+    val renamed: List<Pair<String, String>> = emptyList()
+)
+
+const val SKIP_NO_PASSWORD = "no_password"
+const val SKIP_MULTILINE_PASSWORD = "multiline_password"
+const val SKIP_INVALID_FIELD = "invalid_field"
+
 object Vault {
     const val MIN_PASSPHRASE_LENGTH = 8
     const val RECOVERY_WORD_COUNT = 8
@@ -182,38 +199,109 @@ object Vault {
 
     internal fun entryOf(obj: JSONObject): SavedPassword = entryFromJson(obj)
 
+    /**
+     * Two entry names are the same name when their keys match: letter case is ignored, and so
+     * is whether accents are typed composed or decomposed. The composed (NFC) name upper-cased,
+     * then lower-cased, as the desktop computes it, so Gmail and gmail, or STRASSE and straße,
+     * are one name on both.
+     */
+    fun nameKey(name: String): String = Normalizer.normalize(name, Normalizer.Form.NFC).uppercase(Locale.ROOT).lowercase(Locale.ROOT)
+
+    /** name (2), name (3), ... the first whose key is not in [keys]; cut to fit 80 characters. */
+    fun numberedName(name: String, keys: Set<String>): String {
+        var number = 2
+        while (true) {
+            val suffix = " ($number)"
+            val base = if (name.length + suffix.length > 80) name.take(80 - suffix.length).trimEnd() else name
+            val candidate = base + suffix
+            if (nameKey(candidate) !in keys) return candidate
+            number += 1
+        }
+    }
+
+    /**
+     * Renames entries whose names are the same apart from letter case. In each group the name
+     * that sorts first by code point stays and the others become "name (2)" and so on, so every
+     * device picks the same renames whatever order it holds them in. Order and stamps are kept.
+     */
+    fun distinctNames(items: List<SavedPassword>): List<SavedPassword> {
+        val groups = linkedMapOf<String, MutableList<Int>>()
+        items.forEachIndexed { index, item -> groups.getOrPut(nameKey(item.name)) { mutableListOf() }.add(index) }
+        if (groups.values.all { it.size == 1 }) return items.toList()
+        val keys = groups.keys.toMutableSet()
+        val result = items.toMutableList()
+        for (key in groups.keys.sortedWith(::compareCodePoints)) {
+            val members = groups.getValue(key).sortedWith { left, right -> compareCodePoints(items[left].name, items[right].name) }
+            for (index in members.drop(1)) {
+                val fresh = numberedName(items[index].name, keys)
+                keys.add(nameKey(fresh))
+                result[index] = items[index].copy(name = fresh)
+            }
+        }
+        return result
+    }
+
+    /** Orders by Unicode code point, as Python compares strings; UTF-16 order differs above U+FFFF. */
+    internal fun compareCodePoints(left: String, right: String): Int {
+        val a = left.codePoints().toArray()
+        val b = right.codePoints().toArray()
+        for (index in 0 until minOf(a.size, b.size)) {
+            if (a[index] != b[index]) return a[index].compareTo(b[index])
+        }
+        return a.size.compareTo(b.size)
+    }
+
     fun mergeSaved(local: List<SavedPassword>, incoming: List<SavedPassword>): Pair<List<SavedPassword>, Int> =
         mergeEntries(local, incoming, conflictSuffix = " (other device)")
+
+    /** [mergeSaved], with the report [mergeWithReport] gives. */
+    fun mergeSavedWithReport(local: List<SavedPassword>, incoming: List<SavedPassword>): Pair<List<SavedPassword>, MergeReport> =
+        mergeWithReport(local, incoming, conflictSuffix = " (other device)")
 
     fun mergeEntries(
         local: List<SavedPassword>,
         incoming: List<SavedPassword>,
         conflictSuffix: String = " (imported)"
     ): Pair<List<SavedPassword>, Int> {
+        val (merged, report) = mergeWithReport(local, incoming, conflictSuffix)
+        return merged to report.renamed.size
+    }
+
+    /** [mergeEntries], also saying how many entries were added or matched and which were renamed to what. */
+    fun mergeWithReport(
+        local: List<SavedPassword>,
+        incoming: List<SavedPassword>,
+        conflictSuffix: String = " (imported)"
+    ): Pair<List<SavedPassword>, MergeReport> {
         val merged = mutableListOf<SavedPassword>()
         val taken = mutableMapOf<String, Int>()
-        var splits = 0
+        var added = 0
+        var matched = 0
+        val renamed = mutableListOf<Pair<String, String>>()
         for (item in local) {
-            taken[item.name] = merged.size
+            taken[nameKey(item.name)] = merged.size
             merged.add(item)
         }
         for (item in incoming) {
-            val slot = taken[item.name]
+            val slot = taken[nameKey(item.name)]
             if (slot == null) {
-                taken[item.name] = merged.size
+                taken[nameKey(item.name)] = merged.size
                 merged.add(item)
+                added += 1
                 continue
             }
             if (merged[slot].password == item.password) {
                 merged[slot] = mergeMatching(merged[slot], item)
+                matched += 1
                 continue
             }
-            splits += 1
             val name = uniqueEntryName(item.name, taken, conflictSuffix)
-            taken[name] = merged.size
+            taken[nameKey(name)] = merged.size
             merged.add(item.copy(name = name))
+            added += 1
+            renamed.add(item.name to name)
         }
-        return merged to splits
+        return merged to MergeReport(added, matched, renamed)
     }
 
     private fun mergeMatching(local: SavedPassword, incoming: SavedPassword): SavedPassword {
@@ -334,7 +422,7 @@ object Vault {
         if (items.none { it.name == item.name }) {
             throw VaultException(VaultText.text("That saved password is gone."))
         }
-        val taken = items.mapIndexed { index, entry -> entry.name to index }.toMap().toMutableMap()
+        val taken = items.mapIndexed { index, entry -> nameKey(entry.name) to index }.toMap()
         val label = uniqueEntryName(item.name, taken, " (copy)")
         val fresh = SavedPassword(
             name = label,
@@ -356,7 +444,7 @@ object Vault {
 
     fun addEntry(items: List<SavedPassword>, item: SavedPassword): List<SavedPassword> {
         val fresh = normalizeEntry(item)
-        if (items.any { it.name.equals(fresh.name, ignoreCase = true) }) {
+        if (items.any { nameKey(it.name) == nameKey(fresh.name) }) {
             throw VaultException(
                 VaultText.text(
                     "A saved password already uses that name. Choose a different name, or use Edit in Vault to update it. Nothing was replaced."
@@ -372,7 +460,7 @@ object Vault {
         }
         val label = cleanName(newName)
         if (label == item.name) return items.toList()
-        if (items.any { it.name != item.name && it.name.equals(label, ignoreCase = true) }) {
+        if (items.any { it.name != item.name && nameKey(it.name) == nameKey(label) }) {
             throw VaultException(VaultText.text("Another saved password already uses that name."))
         }
         val renamed = item.copy(name = label, modified = whenStamp)
@@ -457,8 +545,8 @@ object Vault {
     }
 
     fun restoreRemovedEntry(items: List<SavedPassword>, item: SavedPassword): List<SavedPassword> {
-        val taken = items.mapIndexed { index, entry -> entry.name to index }.toMap().toMutableMap()
-        val restored = if (item.name in taken) {
+        val taken = items.mapIndexed { index, entry -> nameKey(entry.name) to index }.toMap()
+        val restored = if (nameKey(item.name) in taken) {
             item.copy(name = uniqueEntryName(item.name, taken, " (restored)"))
         } else {
             item
@@ -486,13 +574,14 @@ object Vault {
         return merged
     }
 
+    /** [name] + [suffix], numbered until its [nameKey] is not in [taken], which holds name keys. */
     private fun uniqueEntryName(name: String, taken: Map<String, Int>, suffix: String): String {
         val limit = 80
         var room = limit - suffix.length
         val base = if (name.length + suffix.length > limit) name.take(room).trimEnd() else name
         var candidate = base + suffix
         var number = 2
-        while (candidate in taken) {
+        while (nameKey(candidate) in taken) {
             val numbered = if (suffix.endsWith(")")) {
                 "${suffix.dropLast(1)} $number)"
             } else {
@@ -505,7 +594,14 @@ object Vault {
         return candidate
     }
 
-    fun parsePasswordCsv(text: String): List<SavedPassword> {
+    fun parsePasswordCsv(text: String): List<SavedPassword> = readPasswordCsv(text).items
+
+    /**
+     * [parsePasswordCsv], also listing the rows it skipped and the names repeated in
+     * the file. Rows count the header as row 1; rows with every cell empty are not
+     * counted, as on the desktop.
+     */
+    fun readPasswordCsv(text: String): CsvImport {
         val raw = text.trimStart('\uFEFF')
         if (raw.isBlank()) throw VaultException(VaultText.text("That CSV file is empty."))
         val rows = readCsv(raw)
@@ -516,9 +612,12 @@ object Vault {
         }
         val now = utcNow()
         val items = mutableListOf<SavedPassword>()
+        val skipped = mutableListOf<SkippedRow>()
+        val renamed = mutableListOf<Pair<String, String>>()
         val used = linkedMapOf<String, Int>()
         var unnamed = 0
-        for (cells in rows.drop(1)) {
+        for ((offset, cells) in rows.drop(1).withIndex()) {
+            val number = offset + 2
             val row = linkedMapOf<String, String>()
             for (index in headers.indices) {
                 val key = headers[index]
@@ -526,7 +625,14 @@ object Vault {
                 row[key] = cells.getOrElse(index) { "" }
             }
             val password = csvCell(row, CSV_PASSWORD_KEYS)
-            if (password.isEmpty() || '\n' in password || '\r' in password) continue
+            if (password.isEmpty()) {
+                skipped.add(SkippedRow(number, SKIP_NO_PASSWORD))
+                continue
+            }
+            if ('\n' in password || '\r' in password) {
+                skipped.add(SkippedRow(number, SKIP_MULTILINE_PASSWORD))
+                continue
+            }
             var name = csvCell(row, CSV_NAME_KEYS)
             if (name.isEmpty()) {
                 val url = csvCell(row, CSV_URL_KEYS)
@@ -539,30 +645,34 @@ object Vault {
                 unnamed += 1
                 cleanName("Imported $unnamed")
             }
-            val finalName = if (label in used) uniqueEntryName(label, used, " (imported)") else label
-            used[finalName] = 0
-            try {
-                items.add(
-                    normalizeEntry(
-                        SavedPassword(
-                            name = finalName,
-                            password = password,
-                            username = csvCell(row, CSV_USERNAME_KEYS),
-                            url = csvCell(row, CSV_URL_KEYS),
-                            notes = csvCell(row, CSV_NOTES_KEYS),
-                            category = csvCell(row, CSV_CATEGORY_KEYS),
-                            created = now,
-                            modified = now,
-                            extras = Totp.imported(csvCell(row, CSV_TOTP_KEYS))
-                        )
+            var entry = try {
+                normalizeEntry(
+                    SavedPassword(
+                        name = label,
+                        password = password,
+                        username = csvCell(row, CSV_USERNAME_KEYS),
+                        url = csvCell(row, CSV_URL_KEYS),
+                        notes = csvCell(row, CSV_NOTES_KEYS),
+                        category = csvCell(row, CSV_CATEGORY_KEYS),
+                        created = now,
+                        modified = now,
+                        extras = Totp.imported(csvCell(row, CSV_TOTP_KEYS))
                     )
                 )
-            } catch (_: VaultException) {
+            } catch (error: VaultException) {
+                skipped.add(SkippedRow(number, SKIP_INVALID_FIELD, error.message.orEmpty()))
                 continue
             }
+            if (nameKey(entry.name) in used) {
+                val fresh = uniqueEntryName(entry.name, used, " (imported)")
+                renamed.add(entry.name to fresh)
+                entry = entry.copy(name = fresh)
+            }
+            used[nameKey(entry.name)] = 0
+            items.add(entry)
         }
         if (items.isEmpty()) throw VaultException(VaultText.text("No password rows were found in that CSV file."))
-        return items
+        return CsvImport(items, skipped, renamed)
     }
 
     /**
@@ -656,7 +766,7 @@ object Vault {
         }
         if (field.isNotEmpty() || row.isNotEmpty()) {
             row.add(field.toString())
-            rows.add(row.toList())
+            if (row.any { it.isNotEmpty() } || rows.isEmpty()) rows.add(row.toList())
         }
         return rows
     }
@@ -671,18 +781,20 @@ object Vault {
     // Bitwarden login_totp, 1Password OTPAuth, KeePassXC TOTP, LastPass totp.
     private val CSV_TOTP_KEYS = setOf("totp", "login_totp", "otpauth", "otp")
 
+    /** Seals [items] as LPV2. A key opened from an LPV1 file has no recovery key and is refused: LPV1 is read only. */
     fun seal(opened: OpenVault, items: List<SavedPassword>): ByteArray {
+        if (opened.recoveryWrap.isEmpty()) throw VaultException(LEGACY_READ_ONLY)
         val checked = items.map { normalizeEntry(it) }
-        if (opened.recoveryWrap.isNotEmpty()) {
-            val header = headerV2(opened.n, opened.r, opened.p, opened.passphraseSalt, opened.recoverySalt)
-            val associated = header + opened.passphraseWrap + opened.recoveryWrap
-            val (nonce, ciphertext) = encrypt(opened.dek, encodeSaved(checked), associated)
-            return header + opened.passphraseWrap + opened.recoveryWrap + nonce + ciphertext
-        }
-        val header = headerV1(opened.n, opened.r, opened.p, opened.passphraseSalt)
-        val (nonce, ciphertext) = encrypt(opened.dek, encodeSaved(checked), header)
-        return header + nonce + ciphertext
+        val header = headerV2(opened.n, opened.r, opened.p, opened.passphraseSalt, opened.recoverySalt)
+        val associated = header + opened.passphraseWrap + opened.recoveryWrap
+        val (nonce, ciphertext) = encrypt(opened.dek, encodeSaved(checked), associated)
+        return header + opened.passphraseWrap + opened.recoveryWrap + nonce + ciphertext
     }
+
+    private val LEGACY_READ_ONLY: String
+        get() = VaultText.text(
+            "This vault was made by an older version and has no recovery key, so it can only be read. Change the passphrase in Settings to add a recovery key, then save your change."
+        )
 
     fun utcNow(): String = Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS).toString()
 
@@ -1021,8 +1133,6 @@ object Vault {
     private fun headerV2(n: Int, r: Int, p: Int, passphraseSalt: ByteArray, recoverySalt: ByteArray): ByteArray =
         MAGIC_V2 + intBytes(n) + intBytes(r) + intBytes(p) + passphraseSalt + recoverySalt
 
-    private fun headerV1(n: Int, r: Int, p: Int, salt: ByteArray): ByteArray = MAGIC_V1 + intBytes(n) + intBytes(r) + intBytes(p) + salt
-
     private fun randomBytes(size: Int): ByteArray = ByteArray(size).also { random.nextBytes(it) }
 
     private fun intBe(blob: ByteArray, offset: Int): Int = ((blob[offset].toInt() and 0xff) shl 24) or
@@ -1165,7 +1275,8 @@ object Vault {
                 saved.add(item)
             }
         }
-        return saved
+        // Names that differ only in letter case, from older versions or other apps, are renamed.
+        return distinctNames(saved)
     }
 
     private fun entryFromJson(obj: JSONObject): SavedPassword {

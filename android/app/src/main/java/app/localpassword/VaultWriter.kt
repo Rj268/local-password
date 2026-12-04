@@ -16,6 +16,9 @@ import kotlinx.coroutines.withContext
  * file access on [io]. A result is published only while the vault that was open
  * when the change started is still open, so locking during a write keeps the app
  * locked; the write itself still lands and shows after the next unlock.
+ *
+ * Last-used stamps from copying are kept with [remember] instead of being written
+ * one by one; every write, and [flush], adds them to what it saves.
  */
 internal class VaultWriter(
     private val current: () -> OpenVault?,
@@ -29,6 +32,27 @@ internal class VaultWriter(
     private val io: CoroutineDispatcher = Dispatchers.IO
 ) {
     private val mutex = fileLock
+
+    // Entry name to last-used stamp, not yet written.
+    private val pendingLastUsed = linkedMapOf<String, String>()
+
+    /** Keeps a last-used stamp for the next write; nothing is written now. */
+    fun remember(name: String, stamp: String) = synchronized(pendingLastUsed) {
+        if (stamp > pendingLastUsed[name].orEmpty()) pendingLastUsed[name] = stamp
+    }
+
+    /** True while stamps from [remember] wait for a write. */
+    val hasPendingLastUsed: Boolean
+        get() = synchronized(pendingLastUsed) { pendingLastUsed.isNotEmpty() }
+
+    private fun pendingStamps(): Map<String, String> = synchronized(pendingLastUsed) { pendingLastUsed.toMap() }
+
+    // Forget the stamps a write saved, unless a newer copy replaced one meanwhile.
+    private fun saved(stamps: Map<String, String>) = synchronized(pendingLastUsed) {
+        for ((name, stamp) in stamps) {
+            if (pendingLastUsed[name] == stamp) pendingLastUsed.remove(name)
+        }
+    }
 
     private suspend fun fromFile(open: OpenVault): OpenVault {
         val blob = try {
@@ -50,10 +74,12 @@ internal class VaultWriter(
      */
     suspend fun update(change: (List<SavedPassword>) -> List<SavedPassword>): List<SavedPassword>? = mutex.withLock {
         val open = current() ?: return@withLock null
+        val stamps = pendingStamps()
         val base = fromFile(open)
-        val next = withContext(compute) { change(base.items) }
+        val next = withContext(compute) { change(withStamps(base.items, stamps)) }
         val blob = withContext(compute) { seal(open, next) }
         withContext(io) { write(blob) }
+        saved(stamps)
         if (current() !== open) return@withLock null
         publish(open.copy(items = next))
         next
@@ -66,9 +92,11 @@ internal class VaultWriter(
      */
     suspend fun rekey(build: (List<SavedPassword>?) -> Pair<ByteArray, OpenVault>): Rekeyed = mutex.withLock {
         val before = current()
+        val stamps = pendingStamps()
         val base = before?.let { fromFile(it) }
-        val (blob, fresh) = withContext(compute) { build(base?.items) }
+        val (blob, fresh) = withContext(compute) { build(base?.items?.let { withStamps(it, stamps) }) }
         withContext(io) { write(blob) }
+        if (base != null) saved(stamps)
         val published = current() === before
         if (published) publish(fresh)
         Rekeyed(fresh, published)
@@ -82,14 +110,33 @@ internal class VaultWriter(
      */
     suspend fun <T> sync(merge: (OpenVault) -> Pair<List<SavedPassword>?, T>): T? = mutex.withLock {
         val open = current() ?: return@withLock null
-        val base = fromFile(open)
+        val stamps = pendingStamps()
+        val base = fromFile(open).let { it.copy(items = withStamps(it.items, stamps)) }
         val (next, result) = withContext(io) { merge(base) }
         if (next != null) {
             val blob = withContext(compute) { seal(open, next) }
             withContext(io) { write(blob) }
+            saved(stamps)
             if (current() === open) publish(open.copy(items = next))
         }
         result
+    }
+
+    /**
+     * Writes stamps kept by [remember] into [open]'s vault (by default the open one,
+     * or the vault that was open when the app locked). Returns true when it wrote.
+     */
+    suspend fun flush(open: OpenVault? = current()): Boolean = mutex.withLock {
+        if (open == null) return@withLock false
+        val stamps = pendingStamps()
+        if (stamps.isEmpty()) return@withLock false
+        val base = fromFile(open)
+        val next = withStamps(base.items, stamps)
+        val blob = withContext(compute) { seal(open, next) }
+        withContext(io) { write(blob) }
+        saved(stamps)
+        if (current() === open) publish(open.copy(items = next))
+        true
     }
 
     /**
@@ -114,6 +161,16 @@ internal class VaultWriter(
 
     companion object {
         private val fileLock = Mutex()
+
+        /** [items] with each stamp in [stamps] that is newer than the entry's own last-used. */
+        fun withStamps(items: List<SavedPassword>, stamps: Map<String, String>): List<SavedPassword> = if (stamps.isEmpty()) {
+            items
+        } else {
+            items.map { item ->
+                val stamp = stamps[item.name]
+                if (stamp != null && stamp > item.lastUsed) item.copy(lastUsed = stamp) else item
+            }
+        }
 
         /** The entry named [name] in [items], as the latest change left it. */
         fun entryNamed(items: List<SavedPassword>, name: String): SavedPassword =

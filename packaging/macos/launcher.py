@@ -38,7 +38,7 @@ def self_test(report_path):
         if len(window.current.split()) != generator.DEFAULT_WORD_COUNT:
             raise RuntimeError('Word generation failed')
         print('Generator checks passed; checking encrypted vault', flush=True)
-        key = app.new_vault_key('synthetic test passphrase only')
+        key = app.new_vault_key('synthetic test passphrase only', app.new_recovery_key())
         items = [app.SavedPassword(name='Example account', password='Synthetic-only-946!')]
         vault = Path(directory) / 'local-password' / 'test.vault'
         app.write_vault(key, items, vault)

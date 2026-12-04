@@ -304,6 +304,11 @@
     <string name="use_other_passphrase_confirm_title">Use the other device\'s passphrase on this phone?</string>
     <string name="use_other_passphrase_confirm_body">Your passwords here are kept and merged with that device\'s. Afterwards this vault opens only with the other device\'s passphrase or its recovery key, not the current ones. Biometric unlock turns off until you enable it again.</string>
     <string name="switched_to_other_passphrase">This vault now opens with the other device\'s passphrase and recovery key.</string>
+    <plurals name="sync_conflicts">
+        <item quantity="one">%1$d entry changed here was also changed or removed on another device. The newer change was kept; a password it replaced is under Previous.</item>
+        <item quantity="other">%1$d entries changed here were also changed or removed on another device. The newer changes were kept; passwords they replaced are under Previous.</item>
+    </plurals>
+    <string name="sync_clock_ahead">A device\'s clock is ahead, so its changes were dated 10 minutes from now. Check the date and time on your devices.</string>
     <plurals name="synced_with_devices">
         <item quantity="one">Synced with %1$d other device at %2$s.</item>
         <item quantity="other">Synced with %1$d other devices at %2$s.</item>
@@ -503,6 +508,19 @@
         <item quantity="one">Imported %1$d new entry from the CSV.</item>
         <item quantity="other">Imported %1$d new entries from the CSV.</item>
     </plurals>
+    <plurals name="import_already_saved">
+        <item quantity="one">%1$d was already saved with the same password; only empty details were filled in.</item>
+        <item quantity="other">%1$d were already saved with the same password; only empty details were filled in.</item>
+    </plurals>
+    <plurals name="import_rows_skipped">
+        <item quantity="one">%1$d row was skipped. Keep the CSV file until you have checked the list.</item>
+        <item quantity="other">%1$d rows were skipped. Keep the CSV file until you have checked the list.</item>
+    </plurals>
+    <string name="import_report_title">Import details</string>
+    <string name="import_renamed_line">Renamed to avoid a clash: %1$s → %2$s</string>
+    <string name="import_row_no_password">Row %1$d: no password.</string>
+    <string name="import_row_line_break">Row %1$d: the password has a line break.</string>
+    <string name="import_row_problem">Row %1$d: %2$s</string>
 
     <!-- Text from the vault module, found through VaultStrings.kt. Keep the English identical to the vault source. -->
     <string name="vault_these_exclusions_leave_no_characters_enable">These exclusions leave no characters. Enable a character type or remove an exclusion.</string>
@@ -571,6 +589,7 @@
     <string name="vault_the_other_device_s_vault_is_larger">The other device\'s vault is larger than %1$s MB, too large to receive over the network. Use Export vault on that device and copy the file here instead.</string>
     <string name="vault_a_synced_copy_is_damaged">A synced copy is damaged.</string>
     <string name="vault_saved_passwords_are_locked_unlock">Saved passwords are locked. Unlock them and try again.</string>
+    <string name="vault_lpv1_read_only">This vault was made by an older version and has no recovery key, so it can only be read. Change the passphrase in Settings to add a recovery key, then save your change.</string>
     <string name="vault_a_synced_copy_was_made_by_a_newer">A synced copy was made by a newer version of Local Password. Update this device.</string>
     <string name="vault_unlock_the_vault_and_add_a_recovery_key">Unlock the vault and add a recovery key before syncing it.</string>
     <string name="vault_the_sync_folder_is_missing">The sync folder is missing. Check that the sync app is running, or choose the folder again.</string>

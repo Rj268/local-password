@@ -4,6 +4,20 @@ All notable changes are listed here, newest first. Headings follow [Keep a Chang
 
 ## [Unreleased]
 
+Planned as two releases. Rename each heading to `## [VERSION] - DATE` when it is tagged.
+
+### 1.34.0
+
+- Entry names are one name whatever their letter case, the same on desktop and Android: `Gmail` and `gmail` can no longer both exist. A vault that already holds names differing only in case keeps every entry; one of each pair is renamed `name (2)`, chosen the same way on every device so folder sync settles on one list.
+- **Import passwords** (CSV) and **Import vault** now show what happened: how many entries were added, how many were already saved with the same password, which were renamed to avoid a clash, and which CSV rows were skipped and why (no password, a line break in the password, or a field that is too long). Before, skipped rows were dropped without a word. The list closes when the vault locks.
+- Folder sync: a device whose clock runs ahead can no longer win every later edit. Times more than 10 minutes in the future are treated as 10 minutes from now. The sync status now says when an entry changed here was also changed or removed on another device (the replaced password stays under **Previous**), and when a device's clock looks wrong.
+- Desktop folder sync reads, decrypts and merges the other devices' files on a background thread, so the window no longer pauses every 45 seconds with a large vault or a slow sync folder, and files that have not changed are not decrypted again. A change made while a sync runs is kept, and the sync runs again.
+- Copying a saved password no longer rewrites the vault each time. The **Last used** time is saved with the next change, when the vault locks or the app closes (Android: goes to the background), or within five minutes, so copies no longer wake every synced device.
+- Vaults from before recovery keys (LPV1) are now read only on both apps until a recovery key is added; the desktop offers one at unlock, and Android adds one when you change the passphrase. Before, the desktop kept saving in the old format when the recovery key was declined.
+- Desktop breach checks ask about four hash ranges at a time, and a failed request no longer discards the rest: the results found are kept and the status says how many passwords could not be checked.
+- [docs/VAULT_FORMAT.md](docs/VAULT_FORMAT.md#size-limits) gives the practical vault size: about 460 bytes per typical entry, Send vault up to 16 MB, sync files up to 32 MiB, and about 10,000 entries as the practical ceiling.
+### 1.33.0
+
 - Copied passwords now clear when saved passwords lock and when the desktop window closes, not only when the timer runs out. Android gains the same clipboard setting as desktop (**Settings → Clipboard**: 15 seconds, 30 seconds by default, 1 minute, or never), and its timer keeps running after you switch to another app to paste. Both apps leave the clipboard alone if you copied something else since. Desktop on Linux with xclip no longer wipes text copied after the password.
 - Exports (encrypted vault and CSV) are private from the moment the file is created, instead of briefly following the system's default permissions, and a symbolic link at the chosen path is refused. CSV export on desktop and Android offers **Safe to open in a spreadsheet**, which puts an apostrophe before cells starting with `=`, `+`, `-` or `@`, so Excel or LibreOffice show them as text instead of running them as formulas. It is off by default because the apostrophe stays in the file when another password manager imports it.
 - **Receive vault** lists every device offering a vault on the network, by address, and you pick the one the sending device shows. The pairing code goes only to that device. Before, the code went to the first device that answered, so a device faking an offer could collect it. **Send vault** shows its address for the comparison and listens only on the local network address. A typed address is still used directly.

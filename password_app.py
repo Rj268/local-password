@@ -50,6 +50,8 @@ from breach_check import (
     HIBP_RANGE_URL,
     HIBP_TIMEOUT_SECONDS,
     breach_warning_for,
+    BreachResults,
+    check_breaches,
     check_passwords_pwned,
     fetch_hibp_range,
     match_hibp_range,
@@ -73,10 +75,18 @@ from vault_health import (
     tier_label,
     weak_password_names,
 )
-from vault_model import PasswordRevision, SavedPassword, active_saved_entries, stamp_date, utc_now
+from vault_model import (
+    MAX_NAME_LENGTH,
+    PasswordRevision,
+    SavedPassword,
+    active_saved_entries,
+    distinct_names,
+    name_key,
+    stamp_date,
+    utc_now,
+)
 
 METER_CAP_BITS = 256
-MAX_NAME_LENGTH = 80
 MIN_PASSPHRASE_LENGTH = generator.PASSPHRASE_MIN_LENGTH
 PASSPHRASE_TIP = _("Tip: four random words, such as a passphrase from Create, pass. Five or more are stronger.")
 PASSPHRASE_LOSS_WARNING = (
@@ -130,6 +140,8 @@ SAVED_SORT_MODES = (SAVED_SORT_NAME, SAVED_SORT_RECENT, SAVED_SORT_CHANGED)
 SAVED_PAGE_SIZE = 100
 SEARCH_DEBOUNCE_MS = 150
 FOLDER_SYNC_SECONDS = 45
+# "Last used" stamps from copying are saved at most this long after the copy.
+LAST_USED_FLUSH_SECONDS = 300
 DEFAULT_CLIPBOARD_CLEAR_SECONDS = 30
 DEFAULT_AUTO_LOCK_SECONDS = 300
 CLIPBOARD_CLEAR_OPTIONS = (
@@ -820,9 +832,9 @@ def duplicate_entry(
     when: str | None = None,
 ) -> list[SavedPassword]:
     """Copy a saved entry under a new name. History and last-used stay on the original."""
-    taken = {entry.name: index for index, entry in enumerate(existing)}
-    if item.name not in taken:
+    if not any(entry.name == item.name for entry in existing):
         raise ValueError(_("That saved password is gone."))
+    taken = {name_key(entry.name): index for index, entry in enumerate(existing)}
     stamp = when or utc_now()
     label = _unique_entry_name(item.name, taken, " (copy)")
     fresh = SavedPassword(
@@ -857,7 +869,7 @@ def rename_entry(
     label = clean_name(new_name)
     if label == item.name:
         return list(existing)
-    if any(label.casefold() == name.casefold() for name in taken if name != item.name):
+    if any(name_key(label) == name_key(name) for name in taken if name != item.name):
         raise ValueError(_("Another saved password already uses that name."))
     stamp = when or utc_now()
     renamed = replace(item, name=label, modified=stamp)
@@ -948,8 +960,8 @@ def restore_removed_entry(
     item: SavedPassword,
 ) -> list[SavedPassword]:
     """Put a removed entry back. If the name is taken, keep a unique restored name."""
-    taken = {entry.name: index for index, entry in enumerate(existing)}
-    if item.name in taken:
+    taken = {name_key(entry.name): index for index, entry in enumerate(existing)}
+    if name_key(item.name) in taken:
         label = _unique_entry_name(item.name, taken, " (restored)")
         item = replace(item, name=label)
     return [item] + list(existing)
@@ -1477,7 +1489,7 @@ def _password_line(password: str) -> str:
 def _legacy_name(used: set[str]) -> str:
     name = _("Untitled")
     number = 2
-    while name in used:
+    while name_key(name) in used:
         name = _("Untitled {number}").format(number=number)
         number += 1
     return name
@@ -1513,9 +1525,9 @@ def load_saved_passwords(path: Path | None = None) -> list[SavedPassword]:
         if not line:
             continue
         item = _record_from_line(line, used)
-        if item.name in used:
+        if name_key(item.name) in used:
             continue
-        used.add(item.name)
+        used.add(name_key(item.name))
         saved.append(item)
     return saved
 
@@ -1533,24 +1545,24 @@ def remember_named(
     names = [label] if len(passwords) == 1 else [f"{label} {i}" for i in range(1, len(passwords) + 1)]
     for entry_name in names:
         clean_name(entry_name)
-    taken = {entry.name.casefold() for entry in existing}
-    if not replace_existing and any(entry_name.casefold() in taken for entry_name in names):
+    taken = {name_key(entry.name) for entry in existing}
+    if not replace_existing and any(name_key(entry_name) in taken for entry_name in names):
         raise ValueError(_("A saved password already uses that name. Choose a different name, or use Edit in Vault to update it. Nothing was replaced."))
     now = utc_now()
     fresh = [SavedPassword(n, _password_line(p), created=now, modified=now) for n, p in zip(names, passwords)]
     if replace_existing:
-        by_name = {entry.name.casefold(): entry for entry in existing}
-        fresh = [with_changed_password(by_name[item.name.casefold()], item.password)
-                 if item.name.casefold() in by_name else item for item in fresh]
-        changed = {item.name for item in fresh}
-        return fresh + [item for item in existing if item.name not in changed]
+        by_name = {name_key(entry.name): entry for entry in existing}
+        fresh = [with_changed_password(by_name[name_key(item.name)], item.password)
+                 if name_key(item.name) in by_name else item for item in fresh]
+        changed = {name_key(item.name) for item in fresh}
+        return fresh + [item for item in existing if name_key(item.name) not in changed]
     return fresh + list(existing)
 
 
 def upsert_entry(existing: list[SavedPassword], item: SavedPassword, *, previous_name: str | None = None) -> list[SavedPassword]:
     """Insert or replace one vault entry. Renames drop the old name."""
     label = clean_name(item.name)
-    if any(entry.name.casefold() == label.casefold() and entry.name != previous_name for entry in existing):
+    if any(name_key(entry.name) == name_key(label) and entry.name != previous_name for entry in existing):
         raise ValueError(_("A saved password already uses that name. Choose a different name. Nothing was replaced."))
     if previous_name is not None and not any(entry.name == previous_name for entry in existing):
         raise ValueError(_("That saved password is gone."))
@@ -1670,13 +1682,11 @@ def passphrase_forms(secret: str) -> list[str]:
     return forms
 
 
-def new_vault_key(passphrase: str, recovery_key: str | None = None, *, n: int = SCRYPT_N) -> VaultKey:
-    """Derive a key. The passphrase and recovery key are not kept."""
+def new_vault_key(passphrase: str, recovery_key: str, *, n: int = SCRYPT_N) -> VaultKey:
+    """Derive an LPV2 key. The passphrase and recovery key are not kept."""
     require_passphrase(passphrase)
     passphrase = unicodedata.normalize("NFC", passphrase)
     salt = os.urandom(16)
-    if recovery_key is None:
-        return VaultKey(_derive_key(passphrase, salt, n, SCRYPT_R, SCRYPT_P), salt, n, SCRYPT_R, SCRYPT_P)
     normalized = require_recovery_key(recovery_key)
     recovery_salt = os.urandom(16)
     header = _v2_header(n, SCRYPT_R, SCRYPT_P, salt, recovery_salt)
@@ -1848,7 +1858,8 @@ def _decode_saved(raw: bytes) -> list[SavedPassword]:
             continue
         used.add(item.name)
         saved.append(item)
-    return saved
+    # Names that differ only in letter case, from older versions or other apps, are renamed.
+    return distinct_names(saved)
 
 
 def newer_vault_message() -> str:
@@ -1964,6 +1975,10 @@ class VaultChangedError(ValueError):
 
 
 _ANY_FINGERPRINT = object()
+LEGACY_READ_ONLY_MESSAGE = _(
+    "This vault was made by an older version and has no recovery key, so it can only be read. "
+    "Lock it, unlock it again and add the recovery key it offers, then save your change."
+)
 
 
 def vault_fingerprint(path: Path | None = None) -> str | None:
@@ -2232,17 +2247,23 @@ def write_vault(
     *,
     auto_backup: bool = True,
     expect_fingerprint: object = _ANY_FINGERPRINT,
-) -> Path:
-    """Encrypt saved passwords. A later read needs the passphrase or the recovery key.
+) -> str:
+    """Encrypt saved passwords as LPV2. A later read needs the passphrase or the recovery key.
+
+    Returns the SHA-256 of the bytes written (a vault_fingerprint value), so callers
+    need not read the file back.
 
     With auto_backup, the previous file is copied to backups/ when the newest
     backup is more than a day old. A failed backup never blocks the save.
 
     With expect_fingerprint (a vault_fingerprint value, or None for no file),
     raises VaultChangedError instead of writing when the file on disk differs.
+    A key from an LPV1 vault, which has no recovery key, is refused: LPV1 is read only.
     """
     if material is None:
         raise ValueError(_("Saved passwords are locked. Unlock them and try again."))
+    if not material.recovery_wrap:
+        raise ValueError(LEGACY_READ_ONLY_MESSAGE)
     path = vault_path() if path is None else path
     directory = path.parent
     directory.mkdir(parents=True, exist_ok=True)
@@ -2252,20 +2273,9 @@ def write_vault(
         pass
     if path.is_symlink():
         raise ValueError(_("The saved password file is a symbolic link."))
-    if material.recovery_wrap:
-        header = _v2_header(material.n, material.r, material.p, material.salt, material.recovery_salt)
-        associated = header + material.passphrase_wrap + material.recovery_wrap
-        body = material.passphrase_wrap + material.recovery_wrap
-    else:
-        header = (
-            VAULT_MAGIC
-            + material.n.to_bytes(4, "big")
-            + material.r.to_bytes(4, "big")
-            + material.p.to_bytes(4, "big")
-            + material.salt
-        )
-        associated = header
-        body = b""
+    header = _v2_header(material.n, material.r, material.p, material.salt, material.recovery_salt)
+    associated = header + material.passphrase_wrap + material.recovery_wrap
+    body = material.passphrase_wrap + material.recovery_wrap
     nonce = os.urandom(12)
     ciphertext = AESGCM(material.key).encrypt(nonce, _encode_saved(items), associated)
     with _vault_write_lock(path):
@@ -2276,8 +2286,9 @@ def write_vault(
                 backup_vault_file(path)
             except (OSError, ValueError):
                 pass
-        _atomic_write_vault(path, header + body + nonce + ciphertext)
-    return path
+        blob = header + body + nonce + ciphertext
+        _atomic_write_vault(path, blob)
+    return hashlib.sha256(blob).hexdigest()
 
 
 def change_vault_credentials(
@@ -2385,6 +2396,15 @@ def merge_saved(
     return merge_entries(local, incoming, conflict_suffix=_(" (other device)"))
 
 
+@dataclass(frozen=True)
+class MergeReport:
+    """What a merge did: new entries, entries that matched one already saved, and renames."""
+
+    added: int = 0
+    matched: int = 0
+    renamed: tuple[tuple[str, str], ...] = ()
+
+
 def merge_entries(
     local: list[SavedPassword],
     incoming: list[SavedPassword],
@@ -2392,34 +2412,50 @@ def merge_entries(
     conflict_suffix: str = " (imported)",
 ) -> tuple[list[SavedPassword], int]:
     """Merge incoming entries. Same password fills empty fields; a clash gets a new name."""
+    merged, report = merge_with_report(local, incoming, conflict_suffix=conflict_suffix)
+    return merged, len(report.renamed)
+
+
+def merge_with_report(
+    local: list[SavedPassword],
+    incoming: list[SavedPassword],
+    *,
+    conflict_suffix: str = " (imported)",
+) -> tuple[list[SavedPassword], MergeReport]:
+    """merge_entries, also saying which incoming names were renamed and to what."""
     merged: list[SavedPassword] = []
     taken: dict[str, int] = {}
-    splits = 0
+    added = matched = 0
+    renamed: list[tuple[str, str]] = []
     for item in local:
-        taken[item.name] = len(merged)
+        taken[name_key(item.name)] = len(merged)
         merged.append(item)
     for item in incoming:
-        slot = taken.get(item.name)
+        slot = taken.get(name_key(item.name))
         if slot is None:
-            taken[item.name] = len(merged)
+            taken[name_key(item.name)] = len(merged)
             merged.append(item)
+            added += 1
             continue
         if merged[slot].password == item.password:
             merged[slot] = _merge_matching_entry(merged[slot], item)
+            matched += 1
             continue
-        splits += 1
         name = _unique_entry_name(item.name, taken, conflict_suffix)
-        taken[name] = len(merged)
+        taken[name_key(name)] = len(merged)
         merged.append(replace(item, name=name))
-    return merged, splits
+        added += 1
+        renamed.append((item.name, name))
+    return merged, MergeReport(added, matched, tuple(renamed))
 
 
 def _unique_entry_name(name: str, taken: dict[str, int], suffix: str) -> str:
+    """name + suffix, numbered until its name_key is not in taken (which holds name keys)."""
     room = MAX_NAME_LENGTH - len(suffix)
     base = name[:room].rstrip() if len(name) + len(suffix) > MAX_NAME_LENGTH else name
     candidate = f"{base}{suffix}"
     number = 2
-    while candidate in taken:
+    while name_key(candidate) in taken:
         if suffix.endswith(")"):
             numbered = f"{suffix[:-1]} {number})"
         else:
@@ -2468,8 +2504,35 @@ def _csv_cell(row: dict[str, str], keys: tuple[str, ...]) -> str:
     return ""
 
 
+# Why a CSV row was not imported.
+SKIP_NO_PASSWORD = "no_password"
+SKIP_MULTILINE_PASSWORD = "multiline_password"
+SKIP_INVALID_FIELD = "invalid_field"
+
+
+@dataclass(frozen=True)
+class SkippedRow:
+    """A CSV row left out. row is the spreadsheet row number: the header is row 1."""
+
+    row: int
+    reason: str
+    detail: str = ""
+
+
+@dataclass(frozen=True)
+class CsvImport:
+    items: list[SavedPassword]
+    skipped: tuple[SkippedRow, ...] = ()
+    renamed: tuple[tuple[str, str], ...] = ()
+
+
 def parse_password_csv(text: str) -> list[SavedPassword]:
     """Read common password-manager CSV exports into vault entries."""
+    return read_password_csv(text).items
+
+
+def read_password_csv(text: str) -> CsvImport:
+    """parse_password_csv, also listing skipped rows and names repeated in the file."""
     raw = text.lstrip("\ufeff")
     if not raw.strip():
         raise ValueError(_("That CSV file is empty."))
@@ -2483,17 +2546,25 @@ def parse_password_csv(text: str) -> list[SavedPassword]:
         raise ValueError(_("That CSV file needs a password column."))
     now = utc_now()
     items: list[SavedPassword] = []
+    skipped: list[SkippedRow] = []
+    renamed: list[tuple[str, str]] = []
     used: set[str] = set()
     unnamed = 0
+    number = 1
     for row in reader:
-        if row is None:
+        # Rows with every cell empty are not rows at all, here and on Android, and
+        # are not counted, so row numbers match on both.
+        if row is None or not any(_row_cells(row)):
             continue
+        number += 1
         password = _csv_cell(row, CSV_PASSWORD_KEYS)
         if not password:
+            skipped.append(SkippedRow(number, SKIP_NO_PASSWORD))
             continue
         try:
             secret = _password_line(password)
         except ValueError:
+            skipped.append(SkippedRow(number, SKIP_MULTILINE_PASSWORD))
             continue
         name = _csv_cell(row, CSV_NAME_KEYS)
         if not name:
@@ -2505,28 +2576,76 @@ def parse_password_csv(text: str) -> list[SavedPassword]:
         except ValueError:
             unnamed += 1
             label = clean_name(_("Imported {unnamed}").format(unnamed=unnamed))
-        if label in used:
-            label = _unique_entry_name(label, {label: 0, **{n: 0 for n in used}}, " (imported)")
-        used.add(label)
         try:
-            items.append(
-                SavedPassword(
-                    label,
-                    secret,
-                    username=clean_username(_csv_cell(row, CSV_USERNAME_KEYS)),
-                    url=clean_url(_csv_cell(row, CSV_URL_KEYS)),
-                    notes=clean_notes(_csv_cell(row, CSV_NOTES_KEYS)),
-                    category=clean_category(_csv_cell(row, CSV_CATEGORY_KEYS)),
-                    created=now,
-                    modified=now,
-                    extras=_imported_totp(_csv_cell(row, CSV_TOTP_KEYS)),
-                )
+            entry = SavedPassword(
+                label,
+                secret,
+                username=clean_username(_csv_cell(row, CSV_USERNAME_KEYS)),
+                url=clean_url(_csv_cell(row, CSV_URL_KEYS)),
+                notes=clean_notes(_csv_cell(row, CSV_NOTES_KEYS)),
+                category=clean_category(_csv_cell(row, CSV_CATEGORY_KEYS)),
+                created=now,
+                modified=now,
+                extras=_imported_totp(_csv_cell(row, CSV_TOTP_KEYS)),
             )
-        except ValueError:
+        except ValueError as exc:
+            skipped.append(SkippedRow(number, SKIP_INVALID_FIELD, str(exc)))
             continue
+        if name_key(label) in used:
+            fresh = _unique_entry_name(label, dict.fromkeys(used, 0), " (imported)")
+            renamed.append((label, fresh))
+            entry = replace(entry, name=fresh)
+        used.add(name_key(entry.name))
+        items.append(entry)
     if not items:
         raise ValueError(_("No password rows were found in that CSV file."))
-    return items
+    return CsvImport(items, tuple(skipped), tuple(renamed))
+
+
+def _row_cells(row: dict) -> list[str]:
+    """Every cell of a DictReader row, including cells beyond the header (kept under None)."""
+    cells: list[str] = []
+    for value in row.values():
+        if isinstance(value, list):
+            cells.extend(str(cell) for cell in value)
+        elif value is not None:
+            cells.append(str(value))
+    return cells
+
+
+def skipped_row_text(skipped: SkippedRow) -> str:
+    if skipped.reason == SKIP_NO_PASSWORD:
+        return _("Row {row}: no password.").format(row=skipped.row)
+    if skipped.reason == SKIP_MULTILINE_PASSWORD:
+        return _("Row {row}: the password has a line break.").format(row=skipped.row)
+    return _("Row {row}: {problem}").format(row=skipped.row, problem=skipped.detail)
+
+
+def import_details(
+    report: MergeReport,
+    skipped: tuple[SkippedRow, ...] = (),
+    renamed_in_file: tuple[tuple[str, str], ...] = (),
+) -> tuple[str, list[str]]:
+    """Extra sentences for an import's status, and one line per rename or skipped row."""
+    sentences: list[str] = []
+    if report.matched:
+        sentences.append(ngettext(
+            "{count} was already saved with the same password; only empty details were filled in.",
+            "{count} were already saved with the same password; only empty details were filled in.",
+            report.matched,
+        ).format(count=report.matched))
+    if skipped:
+        sentences.append(ngettext(
+            "{count} row was skipped. Keep the CSV file until you have checked the list below.",
+            "{count} rows were skipped. Keep the CSV file until you have checked the list below.",
+            len(skipped),
+        ).format(count=len(skipped)))
+    lines = [
+        _("Renamed to avoid a clash: {old} → {new}").format(old=old, new=new)
+        for old, new in (*renamed_in_file, *report.renamed)
+    ]
+    lines += [skipped_row_text(row) for row in skipped]
+    return " ".join(sentences), lines
 
 
 def _imported_totp(text: str) -> dict[str, object]:
@@ -2892,18 +3011,17 @@ class PasswordWindow:
     def _commit_vault(self, items: list[SavedPassword]) -> None:
         """Write the vault, refusing when another window or app changed the file first."""
         try:
-            write_vault(self.vault_key, items, expect_fingerprint=self._vault_fingerprint)
+            self._vault_fingerprint = write_vault(self.vault_key, items, expect_fingerprint=self._vault_fingerprint)
         except VaultChangedError:
             self._reload_changed_vault()
             raise
-        try:
-            self._vault_fingerprint = vault_fingerprint()
-        except OSError:
-            self._vault_fingerprint = None
+        # Every write starts from self.saved, so it carries the "last used" stamps.
+        self._last_used_pending = False
         if not self._folder_syncing:
             self._schedule_folder_sync()
 
     def _reload_changed_vault(self) -> None:
+        self._last_used_pending = False  # Stamps kept in memory go with the stale list.
         try:
             blob = read_vault_blob()
             latest = items_from_same_vault(blob, self.vault_key)
@@ -2933,6 +3051,11 @@ class PasswordWindow:
         self.folder_settings = folder_sync.load_settings()
         self.folder_outcome: folder_sync.SyncOutcome | None = None
         self._folder_syncing = False
+        self._peer_cache = folder_sync.PeerCache()
+        self._last_used_pending = False
+        self._last_used_source = 0
+        # Tests apply a sync in the same call instead of on a worker thread.
+        self._folder_sync_inline = False
         self._folder_sync_source = 0
         self._folder_timer_source = 0
 
@@ -2961,6 +3084,7 @@ class PasswordWindow:
         self.revealed_names: set[str] = set()
         self.breach_counts: dict[str, int] = {}
         self._breach_check_running = False
+        self._import_report: object | None = None
         self._update_check_running = False
         self._latest_release: UpdateResult | None = None
         self._clipboard_generation = 0
@@ -3493,6 +3617,7 @@ class PasswordWindow:
 
     def _on_window_destroyed(self) -> None:
         # Runs before Gtk.main_quit, while the clipboard can still be read.
+        self.flush_last_used()
         self.clear_pending_clipboard()
         self._stop_folder_sync()
 
@@ -3842,8 +3967,8 @@ class PasswordWindow:
         ):
             self._sync_note(_("Unlock this computer's vault to merge. Nothing was changed."))
             return
-        before = len(self.saved)
-        merged, splits = merge_entries(self.saved, incoming, conflict_suffix=" (imported)")
+        merged, report = merge_with_report(self.saved, incoming, conflict_suffix=" (imported)")
+        splits = len(report.renamed)
         try:
             backup = backup_vault_file(vault_path(), reason="before-import")
         except (OSError, ValueError):
@@ -3865,7 +3990,7 @@ class PasswordWindow:
         self._update_lock_button()
         self.show_section("saved")
         self._refresh_saved_rows()
-        added = len(merged) - before
+        added = report.added
         if splits:
             note = ngettext(
                 "Merged {added} new entry ({splits} kept beside an existing name with a different password).",
@@ -3876,8 +4001,12 @@ class PasswordWindow:
             note = ngettext(
                 "Merged {added} new entry.", "Merged {added} new entries.", added
             ).format(added=added)
+        extra, details = import_details(report)
+        if extra:
+            note += " " + extra
         if backup is not None:
             note += " " + _("The previous vault was saved as {name}.").format(name=backup.name)
+        self._show_import_report(_("Import vault"), note, details)
         self._sync_note(note)
 
     def on_import_csv(self, *_args) -> None:
@@ -3914,16 +4043,17 @@ class PasswordWindow:
             self._sync_note(_("Could not read that CSV file."))
             return
         try:
-            incoming = parse_password_csv(text)
+            parsed = read_password_csv(text)
         except ValueError as exc:
             self._sync_note(str(exc))
             return
+        incoming = parsed.items
         if self.vault_key is None and not self._ensure_vault_key():
             self._sync_note(_("Nothing was imported. Unlock or create the vault to import a CSV."))
             return
         try:
-            before = len(self.saved)
-            updated, splits = merge_entries(self.saved, incoming, conflict_suffix=" (imported)")
+            updated, report = merge_with_report(self.saved, incoming, conflict_suffix=" (imported)")
+            splits = len(report.renamed) + len(parsed.renamed)
             self._backup_before("before-csv-import")
             self._commit_vault(updated)
         except ValueError as exc:
@@ -3934,7 +4064,7 @@ class PasswordWindow:
             return
         self.saved = updated
         self.locked = False
-        added = len(updated) - before
+        added = report.added
         self._refresh_saved_rows()
         self._refresh_dashboard()
         self.show_section("saved")
@@ -3948,9 +4078,61 @@ class PasswordWindow:
             note = ngettext(
                 "Imported {added} new entry from the CSV.", "Imported {added} new entries from the CSV.", added
             ).format(added=added)
+        extra, details = import_details(report, parsed.skipped, parsed.renamed)
+        if extra:
+            note += " " + extra
         self._sync_note(note)
         self.manager_message.set_text(note)
         self.manager_message.show()
+        self._show_import_report(_("Import passwords"), note, details)
+
+    def _show_import_report(self, title: str, summary: str, details: list[str]):
+        """List renamed entries and skipped rows. Nothing to list means no window."""
+        if not details:
+            return None
+        gtk = self.gtk
+        dialog = gtk.Dialog(title=title, transient_for=self.window, modal=False, destroy_with_parent=True)
+        self._match_dialog(dialog)
+        dialog.add_button(_("Close"), gtk.ResponseType.CLOSE)
+        content = dialog.get_content_area()
+        content.set_margin_top(16)
+        content.set_margin_bottom(16)
+        content.set_margin_start(16)
+        content.set_margin_end(16)
+        content.set_spacing(8)
+        label = gtk.Label(label=summary, xalign=0)
+        label.set_line_wrap(True)
+        label.set_max_width_chars(60)
+        content.pack_start(label, False, False, 0)
+        view = gtk.TextView()
+        view.set_editable(False)
+        view.set_cursor_visible(False)
+        view.set_wrap_mode(gtk.WrapMode.WORD_CHAR)
+        view.get_buffer().set_text("\n".join(details))
+        set_accessible_name(view, _("Renamed entries and skipped rows"))
+        scroller = gtk.ScrolledWindow()
+        scroller.set_min_content_height(160)
+        scroller.set_max_content_height(320)
+        scroller.set_propagate_natural_height(True)
+        scroller.add(view)
+        content.pack_start(scroller, True, True, 0)
+        dialog.connect("response", lambda widget, _response: widget.destroy())
+        dialog.connect("destroy", lambda widget: self._forget_import_report(widget))
+        self._close_import_report()
+        self._import_report = dialog
+        dialog.show_all()
+        return dialog
+
+    def _forget_import_report(self, dialog) -> None:
+        if self._import_report is dialog:
+            self._import_report = None
+
+    def _close_import_report(self) -> None:
+        """The report names entries, so it goes when the vault locks."""
+        dialog = self._import_report
+        self._import_report = None
+        if dialog is not None:
+            dialog.destroy()
 
     def on_export_csv(self, *_args) -> None:
         gtk = self.gtk
@@ -6657,7 +6839,7 @@ class PasswordWindow:
             from gi.repository import GLib
 
             try:
-                results = check_passwords_pwned(
+                results = check_breaches(
                     passwords,
                     fetch_range=lambda prefix: fetch_hibp_range(prefix, user_agent=HIBP_USER_AGENT),
                 )
@@ -6676,19 +6858,23 @@ class PasswordWindow:
 
     def _breach_check_finished(
         self,
-        results: dict[str, int] | None,
+        found: BreachResults | None,
         error: str | None,
         focus_name: str | None,
     ) -> bool:
         self._breach_check_running = False
         self.check_breaches_button.set_sensitive(True)
+        if found is not None and not found.counts:
+            # Nothing could be checked: report why, as before.
+            error = found.problem or _("Could not finish the breach check.")
         if error:
             self.status.set_text(error)
             if self.section == "saved":
                 self.manager_message.set_text(error)
                 self.manager_message.show()
             return False
-        assert results is not None
+        assert found is not None
+        results = found.counts
         self.breach_counts.update(results)
         hit_names = [
             item.name
@@ -6726,6 +6912,12 @@ class PasswordWindow:
                     checked,
                 ).format(checked=checked, hits=hits, named=named)
             )
+        if found.failed:
+            message += " " + ngettext(
+                "{count} password could not be checked ({problem}). Check again to finish.",
+                "{count} passwords could not be checked ({problem}). Check again to finish.",
+                found.failed,
+            ).format(count=found.failed, problem=found.problem.rstrip("."))
         self.status.set_text(message)
         self._refresh_saved_rows()
         if self.section == "dashboard":
@@ -7099,6 +7291,21 @@ class PasswordWindow:
                     added=outcome.added, updated=outcome.updated, removed=outcome.removed
                 )
             )
+        if outcome.conflicts:
+            parts.append(
+                ngettext(
+                    "{count} entry changed here was also changed or removed on another device. "
+                    "The newer change was kept; a password it replaced is under Previous.",
+                    "{count} entries changed here were also changed or removed on another device. "
+                    "The newer changes were kept; passwords they replaced are under Previous.",
+                    outcome.conflicts,
+                ).format(count=outcome.conflicts)
+            )
+        if outcome.clamped:
+            parts.append(
+                _("A device's clock is ahead, so its changes were dated 10 minutes from now. "
+                  "Check the date and time on your devices.")
+            )
         if outcome.other_passphrase:
             parts.append(
                 ngettext(
@@ -7118,52 +7325,111 @@ class PasswordWindow:
         return " ".join(parts)
 
     def run_folder_sync(self, *, manual: bool = False) -> bool:
-        """Merge with the other devices' files in the sync folder. Returns True when it ran.
+        """Merge with the other devices' files in the sync folder. Returns True when it started.
 
-        Automatic runs wait while a dialog is open, since its caller writes with
-        the list it read before the dialog.
+        Reading, decrypting and merging the folder run on a worker thread. The GTK
+        thread then saves the merged list and writes this device's copy, only if the
+        vault, its key, the sync settings and the list are still the ones the worker
+        started from; otherwise nothing is written and the sync runs again. Automatic
+        runs wait while a dialog is open, and any run waits to apply while a dialog
+        opened since it started is open, since the dialog's caller writes with the
+        list it read before.
         """
         settings = self.folder_settings
         if not settings.folder or self.vault_key is None or self._folder_syncing:
             return False
-        if not manual and self._open_modal_windows():
+        already_open = self._open_modal_windows()
+        if not manual and already_open:
             return False
         self._folder_syncing = True
-        try:
+        key = self.vault_key
+        local = list(self.saved)
+        cache = self._peer_cache
+
+        def work() -> tuple[folder_sync.SyncPlan | None, str]:
             try:
-                outcome = folder_sync.sync_folder(Path(settings.folder), settings, self.vault_key, self.saved)
+                return folder_sync.plan_sync(Path(settings.folder), settings, key, local, cache=cache), ""
             except ValueError as exc:
-                self._folder_note(str(exc))
-                return True
+                return None, str(exc)
             except OSError:
-                self._folder_note(_("Could not write to the sync folder. Check that it still exists and is writable."))
-                return True
-            if outcome.items is not None:
-                # The new base is stored only after the merged list is saved here, so a
-                # failed save makes the next run read this device's file as a peer
-                # instead of counting what it lacks as deletions.
-                try:
-                    self._commit_vault(outcome.items)
-                except VaultChangedError as exc:
-                    self._folder_note(str(exc))
-                    return True
-                except (OSError, ValueError):
-                    self._folder_note(_("Could not save the synced passwords on this computer."))
-                    return True
-                self.saved = outcome.items
-                names = {item.name for item in outcome.items}
-                self.revealed_names &= names
-                self.expanded_entries &= names
-                self._refresh_saved_rows()
-                if self.section == "dashboard":
-                    self._refresh_dashboard()
-            self._store_folder_settings(outcome.settings)
-            self.folder_outcome = outcome
-            self._folder_note(self._folder_summary(outcome))
-            self._show_folder_settings()
+                return None, _("Could not write to the sync folder. Check that it still exists and is writable.")
+            except Exception:
+                # The GTK thread must always hear back, or sync would stay marked running.
+                return None, _("Sync stopped because of an unexpected error. It will try again later.")
+
+        def apply(result: tuple[folder_sync.SyncPlan | None, str]) -> bool:
+            if any(window not in already_open for window in self._open_modal_windows()):
+                from gi.repository import GLib
+
+                GLib.timeout_add(500, lambda: apply(result))  # Apply once the dialog has closed.
+                return False
+            try:
+                self._apply_folder_sync(settings, key, local, *result)
+            finally:
+                self._folder_syncing = False
+            return False
+
+        if self._folder_sync_inline:
+            apply(work())
             return True
-        finally:
-            self._folder_syncing = False
+
+        from gi.repository import GLib
+
+        def run() -> None:
+            result = work()
+            GLib.idle_add(lambda: apply(result))
+
+        threading.Thread(target=run, name="folder-sync", daemon=True).start()
+        return True
+
+    def _apply_folder_sync(
+        self,
+        settings: folder_sync.SyncSettings,
+        key,
+        local: list[SavedPassword],
+        plan: folder_sync.SyncPlan | None,
+        problem: str,
+    ) -> None:
+        if self.vault_key is not key or self.folder_settings != settings:
+            # Locked, rekeyed or sync settings changed while the worker ran. Nothing
+            # was written, so the folder and the settings still agree.
+            return
+        if plan is None:
+            self._folder_note(problem)
+            return
+        if self.saved != local:
+            # Edited here while the worker ran: merge again with the edit.
+            self._schedule_folder_sync()
+            return
+        items = plan.outcome.items
+        if items is not None:
+            # Save the merged list before publishing it, so a failed save leaves this
+            # device's file and stored base as they were.
+            self._folder_syncing = True
+            try:
+                self._commit_vault(items)
+            except VaultChangedError as exc:
+                self._folder_note(str(exc))
+                return
+            except (OSError, ValueError):
+                self._folder_note(_("Could not save the synced passwords on this computer."))
+                return
+            self.saved = items
+            names = {item.name for item in items}
+            self.revealed_names &= names
+            self.expanded_entries &= names
+            self._refresh_saved_rows()
+            if self.section == "dashboard":
+                self._refresh_dashboard()
+        try:
+            outcome = folder_sync.publish_sync(plan)
+        except OSError:
+            self._folder_note(_("Could not write to the sync folder. Check that it still exists and is writable."))
+            return
+        self._store_folder_settings(outcome.settings)
+        self.folder_outcome = outcome
+        self._folder_note(self._folder_summary(outcome))
+        self._show_folder_settings()
 
     def on_choose_sync_folder(self, *_args) -> None:
         gtk = self.gtk
@@ -7892,6 +8158,8 @@ class PasswordWindow:
                             )
                             return False
                         rewritten = True
+                    else:
+                        self.status.set_text(LEGACY_READ_ONLY_MESSAGE)
                 self.vault_key = material
                 if not rewritten:
                     # The setter fingerprints the file as it is now; the items came from blob.
@@ -8088,7 +8356,16 @@ class PasswordWindow:
             self.show_section("saved")
 
     def _lock_saved(self) -> None:
+        self.flush_last_used()
+        self._last_used_pending = False
+        if self._last_used_source:
+            from gi.repository import GLib
+
+            GLib.source_remove(self._last_used_source)
+            self._last_used_source = 0
         self.clear_pending_clipboard()
+        self._peer_cache = folder_sync.PeerCache()
+        self._close_import_report()
         self.vault_key = None
         self.saved = []
         self.removed_entry = None
@@ -8155,28 +8432,57 @@ class PasswordWindow:
             self._sync_note(message)
 
     def on_copy_saved_secret(self, item: SavedPassword, text: str) -> None:
-        """Copy a field from a saved entry and mark that entry as recently used."""
+        """Copy a field from a saved entry and mark that entry as recently used.
+
+        The stamp is kept in memory and saved with the next change, at lock or quit,
+        or within LAST_USED_FLUSH_SECONDS, so copying does not rewrite the vault
+        (and wake every synced device) each time.
+        """
         self.on_copy_text(text)
         if self.vault_key is None or not text:
             return
         current = next((entry for entry in self.saved if entry.name == item.name), None)
         if current is None:
             return
-        try:
-            updated = touch_last_used(self.saved, current)
-            self._commit_vault(updated)
-        except (OSError, ValueError):
-            return
-        self.saved = updated
+        self.saved = touch_last_used(self.saved, current)
+        self._last_used_pending = True
+        self._arm_last_used_flush()
         if self.saved_sort_mode == SAVED_SORT_RECENT:
             self._refresh_saved_rows()
         elif self.section == "dashboard":
             self._refresh_dashboard()
 
+    def _arm_last_used_flush(self) -> None:
+        from gi.repository import GLib
+
+        if not self._last_used_source:
+            self._last_used_source = GLib.timeout_add_seconds(LAST_USED_FLUSH_SECONDS, self._last_used_timer)
+
+    def _last_used_timer(self) -> bool:
+        self._last_used_source = 0
+        if self._open_modal_windows():
+            # A dialog's caller writes with the list it read before; try again later.
+            self._arm_last_used_flush()
+            return False
+        self.flush_last_used()
+        return False
+
+    def flush_last_used(self) -> None:
+        """Save "last used" stamps kept in memory. Any vault write saves them too."""
+        if not self._last_used_pending or self.vault_key is None:
+            return
+        self._last_used_pending = False
+        try:
+            self._commit_vault(self.saved)
+        except VaultChangedError:
+            pass  # The file changed elsewhere and was reloaded; these stamps are dropped.
+        except (OSError, ValueError):
+            self._last_used_pending = True
+
     def _prepare_new_save(self, label, passwords):
         names = [label] if len(passwords) == 1 else [f"{label} {i}" for i in range(1, len(passwords) + 1)]
-        targets = {name.casefold() for name in names}
-        conflicts = [item.name for item in self.saved if item.name.casefold() in targets]
+        targets = {name_key(name) for name in names}
+        conflicts = [item.name for item in self.saved if name_key(item.name) in targets]
         confirmed = False
         if conflicts:
             dialog = self.gtk.MessageDialog(transient_for=self.window, modal=True,
@@ -8563,7 +8869,7 @@ class PasswordWindow:
                 problem.set_text(str(exc))
                 continue
             if any(
-                entry.name.casefold() == edited.name.casefold() and entry.name != item.name for entry in self.saved
+                name_key(entry.name) == name_key(edited.name) and entry.name != item.name for entry in self.saved
             ):
                 problem.set_text(_("Another saved password already uses that name."))
                 continue

@@ -12,6 +12,10 @@ deletion. For each name the newest stamp wins, a deletion wins over versions tha
 are not newer, and the passwords of the versions that lose move to its history.
 Every device applies the same rules to the same files, so all of them settle on
 the same list. Android's FolderSync.kt follows these rules exactly.
+
+A stamp later than this device's clock plus MAX_CLOCK_SKEW is read as that bound,
+so a device whose clock runs ahead cannot win every later edit. The lowered stamp
+is what this device publishes.
 """
 
 from __future__ import annotations
@@ -22,12 +26,12 @@ import os
 import re
 import secrets
 import sys
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from i18n import _
-from vault_model import PasswordRevision, SavedPassword, utc_now
+from vault_model import PasswordRevision, SavedPassword, distinct_names, utc_now
 
 SYNC_FORMAT = "local-password-sync"
 SYNC_VERSION = 1
@@ -41,6 +45,7 @@ MAX_SYNC_FILE = 32 * 1024 * 1024
 DELETION_DAYS = 180
 MAX_DELETIONS = 5000
 MAX_HISTORY = 5
+MAX_CLOCK_SKEW = timedelta(minutes=10)
 # Windows opens os.open descriptors in text mode, which would turn each \n byte of a
 # sealed file into \r\n.
 _BINARY = getattr(os, "O_BINARY", 0)
@@ -72,6 +77,11 @@ class MergeResult:
     added: int
     updated: int
     removed: int
+    # Names edited here since the last sync that a newer edit or deletion elsewhere
+    # replaced (the password edited here moves to history), and stamps lowered to
+    # now + MAX_CLOCK_SKEW.
+    conflicts: int = 0
+    clamped: int = 0
 
 
 @dataclass(frozen=True)
@@ -85,6 +95,40 @@ class SyncOutcome:
     other_passphrase: int = 0
     unreadable: int = 0
     wrote: bool = False
+    conflicts: int = 0
+    clamped: int = 0
+
+
+@dataclass
+class PeerCache:
+    """Peer copies already read with one key, so files that did not change are not opened again.
+
+    Each file is keyed by its size, times and inode (a sync app replacing a file gives
+    it a new inode or change time even when its size and mtime match). None records a copy sealed
+    with another passphrase. Files that could not be read are not kept, so they are
+    tried again. Drop the cache when the vault locks: it holds the key it was read with.
+    """
+
+    owner: object = None
+    files: dict[str, tuple[tuple[int, ...], DeviceCopy | None]] = field(default_factory=dict)
+
+
+def _file_stamp(path: Path) -> tuple[int, ...] | None:
+    try:
+        info = path.lstat()
+    except OSError:
+        return None
+    return info.st_size, info.st_mtime_ns, info.st_ctime_ns, info.st_ino
+
+
+@dataclass(frozen=True)
+class SyncPlan:
+    """A merge ready to publish: its outcome, and the copy publish_sync writes."""
+
+    outcome: SyncOutcome
+    own_path: Path
+    blob: bytes | None
+    stale: Path | None
 
 
 def settings_path() -> Path:
@@ -223,6 +267,11 @@ def _merge_history(winner: SavedPassword, losers: list[SavedPassword], replaced_
     return tuple(revisions)
 
 
+def _stamp_ceiling(now: str) -> str:
+    moment = datetime.strptime(now, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+    return (moment + MAX_CLOCK_SKEW).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
 def _stamp_floor(now: str) -> str:
     moment = datetime.strptime(now, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
     return (moment - timedelta(days=DELETION_DAYS)).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -237,18 +286,30 @@ def merge(
 ) -> MergeResult:
     """Merge this device's list with the other devices' copies. Pure; touches no files."""
     base_entries = base.entries if base else {}
-    deleted: dict[str, str] = dict(base.deleted) if base else {}
+    ceiling = _stamp_ceiling(now)
+    clamped = 0
+
+    def bound(stamp: str) -> str:
+        nonlocal clamped
+        if stamp > ceiling:
+            clamped += 1
+            return ceiling
+        return stamp
+
+    deleted: dict[str, str] = {name: bound(when) for name, when in base.deleted.items()} if base else {}
 
     ours: dict[str, tuple[dict, str]] = {}
     local_json: dict[str, dict] = {}
+    edited: set[str] = set()
     for item in local:
         entry = _to_json(item)
         local_json[item.name] = entry
         previous = base_entries.get(item.name)
-        if previous is not None:
-            stamp = previous[1] if _same(previous[0], entry) else now
+        if previous is not None and _same(previous[0], entry):
+            stamp = bound(previous[1])
         else:
-            stamp = item.modified or item.created
+            stamp = now if previous is not None else bound(item.modified or item.created)
+            edited.add(item.name)
         ours[item.name] = (entry, stamp)
     for name in base_entries:
         if name not in ours:
@@ -264,24 +325,40 @@ def merge(
             if name not in versions:
                 versions[name] = []
                 order.append(name)
-            versions[name].append((_to_json(_from_json(entry)), stamp))
+            versions[name].append((_to_json(_from_json(entry)), bound(stamp)))
         for name, when in peer.deleted.items():
+            when = bound(when)
             if when > deleted.get(name, ""):
                 deleted[name] = when
 
     items: list[SavedPassword] = []
     published: dict[str, tuple[dict, str]] = {}
+    conflicts = 0
     for name in order:
         ranked = sorted(versions[name], key=_version_key, reverse=True)
         winner_json, stamp = ranked[0]
+        lost_here = name in edited and not _same(winner_json, local_json[name])
         if deleted.get(name, "") >= stamp and name in deleted:
+            conflicts += name in edited
             continue
+        conflicts += lost_here
         winner = _from_json(winner_json)
         losers = [_from_json(entry) for entry, _stamp in ranked[1:]]
         last_used = max([winner.last_used, *(loser.last_used for loser in losers)])
         merged = replace(winner, history=_merge_history(winner, losers, stamp), last_used=last_used)
         items.append(merged)
         published[name] = (_to_json(merged), stamp)
+
+    # Two devices can each create a name that differs only in letter case. Rename
+    # the same one every device would, publish it under the new name, and mark
+    # the old name deleted so the other devices drop it instead of renaming again.
+    unique = distinct_names(items)
+    for before, after in zip(items, unique):
+        if before.name != after.name:
+            del published[before.name]
+            published[after.name] = (_to_json(after), now)
+            deleted[before.name] = max(deleted.get(before.name, ""), now)
+    items = unique
 
     floor = _stamp_floor(now)
     kept = sorted(
@@ -300,7 +377,7 @@ def merge(
                                    or entry.get("last_used", "") != local_json[name].get("last_used", ""))
     )
     copy = DeviceCopy(device, now, published, dict(kept))
-    return MergeResult(items, copy, added, updated, removed)
+    return MergeResult(items, copy, added, updated, removed, conflicts, clamped)
 
 
 def encode_copy(copy: DeviceCopy) -> bytes:
@@ -403,11 +480,31 @@ def sync_folder(
     local: list[SavedPassword],
     *,
     now: str | None = None,
+    cache: PeerCache | None = None,
 ) -> SyncOutcome:
     """Merge with every device's copy in [folder], then publish this device's copy.
 
     Returns the new local list in ``items`` (None when nothing changed here) and
     the settings to store. Copies sealed with another passphrase are counted, not read.
+    """
+    return publish_sync(plan_sync(folder, settings, material, local, now=now, cache=cache))
+
+
+def plan_sync(
+    folder: Path,
+    settings: SyncSettings,
+    material,
+    local: list[SavedPassword],
+    *,
+    now: str | None = None,
+    cache: PeerCache | None = None,
+) -> SyncPlan:
+    """Read and merge every device's copy in [folder] and seal this device's new copy.
+
+    Writes nothing: publish_sync writes the copy, once the caller has saved the
+    merged list (or found it has nothing to save). With a [cache], peer files that did
+    not change since the last run are not read or decrypted again. Safe to run off
+    the UI thread: it only reads the folder and its arguments.
     """
     from password_app import same_key_bytes, seal_bytes
 
@@ -439,9 +536,23 @@ def sync_folder(
         device = new_device_id()
         own_path = folder / file_name(device)
 
+    if cache is not None and cache.owner is not material:
+        cache.owner = material
+        cache.files.clear()
+    seen: set[str] = set()
     peers: list[DeviceCopy] = []
     other_passphrase = unreadable = 0
     for path in peer_files(folder, device):
+        stamp = _file_stamp(path)
+        known = cache.files.get(str(path)) if cache is not None else None
+        if known is not None and stamp is not None and known[0] == stamp:
+            seen.add(str(path))
+            if known[1] is None:
+                other_passphrase += 1
+                continue
+            peers.append(known[1])
+            stale_merged = stale_merged or path == stale
+            continue
         blob = _read(path)
         if blob is None:
             unreadable += 1
@@ -453,14 +564,24 @@ def sync_folder(
             continue
         if raw is None:
             other_passphrase += 1
+            if cache is not None and stamp is not None:
+                cache.files[str(path)] = (stamp, None)
+                seen.add(str(path))
             continue
         try:
-            peers.append(decode_copy(raw))
+            copy = decode_copy(raw)
         except ValueError:
             unreadable += 1
             continue
+        peers.append(copy)
+        if cache is not None and stamp is not None:
+            cache.files[str(path)] = (stamp, copy)
+            seen.add(str(path))
         if path == stale:
             stale_merged = True
+    if cache is not None:
+        for gone in set(cache.files) - seen:
+            del cache.files[gone]
 
     result = merge(local, base, peers, device, now)
     changed_here = result.added or result.updated or result.removed
@@ -468,16 +589,7 @@ def sync_folder(
     if base is not None:
         publish = encode_copy(replace(result.copy, written="")) != encode_copy(replace(base, written=""))
     written = "" if collided else settings.written
-    if publish:
-        blob = seal_bytes(material, encode_copy(result.copy))
-        _write_atomic(own_path, blob)
-        written = hashlib.sha256(blob).hexdigest()
-    if stale is not None and stale_merged:
-        try:
-            stale.unlink()
-        except OSError:
-            pass
-    return SyncOutcome(
+    outcome = SyncOutcome(
         items=result.items if changed_here else None,
         settings=SyncSettings(str(folder), device, written),
         added=result.added,
@@ -487,7 +599,29 @@ def sync_folder(
         other_passphrase=other_passphrase,
         unreadable=unreadable,
         wrote=publish,
+        conflicts=result.conflicts,
+        clamped=result.clamped,
     )
+    blob = seal_bytes(material, encode_copy(result.copy)) if publish else None
+    return SyncPlan(outcome, own_path, blob, stale if stale is not None and stale_merged else None)
+
+
+def publish_sync(plan: SyncPlan) -> SyncOutcome:
+    """Write this device's copy that [plan] prepared and remove the file it replaces.
+
+    Returns the outcome with the settings to store. Raises OSError when the write
+    fails; then store nothing, and the next run reads the old file as before.
+    """
+    written = plan.outcome.settings.written
+    if plan.blob is not None:
+        _write_atomic(plan.own_path, plan.blob)
+        written = hashlib.sha256(plan.blob).hexdigest()
+    if plan.stale is not None:
+        try:
+            plan.stale.unlink()
+        except OSError:
+            pass
+    return replace(plan.outcome, settings=replace(plan.outcome.settings, written=written))
 
 
 def unlock_other_copy(folder: Path, settings: SyncSettings, material, secret: str):

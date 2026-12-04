@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 import password_app as app  # noqa: E402
+from legacy_vault import legacy_key, seal_legacy  # noqa: E402
 
 OUT = ROOT / "android/vault/src/test/resources/format_vectors.json"
 N = 2**14
@@ -74,8 +75,12 @@ def seal(label: str, recovery: str | None, n: int = N, encode=app._encode_saved)
         patch.object(app.os, "urandom", Seeded(label)),
         patch.object(app, "_encode_saved", encode),
     ):
+        if recovery is None:
+            material = legacy_key(PASSPHRASE, n=n)
+            return seal_legacy(material, ENTRIES), material
         material = app.new_vault_key(PASSPHRASE, recovery, n=n)
-        path = app.write_vault(material, ENTRIES, Path(directory) / "saved.vault", auto_backup=False)
+        path = Path(directory) / "saved.vault"
+        app.write_vault(material, ENTRIES, path, auto_backup=False)
         return path.read_bytes(), material
 
 

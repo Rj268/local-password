@@ -1,0 +1,88 @@
+{
+ "about": "CSV import and merge reports shared by tests/test_import_report.py and ImportReportTest.kt. Rows count the header as row 1.",
+ "csv": {
+  "text": "name,password,url,notes\nMail,one,https://mail.example,\nNo password,,,\n\"Two lines\",\"first\nsecond\",,\nmail,two,,\nLong URL,three,https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,\n,four,https://shop.example,\nNotes,five,,\"line one\nline two\"\n",
+  "names": [
+   "Mail",
+   "mail (imported)",
+   "https://shop.example",
+   "Notes"
+  ],
+  "skipped": [
+   [
+    3,
+    "no_password"
+   ],
+   [
+    4,
+    "multiline_password"
+   ],
+   [
+    6,
+    "invalid_field"
+   ]
+  ],
+  "renamed": [
+   [
+    "mail",
+    "mail (imported)"
+   ]
+  ]
+ },
+ "merge": {
+  "local": [
+   [
+    "Mail",
+    "one"
+   ],
+   [
+    "Bank",
+    "b"
+   ]
+  ],
+  "expect": [
+   [
+    "Mail",
+    "one"
+   ],
+   [
+    "Bank",
+    "b"
+   ],
+   [
+    "mail (imported)",
+    "two"
+   ],
+   [
+    "https://shop.example",
+    "four"
+   ],
+   [
+    "Notes",
+    "five"
+   ]
+  ],
+  "added": 3,
+  "matched": 1,
+  "renamed": []
+ },
+ "csv_blank_rows": {
+  "text": "name,password\n\n,,\nA,1\n , \nB,\r\nC,2,extra\n",
+  "names": [
+   "A",
+   "C"
+  ],
+  "skipped": [
+   [
+    3,
+    "no_password"
+   ],
+   [
+    4,
+    "no_password"
+   ]
+  ],
+  "renamed": [],
+  "why": "rows with every cell empty are not counted; a row of spaces is"
+ }
+}

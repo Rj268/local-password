@@ -129,6 +129,37 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
 
     // Parsed entries from a CSV chosen before any vault exists; createVault seals these instead.
     private var pendingCsvItems: List<SavedPassword>? = null
+    private var pendingCsvReport: List<String> = emptyList()
+
+    /** Renamed entries and skipped rows from the last import, shown until dismissed. */
+    var importReport by mutableStateOf<List<String>>(emptyList())
+        private set
+
+    fun dismissImportReport() {
+        importReport = emptyList()
+    }
+
+    /** Extra sentences for an import's status, and one line per rename or skipped row. */
+    private fun importDetails(
+        report: MergeReport,
+        skipped: List<SkippedRow> = emptyList(),
+        renamedInFile: List<Pair<String, String>> = emptyList()
+    ): Pair<String, List<String>> {
+        val sentences = mutableListOf<String>()
+        if (report.matched > 0) sentences.add(plural(R.plurals.import_already_saved, report.matched))
+        if (skipped.isNotEmpty()) sentences.add(plural(R.plurals.import_rows_skipped, skipped.size))
+        val lines = (renamedInFile + report.renamed).map { (old, new) -> text(R.string.import_renamed_line, old, new) }
+        val rows = skipped.map {
+            when (it.reason) {
+                SKIP_NO_PASSWORD -> text(R.string.import_row_no_password, it.row)
+                SKIP_MULTILINE_PASSWORD -> text(R.string.import_row_line_break, it.row)
+                else -> text(R.string.import_row_problem, it.row, it.detail)
+            }
+        }
+        return sentences.joinToString(" ") to lines + rows
+    }
+
+    private fun withExtra(status: String, extra: String): String = if (extra.isEmpty()) status else "$status $extra"
     var askUnlock by mutableStateOf(false)
     var askChangeCurrent by mutableStateOf(false)
     var askChangeNew by mutableStateOf(false)
@@ -353,18 +384,39 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         return ClipboardGuard.seconds(stored)
     }
 
+    /**
+     * Copies [text] and marks [item] as used. The stamp is shown now and saved with the
+     * next change, when the app locks or goes to the background, or within
+     * LAST_USED_FLUSH_MILLIS, so copying does not rewrite the vault each time.
+     */
     fun copySavedSecret(item: SavedPassword, text: String) {
         copy(text)
         if (text.isEmpty()) return
         val currentOpen = opened ?: return
         val current = currentOpen.items.firstOrNull { it.name == item.name } ?: return
+        val stamp = Vault.utcNow()
+        writer.remember(current.name, stamp)
+        saved = VaultWriter.withStamps(saved, mapOf(current.name to stamp))
+        if (lastUsedFlushJob?.isActive != true) {
+            lastUsedFlushJob = viewModelScope.launch {
+                delay(LAST_USED_FLUSH_MILLIS)
+                flushLastUsed()
+            }
+        }
+    }
+
+    private var lastUsedFlushJob: kotlinx.coroutines.Job? = null
+
+    /** Saves last-used stamps kept in memory into [open], the open vault by default. */
+    private fun flushLastUsed(open: OpenVault? = opened) {
+        lastUsedFlushJob?.cancel()
+        lastUsedFlushJob = null
+        if (open == null || !writer.hasPendingLastUsed) return
         viewModelScope.launch {
             try {
-                writer.update { items ->
-                    Vault.touchLastUsed(items, VaultWriter.entryNamed(items, current.name))
-                }
+                writer.flush(open)
             } catch (_: VaultException) {
-                // Copy already succeeded; leave last-used alone if sealing fails.
+                // The copy already worked; the stamps wait for the next write.
             }
         }
     }
@@ -396,6 +448,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     fun cancelNewVault() {
         askNewPassphrase = false
         pendingCsvItems = null
+        pendingCsvReport = emptyList()
     }
 
     fun createVault(passphrase: String, confirm: String) {
@@ -425,6 +478,8 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                 if (imported != null) {
                     section = "saved"
                     status = plural(R.plurals.imported_entries_from_csv, imported.size)
+                    importReport = pendingCsvReport
+                    pendingCsvReport = emptyList()
                 } else {
                     status = text(R.string.saved)
                 }
@@ -506,6 +561,8 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun closeOpenVault() {
+        // The stamps are written with the vault that was open, even though it closes now.
+        flushLastUsed(opened)
         stopFolderSync()
         askJoinPassphrase = false
         pendingJoin?.dek?.fill(0)
@@ -537,6 +594,8 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         askUnlock = false
         askNewPassphrase = false
         pendingCsvItems = null
+        pendingCsvReport = emptyList()
+        importReport = emptyList()
         askChangeCurrent = false
         askChangeNew = false
         askEnableBiometric = false
@@ -544,6 +603,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun scheduleBackgroundLock() {
+        flushLastUsed()
         stopFolderSync()
         authenticationGeneration++
         biometricUnlockCipher = null
@@ -1273,7 +1333,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                         Vault.normalizeEntry(base.copy(modified = now))
                     }
                     if (stamped.name != previous.name &&
-                        items.any { it.name != previous.name && it.name.equals(stamped.name, ignoreCase = true) }
+                        items.any { it.name != previous.name && Vault.nameKey(it.name) == Vault.nameKey(stamped.name) }
                     ) {
                         throw VaultException(text(R.string.another_saved_password_already_uses_that))
                     }
@@ -1461,9 +1521,11 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                 busy = true
                 error = ""
                 try {
-                    val incoming = withContext(Dispatchers.Default) { Vault.parsePasswordCsv(text) }
-                    pendingCsvItems = Vault.mergeEntries(emptyList(), incoming, conflictSuffix = " (imported)").first
-                    status = plural(R.plurals.choose_passphrase_for_imported_entries, incoming.size)
+                    val parsed = withContext(Dispatchers.Default) { Vault.readPasswordCsv(text) }
+                    pendingCsvItems = parsed.items
+                    val (extra, lines) = importDetails(MergeReport(), parsed.skipped, parsed.renamed)
+                    pendingCsvReport = lines
+                    status = withExtra(plural(R.plurals.choose_passphrase_for_imported_entries, parsed.items.size), extra)
                     askNewPassphrase = true
                 } catch (exc: VaultException) {
                     error = exc.message ?: text(R.string.could_not_import_that_csv_file)
@@ -1483,22 +1545,23 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
             busy = true
             error = ""
             try {
-                val incoming = withContext(Dispatchers.Default) { Vault.parsePasswordCsv(text) }
-                var before = 0
-                var splits = 0
-                val next = writer.update { items ->
-                    before = items.size
-                    val (merged, renamed) = Vault.mergeEntries(items, incoming, conflictSuffix = " (imported)")
-                    splits = renamed
+                val parsed = withContext(Dispatchers.Default) { Vault.readPasswordCsv(text) }
+                var report = MergeReport()
+                writer.update { items ->
+                    val (merged, done) = Vault.mergeWithReport(items, parsed.items, conflictSuffix = " (imported)")
+                    report = done
                     merged
                 } ?: return@launch
                 section = "saved"
-                val added = next.size - before
-                status = if (splits > 0) {
-                    plural(R.plurals.imported_new_entries_renamed, added, splits)
+                val splits = report.renamed.size + parsed.renamed.size
+                val summary = if (splits > 0) {
+                    plural(R.plurals.imported_new_entries_renamed, report.added, splits)
                 } else {
-                    plural(R.plurals.imported_new_entries_from_csv, added)
+                    plural(R.plurals.imported_new_entries_from_csv, report.added)
                 }
+                val (extra, lines) = importDetails(report, parsed.skipped, parsed.renamed)
+                status = withExtra(summary, extra)
+                importReport = lines
             } catch (exc: VaultException) {
                 error = exc.message ?: text(R.string.could_not_import_that_csv_file)
             } finally {
@@ -1718,18 +1781,19 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun finishMerge(incoming: List<SavedPassword>) {
-        var splits = 0
+        var report = MergeReport()
         val done = {
-            val extra = when (splits) {
+            val extra = when (report.renamed.size) {
                 0 -> ""
                 1 -> text(R.string.one_name_differed_so_both_copies)
-                else -> text(R.string.names_differed_so_both_copies_were, splits)
+                else -> text(R.string.names_differed_so_both_copies_were, report.renamed.size)
             }
+            importReport = importDetails(report).second
             text(R.string.passwords_arrived_the_passphrase_was_not, extra)
         }
         replace(done) { items ->
-            val (merged, renamed) = Vault.mergeSaved(items, incoming)
-            splits = renamed
+            val (merged, result) = Vault.mergeSavedWithReport(items, incoming)
+            report = result
             merged
         }
         section = "saved"
@@ -1869,6 +1933,8 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         if (outcome.items != null && outcome.added + outcome.updated + outcome.removed > 0) {
             parts += text(R.string.sync_changes_here, outcome.added, outcome.updated, outcome.removed)
         }
+        if (outcome.conflicts > 0) parts += plural(R.plurals.sync_conflicts, outcome.conflicts)
+        if (outcome.clamped > 0) parts += text(R.string.sync_clock_ahead)
         if (outcome.otherPassphrase > 0) parts += plural(R.plurals.sync_other_passphrase, outcome.otherPassphrase)
         if (outcome.unreadable > 0) parts += plural(R.plurals.sync_unreadable, outcome.unreadable)
         return parts.joinToString(" ")
@@ -2022,7 +2088,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     private fun persist(currentOpen: OpenVault) {
         val now = Vault.utcNow()
         val label = Vault.cleanName(name)
-        val existing = currentOpen.items.firstOrNull { it.name.equals(label, ignoreCase = true) }
+        val existing = currentOpen.items.firstOrNull { Vault.nameKey(it.name) == Vault.nameKey(label) }
         if (existing != null) {
             pendingSaveReplacement = existing to current
             return
@@ -2108,6 +2174,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         private const val PREF_SYNC_DEVICE = "sync_device"
         private const val PREF_SYNC_WRITTEN = "sync_written"
         private const val FOLDER_SYNC_SECONDS = 45
+        private const val LAST_USED_FLUSH_MILLIS = 5 * 60 * 1000L
         private const val PREF_CLIPBOARD_CLEAR_SECONDS = "clipboard_clear_seconds"
     }
 }

@@ -17,6 +17,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import password_app
+from tools.legacy_vault import legacy_key, write_legacy
 from browser_bridge import BrowserSession
 
 
@@ -261,7 +262,7 @@ class VaultTests(unittest.TestCase):
     def test_vault_round_trip_hides_the_password(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "saved.vault"
-            material = password_app.new_vault_key("a-long-secret", n=2**14)
+            material = password_app.new_vault_key("a-long-secret", password_app.new_recovery_key(), n=2**14)
             password_app.write_vault(material, self._items(), path)
             blob = path.read_bytes()
             self.assertNotIn(b"Email", blob)
@@ -278,7 +279,7 @@ class VaultTests(unittest.TestCase):
     def test_wrong_passphrase_does_not_unlock(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "saved.vault"
-            material = password_app.new_vault_key("a-long-secret", n=2**14)
+            material = password_app.new_vault_key("a-long-secret", password_app.new_recovery_key(), n=2**14)
             password_app.write_vault(material, self._items(), path)
             with self.assertRaises(ValueError) as caught:
                 password_app.open_vault("another-secret", path)
@@ -294,7 +295,7 @@ class VaultTests(unittest.TestCase):
             plain = Path(directory) / "saved.txt"
             write_legacy_plaintext(self._items(), plain)
             vault = Path(directory) / "saved.vault"
-            material = password_app.new_vault_key("a-long-secret", n=2**14)
+            material = password_app.new_vault_key("a-long-secret", password_app.new_recovery_key(), n=2**14)
             password_app.write_vault(material, password_app.load_saved_passwords(plain), vault)
             password_app.erase_saved_file(plain)
             self.assertFalse(plain.exists())
@@ -303,7 +304,7 @@ class VaultTests(unittest.TestCase):
 
     def test_short_passphrase_is_refused(self) -> None:
         with self.assertRaises(ValueError):
-            password_app.new_vault_key("short")
+            password_app.new_vault_key("short", password_app.new_recovery_key())
 
     def test_composed_and_decomposed_passphrases_open_the_same_vault(self) -> None:
         composed = unicodedata.normalize("NFC", "contraseña-café")
@@ -952,7 +953,7 @@ class VaultTests(unittest.TestCase):
     def test_optional_fields_round_trip_and_unknown_keys_survive(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "saved.vault"
-            material = password_app.new_vault_key("a-long-secret", n=2**14)
+            material = password_app.new_vault_key("a-long-secret", password_app.new_recovery_key(), n=2**14)
             rich = password_app.SavedPassword(
                 "Email",
                 "secret",
@@ -972,7 +973,7 @@ class VaultTests(unittest.TestCase):
     def test_old_name_password_entries_still_open(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "saved.vault"
-            material = password_app.new_vault_key("a-long-secret", n=2**14)
+            material = password_app.new_vault_key("a-long-secret", password_app.new_recovery_key(), n=2**14)
             password_app.write_vault(
                 material,
                 [password_app.SavedPassword("Email", "secret")],
@@ -2002,7 +2003,7 @@ class AtomicVaultTests(unittest.TestCase):
     def test_failed_replace_preserves_vault_and_removes_temporary_file(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "saved.vault"
-            material = password_app.new_vault_key("test-passphrase", n=2**14)
+            material = password_app.new_vault_key("test-passphrase", password_app.new_recovery_key(), n=2**14)
             original = [password_app.SavedPassword("test", "old-secret")]
             password_app.write_vault(material, original, path)
             before = path.read_bytes()
@@ -2152,8 +2153,8 @@ class VaultBackupTests(unittest.TestCase):
         self.assertEqual(password_app.open_vault("backup-passphrase", kept)[1], replaced)
 
     def test_changing_the_passphrase_keeps_backups_of_a_legacy_vault(self):
-        legacy = password_app.new_vault_key("legacy-passphrase", n=2**14)
-        password_app.write_vault(legacy, [password_app.SavedPassword("Old", "secret-old")], self.path)
+        legacy = legacy_key("legacy-passphrase", n=2**14)
+        write_legacy(legacy, [password_app.SavedPassword("Old", "secret-old")], self.path)
         kept = password_app.backup_vault_file(self.path, reason="before-import")
         items = [password_app.SavedPassword("A", "secret-a")]
         password_app.write_vault(self.material, items, self.path, auto_backup=False)
