@@ -1,0 +1,67 @@
+"""One colour palette: desktop stylesheets come from theme.PALETTE and match the other platforms."""
+
+from __future__ import annotations
+
+import re
+import unittest
+from pathlib import Path
+
+import theme
+
+ROOT = Path(__file__).resolve().parents[1]
+HEX = re.compile(r"#[0-9A-Fa-f]{6}\b")
+
+
+def _kotlin_colors(scheme: str) -> dict[str, str]:
+    """Role → #RRGGBB for one colour scheme in LocalPasswordTheme.kt."""
+    source = (ROOT / "android/app/src/main/java/app/localpassword/LocalPasswordTheme.kt").read_text(encoding="utf-8")
+    body = source.split(f"val {scheme} =", 1)[1].split(")\n\n", 1)[0]
+    return {
+        role: "#" + value[2:].upper()
+        for role, value in re.findall(r"(\w+) = Color\(0x([0-9A-Fa-f]{8})\)", body)
+    }
+
+
+class PaletteTests(unittest.TestCase):
+    def test_every_colour_is_a_six_digit_hex(self) -> None:
+        for name, value in theme.PALETTE.items():
+            with self.subTest(name=name):
+                self.assertRegex(value, r"^#[0-9A-F]{6}$")
+
+    def test_stylesheets_use_only_palette_names(self) -> None:
+        for template in (theme.APP_STYLES, theme.NATIVE_DIALOG_STYLES):
+            self.assertEqual(HEX.findall(template), [])
+            self.assertNotIn("$", theme.render(template))
+        self.assertIn(theme.BRAND, theme.native_dialog_stylesheet())
+        self.assertIn(theme.PALETTE["text"], theme.native_dialog_stylesheet())
+        self.assertIn(theme.PALETTE["background"], theme.native_dialog_stylesheet())
+
+    def test_every_palette_colour_is_used(self) -> None:
+        templates = theme.APP_STYLES + theme.NATIVE_DIALOG_STYLES
+        for name in theme.PALETTE:
+            with self.subTest(name=name):
+                self.assertRegex(templates, rf"\${name}\b")
+
+    def test_desktop_code_names_no_colours_of_its_own(self) -> None:
+        for module in ("password_app.py", "browser_native.py"):
+            with self.subTest(module=module):
+                self.assertEqual(HEX.findall((ROOT / module).read_text(encoding="utf-8")), [])
+
+    def test_brand_green_is_the_same_everywhere(self) -> None:
+        colors = (ROOT / "android/app/src/main/res/values/colors.xml").read_text(encoding="utf-8")
+        self.assertEqual(re.search(r'<color name="green">(#[0-9A-Fa-f]{6})</color>', colors)[1].upper(), theme.BRAND)
+        popup = (ROOT / "extensions/shared/popup.css").read_text(encoding="utf-8")
+        button = re.search(r"\bbutton \{[^}]*background: (#[0-9A-Fa-f]{6})", popup)
+        self.assertEqual(button[1].upper(), theme.BRAND)
+        site = (ROOT / "site/style.css").read_text(encoding="utf-8")
+        self.assertEqual(re.search(r"--brand: (#[0-9A-Fa-f]{6})", site)[1].upper(), theme.BRAND)
+
+    def test_light_background_matches_android(self) -> None:
+        light = _kotlin_colors("EmeraldLight")
+        self.assertEqual(light["background"], theme.PALETTE["background"])
+        dark = _kotlin_colors("EmeraldDark")
+        self.assertEqual(dark["onPrimary"], theme.PALETTE["dark_on_primary"])
+
+
+if __name__ == "__main__":
+    unittest.main()

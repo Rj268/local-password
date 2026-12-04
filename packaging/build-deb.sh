@@ -39,7 +39,9 @@ install -m 0644 \
   "$ROOT/crash_log.py" \
   "$ROOT/totp.py" \
   "$ROOT/browser_bridge.py" \
+  "$ROOT/browser_native.py" \
   "$ROOT/i18n.py" \
+  "$ROOT/theme.py" \
   "$ROOT/eff_large_wordlist.txt" \
   "$ROOT/eff_large_wordlist.LICENSE.txt" \
   "$ROOT/packaging/local-password.svg" \

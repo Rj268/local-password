@@ -88,6 +88,76 @@ class ModuleBoundaryTests(unittest.TestCase):
                 self.assertNotIn(f"\n{name}", source)
 
 
+def _local_imports(entry: str) -> set[str]:
+    """Every repository module ``entry`` reaches through imports, itself included."""
+    import ast
+
+    local = {path.stem for path in ROOT.glob("*.py")}
+    found: set[str] = set()
+    pending = [entry]
+    while pending:
+        name = pending.pop()
+        if name in found:
+            continue
+        found.add(name)
+        tree = ast.parse((ROOT / f"{name}.py").read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                names = [alias.name for alias in node.names]
+            elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+                names = [node.module]
+            else:
+                continue
+            pending.extend(n.split(".")[0] for n in names if n.split(".")[0] in local)
+    return found
+
+
+class PackagingListTests(unittest.TestCase):
+    """Each desktop build lists its modules by hand; none may miss one the app imports."""
+
+    def setUp(self) -> None:
+        self.app = _local_imports("password_app")
+        self.host = _local_imports("browser_native")
+
+    def read(self, path: str) -> str:
+        return (ROOT / path).read_text(encoding="utf-8")
+
+    def assert_lists(self, listed: set[str], needed: set[str]) -> None:
+        self.assertEqual(sorted(needed - listed), [])
+
+    def test_app_reaches_the_browser_dialog_and_palette(self) -> None:
+        self.assertTrue({"browser_native", "theme", "folder_sync", "i18n"} <= self.app)
+
+    def test_debian_package_installs_every_module(self) -> None:
+        import re
+
+        self.assert_lists(set(re.findall(r'"\$ROOT/(\w+)\.py"', self.read("packaging/build-deb.sh"))), self.app)
+        self.assert_lists(
+            set(re.findall(r"'(\w+)\.py'", self.read("packaging/linux/verify-package.py"))), self.app
+        )
+
+    def test_windows_build_and_its_check_name_every_module(self) -> None:
+        import re
+
+        listed = set(re.findall(r"--hidden-import (\w+)", self.read("packaging/windows/build.sh")))
+        self.assert_lists(listed | {"password_app"}, self.app)
+        loop = re.search(r"for module in ([\w ]+); do", self.read(".github/workflows/tests.yml"))
+        self.assert_lists(set(loop[1].split()), self.app)
+
+    def test_macos_build_names_every_module(self) -> None:
+        import re
+
+        spec = self.read("packaging/macos/LocalPassword.spec")
+        hidden = re.search(r"hiddenimports=\[(.*?)\]", spec, re.S)[1]
+        self.assert_lists(set(re.findall(r"'(\w+)'", hidden)), self.app)
+
+    def test_browser_host_build_names_every_module(self) -> None:
+        import re
+
+        listed = set(re.findall(r"'--hidden-import', '(\w+)'", self.read("extensions/build_native_host.py")))
+        self.assert_lists(listed | {"browser_native"}, self.host | self.app)
+
+
 class CheckBreachesTests(unittest.TestCase):
     @staticmethod
     def passwords(count: int) -> list[str]:

@@ -40,6 +40,7 @@ files = [
     "vault_sync.py",
     "browser_bridge.py",
     "i18n.py",
+    "theme.py",
     "tools/draft_release.py",
     "tools/play_upload.py",
     "tools/third_party_notices.py",
