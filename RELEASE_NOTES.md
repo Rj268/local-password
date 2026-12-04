@@ -12,6 +12,7 @@ Planned as three releases. Rename each heading to `## [VERSION] - DATE` when it 
 - Desktop: the window fits a 1366×768 screen at 150% scaling. The Vault page scrolls as a whole like the other pages instead of forcing the window taller, and the minimum size is 640×480.
 - Accessibility: the browser unlock dialog's fields are labelled and translated for screen readers, the strength meter says its level in words, and the browser extension popup has a main landmark and a labelled site line.
 - Browser extension: the popup's messages are translated (English and Spanish) instead of fixed in English.
+- Spanish: the desktop app, the command-line generator and the Android app are now in Spanish when the system language is Spanish. Windows and macOS read the system's language setting, so the app no longer needs a terminal setting to pick it. On Android 13 and later, **Settings → Apps → Local Password → Language** picks it for this app alone.
 - Android: **Import vault** offers **Merge** (the default, as on the desktop) or **Replace this vault**, and the vault is backed up first. Android now keeps automatic encrypted backups like the desktop: a daily copy and one before each import, merge or CSV import, the last 10 of each, with **Settings → Restore backup**.
 - Desktop (Windows and macOS): **Settings → About → Third-party licenses** opens the licence notices bundled with the build.
 - [docs/PARITY.md](docs/PARITY.md) lists what each app does and where they differ.

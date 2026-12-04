@@ -22,6 +22,7 @@ if sys.platform == 'win32':
     command.extend(['--icon', str(root / 'packaging/windows/local-password.ico')])
 for name in ('local-password.png', 'eff_large_wordlist.txt', 'eff_large_wordlist.LICENSE.txt', 'LICENSE'):
     command.extend(['--add-data', f'{root / name}{";" if sys.platform == "win32" else ":"}.'])
+command.extend(['--add-data', f'{root / "locale"}{";" if sys.platform == "win32" else ":"}locale'])
 command.append(str(root / 'browser_native.py'))
 subprocess.run(command, cwd=root, check=True)
 print('Keep the complete LocalPasswordBrowser folder together when installing the host.')

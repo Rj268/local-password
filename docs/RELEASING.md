@@ -102,7 +102,7 @@ What every release already has: SHA-256 checksums and a signed GitHub artifact a
    - If the release adds an Android permission, a network request, or a new kind of stored data, update `PRIVACY.md`, `android/app/src/main/assets/privacy-android.txt`, the Play **Data safety** answers, and the extension's store privacy answers ([STORE_LISTINGS.md](STORE_LISTINGS.md)) before tagging.
    - Write the Play **What's new** text in `android/fastlane/metadata/android/en-US/changelogs/VERSION_CODE.txt` and `es-419/changelogs/VERSION_CODE.txt` (500 characters at most).
    - The version mentioned in `README.md`, `packaging/macos/README.md`, `docs/BUILDING.md`, and both `site/` pages.
-   - Run `python3 tools/extract_messages.py`.
+   - Run `python3 tools/extract_messages.py`, translate any new messages in `po/es.po` and `android/app/src/main/res/values-es/strings.xml`, then run `python3 tools/compile_messages.py`.
 4. Wait for that commit to pass on `main`.
 
 ### 4. Tag, and let CI build the files

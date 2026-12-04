@@ -18,7 +18,6 @@ PRIVACIDAD
 • La extensión no lee páginas en segundo plano. Solo actúa en una página cuando haces clic en su botón.
 
 LÍMITES
-• La interfaz de la extensión y de la app de escritorio está en inglés.
 • Solo se rellena la página principal: los marcos de inicio de sesión incrustados y los inicios de sesión en varios pasos requieren copiar y pegar desde la app de escritorio.
 • Safari no es compatible.
 

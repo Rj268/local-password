@@ -1,8 +1,11 @@
 """Translation lookup for the desktop app. The English text is the message id.
 
 Translations are read from locale/<language>/LC_MESSAGES/local-password.mo next to
-this file, chosen by LANGUAGE, LC_ALL, LC_MESSAGES or LANG. With none installed the
-English text is shown. Setting LOCAL_PASSWORD_PSEUDO_LOCALE=1 shows every
+this file, chosen by LANGUAGE, LC_ALL, LC_MESSAGES or LANG. Apps started from the
+Windows Start menu or the macOS Finder usually have none of those set, so the
+system's own language setting is asked instead. With no translation installed for
+the language the English text is shown. tools/compile_messages.py builds the .mo
+files from po/<language>.po. Setting LOCAL_PASSWORD_PSEUDO_LOCALE=1 shows every
 translatable string accented, bracketed and about 30% longer, so untranslated
 text and clipped layouts stand out.
 """
@@ -12,6 +15,8 @@ from __future__ import annotations
 import gettext as _gettext
 import os
 import re
+import subprocess
+import sys
 from pathlib import Path
 
 DOMAIN = "local-password"
@@ -27,7 +32,37 @@ _ACCENTED = str.maketrans(
 # Replacement fields and escaped braces must survive for str.format.
 _FIELDS = re.compile(r"(\{\{|\}\}|\{[^{}]*\})")
 
-_translation = _gettext.translation(DOMAIN, localedir=str(LOCALE_DIR), fallback=True)
+_LANGUAGE_VARIABLES = ("LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG")
+
+
+def system_languages() -> list[str] | None:
+    """The language to use when no locale variable names one, as gettext expects it ("es_ES").
+
+    None leaves the choice to gettext, which reads the variables itself.
+    """
+    if any(os.environ.get(name) for name in _LANGUAGE_VARIABLES):
+        return None
+    name = ""
+    try:
+        if sys.platform == "win32":
+            import ctypes
+
+            buffer = ctypes.create_unicode_buffer(85)
+            if ctypes.windll.kernel32.GetUserDefaultLocaleName(buffer, len(buffer)):  # type: ignore[attr-defined]
+                name = buffer.value
+        elif sys.platform == "darwin":
+            name = subprocess.run(
+                ["defaults", "read", "-g", "AppleLocale"], capture_output=True, text=True, timeout=2, check=False
+            ).stdout
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+    name = name.strip().replace("-", "_").split("@", 1)[0]
+    return [name, name.split("_", 1)[0]] if re.fullmatch(r"[A-Za-z]{2,3}(_\w+)?", name) else None
+
+
+_translation = _gettext.translation(
+    DOMAIN, localedir=str(LOCALE_DIR), languages=system_languages(), fallback=True
+)
 _pseudo = os.environ.get(PSEUDO_LOCALE_ENV, "") not in ("", "0")
 
 

@@ -214,6 +214,13 @@ class PackagingListTests(unittest.TestCase):
         listed = set(re.findall(r"'--hidden-import', '(\w+)'", self.read("extensions/build_native_host.py")))
         self.assert_lists(listed | {"browser_native"}, self.host | self.app)
 
+    def test_every_build_carries_the_translations(self) -> None:
+        self.assertIn('locale/*/LC_MESSAGES/local-password.mo', self.read("packaging/build-deb.sh"))
+        self.assertIn("locale/*/LC_MESSAGES/local-password.mo", self.read("packaging/linux/verify-package.py"))
+        self.assertIn('--add-data "$WINROOT/locale;locale"', self.read("packaging/windows/build.sh"))
+        self.assertIn("(str(root / 'locale'), 'locale')", self.read("packaging/macos/LocalPassword.spec"))
+        self.assertIn('locale"}', self.read("extensions/build_native_host.py"))
+
 
 class CheckBreachesTests(unittest.TestCase):
     @staticmethod

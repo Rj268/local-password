@@ -58,6 +58,12 @@ install -m 0644 \
   "$ROOT/eff_large_wordlist.LICENSE.txt" \
   "$ROOT/packaging/local-password.svg" \
   "$PKG/usr/share/local-password/"
+# Translations, as locale/<language>/LC_MESSAGES/local-password.mo next to i18n.py.
+for catalog in "$ROOT"/locale/*/LC_MESSAGES/local-password.mo; do
+  language="${catalog#"$ROOT/locale/"}"
+  language="${language%%/*}"
+  install -D -m 0644 "$catalog" "$PKG/usr/share/local-password/locale/$language/LC_MESSAGES/local-password.mo"
+done
 install -m 0644 "$ROOT/packaging/local-password.desktop" "$PKG/usr/share/applications/local-password.desktop"
 install -m 0644 "$ROOT/packaging/local-password.svg" \
   "$PKG/usr/share/icons/hicolor/scalable/apps/local-password.svg"

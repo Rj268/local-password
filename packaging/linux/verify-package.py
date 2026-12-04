@@ -31,6 +31,9 @@ expected.update('usr/share/local-password/' + name for name in (
     'i18n.py', 'theme.py',
     'eff_large_wordlist.txt', 'eff_large_wordlist.LICENSE.txt',
     'local-password.svg', 'local-password.png'))
+expected.update('usr/share/local-password/' + path.relative_to(root).as_posix()
+                for path in root.glob('locale/*/LC_MESSAGES/local-password.mo'))
+assert any('/locale/es/' in name for name in expected), 'Spanish translation missing from the checkout'
 expected.update('usr/share/doc/local-password/' + name for name in (
     'eff_large_wordlist.LICENSE.txt', 'PRIVACY.md', 'SECURITY.md',
     'USER_GUIDE.md', 'copyright', 'changelog.gz'))

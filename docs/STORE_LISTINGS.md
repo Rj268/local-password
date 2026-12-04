@@ -14,8 +14,9 @@ Build the extension packages with `python3 extensions/build.py`. The same
 sources always produce byte-identical ZIPs. `tests/test_store_packages.py`
 checks their contents and the store length limits for every listing text.
 
-Listings are in English and Spanish. The apps and the extension are English
-only for now, and the Spanish texts say so.
+Listings are in English and Spanish. From 1.35.0 the apps, the extension and
+the command-line generator are in both languages too, and follow the system
+language.
 
 ## Browser extension
 
@@ -160,7 +161,7 @@ Invitación (español):
 > algunas veces: crea una bóveda, guarda o importa algunos inicios de sesión
 > (pueden ser de prueba), rellena uno con Autocompletar, y bloquéala y
 > desbloquéala. Cuéntame lo que sea confuso o no funcione. La app está en
-> inglés por ahora.
+> español y sigue el idioma de tu teléfono.
 
 ### Still needed before submission
 

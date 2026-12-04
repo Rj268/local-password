@@ -14,6 +14,7 @@ datas = [(str(root / name), '.') for name in (
 )]
 # Written by tools/third_party_notices.py in build.sh before PyInstaller runs.
 datas += [(str(root / 'build/macos/THIRD_PARTY_NOTICES.txt'), '.')]
+datas += [(str(root / 'locale'), 'locale')]
 datas += [(str(root / 'packaging/windows/local-password.png'), '.'),
           (str(root / 'packaging/macos/fonts.conf'), 'etc/fonts')]
 for distribution in ('PyGObject', 'pycairo', 'cryptography', 'pyperclip'):

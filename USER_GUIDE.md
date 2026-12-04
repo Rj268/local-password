@@ -12,6 +12,8 @@ After the first save, **Get set up** (on the desktop Dashboard, and at the top o
 
 **Security checkup**, below it, is worked out on the device with nothing sent: when the vault last left this device (by export or sync, flagged after 30 days or if never), whether a sync folder is on, and how many passwords are weak or reused.
 
+**Language:** the apps are in English and Spanish and follow the system language. On Android 13 and later you can pick one for this app alone under **Settings → Apps → Local Password → Language**. On the desktop, change the system language, or start the app with `LANGUAGE=es` (Linux). The browser extension follows the browser's language.
+
 Coming from another password manager? Choose **Import passwords** in the welcome dialog or on the empty Vault page. **How to export from another password manager** lists where to find the CSV export in Chrome or Edge, Firefox, Bitwarden, 1Password, LastPass, and KeePassXC. The export file is not encrypted: delete it after importing.
 
 ## Every day
