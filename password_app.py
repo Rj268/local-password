@@ -28,6 +28,7 @@ import tempfile
 import time
 import unicodedata
 import webbrowser
+from collections.abc import Callable
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from datetime import date, datetime, timezone
@@ -2982,6 +2983,25 @@ def main() -> None:
         Gtk.main()
     finally:
         window.stop_browser_bridge()
+
+
+@dataclass(frozen=True)
+class FieldEdit:
+    """One field a Saved row can change on its own, and the words around it."""
+
+    field: str
+    title: str
+    action: str
+    caption: str
+    hint: Callable[[SavedPassword], str]
+    clean: Callable[[str], str]
+    apply: Callable[[list[SavedPassword], SavedPassword, str], list[SavedPassword]]
+    unchanged: Callable[[SavedPassword], str]
+    failed: str
+    done: Callable[[SavedPassword], str]
+    multiline: bool = False
+    placeholder: str = ""
+    presets: tuple[str, ...] | list[str] = ()
 
 
 class PasswordWindow:
@@ -6125,16 +6145,20 @@ class PasswordWindow:
         source = GLib.timeout_add_seconds(1, show)
         label.connect("destroy", lambda *_args: GLib.source_remove(source))
 
+    def _say(self, message: str) -> None:
+        """Show a message in the status bar and, on the Vault page, above the list too."""
+        self.status.set_text(message)
+        if self.section == "saved":
+            self.manager_message.set_text(message)
+            self.manager_message.show()
+
     def on_open_url(self, item: SavedPassword) -> None:
         self._note_activity()
         if open_entry_url(item.url):
             message = _("Opening {value}.").format(value=item.url.strip())
         else:
             message = _("That URL could not be opened.")
-        self.status.set_text(message)
-        if self.section == "saved":
-            self.manager_message.set_text(message)
-            self.manager_message.show()
+        self._say(message)
 
     def on_toggle_favorite(self, item: SavedPassword) -> None:
         """Star or clear Favorite on a Saved row without opening Edit."""
@@ -6155,10 +6179,8 @@ class PasswordWindow:
         self.saved = updated
         stamped = next(entry for entry in updated if entry.name == current.name)
         message = _("Favorited {name}.").format(name=stamped.name) if stamped.favorite else _("Cleared favorite on {name}.").format(name=stamped.name)
-        self.status.set_text(message)
+        self._say(message)
         if self.section == "saved":
-            self.manager_message.set_text(message)
-            self.manager_message.show()
             self._refresh_saved_rows()
         elif self.section == "dashboard":
             self._refresh_dashboard()
@@ -6182,10 +6204,8 @@ class PasswordWindow:
         self.saved = updated
         stamped = next(entry for entry in updated if entry.name == current.name)
         message = _("Archived {name}.").format(name=stamped.name) if stamped.archived else _("Unarchived {name}.").format(name=stamped.name)
-        self.status.set_text(message)
+        self._say(message)
         if self.section == "saved":
-            self.manager_message.set_text(message)
-            self.manager_message.show()
             self._refresh_saved_rows()
         elif self.section == "dashboard":
             self._refresh_dashboard()
@@ -6209,16 +6229,122 @@ class PasswordWindow:
         self.saved = updated
         fresh = updated[0]
         message = _("Duplicated as {name}.").format(name=fresh.name)
-        self.status.set_text(message)
+        self._say(message)
         if self.section == "saved":
-            self.manager_message.set_text(message)
-            self.manager_message.show()
             self._refresh_saved_rows()
         elif self.section == "dashboard":
             self._refresh_dashboard()
 
     def on_rename_entry(self, item: SavedPassword) -> None:
         """Change only the name on a Saved row without opening Edit."""
+        self._edit_field(item, FieldEdit(
+            field="name",
+            title=_("Rename saved password"),
+            action=_("Rename"),
+            caption=_("Name"),
+            hint=lambda entry: _("Rename \"{name}\". Other fields stay the same.").format(name=entry.name),
+            clean=clean_name,
+            apply=rename_entry,
+            unchanged=lambda entry: _("{name} already uses that name.").format(name=entry.name),
+            failed=_("Could not rename that entry."),
+            done=lambda entry: _("Renamed to {name}.").format(name=entry.name),
+        ))
+
+    def on_set_category(self, item: SavedPassword) -> None:
+        """Set or clear category on a Saved row without opening Edit."""
+        self._edit_field(item, FieldEdit(
+            field="category",
+            title=_("Category"),
+            action=_("Save"),
+            caption=_("Category"),
+            hint=lambda entry: _(
+                "Category for \"{name}\". Pick a preset or type your own. Leave blank to "
+                "clear. Other fields stay the same."
+            ).format(name=entry.name),
+            clean=clean_category,
+            apply=set_entry_category,
+            unchanged=lambda entry: (
+                _("{name} already uses that category.") if entry.category else _("{name} has no category.")
+            ).format(name=entry.name),
+            failed=_("Could not update that category."),
+            done=lambda entry: (
+                _("Set category on {name} to {category}.").format(name=entry.name, category=entry.category)
+                if entry.category
+                else _("Cleared category on {name}.").format(name=entry.name)
+            ),
+            presets=category_choices(self.saved),
+        ))
+
+    def on_set_username(self, item: SavedPassword) -> None:
+        """Set or clear username on a Saved row without opening Edit."""
+        self._edit_field(item, FieldEdit(
+            field="username",
+            title=_("Username"),
+            action=_("Save"),
+            caption=_("Username"),
+            hint=lambda entry: _("Username for \"{name}\". Leave blank to clear. Other fields stay the same.").format(
+                name=entry.name
+            ),
+            clean=clean_username,
+            apply=set_entry_username,
+            unchanged=lambda entry: (
+                _("{name} already uses that username.") if entry.username else _("{name} has no username.")
+            ).format(name=entry.name),
+            failed=_("Could not update that username."),
+            done=lambda entry: (
+                _("Set username on {name} to {username}.").format(name=entry.name, username=entry.username)
+                if entry.username
+                else _("Cleared username on {name}.").format(name=entry.name)
+            ),
+        ))
+
+    def on_set_url(self, item: SavedPassword) -> None:
+        """Set or clear website URL on a Saved row without opening Edit."""
+        self._edit_field(item, FieldEdit(
+            field="url",
+            title=_("Website URL"),
+            action=_("Save"),
+            caption=_("URL"),
+            hint=lambda entry: _("Website for \"{name}\". Leave blank to clear. Other fields stay the same.").format(
+                name=entry.name
+            ),
+            clean=clean_url,
+            apply=set_entry_url,
+            unchanged=lambda entry: (
+                _("{name} already uses that URL.") if entry.url else _("{name} has no URL.")
+            ).format(name=entry.name),
+            failed=_("Could not update that URL."),
+            done=lambda entry: (
+                _("Set URL on {name}.") if entry.url else _("Cleared URL on {name}.")
+            ).format(name=entry.name),
+            placeholder="https://example.com",
+        ))
+
+    def on_set_notes(self, item: SavedPassword) -> None:
+        """Set or clear notes on a Saved row without opening Edit."""
+        self._edit_field(item, FieldEdit(
+            field="notes",
+            title=_("Notes"),
+            action=_("Save"),
+            caption=_("Notes"),
+            hint=lambda entry: _(
+                "Notes for \"{name}\". Leave blank to clear. Notes do not reveal the "
+                "password. Other fields stay the same."
+            ).format(name=entry.name),
+            clean=clean_notes,
+            apply=set_entry_notes,
+            unchanged=lambda entry: (
+                _("{name} already uses those notes.") if entry.notes else _("{name} has no notes.")
+            ).format(name=entry.name),
+            failed=_("Could not update those notes."),
+            done=lambda entry: (
+                _("Updated notes on {name}.") if entry.notes else _("Cleared notes on {name}.")
+            ).format(name=entry.name),
+            multiline=True,
+        ))
+
+    def _edit_field(self, item: SavedPassword, spec: FieldEdit) -> None:
+        """Change one field on a Saved row without opening Edit."""
         self._note_activity()
         if self.vault_key is None:
             self.status.set_text(_("Saved passwords are locked."))
@@ -6227,52 +6353,40 @@ class PasswordWindow:
         if current is None:
             self.status.set_text(_("That saved password is gone."))
             return
-        new_name = self._rename_entry_dialog(current)
-        if new_name is None:
+        value = self._field_dialog(current, spec)
+        if value is None:
             return
-        if new_name == current.name:
-            message = _("{name} already uses that name.").format(name=current.name)
-            self.status.set_text(message)
-            if self.section == "saved":
-                self.manager_message.set_text(message)
-                self.manager_message.show()
+        if value == getattr(current, spec.field):
+            self._say(spec.unchanged(current))
             return
         try:
-            updated = rename_entry(self.saved, current, new_name)
+            updated = spec.apply(self.saved, current, value)
             self._commit_vault(updated)
         except ValueError as exc:
-            self.status.set_text(str(exc))
-            if self.section == "saved":
-                self.manager_message.set_text(str(exc))
-                self.manager_message.show()
+            self._say(str(exc))
             return
         except OSError:
-            message = _("Could not rename that entry.")
-            self.status.set_text(message)
-            if self.section == "saved":
-                self.manager_message.set_text(message)
-                self.manager_message.show()
+            self._say(spec.failed)
             return
+        new_name = value if spec.field == "name" else current.name
         stamped = next(entry for entry in updated if entry.name == new_name)
         if current.name in self.revealed_names and stamped.name != current.name:
             self.revealed_names.discard(current.name)
             self.revealed_names.add(stamped.name)
         self.saved = updated
-        message = _("Renamed to {name}.").format(name=stamped.name)
-        self.status.set_text(message)
+        self._say(spec.done(stamped))
         if self.section == "saved":
-            self.manager_message.set_text(message)
-            self.manager_message.show()
             self._refresh_saved_rows()
         elif self.section == "dashboard":
             self._refresh_dashboard()
 
-    def _rename_entry_dialog(self, item: SavedPassword) -> str | None:
+    def _field_dialog(self, item: SavedPassword, spec: FieldEdit) -> str | None:
+        """Ask for one field's new value. None means Cancel."""
         gtk = self.gtk
-        dialog = gtk.Dialog(title=_("Rename saved password"), transient_for=self.window, modal=True)
+        dialog = gtk.Dialog(title=spec.title, transient_for=self.window, modal=True)
         self._match_dialog(dialog)
         dialog.add_button(_("Cancel"), gtk.ResponseType.CANCEL)
-        save = dialog.add_button(_("Rename"), gtk.ResponseType.OK)
+        save = dialog.add_button(spec.action, gtk.ResponseType.OK)
         save.get_style_context().add_class("primary")
         dialog.set_default_response(gtk.ResponseType.OK)
         content = dialog.get_content_area()
@@ -6284,484 +6398,68 @@ class PasswordWindow:
             content.set_margin_end,
         ):
             setter(16)
-        hint = gtk.Label(label=_("Rename \"{name}\". Other fields stay the same.").format(name=item.name), xalign=0)
+        hint = gtk.Label(label=spec.hint(item), xalign=0)
         hint.set_line_wrap(True)
         hint.get_style_context().add_class("hint")
         content.pack_start(hint, False, False, 0)
-        caption = gtk.Label(label=_("Name"), xalign=0)
+        caption = gtk.Label(label=spec.caption, xalign=0)
         content.pack_start(caption, False, False, 0)
-        name_entry = gtk.Entry()
-        name_entry.set_text(item.name)
-        name_entry.set_activates_default(True)
-        label_control(caption, name_entry)
-        content.pack_start(name_entry, False, False, 0)
-        problem = gtk.Label(label="", xalign=0)
-        problem.set_line_wrap(True)
-        problem.get_style_context().add_class("danger")
-        content.pack_start(problem, False, False, 0)
-        dialog.show_all()
-        name_entry.grab_focus()
-        name_entry.select_region(0, -1)
-        while True:
-            response = dialog.run()
-            if response != gtk.ResponseType.OK:
-                dialog.destroy()
-                return None
-            try:
-                label = clean_name(name_entry.get_text())
-            except ValueError as exc:
-                problem.set_text(str(exc))
-                problem.show()
-                continue
-            dialog.destroy()
-            return label
+        current = getattr(item, spec.field)
+        if spec.multiline:
+            view = gtk.TextView()
+            view.set_wrap_mode(gtk.WrapMode.WORD_CHAR)
+            view.get_buffer().set_text(current)
+            view.set_size_request(-1, 96)
+            label_control(caption, view)
+            content.pack_start(view, False, False, 0)
+            control = view
 
-    def on_set_category(self, item: SavedPassword) -> None:
-        """Set or clear category on a Saved row without opening Edit."""
-        self._note_activity()
-        if self.vault_key is None:
-            self.status.set_text(_("Saved passwords are locked."))
-            return
-        current = next((entry for entry in self.saved if entry.name == item.name), None)
-        if current is None:
-            self.status.set_text(_("That saved password is gone."))
-            return
-        new_category = self._category_entry_dialog(current)
-        if new_category is None:
-            return
-        if new_category == current.category:
-            if current.category:
-                message = _("{name} already uses that category.").format(name=current.name)
-            else:
-                message = _("{name} has no category.").format(name=current.name)
-            self.status.set_text(message)
-            if self.section == "saved":
-                self.manager_message.set_text(message)
-                self.manager_message.show()
-            return
-        try:
-            updated = set_entry_category(self.saved, current, new_category)
-            self._commit_vault(updated)
-        except ValueError as exc:
-            self.status.set_text(str(exc))
-            if self.section == "saved":
-                self.manager_message.set_text(str(exc))
-                self.manager_message.show()
-            return
-        except OSError:
-            message = _("Could not update that category.")
-            self.status.set_text(message)
-            if self.section == "saved":
-                self.manager_message.set_text(message)
-                self.manager_message.show()
-            return
-        self.saved = updated
-        stamped = next(entry for entry in updated if entry.name == current.name)
-        if stamped.category:
-            message = _("Set category on {name} to {category}.").format(name=stamped.name, category=stamped.category)
+            def read() -> str:
+                buffer = view.get_buffer()
+                return buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), False)
         else:
-            message = _("Cleared category on {name}.").format(name=stamped.name)
-        self.status.set_text(message)
-        if self.section == "saved":
-            self.manager_message.set_text(message)
-            self.manager_message.show()
-            self._refresh_saved_rows()
-        elif self.section == "dashboard":
-            self._refresh_dashboard()
-
-    def _category_entry_dialog(self, item: SavedPassword) -> str | None:
-        gtk = self.gtk
-        dialog = gtk.Dialog(title=_("Category"), transient_for=self.window, modal=True)
-        self._match_dialog(dialog)
-        dialog.add_button(_("Cancel"), gtk.ResponseType.CANCEL)
-        save = dialog.add_button(_("Save"), gtk.ResponseType.OK)
-        save.get_style_context().add_class("primary")
-        dialog.set_default_response(gtk.ResponseType.OK)
-        content = dialog.get_content_area()
-        content.set_spacing(8)
-        for setter in (
-            content.set_margin_top,
-            content.set_margin_bottom,
-            content.set_margin_start,
-            content.set_margin_end,
-        ):
-            setter(16)
-        hint = gtk.Label(
-            label=(
-                _(
-                    "Category for \"{name}\". Pick a preset or type your own. Leave blank to "
-                    "clear. Other fields stay the same."
-                ).format(name=item.name)
-            ),
-            xalign=0,
-        )
-        hint.set_line_wrap(True)
-        hint.get_style_context().add_class("hint")
-        content.pack_start(hint, False, False, 0)
-        caption = gtk.Label(label=_("Category"), xalign=0)
-        content.pack_start(caption, False, False, 0)
-        category_entry = gtk.Entry()
-        category_entry.set_text(item.category)
-        category_entry.set_activates_default(True)
-        label_control(caption, category_entry)
-        content.pack_start(category_entry, False, False, 0)
-        presets = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=6)
-        presets.set_homogeneous(False)
-        for label in category_choices(self.saved):
-            chip = gtk.Button(label=label)
-            chip.get_style_context().add_class("secondary")
-            chip.connect(
-                "clicked",
-                lambda *_args, chosen=label: category_entry.set_text(chosen),
-            )
-            presets.pack_start(chip, False, False, 0)
-        scroller = gtk.ScrolledWindow()
-        scroller.set_policy(gtk.PolicyType.AUTOMATIC, gtk.PolicyType.NEVER)
-        scroller.add(presets)
-        content.pack_start(scroller, False, False, 0)
+            entry = gtk.Entry()
+            entry.set_text(current)
+            entry.set_activates_default(True)
+            label_control(caption, entry)
+            if spec.placeholder:
+                entry.set_placeholder_text(spec.placeholder)
+            content.pack_start(entry, False, False, 0)
+            control = entry
+            read = entry.get_text
+        if spec.presets:
+            presets = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=6)
+            presets.set_homogeneous(False)
+            for label in spec.presets:
+                chip = gtk.Button(label=label)
+                chip.get_style_context().add_class("secondary")
+                chip.connect("clicked", lambda *_args, chosen=label: entry.set_text(chosen))
+                presets.pack_start(chip, False, False, 0)
+            scroller = gtk.ScrolledWindow()
+            scroller.set_policy(gtk.PolicyType.AUTOMATIC, gtk.PolicyType.NEVER)
+            scroller.add(presets)
+            content.pack_start(scroller, False, False, 0)
         problem = gtk.Label(label="", xalign=0)
         problem.set_line_wrap(True)
         problem.get_style_context().add_class("danger")
         content.pack_start(problem, False, False, 0)
         dialog.show_all()
-        category_entry.grab_focus()
-        category_entry.select_region(0, -1)
+        control.grab_focus()
+        if not spec.multiline:
+            entry.select_region(0, -1)
         while True:
             response = dialog.run()
             if response != gtk.ResponseType.OK:
                 dialog.destroy()
                 return None
             try:
-                label = clean_category(category_entry.get_text())
+                value = spec.clean(read())
             except ValueError as exc:
                 problem.set_text(str(exc))
                 problem.show()
                 continue
             dialog.destroy()
-            return label
-
-    def on_set_username(self, item: SavedPassword) -> None:
-        """Set or clear username on a Saved row without opening Edit."""
-        self._note_activity()
-        if self.vault_key is None:
-            self.status.set_text(_("Saved passwords are locked."))
-            return
-        current = next((entry for entry in self.saved if entry.name == item.name), None)
-        if current is None:
-            self.status.set_text(_("That saved password is gone."))
-            return
-        new_username = self._username_entry_dialog(current)
-        if new_username is None:
-            return
-        if new_username == current.username:
-            if current.username:
-                message = _("{name} already uses that username.").format(name=current.name)
-            else:
-                message = _("{name} has no username.").format(name=current.name)
-            self.status.set_text(message)
-            if self.section == "saved":
-                self.manager_message.set_text(message)
-                self.manager_message.show()
-            return
-        try:
-            updated = set_entry_username(self.saved, current, new_username)
-            self._commit_vault(updated)
-        except ValueError as exc:
-            self.status.set_text(str(exc))
-            if self.section == "saved":
-                self.manager_message.set_text(str(exc))
-                self.manager_message.show()
-            return
-        except OSError:
-            message = _("Could not update that username.")
-            self.status.set_text(message)
-            if self.section == "saved":
-                self.manager_message.set_text(message)
-                self.manager_message.show()
-            return
-        self.saved = updated
-        stamped = next(entry for entry in updated if entry.name == current.name)
-        if stamped.username:
-            message = _("Set username on {name} to {username}.").format(name=stamped.name, username=stamped.username)
-        else:
-            message = _("Cleared username on {name}.").format(name=stamped.name)
-        self.status.set_text(message)
-        if self.section == "saved":
-            self.manager_message.set_text(message)
-            self.manager_message.show()
-            self._refresh_saved_rows()
-        elif self.section == "dashboard":
-            self._refresh_dashboard()
-
-    def _username_entry_dialog(self, item: SavedPassword) -> str | None:
-        gtk = self.gtk
-        dialog = gtk.Dialog(title=_("Username"), transient_for=self.window, modal=True)
-        self._match_dialog(dialog)
-        dialog.add_button(_("Cancel"), gtk.ResponseType.CANCEL)
-        save = dialog.add_button(_("Save"), gtk.ResponseType.OK)
-        save.get_style_context().add_class("primary")
-        dialog.set_default_response(gtk.ResponseType.OK)
-        content = dialog.get_content_area()
-        content.set_spacing(8)
-        for setter in (
-            content.set_margin_top,
-            content.set_margin_bottom,
-            content.set_margin_start,
-            content.set_margin_end,
-        ):
-            setter(16)
-        hint = gtk.Label(
-            label=_("Username for \"{name}\". Leave blank to clear. Other fields stay the same.").format(name=item.name),
-            xalign=0,
-        )
-        hint.set_line_wrap(True)
-        hint.get_style_context().add_class("hint")
-        content.pack_start(hint, False, False, 0)
-        caption = gtk.Label(label=_("Username"), xalign=0)
-        content.pack_start(caption, False, False, 0)
-        username_entry = gtk.Entry()
-        username_entry.set_text(item.username)
-        username_entry.set_activates_default(True)
-        label_control(caption, username_entry)
-        content.pack_start(username_entry, False, False, 0)
-        problem = gtk.Label(label="", xalign=0)
-        problem.set_line_wrap(True)
-        problem.get_style_context().add_class("danger")
-        content.pack_start(problem, False, False, 0)
-        dialog.show_all()
-        username_entry.grab_focus()
-        username_entry.select_region(0, -1)
-        while True:
-            response = dialog.run()
-            if response != gtk.ResponseType.OK:
-                dialog.destroy()
-                return None
-            try:
-                label = clean_username(username_entry.get_text())
-            except ValueError as exc:
-                problem.set_text(str(exc))
-                problem.show()
-                continue
-            dialog.destroy()
-            return label
-
-    def on_set_url(self, item: SavedPassword) -> None:
-        """Set or clear website URL on a Saved row without opening Edit."""
-        self._note_activity()
-        if self.vault_key is None:
-            self.status.set_text(_("Saved passwords are locked."))
-            return
-        current = next((entry for entry in self.saved if entry.name == item.name), None)
-        if current is None:
-            self.status.set_text(_("That saved password is gone."))
-            return
-        new_url = self._url_entry_dialog(current)
-        if new_url is None:
-            return
-        if new_url == current.url:
-            if current.url:
-                message = _("{name} already uses that URL.").format(name=current.name)
-            else:
-                message = _("{name} has no URL.").format(name=current.name)
-            self.status.set_text(message)
-            if self.section == "saved":
-                self.manager_message.set_text(message)
-                self.manager_message.show()
-            return
-        try:
-            updated = set_entry_url(self.saved, current, new_url)
-            self._commit_vault(updated)
-        except ValueError as exc:
-            self.status.set_text(str(exc))
-            if self.section == "saved":
-                self.manager_message.set_text(str(exc))
-                self.manager_message.show()
-            return
-        except OSError:
-            message = _("Could not update that URL.")
-            self.status.set_text(message)
-            if self.section == "saved":
-                self.manager_message.set_text(message)
-                self.manager_message.show()
-            return
-        self.saved = updated
-        stamped = next(entry for entry in updated if entry.name == current.name)
-        if stamped.url:
-            message = _("Set URL on {name}.").format(name=stamped.name)
-        else:
-            message = _("Cleared URL on {name}.").format(name=stamped.name)
-        self.status.set_text(message)
-        if self.section == "saved":
-            self.manager_message.set_text(message)
-            self.manager_message.show()
-            self._refresh_saved_rows()
-        elif self.section == "dashboard":
-            self._refresh_dashboard()
-
-    def _url_entry_dialog(self, item: SavedPassword) -> str | None:
-        gtk = self.gtk
-        dialog = gtk.Dialog(title=_("Website URL"), transient_for=self.window, modal=True)
-        self._match_dialog(dialog)
-        dialog.add_button(_("Cancel"), gtk.ResponseType.CANCEL)
-        save = dialog.add_button(_("Save"), gtk.ResponseType.OK)
-        save.get_style_context().add_class("primary")
-        dialog.set_default_response(gtk.ResponseType.OK)
-        content = dialog.get_content_area()
-        content.set_spacing(8)
-        for setter in (
-            content.set_margin_top,
-            content.set_margin_bottom,
-            content.set_margin_start,
-            content.set_margin_end,
-        ):
-            setter(16)
-        hint = gtk.Label(
-            label=_("Website for \"{name}\". Leave blank to clear. Other fields stay the same.").format(name=item.name),
-            xalign=0,
-        )
-        hint.set_line_wrap(True)
-        hint.get_style_context().add_class("hint")
-        content.pack_start(hint, False, False, 0)
-        caption = gtk.Label(label=_("URL"), xalign=0)
-        content.pack_start(caption, False, False, 0)
-        url_entry = gtk.Entry()
-        url_entry.set_text(item.url)
-        url_entry.set_activates_default(True)
-        label_control(caption, url_entry)
-        url_entry.set_placeholder_text("https://example.com")
-        content.pack_start(url_entry, False, False, 0)
-        problem = gtk.Label(label="", xalign=0)
-        problem.set_line_wrap(True)
-        problem.get_style_context().add_class("danger")
-        content.pack_start(problem, False, False, 0)
-        dialog.show_all()
-        url_entry.grab_focus()
-        url_entry.select_region(0, -1)
-        while True:
-            response = dialog.run()
-            if response != gtk.ResponseType.OK:
-                dialog.destroy()
-                return None
-            try:
-                label = clean_url(url_entry.get_text())
-            except ValueError as exc:
-                problem.set_text(str(exc))
-                problem.show()
-                continue
-            dialog.destroy()
-            return label
-
-    def on_set_notes(self, item: SavedPassword) -> None:
-        """Set or clear notes on a Saved row without opening Edit."""
-        self._note_activity()
-        if self.vault_key is None:
-            self.status.set_text(_("Saved passwords are locked."))
-            return
-        current = next((entry for entry in self.saved if entry.name == item.name), None)
-        if current is None:
-            self.status.set_text(_("That saved password is gone."))
-            return
-        new_notes = self._notes_entry_dialog(current)
-        if new_notes is None:
-            return
-        if new_notes == current.notes:
-            if current.notes:
-                message = _("{name} already uses those notes.").format(name=current.name)
-            else:
-                message = _("{name} has no notes.").format(name=current.name)
-            self.status.set_text(message)
-            if self.section == "saved":
-                self.manager_message.set_text(message)
-                self.manager_message.show()
-            return
-        try:
-            updated = set_entry_notes(self.saved, current, new_notes)
-            self._commit_vault(updated)
-        except ValueError as exc:
-            self.status.set_text(str(exc))
-            if self.section == "saved":
-                self.manager_message.set_text(str(exc))
-                self.manager_message.show()
-            return
-        except OSError:
-            message = _("Could not update those notes.")
-            self.status.set_text(message)
-            if self.section == "saved":
-                self.manager_message.set_text(message)
-                self.manager_message.show()
-            return
-        self.saved = updated
-        stamped = next(entry for entry in updated if entry.name == current.name)
-        if stamped.notes:
-            message = _("Updated notes on {name}.").format(name=stamped.name)
-        else:
-            message = _("Cleared notes on {name}.").format(name=stamped.name)
-        self.status.set_text(message)
-        if self.section == "saved":
-            self.manager_message.set_text(message)
-            self.manager_message.show()
-            self._refresh_saved_rows()
-        elif self.section == "dashboard":
-            self._refresh_dashboard()
-
-    def _notes_entry_dialog(self, item: SavedPassword) -> str | None:
-        gtk = self.gtk
-        dialog = gtk.Dialog(title=_("Notes"), transient_for=self.window, modal=True)
-        self._match_dialog(dialog)
-        dialog.add_button(_("Cancel"), gtk.ResponseType.CANCEL)
-        save = dialog.add_button(_("Save"), gtk.ResponseType.OK)
-        save.get_style_context().add_class("primary")
-        dialog.set_default_response(gtk.ResponseType.OK)
-        content = dialog.get_content_area()
-        content.set_spacing(8)
-        for setter in (
-            content.set_margin_top,
-            content.set_margin_bottom,
-            content.set_margin_start,
-            content.set_margin_end,
-        ):
-            setter(16)
-        hint = gtk.Label(
-            label=(
-                _(
-                    "Notes for \"{name}\". Leave blank to clear. Notes do not reveal the "
-                    "password. Other fields stay the same."
-                ).format(name=item.name)
-            ),
-            xalign=0,
-        )
-        hint.set_line_wrap(True)
-        hint.get_style_context().add_class("hint")
-        content.pack_start(hint, False, False, 0)
-        caption = gtk.Label(label=_("Notes"), xalign=0)
-        content.pack_start(caption, False, False, 0)
-        view = gtk.TextView()
-        view.set_wrap_mode(gtk.WrapMode.WORD_CHAR)
-        view.get_buffer().set_text(item.notes)
-        view.set_size_request(-1, 96)
-        label_control(caption, view)
-        content.pack_start(view, False, False, 0)
-        problem = gtk.Label(label="", xalign=0)
-        problem.set_line_wrap(True)
-        problem.get_style_context().add_class("danger")
-        content.pack_start(problem, False, False, 0)
-        dialog.show_all()
-        view.grab_focus()
-        while True:
-            response = dialog.run()
-            if response != gtk.ResponseType.OK:
-                dialog.destroy()
-                return None
-            buffer = view.get_buffer()
-            text = buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), False)
-            try:
-                label = clean_notes(text)
-            except ValueError as exc:
-                problem.set_text(str(exc))
-                problem.show()
-                continue
-            dialog.destroy()
-            return label
+            return value
 
     def _confirm_breach_check(self, *, one: bool) -> bool:
         gtk = self.gtk
@@ -6830,10 +6528,7 @@ class PasswordWindow:
     ) -> None:
         self._breach_check_running = True
         self.check_breaches_button.set_sensitive(False)
-        self.status.set_text(_("Checking for breaches…"))
-        if self.section == "saved":
-            self.manager_message.set_text(_("Checking for breaches…"))
-            self.manager_message.show()
+        self._say(_("Checking for breaches…"))
 
         def worker() -> None:
             from gi.repository import GLib
@@ -6868,10 +6563,7 @@ class PasswordWindow:
             # Nothing could be checked: report why, as before.
             error = found.problem or _("Could not finish the breach check.")
         if error:
-            self.status.set_text(error)
-            if self.section == "saved":
-                self.manager_message.set_text(error)
-                self.manager_message.show()
+            self._say(error)
             return False
         assert found is not None
         results = found.counts
@@ -6940,17 +6632,11 @@ class PasswordWindow:
             updated = replace_entry_password(self.saved, item, fresh)
             self._commit_vault(updated)
         except ValueError as exc:
-            self.status.set_text(str(exc))
-            if self.section == "saved":
-                self.manager_message.set_text(str(exc))
-                self.manager_message.show()
+            self._say(str(exc))
             return
         except OSError:
             message = _("Could not save the new password.")
-            self.status.set_text(message)
-            if self.section == "saved":
-                self.manager_message.set_text(message)
-                self.manager_message.show()
+            self._say(message)
             return
         self.breach_counts.pop(old_digest, None)
         self.saved = updated
@@ -6977,10 +6663,7 @@ class PasswordWindow:
                     "Previous."
                 ).format(name=item.name)
             )
-        self.status.set_text(message)
-        if self.section == "saved":
-            self.manager_message.set_text(message)
-            self.manager_message.show()
+        self._say(message)
 
     def on_previous_passwords(self, item: SavedPassword) -> None:
         self._note_activity()
@@ -7053,10 +6736,7 @@ class PasswordWindow:
         if action[0] == "copy":
             self.on_copy_text(str(action[1]))
             message = _("Copied a previous password.")
-            self.status.set_text(message)
-            if self.section == "saved":
-                self.manager_message.set_text(message)
-                self.manager_message.show()
+            self._say(message)
             return
         if action[0] == "restore":
             self._restore_previous(item, int(action[1]))
@@ -7073,17 +6753,11 @@ class PasswordWindow:
             updated = restore_entry_password(self.saved, current, index)
             self._commit_vault(updated)
         except ValueError as exc:
-            self.status.set_text(str(exc))
-            if self.section == "saved":
-                self.manager_message.set_text(str(exc))
-                self.manager_message.show()
+            self._say(str(exc))
             return
         except OSError:
             message = _("Could not restore that password.")
-            self.status.set_text(message)
-            if self.section == "saved":
-                self.manager_message.set_text(message)
-                self.manager_message.show()
+            self._say(message)
             return
         restored = next(entry for entry in updated if entry.name == current.name)
         self.saved = updated
@@ -7093,10 +6767,7 @@ class PasswordWindow:
             self._refresh_dashboard()
         self.on_copy_text(restored.password)
         message = _("Restored the previous password for {name} and copied it.").format(name=restored.name)
-        self.status.set_text(message)
-        if self.section == "saved":
-            self.manager_message.set_text(message)
-            self.manager_message.show()
+        self._say(message)
 
     def _confirm_replace_password(self, item: SavedPassword) -> bool:
         gtk = self.gtk
@@ -8674,10 +8345,7 @@ class PasswordWindow:
             updated = upsert_entry(self.saved, created)
             self._commit_vault(updated)
         except ValueError as exc:
-            self.status.set_text(str(exc))
-            if self.section == "saved":
-                self.manager_message.set_text(str(exc))
-                self.manager_message.show()
+            self._say(str(exc))
             return
         except OSError:
             self.status.set_text(_("Could not save the password."))
