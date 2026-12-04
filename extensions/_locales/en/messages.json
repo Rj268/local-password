@@ -6,5 +6,65 @@
   "extDescription": {
     "message": "Fill a login from your Local Password desktop vault, only after you approve it. No account, no cloud, no tracking.",
     "description": "Store summary, at most 132 characters."
+  },
+  "popupSite": {
+    "message": "Site:",
+    "description": "Caption before the address of the open page."
+  },
+  "popupFill": {
+    "message": "Choose saved login",
+    "description": "Button that asks the desktop app for a login."
+  },
+  "popupCancel": {
+    "message": "Cancel pending request",
+    "description": "Button that stops a request whose window is stuck."
+  },
+  "popupIntro": {
+    "message": "Unlock and choose a login in the Local Password window. Passwords stay on this computer.",
+    "description": "Status line when the popup opens."
+  },
+  "popupNotHttps": {
+    "message": "Open an HTTPS sign-in page to choose a saved login.",
+    "description": "Status when the tab is not HTTPS."
+  },
+  "popupContinue": {
+    "message": "Continue in the Local Password window. You can reopen this popup afterward.",
+    "description": "Status while the desktop window is open."
+  },
+  "popupFilled": {
+    "message": "Login filled. Check the page, then sign in.",
+    "description": "Status after a fill."
+  },
+  "popupNoBridge": {
+    "message": "Could not connect. Check that the Local Password browser bridge is installed.",
+    "description": "Status when the desktop helper is missing."
+  },
+  "popupNoConnection": {
+    "message": "Could not connect to Local Password.",
+    "description": "Status when the extension cannot reach its background page."
+  },
+  "errorNoMatchingLogin": {
+    "message": "No matching login. Save this site's full HTTPS URL in your desktop vault.",
+    "description": "No saved login matches the page."
+  },
+  "errorUnlockFailed": {
+    "message": "The vault could not be unlocked. Reopen the extension to try again.",
+    "description": "Unlock failed."
+  },
+  "errorCancelled": {
+    "message": "Cancelled. Nothing was filled.",
+    "description": "The user cancelled."
+  },
+  "errorTimedOut": {
+    "message": "The request expired. Choose a saved login to try again.",
+    "description": "The request took too long."
+  },
+  "errorFormNotSupported": {
+    "message": "This form could not be filled safely. Use the desktop app to copy your login.",
+    "description": "The page's form is not one the extension fills."
+  },
+  "errorBusy": {
+    "message": "A login request is open. Use Cancel pending request if its window is stuck.",
+    "description": "Another request is still open."
   }
 }

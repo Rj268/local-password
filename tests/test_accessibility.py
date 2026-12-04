@@ -132,6 +132,23 @@ class ScreenReaderTests(unittest.TestCase):
         while self.gtk.events_pending():
             self.gtk.main_iteration_do(False)
 
+    def test_strength_meter_describes_its_level_in_words(self) -> None:
+        self.window.on_generate(None)
+        accessible = self.window.meter.get_accessible()
+        self.assertEqual(accessible.get_name(), "Strength meter")
+        self.assertIn(self.window.strength.get_text(), accessible.get_description())
+        self.assertIn(self.window.bits.get_text(), accessible.get_description())
+
+    def test_every_page_fits_a_small_scaled_laptop_screen(self) -> None:
+        # 1366x768 at 150% scaling leaves about 911x512 for the window.
+        self.window.window.show_all()
+        for section in ("generate", "dashboard", "saved", "settings"):
+            self.window.show_section(section)
+            self.settle()
+            with self.subTest(section=section):
+                self.assertLessEqual(self.window.window.get_preferred_width()[0], 911)
+                self.assertLessEqual(self.window.window.get_preferred_height()[0], 512)
+
     def controls(self, root=None):
         gtk = self.gtk
         interactive = (gtk.Button, gtk.Entry, gtk.Switch, gtk.ComboBox, gtk.Scale, gtk.TextView, gtk.Expander)

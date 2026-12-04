@@ -43,8 +43,8 @@ internal val VAULT_TEXT: Map<String, Int> = mapOf(
     "To check you have the recovery key, type %1\$s from what you wrote down." to R.string.vault_to_check_you_have_the_recovery,
     " and " to R.string.vault_and,
     "word %1\$s" to R.string.vault_word,
-    "That passphrase or recovery key did not unlock the saved passwords." to R.string.vault_that_passphrase_or_recovery_key_did,
-    "The saved password file is damaged." to R.string.vault_the_saved_password_file_is_damaged,
+    "That passphrase or recovery key did not unlock the vault." to R.string.vault_that_passphrase_or_recovery_key_did,
+    "The vault file is damaged." to R.string.vault_the_saved_password_file_is_damaged,
     "This vault was saved by a newer version of Local Password. Update this app to open it." to
         R.string.vault_this_vault_was_saved_by_a_newer_version,
     "This phone does not have enough free memory to open this vault. Close other apps and try again." to
@@ -53,15 +53,15 @@ internal val VAULT_TEXT: Map<String, Int> = mapOf(
     "Not used yet" to R.string.vault_not_used_yet,
     "Created %1\$s" to R.string.vault_created,
     "Changed %1\$s" to R.string.vault_changed,
-    "That saved password is gone." to R.string.vault_that_saved_password_is_gone,
-    "A saved password already uses that name. Choose a different name, or use Edit in Vault to update it. Nothing was replaced." to
+    "That login is gone." to R.string.vault_that_saved_password_is_gone,
+    "A login already uses that name. Choose a different name, or use Edit in Vault to update it. Nothing was replaced." to
         R.string.vault_a_saved_password_already_uses_that,
-    "Another saved password already uses that name." to R.string.vault_another_saved_password_already_uses_that,
+    "Another login already uses that name." to R.string.vault_another_saved_password_already_uses_that,
     "That CSV file is empty." to R.string.vault_that_csv_file_is_empty,
     "That CSV file has no header row." to R.string.vault_that_csv_file_has_no_header,
     "That CSV file needs a password column." to R.string.vault_that_csv_file_needs_a_password,
     "No password rows were found in that CSV file." to R.string.vault_no_password_rows_were_found_in,
-    "There are no saved passwords to export." to R.string.vault_there_are_no_saved_passwords_to,
+    "There are no logins to export." to R.string.vault_there_are_no_saved_passwords_to,
     "Same password as %1\$s." to R.string.vault_same_password_as,
     "Same password as %1\$s and %2\$s." to R.string.vault_same_password_as_and,
     "%1\$s password (about %2\$s bits): it follows a common password or pattern." to R.string.vault_password_about_bits_it_follows_a,
@@ -73,12 +73,12 @@ internal val VAULT_TEXT: Map<String, Int> = mapOf(
     "The URL must be 500 characters or fewer." to R.string.vault_the_url_must_be_500_characters,
     "Notes must be 2000 characters or fewer." to R.string.vault_notes_must_be_2000_characters_or,
     "The category must be 40 characters or fewer." to R.string.vault_the_category_must_be_40_characters,
-    "That passphrase did not unlock the saved passwords." to R.string.vault_that_passphrase_did_not_unlock_the,
+    "That passphrase did not unlock the vault." to R.string.vault_that_passphrase_did_not_unlock_the,
     "The recovery key is not complete." to R.string.vault_the_recovery_key_is_not_complete,
     "The name must be a single line." to R.string.vault_the_name_must_be_a_single,
     "Name this password so you can recognize it later." to R.string.vault_name_this_password_so_you_can,
     "The name must be 80 characters or fewer." to R.string.vault_the_name_must_be_80_characters,
-    "A saved password must be a single line." to R.string.vault_a_saved_password_must_be_a,
+    "A password must be a single line." to R.string.vault_a_saved_password_must_be_a,
     "Too many wrong pairing codes, so the offer stopped. Nothing was sent. Start a new offer to try again." to
         R.string.vault_too_many_wrong_pairing_codes_so,
     "The pairing code is 6 digits." to R.string.vault_the_pairing_code_is_6_digits,
@@ -97,7 +97,7 @@ internal val VAULT_TEXT: Map<String, Int> = mapOf(
     "The other device's vault is larger than %1\$s MB, too large to receive over the network. Use Export vault on that device and copy the file here instead." to
         R.string.vault_the_other_device_s_vault_is_larger,
     "A synced copy is damaged." to R.string.vault_a_synced_copy_is_damaged,
-    "Saved passwords are locked. Unlock them and try again." to R.string.vault_saved_passwords_are_locked_unlock,
+    "The vault is locked. Unlock it and try again." to R.string.vault_saved_passwords_are_locked_unlock,
     "This vault was made by an older version and has no recovery key, so it can only be read. Change the passphrase in Settings to add a recovery key, then save your change." to
         R.string.vault_lpv1_read_only,
     "A synced copy was made by a newer version of Local Password. Update this device." to R.string.vault_a_synced_copy_was_made_by_a_newer,

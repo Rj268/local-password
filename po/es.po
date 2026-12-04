@@ -1,0 +1,3064 @@
+# Spanish translation of Local Password.
+# Add a msgstr for each new msgid that tools/extract_messages.py adds to the template,
+# then run python3 tools/compile_messages.py. tests/test_spanish.py checks both.
+#
+# Glossary (informal tú, neutral Spanish; android/app/src/main/res/values-es uses the same words):
+#   vault = bóveda; login = inicio de sesión; entry = entrada; passphrase = frase de contraseña;
+#   recovery key = clave de recuperación; computer = equipo; device = dispositivo;
+#   sync folder = carpeta de sincronización; backup = copia de seguridad; Merge = Combinar;
+#   Replace = Reemplazar; Remove = Eliminar; Settings = Ajustes; Dashboard = Panel; Create = Crear;
+#   Lock / Unlock = Bloquear / Desbloquear; Previous = Anteriores;
+#   weak / reused / older / breached = débil / reutilizada / antigua / filtrada;
+#   strength: Muy débil, Débil, Aceptable, Segura, Muy segura.
+msgid ""
+msgstr ""
+"Project-Id-Version: Local Password\n"
+"Language: es\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: password_app.py:312
+#, python-brace-format
+msgid "Icon root is not a directory: {root}"
+msgstr "La raíz de iconos no es una carpeta: {root}"
+
+#: password_app.py:319
+#, python-brace-format
+msgid "No icons directory under {root}"
+msgstr "No hay carpeta de iconos en {root}"
+
+#: password_app.py:358
+#, python-brace-format
+msgid "No index.theme under {root}"
+msgstr "No hay index.theme en {root}"
+
+#: password_app.py:360
+#, python-brace-format
+msgid "SVG icons remain: {value}"
+msgstr "Quedan iconos SVG: {value}"
+
+#: password_app.py:472
+msgid "Local Password is already open"
+msgstr "Local Password ya está abierto"
+
+#: password_app.py:475
+msgid "Switch to the window that is already open. A second copy could overwrite changes made in the first."
+msgstr "Cambia a la ventana que ya está abierta. Una segunda copia podría sobrescribir los cambios hechos en la primera."
+
+#: password_app.py:478 password_app.py:607 password_app.py:654 password_app.py:1188 password_app.py:1278 password_app.py:1575 browser_native.py:100
+msgid "Local Password"
+msgstr "Local Password"
+
+#: password_app.py:495
+msgid "Local Password needs a graphical session. There is no page to open."
+msgstr "Local Password necesita una sesión gráfica. No hay ninguna página que abrir."
+
+#: password_app.py:579
+msgid "The vault was changed by another Local Password window or another app, so it was locked. Unlock it to load the latest version. Your change was not saved."
+msgstr "Otra ventana de Local Password u otra app cambió la bóveda, así que se bloqueó. Desbloquéala para cargar la versión más reciente. Tu cambio no se guardó."
+
+#: password_app.py:661 password_app.py:1184
+msgid "No vault yet"
+msgstr "Aún no hay bóveda"
+
+#: password_app.py:663 password_app.py:1171 password_app.py:1175 page_vault.py:216
+msgid "Unlock"
+msgstr "Desbloquear"
+
+#: password_app.py:668
+msgid "Update available"
+msgstr "Actualización disponible"
+
+#: password_app.py:670
+msgid "A newer release is on GitHub. Opens Settings."
+msgstr "Hay una versión más nueva en GitHub. Abre Ajustes."
+
+#: password_app.py:680 password_app.py:690 password_app.py:1111
+msgid "Dashboard"
+msgstr "Panel"
+
+#: password_app.py:691 password_app.py:1112
+msgid "Create"
+msgstr "Crear"
+
+#: password_app.py:692 password_app.py:1113
+msgid "Vault"
+msgstr "Bóveda"
+
+#: password_app.py:693 password_app.py:1114
+msgid "Settings"
+msgstr "Ajustes"
+
+#: password_app.py:757
+msgid "The vault is already locked, or there is no vault yet."
+msgstr "La bóveda ya está bloqueada, o aún no hay bóveda."
+
+#: password_app.py:760
+msgid "Vault locked."
+msgstr "Bóveda bloqueada."
+
+#: password_app.py:789 page_dashboard.py:28 page_dashboard.py:266
+msgid "Welcome to Local Password"
+msgstr "Te damos la bienvenida a Local Password"
+
+#: password_app.py:791
+msgid "Skip"
+msgstr "Omitir"
+
+#: password_app.py:793 page_dashboard.py:93 page_vault.py:200 page_settings.py:735
+msgid "Import passwords"
+msgstr "Importar contraseñas"
+
+#: password_app.py:795
+msgid "Get started"
+msgstr "Empezar"
+
+#: password_app.py:807
+msgid "Passwords stay on this computer"
+msgstr "Las contraseñas se quedan en este equipo"
+
+#: password_app.py:811
+msgid "Generate a strong password or word passphrase, then save it under a name."
+msgstr "Genera una contraseña segura o una frase de palabras y guárdala con un nombre."
+
+#: password_app.py:812
+msgid "The first save asks for a passphrase and shows a recovery key once. Write that key down."
+msgstr "Al guardar por primera vez se pide una frase de contraseña y se muestra una clave de recuperación una sola vez. Anota esa clave."
+
+#: password_app.py:813
+msgid "Your vault stays encrypted. Unlock it with the passphrase or recovery key."
+msgstr "Tu bóveda se mantiene cifrada. Desbloquéala con la frase de contraseña o la clave de recuperación."
+
+#: password_app.py:814
+msgid "Use Create for passwords, Vault to search and manage, and Settings for backups."
+msgstr "Usa Crear para las contraseñas, Bóveda para buscar y administrar, y Ajustes para las copias de seguridad."
+
+#: password_app.py:815
+msgid "Moving from another password manager? Import passwords reads its CSV export."
+msgstr "¿Vienes de otro gestor de contraseñas? Importar contraseñas lee su exportación CSV."
+
+#: password_app.py:823 page_dashboard.py:144
+msgid "Check for updates once a week"
+msgstr "Buscar actualizaciones una vez por semana"
+
+#: password_app.py:827 page_dashboard.py:145
+msgid "Asks GitHub whether a newer version exists. Nothing about your vault is sent."
+msgstr "Pregunta a GitHub si hay una versión más nueva. No se envía nada sobre tu bóveda."
+
+#: password_app.py:934 password_app.py:1631
+msgid "The vault locked after sitting idle."
+msgstr "La bóveda se bloqueó tras un tiempo sin uso."
+
+#: password_app.py:1125
+msgid "Make a password. Save it when you’re ready."
+msgstr "Crea una contraseña. Guárdala cuando quieras."
+
+#: password_app.py:1126
+msgid "Your logins and account details."
+msgstr "Tus inicios de sesión y datos de cuentas."
+
+#: password_app.py:1127
+msgid "Make Local Password work for you."
+msgstr "Adapta Local Password a ti."
+
+#: password_app.py:1128
+msgid "Your vault on this computer."
+msgstr "Tu bóveda en este equipo."
+
+#: password_app.py:1163
+msgid "Lock"
+msgstr "Bloquear"
+
+#: password_app.py:1167
+msgid "Vault unlocked"
+msgstr "Bóveda desbloqueada"
+
+#: password_app.py:1179
+msgid "Vault locked"
+msgstr "Bóveda bloqueada"
+
+#: password_app.py:1190 password_app.py:1280 password_app.py:1577 page_generator.py:600 page_generator.py:625 page_vault.py:802 page_vault.py:1110 page_vault.py:1261 page_vault.py:1369 page_settings.py:290 page_settings.py:400 page_settings.py:447 page_settings.py:592 page_settings.py:664 page_settings.py:829 page_sync.py:288 page_sync.py:437 page_sync.py:505 page_sync.py:579 browser_native.py:114
+msgid "Cancel"
+msgstr "Cancelar"
+
+#: password_app.py:1191 password_app.py:1364 page_settings.py:448
+msgid "Continue"
+msgstr "Continuar"
+
+#: password_app.py:1200
+msgid "Choose a passphrase to lock the vault. It is not stored."
+msgstr "Elige una frase de contraseña para bloquear la bóveda. No se guarda."
+
+#: password_app.py:1202
+msgid "Enter the passphrase or the recovery key."
+msgstr "Escribe la frase de contraseña o la clave de recuperación."
+
+#: password_app.py:1216 password_app.py:1217
+msgid "Passphrase"
+msgstr "Frase de contraseña"
+
+#: password_app.py:1216 password_app.py:1217
+msgid "Passphrase or recovery key"
+msgstr "Frase de contraseña o clave de recuperación"
+
+#: password_app.py:1224 password_app.py:1225
+msgid "Repeat the passphrase"
+msgstr "Repite la frase de contraseña"
+
+#: password_app.py:1260 vault_store.py:235
+#, python-brace-format
+msgid "Use at least {MIN_PASSPHRASE_LENGTH} characters for the passphrase."
+msgstr "Usa al menos {MIN_PASSPHRASE_LENGTH} caracteres en la frase de contraseña."
+
+#: password_app.py:1269
+msgid "Those passphrases do not match."
+msgstr "Esas frases de contraseña no coinciden."
+
+#: password_app.py:1281
+msgid "Back"
+msgstr "Atrás"
+
+#: password_app.py:1282 password_app.py:1364
+msgid "Next"
+msgstr "Siguiente"
+
+#: password_app.py:1295
+msgid "Write down this recovery key. It opens your vault if you forget the passphrase. It will not be shown again."
+msgstr "Anota esta clave de recuperación. Abre tu bóveda si olvidas la frase de contraseña. No se volverá a mostrar."
+
+#: password_app.py:1311
+msgid "Print recovery sheet"
+msgstr "Imprimir hoja de recuperación"
+
+#: password_app.py:1315
+msgid "Copy recovery key"
+msgstr "Copiar clave de recuperación"
+
+#: password_app.py:1322
+msgid "Writing the key on paper is safer. Other apps and clipboard managers can read what you copy until it is cleared."
+msgstr "Escribir la clave en papel es más seguro. Otras apps y gestores del portapapeles pueden leer lo que copias hasta que se borre."
+
+#: password_app.py:1335 generation.py:149 page_dashboard.py:315
+msgid " and "
+msgstr " y "
+
+#: password_app.py:1335
+#, python-brace-format
+msgid "word {number}"
+msgstr "la palabra {number}"
+
+#: password_app.py:1337
+#, python-brace-format
+msgid "To check you have the recovery key, type {ordinals} from what you wrote down."
+msgstr "Para comprobar que tienes la clave de recuperación, escribe {ordinals} de lo que anotaste."
+
+#: password_app.py:1345
+#, python-brace-format
+msgid "Word {value}"
+msgstr "Palabra {value}"
+
+#: password_app.py:1386
+msgid "Those words do not match the recovery key. Check what you wrote, or go Back to see it."
+msgstr "Esas palabras no coinciden con la clave de recuperación. Revisa lo que anotaste o vuelve Atrás para verla."
+
+#: password_app.py:1395
+msgid "Local Password recovery key"
+msgstr "Clave de recuperación de Local Password"
+
+#: password_app.py:1421
+msgid "Could not print the recovery sheet. Write the key down instead."
+msgstr "No se pudo imprimir la hoja de recuperación. Anota la clave a mano."
+
+#: password_app.py:1434
+msgid "Not saved. The vault stays locked."
+msgstr "No se guardó. La bóveda sigue bloqueada."
+
+#: password_app.py:1448
+msgid "The vault was changed by another Local Password window or another app while the recovery key was shown, so that recovery key was not added. Nothing was saved. Unlock again to load the latest version."
+msgstr "Otra ventana de Local Password u otra app cambió la bóveda mientras se mostraba la clave de recuperación, así que esa clave no se añadió. No se guardó nada. Desbloquea de nuevo para cargar la versión más reciente."
+
+#: password_app.py:1465
+msgid "Not saved. A passphrase is what locks it."
+msgstr "No se guardó. Lo que la bloquea es una frase de contraseña."
+
+#: password_app.py:1469
+msgid "Not saved. Write down the recovery key to finish."
+msgstr "No se guardó. Anota la clave de recuperación para terminar."
+
+#: password_app.py:1477
+msgid "Another Local Password window or another app created a vault here while the passphrase was chosen, so this one was not created. Nothing was saved. Unlock the existing vault to continue."
+msgstr "Otra ventana de Local Password u otra app creó una bóveda aquí mientras se elegía la frase de contraseña, así que esta no se creó. No se guardó nada. Desbloquea la bóveda existente para continuar."
+
+#: password_app.py:1492
+msgid "Could not lock the vault."
+msgstr "No se pudo bloquear la bóveda."
+
+#: password_app.py:1540
+#, python-brace-format
+msgid "A browser asks for a saved login for {origin}. Enter the passphrase or the recovery key."
+msgstr "Un navegador pide un inicio de sesión guardado para {origin}. Escribe la frase de contraseña o la clave de recuperación."
+
+#: password_app.py:1548
+msgid "The vault could not be unlocked for the browser. Check your passphrase or recovery key, then try again from the browser."
+msgstr "No se pudo desbloquear la bóveda para el navegador. Revisa tu frase de contraseña o clave de recuperación y vuelve a intentarlo desde el navegador."
+
+#: password_app.py:1566
+#, python-brace-format
+msgid "No saved login matches {origin}. Add its full HTTPS URL to the entry."
+msgstr "Ningún inicio de sesión guardado coincide con {origin}. Añade su URL HTTPS completa a la entrada."
+
+#: password_app.py:1578 browser_native.py:197
+msgid "Fill selected login"
+msgstr "Rellenar el inicio de sesión elegido"
+
+#: password_app.py:1585 browser_native.py:189
+msgid "Choose a saved login"
+msgstr "Elige un inicio de sesión guardado"
+
+#: password_app.py:1596 browser_native.py:188
+msgid "Saved account"
+msgstr "Cuenta guardada"
+
+#: password_app.py:1599 browser_native.py:196
+msgid "Fill this login into the site shown above? The form will not be submitted."
+msgstr "¿Rellenar este inicio de sesión en el sitio indicado arriba? El formulario no se enviará."
+
+#: password_app.py:1607
+#, python-brace-format
+msgid "Browser fills ask only for this approval for the next {minutes} minute, or until the vault locks."
+msgid_plural "Browser fills ask only for this approval for the next {minutes} minutes, or until the vault locks."
+msgstr[0] "Durante el próximo {minutes} minuto, o hasta que la bóveda se bloquee, el navegador solo pedirá esta aprobación para rellenar."
+msgstr[1] "Durante los próximos {minutes} minutos, o hasta que la bóveda se bloquee, el navegador solo pedirá esta aprobación para rellenar."
+
+#: password_app.py:1630 password_app.py:1684 page_vault.py:246 page_vault.py:727 page_vault.py:752 page_vault.py:777 page_vault.py:959 page_vault.py:1005 page_vault.py:1080 page_vault.py:1198 page_vault.py:1232 page_vault.py:1316 page_sync.py:331
+msgid "The vault is locked."
+msgstr "La bóveda está bloqueada."
+
+#: password_app.py:1632 vault_store.py:108 vault_store.py:328 vault_store.py:375 vault_store.py:379 vault_store.py:383 vault_store.py:387 vault_store.py:391 vault_store.py:402 vault_store.py:427 vault_store.py:429 vault_store.py:431 vault_store.py:433 vault_store.py:466 vault_store.py:470 vault_store.py:475 vault_store.py:479 vault_store.py:501 vault_store.py:506 vault_store.py:585 vault_store.py:977 vault_store.py:989 vault_store.py:1027 vault_store.py:1032 vault_store.py:1372 vault_store.py:1387 vault_store.py:1402 vault_store.py:1418 vault_store.py:1479 vault_sync.py:172 vault_sync.py:324 vault_sync.py:327
+msgid "The vault file is damaged."
+msgstr "El archivo de la bóveda está dañado."
+
+#: password_app.py:1634 page_generator.py:237 page_generator.py:650
+msgid "Generate a password. Name it, then save it."
+msgstr "Genera una contraseña. Ponle nombre y guárdala."
+
+#: password_app.py:1677
+msgid "Result"
+msgstr "Resultado"
+
+#: password_app.py:1678 page_generator.py:133
+msgid "Waiting to generate"
+msgstr "Esperando para generar"
+
+#: password_app.py:1680 page_generator.py:140 page_generator.py:389
+msgid "Strength meter"
+msgstr "Medidor de seguridad"
+
+#: password_app.py:1714
+#, python-brace-format
+msgid "Copied. Clipboard clears in {seconds} second."
+msgid_plural "Copied. Clipboard clears in {seconds} seconds."
+msgstr[0] "Copiado. El portapapeles se borra en {seconds} segundo."
+msgstr[1] "Copiado. El portapapeles se borra en {seconds} segundos."
+
+#: password_app.py:1718
+msgid "Copied."
+msgstr "Copiado."
+
+#: password_app.py:1720
+msgid "Copy failed."
+msgstr "No se pudo copiar."
+
+#: vault_model.py:127
+#, python-brace-format
+msgid "The username must be {MAX_USERNAME_LENGTH} characters or fewer."
+msgstr "El nombre de usuario debe tener {MAX_USERNAME_LENGTH} caracteres o menos."
+
+#: vault_model.py:134
+#, python-brace-format
+msgid "The URL must be {MAX_URL_LENGTH} characters or fewer."
+msgstr "La URL debe tener {MAX_URL_LENGTH} caracteres o menos."
+
+#: vault_model.py:141
+#, python-brace-format
+msgid "Notes must be {MAX_NOTES_LENGTH} characters or fewer."
+msgstr "Las notas deben tener {MAX_NOTES_LENGTH} caracteres o menos."
+
+#: vault_model.py:148
+#, python-brace-format
+msgid "The category must be {MAX_CATEGORY_LENGTH} characters or fewer."
+msgstr "La categoría debe tener {MAX_CATEGORY_LENGTH} caracteres o menos."
+
+#: vault_model.py:193
+msgid "The name must be a single line."
+msgstr "El nombre debe ocupar una sola línea."
+
+#: vault_model.py:196
+msgid "Name this password so you can recognize it later."
+msgstr "Ponle nombre a esta contraseña para reconocerla después."
+
+#: vault_model.py:198
+#, python-brace-format
+msgid "The name must be {MAX_NAME_LENGTH} characters or fewer."
+msgstr "El nombre debe tener {MAX_NAME_LENGTH} caracteres o menos."
+
+#: vault_model.py:204
+msgid "A password must be a single line."
+msgstr "Una contraseña debe ocupar una sola línea."
+
+#: vault_store.py:103 vault_store.py:140 vault_store.py:728 vault_store.py:737 vault_store.py:803 vault_store.py:918 vault_store.py:975 vault_store.py:1377 vault_store.py:1487 page_vault.py:243
+msgid "The vault file is a symbolic link."
+msgstr "El archivo de la bóveda es un enlace simbólico."
+
+#: vault_store.py:105
+msgid "There is no vault on this computer yet."
+msgstr "Aún no hay ninguna bóveda en este equipo."
+
+#: vault_store.py:113
+msgid "Untitled"
+msgstr "Sin título"
+
+#: vault_store.py:116
+#, python-brace-format
+msgid "Untitled {number}"
+msgstr "Sin título {number}"
+
+#: vault_store.py:144
+msgid "The vault file is not a regular file."
+msgstr "El archivo de la bóveda no es un archivo normal."
+
+#: vault_store.py:167
+msgid "There is no password to save."
+msgstr "No hay ninguna contraseña que guardar."
+
+#: vault_store.py:173
+msgid "A login already uses that name. Choose a different name, or use Edit in Vault to update it. Nothing was replaced."
+msgstr "Ya hay un inicio de sesión con ese nombre. Elige otro nombre o usa Editar en Bóveda para actualizarlo. No se reemplazó nada."
+
+#: vault_store.py:189
+msgid "A login already uses that name. Choose a different name. Nothing was replaced."
+msgstr "Ya hay un inicio de sesión con ese nombre. Elige otro nombre. No se reemplazó nada."
+
+#: vault_store.py:191 vault_entries.py:188 vault_entries.py:220 vault_entries.py:234 page_vault.py:731 page_vault.py:756 page_vault.py:781 page_vault.py:1084 page_vault.py:1202
+msgid "That login is gone."
+msgstr "Ese inicio de sesión ya no existe."
+
+#: vault_store.py:277
+#, python-brace-format
+msgid ""
+"Local Password recovery key\n"
+"Created {value}\n"
+"\n"
+"{numbered}\n"
+"\n"
+"This key opens your vault if you forget the passphrase.\n"
+"Anyone with this sheet and your vault file can open the vault.\n"
+"Keep it somewhere safe and private. Changing the passphrase replaces this key.\n"
+msgstr ""
+"Clave de recuperación de Local Password\n"
+"Creada el {value}\n"
+"\n"
+"{numbered}\n"
+"\n"
+"Esta clave abre tu bóveda si olvidas la frase de contraseña.\n"
+"Cualquiera que tenga esta hoja y el archivo de tu bóveda puede abrirla.\n"
+"Guárdala en un lugar seguro y privado. Cambiar la frase de contraseña reemplaza esta clave.\n"
+
+#: vault_store.py:289
+msgid "The recovery key is not complete."
+msgstr "La clave de recuperación no está completa."
+
+#: vault_store.py:489
+msgid "This vault was saved by a newer version of Local Password. Update this app to open it."
+msgstr "Esta bóveda la guardó una versión más nueva de Local Password. Actualiza esta app para abrirla."
+
+#: vault_store.py:591
+msgid "The vault was changed by another Local Password window or another app since it was opened here. Your change was not saved. The latest version is shown; make the change again."
+msgstr "Otra ventana de Local Password u otra app cambió la bóveda desde que se abrió aquí. Tu cambio no se guardó. Se muestra la versión más reciente; vuelve a hacer el cambio."
+
+#: vault_store.py:601
+msgid "This vault was made by an older version and has no recovery key, so it can only be read. Lock it, unlock it again and add the recovery key it offers, then save your change."
+msgstr "Esta bóveda la creó una versión antigua y no tiene clave de recuperación, así que solo se puede leer. Bloquéala, desbloquéala otra vez y añade la clave de recuperación que te ofrece; después guarda tu cambio."
+
+#: vault_store.py:809
+msgid "The vault backup folder is a symbolic link."
+msgstr "La carpeta de copias de seguridad de la bóveda es un enlace simbólico."
+
+#: vault_store.py:907 vault_store.py:1009
+msgid "The vault is locked. Unlock it and try again."
+msgstr "La bóveda está bloqueada. Desbloquéala y vuelve a intentarlo."
+
+#: vault_store.py:984 vault_store.py:1415 vault_store.py:1446
+msgid "That passphrase or recovery key did not unlock the vault."
+msgstr "Esa frase de contraseña o clave de recuperación no desbloqueó la bóveda."
+
+#: vault_store.py:1039
+msgid " (other device)"
+msgstr " (otro dispositivo)"
+
+#: vault_store.py:1123
+msgid "Chrome or Edge"
+msgstr "Chrome o Edge"
+
+#: vault_store.py:1123
+msgid "Open password settings, then choose Export passwords."
+msgstr "Abre los ajustes de contraseñas y elige Exportar contraseñas."
+
+#: vault_store.py:1124
+msgid "Firefox"
+msgstr "Firefox"
+
+#: vault_store.py:1124
+msgid "Open Passwords (about:logins), open its menu, then choose Export passwords."
+msgstr "Abre Contraseñas (about:logins), abre su menú y elige Exportar contraseñas."
+
+#: vault_store.py:1125
+msgid "Bitwarden"
+msgstr "Bitwarden"
+
+#: vault_store.py:1125
+msgid "Choose Tools, then Export vault, with the .csv file format."
+msgstr "Elige Herramientas, luego Exportar caja fuerte, con el formato de archivo .csv."
+
+#: vault_store.py:1126
+msgid "Choose File, then Export, with the CSV format."
+msgstr "Elige Archivo, luego Exportar, con el formato CSV."
+
+#: vault_store.py:1127
+msgid "Open Advanced options, then choose Export."
+msgstr "Abre Opciones avanzadas y elige Exportar."
+
+#: vault_store.py:1128
+msgid "Choose Database, then Export, then CSV file."
+msgstr "Elige Base de datos, luego Exportar, luego Archivo CSV."
+
+#: vault_store.py:1131
+msgid "If a menu has moved, look for Export in that app's settings. The export file is not encrypted, so delete it after importing."
+msgstr "Si un menú ha cambiado de sitio, busca Exportar en los ajustes de esa app. El archivo exportado no está cifrado, así que bórralo después de importarlo."
+
+#: vault_store.py:1179
+msgid "That CSV file is empty."
+msgstr "Ese archivo CSV está vacío."
+
+#: vault_store.py:1182 vault_store.py:1185
+msgid "That CSV file has no header row."
+msgstr "Ese archivo CSV no tiene fila de encabezado."
+
+#: vault_store.py:1187
+msgid "That CSV file needs a password column."
+msgstr "Ese archivo CSV necesita una columna de contraseña."
+
+#: vault_store.py:1214 vault_store.py:1219
+#, python-brace-format
+msgid "Imported {unnamed}"
+msgstr "Importado {unnamed}"
+
+#: vault_store.py:1242
+msgid "No password rows were found in that CSV file."
+msgstr "No se encontraron filas con contraseña en ese archivo CSV."
+
+#: vault_store.py:1259
+#, python-brace-format
+msgid "Row {row}: no password."
+msgstr "Fila {row}: sin contraseña."
+
+#: vault_store.py:1261
+#, python-brace-format
+msgid "Row {row}: the password has a line break."
+msgstr "Fila {row}: la contraseña tiene un salto de línea."
+
+#: vault_store.py:1262
+#, python-brace-format
+msgid "Row {row}: {problem}"
+msgstr "Fila {row}: {problem}"
+
+#: vault_store.py:1273
+#, python-brace-format
+msgid "{count} was already saved with the same password; only empty details were filled in."
+msgid_plural "{count} were already saved with the same password; only empty details were filled in."
+msgstr[0] "{count} ya estaba guardado con la misma contraseña; solo se completaron los datos vacíos."
+msgstr[1] "{count} ya estaban guardados con la misma contraseña; solo se completaron los datos vacíos."
+
+#: vault_store.py:1279
+#, python-brace-format
+msgid "{count} row was skipped. Keep the CSV file until you have checked the list below."
+msgid_plural "{count} rows were skipped. Keep the CSV file until you have checked the list below."
+msgstr[0] "Se omitió {count} fila. Conserva el archivo CSV hasta revisar la lista de abajo."
+msgstr[1] "Se omitieron {count} filas. Conserva el archivo CSV hasta revisar la lista de abajo."
+
+#: vault_store.py:1285
+#, python-brace-format
+msgid "Renamed to avoid a clash: {old} → {new}"
+msgstr "Renombrado para evitar un conflicto: {old} → {new}"
+
+#: vault_store.py:1346 page_settings.py:792
+msgid "There are no logins to export."
+msgstr "No hay inicios de sesión que exportar."
+
+#: vault_store.py:1404
+msgid "That passphrase did not unlock the vault."
+msgstr "Esa frase de contraseña no desbloqueó la bóveda."
+
+#: vault_store.py:1450
+msgid "The vault unlocked, but its contents could not be verified. Keep this file and restore an encrypted backup."
+msgstr "La bóveda se desbloqueó, pero no se pudo verificar su contenido. Conserva este archivo y restaura una copia de seguridad cifrada."
+
+#: preferences.py:22 preferences.py:28 ui_common.py:17
+msgid "Off"
+msgstr "Desactivado"
+
+#: preferences.py:23
+msgid "15 seconds"
+msgstr "15 segundos"
+
+#: preferences.py:24
+msgid "30 seconds"
+msgstr "30 segundos"
+
+#: preferences.py:25 preferences.py:29
+msgid "1 minute"
+msgstr "1 minuto"
+
+#: preferences.py:30
+msgid "5 minutes"
+msgstr "5 minutos"
+
+#: preferences.py:31
+msgid "15 minutes"
+msgstr "15 minutos"
+
+#: preferences.py:58
+msgid "The onboarding file is a link."
+msgstr "El archivo de bienvenida es un enlace."
+
+#: preferences.py:160
+msgid "Choose light, dark, or system."
+msgstr "Elige claro, oscuro o sistema."
+
+#: preferences.py:162
+msgid "The appearance file is a link."
+msgstr "El archivo de apariencia es un enlace."
+
+#: preferences.py:296
+msgid "The preferences file is a link."
+msgstr "El archivo de preferencias es un enlace."
+
+#: vault_entries.py:32
+msgid "Personal"
+msgstr "Personal"
+
+#: vault_entries.py:33
+msgid "Work"
+msgstr "Trabajo"
+
+#: vault_entries.py:34
+msgid "Banking"
+msgstr "Banca"
+
+#: vault_entries.py:35
+msgid "Social Media"
+msgstr "Redes sociales"
+
+#: vault_entries.py:36
+msgid "Shopping"
+msgstr "Compras"
+
+#: vault_entries.py:37
+msgid "Entertainment"
+msgstr "Entretenimiento"
+
+#: vault_entries.py:38
+msgid "Other"
+msgstr "Otros"
+
+#: vault_entries.py:112
+#, python-brace-format
+msgid "Last used {day}"
+msgstr "Último uso: {day}"
+
+#: vault_entries.py:113
+msgid "Not used yet"
+msgstr "Aún sin usar"
+
+#: vault_entries.py:122
+#, python-brace-format
+msgid "Created {created}"
+msgstr "Creado: {created}"
+
+#: vault_entries.py:124
+#, python-brace-format
+msgid "Changed {changed}"
+msgstr "Cambiado: {changed}"
+
+#: vault_entries.py:225 page_vault.py:1494
+msgid "Another login already uses that name."
+msgstr "Ya hay otro inicio de sesión con ese nombre."
+
+#: vault_entries.py:277
+msgid "Copy URL"
+msgstr "Copiar URL"
+
+#: vault_entries.py:280
+msgid "Copy notes"
+msgstr "Copiar notas"
+
+#: vault_entries.py:308
+msgid "That previous password is gone."
+msgstr "Esa contraseña anterior ya no existe."
+
+#: vault_entries.py:312
+msgid "That is already the current password."
+msgstr "Esa ya es la contraseña actual."
+
+#: generation.py:29
+#, python-brace-format
+msgid "{name} must be true or false."
+msgstr "{name} debe ser true o false."
+
+#: generation.py:35
+msgid "Count must be an integer."
+msgstr "La cantidad debe ser un número entero."
+
+#: generation.py:37
+#, python-brace-format
+msgid "Count must be between 1 and {MAX_PASSWORD_COUNT}."
+msgstr "La cantidad debe estar entre 1 y {MAX_PASSWORD_COUNT}."
+
+#: generation.py:55
+msgid "Digits"
+msgstr "Dígitos"
+
+#: generation.py:56 page_generator.py:56
+msgid "Symbols"
+msgstr "Símbolos"
+
+#: generation.py:57
+msgid "Exclude ambiguous"
+msgstr "Excluir ambiguos"
+
+#: generation.py:60
+msgid "Letters"
+msgstr "Letras"
+
+#: generation.py:64
+msgid "Uppercase"
+msgstr "Mayúsculas"
+
+#: generation.py:65
+msgid "Lowercase"
+msgstr "Minúsculas"
+
+#: generation.py:67 random_password_generator.py:99 random_password_generator.py:255
+msgid "Choose at least one character type."
+msgstr "Elige al menos un tipo de carácter."
+
+#: generation.py:106
+msgid "Capitalize"
+msgstr "Mayúscula inicial"
+
+#: generation.py:118
+msgid "Word passphrases are easier to type than random characters of similar strength. Capital letters and a fixed separator do not add search-space bits."
+msgstr "Las frases de palabras son más fáciles de escribir que caracteres aleatorios de seguridad parecida. Las mayúsculas y un separador fijo no añaden bits al espacio de búsqueda."
+
+#: generation.py:123
+#, python-brace-format
+msgid "These options stay under {STRONG_ENTROPY_BITS} bits. Add words to reach a strong passphrase."
+msgstr "Estas opciones se quedan por debajo de {STRONG_ENTROPY_BITS} bits. Añade palabras para lograr una frase de contraseña segura."
+
+#: generation.py:145
+msgid "ambiguous characters (0, O, o, 1, l, I, |)"
+msgstr "caracteres ambiguos (0, O, o, 1, l, I, |)"
+
+#: generation.py:147
+#, python-brace-format
+msgid "extra characters ({exclude})"
+msgstr "caracteres extra ({exclude})"
+
+#: generation.py:149
+#, python-brace-format
+msgid "Left out {items}."
+msgstr "Se dejaron fuera {items}."
+
+#: generation.py:151
+msgid "Mode must be characters or passphrase."
+msgstr "El modo debe ser caracteres o frase de contraseña."
+
+#: generation.py:157
+#, python-brace-format
+msgid "about {bits} bits"
+msgstr "unos {bits} bits"
+
+#: generation.py:157
+#, python-brace-format
+msgid "about {bits} bits each"
+msgstr "unos {bits} bits cada una"
+
+#: ui_common.py:10
+msgid "Tip: four random words, such as a passphrase from Create, pass. Five or more are stronger."
+msgstr "Consejo: cuatro palabras aleatorias, como una frase de Crear, son suficientes. Cinco o más son más seguras."
+
+#: ui_common.py:12
+msgid "If you lose both this passphrase and the recovery key, your vault cannot be recovered."
+msgstr "Si pierdes esta frase de contraseña y también la clave de recuperación, no se puede recuperar tu bóveda."
+
+#: ui_common.py:17
+msgid "On"
+msgstr "Activado"
+
+#: page_generator.py:22
+msgid "Generator options"
+msgstr "Opciones del generador"
+
+#: page_generator.py:27
+msgid "Characters"
+msgstr "Caracteres"
+
+#: page_generator.py:28 page_generator.py:85
+msgid "Words"
+msgstr "Palabras"
+
+#: page_generator.py:43 page_generator.py:51
+msgid "Password length"
+msgstr "Longitud de la contraseña"
+
+#: page_generator.py:53
+msgid "Uppercase (A–Z)"
+msgstr "Mayúsculas (A–Z)"
+
+#: page_generator.py:54
+msgid "Lowercase (a–z)"
+msgstr "Minúsculas (a–z)"
+
+#: page_generator.py:55
+msgid "Numbers (0–9)"
+msgstr "Números (0–9)"
+
+#: page_generator.py:58
+msgid "Exclude ambiguous characters"
+msgstr "Excluir caracteres ambiguos"
+
+#: page_generator.py:61
+msgid "Also exclude"
+msgstr "Excluir también"
+
+#: page_generator.py:63
+msgid "e.g. $!@"
+msgstr "p. ej. $!@"
+
+#: page_generator.py:67
+msgid "Characters a site rejects. Exclude ambiguous drops 0/O/1/l lookalikes."
+msgstr "Caracteres que un sitio rechaza. Excluir ambiguos quita los parecidos como 0/O/1/l."
+
+#: page_generator.py:90
+msgid "Space"
+msgstr "Espacio"
+
+#: page_generator.py:91
+msgid "Hyphen"
+msgstr "Guion"
+
+#: page_generator.py:92
+msgid "Underscore"
+msgstr "Guion bajo"
+
+#: page_generator.py:93
+msgid "Period"
+msgstr "Punto"
+
+#: page_generator.py:105
+msgid "Capitalize words"
+msgstr "Mayúscula inicial en cada palabra"
+
+#: page_generator.py:109
+msgid "Six words are about 78 bits; five stay under the strong line."
+msgstr "Seis palabras son unos 78 bits; cinco se quedan por debajo del nivel seguro."
+
+#: page_generator.py:120
+msgid "Number of passwords"
+msgstr "Número de contraseñas"
+
+#: page_generator.py:126 page_generator.py:166
+msgid "Generated password"
+msgstr "Contraseña generada"
+
+#: page_generator.py:130 page_dashboard.py:289
+msgid "Ready when you are"
+msgstr "Cuando quieras"
+
+#: page_generator.py:142
+msgid "Search-space estimate. Strong starts at about 75 bits."
+msgstr "Estimación del espacio de búsqueda. Segura empieza en unos 75 bits."
+
+#: page_generator.py:157
+msgid "Your next password starts here."
+msgstr "Tu próxima contraseña empieza aquí."
+
+#: page_generator.py:176 page_vault.py:1412
+msgid "Name"
+msgstr "Nombre"
+
+#: page_generator.py:178 page_generator.py:635
+msgid "Email, bank, router"
+msgstr "Correo, banco, router"
+
+#: page_generator.py:187 page_generator.py:415 page_generator.py:497 page_generator.py:522 page_vault.py:152 page_vault.py:631
+msgid "Show"
+msgstr "Mostrar"
+
+#: page_generator.py:191 page_generator.py:525 page_vault.py:1055 page_settings.py:1175
+msgid "Copy"
+msgstr "Copiar"
+
+#: page_generator.py:195 page_generator.py:528
+msgid "Regenerate"
+msgstr "Generar de nuevo"
+
+#: page_generator.py:199 page_generator.py:623
+msgid "Save to Vault"
+msgstr "Guardar en la bóveda"
+
+#: page_generator.py:229 page_dashboard.py:81 page_vault.py:119
+msgid "Generate password"
+msgstr "Generar contraseña"
+
+#: page_generator.py:268 page_generator.py:284
+msgid "Selected"
+msgstr "Seleccionado"
+
+#: page_generator.py:284
+#, python-brace-format
+msgid "{label} separator"
+msgstr "Separador: {label}"
+
+#: page_generator.py:370
+msgid "Generate another"
+msgstr "Generar otra"
+
+#: page_generator.py:370
+msgid "Generate passwords"
+msgstr "Generar contraseñas"
+
+#: page_generator.py:390
+#, python-brace-format
+msgid "{label}, {bits}"
+msgstr "{label}, {bits}"
+
+#: page_generator.py:398
+msgid "Name the ones you want to keep. The rest are gone when you close."
+msgstr "Ponles nombre a las que quieras conservar. Las demás desaparecen al cerrar."
+
+#: page_generator.py:400
+msgid "Name it, then save it. Otherwise it is gone when you close."
+msgstr "Ponle nombre y guárdala. Si no, desaparece al cerrar."
+
+#: page_generator.py:408 page_generator.py:412 page_generator.py:493 page_dashboard.py:168 page_vault.py:631
+msgid "Hide"
+msgstr "Ocultar"
+
+#: page_generator.py:458
+#, python-brace-format
+msgid "{tier} · about {bits} bits"
+msgstr "{tier} · unos {bits} bits"
+
+#: page_generator.py:463 page_generator.py:465
+msgid "Name this one"
+msgstr "Ponle nombre a esta"
+
+#: page_generator.py:477
+#, python-brace-format
+msgid "{label} · about {value} bits"
+msgstr "{label} · unos {value} bits"
+
+#: page_generator.py:519
+msgid "Regenerated."
+msgstr "Generada de nuevo."
+
+#: page_generator.py:520
+msgid "Regenerated one password. Name and save the ones you want."
+msgstr "Se generó de nuevo una contraseña. Ponles nombre y guarda las que quieras."
+
+#: page_generator.py:531 page_generator.py:626 page_vault.py:1370
+msgid "Save"
+msgstr "Guardar"
+
+#: page_generator.py:571 page_generator.py:572 page_generator.py:670 page_vault.py:1303
+msgid "Could not save the password."
+msgstr "No se pudo guardar la contraseña."
+
+#: page_generator.py:577 page_generator.py:675 page_generator.py:677
+#, python-brace-format
+msgid "Saved as {label}."
+msgstr "Guardada como {label}."
+
+#: page_generator.py:578
+#, python-brace-format
+msgid "Saved as {label}. The others stay unsaved until you save them."
+msgstr "Guardada como {label}. Las demás siguen sin guardar hasta que las guardes."
+
+#: page_generator.py:593
+msgid "Replace existing password?"
+msgstr "¿Reemplazar la contraseña existente?"
+
+#: page_generator.py:595
+#, python-brace-format
+msgid ""
+"Already saved: {names}\n"
+"\n"
+"Replace only the password with the generated value? Account details stay unchanged. The old password stays under Previous. Update the website separately."
+msgstr ""
+"Ya guardado: {names}\n"
+"\n"
+"¿Reemplazar solo la contraseña por la generada? Los datos de la cuenta no cambian. La contraseña antigua queda en Anteriores. Actualízala también en el sitio web."
+
+#: page_generator.py:601 page_vault.py:1108
+msgid "Replace password"
+msgstr "Reemplazar contraseña"
+
+#: page_generator.py:613
+msgid "Password not saved"
+msgstr "Contraseña no guardada"
+
+#: page_generator.py:632
+msgid "Name this password"
+msgstr "Ponle nombre a esta contraseña"
+
+#: page_dashboard.py:24
+msgid "ON THIS COMPUTER"
+msgstr "EN ESTE EQUIPO"
+
+#: page_dashboard.py:34 page_dashboard.py:268
+msgid "Generate a strong password, save it under a name, and keep the vault locked when you step away. Everything stays on this computer."
+msgstr "Genera una contraseña segura, guárdala con un nombre y mantén la bóveda bloqueada cuando te alejes. Todo se queda en este equipo."
+
+#: page_dashboard.py:50 page_vault.py:101 page_vault.py:304 page_vault.py:319
+msgid "Logins"
+msgstr "Inicios de sesión"
+
+#: page_dashboard.py:61 page_vault.py:149
+msgid "Favorites"
+msgstr "Favoritos"
+
+#: page_dashboard.py:70 page_dashboard.py:271
+msgid "No vault"
+msgstr "Sin bóveda"
+
+#: page_dashboard.py:72
+msgid "Vault status"
+msgstr "Estado de la bóveda"
+
+#: page_dashboard.py:84 page_vault.py:116 page_vault.py:1291
+msgid "Add password"
+msgstr "Añadir contraseña"
+
+#: page_dashboard.py:87
+msgid "Open Vault"
+msgstr "Abrir bóveda"
+
+#: page_dashboard.py:103 page_dashboard.py:336
+msgid "Recently used"
+msgstr "Usados recientemente"
+
+#: page_dashboard.py:110
+msgid "No passwords are saved yet. Open Generate, create one, give it a name, then Save. A passphrase will lock the vault."
+msgstr "Aún no hay contraseñas guardadas. Abre Generar, crea una, ponle nombre y pulsa Guardar. Una frase de contraseña bloqueará la bóveda."
+
+#: page_dashboard.py:133
+msgid "Get set up"
+msgstr "Configuración inicial"
+
+#: page_dashboard.py:138
+msgid "Write down the recovery key"
+msgstr "Anota la clave de recuperación"
+
+#: page_dashboard.py:139
+msgid "Done when the vault was created. Keep the key somewhere safe, away from this computer."
+msgstr "Hecho al crear la bóveda. Guarda la clave en un lugar seguro, lejos de este equipo."
+
+#: page_dashboard.py:141
+msgid "Keep a copy off this computer"
+msgstr "Ten una copia fuera de este equipo"
+
+#: page_dashboard.py:142
+msgid "Export the vault or choose a sync folder, so a lost or broken computer does not lose it."
+msgstr "Exporta la bóveda o elige una carpeta de sincronización, para no perderla si el equipo se pierde o se estropea."
+
+#: page_dashboard.py:143
+msgid "Open Settings"
+msgstr "Abrir Ajustes"
+
+#: page_dashboard.py:146
+msgid "Turn on"
+msgstr "Activar"
+
+#: page_dashboard.py:176
+msgid "Security checkup"
+msgstr "Revisión de seguridad"
+
+#: page_dashboard.py:215
+#, python-brace-format
+msgid "{done} of {total} done"
+msgstr "{done} de {total} hechos"
+
+#: page_dashboard.py:222
+#, python-brace-format
+msgid "Done: {step}"
+msgstr "Hecho: {step}"
+
+#: page_dashboard.py:222
+#, python-brace-format
+msgid "To do: {step}"
+msgstr "Pendiente: {step}"
+
+#: page_dashboard.py:244
+msgid "Your vault is locked"
+msgstr "Tu bóveda está bloqueada"
+
+#: page_dashboard.py:246
+msgid "Unlock from the header. Generate still works while the vault stays locked."
+msgstr "Desbloquéala desde la cabecera. Generar sigue funcionando mientras la bóveda está bloqueada."
+
+#: page_dashboard.py:271
+msgid "Empty"
+msgstr "Vacía"
+
+#: page_dashboard.py:273
+msgid "No passwords are saved yet. Generate one, Add password for an account you already have, or Import passwords from another password manager's CSV export. A passphrase will lock the vault."
+msgstr "Aún no hay contraseñas guardadas. Genera una, usa Añadir contraseña para una cuenta que ya tienes o Importar contraseñas desde la exportación CSV de otro gestor de contraseñas. Una frase de contraseña bloqueará la bóveda."
+
+#: page_dashboard.py:294
+#, python-brace-format
+msgid "{weak_count} weak password"
+msgid_plural "{weak_count} weak passwords"
+msgstr[0] "{weak_count} contraseña débil"
+msgstr[1] "{weak_count} contraseñas débiles"
+
+#: page_dashboard.py:300
+#, python-brace-format
+msgid "{reuse_count} reused password"
+msgid_plural "{reuse_count} reused passwords"
+msgstr[0] "{reuse_count} contraseña reutilizada"
+msgstr[1] "{reuse_count} contraseñas reutilizadas"
+
+#: page_dashboard.py:306
+#, python-brace-format
+msgid "{stale_count} stale password"
+msgid_plural "{stale_count} stale passwords"
+msgstr[0] "{stale_count} contraseña antigua"
+msgstr[1] "{stale_count} contraseñas antiguas"
+
+#: page_dashboard.py:312
+#, python-brace-format
+msgid "{breached_count} found in known breaches"
+msgstr "{breached_count} encontradas en filtraciones conocidas"
+
+#: page_dashboard.py:317
+#, python-brace-format
+msgid "{attention_count} needing attention"
+msgstr "{attention_count} que requieren atención"
+
+#: page_dashboard.py:320
+#, python-brace-format
+msgid "Open Vault to review health. {detail} needs attention."
+msgid_plural "Open Vault to review health. {detail} need attention."
+msgstr[0] "Abre la bóveda para revisar su estado. {detail} requiere atención."
+msgstr[1] "Abre la bóveda para revisar su estado. {detail} requieren atención."
+
+#: page_dashboard.py:328
+msgid "Open Vault to copy a password or username, or Generate to make another. Your logins look strong, unique, and recently changed."
+msgstr "Abre la bóveda para copiar una contraseña o un nombre de usuario, o Generar para crear otra. Tus inicios de sesión parecen seguros, únicos y cambiados hace poco."
+
+#: page_dashboard.py:331
+msgid "Unlocked"
+msgstr "Desbloqueada"
+
+#: page_dashboard.py:338
+msgid "Recently changed"
+msgstr "Cambiados recientemente"
+
+#: page_dashboard.py:364
+msgid "Breached"
+msgstr "Filtrada"
+
+#: page_dashboard.py:367 vault_health.py:17 random_password_generator.py:341
+msgid "Weak"
+msgstr "Débil"
+
+#: page_dashboard.py:370
+msgid "Reused"
+msgstr "Reutilizada"
+
+#: page_dashboard.py:373
+msgid "Stale"
+msgstr "Antigua"
+
+#: page_vault.py:106
+msgid "Passwords stay masked until you show them. Flags mark weak, reused, stale, or breached ones."
+msgstr "Las contraseñas permanecen ocultas hasta que las muestras. Las marcas señalan las débiles, reutilizadas, antiguas o filtradas."
+
+#: page_vault.py:122
+msgid "Check breaches"
+msgstr "Comprobar filtraciones"
+
+#: page_vault.py:138
+msgid "Search name, username, URL, notes, category"
+msgstr "Buscar nombre, usuario, URL, notas, categoría"
+
+#: page_vault.py:140
+msgid "Search logins"
+msgstr "Buscar inicios de sesión"
+
+#: page_vault.py:144
+msgid "Needs attention"
+msgstr "Requiere atención"
+
+#: page_vault.py:148
+msgid "All"
+msgstr "Todos"
+
+#: page_vault.py:150 page_vault.py:1447
+msgid "Archived"
+msgstr "Archivados"
+
+#: page_vault.py:156 page_vault.py:276
+msgid "All categories"
+msgstr "Todas las categorías"
+
+#: page_vault.py:158 page_vault.py:1429
+msgid "Category"
+msgstr "Categoría"
+
+#: page_vault.py:164
+msgid "Sort: Name"
+msgstr "Ordenar: Nombre"
+
+#: page_vault.py:165
+msgid "Sort: Recent"
+msgstr "Ordenar: Recientes"
+
+#: page_vault.py:166
+msgid "Sort: Changed"
+msgstr "Ordenar: Cambiados"
+
+#: page_vault.py:168
+msgid "Sort"
+msgstr "Ordenar"
+
+#: page_vault.py:184
+msgid "Clear search"
+msgstr "Borrar búsqueda"
+
+#: page_vault.py:190
+msgid "Undo"
+msgstr "Deshacer"
+
+#: page_vault.py:307
+msgid "The vault is locked. The passphrase or the recovery key opens it. "
+msgstr "La bóveda está bloqueada. La abre la frase de contraseña o la clave de recuperación. "
+
+#: page_vault.py:322
+msgid "Nothing saved yet. Generate a password, Add password for an account you already use, or import the CSV export from another password manager."
+msgstr "Aún no hay nada guardado. Genera una contraseña, usa Añadir contraseña para una cuenta que ya usas o importa la exportación CSV de otro gestor de contraseñas."
+
+#: page_vault.py:360
+#, python-brace-format
+msgid ""
+"Password health · {weak_count} potentially weak · {reuse_count} reuse groups · {stale_count} older entries\n"
+"Local estimates, not a breach check. Reuse means identical passwords. Older means unchanged for 180 days; age alone does not mean unsafe."
+msgstr ""
+"Estado de las contraseñas · {weak_count} posiblemente débiles · {reuse_count} grupos reutilizados · {stale_count} entradas antiguas\n"
+"Estimaciones locales, no una comprobación de filtraciones. Reutilizada significa contraseñas idénticas. Antigua significa sin cambios en 180 días; la antigüedad por sí sola no significa insegura."
+
+#: page_vault.py:370
+#, python-brace-format
+msgid "{count} archived"
+msgid_plural "{count} archived"
+msgstr[0] "{count} archivado"
+msgstr[1] "{count} archivados"
+
+#: page_vault.py:373
+#, python-brace-format
+msgid "{count} login"
+msgid_plural "{count} logins"
+msgstr[0] "{count} inicio de sesión"
+msgstr[1] "{count} inicios de sesión"
+
+#: page_vault.py:375
+#, python-brace-format
+msgid " · {weak_count} weak"
+msgstr " · {weak_count} débiles"
+
+#: page_vault.py:377
+#, python-brace-format
+msgid " · {reuse_count} reused"
+msgstr " · {reuse_count} reutilizadas"
+
+#: page_vault.py:379
+#, python-brace-format
+msgid " · {stale_count} stale"
+msgstr " · {stale_count} antiguas"
+
+#: page_vault.py:381
+#, python-brace-format
+msgid " · {breached_count} breached"
+msgstr " · {breached_count} filtradas"
+
+#: page_vault.py:383
+#, python-brace-format
+msgid " · {archived_count} archived"
+msgstr " · {archived_count} archivados"
+
+#: page_vault.py:389
+msgid "No archived password matches that search."
+msgstr "Ninguna contraseña archivada coincide con esa búsqueda."
+
+#: page_vault.py:391
+msgid "No login needs attention for that filter."
+msgstr "Ningún inicio de sesión requiere atención con ese filtro."
+
+#: page_vault.py:393
+msgid "No login matches that search."
+msgstr "Ningún inicio de sesión coincide con esa búsqueda."
+
+#: page_vault.py:416
+#, python-brace-format
+msgid "Show {count} more ({saved_more} not shown)"
+msgstr "Mostrar {count} más ({saved_more} sin mostrar)"
+
+#: page_vault.py:443
+msgid "Copy login"
+msgstr "Copiar inicio de sesión"
+
+#: page_vault.py:450
+msgid "Copy username"
+msgstr "Copiar nombre de usuario"
+
+#: page_vault.py:462
+msgid "Open URL"
+msgstr "Abrir URL"
+
+#: page_vault.py:467
+msgid "Check breach"
+msgstr "Comprobar filtración"
+
+#: page_vault.py:473
+#, python-brace-format
+msgid "Previous ({history})"
+msgstr "Anteriores ({history})"
+
+#: page_vault.py:478
+msgid "Unfavorite"
+msgstr "Quitar de favoritos"
+
+#: page_vault.py:478 page_vault.py:1444
+msgid "Favorite"
+msgstr "Favorito"
+
+#: page_vault.py:483
+msgid "Unarchive"
+msgstr "Desarchivar"
+
+#: page_vault.py:483
+msgid "Archive"
+msgstr "Archivar"
+
+#: page_vault.py:488
+msgid "Duplicate"
+msgstr "Duplicar"
+
+#: page_vault.py:493 page_vault.py:648
+msgid "Edit"
+msgstr "Editar"
+
+#: page_vault.py:498 page_vault.py:1262
+msgid "Remove"
+msgstr "Eliminar"
+
+#: page_vault.py:516
+msgid "Remove favorite"
+msgstr "Quitar favorito"
+
+#: page_vault.py:516
+msgid "Add favorite"
+msgstr "Añadir favorito"
+
+#: page_vault.py:519
+#, python-brace-format
+msgid "Remove {name} from favorites"
+msgstr "Quitar {name} de favoritos"
+
+#: page_vault.py:519
+#, python-brace-format
+msgid "Add {name} to favorites"
+msgstr "Añadir {name} a favoritos"
+
+#: page_vault.py:524
+msgid "View details"
+msgstr "Ver detalles"
+
+#: page_vault.py:525
+#, python-brace-format
+msgid "View details for {name}"
+msgstr "Ver detalles de {name}"
+
+#: page_vault.py:567
+#, python-brace-format
+msgid "{title} (archived)"
+msgstr "{title} (archivado)"
+
+#: page_vault.py:572
+#, python-brace-format
+msgid "Favorite: {value}"
+msgstr "Favorito: {value}"
+
+#: page_vault.py:612
+msgid "Password hidden"
+msgstr "Contraseña oculta"
+
+#: page_vault.py:623
+msgid "The two-factor key could not be read. Use Edit to fix or clear it."
+msgstr "No se pudo leer la clave de dos factores. Usa Editar para corregirla o borrarla."
+
+#: page_vault.py:634
+msgid "Copy password"
+msgstr "Copiar contraseña"
+
+#: page_vault.py:640 page_vault.py:1111
+msgid "Replace"
+msgstr "Reemplazar"
+
+#: page_vault.py:651
+msgid "Manage"
+msgstr "Administrar"
+
+#: page_vault.py:657
+#, python-brace-format
+msgid "Hide password for {name}"
+msgstr "Ocultar la contraseña de {name}"
+
+#: page_vault.py:657
+#, python-brace-format
+msgid "Show password for {name}"
+msgstr "Mostrar la contraseña de {name}"
+
+#: page_vault.py:659
+#, python-brace-format
+msgid "Copy password for {name}"
+msgstr "Copiar la contraseña de {name}"
+
+#: page_vault.py:660
+#, python-brace-format
+msgid "Replace password for {name}"
+msgstr "Reemplazar la contraseña de {name}"
+
+#: page_vault.py:661
+#, python-brace-format
+msgid "Edit {name}"
+msgstr "Editar {name}"
+
+#: page_vault.py:662
+#, python-brace-format
+msgid "Manage {name}"
+msgstr "Administrar {name}"
+
+#: page_vault.py:672
+msgid "Copy code"
+msgstr "Copiar código"
+
+#: page_vault.py:674
+#, python-brace-format
+msgid "Copy one-time code for {name}"
+msgstr "Copiar el código de un solo uso de {name}"
+
+#: page_vault.py:696
+#, python-brace-format
+msgid "One-time code {code}, changes in {left} second"
+msgid_plural "One-time code {code}, changes in {left} seconds"
+msgstr[0] "Código de un solo uso {code}, cambia en {left} segundo"
+msgstr[1] "Código de un solo uso {code}, cambia en {left} segundos"
+
+#: page_vault.py:718
+#, python-brace-format
+msgid "Opening {value}."
+msgstr "Abriendo {value}."
+
+#: page_vault.py:720
+msgid "That URL could not be opened."
+msgstr "No se pudo abrir esa URL."
+
+#: page_vault.py:737
+msgid "Could not update Favorite."
+msgstr "No se pudo actualizar Favorito."
+
+#: page_vault.py:741
+#, python-brace-format
+msgid "Favorited {name}."
+msgstr "{name} añadido a favoritos."
+
+#: page_vault.py:741
+#, python-brace-format
+msgid "Cleared favorite on {name}."
+msgstr "{name} quitado de favoritos."
+
+#: page_vault.py:762
+msgid "Could not update Archive."
+msgstr "No se pudo actualizar Archivar."
+
+#: page_vault.py:766
+#, python-brace-format
+msgid "Archived {name}."
+msgstr "{name} archivado."
+
+#: page_vault.py:766
+#, python-brace-format
+msgid "Unarchived {name}."
+msgstr "{name} desarchivado."
+
+#: page_vault.py:787
+msgid "Could not duplicate that entry."
+msgstr "No se pudo duplicar esa entrada."
+
+#: page_vault.py:791
+#, python-brace-format
+msgid "Duplicated as {name}."
+msgstr "Duplicado como {name}."
+
+#: page_vault.py:800
+msgid "Check one password for breaches?"
+msgstr "¿Comprobar si una contraseña aparece en filtraciones?"
+
+#: page_vault.py:800
+msgid "Check your logins for breaches?"
+msgstr "¿Comprobar si tus inicios de sesión aparecen en filtraciones?"
+
+#: page_vault.py:803
+msgid "Check"
+msgstr "Comprobar"
+
+#: page_vault.py:816
+msgid "This asks Have I Been Pwned whether a password appears in known leaks. Only the first five characters of a SHA-1 hash leave this computer — never the password, the full hash, or your vault. Results stay in this session until you lock or check again."
+msgstr "Esto pregunta a Have I Been Pwned si una contraseña aparece en filtraciones conocidas. Solo salen de este equipo los cinco primeros caracteres de un hash SHA-1, nunca la contraseña, el hash completo ni tu bóveda. Los resultados se quedan en esta sesión hasta que bloquees o vuelvas a comprobar."
+
+#: page_vault.py:834 page_vault.py:851
+msgid "Unlock the vault before checking for breaches."
+msgstr "Desbloquea la bóveda antes de comprobar filtraciones."
+
+#: page_vault.py:837 page_vault.py:854
+msgid "A breach check is already running."
+msgstr "Ya hay una comprobación de filtraciones en curso."
+
+#: page_vault.py:841
+msgid "Nothing saved to check yet."
+msgstr "Aún no hay nada guardado que comprobar."
+
+#: page_vault.py:865
+msgid "Checking for breaches…"
+msgstr "Comprobando filtraciones…"
+
+#: page_vault.py:882 page_vault.py:898 breach_check.py:120
+msgid "Could not finish the breach check."
+msgstr "No se pudo terminar la comprobación de filtraciones."
+
+#: page_vault.py:916
+#, python-brace-format
+msgid "{focus_name}: {warning}"
+msgstr "{focus_name}: {warning}"
+
+#: page_vault.py:918
+#, python-brace-format
+msgid "{focus_name}: not found in known breaches."
+msgstr "{focus_name}: no aparece en filtraciones conocidas."
+
+#: page_vault.py:921
+#, python-brace-format
+msgid "Checked {checked} distinct password. None were found in known breaches."
+msgid_plural "Checked {checked} distinct passwords. None were found in known breaches."
+msgstr[0] "Se comprobó {checked} contraseña distinta. No aparece en filtraciones conocidas."
+msgstr[1] "Se comprobaron {checked} contraseñas distintas. Ninguna aparece en filtraciones conocidas."
+
+#: page_vault.py:933
+#, python-brace-format
+msgid "Checked {checked} distinct password. {hits} found in known breaches{named}. Replace those passwords."
+msgid_plural "Checked {checked} distinct passwords. {hits} found in known breaches{named}. Replace those passwords."
+msgstr[0] "Se comprobó {checked} contraseña distinta. {hits} aparece en filtraciones conocidas{named}. Reemplaza esas contraseñas."
+msgstr[1] "Se comprobaron {checked} contraseñas distintas. {hits} aparecen en filtraciones conocidas{named}. Reemplaza esas contraseñas."
+
+#: page_vault.py:942
+#, python-brace-format
+msgid "{count} password could not be checked ({problem}). Check again to finish."
+msgid_plural "{count} passwords could not be checked ({problem}). Check again to finish."
+msgstr[0] "No se pudo comprobar {count} contraseña ({problem}). Vuelve a comprobar para terminar."
+msgstr[1] "No se pudieron comprobar {count} contraseñas ({problem}). Vuelve a comprobar para terminar."
+
+#: page_vault.py:972
+msgid "Could not save the new password."
+msgstr "No se pudo guardar la nueva contraseña."
+
+#: page_vault.py:985
+#, python-brace-format
+msgid "Replaced the password for {name} and copied it. The old one is under Previous. Clipboard clears in {seconds} second."
+msgid_plural "Replaced the password for {name} and copied it. The old one is under Previous. Clipboard clears in {seconds} seconds."
+msgstr[0] "Se reemplazó la contraseña de {name} y se copió. La antigua está en Anteriores. El portapapeles se borra en {seconds} segundo."
+msgstr[1] "Se reemplazó la contraseña de {name} y se copió. La antigua está en Anteriores. El portapapeles se borra en {seconds} segundos."
+
+#: page_vault.py:995
+#, python-brace-format
+msgid "Replaced the password for {name} and copied it. The old one is under Previous."
+msgstr "Se reemplazó la contraseña de {name} y se copió. La antigua está en Anteriores."
+
+#: page_vault.py:1008
+msgid "There is no previous password for that entry."
+msgstr "Esa entrada no tiene contraseña anterior."
+
+#: page_vault.py:1011
+msgid "Previous passwords"
+msgstr "Contraseñas anteriores"
+
+#: page_vault.py:1013 page_settings.py:744 browser_native.py:174
+msgid "Close"
+msgstr "Cerrar"
+
+#: page_vault.py:1025
+#, python-brace-format
+msgid "Earlier passwords for \"{name}\". Copy one, or Restore to make it current again. Up to {MAX_PASSWORD_HISTORY} are kept."
+msgstr "Contraseñas anteriores de «{name}». Copia una, o Restaurar para que vuelva a ser la actual. Se guardan hasta {MAX_PASSWORD_HISTORY}."
+
+#: page_vault.py:1050
+#, python-brace-format
+msgid "Replaced {when}"
+msgstr "Reemplazada {when}"
+
+#: page_vault.py:1052
+#, python-brace-format
+msgid "Previous {value}"
+msgstr "Anterior {value}"
+
+#: page_vault.py:1058
+msgid "Restore"
+msgstr "Restaurar"
+
+#: page_vault.py:1072
+msgid "Copied a previous password."
+msgstr "Se copió una contraseña anterior."
+
+#: page_vault.py:1093
+msgid "Could not restore that password."
+msgstr "No se pudo restaurar esa contraseña."
+
+#: page_vault.py:1103
+#, python-brace-format
+msgid "Restored the previous password for {name} and copied it."
+msgstr "Se restauró la contraseña anterior de {name} y se copió."
+
+#: page_vault.py:1133
+#, python-brace-format
+msgid "Replace the password for \"{name}\" with a new strong password?{reason} The new password is saved and copied. The old one stays under Previous. Update the site next."
+msgstr "¿Reemplazar la contraseña de «{name}» por una nueva contraseña segura?{reason} La nueva contraseña se guarda y se copia. La antigua queda en Anteriores. Después actualízala en el sitio."
+
+#: page_vault.py:1165
+msgid "Show this password?"
+msgstr "¿Mostrar esta contraseña?"
+
+#: page_vault.py:1168
+#, python-brace-format
+msgid "\"{name}\" will be visible on screen until you hide it or lock the vault."
+msgstr "«{name}» se verá en pantalla hasta que la ocultes o bloquees la bóveda."
+
+#: page_vault.py:1213
+msgid "Could not remove the login."
+msgstr "No se pudo eliminar el inicio de sesión."
+
+#: page_vault.py:1220
+#, python-brace-format
+msgid "Removed \"{name}\". Undo to put it back."
+msgstr "Se eliminó «{name}». Deshacer lo devuelve."
+
+#: page_vault.py:1236
+msgid "Nothing to undo."
+msgstr "No hay nada que deshacer."
+
+#: page_vault.py:1243
+msgid "Could not restore that entry."
+msgstr "No se pudo restaurar esa entrada."
+
+#: page_vault.py:1249
+#, python-brace-format
+msgid "Restored \"{name}\"."
+msgstr "Se restauró «{name}»."
+
+#: page_vault.py:1259
+msgid "Remove login"
+msgstr "Eliminar inicio de sesión"
+
+#: page_vault.py:1274
+#, python-brace-format
+msgid "Remove \"{name}\" from this computer? You can Undo in Vault."
+msgstr "¿Eliminar «{name}» de este equipo? Puedes Deshacer en Bóveda."
+
+#: page_vault.py:1308
+#, python-brace-format
+msgid "Saved {name}."
+msgstr "{name} guardado."
+
+#: page_vault.py:1346
+msgid "Could not save the changes."
+msgstr "No se pudieron guardar los cambios."
+
+#: page_vault.py:1353 page_vault.py:1354
+#, python-brace-format
+msgid "Updated {name}."
+msgstr "{name} actualizado."
+
+#: page_vault.py:1363
+msgid "Edit login"
+msgstr "Editar inicio de sesión"
+
+#: page_vault.py:1413
+msgid "Username"
+msgstr "Nombre de usuario"
+
+#: page_vault.py:1414
+msgid "URL"
+msgstr "URL"
+
+#: page_vault.py:1415
+msgid "Password"
+msgstr "Contraseña"
+
+#: page_vault.py:1416
+msgid "Show password"
+msgstr "Mostrar contraseña"
+
+#: page_vault.py:1419
+msgid "Two-factor key (TOTP)"
+msgstr "Clave de dos factores (TOTP)"
+
+#: page_vault.py:1422
+msgid "Optional. Paste the setup key or otpauth:// link a site shows when you turn on two-factor sign-in, and this entry shows its one-time codes."
+msgstr "Opcional. Pega la clave de configuración o el enlace otpauth:// que muestra un sitio al activar el inicio de sesión en dos pasos, y esta entrada mostrará sus códigos de un solo uso."
+
+#: page_vault.py:1443
+msgid "Notes"
+msgstr "Notas"
+
+#: page_vault.py:1466
+msgid "Enter a password to save."
+msgstr "Escribe una contraseña para guardar."
+
+#: page_settings.py:114
+msgid "Could not save that setting on this computer."
+msgstr "No se pudo guardar ese ajuste en este equipo."
+
+#: page_settings.py:169
+msgid "Asking GitHub for the newest release…"
+msgstr "Preguntando a GitHub por la versión más reciente…"
+
+#: page_settings.py:180 page_settings.py:189
+msgid "Could not finish the update check."
+msgstr "No se pudo terminar la búsqueda de actualizaciones."
+
+#: page_settings.py:196
+#, python-brace-format
+msgid "Local Password {latest} is available. This is {APP_VERSION}."
+msgstr "Local Password {latest} está disponible. Esta es la {APP_VERSION}."
+
+#: page_settings.py:204
+#, python-brace-format
+msgid "You have the newest release ({APP_VERSION})."
+msgstr "Tienes la versión más reciente ({APP_VERSION})."
+
+#: page_settings.py:218
+msgid "Could not delete the diagnostics file."
+msgstr "No se pudo eliminar el archivo de diagnóstico."
+
+#: page_settings.py:233
+msgid "Off. Nothing is recorded."
+msgstr "Desactivado. No se registra nada."
+
+#: page_settings.py:235
+#, python-brace-format
+msgid "On. {count} error recorded on this computer."
+msgid_plural "On. {count} errors recorded on this computer."
+msgstr[0] "Activado. {count} error registrado en este equipo."
+msgstr[1] "Activado. {count} errores registrados en este equipo."
+
+#: page_settings.py:241
+msgid "On. No errors recorded."
+msgstr "Activado. No hay errores registrados."
+
+#: page_settings.py:244
+#, python-brace-format
+msgid "Activity log on: {count} event."
+msgid_plural "Activity log on: {count} events."
+msgstr[0] "Registro de actividad activado: {count} evento."
+msgstr[1] "Registro de actividad activado: {count} eventos."
+
+#: page_settings.py:260
+msgid "Could not delete the activity log."
+msgstr "No se pudo eliminar el registro de actividad."
+
+#: page_settings.py:286 page_settings.py:1145
+msgid "Export diagnostics"
+msgstr "Exportar diagnóstico"
+
+#: page_settings.py:291 page_settings.py:401 page_settings.py:830
+msgid "Export"
+msgstr "Exportar"
+
+#: page_settings.py:305
+msgid "Could not write that diagnostics file."
+msgstr "No se pudo escribir ese archivo de diagnóstico."
+
+#: page_settings.py:308
+#, python-brace-format
+msgid "Exported {count} record to {name}. Read it before you share it."
+msgid_plural "Exported {count} records to {name}. Read it before you share it."
+msgstr[0] "Se exportó {count} registro a {name}. Léelo antes de compartirlo."
+msgstr[1] "Se exportaron {count} registros a {name}. Léelo antes de compartirlo."
+
+#: page_settings.py:319
+msgid "Save a password first. There is no vault to re-lock yet."
+msgstr "Guarda primero una contraseña. Aún no hay bóveda que volver a bloquear."
+
+#: page_settings.py:323
+msgid "Enter the current passphrase or recovery key."
+msgstr "Escribe la frase de contraseña actual o la clave de recuperación."
+
+#: page_settings.py:334 page_settings.py:393
+msgid "Could not read the vault on this computer."
+msgstr "No se pudo leer la bóveda de este equipo."
+
+#: page_settings.py:339
+msgid "Choose a new passphrase to lock the vault. It is not stored."
+msgstr "Elige una nueva frase de contraseña para bloquear la bóveda. No se guarda."
+
+#: page_settings.py:345
+msgid "Passphrase not changed. Write down the recovery key to finish."
+msgstr "La frase de contraseña no se cambió. Anota la clave de recuperación para terminar."
+
+#: page_settings.py:356
+msgid "The vault was changed by another Local Password window or another app while the new passphrase was chosen. The passphrase was not changed. Try again."
+msgstr "Otra ventana de Local Password u otra app cambió la bóveda mientras se elegía la nueva frase de contraseña. La frase no se cambió. Vuelve a intentarlo."
+
+#: page_settings.py:363
+msgid " The vault was locked; unlock it to load the latest version."
+msgstr " La bóveda se bloqueó; desbloquéala para cargar la versión más reciente."
+
+#: page_settings.py:370
+msgid "Could not rewrite the vault with the new passphrase."
+msgstr "No se pudo reescribir la bóveda con la nueva frase de contraseña."
+
+#: page_settings.py:381
+msgid "Passphrase changed. The old passphrase and recovery key no longer open this vault, and its backups sealed with them were removed. Backups of other vaults were kept."
+msgstr "Frase de contraseña cambiada. La frase y la clave de recuperación antiguas ya no abren esta bóveda, y se eliminaron sus copias de seguridad selladas con ellas. Se conservaron las copias de otras bóvedas."
+
+#: page_settings.py:396 page_settings.py:956
+msgid "Export vault"
+msgstr "Exportar bóveda"
+
+#: page_settings.py:413
+msgid "Could not write that export file."
+msgstr "No se pudo escribir ese archivo de exportación."
+
+#: page_settings.py:415
+#, python-brace-format
+msgid "Exported the encrypted vault to {name}."
+msgstr "Se exportó la bóveda cifrada a {name}."
+
+#: page_settings.py:423
+msgid "No automatic backups yet. One is kept each day you change the vault."
+msgstr "Aún no hay copias de seguridad automáticas. Se guarda una cada día que cambias la bóveda."
+
+#: page_settings.py:425 page_settings.py:977
+msgid "Restore backup"
+msgstr "Restaurar copia de seguridad"
+
+#: page_settings.py:431 page_settings.py:654 page_settings.py:957
+msgid "Import vault"
+msgstr "Importar bóveda"
+
+#: page_settings.py:459
+msgid "Could not read that vault file."
+msgstr "No se pudo leer ese archivo de bóveda."
+
+#: page_settings.py:462
+msgid "That file is not a Local Password vault. Nothing was replaced."
+msgstr "Ese archivo no es una bóveda de Local Password. No se reemplazó nada."
+
+#: page_settings.py:465
+msgid "Enter the passphrase or recovery key for the vault you are importing. Nothing on this computer changes until it unlocks."
+msgstr "Escribe la frase de contraseña o la clave de recuperación de la bóveda que importas. Nada cambia en este equipo hasta que se desbloquee."
+
+#: page_settings.py:471 page_settings.py:484 page_settings.py:510
+msgid "Import cancelled. The vault on this computer was not changed."
+msgstr "Importación cancelada. La bóveda de este equipo no cambió."
+
+#: page_settings.py:476
+#, python-brace-format
+msgid "{exc} Try again, or cancel to keep the current vault."
+msgstr "{exc} Vuelve a intentarlo, o cancela para conservar la bóveda actual."
+
+#: page_settings.py:496
+msgid "Replace the vault on this computer?"
+msgstr "¿Reemplazar la bóveda de este equipo?"
+
+#: page_settings.py:499
+#, python-brace-format
+msgid "The chosen vault unlocked and holds {count} entry. The current vault is copied to Backups first, so you can restore it later."
+msgid_plural "The chosen vault unlocked and holds {count} entries. The current vault is copied to Backups first, so you can restore it later."
+msgstr[0] "La bóveda elegida se desbloqueó y tiene {count} entrada. Antes se copia la bóveda actual a Copias de seguridad, para que puedas restaurarla después."
+msgstr[1] "La bóveda elegida se desbloqueó y tiene {count} entradas. Antes se copia la bóveda actual a Copias de seguridad, para que puedas restaurarla después."
+
+#: page_settings.py:516
+msgid "Could not back up the current vault, so nothing was replaced."
+msgstr "No se pudo hacer copia de la bóveda actual, así que no se reemplazó nada."
+
+#: page_settings.py:521
+msgid "Could not import that vault."
+msgstr "No se pudo importar esa bóveda."
+
+#: page_settings.py:528
+#, python-brace-format
+msgid " The previous vault was saved as {name}."
+msgstr " La bóveda anterior se guardó como {name}."
+
+#: page_settings.py:532
+msgid "Vault imported. Unlock it to add a recovery key."
+msgstr "Bóveda importada. Desbloquéala para añadir una clave de recuperación."
+
+#: page_settings.py:541
+msgid "Vault imported and unlocked."
+msgstr "Bóveda importada y desbloqueada."
+
+#: page_settings.py:545
+msgid "How to export from another password manager"
+msgstr "Cómo exportar desde otro gestor de contraseñas"
+
+#: page_settings.py:570
+msgid "Add the imported passwords to this vault?"
+msgstr "¿Añadir las contraseñas importadas a esta bóveda?"
+
+#: page_settings.py:572
+#, python-brace-format
+msgid "The chosen vault unlocked and holds {count} entry."
+msgid_plural "The chosen vault unlocked and holds {count} entries."
+msgstr[0] "La bóveda elegida se desbloqueó y tiene {count} entrada."
+msgstr[1] "La bóveda elegida se desbloqueó y tiene {count} entradas."
+
+#: page_settings.py:578
+#, python-brace-format
+msgid "This vault holds {count} entry."
+msgid_plural "This vault holds {count} entries."
+msgstr[0] "Esta bóveda tiene {count} entrada."
+msgstr[1] "Esta bóveda tiene {count} entradas."
+
+#: page_settings.py:586
+msgid "Merge keeps everything. If a name has a different password, the imported one is kept beside it."
+msgstr "Combinar lo conserva todo. Si un nombre tiene otra contraseña, la importada se guarda al lado."
+
+#: page_settings.py:588
+msgid "Replace makes the imported file this computer's vault, with its passphrase."
+msgstr "Reemplazar convierte el archivo importado en la bóveda de este equipo, con su frase de contraseña."
+
+#: page_settings.py:590
+msgid "Either way, the current vault is copied to Backups first."
+msgstr "En ambos casos, antes se copia la bóveda actual a Copias de seguridad."
+
+#: page_settings.py:593
+msgid "Replace this vault"
+msgstr "Reemplazar esta bóveda"
+
+#: page_settings.py:594
+msgid "Merge"
+msgstr "Combinar"
+
+#: page_settings.py:607
+msgid "Now enter the passphrase or recovery key for the vault on this computer, so the imported passwords can be added to it."
+msgstr "Ahora escribe la frase de contraseña o la clave de recuperación de la bóveda de este equipo, para añadirle las contraseñas importadas."
+
+#: page_settings.py:612
+msgid "Unlock this computer's vault to merge. Nothing was changed."
+msgstr "Desbloquea la bóveda de este equipo para combinar. No se cambió nada."
+
+#: page_settings.py:619
+msgid "Could not back up the current vault, so nothing was merged."
+msgstr "No se pudo hacer copia de la bóveda actual, así que no se combinó nada."
+
+#: page_settings.py:624
+#, python-brace-format
+msgid "{problem} Nothing was merged."
+msgstr "{problem} No se combinó nada."
+
+#: page_settings.py:627
+msgid "Could not save the merged vault. The vault on this computer was not changed."
+msgstr "No se pudo guardar la bóveda combinada. La bóveda de este equipo no cambió."
+
+#: page_settings.py:639
+#, python-brace-format
+msgid "Merged {added} new entry ({splits} kept beside an existing name with a different password)."
+msgid_plural "Merged {added} new entries ({splits} kept beside an existing name with a different password)."
+msgstr[0] "Se combinó {added} entrada nueva ({splits} guardadas junto a un nombre existente con otra contraseña)."
+msgstr[1] "Se combinaron {added} entradas nuevas ({splits} guardadas junto a un nombre existente con otra contraseña)."
+
+#: page_settings.py:645
+#, python-brace-format
+msgid "Merged {added} new entry."
+msgid_plural "Merged {added} new entries."
+msgstr[0] "Se combinó {added} entrada nueva."
+msgstr[1] "Se combinaron {added} entradas nuevas."
+
+#: page_settings.py:653
+#, python-brace-format
+msgid "The previous vault was saved as {name}."
+msgstr "La bóveda anterior se guardó como {name}."
+
+#: page_settings.py:660 page_settings.py:983
+msgid "Import CSV"
+msgstr "Importar CSV"
+
+#: page_settings.py:665
+msgid "Import"
+msgstr "Importar"
+
+#: page_settings.py:685 page_settings.py:688
+msgid "Could not read that CSV file."
+msgstr "No se pudo leer ese archivo CSV."
+
+#: page_settings.py:697
+msgid "Nothing was imported. Unlock or create the vault to import a CSV."
+msgstr "No se importó nada. Desbloquea o crea la bóveda para importar un CSV."
+
+#: page_settings.py:708
+msgid "Could not save the imported passwords."
+msgstr "No se pudieron guardar las contraseñas importadas."
+
+#: page_settings.py:717
+#, python-brace-format
+msgid "Imported {added} new entry ({splits} renamed to avoid clashes)."
+msgid_plural "Imported {added} new entries ({splits} renamed to avoid clashes)."
+msgstr[0] "Se importó {added} entrada nueva ({splits} renombradas para evitar conflictos)."
+msgstr[1] "Se importaron {added} entradas nuevas ({splits} renombradas para evitar conflictos)."
+
+#: page_settings.py:723
+#, python-brace-format
+msgid "Imported {added} new entry from the CSV."
+msgid_plural "Imported {added} new entries from the CSV."
+msgstr[0] "Se importó {added} entrada nueva desde el CSV."
+msgstr[1] "Se importaron {added} entradas nuevas desde el CSV."
+
+#: page_settings.py:760
+msgid "Renamed entries and skipped rows"
+msgstr "Entradas renombradas y filas omitidas"
+
+#: page_settings.py:789
+msgid "Unlock the vault before exporting a CSV."
+msgstr "Desbloquea la bóveda antes de exportar un CSV."
+
+#: page_settings.py:799
+msgid "Export passwords as plaintext CSV?"
+msgstr "¿Exportar las contraseñas como CSV de texto sin cifrar?"
+
+#: page_settings.py:802
+msgid "The CSV file is not encrypted. Anyone who can open that file can read every password. Delete it when you are done moving the entries."
+msgstr "El archivo CSV no está cifrado. Cualquiera que pueda abrirlo puede leer todas las contraseñas. Bórralo cuando termines de mover las entradas."
+
+#: page_settings.py:805
+msgid "Safe to open in a spreadsheet"
+msgstr "Seguro para abrir en una hoja de cálculo"
+
+#: page_settings.py:807
+msgid "Puts ' before any cell that starts with = + - or @, so Excel or LibreOffice shows it instead of running it as a formula. Leave this off when importing into another password manager."
+msgstr "Pone ' delante de cada celda que empiece por = + - o @, para que Excel o LibreOffice la muestren en vez de ejecutarla como fórmula. Déjalo desactivado si vas a importar en otro gestor de contraseñas."
+
+#: page_settings.py:825 page_settings.py:984
+msgid "Export CSV"
+msgstr "Exportar CSV"
+
+#: page_settings.py:852
+msgid "Could not write that CSV file."
+msgstr "No se pudo escribir ese archivo CSV."
+
+#: page_settings.py:854
+#, python-brace-format
+msgid "Exported {saved} entry to {name}."
+msgid_plural "Exported {saved} entries to {name}."
+msgstr[0] "Se exportó {saved} entrada a {name}."
+msgstr[1] "Se exportaron {saved} entradas a {name}."
+
+#: page_settings.py:861
+msgid "APPEARANCE"
+msgstr "APARIENCIA"
+
+#: page_settings.py:867
+msgid "Light"
+msgstr "Claro"
+
+#: page_settings.py:868
+msgid "Dark"
+msgstr "Oscuro"
+
+#: page_settings.py:869
+msgid "System"
+msgstr "Sistema"
+
+#: page_settings.py:883
+msgid "SECURITY"
+msgstr "SEGURIDAD"
+
+#: page_settings.py:887
+msgid "Clipboard clear is best-effort. Optional breach checks are in Vault."
+msgstr "El borrado del portapapeles se hace en lo posible. Las comprobaciones opcionales de filtraciones están en Bóveda."
+
+#: page_settings.py:895
+msgid "Clear clipboard"
+msgstr "Borrar portapapeles"
+
+#: page_settings.py:908
+msgid "Auto-lock"
+msgstr "Bloqueo automático"
+
+#: page_settings.py:921
+msgid "Confirm before reveal"
+msgstr "Confirmar antes de mostrar"
+
+#: page_settings.py:926
+msgid "Ask to unlock when the app opens"
+msgstr "Pedir desbloqueo al abrir la app"
+
+#: page_settings.py:930
+msgid "Lock vault now"
+msgstr "Bloquear la bóveda ahora"
+
+#: page_settings.py:936
+msgid "Change passphrase"
+msgstr "Cambiar frase de contraseña"
+
+#: page_settings.py:945
+msgid "VAULT FILE"
+msgstr "ARCHIVO DE LA BÓVEDA"
+
+#: page_settings.py:949
+msgid "Vault exports stay encrypted. CSV export is plaintext — keep it private."
+msgstr "Las exportaciones de la bóveda siguen cifradas. La exportación CSV es texto sin cifrar: mantenla en privado."
+
+#: page_settings.py:966
+#, python-brace-format
+msgid "An encrypted backup is kept each day you change the vault (last {MAX_VAULT_BACKUPS}), and before each import, merge, or CSV import (also the last {MAX_VAULT_BACKUPS})."
+msgstr "Se guarda una copia de seguridad cifrada cada día que cambias la bóveda (las últimas {MAX_VAULT_BACKUPS}), y antes de cada importación, combinación o importación CSV (también las últimas {MAX_VAULT_BACKUPS})."
+
+#: page_settings.py:995
+msgid "VAULT TRANSFER"
+msgstr "TRANSFERENCIA DE LA BÓVEDA"
+
+#: page_settings.py:999
+msgid "Moves the encrypted vault on the same Wi-Fi. The passphrase stays here."
+msgstr "Mueve la bóveda cifrada por la misma red Wi-Fi. La frase de contraseña se queda aquí."
+
+#: page_settings.py:1006 page_sync.py:433
+msgid "Send vault"
+msgstr "Enviar bóveda"
+
+#: page_settings.py:1007 page_sync.py:503 page_sync.py:577
+msgid "Receive vault"
+msgstr "Recibir bóveda"
+
+#: page_settings.py:1022
+msgid "SYNC FOLDER"
+msgstr "CARPETA DE SINCRONIZACIÓN"
+
+#: page_settings.py:1026
+msgid "Keeps your devices in step through a folder that Syncthing, Dropbox, iCloud Drive, or a similar app shares. Each device writes its own encrypted file there. The passphrase never leaves this computer."
+msgstr "Mantiene tus dispositivos al día mediante una carpeta que comparten Syncthing, Dropbox, iCloud Drive o una app similar. Cada dispositivo escribe ahí su propio archivo cifrado. La frase de contraseña nunca sale de este equipo."
+
+#: page_settings.py:1041 page_sync.py:284
+msgid "Choose sync folder"
+msgstr "Elegir carpeta de sincronización"
+
+#: page_settings.py:1042
+msgid "Sync now"
+msgstr "Sincronizar ahora"
+
+#: page_settings.py:1043
+msgid "Turn off sync"
+msgstr "Desactivar sincronización"
+
+#: page_settings.py:1051
+msgid "Use the other device's passphrase"
+msgstr "Usar la frase de contraseña del otro dispositivo"
+
+#: page_settings.py:1065
+msgid "UPDATES"
+msgstr "ACTUALIZACIONES"
+
+#: page_settings.py:1069
+msgid "Asks GitHub for the newest release only when you press the button, or once a week if you turn that on. GitHub sees this computer's IP address. Nothing is downloaded or installed."
+msgstr "Pregunta a GitHub por la versión más reciente solo cuando pulsas el botón, o una vez por semana si lo activas. GitHub ve la dirección IP de este equipo. No se descarga ni instala nada."
+
+#: page_settings.py:1079
+msgid "Check for updates"
+msgstr "Buscar actualizaciones"
+
+#: page_settings.py:1085
+msgid "Check weekly"
+msgstr "Buscar cada semana"
+
+#: page_settings.py:1092
+msgid "Open release page"
+msgstr "Abrir página de la versión"
+
+#: page_settings.py:1095
+msgid "Opens the release on GitHub, in your browser"
+msgstr "Abre la versión en GitHub, en tu navegador"
+
+#: page_settings.py:1104
+msgid "DIAGNOSTICS"
+msgstr "DIAGNÓSTICO"
+
+#: page_settings.py:1108
+msgid "Off unless you turn it on. When on, an unexpected error records only where it happened in the app's code: the error type and the file, line, and function names. Never the error text, passwords, or vault contents. Nothing is sent; export the records yourself to attach them to a bug report. Turning this off deletes them."
+msgstr "Desactivado salvo que lo actives. Si está activado, un error inesperado registra solo dónde ocurrió en el código de la app: el tipo de error y los nombres de archivo, línea y función. Nunca el texto del error, contraseñas ni el contenido de la bóveda. No se envía nada; exporta tú los registros para adjuntarlos a un informe de error. Desactivarlo los elimina."
+
+#: page_settings.py:1120
+msgid "Record crash diagnostics"
+msgstr "Registrar diagnóstico de fallos"
+
+#: page_settings.py:1126
+msgid "Also off unless you turn it on. When on, each sync, import and vault transfer notes when it happened and how many logins it added, changed, removed, renamed or skipped. Never names, usernames, addresses or passwords. It is exported with the diagnostics. Turning it off deletes it."
+msgstr "También desactivado salvo que lo actives. Si está activado, cada sincronización, importación y transferencia de la bóveda anota cuándo ocurrió y cuántos inicios de sesión añadió, cambió, eliminó, renombró u omitió. Nunca nombres, usuarios, direcciones ni contraseñas. Se exporta con el diagnóstico. Desactivarlo lo elimina."
+
+#: page_settings.py:1138
+msgid "Keep an activity log"
+msgstr "Mantener un registro de actividad"
+
+#: page_settings.py:1162
+msgid "ABOUT"
+msgstr "ACERCA DE"
+
+#: page_settings.py:1165
+#, python-brace-format
+msgid "Local Password {APP_VERSION}"
+msgstr "Local Password {APP_VERSION}"
+
+#: page_settings.py:1178
+msgid "Copies the version and system for a bug report. Nothing else."
+msgstr "Copia la versión y el sistema para un informe de error. Nada más."
+
+#: page_settings.py:1179
+msgid "Copy support info"
+msgstr "Copiar información de soporte"
+
+#: page_settings.py:1184
+msgid "User guide"
+msgstr "Guía de uso"
+
+#: page_settings.py:1185
+msgid "Report a problem"
+msgstr "Informar de un problema"
+
+#: page_settings.py:1187
+msgid "Opens the user guide, in your browser"
+msgstr "Abre la guía de uso, en tu navegador"
+
+#: page_settings.py:1189
+msgid "Opens the bug report form on GitHub, in your browser. Nothing is sent from the app."
+msgstr "Abre el formulario de informe de errores en GitHub, en tu navegador. La app no envía nada."
+
+#: page_settings.py:1198
+msgid "Third-party licenses"
+msgstr "Licencias de terceros"
+
+#: page_settings.py:1200
+msgid "Opens the licence notices that came with this build"
+msgstr "Abre los avisos de licencia incluidos en esta compilación"
+
+#: page_settings.py:1206
+msgid "A local password manager and generator for this computer. Passwords stay in an encrypted vault you unlock with a passphrase or recovery key. No account, analytics, or advertising telemetry."
+msgstr "Un gestor y generador de contraseñas local para este equipo. Las contraseñas se quedan en una bóveda cifrada que desbloqueas con una frase de contraseña o una clave de recuperación. Sin cuenta, sin analítica y sin telemetría publicitaria."
+
+#: page_settings.py:1217
+msgid "Privacy: the vault stays on this device. Optional breach checks send only a short password-hash prefix to Have I Been Pwned — never the password or vault. Check for updates asks GitHub only for the newest version number. Full text: PRIVACY.md. Limits: SECURITY.md."
+msgstr "Privacidad: la bóveda se queda en este dispositivo. Las comprobaciones opcionales de filtraciones solo envían un prefijo corto del hash de la contraseña a Have I Been Pwned, nunca la contraseña ni la bóveda. Buscar actualizaciones solo pide a GitHub el número de la versión más reciente. Texto completo: PRIVACY.md. Límites: SECURITY.md."
+
+#: page_settings.py:1229
+msgid "Passphrases use the EFF large wordlist, created by Joseph Bonneau and the Electronic Frontier Foundation, under CC BY 3.0 US. The EFF does not endorse this project."
+msgstr "Las frases de contraseña usan la lista larga de palabras de la EFF, creada por Joseph Bonneau y la Electronic Frontier Foundation, bajo CC BY 3.0 US. La EFF no respalda este proyecto."
+
+#: page_settings.py:1240
+msgid "Local Password is free for everyone, with no ads and no paid features. Donations pay for code signing and an independent security review. The button opens a web page in your browser; the app sends nothing."
+msgstr "Local Password es gratis para todo el mundo, sin anuncios ni funciones de pago. Las donaciones pagan la firma de código y una revisión de seguridad independiente. El botón abre una página web en tu navegador; la app no envía nada."
+
+#: page_settings.py:1249
+msgid "Support the project"
+msgstr "Apoyar el proyecto"
+
+#: page_settings.py:1252
+msgid "Opens how to sponsor Local Password, in your browser"
+msgstr "Abre cómo patrocinar Local Password, en tu navegador"
+
+#: page_sync.py:86
+msgid "Could not save the sync settings on this computer."
+msgstr "No se pudieron guardar los ajustes de sincronización en este equipo."
+
+#: page_sync.py:99
+#, python-brace-format
+msgid "Syncing through {folder}"
+msgstr "Sincronizando mediante {folder}"
+
+#: page_sync.py:101 page_sync.py:345
+msgid "Sync is off."
+msgstr "La sincronización está desactivada."
+
+#: page_sync.py:111
+#, python-brace-format
+msgid "Synced with {count} other device at {time}."
+msgid_plural "Synced with {count} other devices at {time}."
+msgstr[0] "Sincronizado con {count} dispositivo más a las {time}."
+msgstr[1] "Sincronizado con {count} dispositivos más a las {time}."
+
+#: page_sync.py:118
+#, python-brace-format
+msgid "Sync folder checked at {time}. No other device has synced there yet."
+msgstr "Carpeta de sincronización revisada a las {time}. Aún no se ha sincronizado ningún otro dispositivo ahí."
+
+#: page_sync.py:122
+#, python-brace-format
+msgid "Changes here: added {added}, updated {updated}, removed {removed}."
+msgstr "Cambios aquí: {added} añadidas, {updated} actualizadas, {removed} eliminadas."
+
+#: page_sync.py:128
+#, python-brace-format
+msgid "{count} entry changed here was also changed or removed on another device. The newer change was kept; a password it replaced is under Previous."
+msgid_plural "{count} entries changed here were also changed or removed on another device. The newer changes were kept; passwords they replaced are under Previous."
+msgstr[0] "{count} entrada cambiada aquí también se cambió o eliminó en otro dispositivo. Se conservó el cambio más reciente; la contraseña que reemplazó está en Anteriores."
+msgstr[1] "{count} entradas cambiadas aquí también se cambiaron o eliminaron en otro dispositivo. Se conservaron los cambios más recientes; las contraseñas que reemplazaron están en Anteriores."
+
+#: page_sync.py:138
+msgid "A device's clock is ahead, so its changes were dated 10 minutes from now. Check the date and time on your devices."
+msgstr "El reloj de un dispositivo va adelantado, así que sus cambios se fecharon dentro de 10 minutos. Revisa la fecha y la hora de tus dispositivos."
+
+#: page_sync.py:143
+#, python-brace-format
+msgid "{count} device uses a different passphrase, so its passwords were not read."
+msgid_plural "{count} devices use a different passphrase, so their passwords were not read."
+msgstr[0] "{count} dispositivo usa otra frase de contraseña, así que no se leyeron sus contraseñas."
+msgstr[1] "{count} dispositivos usan otra frase de contraseña, así que no se leyeron sus contraseñas."
+
+#: page_sync.py:151
+#, python-brace-format
+msgid "{count} file could not be read yet. The sync app may still be copying it."
+msgid_plural "{count} files could not be read yet. The sync app may still be copying them."
+msgstr[0] "Aún no se pudo leer {count} archivo. Puede que la app de sincronización lo siga copiando."
+msgstr[1] "Aún no se pudieron leer {count} archivos. Puede que la app de sincronización los siga copiando."
+
+#: page_sync.py:187 page_sync.py:259
+msgid "Could not write to the sync folder. Check that it still exists and is writable."
+msgstr "No se pudo escribir en la carpeta de sincronización. Comprueba que sigue existiendo y que se puede escribir en ella."
+
+#: page_sync.py:190
+msgid "Sync stopped because of an unexpected error. It will try again later."
+msgstr "La sincronización se detuvo por un error inesperado. Volverá a intentarlo más tarde."
+
+#: page_sync.py:247
+msgid "Could not save the synced passwords on this computer."
+msgstr "No se pudieron guardar en este equipo las contraseñas sincronizadas."
+
+#: page_sync.py:281
+msgid "Save a password first. There is no vault to sync yet."
+msgstr "Guarda primero una contraseña. Aún no hay bóveda que sincronizar."
+
+#: page_sync.py:289
+msgid "Use this folder"
+msgstr "Usar esta carpeta"
+
+#: page_sync.py:303
+msgid "Choose a folder that your sync app shares, not the folder that holds the vault."
+msgstr "Elige una carpeta que comparta tu app de sincronización, no la carpeta que contiene la bóveda."
+
+#: page_sync.py:305
+msgid "Unlock the vault to start syncing it."
+msgstr "Desbloquea la bóveda para empezar a sincronizarla."
+
+#: page_sync.py:306
+msgid "Unlock the vault to start syncing. Sync was not turned on."
+msgstr "Desbloquea la bóveda para empezar a sincronizar. La sincronización no se activó."
+
+#: page_sync.py:330
+msgid "Unlock the vault to sync it."
+msgstr "Desbloquea la bóveda para sincronizarla."
+
+#: page_sync.py:348
+#, python-brace-format
+msgid "Sync is off. This device's file {name} stays in the folder so the other devices keep what it shared; delete it there if this device should no longer take part."
+msgstr "La sincronización está desactivada. El archivo de este dispositivo, {name}, se queda en la carpeta para que los demás dispositivos conserven lo que compartió; bórralo ahí si este dispositivo ya no debe participar."
+
+#: page_sync.py:363
+msgid "Enter the passphrase or recovery key that the other device uses. It is checked here and not sent anywhere."
+msgstr "Escribe la frase de contraseña o la clave de recuperación que usa el otro dispositivo. Se comprueba aquí y no se envía a ningún sitio."
+
+#: page_sync.py:375
+msgid "That passphrase or recovery key did not open any other device's file in the sync folder."
+msgstr "Esa frase de contraseña o clave de recuperación no abrió el archivo de ningún otro dispositivo en la carpeta de sincronización."
+
+#: page_sync.py:382
+msgid "Use the other device's passphrase on this computer?"
+msgstr "¿Usar en este equipo la frase de contraseña del otro dispositivo?"
+
+#: page_sync.py:385
+msgid "Your passwords here are kept and merged with that device's. Afterwards this vault opens only with the other device's passphrase or its recovery key, not the current ones. The current vault is copied to Backups first; that copy still opens with the current passphrase."
+msgstr "Tus contraseñas de aquí se conservan y se combinan con las de ese dispositivo. Después, esta bóveda solo se abre con la frase de contraseña del otro dispositivo o su clave de recuperación, no con las actuales. Antes se copia la bóveda actual a Copias de seguridad; esa copia sigue abriéndose con la frase de contraseña actual."
+
+#: page_sync.py:394
+msgid "Nothing was changed."
+msgstr "No se cambió nada."
+
+#: page_sync.py:401
+msgid "The vault was changed by another Local Password window or another app, so the passphrase was not switched. Try again."
+msgstr "Otra ventana de Local Password u otra app cambió la bóveda, así que no se cambió la frase de contraseña. Vuelve a intentarlo."
+
+#: page_sync.py:406
+msgid "Could not rewrite the vault with the other device's passphrase."
+msgstr "No se pudo reescribir la bóveda con la frase de contraseña del otro dispositivo."
+
+#: page_sync.py:415
+msgid "Save a password on this computer first."
+msgstr "Guarda primero una contraseña en este equipo."
+
+#: page_sync.py:425 vault_sync.py:198 vault_sync.py:256
+msgid "Could not offer the vault on this network."
+msgstr "No se pudo ofrecer la bóveda en esta red."
+
+#: page_sync.py:446
+msgid "On the other device, choose Receive vault and enter this code. Both devices need the same Wi-Fi. The passphrase stays on this computer. The first time, Windows may ask to allow this app on private networks."
+msgstr "En el otro dispositivo, elige Recibir bóveda y escribe este código. Ambos dispositivos necesitan la misma red Wi-Fi. La frase de contraseña se queda en este equipo. La primera vez, puede que Windows pida permitir esta app en redes privadas."
+
+#: page_sync.py:462
+#, python-brace-format
+msgid "On the other device, pick this address: {where}"
+msgstr "En el otro dispositivo, elige esta dirección: {where}"
+
+#: page_sync.py:469
+msgid "The offer lasts two minutes."
+msgstr "La oferta dura dos minutos."
+
+#: page_sync.py:492
+msgid "The encrypted vault was sent. The passphrase stayed on this computer."
+msgstr "Se envió la bóveda cifrada. La frase de contraseña se quedó en este equipo."
+
+#: page_sync.py:496
+msgid "The offer was cancelled. Nothing was sent."
+msgstr "Se canceló la oferta. No se envió nada."
+
+#: page_sync.py:506 page_sync.py:580
+msgid "Receive"
+msgstr "Recibir"
+
+#: page_sync.py:516
+msgid "Enter the 6-digit code from the other device. Both devices need the same Wi-Fi. The passphrase is not sent."
+msgstr "Escribe el código de 6 dígitos del otro dispositivo. Ambos dispositivos necesitan la misma red Wi-Fi. La frase de contraseña no se envía."
+
+#: page_sync.py:525 page_sync.py:527
+msgid "6-digit code"
+msgstr "Código de 6 dígitos"
+
+#: page_sync.py:530
+msgid "Optional address, such as 192.168.1.20:12345"
+msgstr "Dirección opcional, como 192.168.1.20:12345"
+
+#: page_sync.py:531
+msgid "Optional address"
+msgstr "Dirección opcional"
+
+#: page_sync.py:559
+msgid "Looking for the other device."
+msgstr "Buscando el otro dispositivo."
+
+#: page_sync.py:590
+msgid "Pick the address the other device shows. If none of these match it, cancel: another device may be pretending to offer a vault."
+msgstr "Elige la dirección que muestra el otro dispositivo. Si ninguna coincide, cancela: puede que otro dispositivo se esté haciendo pasar por él para ofrecer una bóveda."
+
+#: page_sync.py:610
+msgid "Nothing was received."
+msgstr "No se recibió nada."
+
+#: page_sync.py:618
+#, python-brace-format
+msgid "Receiving from {address}."
+msgstr "Recibiendo desde {address}."
+
+#: page_sync.py:636
+msgid "Could not save the vault from the other device."
+msgstr "No se pudo guardar la bóveda del otro dispositivo."
+
+#: page_sync.py:644
+msgid "Enter the passphrase or recovery key for the vault you received. Nothing is saved until it unlocks."
+msgstr "Escribe la frase de contraseña o la clave de recuperación de la bóveda que recibiste. No se guarda nada hasta que se desbloquee."
+
+#: page_sync.py:651
+msgid "Nothing was saved from the other device."
+msgstr "No se guardó nada del otro dispositivo."
+
+#: page_sync.py:656
+#, python-brace-format
+msgid "{problem} Try again, or cancel to save nothing."
+msgstr "{problem} Vuelve a intentarlo, o cancela para no guardar nada."
+
+#: page_sync.py:672
+msgid "Vault received. Unlock it to add a recovery key. The passphrase was not sent."
+msgstr "Bóveda recibida. Desbloquéala para añadir una clave de recuperación. La frase de contraseña no se envió."
+
+#: page_sync.py:682
+msgid "Vault received and unlocked. The passphrase was not sent."
+msgstr "Bóveda recibida y desbloqueada. La frase de contraseña no se envió."
+
+#: page_sync.py:685
+msgid "Unlock this computer's vault before merging. Nothing was replaced."
+msgstr "Desbloquea la bóveda de este equipo antes de combinar. No se reemplazó nada."
+
+#: page_sync.py:698
+msgid "This vault uses a different passphrase. Enter it to merge the passwords. It is not sent."
+msgstr "Esta bóveda usa otra frase de contraseña. Escríbela para combinar las contraseñas. No se envía."
+
+#: page_sync.py:703
+msgid "Nothing was merged."
+msgstr "No se combinó nada."
+
+#: page_sync.py:730
+#, python-brace-format
+msgid " {splits} name differed, so both copies were kept."
+msgid_plural " {splits} names differed, so both copies were kept."
+msgstr[0] " {splits} nombre no coincidía, así que se conservaron ambas copias."
+msgstr[1] " {splits} nombres no coincidían, así que se conservaron ambas copias."
+
+#: page_sync.py:737
+msgid "Passwords arrived. The passphrase was not sent."
+msgstr "Llegaron las contraseñas. La frase de contraseña no se envió."
+
+#: vault_health.py:16 random_password_generator.py:340
+msgid "Very weak"
+msgstr "Muy débil"
+
+#: vault_health.py:18 random_password_generator.py:342
+msgid "Fair"
+msgstr "Aceptable"
+
+#: vault_health.py:19 random_password_generator.py:343
+msgid "Strong"
+msgstr "Segura"
+
+#: vault_health.py:20 random_password_generator.py:344
+msgid "Very strong"
+msgstr "Muy segura"
+
+#: vault_health.py:46
+#, python-brace-format
+msgid "Same password as {name}."
+msgstr "Misma contraseña que {name}."
+
+#: vault_health.py:48
+#, python-brace-format
+msgid "Same password as {first} and {second}."
+msgstr "Misma contraseña que {first} y {second}."
+
+#: vault_health.py:49
+#, python-brace-format
+msgid "Same password as {count} other saved entry."
+msgid_plural "Same password as {count} other saved entries."
+msgstr[0] "Misma contraseña que {count} entrada guardada más."
+msgstr[1] "Misma contraseña que {count} entradas guardadas más."
+
+#: vault_health.py:113
+#, python-brace-format
+msgid "{tier} password (about {bits} bits): it follows a common password or pattern."
+msgstr "{tier}: contraseña de unos {bits} bits que sigue una contraseña o un patrón común."
+
+#: vault_health.py:114
+#, python-brace-format
+msgid "{tier} password (about {bits} bits)."
+msgstr "{tier}: contraseña de unos {bits} bits."
+
+#: vault_health.py:162
+#, python-brace-format
+msgid "Not changed since {day}."
+msgstr "Sin cambios desde {day}."
+
+#: breach_check.py:56
+msgid "The hash prefix for a breach check is invalid."
+msgstr "El prefijo de hash para la comprobación de filtraciones no es válido."
+
+#: breach_check.py:70
+#, python-brace-format
+msgid "Breach list request failed ({code})."
+msgstr "Falló la solicitud a la lista de filtraciones ({code})."
+
+#: breach_check.py:72
+msgid "Could not reach the breach list. Check the network and try again."
+msgstr "No se pudo contactar con la lista de filtraciones. Comprueba la red y vuelve a intentarlo."
+
+#: breach_check.py:74
+msgid "The breach list timed out. Try again."
+msgstr "La lista de filtraciones tardó demasiado. Vuelve a intentarlo."
+
+#: breach_check.py:76 breach_check.py:80
+msgid "The breach list sent an unexpected answer. Try again later."
+msgstr "La lista de filtraciones dio una respuesta inesperada. Vuelve a intentarlo más tarde."
+
+#: breach_check.py:144
+#, python-brace-format
+msgid "Found in {count:,} known breach. Replace it."
+msgid_plural "Found in {count:,} known breaches. Replace it."
+msgstr[0] "Aparece en {count:,} filtración conocida. Reemplázala."
+msgstr[1] "Aparece en {count:,} filtraciones conocidas. Reemplázala."
+
+#: update_check.py:59
+#, python-brace-format
+msgid "GitHub did not answer the update check ({code})."
+msgstr "GitHub no respondió a la búsqueda de actualizaciones ({code})."
+
+#: update_check.py:61
+msgid "Could not reach GitHub. Check the network and try again."
+msgstr "No se pudo contactar con GitHub. Comprueba la red y vuelve a intentarlo."
+
+#: update_check.py:63
+msgid "The update check timed out. Try again."
+msgstr "La búsqueda de actualizaciones tardó demasiado. Vuelve a intentarlo."
+
+#: update_check.py:65 update_check.py:69 update_check.py:71 update_check.py:80
+msgid "GitHub's reply to the update check was not understood."
+msgstr "No se entendió la respuesta de GitHub a la búsqueda de actualizaciones."
+
+#: totp.py:38
+msgid "That two-factor key was not recognized. Paste the setup key or the otpauth:// link the site shows."
+msgstr "No se reconoció esa clave de dos factores. Pega la clave de configuración o el enlace otpauth:// que muestra el sitio."
+
+#: vault_sync.py:33
+msgid "No device is offering a vault."
+msgstr "Ningún dispositivo está ofreciendo una bóveda."
+
+#: vault_sync.py:39
+msgid "Too many wrong pairing codes, so the offer stopped. Nothing was sent. Start a new offer to try again."
+msgstr "Demasiados códigos de emparejamiento incorrectos, así que se detuvo la oferta. No se envió nada. Inicia una nueva oferta para volver a intentarlo."
+
+#: vault_sync.py:46
+#, python-brace-format
+msgid "This vault is larger than {limit} MB, too large to send over the network. Use Export vault and copy the file to the other device instead."
+msgstr "Esta bóveda ocupa más de {limit} MB, demasiado para enviarla por la red. Usa Exportar bóveda y copia el archivo al otro dispositivo."
+
+#: vault_sync.py:53
+#, python-brace-format
+msgid "The other device's vault is larger than {limit} MB, too large to receive over the network. Use Export vault on that device and copy the file here instead."
+msgstr "La bóveda del otro dispositivo ocupa más de {limit} MB, demasiado para recibirla por la red. Usa Exportar bóveda en ese dispositivo y copia el archivo aquí."
+
+#: vault_sync.py:66
+msgid "The pairing code is 6 digits."
+msgstr "El código de emparejamiento tiene 6 dígitos."
+
+#: vault_sync.py:115
+msgid "Could not listen for the other device."
+msgstr "No se pudo esperar la conexión del otro dispositivo."
+
+#: vault_sync.py:156 vault_sync.py:161 vault_sync.py:163
+msgid "The other device's address needs a port, such as 192.168.1.20:12345."
+msgstr "La dirección del otro dispositivo necesita un puerto, como 192.168.1.20:12345."
+
+#: vault_sync.py:215
+#, python-brace-format
+msgid "port {port}"
+msgstr "puerto {port}"
+
+#: vault_sync.py:310
+msgid "Could not reach the other device."
+msgstr "No se pudo contactar con el otro dispositivo."
+
+#: vault_sync.py:316
+msgid "That pairing code was refused."
+msgstr "Se rechazó ese código de emparejamiento."
+
+#: vault_sync.py:319
+msgid "The other device closed the connection."
+msgstr "El otro dispositivo cerró la conexión."
+
+#: browser_native.py:115
+msgid "Unlock vault"
+msgstr "Desbloquear bóveda"
+
+#: browser_native.py:118
+msgid "Unlock to use a saved login"
+msgstr "Desbloquea para usar un inicio de sesión guardado"
+
+#: browser_native.py:124
+#, python-brace-format
+msgid "Site: {origin}"
+msgstr "Sitio: {origin}"
+
+#: browser_native.py:129 browser_native.py:135
+msgid "Vault passphrase or recovery key"
+msgstr "Frase de contraseña o clave de recuperación de la bóveda"
+
+#: browser_native.py:139
+msgid "Unlock your vault, then choose an account for this site."
+msgstr "Desbloquea tu bóveda y luego elige una cuenta para este sitio."
+
+#: browser_native.py:152
+msgid "Unlocking your local vault…"
+msgstr "Desbloqueando tu bóveda local…"
+
+#: browser_native.py:181
+msgid "The vault could not be unlocked. Check your passphrase or recovery key, then try again from the browser."
+msgstr "No se pudo desbloquear la bóveda. Revisa tu frase de contraseña o clave de recuperación y vuelve a intentarlo desde el navegador."
+
+#: browser_native.py:185
+msgid "No saved login matches this exact site. Add its full HTTPS URL to the entry in your desktop vault."
+msgstr "Ningún inicio de sesión guardado coincide exactamente con este sitio. Añade su URL HTTPS completa a la entrada en tu bóveda de escritorio."
+
+#: folder_sync.py:177
+msgid "The sync settings file is a link."
+msgstr "El archivo de ajustes de sincronización es un enlace."
+
+#: folder_sync.py:398
+msgid "A synced copy is damaged."
+msgstr "Una copia sincronizada está dañada."
+
+#: folder_sync.py:406
+msgid "A synced copy was made by a newer version of Local Password. Update this device."
+msgstr "Una copia sincronizada la creó una versión más nueva de Local Password. Actualiza este dispositivo."
+
+#: folder_sync.py:492
+msgid "Unlock the vault and add a recovery key before syncing it."
+msgstr "Desbloquea la bóveda y añade una clave de recuperación antes de sincronizarla."
+
+#: folder_sync.py:494
+msgid "The sync folder is missing. Check that the sync app is running, or choose the folder again."
+msgstr "Falta la carpeta de sincronización. Comprueba que la app de sincronización está en marcha, o vuelve a elegir la carpeta."
+
+#: vault_checkup.py:63
+msgid "No copy of the vault is off this computer yet. Export it or choose a sync folder."
+msgstr "Aún no hay ninguna copia de la bóveda fuera de este equipo. Expórtala o elige una carpeta de sincronización."
+
+#: vault_checkup.py:66
+msgid "The vault last left this computer today."
+msgstr "La bóveda salió de este equipo por última vez hoy."
+
+#: vault_checkup.py:68
+#, python-brace-format
+msgid "The vault last left this computer {days} day ago."
+msgid_plural "The vault last left this computer {days} days ago."
+msgstr[0] "La bóveda salió de este equipo por última vez hace {days} día."
+msgstr[1] "La bóveda salió de este equipo por última vez hace {days} días."
+
+#: vault_checkup.py:79
+msgid "Sync folder: on. Each change is copied there, encrypted."
+msgstr "Carpeta de sincronización: activada. Cada cambio se copia ahí, cifrado."
+
+#: vault_checkup.py:80
+msgid "Sync folder: off."
+msgstr "Carpeta de sincronización: desactivada."
+
+#: vault_checkup.py:85
+msgid "Passwords: none weak or reused."
+msgstr "Contraseñas: ninguna débil ni reutilizada."
+
+#: vault_checkup.py:87
+#, python-brace-format
+msgid "Passwords: {weak} weak, {reused} reused. Open Vault to review them."
+msgstr "Contraseñas: {weak} débiles, {reused} reutilizadas. Abre la bóveda para revisarlas."
+
+#: random_password_generator.py:69
+msgid "Characters to exclude must be on one line."
+msgstr "Los caracteres que excluir deben ir en una sola línea."
+
+#: random_password_generator.py:72
+#, python-brace-format
+msgid "Characters to exclude must be {count} characters or fewer."
+msgstr "Los caracteres que excluir deben ser {count} o menos."
+
+#: random_password_generator.py:98
+msgid "Those exclusions left no characters to use."
+msgstr "Esas exclusiones no dejaron ningún carácter que usar."
+
+#: random_password_generator.py:129
+#, python-brace-format
+msgid "Could not read the passphrase word list: {problem}"
+msgstr "No se pudo leer la lista de palabras para frases de contraseña: {problem}"
+
+#: random_password_generator.py:132
+msgid "The passphrase word list is missing or too small."
+msgstr "Falta la lista de palabras para frases de contraseña o es demasiado corta."
+
+#: random_password_generator.py:150
+msgid "Word count must be an integer."
+msgstr "El número de palabras debe ser un número entero."
+
+#: random_password_generator.py:153
+#, python-brace-format
+msgid "Word count must be between {low} and {high}."
+msgstr "El número de palabras debe estar entre {low} y {high}."
+
+#: random_password_generator.py:160
+msgid "Choose a word separator: space, hyphen, underscore, or period."
+msgstr "Elige un separador de palabras: espacio, guion, guion bajo o punto."
+
+#: random_password_generator.py:183
+msgid "The passphrase word list is empty."
+msgstr "La lista de palabras para frases de contraseña está vacía."
+
+#: random_password_generator.py:242
+msgid "Password length must be an integer."
+msgstr "La longitud de la contraseña debe ser un número entero."
+
+#: random_password_generator.py:245
+#, python-brace-format
+msgid "Password length must be between {low} and {high}."
+msgstr "La longitud de la contraseña debe estar entre {low} y {high}."
+
+#: random_password_generator.py:330
+#, python-brace-format
+msgid "{tier} password; about {bits} bits"
+msgstr "{tier}: contraseña de unos {bits} bits"
+
+#: random_password_generator.py:332
+#, python-brace-format
+msgid "About {bits} bits of entropy each."
+msgstr "Unos {bits} bits de entropía cada una."
+
+#: random_password_generator.py:333
+#, python-brace-format
+msgid "{count} {tier} passwords."
+msgstr "{count} contraseñas; nivel: {tier}."
+
+#: random_password_generator.py:354
+#, python-brace-format
+msgid "These options stay under {bits} bits. Add length or more character types to reach a strong password."
+msgstr "Estas opciones se quedan por debajo de {bits} bits. Añade longitud o más tipos de caracteres para lograr una contraseña segura."
+
+#: random_password_generator.py:616
+#, python-brace-format
+msgid "Error copying password to clipboard: {problem}"
+msgstr "Error al copiar la contraseña al portapapeles: {problem}"
+
+#: random_password_generator.py:790
+msgid "Password copied."
+msgstr "Contraseña copiada."
+
+#: random_password_generator.py:792
+msgid "Could not copy to the clipboard."
+msgstr "No se pudo copiar al portapapeles."
+
+#: random_password_generator.py:808
+msgid "y"
+msgstr "s"
+
+#: random_password_generator.py:808
+msgid "yes"
+msgstr "sí"
+
+#: random_password_generator.py:810
+msgid "n"
+msgstr "n"
+
+#: random_password_generator.py:810
+msgid "no"
+msgstr "no"
+
+#: random_password_generator.py:812
+msgid "Please answer yes or no."
+msgstr "Responde sí o no."
+
+#: random_password_generator.py:826
+msgid "Please enter a valid integer."
+msgstr "Escribe un número entero válido."
+
+#: random_password_generator.py:829
+#, python-brace-format
+msgid "Please enter a number of at least {minimum}."
+msgstr "Escribe un número de al menos {minimum}."
+
+#: random_password_generator.py:832
+#, python-brace-format
+msgid "Please enter a number no greater than {maximum}."
+msgstr "Escribe un número no mayor que {maximum}."
+
+#: random_password_generator.py:838
+msgid "Choose the character types to include in your password:"
+msgstr "Elige los tipos de caracteres que incluirá tu contraseña:"
+
+#: random_password_generator.py:839
+msgid "1. Digits (0-9)"
+msgstr "1. Dígitos (0-9)"
+
+#: random_password_generator.py:840
+msgid "2. Letters (both uppercase and lowercase)"
+msgstr "2. Letras (mayúsculas y minúsculas)"
+
+#: random_password_generator.py:841
+msgid "3. Special characters (shell-safe, such as @%+=)"
+msgstr "3. Caracteres especiales (seguros en la terminal, como @%+=)"
+
+#: random_password_generator.py:842
+msgid "4. Finish"
+msgstr "4. Terminar"
+
+#: random_password_generator.py:846
+msgid "Added digits."
+msgstr "Se añadieron los dígitos."
+
+#: random_password_generator.py:846
+msgid "Digits are already included."
+msgstr "Los dígitos ya están incluidos."
+
+#: random_password_generator.py:847
+msgid "Added letters."
+msgstr "Se añadieron las letras."
+
+#: random_password_generator.py:847
+msgid "Letters are already included."
+msgstr "Las letras ya están incluidas."
+
+#: random_password_generator.py:848
+msgid "Added special characters."
+msgstr "Se añadieron los caracteres especiales."
+
+#: random_password_generator.py:848
+msgid "Special characters are already included."
+msgstr "Los caracteres especiales ya están incluidos."
+
+#: random_password_generator.py:851
+msgid "Pick a number (1-4): "
+msgstr "Elige un número (1-4): "
+
+#: random_password_generator.py:861
+msgid "You have chosen to exit."
+msgstr "Has elegido salir."
+
+#: random_password_generator.py:865
+msgid "Invalid option. Please pick a number between 1 and 4."
+msgstr "Opción no válida. Elige un número entre 1 y 4."
+
+#: random_password_generator.py:887
+msgid "Copy the password to the clipboard? (yes/no): "
+msgstr "¿Copiar la contraseña al portapapeles? (sí/no): "
+
+#: random_password_generator.py:888
+msgid "Password was not copied."
+msgstr "La contraseña no se copió."
+
+#: random_password_generator.py:895
+#, python-brace-format
+msgid "How many words ({low}-{high}, 6 is a readable default): "
+msgstr "¿Cuántas palabras ({low}-{high}, 6 es un valor cómodo de leer)?: "
+
+#: random_password_generator.py:903 random_password_generator.py:945
+#, python-brace-format
+msgid "Error: {problem}"
+msgstr "Error: {problem}"
+
+#: random_password_generator.py:905
+msgid "Generated Passphrase:"
+msgstr "Frase de contraseña generada:"
+
+#: random_password_generator.py:912
+msgid "Welcome to the Password Generator"
+msgstr "Te damos la bienvenida al Generador de contraseñas"
+
+#: random_password_generator.py:913
+msgid "Follow the prompts to create a secure password."
+msgstr "Sigue las indicaciones para crear una contraseña segura."
+
+#: random_password_generator.py:914
+msgid "The password is shown here and can be copied. It is not written to a file."
+msgstr "La contraseña se muestra aquí y se puede copiar. No se escribe en ningún archivo."
+
+#: random_password_generator.py:916
+#, python-brace-format
+msgid "A strong password has about {bits} bits of entropy or more. Sixteen random characters, or six random words, reaches that."
+msgstr "Una contraseña segura tiene unos {bits} bits de entropía o más. Dieciséis caracteres aleatorios, o seis palabras aleatorias, lo consiguen."
+
+#: random_password_generator.py:921
+msgid "Generate a word passphrase? (yes/no): "
+msgstr "¿Generar una frase de palabras? (sí/no): "
+
+#: random_password_generator.py:926
+msgid "Enter password length (e.g., 16): "
+msgstr "Escribe la longitud de la contraseña (p. ej., 16): "
+
+#: random_password_generator.py:937
+msgid "Exclude ambiguous characters (0, O, o, 1, l, I, |)? (yes/no): "
+msgstr "¿Excluir caracteres ambiguos (0, O, o, 1, l, I, |)? (sí/no): "
+
+#: random_password_generator.py:950
+msgid "Generated Password:"
+msgstr "Contraseña generada:"
+
+#: random_password_generator.py:957
+msgid "Generate a cryptographically secure random password."
+msgstr "Genera una contraseña aleatoria criptográficamente segura."
+
+#: random_password_generator.py:958
+msgid "With no options, the generator asks questions interactively. The password is printed and can be copied. It is not written to a file."
+msgstr "Sin opciones, el generador hace preguntas de forma interactiva. La contraseña se muestra y se puede copiar. No se escribe en ningún archivo."
+
+#: random_password_generator.py:967
+#, python-brace-format
+msgid "Password length ({low}-{high})"
+msgstr "Longitud de la contraseña ({low}-{high})"
+
+#: random_password_generator.py:969
+msgid "Include digits 0-9"
+msgstr "Incluir dígitos 0-9"
+
+#: random_password_generator.py:974
+msgid "Include uppercase and lowercase letters"
+msgstr "Incluir letras mayúsculas y minúsculas"
+
+#: random_password_generator.py:980
+msgid "Include shell-safe special characters such as @%%+="
+msgstr "Incluir caracteres especiales seguros en la terminal, como @%%+="
+
+#: random_password_generator.py:985
+msgid "Include every punctuation character, including quotes, backticks, and backslashes"
+msgstr "Incluir todos los signos de puntuación, también comillas, acentos graves y barras invertidas"
+
+#: random_password_generator.py:990
+#, python-brace-format
+msgid "Generate {count} random words instead of a character password"
+msgstr "Generar {count} palabras aleatorias en vez de una contraseña de caracteres"
+
+#: random_password_generator.py:997
+#, python-brace-format
+msgid "Passphrase length in words ({low}-{high})"
+msgstr "Longitud de la frase en palabras ({low}-{high})"
+
+#: random_password_generator.py:1002
+#, python-brace-format
+msgid "Leave out easily confused characters ({characters})"
+msgstr "Dejar fuera los caracteres que se confunden fácilmente ({characters})"
+
+#: random_password_generator.py:1007
+msgid "Extra characters to leave out of the password alphabet"
+msgstr "Caracteres extra que dejar fuera del alfabeto de la contraseña"
+
+#: random_password_generator.py:1014
+#, python-brace-format
+msgid "How many passwords to generate (1-{high})"
+msgstr "Cuántas contraseñas generar (1-{high})"
+
+#: random_password_generator.py:1020
+msgid "Copy the password to the clipboard"
+msgstr "Copiar la contraseña al portapapeles"
+
+#: random_password_generator.py:1026
+msgid "Print only the password"
+msgstr "Mostrar solo la contraseña"
+
+#: random_password_generator.py:1063
+msgid "Error: a passphrase is made of words. Leave off --length and the character-type options."
+msgstr "Error: una frase de contraseña se forma con palabras. Quita --length y las opciones de tipos de caracteres."
+
+#: random_password_generator.py:1072
+msgid "Password count must be an integer."
+msgstr "La cantidad de contraseñas debe ser un número entero."
+
+#: random_password_generator.py:1074
+#, python-brace-format
+msgid "Password count must be between 1 and {high}."
+msgstr "La cantidad de contraseñas debe estar entre 1 y {high}."

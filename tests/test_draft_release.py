@@ -74,6 +74,22 @@ class VersionAndNotesTests(unittest.TestCase):
         version = app.split('APP_VERSION = "', 1)[1].split('"', 1)[0]
         dr.notes_section((ROOT / "RELEASE_NOTES.md").read_text(encoding="utf-8"), version)
 
+    def test_unreleased_notes_open_with_highlights_then_groups(self) -> None:
+        import re
+
+        notes = (ROOT / "RELEASE_NOTES.md").read_text(encoding="utf-8")
+        unreleased = notes.split("## [Unreleased]", 1)[1].split("\n## [", 1)[0]
+        releases = re.split(r"^### (\S+)\n", unreleased, flags=re.M)[1:]
+        self.assertTrue(releases)
+        for version, body in zip(releases[::2], releases[1::2]):
+            with self.subTest(version=version):
+                groups = re.findall(r"^#### (.+)$", body, re.M)
+                self.assertEqual(groups[0], "Highlights")
+                self.assertLessEqual(set(groups[1:]), {"New", "Security", "Fixes", "For developers"})
+                highlights = body.split("#### Highlights", 1)[1].split("####", 1)[0]
+                self.assertIn(highlights.count("\n- "), range(3, 6))
+                self.assertNotRegex(body.split("####", 1)[0], r"(?m)^- ", "bullets belong under a group")
+
 
 class BuildRunTests(unittest.TestCase):
     def runs(self, *rows: tuple[str, int, str, str]):

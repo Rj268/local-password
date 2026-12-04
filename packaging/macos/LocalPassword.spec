@@ -14,6 +14,7 @@ datas = [(str(root / name), '.') for name in (
 )]
 # Written by tools/third_party_notices.py in build.sh before PyInstaller runs.
 datas += [(str(root / 'build/macos/THIRD_PARTY_NOTICES.txt'), '.')]
+datas += [(str(root / 'locale'), 'locale')]
 datas += [(str(root / 'packaging/windows/local-password.png'), '.'),
           (str(root / 'packaging/macos/fonts.conf'), 'etc/fonts')]
 for distribution in ('PyGObject', 'pycairo', 'cryptography', 'pyperclip'):
@@ -23,7 +24,7 @@ a = Analysis(
     pathex=[str(root)], binaries=[], datas=datas,
     hiddenimports=['password_app', 'vault_sync', 'folder_sync', 'vault_model', 'vault_store', 'preferences',
                    'vault_entries', 'generation', 'ui_common', 'page_generator', 'page_dashboard', 'page_vault', 'page_settings', 'page_sync',
-                   'vault_health', 'breach_check', 'update_check', 'crash_log', 'totp', 'browser_bridge',
+                   'vault_health', 'breach_check', 'update_check', 'crash_log', 'activity_log', 'vault_checkup', 'totp', 'browser_bridge',
                    'browser_native', 'i18n', 'theme', 'random_password_generator',
                    'gi.repository.Gtk', 'gi.repository.Gdk',
                    'gi.repository.GLib', 'gi.repository.Gio', 'gi.repository.GdkPixbuf',

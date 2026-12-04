@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import os
+import platform
 import sys
 import threading
 import traceback
@@ -39,6 +40,20 @@ def describe(exc_type: type[BaseException], tb: TracebackType | None, *, version
     }
 
 
+def support_info(version: str, toolkit: str = "") -> str:
+    """One line to paste into a bug report: version, system and toolkit. The same harmless facts as above."""
+    if sys.platform == "win32":
+        system = f"Windows {platform.release()}".strip()
+    elif sys.platform == "darwin":
+        system = f"macOS {platform.mac_ver()[0]}".strip()
+    elif sys.platform.startswith("linux"):
+        system = "Linux"
+    else:
+        system = sys.platform
+    parts = [system, *([toolkit] if toolkit else []), "Python {}.{}.{}".format(*sys.version_info[:3])]
+    return f"Local Password {version} ({', '.join(parts)})"
+
+
 def _open_private(path: Path, flags: int):
     if path.is_symlink():
         raise OSError("The diagnostics file is a link.")
@@ -48,7 +63,7 @@ def _open_private(path: Path, flags: int):
     return os.open(path, flags, 0o600)
 
 
-def read_records(path: Path) -> list[dict]:
+def read_records(path: Path, limit: int = MAX_RECORDS) -> list[dict]:
     if path.is_symlink() or not path.is_file():
         return []
     records = []
@@ -59,12 +74,12 @@ def read_records(path: Path) -> list[dict]:
             continue
         if isinstance(record, dict):
             records.append(record)
-    return records[-MAX_RECORDS:]
+    return records[-limit:]
 
 
-def append_record(path: Path, record: dict) -> None:
+def append_record(path: Path, record: dict, limit: int = MAX_RECORDS) -> None:
     with _lock:
-        records = [*read_records(path), record][-MAX_RECORDS:]
+        records = [*read_records(path, limit), record][-limit:]
         payload = "".join(json.dumps(item, ensure_ascii=False, separators=(",", ":")) + "\n" for item in records)
         temporary = path.with_name(path.name + ".tmp")
         descriptor = _open_private(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC)
@@ -85,9 +100,12 @@ def clear(path: Path) -> None:
                 pass
 
 
-def export_text(records: list[dict]) -> str:
-    """Readable copy for a bug report. It is exactly what was recorded."""
-    return json.dumps({"local_password_diagnostics": records}, indent=2, ensure_ascii=False) + "\n"
+def export_text(records: list[dict], activity: list[dict] | None = None) -> str:
+    """Readable copy for a bug report. It is exactly what was recorded, plus the activity log when given."""
+    content: dict[str, list[dict]] = {"local_password_diagnostics": records}
+    if activity is not None:
+        content["local_password_activity"] = activity
+    return json.dumps(content, indent=2, ensure_ascii=False) + "\n"
 
 
 def install(enabled: Callable[[], bool], path: Callable[[], Path], version: str) -> None:

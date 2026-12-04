@@ -34,6 +34,11 @@ android {
         versionName = "1.32.0"
     }
 
+    // Lists English and Spanish to Android 13+, so App languages in system settings can pick one.
+    androidResources {
+        generateLocaleConfig = true
+    }
+
     signingConfigs {
         if (keystorePropertiesFile.exists()) {
             create("release") {

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import tempfile
+import threading
 import time
 import unittest
 from contextlib import contextmanager
@@ -263,17 +264,21 @@ class FolderSyncWindowTests(unittest.TestCase):
         own = self.folder / sync.file_name(desktop.folder_settings.device)
         before = own.read_bytes()
 
+        edited = threading.Event()
+
         def edit_then_sync(*args, **kwargs):
             result = real(*args, **kwargs)
-            # An edit lands on the GTK thread before the result is applied.
+            # An edit lands on the GTK thread before the result is applied. The worker waits
+            # for it rather than sleeping, so a busy main loop on a slow runner cannot reorder them.
             from gi.repository import GLib
 
             def edit() -> bool:
                 desktop.on_toggle_favorite(next(item for item in desktop.saved if item.name == "Bank"))
+                edited.set()
                 return False
 
             GLib.idle_add(edit)
-            time.sleep(0.2)
+            self.assertTrue(edited.wait(20), "the edit ran on the GTK thread")
             return result
 
         with self.on("desktop"), patch.object(sync, "plan_sync", side_effect=edit_then_sync):

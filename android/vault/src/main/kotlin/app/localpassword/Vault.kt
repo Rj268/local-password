@@ -136,7 +136,7 @@ object Vault {
 
     fun open(secret: String, blob: ByteArray): OpenVault {
         if (secret.length < MIN_PASSPHRASE_LENGTH) {
-            throw VaultException(VaultText.text("That passphrase or recovery key did not unlock the saved passwords."))
+            throw VaultException(VaultText.text("That passphrase or recovery key did not unlock the vault."))
         }
         if (blob.startsWith(MAGIC_V2)) {
             return openV2(secret, blob)
@@ -144,7 +144,7 @@ object Vault {
         if (blob.startsWith(MAGIC_V1)) {
             return openV1(secret, blob)
         }
-        throw VaultException(VaultText.text("The saved password file is damaged."))
+        throw VaultException(VaultText.text("The vault file is damaged."))
     }
 
     fun itemsFromSameVault(blob: ByteArray, opened: OpenVault): List<SavedPassword>? = try {
@@ -156,7 +156,7 @@ object Vault {
     /** Seal plaintext in the same LPV2 envelope, with the same key, as saved.vault. */
     fun sealBytes(opened: OpenVault, raw: ByteArray): ByteArray {
         if (opened.recoveryWrap.isEmpty()) {
-            throw VaultException(VaultText.text("Saved passwords are locked. Unlock them and try again."))
+            throw VaultException(VaultText.text("The vault is locked. Unlock it and try again."))
         }
         val prefix = sealedPrefix(opened)
         val (nonce, ciphertext) = encrypt(opened.dek, raw, prefix)
@@ -173,20 +173,20 @@ object Vault {
         val prefix = sealedPrefix(opened)
         if (!blob.startsWith(prefix)) return null
         if (blob.size < prefix.size + 12 + 16) {
-            throw VaultException(VaultText.text("The saved password file is damaged."))
+            throw VaultException(VaultText.text("The vault file is damaged."))
         }
         val nonce = blob.copyOfRange(prefix.size, prefix.size + 12)
         return try {
             decrypt(opened.dek, nonce, blob.copyOfRange(prefix.size + 12, blob.size), prefix)
         } catch (_: VaultException) {
-            throw VaultException(VaultText.text("The saved password file is damaged."))
+            throw VaultException(VaultText.text("The vault file is damaged."))
         }
     }
 
     /** Unlock an LPV2 envelope; the returned vault has no items, the plaintext comes second. */
     fun openSealed(secret: String, blob: ByteArray): Pair<OpenVault, ByteArray> {
         if (secret.length < MIN_PASSPHRASE_LENGTH || !blob.startsWith(MAGIC_V2)) {
-            throw VaultException(VaultText.text("That passphrase or recovery key did not unlock the saved passwords."))
+            throw VaultException(VaultText.text("That passphrase or recovery key did not unlock the vault."))
         }
         return openV2Raw(secret, blob)
     }
@@ -420,7 +420,7 @@ object Vault {
 
     fun duplicateEntry(items: List<SavedPassword>, item: SavedPassword, whenStamp: String = utcNow()): List<SavedPassword> {
         if (items.none { it.name == item.name }) {
-            throw VaultException(VaultText.text("That saved password is gone."))
+            throw VaultException(VaultText.text("That login is gone."))
         }
         val taken = items.mapIndexed { index, entry -> nameKey(entry.name) to index }.toMap()
         val label = uniqueEntryName(item.name, taken, " (copy)")
@@ -447,7 +447,7 @@ object Vault {
         if (items.any { nameKey(it.name) == nameKey(fresh.name) }) {
             throw VaultException(
                 VaultText.text(
-                    "A saved password already uses that name. Choose a different name, or use Edit in Vault to update it. Nothing was replaced."
+                    "A login already uses that name. Choose a different name, or use Edit in Vault to update it. Nothing was replaced."
                 )
             )
         }
@@ -456,12 +456,12 @@ object Vault {
 
     fun renameEntry(items: List<SavedPassword>, item: SavedPassword, newName: String, whenStamp: String = utcNow()): List<SavedPassword> {
         if (items.none { it.name == item.name }) {
-            throw VaultException(VaultText.text("That saved password is gone."))
+            throw VaultException(VaultText.text("That login is gone."))
         }
         val label = cleanName(newName)
         if (label == item.name) return items.toList()
         if (items.any { it.name != item.name && nameKey(it.name) == nameKey(label) }) {
-            throw VaultException(VaultText.text("Another saved password already uses that name."))
+            throw VaultException(VaultText.text("Another login already uses that name."))
         }
         val renamed = item.copy(name = label, modified = whenStamp)
         return listOf(renamed) + items.filter { it.name != item.name }
@@ -474,7 +474,7 @@ object Vault {
         whenStamp: String = utcNow()
     ): List<SavedPassword> {
         if (items.none { it.name == item.name }) {
-            throw VaultException(VaultText.text("That saved password is gone."))
+            throw VaultException(VaultText.text("That login is gone."))
         }
         val label = cleanCategory(category)
         if (label == item.category) return items.toList()
@@ -489,7 +489,7 @@ object Vault {
         whenStamp: String = utcNow()
     ): List<SavedPassword> {
         if (items.none { it.name == item.name }) {
-            throw VaultException(VaultText.text("That saved password is gone."))
+            throw VaultException(VaultText.text("That login is gone."))
         }
         val label = cleanUsername(username)
         if (label == item.username) return items.toList()
@@ -499,7 +499,7 @@ object Vault {
 
     fun setEntryUrl(items: List<SavedPassword>, item: SavedPassword, url: String, whenStamp: String = utcNow()): List<SavedPassword> {
         if (items.none { it.name == item.name }) {
-            throw VaultException(VaultText.text("That saved password is gone."))
+            throw VaultException(VaultText.text("That login is gone."))
         }
         val label = cleanUrl(url)
         if (label == item.url) return items.toList()
@@ -509,7 +509,7 @@ object Vault {
 
     fun setEntryNotes(items: List<SavedPassword>, item: SavedPassword, notes: String, whenStamp: String = utcNow()): List<SavedPassword> {
         if (items.none { it.name == item.name }) {
-            throw VaultException(VaultText.text("That saved password is gone."))
+            throw VaultException(VaultText.text("That login is gone."))
         }
         val label = cleanNotes(notes)
         if (label == item.notes) return items.toList()
@@ -539,7 +539,7 @@ object Vault {
 
     fun removeEntry(items: List<SavedPassword>, item: SavedPassword): List<SavedPassword> {
         if (items.none { it.name == item.name }) {
-            throw VaultException(VaultText.text("That saved password is gone."))
+            throw VaultException(VaultText.text("That login is gone."))
         }
         return items.filter { it.name != item.name }
     }
@@ -682,7 +682,7 @@ object Vault {
      * opened in a spreadsheet.
      */
     fun formatPasswordCsv(items: List<SavedPassword>, spreadsheetSafe: Boolean = false): String {
-        if (items.isEmpty()) throw VaultException(VaultText.text("There are no saved passwords to export."))
+        if (items.isEmpty()) throw VaultException(VaultText.text("There are no logins to export."))
         val out = StringBuilder()
         out.append(csvRow(listOf("name", "username", "password", "url", "notes", "category", "totp")))
         for (item in items) {
@@ -1015,7 +1015,7 @@ object Vault {
     private fun openV2Raw(secret: String, blob: ByteArray): Pair<OpenVault, ByteArray> {
         val fixed = 48 + WRAP_LEN + WRAP_LEN + 12
         if (blob.size < fixed + 16) {
-            throw VaultException(VaultText.text("The saved password file is damaged."))
+            throw VaultException(VaultText.text("The vault file is damaged."))
         }
         val n = intBe(blob, 4)
         val r = intBe(blob, 8)
@@ -1033,11 +1033,11 @@ object Vault {
             unlockDek(form, passphraseSalt, passphraseWrap, n, r, p, header)
         }
             ?: unlockDek(normalizeRecoveryKey(secret), recoverySalt, recoveryWrap, n, r, p, header)
-            ?: throw VaultException(VaultText.text("That passphrase or recovery key did not unlock the saved passwords."))
+            ?: throw VaultException(VaultText.text("That passphrase or recovery key did not unlock the vault."))
         val raw = try {
             decrypt(dek, nonce, ciphertext, associated)
         } catch (exc: VaultException) {
-            throw VaultException(VaultText.text("The saved password file is damaged."))
+            throw VaultException(VaultText.text("The vault file is damaged."))
         }
         return OpenVault(
             emptyList(),
@@ -1054,7 +1054,7 @@ object Vault {
 
     private fun openV1(passphrase: String, blob: ByteArray): OpenVault {
         if (blob.size < 44 + 16) {
-            throw VaultException(VaultText.text("The saved password file is damaged."))
+            throw VaultException(VaultText.text("The vault file is damaged."))
         }
         val n = intBe(blob, 4)
         val r = intBe(blob, 8)
@@ -1070,7 +1070,7 @@ object Vault {
             } catch (_: VaultException) {
                 null
             }
-        } ?: throw VaultException(VaultText.text("That passphrase did not unlock the saved passwords."))
+        } ?: throw VaultException(VaultText.text("That passphrase did not unlock the vault."))
         val raw = decrypt(dek, nonce, ciphertext, header)
         return OpenVault(decodeSaved(raw), dek, n, r, p, salt, ByteArray(0), ByteArray(0), ByteArray(0))
     }
@@ -1095,7 +1095,7 @@ object Vault {
 
     private fun validateScryptParameters(n: Int, r: Int, p: Int) {
         if (r != SCRYPT_R || p != SCRYPT_P || n < (1 shl 14) || n > MAX_READ_SCRYPT_N || n and (n - 1) != 0) {
-            throw VaultException(VaultText.text("The saved password file is damaged."))
+            throw VaultException(VaultText.text("The vault file is damaged."))
         }
     }
 
@@ -1106,7 +1106,7 @@ object Vault {
 
     private fun unwrap(kek: ByteArray, wrapped: ByteArray, header: ByteArray): ByteArray {
         if (wrapped.size != WRAP_LEN) {
-            throw VaultException(VaultText.text("The saved password file is damaged."))
+            throw VaultException(VaultText.text("The vault file is damaged."))
         }
         return decrypt(kek, wrapped.copyOfRange(0, 12), wrapped.copyOfRange(12, wrapped.size), header)
     }
@@ -1126,7 +1126,7 @@ object Vault {
             cipher.updateAAD(aad)
             return cipher.doFinal(ciphertext)
         } catch (exc: GeneralSecurityException) {
-            throw VaultException(VaultText.text("That passphrase or recovery key did not unlock the saved passwords."))
+            throw VaultException(VaultText.text("That passphrase or recovery key did not unlock the vault."))
         }
     }
 
@@ -1171,7 +1171,7 @@ object Vault {
 
     private fun passwordLine(password: String): String {
         if (password.isEmpty() || '\n' in password || '\r' in password) {
-            throw VaultException(VaultText.text("A saved password must be a single line."))
+            throw VaultException(VaultText.text("A password must be a single line."))
         }
         return password
     }
@@ -1218,14 +1218,14 @@ object Vault {
         val text = try {
             raw.toString(Charsets.UTF_8)
         } catch (_: Exception) {
-            throw VaultException(VaultText.text("The saved password file is damaged."))
+            throw VaultException(VaultText.text("The vault file is damaged."))
         }
         return try {
             parseSaved(text)
         } catch (exc: VaultException) {
             throw exc
         } catch (_: Exception) {
-            throw VaultException(VaultText.text("The saved password file is damaged."))
+            throw VaultException(VaultText.text("The vault file is damaged."))
         }
     }
 
@@ -1243,7 +1243,7 @@ object Vault {
      * Unknown keys are ignored, and "meta" is reserved.
      */
     internal fun entriesArray(text: String): JSONArray {
-        fun damaged() = VaultException(VaultText.text("The saved password file is damaged."))
+        fun damaged() = VaultException(VaultText.text("The vault file is damaged."))
         return when (val value = JSONTokener(text).nextValue()) {
             is JSONArray -> value
 
@@ -1283,7 +1283,7 @@ object Vault {
         val name = obj.optString("name", "")
         val password = obj.optString("password", "")
         if (name.isEmpty() || !obj.has("password")) {
-            throw VaultException(VaultText.text("The saved password file is damaged."))
+            throw VaultException(VaultText.text("The vault file is damaged."))
         }
         val extras = mutableMapOf<String, Any?>()
         val keys = obj.keys()

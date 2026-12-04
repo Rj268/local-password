@@ -21,6 +21,8 @@ import sys
 import time
 from pathlib import Path
 
+from i18n import _
+
 MIN_PASSWORD_LENGTH = 1
 MAX_PASSWORD_LENGTH = 1024
 MAX_PASSWORD_COUNT = 100
@@ -64,10 +66,10 @@ def without_ambiguous(character_list: str) -> str:
 def clean_exclude_characters(value: str) -> str:
     """Normalize a user exclusion list. Each distinct character is kept once."""
     if "\n" in value or "\r" in value:
-        raise ValueError("Characters to exclude must be on one line.")
+        raise ValueError(_("Characters to exclude must be on one line."))
     if len(value) > MAX_EXCLUDE_LENGTH:
         raise ValueError(
-            f"Characters to exclude must be {MAX_EXCLUDE_LENGTH} characters or fewer."
+            _("Characters to exclude must be {count} characters or fewer.").format(count=MAX_EXCLUDE_LENGTH)
         )
     return unique_characters(value)
 
@@ -93,8 +95,8 @@ def prepare_character_list(
     if pool:
         return pool
     if (exclude_ambiguous or exclude) and unique_characters(character_list):
-        raise ValueError("Those exclusions left no characters to use.")
-    raise ValueError("Choose at least one character type.")
+        raise ValueError(_("Those exclusions left no characters to use."))
+    raise ValueError(_("Choose at least one character type."))
 
 
 def password_entropy_bits(length: int, pool_size: int) -> float:
@@ -124,10 +126,10 @@ def load_wordlist() -> tuple[str, ...]:
     try:
         text = WORDLIST_PATH.read_text(encoding="utf-8")
     except OSError as exc:
-        raise ValueError(f"Could not read the passphrase word list: {exc}") from exc
+        raise ValueError(_("Could not read the passphrase word list: {problem}").format(problem=exc)) from exc
     words = [line.split()[-1] for line in text.splitlines() if line.split()]
     if len(words) < 1000:
-        raise ValueError("The passphrase word list is missing or too small.")
+        raise ValueError(_("The passphrase word list is missing or too small."))
     _WORDLIST = tuple(words)
     return _WORDLIST
 
@@ -145,15 +147,17 @@ def passphrase_entropy_bits(word_count: int, wordlist_size: int) -> float:
 
 def require_word_count(word_count: int) -> int:
     if isinstance(word_count, bool) or not isinstance(word_count, int):
-        raise ValueError("Word count must be an integer.")
+        raise ValueError(_("Word count must be an integer."))
     if word_count < MIN_WORD_COUNT or word_count > MAX_WORD_COUNT:
-        raise ValueError(f"Word count must be between {MIN_WORD_COUNT} and {MAX_WORD_COUNT}.")
+        raise ValueError(
+            _("Word count must be between {low} and {high}.").format(low=MIN_WORD_COUNT, high=MAX_WORD_COUNT)
+        )
     return word_count
 
 
 def require_separator(separator: str) -> str:
     if separator not in PASSPHRASE_SEPARATORS:
-        raise ValueError("Choose a word separator: space, hyphen, underscore, or period.")
+        raise ValueError(_("Choose a word separator: space, hyphen, underscore, or period."))
     return separator
 
 
@@ -176,11 +180,11 @@ def generate_passphrase(
     separator = require_separator(separator)
     words = load_wordlist() if wordlist is None else wordlist
     if not words:
-        raise ValueError("The passphrase word list is empty.")
+        raise ValueError(_("The passphrase word list is empty."))
     distinct = len(set(words))
     bits = passphrase_entropy_bits(word_count, len(words))
     check = PASSPHRASE_MIN_BITS <= bits < PASSPHRASE_CHECK_BELOW_BITS
-    for _ in range(PASSPHRASE_DRAW_ATTEMPTS):
+    for _attempt in range(PASSPHRASE_DRAW_ATTEMPTS):
         passphrase = _draw_passphrase(words, word_count, distinct, separator, capitalize)
         if not check or passphrase_problem(passphrase) is None:
             return passphrase
@@ -235,10 +239,10 @@ def _secure_shuffle(items: list[str]) -> None:
 
 def require_password_length(length: int) -> int:
     if isinstance(length, bool) or not isinstance(length, int):
-        raise ValueError("Password length must be an integer.")
+        raise ValueError(_("Password length must be an integer."))
     if length < MIN_PASSWORD_LENGTH or length > MAX_PASSWORD_LENGTH:
         raise ValueError(
-            f"Password length must be between {MIN_PASSWORD_LENGTH} and {MAX_PASSWORD_LENGTH}."
+            _("Password length must be between {low} and {high}.").format(low=MIN_PASSWORD_LENGTH, high=MAX_PASSWORD_LENGTH)
         )
     return length
 
@@ -248,7 +252,7 @@ def generate_password(length: int, character_list: str) -> str:
     length = require_password_length(length)
     pool = unique_characters(character_list)
     if not pool:
-        raise ValueError("Choose at least one character type.")
+        raise ValueError(_("Choose at least one character type."))
 
     groups = character_groups(pool)
     characters: list[str] = []
@@ -323,9 +327,22 @@ def describe_passwords(
     bits = round(exact_bits)
     tier = strength_tier(exact_bits)
     if len(passwords) == 1:
-        return f"{tier} password; about {bits} bits"
-    noun = "password" if len(passwords) == 1 else "passwords"
-    return f"About {bits} bits of entropy each.\n{len(passwords)} {tier.lower()} {noun}."
+        return _("{tier} password; about {bits} bits").format(tier=_tier_text(tier), bits=bits)
+    return "\n".join((
+        _("About {bits} bits of entropy each.").format(bits=bits),
+        _("{count} {tier} passwords.").format(count=len(passwords), tier=_tier_text(tier).lower()),
+    ))
+
+
+def _tier_text(tier: str) -> str:
+    """The tier in the reader's language. strength_tier stays English: the app styles by it."""
+    return {
+        "Very weak": _("Very weak"),
+        "Weak": _("Weak"),
+        "Fair": _("Fair"),
+        "Strong": _("Strong"),
+        "Very strong": _("Very strong"),
+    }.get(tier, tier)
 
 
 def can_be_strong(length: int, character_list: str) -> bool:
@@ -334,10 +351,9 @@ def can_be_strong(length: int, character_list: str) -> bool:
 
 
 def strong_line_message() -> str:
-    return (
-        f"These options stay under {STRONG_ENTROPY_BITS} bits. "
-        "Add length or more character types to reach a strong password."
-    )
+    return _(
+        "These options stay under {bits} bits. Add length or more character types to reach a strong password."
+    ).format(bits=STRONG_ENTROPY_BITS)
 
 
 # Vault passphrases protect a file that can be attacked offline, so new ones
@@ -597,7 +613,7 @@ def _copy_with_pyperclip(password: str) -> bool:
     try:
         pyperclip.copy(password)
     except pyperclip.PyperclipException as exc:
-        print(f"Error copying password to clipboard: {exc}", file=sys.stderr)
+        print(_("Error copying password to clipboard: {problem}").format(problem=exc), file=sys.stderr)
         return False
     return True
 
@@ -771,9 +787,9 @@ def copy_to_clipboard(password: str) -> bool:
     """Place the password on the clipboard. Nothing is written to disk."""
     # Win32 first: only that path keeps the password out of clipboard history.
     if copy_with_windows(password) or _copy_with_pyperclip(password) or _copy_with_xclip(password):
-        print("Password copied.", file=sys.stderr)
+        print(_("Password copied."), file=sys.stderr)
         return True
-    print("Could not copy to the clipboard.", file=sys.stderr)
+    print(_("Could not copy to the clipboard."), file=sys.stderr)
     return False
 
 
@@ -788,11 +804,12 @@ def _read_line(prompt: str) -> str:
 def ask_yes_no(prompt: str) -> bool:
     while True:
         answer = _read_line(prompt).strip().lower()
-        if answer in {"y", "yes"}:
+        # English answers always work; a translation can add its own words for yes and no.
+        if answer in {"y", "yes", _("y"), _("yes")}:
             return True
-        if answer in {"n", "no"}:
+        if answer in {"n", "no", _("n"), _("no")}:
             return False
-        print("Please answer yes or no.")
+        print(_("Please answer yes or no."))
 
 
 def get_valid_integer_input(
@@ -806,45 +823,46 @@ def get_valid_integer_input(
         try:
             value = int(raw_value.strip())
         except ValueError:
-            print("Please enter a valid integer.")
+            print(_("Please enter a valid integer."))
             continue
         if minimum is not None and value < minimum:
-            print(f"Please enter a number of at least {minimum}.")
+            print(_("Please enter a number of at least {minimum}.").format(minimum=minimum))
             continue
         if maximum is not None and value > maximum:
-            print(f"Please enter a number no greater than {maximum}.")
+            print(_("Please enter a number no greater than {maximum}.").format(maximum=maximum))
             continue
         return value
 
 
 def choose_character_types() -> str | None:
-    print("Choose the character types to include in your password:")
-    print("1. Digits (0-9)")
-    print("2. Letters (both uppercase and lowercase)")
-    print("3. Special characters (shell-safe, such as @%+=)")
-    print("4. Finish")
+    print(_("Choose the character types to include in your password:"))
+    print(_("1. Digits (0-9)"))
+    print(_("2. Letters (both uppercase and lowercase)"))
+    print(_("3. Special characters (shell-safe, such as @%+=)"))
+    print(_("4. Finish"))
 
     selected: set[int] = set()
-    labels = {
-        1: "digits",
-        2: "letters",
-        3: "special characters",
+    included = {
+        1: (_("Added digits."), _("Digits are already included.")),
+        2: (_("Added letters."), _("Letters are already included.")),
+        3: (_("Added special characters."), _("Special characters are already included.")),
     }
     while True:
-        choice = get_valid_integer_input("Pick a number (1-4): ")
-        if choice in labels:
+        choice = get_valid_integer_input(_("Pick a number (1-4): "))
+        if choice in included:
+            added, already = included[choice]
             if choice in selected:
-                print(f"{labels[choice].capitalize()} are already included.")
+                print(already)
                 continue
             selected.add(choice)
-            print(f"Added {labels[choice]}.")
+            print(added)
         elif choice == 4:
             if not selected:
-                print("You have chosen to exit.")
+                print(_("You have chosen to exit."))
                 return None
             return _pool_from_choices(selected)
         else:
-            print("Invalid option. Please pick a number between 1 and 4.")
+            print(_("Invalid option. Please pick a number between 1 and 4."))
 
 
 def _pool_from_choices(selected: set[int]) -> str:
@@ -866,15 +884,15 @@ def _warn_if_cannot_be_strong(length: int, character_list: str) -> None:
 
 def offer_copy(password: str) -> None:
     """Copy is the only way out. Declining leaves the password on screen only."""
-    if not ask_yes_no("Copy the password to the clipboard? (yes/no): "):
-        print("Password was not copied.")
+    if not ask_yes_no(_("Copy the password to the clipboard? (yes/no): ")):
+        print(_("Password was not copied."))
         return
     copy_to_clipboard(password)
 
 
 def run_interactive_passphrase() -> None:
     word_count = get_valid_integer_input(
-        f"How many words ({MIN_WORD_COUNT}-{MAX_WORD_COUNT}, 6 is a readable default): ",
+        _("How many words ({low}-{high}, 6 is a readable default): ").format(low=MIN_WORD_COUNT, high=MAX_WORD_COUNT),
         minimum=MIN_WORD_COUNT,
         maximum=MAX_WORD_COUNT,
     )
@@ -882,28 +900,30 @@ def run_interactive_passphrase() -> None:
         wordlist = load_wordlist()
         passphrase = generate_passphrase(word_count, wordlist=wordlist)
     except ValueError as exc:
-        print(f"Error: {exc}")
+        print(_("Error: {problem}").format(problem=exc))
         return
-    print("Generated Passphrase:", passphrase)
+    print(_("Generated Passphrase:"), passphrase)
     offer_copy(passphrase)
     bits = passphrase_entropy_bits(word_count, len(wordlist))
     print(describe_passwords([passphrase], entropy_bits=bits))
 
 
 def run_interactive() -> None:
-    print("Welcome to the Password Generator")
-    print("Follow the prompts to create a secure password.")
-    print("The password is shown here and can be copied. It is not written to a file.")
+    print(_("Welcome to the Password Generator"))
+    print(_("Follow the prompts to create a secure password."))
+    print(_("The password is shown here and can be copied. It is not written to a file."))
     print(
-        f"A strong password has about {STRONG_ENTROPY_BITS} bits of entropy or more. "
-        "Sixteen random characters, or six random words, reaches that."
+        _(
+            "A strong password has about {bits} bits of entropy or more. "
+            "Sixteen random characters, or six random words, reaches that."
+        ).format(bits=STRONG_ENTROPY_BITS)
     )
-    if ask_yes_no("Generate a word passphrase? (yes/no): "):
+    if ask_yes_no(_("Generate a word passphrase? (yes/no): ")):
         run_interactive_passphrase()
         return
 
     length = get_valid_integer_input(
-        "Enter password length (e.g., 16): ",
+        _("Enter password length (e.g., 16): "),
         minimum=MIN_PASSWORD_LENGTH,
         maximum=MAX_PASSWORD_LENGTH,
     )
@@ -914,7 +934,7 @@ def run_interactive() -> None:
     exclude_ambiguous = False
     if any(char in AMBIGUOUS_CHARACTERS for char in character_list):
         exclude_ambiguous = ask_yes_no(
-            "Exclude ambiguous characters (0, O, o, 1, l, I, |)? (yes/no): "
+            _("Exclude ambiguous characters (0, O, o, 1, l, I, |)? (yes/no): ")
         )
     try:
         character_list = prepare_character_list(
@@ -922,20 +942,20 @@ def run_interactive() -> None:
             exclude_ambiguous=exclude_ambiguous,
         )
     except ValueError as exc:
-        print(f"Error: {exc}")
+        print(_("Error: {problem}").format(problem=exc))
         return
 
     _warn_if_cannot_be_strong(length, character_list)
     password = generate_password(length, character_list)
-    print("Generated Password:", password)
+    print(_("Generated Password:"), password)
     offer_copy(password)
     print(describe_passwords([password], len(character_list)))
 
 
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Generate a cryptographically secure random password.",
-        epilog=(
+        description=_("Generate a cryptographically secure random password."),
+        epilog=_(
             "With no options, the generator asks questions interactively. "
             "The password is printed and can be copied. It is not written to a file."
         ),
@@ -944,66 +964,66 @@ def _build_parser() -> argparse.ArgumentParser:
         "-l",
         "--length",
         type=int,
-        help=f"Password length ({MIN_PASSWORD_LENGTH}-{MAX_PASSWORD_LENGTH})",
+        help=_("Password length ({low}-{high})").format(low=MIN_PASSWORD_LENGTH, high=MAX_PASSWORD_LENGTH),
     )
-    parser.add_argument("-d", "--digits", action="store_true", help="Include digits 0-9")
+    parser.add_argument("-d", "--digits", action="store_true", help=_("Include digits 0-9"))
     parser.add_argument(
         "-a",
         "--letters",
         action="store_true",
-        help="Include uppercase and lowercase letters",
+        help=_("Include uppercase and lowercase letters"),
     )
     parser.add_argument(
         "-s",
         "--special",
         action="store_true",
-        help="Include shell-safe special characters such as @%%+=",
+        help=_("Include shell-safe special characters such as @%%+="),
     )
     parser.add_argument(
         "--all-special",
         action="store_true",
-        help="Include every punctuation character, including quotes, backticks, and backslashes",
+        help=_("Include every punctuation character, including quotes, backticks, and backslashes"),
     )
     parser.add_argument(
         "--passphrase",
         action="store_true",
-        help=f"Generate {DEFAULT_WORD_COUNT} random words instead of a character password",
+        help=_("Generate {count} random words instead of a character password").format(count=DEFAULT_WORD_COUNT),
     )
     parser.add_argument(
         "-w",
         "--words",
         type=int,
         default=None,
-        help=f"Passphrase length in words ({MIN_WORD_COUNT}-{MAX_WORD_COUNT})",
+        help=_("Passphrase length in words ({low}-{high})").format(low=MIN_WORD_COUNT, high=MAX_WORD_COUNT),
     )
     parser.add_argument(
         "--no-ambiguous",
         action="store_true",
-        help=f"Leave out easily confused characters ({AMBIGUOUS_CHARACTERS})",
+        help=_("Leave out easily confused characters ({characters})").format(characters=AMBIGUOUS_CHARACTERS),
     )
     parser.add_argument(
         "--exclude",
         default="",
-        help="Extra characters to leave out of the password alphabet",
+        help=_("Extra characters to leave out of the password alphabet"),
     )
     parser.add_argument(
         "-n",
         "--count",
         type=int,
         default=None,
-        help=f"How many passwords to generate (1-{MAX_PASSWORD_COUNT})",
+        help=_("How many passwords to generate (1-{high})").format(high=MAX_PASSWORD_COUNT),
     )
     parser.add_argument(
         "-c",
         "--copy",
         action="store_true",
-        help="Copy the password to the clipboard",
+        help=_("Copy the password to the clipboard"),
     )
     parser.add_argument(
         "-q",
         "--quiet",
         action="store_true",
-        help="Print only the password",
+        help=_("Print only the password"),
     )
     return parser
 
@@ -1040,8 +1060,7 @@ def _reject_mixed_passphrase_options(args: argparse.Namespace) -> None:
     )
     if _passphrase_requested(args) and character_options:
         print(
-            "Error: a passphrase is made of words. "
-            "Leave off --length and the character-type options.",
+            _("Error: a passphrase is made of words. Leave off --length and the character-type options."),
             file=sys.stderr,
         )
         raise SystemExit(2)
@@ -1050,9 +1069,9 @@ def _reject_mixed_passphrase_options(args: argparse.Namespace) -> None:
 def _password_count(args: argparse.Namespace) -> int:
     count = 1 if args.count is None else args.count
     if isinstance(count, bool) or not isinstance(count, int):
-        raise ValueError("Password count must be an integer.")
+        raise ValueError(_("Password count must be an integer."))
     if count < 1 or count > MAX_PASSWORD_COUNT:
-        raise ValueError(f"Password count must be between 1 and {MAX_PASSWORD_COUNT}.")
+        raise ValueError(_("Password count must be between 1 and {high}.").format(high=MAX_PASSWORD_COUNT))
     return count
 
 

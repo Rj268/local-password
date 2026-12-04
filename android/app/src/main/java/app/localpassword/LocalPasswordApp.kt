@@ -3,6 +3,7 @@
 package app.localpassword
 
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -179,6 +180,7 @@ private fun LocalPasswordContent(model: PasswordModel) {
             }
             model.status = resources.getString(R.string.encrypted_vault_backup_written_keep_it)
             model.error = ""
+            model.noteCopyLeftDevice()
         } catch (exc: Exception) {
             model.error = exc.message ?: resources.getString(R.string.could_not_write_the_encrypted_vault)
         } finally {
@@ -235,6 +237,7 @@ private fun LocalPasswordContent(model: PasswordModel) {
                 Lifecycle.Event.ON_START -> {
                     model.cancelBackgroundLock()
                     model.refreshFromFile()
+                    model.refreshAutofillEnabled()
                 }
 
                 else -> Unit
@@ -372,23 +375,34 @@ private fun LocalPasswordContent(model: PasswordModel) {
     if (model.askImportOverwrite) {
         AlertDialog(
             onDismissRequest = { model.cancelVaultImport() },
-            title = { Text(stringResource(R.string.replace_this_vault)) },
+            title = { Text(stringResource(if (model.importOffersMerge) R.string.import_vault else R.string.restore_backup)) },
             text = {
-                Text(stringResource(R.string.your_current_vault_will_be_replaced))
+                Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.small)) {
+                    if (model.importOffersMerge) Text(stringResource(R.string.import_merge_keeps_everything))
+                    Text(stringResource(R.string.import_replace_makes_it_this_vault))
+                    Text(stringResource(R.string.import_backs_up_first))
+                }
             },
             confirmButton = {
-                TextButton(onClick = model::confirmVaultImportReplacement) { Text(stringResource(R.string.continue_action)) }
+                if (model.importOffersMerge) {
+                    TextButton(onClick = model::chooseVaultImportMerge) { Text(stringResource(R.string.merge)) }
+                } else {
+                    TextButton(onClick = model::confirmVaultImportReplacement) { Text(stringResource(R.string.replace_this_vault)) }
+                }
             },
             dismissButton = {
-                TextButton(onClick = model::cancelVaultImport) { Text(stringResource(R.string.cancel)) }
+                Row {
+                    if (model.importOffersMerge) {
+                        TextButton(onClick = model::confirmVaultImportReplacement) { Text(stringResource(R.string.replace_this_vault)) }
+                    }
+                    TextButton(onClick = model::cancelVaultImport) { Text(stringResource(R.string.cancel)) }
+                }
             }
         )
     }
     if (model.askImportPassphrase) {
         PassphraseDialog(
-            title = if (model.pendingImportSource ==
-                "Wi-Fi transfer"
-            ) {
+            title = if (model.pendingImportSource == PasswordModel.IMPORT_FROM_TRANSFER) {
                 stringResource(R.string.verify_received_vault)
             } else {
                 stringResource(R.string.verify_backup)
@@ -870,21 +884,6 @@ fun CredentialDetailsContent(model: PasswordModel, item: SavedPassword, ink: Col
                 TextButton(onClick = { model.duplicateEntry(item) }, enabled = !model.busy) {
                     Text(stringResource(R.string.duplicate))
                 }
-                TextButton(onClick = { model.beginRename(item) }, enabled = !model.busy) {
-                    Text(stringResource(R.string.rename))
-                }
-                TextButton(onClick = { model.beginCategory(item) }, enabled = !model.busy) {
-                    Text(stringResource(R.string.category))
-                }
-                TextButton(onClick = { model.beginUsername(item) }, enabled = !model.busy) {
-                    Text(stringResource(R.string.username))
-                }
-                TextButton(onClick = { model.beginUrl(item) }, enabled = !model.busy) {
-                    Text(stringResource(R.string.url))
-                }
-                TextButton(onClick = { model.beginNotes(item) }, enabled = !model.busy) {
-                    Text(stringResource(R.string.notes))
-                }
             }
         }
     }
@@ -922,51 +921,6 @@ private fun OneTimeCode(model: PasswordModel, item: SavedPassword, ink: Color) {
 
 @Composable
 fun SavedPaneDialogs(model: PasswordModel, muted: Color, ink: Color) {
-    model.renaming?.let { item ->
-        RenameEntryDialog(
-            item = item,
-            busy = model.busy,
-            error = model.error,
-            onCancel = { model.cancelRename() },
-            onRename = { model.confirmRename(it) }
-        )
-    }
-    model.categorizing?.let { item ->
-        CategoryEntryDialog(
-            item = item,
-            busy = model.busy,
-            error = model.error,
-            onCancel = { model.cancelCategory() },
-            onSave = { model.confirmCategory(it) }
-        )
-    }
-    model.editingUsername?.let { item ->
-        UsernameEntryDialog(
-            item = item,
-            busy = model.busy,
-            error = model.error,
-            onCancel = { model.cancelUsername() },
-            onSave = { model.confirmUsername(it) }
-        )
-    }
-    model.editingUrl?.let { item ->
-        UrlEntryDialog(
-            item = item,
-            busy = model.busy,
-            error = model.error,
-            onCancel = { model.cancelUrl() },
-            onSave = { model.confirmUrl(it) }
-        )
-    }
-    model.editingNotes?.let { item ->
-        NotesEntryDialog(
-            item = item,
-            busy = model.busy,
-            error = model.error,
-            onCancel = { model.cancelNotes() },
-            onSave = { model.confirmNotes(it) }
-        )
-    }
     model.historyFor?.let { item ->
         var restoreIndex by remember(item) { mutableStateOf<Int?>(null) }
         if (restoreIndex != null) {
@@ -1071,202 +1025,22 @@ fun SavedPaneDialogs(model: PasswordModel, muted: Color, ink: Color) {
         )
     }
     model.editing?.let { item ->
-        EditEntryDialog(item = item, busy = model.busy, error = model.error, onCancel = {
+        EditEntryDialog(item = item, categories = Vault.categoryChoices(model.saved), busy = model.busy, error = model.error, onCancel = {
             model.cancelEdit()
         }, onSave = { model.saveEdit(it) })
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun RenameEntryDialog(item: SavedPassword, busy: Boolean, error: String, onCancel: () -> Unit, onRename: (String) -> Unit) {
-    var name by remember(item) { mutableStateOf(item.name) }
-    AlertDialog(
-        onDismissRequest = onCancel,
-        title = { Text(stringResource(R.string.rename_saved_password)) },
-        text = {
-            Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.rename_other_fields_stay_the_same, item.name), color = Muted)
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text(stringResource(R.string.name)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                if (error.isNotEmpty()) {
-                    Text(error, color = Danger)
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(enabled = !busy, onClick = { onRename(name) }) {
-                Text(stringResource(R.string.rename))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onCancel, enabled = !busy) { Text(stringResource(R.string.cancel)) }
-        }
-    )
-}
-
-@Composable
-private fun CategoryEntryDialog(item: SavedPassword, busy: Boolean, error: String, onCancel: () -> Unit, onSave: (String) -> Unit) {
-    var category by remember(item) { mutableStateOf(item.category) }
-    AlertDialog(
-        onDismissRequest = onCancel,
-        title = { Text(stringResource(R.string.category)) },
-        text = {
-            Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    stringResource(R.string.category_for_pick_a_preset_or, item.name),
-                    color = Muted
-                )
-                OutlinedTextField(
-                    value = category,
-                    onValueChange = { category = it },
-                    label = { Text(stringResource(R.string.category)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Vault.DEFAULT_CATEGORIES.take(4).forEach { label ->
-                        TextButton(onClick = { category = label }, enabled = !busy) {
-                            Text(label, color = Green, fontSize = 12.sp)
-                        }
-                    }
-                }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Vault.DEFAULT_CATEGORIES.drop(4).forEach { label ->
-                        TextButton(onClick = { category = label }, enabled = !busy) {
-                            Text(label, color = Green, fontSize = 12.sp)
-                        }
-                    }
-                }
-                if (error.isNotEmpty()) {
-                    Text(error, color = Danger)
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(enabled = !busy, onClick = { onSave(category) }) {
-                Text(stringResource(R.string.save))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onCancel, enabled = !busy) { Text(stringResource(R.string.cancel)) }
-        }
-    )
-}
-
-@Composable
-private fun UsernameEntryDialog(item: SavedPassword, busy: Boolean, error: String, onCancel: () -> Unit, onSave: (String) -> Unit) {
-    var username by remember(item) { mutableStateOf(item.username) }
-    AlertDialog(
-        onDismissRequest = onCancel,
-        title = { Text(stringResource(R.string.username)) },
-        text = {
-            Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    stringResource(R.string.username_for_leave_blank_to_clear, item.name),
-                    color = Muted
-                )
-                OutlinedTextField(
-                    value = username,
-                    onValueChange = { username = it },
-                    label = { Text(stringResource(R.string.username)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                if (error.isNotEmpty()) {
-                    Text(error, color = Danger)
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(enabled = !busy, onClick = { onSave(username) }) {
-                Text(stringResource(R.string.save))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onCancel, enabled = !busy) { Text(stringResource(R.string.cancel)) }
-        }
-    )
-}
-
-@Composable
-private fun UrlEntryDialog(item: SavedPassword, busy: Boolean, error: String, onCancel: () -> Unit, onSave: (String) -> Unit) {
-    var url by remember(item) { mutableStateOf(item.url) }
-    AlertDialog(
-        onDismissRequest = onCancel,
-        title = { Text(stringResource(R.string.website_url)) },
-        text = {
-            Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    stringResource(R.string.website_for_leave_blank_to_clear, item.name),
-                    color = Muted
-                )
-                OutlinedTextField(
-                    value = url,
-                    onValueChange = { url = it },
-                    label = { Text(stringResource(R.string.url)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                if (error.isNotEmpty()) {
-                    Text(error, color = Danger)
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(enabled = !busy, onClick = { onSave(url) }) {
-                Text(stringResource(R.string.save))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onCancel, enabled = !busy) { Text(stringResource(R.string.cancel)) }
-        }
-    )
-}
-
-@Composable
-private fun NotesEntryDialog(item: SavedPassword, busy: Boolean, error: String, onCancel: () -> Unit, onSave: (String) -> Unit) {
-    var notes by remember(item) { mutableStateOf(item.notes) }
-    AlertDialog(
-        onDismissRequest = onCancel,
-        title = { Text(stringResource(R.string.notes)) },
-        text = {
-            Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    stringResource(R.string.notes_for_are_stored_inside_the, item.name),
-                    color = Muted
-                )
-                OutlinedTextField(
-                    value = notes,
-                    onValueChange = { notes = it },
-                    label = { Text(stringResource(R.string.notes)) },
-                    supportingText = { Text(stringResource(R.string.n_2000_characters, notes.length)) },
-                    isError = notes.length > 2000,
-                    minLines = 3,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                if (error.isNotEmpty()) {
-                    Text(error, color = Danger)
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(enabled = !busy && notes.length <= 2000, onClick = { onSave(notes) }) {
-                Text(stringResource(R.string.save))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onCancel, enabled = !busy) { Text(stringResource(R.string.cancel)) }
-        }
-    )
-}
-
-@Composable
-private fun EditEntryDialog(item: SavedPassword, busy: Boolean, error: String, onCancel: () -> Unit, onSave: (SavedPassword) -> Unit) {
+private fun EditEntryDialog(
+    item: SavedPassword,
+    categories: List<String>,
+    busy: Boolean,
+    error: String,
+    onCancel: () -> Unit,
+    onSave: (SavedPassword) -> Unit
+) {
     var name by remember(item) { mutableStateOf(item.name) }
     var username by remember(item) { mutableStateOf(item.username) }
     var url by remember(item) { mutableStateOf(item.url) }
@@ -1306,6 +1080,13 @@ private fun EditEntryDialog(item: SavedPassword, busy: Boolean, error: String, o
                 OutlinedTextField(value = category, onValueChange = {
                     category = it
                 }, label = { Text(stringResource(R.string.category)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    categories.forEach { label ->
+                        TextButton(onClick = { category = label }, enabled = !busy) {
+                            Text(label, color = Green, fontSize = 12.sp)
+                        }
+                    }
+                }
                 OutlinedTextField(value = notes, onValueChange = {
                     notes = it
                 }, label = { Text(stringResource(R.string.notes)) }, modifier = Modifier.fillMaxWidth())
@@ -1387,6 +1168,32 @@ private fun SettingsPane(
         )
     }
     var showNotices by remember { mutableStateOf(false) }
+    var showBackups by remember { mutableStateOf(false) }
+    if (showBackups) {
+        val backups = remember { model.vaultBackups() }
+        val format = remember { java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT) }
+        AlertDialog(
+            onDismissRequest = { showBackups = false },
+            title = { Text(stringResource(R.string.restore_backup)) },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(AppSpacing.small)
+                ) {
+                    Text(stringResource(R.string.backups_description, VaultBackups.MAX_BACKUPS))
+                    if (backups.isEmpty()) Text(stringResource(R.string.no_backups_yet))
+                    backups.forEach { backup ->
+                        val kind = stringResource(if (backup.daily) R.string.backup_daily else R.string.backup_before_import)
+                        TextButton(onClick = {
+                            showBackups = false
+                            model.restoreBackup(backup)
+                        }) { Text(stringResource(R.string.backup_row, format.format(java.util.Date(backup.millis)), kind)) }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showBackups = false }) { Text(stringResource(R.string.close)) } }
+        )
+    }
     if (showNotices) {
         val notices = remember { context.assets.open("third_party_notices.txt").bufferedReader().use { it.readText() } }
         AlertDialog(
@@ -1531,6 +1338,7 @@ private fun SettingsPane(
                 PrimaryActionButton(stringResource(R.string.receive_vault), enabled = !model.busy) { model.askReceive = true }
                 PrimaryActionButton(stringResource(R.string.import_vault)) { onImport() }
                 PrimaryActionButton(stringResource(R.string.export_vault)) { onExport() }
+                PrimaryActionButton(stringResource(R.string.restore_backup), enabled = !model.busy) { showBackups = true }
                 PrimaryActionButton(stringResource(R.string.import_csv), enabled = !model.busy) { onImportCsv() }
                 PrimaryActionButton(stringResource(R.string.export_csv), enabled = !model.busy) { onExportCsv() }
             }
@@ -1579,16 +1387,7 @@ private fun SettingsPane(
             description = stringResource(R.string.use_local_password_to_fill_saved)
         ) {
             PrimaryActionButton(stringResource(R.string.choose_autofill_service), fillMaxWidth = true) {
-                try {
-                    context.startActivity(
-                        android.content.Intent(
-                            Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE,
-                            Uri.parse("package:${context.packageName}")
-                        )
-                    )
-                } catch (_: Exception) {
-                    model.error = resources.getString(R.string.open_android_settings_and_choose_local)
-                }
+                openAutofillSettings(context, model)
             }
         }
 
@@ -1611,9 +1410,24 @@ private fun SettingsPane(
                 checked = model.crashDiagnosticsEnabled,
                 enabled = true
             ) { enabled -> model.setCrashDiagnostics(enabled) }
+            Text(
+                stringResource(R.string.activity_log_description),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            SettingsSwitchRow(
+                label = stringResource(R.string.keep_an_activity_log),
+                supportingText = if (model.activityLogEnabled) {
+                    pluralStringResource(R.plurals.activity_log_events, model.activityCount, model.activityCount)
+                } else {
+                    stringResource(R.string.diagnostics_off)
+                },
+                checked = model.activityLogEnabled,
+                enabled = true
+            ) { enabled -> model.setActivityLog(enabled) }
             PrimaryActionButton(
                 stringResource(R.string.export_diagnostics),
-                enabled = model.diagnosticsCount > 0,
+                enabled = model.diagnosticsCount > 0 || model.activityCount > 0,
                 fillMaxWidth = true
             ) { onExportDiagnostics() }
         }
@@ -1623,6 +1437,16 @@ private fun SettingsPane(
                 context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: resources.getString(R.string.unknown)
             }
             Text(stringResource(R.string.version, version), style = MaterialTheme.typography.bodyMedium)
+            val supportInfo = stringResource(R.string.support_info, version, Build.VERSION.RELEASE, Build.VERSION.SDK_INT)
+            Text(supportInfo, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            TextButton(onClick = { model.copy(supportInfo) }) { Text(stringResource(R.string.copy_support_info)) }
+            Text(
+                stringResource(R.string.help_links_open_in_browser),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            TextButton(onClick = { model.openUrl(PasswordModel.USER_GUIDE_URL) }) { Text(stringResource(R.string.user_guide)) }
+            TextButton(onClick = { model.openUrl(PasswordModel.REPORT_PROBLEM_URL) }) { Text(stringResource(R.string.report_a_problem)) }
             Text(stringResource(R.string.your_vault_is_stored_on_this))
             Text(
                 stringResource(R.string.passphrases_use_the_eff_large_wordlist),
@@ -1887,4 +1711,15 @@ private fun PassphraseDialog(
             TextButton(onClick = onDismiss, enabled = !busy) { Text(stringResource(R.string.cancel)) }
         }
     )
+}
+
+/** Opens Android's screen for choosing Local Password as the Autofill service. */
+internal fun openAutofillSettings(context: android.content.Context, model: PasswordModel) {
+    try {
+        context.startActivity(
+            android.content.Intent(Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE, Uri.parse("package:${context.packageName}"))
+        )
+    } catch (_: Exception) {
+        model.error = context.getString(R.string.open_android_settings_and_choose_local)
+    }
 }

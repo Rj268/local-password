@@ -161,6 +161,7 @@ private fun PasswordModel.watchOffer(started: VaultSync.Offer) {
         }
         if (offer !== started) return@launch
         if (started.sent) {
+            logActivity("send_vault")
             status = text(R.string.the_encrypted_vault_was_sent_the)
         } else if (started.error.isNotEmpty()) {
             error = started.error
@@ -176,7 +177,7 @@ private fun PasswordModel.watchOffer(started: VaultSync.Offer) {
 
 private suspend fun PasswordModel.applyReceived(blob: ByteArray) {
     if (!hasVault()) {
-        beginVaultImport(blob, source = text(R.string.wi_fi_transfer))
+        beginVaultImport(blob, source = PasswordModel.IMPORT_FROM_TRANSFER)
         return
     }
     val current = opened
@@ -213,11 +214,12 @@ private fun PasswordModel.finishMerge(incoming: List<SavedPassword>) {
         importReport = importDetails(report).second
         text(R.string.passwords_arrived_the_passphrase_was_not, extra)
     }
-    replace(done) { items ->
+    replace(done, backupReason = VaultBackups.BEFORE_MERGE) { items ->
         val (merged, result) = Vault.mergeSavedWithReport(items, incoming)
         report = result
         merged
     }
+    logActivity("receive_vault", mapOf("added" to report.added, "matched" to report.matched, "renamed" to report.renamed.size))
     section = "saved"
 }
 
@@ -290,6 +292,24 @@ private suspend fun PasswordModel.syncFolder() {
         } ?: return
         if (folderSettings.folder != settings.folder) return
         storeFolderSettings(outcome.settings)
+        // This device's encrypted copy is in the sync folder.
+        if (outcome.settings.written.isNotEmpty()) noteCopyLeftDevice()
+        val counts = listOf(outcome.added, outcome.updated, outcome.removed, outcome.conflicts, outcome.otherPassphrase, outcome.unreadable)
+        if (counts.any { it > 0 }) {
+            // Quiet syncs that changed nothing are not logged; they run every few minutes.
+            logActivity(
+                "sync",
+                mapOf(
+                    "added" to outcome.added,
+                    "updated" to outcome.updated,
+                    "removed" to outcome.removed,
+                    "conflicts" to outcome.conflicts,
+                    "devices" to outcome.devices,
+                    "other_passphrase" to outcome.otherPassphrase,
+                    "unreadable" to outcome.unreadable
+                )
+            )
+        }
         syncOtherPassphrase = outcome.otherPassphrase > 0
         syncStatus = folderSummary(outcome)
     } catch (exc: VaultException) {
@@ -441,6 +461,8 @@ fun PasswordModel.confirmJoin() {
         busy = true
         error = ""
         try {
+            // As on the desktop, the vault as it was is kept in Backups; that copy opens with the current passphrase.
+            withContext(Dispatchers.IO) { VaultFileStore.backup(getApplication(), VaultBackups.BEFORE_MERGE) }
             val rekeyed = writer.rekey { latest ->
                 val items = latest ?: throw VaultException(text(R.string.unlock_to_start_syncing))
                 Vault.seal(other, items) to other.copy(items = items)

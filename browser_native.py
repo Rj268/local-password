@@ -93,6 +93,8 @@ def choose_login(origin):
     gi.require_version('Gtk', '3.0')
     from gi.repository import Gtk, GLib, Gdk
     import password_app as app
+    from preferences import resolve_dark_mode
+    from ui_common import label_control, set_accessible_name
 
     app.set_windows_app_id()
     dialog = Gtk.Dialog(title=_('Local Password'))
@@ -100,9 +102,12 @@ def choose_login(origin):
         if icon.is_file() and icon.suffix == '.png':
             dialog.set_icon_from_file(str(icon))
             break
-    provider = Gtk.CssProvider()
-    provider.load_from_data(theme.native_dialog_stylesheet().encode("utf-8"))
-    Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+    if not theme.high_contrast_active(Gtk):
+        provider = Gtk.CssProvider()
+        provider.load_from_data(theme.native_dialog_stylesheet().encode("utf-8"))
+        Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+    if resolve_dark_mode():
+        dialog.get_style_context().add_class('dark')
     dialog.set_default_size(480, 320)
     dialog.set_resizable(False)
     dialog.set_border_width(18)
@@ -116,6 +121,7 @@ def choose_login(origin):
     heading.set_line_wrap(True)
     box.pack_start(heading, False, False, 8)
     site = Gtk.Label(label=origin)
+    set_accessible_name(site, _('Site: {origin}').format(origin=origin))
     site.set_xalign(0)
     site.set_line_wrap(True)
     site.set_max_width_chars(48)
@@ -124,7 +130,7 @@ def choose_login(origin):
     field_label.set_xalign(0)
     box.pack_start(field_label, False, False, 4)
     secret = Gtk.Entry()
-    secret.get_accessible().set_name('Vault passphrase or recovery key')
+    label_control(field_label, secret)
     secret.set_visibility(False)
     secret.set_placeholder_text(_('Vault passphrase or recovery key'))
     secret.set_activates_default(True)
@@ -185,6 +191,7 @@ def choose_login(origin):
     for item in candidates:
         selector.append_text(item.name + (' — ' + item.username if item.username else ''))
     selector.set_active(0)
+    label_control(field_label, selector)
     box.pack_start(selector, False, False, 10)
     status.set_text(_('Fill this login into the site shown above? The form will not be submitted.'))
     unlock.set_label(_('Fill selected login'))

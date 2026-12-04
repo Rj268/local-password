@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+from datetime import date
+
+import vault_checkup
 from i18n import _, ngettext
 from vault_entries import entry_dates_label, last_used_label, recently_used_entries
 from vault_health import HealthIndex, password_health_summary
@@ -43,7 +47,7 @@ class DashboardPage:
         saved_card.get_style_context().add_class("entry-card")
         self.dashboard_count = gtk.Label(label="0", xalign=0)
         self.dashboard_count.get_style_context().add_class("stat-value")
-        saved_caption = gtk.Label(label=_("Saved passwords"), xalign=0)
+        saved_caption = gtk.Label(label=_("Logins"), xalign=0)
         saved_caption.get_style_context().add_class("stat-label")
         saved_inner.pack_start(self.dashboard_count, False, False, 0)
         saved_inner.pack_start(saved_caption, False, False, 0)
@@ -80,7 +84,7 @@ class DashboardPage:
         self.dashboard_add = gtk.Button(label=_("Add password"))
         self.dashboard_add.get_style_context().add_class("secondary")
         self.dashboard_add.connect("clicked", self.on_add_password)
-        self.dashboard_open_saved = gtk.Button(label=_("Open Saved"))
+        self.dashboard_open_saved = gtk.Button(label=_("Open Vault"))
         self.dashboard_open_saved.get_style_context().add_class("secondary")
         self.dashboard_open_saved.connect("clicked", lambda *_: self.show_section("saved"))
         actions.pack_start(self.dashboard_generate, False, False, 0)
@@ -92,6 +96,9 @@ class DashboardPage:
         self.dashboard_import.connect("clicked", self.on_import_csv)
         actions.pack_start(self.dashboard_import, False, False, 0)
         page.pack_start(actions, False, False, 0)
+
+        self._build_setup_card(page)
+        self._build_checkup_card(page)
 
         self.dashboard_recent_label = gtk.Label(label=_("Recently used"), xalign=0)
         self.dashboard_recent_label.get_style_context().add_class("eyebrow")
@@ -109,6 +116,126 @@ class DashboardPage:
         self.dashboard_empty.get_style_context().add_class("hint")
         page.pack_start(self.dashboard_empty, False, False, 0)
 
+    def _dashboard_card(self, page, title: str):
+        card, inner = self._card()
+        card.set_vexpand(False)
+        inner.set_spacing(8)
+        heading = self.gtk.Label(label=title, xalign=0)
+        heading.get_style_context().add_class("eyebrow")
+        inner.pack_start(heading, False, False, 0)
+        card.set_no_show_all(True)
+        page.pack_start(card, False, False, 0)
+        return card, inner
+
+    def _build_setup_card(self, page) -> None:
+        """Get set up: the three steps worth doing after the first save, until done or hidden."""
+        gtk = self.gtk
+        self.setup_card, inner = self._dashboard_card(page, _("Get set up"))
+        self.setup_progress = gtk.Label(label="", xalign=0)
+        inner.pack_start(self.setup_progress, False, False, 0)
+        self.setup_rows: dict[str, tuple] = {}
+        steps = (
+            (vault_checkup.STEP_RECOVERY_KEY, _("Write down the recovery key"),
+             _("Done when the vault was created. Keep the key somewhere safe, away from this computer."),
+             None, None),
+            (vault_checkup.STEP_COPY, _("Keep a copy off this computer"),
+             _("Export the vault or choose a sync folder, so a lost or broken computer does not lose it."),
+             _("Open Settings"), lambda *_: self.show_section("settings")),
+            (vault_checkup.STEP_UPDATES, _("Check for updates once a week"),
+             _("Asks GitHub whether a newer version exists. Nothing about your vault is sent."),
+             _("Turn on"), self._on_setup_updates),
+        )
+        for key, title, hint, action, handler in steps:
+            row = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=10)
+            text = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=2)
+            label = gtk.Label(label="", xalign=0)
+            label.set_line_wrap(True)
+            detail = gtk.Label(label=hint, xalign=0)
+            detail.set_line_wrap(True)
+            detail.get_style_context().add_class("hint")
+            text.pack_start(label, False, False, 0)
+            text.pack_start(detail, False, False, 0)
+            row.pack_start(text, True, True, 0)
+            button = None
+            if action is not None:
+                button = gtk.Button(label=action)
+                button.get_style_context().add_class("secondary")
+                button.set_valign(gtk.Align.CENTER)
+                button.connect("clicked", handler)
+                row.pack_end(button, False, False, 0)
+            inner.pack_start(row, False, False, 0)
+            self.setup_rows[key] = (title, label, button)
+        hide = gtk.Button(label=_("Hide"))
+        hide.get_style_context().add_class("secondary")
+        hide.set_halign(gtk.Align.START)
+        hide.connect("clicked", self._on_hide_setup)
+        inner.pack_start(hide, False, False, 0)
+
+    def _build_checkup_card(self, page) -> None:
+        """Security checkup: worked out on this computer from what the app already knows."""
+        self.checkup_card, inner = self._dashboard_card(page, _("Security checkup"))
+        self.checkup_labels = []
+        for _index in range(3):
+            label = self.gtk.Label(label="", xalign=0)
+            label.set_line_wrap(True)
+            inner.pack_start(label, False, False, 0)
+            self.checkup_labels.append(label)
+
+    def _on_setup_updates(self, *_args) -> None:
+        # The Settings switch saves the choice and keeps both places in step.
+        self.weekly_updates_switch.set_active(True)
+        self._refresh_dashboard()
+
+    def _on_hide_setup(self, *_args) -> None:
+        self.preferences = replace(self.preferences, setup_hidden=True)
+        self._persist_preferences()
+        self.setup_card.hide()
+
+    def _note_copy_left_computer(self) -> None:
+        """Remember today as the day the vault last left this computer (export or sync)."""
+        stamp = vault_checkup.copy_recorded(self.preferences.last_copy, date.today())
+        if stamp is None:
+            return
+        self.preferences = replace(self.preferences, last_copy=stamp)
+        self._persist_preferences()
+
+    def _refresh_setup_and_checkup(self, weak: int, reused: int) -> None:
+        sync_on = bool(self.folder_settings.folder)
+        steps = vault_checkup.setup_steps(
+            has_recovery_key=self.vault_key is None or bool(self.vault_key.recovery_wrap),
+            last_copy=self.preferences.last_copy,
+            sync_on=sync_on,
+            updates_on=self.preferences.check_updates_weekly,
+        )
+        done = sum(1 for _key, finished in steps if finished)
+        if done == len(steps) or self.preferences.setup_hidden:
+            self.setup_card.hide()
+        else:
+            self.setup_progress.set_text(
+                _("{done} of {total} done").format(done=done, total=len(steps))
+            )
+            # The card itself is no-show-all, so it stays hidden through the page's show_all.
+            self.setup_card.get_children()[0].show_all()
+            for key, finished in steps:
+                title, label, button = self.setup_rows[key]
+                # The mark is part of the text so screen readers say whether the step is done.
+                label.set_text((_("Done: {step}") if finished else _("To do: {step}")).format(step=title))
+                if button is not None:
+                    button.set_visible(not finished)
+            self.setup_card.show()
+        lines = vault_checkup.checkup_lines(
+            last_copy=self.preferences.last_copy, sync_on=sync_on, weak=weak, reused=reused, today=date.today()
+        )
+        for label, line in zip(self.checkup_labels, lines, strict=True):
+            label.set_text(line.text)
+            context = label.get_style_context()
+            if line.needs_attention:
+                context.add_class("danger")
+            else:
+                context.remove_class("danger")
+        self.checkup_card.get_children()[0].show_all()
+        self.checkup_card.show()
+
     def _refresh_dashboard(self) -> None:
         gtk = self.gtk
         for child in list(self.dashboard_recent.get_children()):
@@ -125,6 +252,8 @@ class DashboardPage:
             self.dashboard_recent_label.hide()
             self.dashboard_empty.hide()
             self.dashboard_recent.hide()
+            self.setup_card.hide()
+            self.checkup_card.hide()
             return
         self.dashboard_stats.show()
         self.dashboard_open_saved.show()
@@ -149,11 +278,14 @@ class DashboardPage:
             self.dashboard_import.show()
             self.dashboard_recent_label.hide()
             self.dashboard_recent.hide()
+            self.setup_card.hide()
+            self.checkup_card.hide()
             return
         self.dashboard_import.hide()
         weak_count, reuse_count, stale_count, breached_count, attention_count = (
             password_health_summary(self.saved, breach_counts=self.breach_counts)
         )
+        self._refresh_setup_and_checkup(weak_count, reuse_count)
         self.dashboard_welcome.set_text(_("Ready when you are"))
         if attention_count:
             parts = []
@@ -186,15 +318,15 @@ class DashboardPage:
             )
             self.dashboard_lede.set_text(
                 ngettext(
-                    "Open Saved to review health. {detail} needs attention.",
-                    "Open Saved to review health. {detail} need attention.",
+                    "Open Vault to review health. {detail} needs attention.",
+                    "Open Vault to review health. {detail} need attention.",
                     attention_count,
                 ).format(detail=detail)
             )
         else:
             self.dashboard_lede.set_text(
-                _("Open Saved to copy a password or username, or Generate to make another. "
-                "Saved passwords look strong, unique, and recently changed.")
+                _("Open Vault to copy a password or username, or Generate to make another. "
+                "Your logins look strong, unique, and recently changed.")
             )
         self.dashboard_lock_value.set_text(_("Unlocked"))
         self.dashboard_empty.hide()

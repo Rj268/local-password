@@ -1,6 +1,6 @@
 Local Password guarda tus inicios de sesión en una bóveda cifrada en tu teléfono. No hay que crear una cuenta, no hay servidor de Local Password y no hay anuncios, analíticas ni informes de fallos.
 
-Nota: por ahora, la aplicación solo está disponible en inglés.
+La aplicación está en español e inglés y sigue el idioma de tu teléfono.
 
 QUÉ HACE
 • Genera contraseñas seguras o frases de contraseña con palabras, con la longitud y los caracteres que elijas.

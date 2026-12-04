@@ -249,9 +249,72 @@ fun PasswordModel.setCrashDiagnostics(enabled: Boolean) {
 
 fun PasswordModel.refreshDiagnostics() {
     diagnosticsCount = CrashDiagnostics.read(diagnosticsFile()).size
+    activityCount = if (activityLogEnabled) ActivityLog.read(activityFile()).size else 0
 }
 
-fun PasswordModel.diagnosticsExportText(): String? =
-    CrashDiagnostics.read(diagnosticsFile()).takeIf { it.isNotEmpty() }?.let(CrashDiagnostics::exportText)
+fun PasswordModel.setActivityLog(enabled: Boolean) {
+    prefs().edit().putBoolean(ActivityLog.PREF_ENABLED, enabled).apply()
+    activityLogEnabled = enabled
+    if (!enabled) ActivityLog.clear(activityFile())
+    refreshDiagnostics()
+}
+
+/** Notes what a sync, import or transfer did, as counts only, when the user turned the log on. */
+internal fun PasswordModel.logActivity(event: String, counts: Map<String, Int> = emptyMap()) {
+    if (!activityLogEnabled) return
+    ActivityLog.note(activityFile(), event, counts)
+    refreshDiagnostics()
+}
+
+fun PasswordModel.diagnosticsExportText(): String? {
+    val records = CrashDiagnostics.read(diagnosticsFile())
+    val activity = if (activityLogEnabled) ActivityLog.read(activityFile()) else emptyList()
+    if (records.isEmpty() && activity.isEmpty()) return null
+    return CrashDiagnostics.exportText(records, activity.takeIf { activityLogEnabled })
+}
 
 internal fun PasswordModel.diagnosticsFile() = CrashDiagnostics.file(getApplication())
+
+internal fun PasswordModel.activityFile() = ActivityLog.file(getApplication())
+
+/** Remembers today as the day the vault last left this device (an export, or a sync that reached the folder). */
+fun PasswordModel.noteCopyLeftDevice() {
+    val stamp = Checkup.copyRecorded(lastCopy, java.time.LocalDate.now()) ?: return
+    prefs().edit { putString(Checkup.PREF_LAST_COPY, stamp) }
+    lastCopy = stamp
+}
+
+fun PasswordModel.hideSetup() {
+    prefs().edit { putBoolean(Checkup.PREF_SETUP_HIDDEN, true) }
+    setupHidden = true
+}
+
+/** Whether Local Password is the Autofill service; checked again each time the app comes back. */
+fun PasswordModel.refreshAutofillEnabled() {
+    val manager = getApplication<android.app.Application>().getSystemService(android.view.autofill.AutofillManager::class.java)
+    autofillEnabled = try {
+        manager?.hasEnabledAutofillServices() == true
+    } catch (_: RuntimeException) {
+        false
+    }
+}
+
+/** An open vault always has a recovery key; a locked one is not asked about. */
+fun PasswordModel.hasRecoveryKey(): Boolean = opened?.recoveryWrap?.isNotEmpty() ?: true
+
+fun PasswordModel.vaultBackups(): List<VaultBackups.Backup> {
+    val directory = VaultBackups.directory(getApplication<android.app.Application>().filesDir)
+    return VaultBackups.list(directory)
+}
+
+/** Restoring goes through the verified import: the backup must unlock before it replaces the vault. */
+fun PasswordModel.restoreBackup(backup: VaultBackups.Backup) {
+    val bytes = try {
+        backup.file.readBytes()
+    } catch (_: java.io.IOException) {
+        error = text(R.string.could_not_read_the_vault_backup)
+        return
+    }
+    beginVaultImport(bytes, offerMerge = false)
+    bytes.fill(0)
+}

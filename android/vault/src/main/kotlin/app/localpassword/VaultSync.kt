@@ -113,7 +113,7 @@ object VaultSync {
         init {
             val magic = if (payload.size >= 3) payload.copyOfRange(0, 3) else ByteArray(0)
             if (!magic.contentEquals("LPV".toByteArray(Charsets.US_ASCII))) {
-                throw VaultException(VaultText.text("The saved password file is damaged."))
+                throw VaultException(VaultText.text("The vault file is damaged."))
             }
             if (payload.size > MAX_VAULT_BYTES) throw VaultException(tooLargeToSend())
         }
@@ -328,13 +328,13 @@ object VaultSync {
             // A length above 2 GiB reads as negative.
             if (length < 0 || length > MAX_VAULT_BYTES) throw VaultException(tooLargeToReceive())
             if (length < 48) {
-                throw VaultException(VaultText.text("The saved password file is damaged."))
+                throw VaultException(VaultText.text("The vault file is damaged."))
             }
             val blob = readExact(connection.getInputStream(), length)
-                ?: throw VaultException(VaultText.text("The saved password file is damaged."))
+                ?: throw VaultException(VaultText.text("The vault file is damaged."))
             val magic = blob.copyOfRange(0, 3)
             if (!magic.contentEquals("LPV".toByteArray(Charsets.US_ASCII))) {
-                throw VaultException(VaultText.text("The saved password file is damaged."))
+                throw VaultException(VaultText.text("The vault file is damaged."))
             }
             return blob
         } catch (exc: VaultException) {

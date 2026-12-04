@@ -141,9 +141,9 @@ class ListingTextTests(unittest.TestCase):
             with self.subTest(locale=locale):
                 self.assertLessEqual(len(text(LISTING / locale / "description.txt")), 16000)
 
-    def test_spanish_listings_say_the_interface_is_english(self) -> None:
-        self.assertIn("solo está disponible en inglés", text(PLAY / "es-419/full_description.txt"))
-        self.assertIn("está en inglés", text(LISTING / "es/description.txt"))
+    def test_spanish_listings_say_the_apps_are_in_spanish(self) -> None:
+        self.assertIn("está en español e inglés", text(PLAY / "es-419/full_description.txt"))
+        self.assertNotIn("interfaz de la extensión y de la app de escritorio está en inglés", text(LISTING / "es/description.txt"))
 
     def test_listings_make_no_audit_or_cloud_claims_the_project_cannot_back(self) -> None:
         texts = [path for path in [*PLAY.rglob("*.txt"), *LISTING.rglob("*.txt")]]

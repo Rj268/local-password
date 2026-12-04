@@ -121,6 +121,18 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         internal set
     var diagnosticsCount by mutableIntStateOf(0)
         internal set
+    var activityLogEnabled by mutableStateOf(false)
+        internal set
+    var activityCount by mutableIntStateOf(0)
+        internal set
+
+    /** The day the vault last left this device, as yyyy-mm-dd, or empty; see [Checkup]. */
+    var lastCopy by mutableStateOf("")
+        internal set
+    var setupHidden by mutableStateOf(false)
+        internal set
+    var autofillEnabled by mutableStateOf(false)
+        internal set
     var askEnableBiometric by mutableStateOf(false)
     var biometricEnrollmentCipher by mutableStateOf<Cipher?>(null)
         internal set
@@ -189,7 +201,17 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     internal var pendingReceiveCode: String? = null
     var askImportOverwrite by mutableStateOf(false)
     var askImportPassphrase by mutableStateOf(false)
-    var pendingImportSource by mutableStateOf("backup")
+
+    /** The vault file being imported is merged into this one rather than replacing it. */
+    var pendingImportMerge by mutableStateOf(false)
+        internal set
+
+    /** Import vault offers Merge; restoring an automatic backup only replaces, as on the desktop. */
+    var importOffersMerge by mutableStateOf(true)
+        internal set
+
+    /** Where the vault being imported came from: [IMPORT_FROM_BACKUP] or [IMPORT_FROM_TRANSFER]. */
+    var pendingImportSource by mutableStateOf(IMPORT_FROM_BACKUP)
     var askIncomingPassphrase by mutableStateOf(false)
     var savedQuery by mutableStateOf("")
     var favoritesOnly by mutableStateOf(false)
@@ -221,11 +243,6 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     }
 
     var editing by mutableStateOf<SavedPassword?>(null)
-    var renaming by mutableStateOf<SavedPassword?>(null)
-    var categorizing by mutableStateOf<SavedPassword?>(null)
-    var editingUsername by mutableStateOf<SavedPassword?>(null)
-    var editingUrl by mutableStateOf<SavedPassword?>(null)
-    var editingNotes by mutableStateOf<SavedPassword?>(null)
 
     internal var opened: OpenVault? = null
         set(value) {
@@ -266,6 +283,11 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         biometricEnabled = loadBiometricEnabled() && hasStoredUnlockSecret()
         crashDiagnosticsEnabled = prefs().getBoolean(CrashDiagnostics.PREF_ENABLED, false)
         if (!crashDiagnosticsEnabled) CrashDiagnostics.clear(diagnosticsFile())
+        activityLogEnabled = prefs().getBoolean(ActivityLog.PREF_ENABLED, false)
+        if (!activityLogEnabled) ActivityLog.clear(activityFile())
+        lastCopy = prefs().getString(Checkup.PREF_LAST_COPY, "") ?: ""
+        setupHidden = prefs().getBoolean(Checkup.PREF_SETUP_HIDDEN, false)
+        refreshAutofillEnabled()
         refreshDiagnostics()
         // Retire the former UI-only biometric secret. The encrypted vault is untouched.
         getApplication<Application>().deleteSharedPreferences("local-password-secure")
@@ -564,11 +586,6 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         historyFor = null
         pendingSaveReplacement = null
         editing = null
-        renaming = null
-        categorizing = null
-        editingUsername = null
-        editingUrl = null
-        editingNotes = null
         askUnlock = false
         askNewPassphrase = false
         pendingCsvItems = null
@@ -643,12 +660,21 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                     return@launch
                 }
                 val recovery = Generator.recoveryKey(words)
+                val previous = withContext(Dispatchers.IO) {
+                    try {
+                        VaultFileStore.read(getApplication())
+                    } catch (_: VaultException) {
+                        null
+                    }
+                }
                 val rekeyed = writer.rekey { latest ->
                     val items = latest ?: fallback ?: throw VaultException(text(R.string.unlock_the_vault_before_changing_the))
                     Vault.create(passphrase, recovery, items)
                 }
                 askChangeNew = false
                 changeItems = null
+                // Backups sealed with the old passphrase and recovery key would still open with them.
+                previous?.let { old -> withContext(Dispatchers.IO) { VaultFileStore.removeBackupsSealedLike(getApplication(), old) } }
                 // The file now opens only with the new secrets, even if the app locked meanwhile.
                 // Re-enrollment must authorize encryption of the new secret.
                 val hadBiometrics = biometricEnabled
@@ -757,10 +783,11 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         replace({ text(R.string.saved) }) { items -> Vault.addEntry(items, item) }
     }
 
-    internal fun replace(done: () -> String, change: (List<SavedPassword>) -> List<SavedPassword>) {
+    internal fun replace(done: () -> String, backupReason: String? = null, change: (List<SavedPassword>) -> List<SavedPassword>) {
         viewModelScope.launch {
             busy = true
             try {
+                if (backupReason != null) withContext(Dispatchers.IO) { VaultFileStore.backup(getApplication(), backupReason) }
                 writer.update(change) ?: return@launch
                 status = done()
                 error = ""
@@ -818,6 +845,10 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         internal const val PREF_SYNC_DEVICE = "sync_device"
         internal const val PREF_SYNC_WRITTEN = "sync_written"
         internal const val FOLDER_SYNC_SECONDS = 45
+        const val USER_GUIDE_URL = "https://github.com/Rj268/local-password/blob/main/USER_GUIDE.md"
+        const val REPORT_PROBLEM_URL = "https://github.com/Rj268/local-password/issues/new/choose"
+        const val IMPORT_FROM_BACKUP = "backup"
+        const val IMPORT_FROM_TRANSFER = "transfer"
         private const val LAST_USED_FLUSH_MILLIS = 5 * 60 * 1000L
         internal const val PREF_CLIPBOARD_CLEAR_SECONDS = "clipboard_clear_seconds"
     }

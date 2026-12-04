@@ -163,6 +163,31 @@ class ApprovalWindowTests(unittest.TestCase):
         self.assertEqual(count, 3)
         self.assertEqual(result, {'ok': False, 'error': 'no_matching_login'})
 
+    def test_window_is_labelled_for_screen_readers_and_follows_dark_mode(self):
+        import gi
+        gi.require_version('Gtk', '3.0')
+        from gi.repository import Gtk
+        seen = {}
+
+        def look(dialog):
+            children = dialog.get_content_area().get_children()
+            entry = next(child for child in children if isinstance(child, Gtk.Entry))
+            labels = [child for child in children if isinstance(child, Gtk.Label)]
+            seen['entry'] = entry.get_accessible().get_name()
+            seen['tied'] = any(label.get_mnemonic_widget() is entry for label in labels)
+            seen['site'] = [label.get_accessible().get_name() for label in labels if label.get_text() == 'https://example.com']
+            seen['dark'] = dialog.get_style_context().has_class('dark')
+            return Gtk.ResponseType.CANCEL
+
+        with patch('gi._ossighelper.wakeup_on_signal', lambda: nullcontext()), \
+             patch('preferences.resolve_dark_mode', return_value=True), \
+             patch.object(Gtk.Dialog, 'run', look):
+            self.assertEqual(bridge.choose_login('https://example.com'), {'ok': False, 'error': 'cancelled'})
+        self.assertEqual(seen['entry'], 'Vault passphrase or recovery key')
+        self.assertTrue(seen['tied'])
+        self.assertEqual(seen['site'], ['Site: https://example.com'])
+        self.assertTrue(seen['dark'])
+
 
 if __name__ == '__main__':
     unittest.main()

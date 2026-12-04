@@ -11,6 +11,7 @@ class StringResourcesTest {
     private val appSources = File("src/main/java/app/localpassword")
     private val vaultSources = File("../vault/src/main/kotlin/app/localpassword")
     private val stringsXml = File("src/main/res/values/strings.xml")
+    private val spanishXml = File("src/main/res/values-es/strings.xml")
 
     // Literals that are keys or identifiers compared in code, not text shown as written.
     private val untranslatedLiterals = setOf(
@@ -62,17 +63,17 @@ class StringResourcesTest {
         assertEquals(emptyList<String>(), hardCoded)
     }
 
-    private fun resourceValues(): Map<String, String> {
-        val document = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(stringsXml)
+    private fun resourceValues(file: File = stringsXml, translatableOnly: Boolean = false): Map<String, String> {
+        val document = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file)
         val strings = document.getElementsByTagName("string")
-        return (0 until strings.length).associate { index ->
-            val element = strings.item(index) as Element
-            element.getAttribute("name") to androidText(element.textContent)
-        }
+        return (0 until strings.length)
+            .map { strings.item(it) as Element }
+            .filterNot { translatableOnly && it.getAttribute("translatable") == "false" }
+            .associate { element -> element.getAttribute("name") to androidText(element.textContent) }
     }
 
-    private fun pluralValues(): Map<String, Map<String, String>> {
-        val document = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(stringsXml)
+    private fun pluralValues(file: File = stringsXml): Map<String, Map<String, String>> {
+        val document = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file)
         val plurals = document.getElementsByTagName("plurals")
         return (0 until plurals.length).associate { index ->
             val element = plurals.item(index) as Element
@@ -212,6 +213,29 @@ class StringResourcesTest {
                 placeholder.findAll(forms.getValue("other")).map { it.value }.toSet(),
                 name
             )
+        }
+    }
+
+    @Test
+    fun spanishTranslatesEveryStringWithTheSamePlaceholders() {
+        val placeholder = Regex("%\\d+\\$[sd]")
+        fun placeholders(text: String) = placeholder.findAll(text).map { it.value }.sorted().toList()
+        val english = resourceValues(translatableOnly = true)
+        val spanish = resourceValues(spanishXml)
+        assertEquals(english.keys, spanish.keys)
+        english.forEach { (name, text) ->
+            assertEquals(placeholders(text), placeholders(spanish.getValue(name)), name)
+            assertTrue(text.isBlank() || spanish.getValue(name).isNotBlank(), "$name is empty in Spanish")
+        }
+        val spanishPlurals = pluralValues(spanishXml)
+        assertEquals(pluralValues().keys, spanishPlurals.keys)
+        pluralValues().forEach { (name, forms) ->
+            val translated = spanishPlurals.getValue(name)
+            // Android's Spanish rules also pick "many" for round millions.
+            assertEquals(setOf("one", "many", "other"), translated.keys, name)
+            translated.values.forEach { form ->
+                assertEquals(placeholders(forms.getValue("other")), placeholders(form), name)
+            }
         }
     }
 }

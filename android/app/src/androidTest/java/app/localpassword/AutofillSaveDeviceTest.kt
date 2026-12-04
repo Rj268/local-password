@@ -81,7 +81,7 @@ class AutofillSaveDeviceTest {
             shell("am start -W -S -n $fixture/${AutofillFixtureActivity::class.java.name}")
             assertTrue(device.wait(Until.hasObject(By.text("Request Autofill")), 15000))
             device.findObject(By.text("Request Autofill")).click()
-            val suggestion = By.textStartsWith("Use saved password")
+            val suggestion = By.textStartsWith("Use saved login")
             assertTrue("Autofill suggestion", device.wait(Until.hasObject(suggestion), 15000))
             device.findObject(suggestion).click()
             assertTrue(device.wait(Until.hasObject(By.text("Unlock and choose login")), 15000))

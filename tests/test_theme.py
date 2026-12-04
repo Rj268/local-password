@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import os
 import re
 import unittest
 from pathlib import Path
+import unittest.mock
+from unittest.mock import patch
 
 import theme
+from tests.test_accessibility import AA_NORMAL_TEXT, contrast
 
 ROOT = Path(__file__).resolve().parents[1]
 HEX = re.compile(r"#[0-9A-Fa-f]{6}\b")
@@ -61,6 +65,57 @@ class PaletteTests(unittest.TestCase):
         self.assertEqual(light["background"], theme.PALETTE["background"])
         dark = _kotlin_colors("EmeraldDark")
         self.assertEqual(dark["onPrimary"], theme.PALETTE["dark_on_primary"])
+
+
+class DialogThemeTests(unittest.TestCase):
+    def test_the_browser_dialog_has_a_readable_dark_theme(self) -> None:
+        sheet = theme.native_dialog_stylesheet()
+        self.assertIn("dialog.dark", sheet)
+        p = theme.PALETTE
+        for foreground, background in (
+            (p["dark_text"], p["dark_background"]),
+            (p["dark_text"], p["dark_field"]),
+            (p["dark_text"], p["dark_control"]),
+            (p["dark_on_primary"], p["dark_primary"]),
+        ):
+            with self.subTest(foreground=foreground, background=background):
+                self.assertGreaterEqual(contrast(foreground, background), AA_NORMAL_TEXT)
+
+    def test_high_contrast_themes_are_recognised(self) -> None:
+        class Settings:
+            def __init__(self, name: str) -> None:
+                self.name = name
+
+            def get_property(self, _key: str) -> str:
+                return self.name
+
+        class Gtk:
+            class Settings:
+                current = Settings("Adwaita")
+
+                @classmethod
+                def get_default(cls):
+                    return cls.current
+
+        with patch.dict(os.environ, {"GTK_THEME": ""}), patch.object(theme.sys, "platform", "linux"):
+            self.assertFalse(theme.high_contrast_active(Gtk))
+            for name in ("HighContrast", "HighContrastInverse", "High Contrast", "adwaita-highcontrast"):
+                Gtk.Settings.current = Settings(name)
+                with self.subTest(name=name):
+                    self.assertTrue(theme.high_contrast_active(Gtk))
+        with patch.dict(os.environ, {"GTK_THEME": "HighContrast"}), patch.object(theme.sys, "platform", "linux"):
+            self.assertTrue(theme.high_contrast_active(None))
+
+    def test_high_contrast_leaves_the_app_unstyled(self) -> None:
+        import password_app
+
+        gtk = unittest.mock.MagicMock()
+        with patch.object(password_app, "high_contrast_active", return_value=True):
+            password_app.install_styles(gtk, unittest.mock.MagicMock())
+        gtk.StyleContext.add_provider_for_screen.assert_not_called()
+        with patch.object(password_app, "high_contrast_active", return_value=False):
+            password_app.install_styles(gtk, unittest.mock.MagicMock())
+        gtk.StyleContext.add_provider_for_screen.assert_called_once()
 
 
 if __name__ == "__main__":

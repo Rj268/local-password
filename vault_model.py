@@ -201,5 +201,5 @@ def clean_name(name: str) -> str:
 
 def _password_line(password: str) -> str:
     if not password or "\n" in password or "\r" in password:
-        raise ValueError(_("A saved password must be a single line."))
+        raise ValueError(_("A password must be a single line."))
     return password

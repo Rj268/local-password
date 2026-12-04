@@ -16,11 +16,7 @@ from vault_model import (
     SavedPassword,
     _password_line,
     active_saved_entries,
-    clean_category,
     clean_name,
-    clean_notes,
-    clean_url,
-    clean_username,
     name_key,
     stamp_date,
     utc_now,
@@ -189,7 +185,7 @@ def duplicate_entry(
 ) -> list[SavedPassword]:
     """Copy a saved entry under a new name. History and last-used stay on the original."""
     if not any(entry.name == item.name for entry in existing):
-        raise ValueError(_("That saved password is gone."))
+        raise ValueError(_("That login is gone."))
     taken = {name_key(entry.name): index for index, entry in enumerate(existing)}
     stamp = when or utc_now()
     label = _unique_entry_name(item.name, taken, " (copy)")
@@ -221,93 +217,21 @@ def rename_entry(
     """Rename one saved entry. Refuses a name already used by another row."""
     taken = {entry.name for entry in existing}
     if item.name not in taken:
-        raise ValueError(_("That saved password is gone."))
+        raise ValueError(_("That login is gone."))
     label = clean_name(new_name)
     if label == item.name:
         return list(existing)
     if any(name_key(label) == name_key(name) for name in taken if name != item.name):
-        raise ValueError(_("Another saved password already uses that name."))
+        raise ValueError(_("Another login already uses that name."))
     stamp = when or utc_now()
     renamed = replace(item, name=label, modified=stamp)
     return [renamed] + [entry for entry in existing if entry.name != item.name]
 
 
-def set_entry_category(
-    existing: list[SavedPassword],
-    item: SavedPassword,
-    category: str,
-    *,
-    when: str | None = None,
-) -> list[SavedPassword]:
-    """Set or clear category on one entry without opening Edit."""
-    if all(entry.name != item.name for entry in existing):
-        raise ValueError(_("That saved password is gone."))
-    label = clean_category(category)
-    if label == item.category:
-        return list(existing)
-    stamp = when or utc_now()
-    updated = replace(item, category=label, modified=stamp)
-    return [updated if entry.name == item.name else entry for entry in existing]
-
-
-def set_entry_username(
-    existing: list[SavedPassword],
-    item: SavedPassword,
-    username: str,
-    *,
-    when: str | None = None,
-) -> list[SavedPassword]:
-    """Set or clear username on one entry without opening Edit."""
-    if all(entry.name != item.name for entry in existing):
-        raise ValueError(_("That saved password is gone."))
-    label = clean_username(username)
-    if label == item.username:
-        return list(existing)
-    stamp = when or utc_now()
-    updated = replace(item, username=label, modified=stamp)
-    return [updated if entry.name == item.name else entry for entry in existing]
-
-
-def set_entry_url(
-    existing: list[SavedPassword],
-    item: SavedPassword,
-    url: str,
-    *,
-    when: str | None = None,
-) -> list[SavedPassword]:
-    """Set or clear website URL on one entry without opening Edit."""
-    if all(entry.name != item.name for entry in existing):
-        raise ValueError(_("That saved password is gone."))
-    label = clean_url(url)
-    if label == item.url:
-        return list(existing)
-    stamp = when or utc_now()
-    updated = replace(item, url=label, modified=stamp)
-    return [updated if entry.name == item.name else entry for entry in existing]
-
-
-def set_entry_notes(
-    existing: list[SavedPassword],
-    item: SavedPassword,
-    notes: str,
-    *,
-    when: str | None = None,
-) -> list[SavedPassword]:
-    """Set or clear notes on one entry without opening Edit."""
-    if all(entry.name != item.name for entry in existing):
-        raise ValueError(_("That saved password is gone."))
-    label = clean_notes(notes)
-    if label == item.notes:
-        return list(existing)
-    stamp = when or utc_now()
-    updated = replace(item, notes=label, modified=stamp)
-    return [updated if entry.name == item.name else entry for entry in existing]
-
-
 def remove_entry(existing: list[SavedPassword], item: SavedPassword) -> list[SavedPassword]:
     """Drop one saved entry by name."""
     if all(entry.name != item.name for entry in existing):
-        raise ValueError(_("That saved password is gone."))
+        raise ValueError(_("That login is gone."))
     return [entry for entry in existing if entry.name != item.name]
 
 

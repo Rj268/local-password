@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 import threading
-from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import replace
 
 from breach_check import BreachResults, breach_warning_for, check_breaches, fetch_hibp_range, password_sha1_hex
 from generation import strong_replacement_password
@@ -12,7 +11,6 @@ from i18n import _, ngettext
 from totp import MAX_TOTP_LENGTH, TOTP_KEY, clean_totp, entry_totp, grouped_code, totp_code
 from ui_common import PASSPHRASE_LOSS_WARNING, label_control, set_accessible_name
 from vault_entries import (
-    DEFAULT_CATEGORIES,
     SAVED_SORT_CHANGED,
     SAVED_SORT_MODES,
     SAVED_SORT_NAME,
@@ -27,14 +25,9 @@ from vault_entries import (
     open_entry_url,
     optional_copy_fields,
     remove_entry,
-    rename_entry,
     replace_entry_password,
     restore_entry_password,
     restore_removed_entry,
-    set_entry_category,
-    set_entry_notes,
-    set_entry_url,
-    set_entry_username,
     sorted_saved_entries,
     toggle_entry_archived,
     toggle_entry_favorite,
@@ -65,25 +58,6 @@ from vault_store import entry_totp_text, saved_passwords_path, upsert_entry, vau
 
 SAVED_PAGE_SIZE = 100
 SEARCH_DEBOUNCE_MS = 150
-
-
-@dataclass(frozen=True)
-class FieldEdit:
-    """One field a Saved row can change on its own, and the words around it."""
-
-    field: str
-    title: str
-    action: str
-    caption: str
-    hint: Callable[[SavedPassword], str]
-    clean: Callable[[str], str]
-    apply: Callable[[list[SavedPassword], SavedPassword, str], list[SavedPassword]]
-    unchanged: Callable[[SavedPassword], str]
-    failed: str
-    done: Callable[[SavedPassword], str]
-    multiline: bool = False
-    placeholder: str = ""
-    presets: tuple[str, ...] | list[str] = ()
 
 
 class VaultPage:
@@ -124,7 +98,7 @@ class VaultPage:
 
     def _build_manager(self, page) -> None:
         gtk = self.gtk
-        self.saved_heading = gtk.Label(label=_("Saved passwords"), xalign=0)
+        self.saved_heading = gtk.Label(label=_("Logins"), xalign=0)
         self.saved_heading.get_style_context().add_class("section-title")
         page.pack_start(self.saved_heading, False, False, 0)
         saved_lede = gtk.Label(
@@ -163,7 +137,7 @@ class VaultPage:
         self.find_entry = gtk.Entry()
         self.find_entry.set_placeholder_text(_("Search name, username, URL, notes, category"))
         self.find_entry.connect("changed", self._on_search_changed)
-        set_accessible_name(self.find_entry, _("Search saved passwords"))
+        set_accessible_name(self.find_entry, _("Search logins"))
         page.pack_start(self.find_entry, False, False, 0)
 
         filter_row = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=8)
@@ -234,12 +208,10 @@ class VaultPage:
         page.pack_start(self.import_panel, False, False, 0)
 
         self.saved_box = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=8)
-        self.saved_scroll = gtk.ScrolledWindow()
-        self.saved_scroll.set_policy(gtk.PolicyType.NEVER, gtk.PolicyType.AUTOMATIC)
-        self.saved_scroll.set_vexpand(True)
-        self.saved_scroll.set_min_content_height(240)
-        self.saved_scroll.add(self.saved_box)
-        page.pack_start(self.saved_scroll, True, True, 0)
+        # The whole page scrolls (see _scroll_page), so a short window still reaches every row.
+        self.saved_scroll = gtk.Box(orientation=gtk.Orientation.VERTICAL)
+        self.saved_scroll.pack_start(self.saved_box, False, False, 0)
+        page.pack_start(self.saved_scroll, False, False, 0)
 
         self.lock_button = gtk.Button(label=_("Unlock"))
         self.lock_button.get_style_context().add_class("primary")
@@ -268,10 +240,10 @@ class VaultPage:
         plain = saved_passwords_path()
         try:
             if vault.is_symlink() or (plain.is_symlink() and not vault.exists()):
-                raise ValueError(_("The saved password file is a symbolic link."))
+                raise ValueError(_("The vault file is a symbolic link."))
             if vault.exists() or (plain.exists() and plain.is_file()):
                 self.locked = True
-                self.status.set_text(_("Saved passwords are locked."))
+                self.status.set_text(_("The vault is locked."))
         except ValueError as exc:
             self.locked = True
             self.status.set_text(str(exc))
@@ -329,10 +301,10 @@ class VaultPage:
             self.saved_actions_row.hide()
             self.saved_scroll.hide()
             self._hide_clear_search()
-            self.saved_heading.set_text(_("Saved"))
+            self.saved_heading.set_text(_("Logins"))
             self.saved_heading.show()
             self.manager_message.set_text(
-                _("Saved passwords are locked. The passphrase or the recovery key opens all of them. ")
+                _("The vault is locked. The passphrase or the recovery key opens it. ")
                 + PASSPHRASE_LOSS_WARNING
             )
             self.manager_message.show()
@@ -344,7 +316,7 @@ class VaultPage:
         if not self.saved:
             self.saved_scroll.hide()
             self._hide_clear_search()
-            self.saved_heading.set_text(_("Saved"))
+            self.saved_heading.set_text(_("Logins"))
             self.saved_heading.show()
             self.manager_message.set_text(
                 _("Nothing saved yet. Generate a password, Add password for an account you already use, "
@@ -398,7 +370,7 @@ class VaultPage:
             heading = ngettext("{count} archived", "{count} archived", count).format(count=count)
         else:
             count = len(active)
-            heading = ngettext("{count} saved", "{count} saved", count).format(count=count)
+            heading = ngettext("{count} login", "{count} logins", count).format(count=count)
             if weak_count:
                 heading += _(" · {weak_count} weak").format(weak_count=weak_count)
             if reuse_count:
@@ -416,9 +388,9 @@ class VaultPage:
             if archived_only:
                 self.manager_message.set_text(_("No archived password matches that search."))
             elif attention_only:
-                self.manager_message.set_text(_("No saved password needs attention for that filter."))
+                self.manager_message.set_text(_("No login needs attention for that filter."))
             else:
-                self.manager_message.set_text(_("No saved password matches that search."))
+                self.manager_message.set_text(_("No login matches that search."))
             self.manager_message.show()
             if query.strip():
                 self._show_clear_search()
@@ -515,31 +487,6 @@ class VaultPage:
             menu,
             _("Duplicate"),
             lambda *_args, entry=item: self.on_duplicate_entry(entry),
-        )
-        self._menu_action(
-            menu,
-            _("Rename"),
-            lambda *_args, entry=item: self.on_rename_entry(entry),
-        )
-        self._menu_action(
-            menu,
-            _("Category"),
-            lambda *_args, entry=item: self.on_set_category(entry),
-        )
-        self._menu_action(
-            menu,
-            _("Username"),
-            lambda *_args, entry=item: self.on_set_username(entry),
-        )
-        self._menu_action(
-            menu,
-            _("URL"),
-            lambda *_args, entry=item: self.on_set_url(entry),
-        )
-        self._menu_action(
-            menu,
-            _("Notes"),
-            lambda *_args, entry=item: self.on_set_notes(entry),
         )
         self._menu_action(
             menu,
@@ -777,11 +724,11 @@ class VaultPage:
         """Star or clear Favorite on a Saved row without opening Edit."""
         self._note_activity()
         if self.vault_key is None:
-            self.status.set_text(_("Saved passwords are locked."))
+            self.status.set_text(_("The vault is locked."))
             return
         current = next((entry for entry in self.saved if entry.name == item.name), None)
         if current is None:
-            self.status.set_text(_("That saved password is gone."))
+            self.status.set_text(_("That login is gone."))
             return
         try:
             updated = toggle_entry_favorite(self.saved, current)
@@ -802,11 +749,11 @@ class VaultPage:
         """Archive or unarchive a Saved row without opening Edit."""
         self._note_activity()
         if self.vault_key is None:
-            self.status.set_text(_("Saved passwords are locked."))
+            self.status.set_text(_("The vault is locked."))
             return
         current = next((entry for entry in self.saved if entry.name == item.name), None)
         if current is None:
-            self.status.set_text(_("That saved password is gone."))
+            self.status.set_text(_("That login is gone."))
             return
         try:
             updated = toggle_entry_archived(self.saved, current)
@@ -827,11 +774,11 @@ class VaultPage:
         """Copy a Saved row under a new name ending in (copy)."""
         self._note_activity()
         if self.vault_key is None:
-            self.status.set_text(_("Saved passwords are locked."))
+            self.status.set_text(_("The vault is locked."))
             return
         current = next((entry for entry in self.saved if entry.name == item.name), None)
         if current is None:
-            self.status.set_text(_("That saved password is gone."))
+            self.status.set_text(_("That login is gone."))
             return
         try:
             updated = duplicate_entry(self.saved, current)
@@ -848,235 +795,9 @@ class VaultPage:
         elif self.section == "dashboard":
             self._refresh_dashboard()
 
-    def on_rename_entry(self, item: SavedPassword) -> None:
-        """Change only the name on a Saved row without opening Edit."""
-        self._edit_field(item, FieldEdit(
-            field="name",
-            title=_("Rename saved password"),
-            action=_("Rename"),
-            caption=_("Name"),
-            hint=lambda entry: _("Rename \"{name}\". Other fields stay the same.").format(name=entry.name),
-            clean=clean_name,
-            apply=rename_entry,
-            unchanged=lambda entry: _("{name} already uses that name.").format(name=entry.name),
-            failed=_("Could not rename that entry."),
-            done=lambda entry: _("Renamed to {name}.").format(name=entry.name),
-        ))
-
-    def on_set_category(self, item: SavedPassword) -> None:
-        """Set or clear category on a Saved row without opening Edit."""
-        self._edit_field(item, FieldEdit(
-            field="category",
-            title=_("Category"),
-            action=_("Save"),
-            caption=_("Category"),
-            hint=lambda entry: _(
-                "Category for \"{name}\". Pick a preset or type your own. Leave blank to "
-                "clear. Other fields stay the same."
-            ).format(name=entry.name),
-            clean=clean_category,
-            apply=set_entry_category,
-            unchanged=lambda entry: (
-                _("{name} already uses that category.") if entry.category else _("{name} has no category.")
-            ).format(name=entry.name),
-            failed=_("Could not update that category."),
-            done=lambda entry: (
-                _("Set category on {name} to {category}.").format(name=entry.name, category=entry.category)
-                if entry.category
-                else _("Cleared category on {name}.").format(name=entry.name)
-            ),
-            presets=category_choices(self.saved),
-        ))
-
-    def on_set_username(self, item: SavedPassword) -> None:
-        """Set or clear username on a Saved row without opening Edit."""
-        self._edit_field(item, FieldEdit(
-            field="username",
-            title=_("Username"),
-            action=_("Save"),
-            caption=_("Username"),
-            hint=lambda entry: _("Username for \"{name}\". Leave blank to clear. Other fields stay the same.").format(
-                name=entry.name
-            ),
-            clean=clean_username,
-            apply=set_entry_username,
-            unchanged=lambda entry: (
-                _("{name} already uses that username.") if entry.username else _("{name} has no username.")
-            ).format(name=entry.name),
-            failed=_("Could not update that username."),
-            done=lambda entry: (
-                _("Set username on {name} to {username}.").format(name=entry.name, username=entry.username)
-                if entry.username
-                else _("Cleared username on {name}.").format(name=entry.name)
-            ),
-        ))
-
-    def on_set_url(self, item: SavedPassword) -> None:
-        """Set or clear website URL on a Saved row without opening Edit."""
-        self._edit_field(item, FieldEdit(
-            field="url",
-            title=_("Website URL"),
-            action=_("Save"),
-            caption=_("URL"),
-            hint=lambda entry: _("Website for \"{name}\". Leave blank to clear. Other fields stay the same.").format(
-                name=entry.name
-            ),
-            clean=clean_url,
-            apply=set_entry_url,
-            unchanged=lambda entry: (
-                _("{name} already uses that URL.") if entry.url else _("{name} has no URL.")
-            ).format(name=entry.name),
-            failed=_("Could not update that URL."),
-            done=lambda entry: (
-                _("Set URL on {name}.") if entry.url else _("Cleared URL on {name}.")
-            ).format(name=entry.name),
-            placeholder="https://example.com",
-        ))
-
-    def on_set_notes(self, item: SavedPassword) -> None:
-        """Set or clear notes on a Saved row without opening Edit."""
-        self._edit_field(item, FieldEdit(
-            field="notes",
-            title=_("Notes"),
-            action=_("Save"),
-            caption=_("Notes"),
-            hint=lambda entry: _(
-                "Notes for \"{name}\". Leave blank to clear. Notes do not reveal the "
-                "password. Other fields stay the same."
-            ).format(name=entry.name),
-            clean=clean_notes,
-            apply=set_entry_notes,
-            unchanged=lambda entry: (
-                _("{name} already uses those notes.") if entry.notes else _("{name} has no notes.")
-            ).format(name=entry.name),
-            failed=_("Could not update those notes."),
-            done=lambda entry: (
-                _("Updated notes on {name}.") if entry.notes else _("Cleared notes on {name}.")
-            ).format(name=entry.name),
-            multiline=True,
-        ))
-
-    def _edit_field(self, item: SavedPassword, spec: FieldEdit) -> None:
-        """Change one field on a Saved row without opening Edit."""
-        self._note_activity()
-        if self.vault_key is None:
-            self.status.set_text(_("Saved passwords are locked."))
-            return
-        current = next((entry for entry in self.saved if entry.name == item.name), None)
-        if current is None:
-            self.status.set_text(_("That saved password is gone."))
-            return
-        value = self._field_dialog(current, spec)
-        if value is None:
-            return
-        if value == getattr(current, spec.field):
-            self._say(spec.unchanged(current))
-            return
-        try:
-            updated = spec.apply(self.saved, current, value)
-            self._commit_vault(updated)
-        except ValueError as exc:
-            self._say(str(exc))
-            return
-        except OSError:
-            self._say(spec.failed)
-            return
-        new_name = value if spec.field == "name" else current.name
-        stamped = next(entry for entry in updated if entry.name == new_name)
-        if current.name in self.revealed_names and stamped.name != current.name:
-            self.revealed_names.discard(current.name)
-            self.revealed_names.add(stamped.name)
-        self.saved = updated
-        self._say(spec.done(stamped))
-        if self.section == "saved":
-            self._refresh_saved_rows()
-        elif self.section == "dashboard":
-            self._refresh_dashboard()
-
-    def _field_dialog(self, item: SavedPassword, spec: FieldEdit) -> str | None:
-        """Ask for one field's new value. None means Cancel."""
-        gtk = self.gtk
-        dialog = gtk.Dialog(title=spec.title, transient_for=self.window, modal=True)
-        self._match_dialog(dialog)
-        dialog.add_button(_("Cancel"), gtk.ResponseType.CANCEL)
-        save = dialog.add_button(spec.action, gtk.ResponseType.OK)
-        save.get_style_context().add_class("primary")
-        dialog.set_default_response(gtk.ResponseType.OK)
-        content = dialog.get_content_area()
-        content.set_spacing(8)
-        for setter in (
-            content.set_margin_top,
-            content.set_margin_bottom,
-            content.set_margin_start,
-            content.set_margin_end,
-        ):
-            setter(16)
-        hint = gtk.Label(label=spec.hint(item), xalign=0)
-        hint.set_line_wrap(True)
-        hint.get_style_context().add_class("hint")
-        content.pack_start(hint, False, False, 0)
-        caption = gtk.Label(label=spec.caption, xalign=0)
-        content.pack_start(caption, False, False, 0)
-        current = getattr(item, spec.field)
-        if spec.multiline:
-            view = gtk.TextView()
-            view.set_wrap_mode(gtk.WrapMode.WORD_CHAR)
-            view.get_buffer().set_text(current)
-            view.set_size_request(-1, 96)
-            label_control(caption, view)
-            content.pack_start(view, False, False, 0)
-            control = view
-
-            def read() -> str:
-                buffer = view.get_buffer()
-                return buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), False)
-        else:
-            entry = gtk.Entry()
-            entry.set_text(current)
-            entry.set_activates_default(True)
-            label_control(caption, entry)
-            if spec.placeholder:
-                entry.set_placeholder_text(spec.placeholder)
-            content.pack_start(entry, False, False, 0)
-            control = entry
-            read = entry.get_text
-        if spec.presets:
-            presets = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=6)
-            presets.set_homogeneous(False)
-            for label in spec.presets:
-                chip = gtk.Button(label=label)
-                chip.get_style_context().add_class("secondary")
-                chip.connect("clicked", lambda *_args, chosen=label: entry.set_text(chosen))
-                presets.pack_start(chip, False, False, 0)
-            scroller = gtk.ScrolledWindow()
-            scroller.set_policy(gtk.PolicyType.AUTOMATIC, gtk.PolicyType.NEVER)
-            scroller.add(presets)
-            content.pack_start(scroller, False, False, 0)
-        problem = gtk.Label(label="", xalign=0)
-        problem.set_line_wrap(True)
-        problem.get_style_context().add_class("danger")
-        content.pack_start(problem, False, False, 0)
-        dialog.show_all()
-        control.grab_focus()
-        if not spec.multiline:
-            entry.select_region(0, -1)
-        while True:
-            response = dialog.run()
-            if response != gtk.ResponseType.OK:
-                dialog.destroy()
-                return None
-            try:
-                value = spec.clean(read())
-            except ValueError as exc:
-                problem.set_text(str(exc))
-                problem.show()
-                continue
-            dialog.destroy()
-            return value
-
     def _confirm_breach_check(self, *, one: bool) -> bool:
         gtk = self.gtk
-        title = _("Check one password for breaches?") if one else _("Check saved passwords for breaches?")
+        title = _("Check one password for breaches?") if one else _("Check your logins for breaches?")
         dialog = gtk.Dialog(title=title, transient_for=self.window, modal=True)
         dialog.add_button(_("Cancel"), gtk.ResponseType.CANCEL)
         dialog.add_button(_("Check"), gtk.ResponseType.OK)
@@ -1110,7 +831,7 @@ class VaultPage:
     def on_check_breaches(self, *_args) -> None:
         self._note_activity()
         if self.vault_key is None:
-            self.status.set_text(_("Unlock saved passwords before checking for breaches."))
+            self.status.set_text(_("Unlock the vault before checking for breaches."))
             return
         if self._breach_check_running:
             self.status.set_text(_("A breach check is already running."))
@@ -1127,7 +848,7 @@ class VaultPage:
     def on_check_breach_one(self, item: SavedPassword) -> None:
         self._note_activity()
         if self.vault_key is None:
-            self.status.set_text(_("Unlock saved passwords before checking for breaches."))
+            self.status.set_text(_("Unlock the vault before checking for breaches."))
             return
         if self._breach_check_running:
             self.status.set_text(_("A breach check is already running."))
@@ -1235,7 +956,7 @@ class VaultPage:
     def on_replace_password(self, item: SavedPassword) -> None:
         self._note_activity()
         if self.vault_key is None:
-            self.status.set_text(_("Saved passwords are locked."))
+            self.status.set_text(_("The vault is locked."))
             return
         if not self._confirm_replace_password(item):
             return
@@ -1281,7 +1002,7 @@ class VaultPage:
     def on_previous_passwords(self, item: SavedPassword) -> None:
         self._note_activity()
         if self.vault_key is None:
-            self.status.set_text(_("Saved passwords are locked."))
+            self.status.set_text(_("The vault is locked."))
             return
         if not item.history:
             self.status.set_text(_("There is no previous password for that entry."))
@@ -1356,11 +1077,11 @@ class VaultPage:
 
     def _restore_previous(self, item: SavedPassword, index: int) -> None:
         if self.vault_key is None:
-            self.status.set_text(_("Saved passwords are locked."))
+            self.status.set_text(_("The vault is locked."))
             return
         current = next((entry for entry in self.saved if entry.name == item.name), None)
         if current is None:
-            self.status.set_text(_("That saved password is gone."))
+            self.status.set_text(_("That login is gone."))
             return
         try:
             updated = restore_entry_password(self.saved, current, index)
@@ -1474,11 +1195,11 @@ class VaultPage:
 
     def on_remove(self, name: str) -> None:
         if self.vault_key is None:
-            self.status.set_text(_("Saved passwords are locked."))
+            self.status.set_text(_("The vault is locked."))
             return
         current = next((entry for entry in self.saved if entry.name == name), None)
         if current is None:
-            self.status.set_text(_("That saved password is gone."))
+            self.status.set_text(_("That login is gone."))
             return
         if not self._confirm_remove(name):
             return
@@ -1489,7 +1210,7 @@ class VaultPage:
             self.status.set_text(str(exc))
             return
         except OSError:
-            self.status.set_text(_("Could not remove the saved password."))
+            self.status.set_text(_("Could not remove the login."))
             return
         self.saved = updated
         self.removed_entry = current
@@ -1508,7 +1229,7 @@ class VaultPage:
         """Restore the last removed Saved entry."""
         self._note_activity()
         if self.vault_key is None:
-            self.status.set_text(_("Saved passwords are locked."))
+            self.status.set_text(_("The vault is locked."))
             return
         item = self.removed_entry
         if item is None:
@@ -1535,7 +1256,7 @@ class VaultPage:
 
     def _confirm_remove(self, name: str) -> bool:
         gtk = self.gtk
-        dialog = gtk.Dialog(title=_("Remove saved password"), transient_for=self.window, modal=True)
+        dialog = gtk.Dialog(title=_("Remove login"), transient_for=self.window, modal=True)
         self._match_dialog(dialog)
         dialog.add_button(_("Cancel"), gtk.ResponseType.CANCEL)
         remove = dialog.add_button(_("Remove"), gtk.ResponseType.OK)
@@ -1592,7 +1313,7 @@ class VaultPage:
 
     def on_edit_entry(self, item: SavedPassword) -> None:
         if self.vault_key is None:
-            self.status.set_text(_("Saved passwords are locked."))
+            self.status.set_text(_("The vault is locked."))
             return
         edited = self._edit_entry_dialog(item)
         if edited is None:
@@ -1639,7 +1360,7 @@ class VaultPage:
         self,
         item: SavedPassword,
         *,
-        title: str = _("Edit saved password"),
+        title: str = _("Edit login"),
         require_password: bool = False,
     ) -> SavedPassword | None:
         gtk = self.gtk
@@ -1707,7 +1428,7 @@ class VaultPage:
         content.pack_start(totp_hint, False, False, 0)
         category_entry = field(_("Category"), item.category)
         presets = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=6)
-        for label in DEFAULT_CATEGORIES:
+        for label in category_choices(self.saved):
             chip = gtk.Button(label=label)
             chip.get_style_context().add_class("secondary")
             chip.connect(
@@ -1770,7 +1491,7 @@ class VaultPage:
             if any(
                 name_key(entry.name) == name_key(edited.name) and entry.name != item.name for entry in self.saved
             ):
-                problem.set_text(_("Another saved password already uses that name."))
+                problem.set_text(_("Another login already uses that name."))
                 continue
             dialog.destroy()
             return edited

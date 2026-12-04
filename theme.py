@@ -9,6 +9,8 @@ tests/test_theme.py checks that the shared brand colours match Android
 
 from __future__ import annotations
 
+import os
+import sys
 from string import Template
 
 # The brand green every platform shares.
@@ -398,7 +400,11 @@ NATIVE_DIALOG_STYLES = (
     "entry { padding: 10px; border-radius: 8px; background: $surface; color: $text; } "
     "button { padding: 8px 16px; border-radius: 8px; } "
     "button.suggested-action { background: $brand; color: $on_brand; } "
-    ".request-title { font-size: 16.5pt; font-weight: bold; }"
+    ".request-title { font-size: 16.5pt; font-weight: bold; } "
+    "dialog.dark { background: $dark_background; color: $dark_text; } "
+    "dialog.dark entry { background: $dark_field; color: $dark_text; border-color: $dark_line; } "
+    "dialog.dark button { background: $dark_control; color: $dark_text; border-color: $dark_line; } "
+    "dialog.dark button.suggested-action { background: $dark_primary; color: $dark_on_primary; }"
 )
 
 
@@ -408,3 +414,38 @@ def app_stylesheet() -> str:
 
 def native_dialog_stylesheet() -> str:
     return render(NATIVE_DIALOG_STYLES)
+
+
+def high_contrast_active(gtk=None) -> bool:
+    """True when the desktop uses a High Contrast theme.
+
+    The app then adds none of its own colours, so the system theme the user chose shows through.
+    """
+    if sys.platform == "win32" and _windows_high_contrast():
+        return True
+    names = [os.environ.get("GTK_THEME", "")]
+    if gtk is not None:
+        settings = gtk.Settings.get_default()
+        if settings is not None:
+            names.append(settings.get_property("gtk-theme-name") or "")
+    return any("highcontrast" in name.casefold().replace(" ", "").replace("-", "") for name in names)
+
+
+def _windows_high_contrast() -> bool:
+    import ctypes
+    from ctypes import wintypes
+
+    class HighContrast(ctypes.Structure):
+        _fields_ = [("cbSize", wintypes.UINT), ("dwFlags", wintypes.DWORD), ("lpszDefaultScheme", wintypes.LPWSTR)]
+
+    spi_get_high_contrast = 0x0042
+    high_contrast_on = 0x00000001
+    value = HighContrast()
+    value.cbSize = ctypes.sizeof(HighContrast)
+    try:
+        windll = ctypes.windll  # type: ignore[attr-defined]
+        if not windll.user32.SystemParametersInfoW(spi_get_high_contrast, value.cbSize, ctypes.byref(value), 0):
+            return False
+    except (AttributeError, OSError):
+        return False
+    return bool(value.dwFlags & high_contrast_on)

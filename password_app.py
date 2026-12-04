@@ -26,7 +26,7 @@ from pathlib import Path
 import crash_log
 import folder_sync
 import random_password_generator as generator
-from theme import app_stylesheet
+from theme import app_stylesheet, high_contrast_active
 import vault_sync
 from browser_bridge import BridgeServer, BrowserSession
 from totp import MAX_TOTP_LENGTH, TOTP_KEY, clean_totp, entry_totp, grouped_code, totp_code
@@ -90,7 +90,7 @@ from page_dashboard import DashboardPage
 from page_generator import GeneratorPage
 from page_settings import IMPORT_REPLACE_RESPONSE, SUPPORT_URL, SettingsPage
 from page_sync import FOLDER_SYNC_SECONDS, SyncPage
-from page_vault import SAVED_PAGE_SIZE, SEARCH_DEBOUNCE_MS, FieldEdit, VaultPage
+from page_vault import SAVED_PAGE_SIZE, SEARCH_DEBOUNCE_MS, VaultPage
 from generation import (
     character_pool,
     _count,
@@ -122,11 +122,7 @@ from vault_entries import (
     SAVED_SORT_NAME,
     SAVED_SORT_RECENT,
     set_entry_archived,
-    set_entry_category,
     set_entry_favorite,
-    set_entry_notes,
-    set_entry_url,
-    set_entry_username,
     sorted_saved_entries,
     toggle_entry_archived,
     toggle_entry_favorite,
@@ -444,6 +440,9 @@ def _icon_candidates() -> list[Path]:
 
 
 def install_styles(gtk, gdk) -> None:
+    """Add the app's colours, unless the desktop uses High Contrast, whose colours then show unchanged."""
+    if high_contrast_active(gtk):
+        return
     provider = gtk.CssProvider()
     provider.load_from_data(STYLES.encode("utf-8"))
     gtk.StyleContext.add_provider_for_screen(
@@ -607,7 +606,7 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
 
         self.window = gtk.Window(title=_("Local Password"))
         self.window.set_default_size(1040, 720)
-        self.window.set_size_request(760, 580)
+        self.window.set_size_request(640, 480)
         self.window.get_style_context().add_class("app")
         for icon in _icon_candidates():
             if icon.is_file():
@@ -744,7 +743,7 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         root.pack_start(self.settings_view, True, True, 0)
         self._build_settings(self._scroll_page(settings_shell))
         self.apply_dark()
-        self._build_manager(saved_inner)
+        self._build_manager(self._scroll_page(saved_inner))
         self._track_activity(self.window)
         self._arm_auto_lock_timer()
         self.window.connect("destroy", lambda *_args: self._on_window_destroyed())
@@ -768,7 +767,7 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         return False
 
     def maybe_prompt_lock_on_open(self) -> bool:
-        """When Lock on open is on, ask for the passphrase as soon as the window appears."""
+        """When "Ask to unlock when the app opens" is on, ask for the passphrase as soon as the window appears."""
         if not self.preferences.lock_on_open:
             return False
         if self.vault_key is not None or not self.locked:
@@ -811,7 +810,7 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         for line in (
             _("Generate a strong password or word passphrase, then save it under a name."),
             _("The first save asks for a passphrase and shows a recovery key once. Write that key down."),
-            _("Saved passwords stay encrypted. Unlock with the passphrase or recovery key."),
+            _("Your vault stays encrypted. Unlock it with the passphrase or recovery key."),
             _("Use Create for passwords, Vault to search and manage, and Settings for backups."),
             _("Moving from another password manager? Import passwords reads its CSV export."),
         ):
@@ -820,9 +819,22 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
             label.get_style_context().add_class("hint")
             content.pack_start(label, False, False, 0)
         content.pack_start(self._csv_export_help(), False, False, 0)
+        # Offered here as well as in Settings; it stays off unless chosen.
+        self.onboarding_updates = gtk.CheckButton(label=_("Check for updates once a week"))
+        self.onboarding_updates.set_active(self.preferences.check_updates_weekly)
+        content.pack_start(self.onboarding_updates, False, False, 0)
+        updates_hint = gtk.Label(
+            label=_("Asks GitHub whether a newer version exists. Nothing about your vault is sent."), xalign=0
+        )
+        updates_hint.set_line_wrap(True)
+        updates_hint.get_style_context().add_class("hint")
+        content.pack_start(updates_hint, False, False, 0)
         dialog.show_all()
         response = dialog.run()
+        weekly = self.onboarding_updates.get_active()
         dialog.destroy()
+        if weekly != self.preferences.check_updates_weekly:
+            self.weekly_updates_switch.set_active(weekly)
         try:
             store_onboarding_done()
         except OSError:
@@ -919,7 +931,7 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
             return True
         self._idle_lock_source = 0
         self._lock_saved()
-        self.status.set_text(_("Saved passwords locked after sitting idle."))
+        self.status.set_text(_("The vault locked after sitting idle."))
         return False
 
     def _schedule_clipboard_clear(self, text: str) -> None:
@@ -1111,7 +1123,7 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         self.page_title.set_text(titles[section])
         self.page_subtitle.set_text({
             "generate": _("Make a password. Save it when you’re ready."),
-            "saved": _("Your saved passwords and account details."),
+            "saved": _("Your logins and account details."),
             "settings": _("Make Local Password work for you."),
             "dashboard": _("Your vault on this computer."),
         }[section])
@@ -1185,7 +1197,7 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         content.set_margin_end(16)
         content.set_spacing(8)
         if message is None and confirm:
-            message = _("Choose a passphrase to lock saved passwords. It is not stored.")
+            message = _("Choose a passphrase to lock the vault. It is not stored.")
         elif message is None:
             message = _("Enter the passphrase or the recovery key.")
         label = gtk.Label(label=message, xalign=0)
@@ -1280,7 +1292,7 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         stack.add_named(content, "key")
         label = gtk.Label(
             label=(
-                _("Write down this recovery key. It opens your saved passwords if you forget the passphrase. "
+                _("Write down this recovery key. It opens your vault if you forget the passphrase. "
                 "It will not be shown again.")
             ),
             xalign=0,
@@ -1419,7 +1431,7 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
             if vault.exists():
                 phrase = self._prompt_passphrase(confirm=False, message=message)
                 if phrase is None:
-                    self.status.set_text(_("Not saved. Saved passwords stay locked."))
+                    self.status.set_text(_("Not saved. The vault stays locked."))
                     return False
                 blob = read_vault_blob()
                 material, items = open_vault_bytes(phrase, blob)
@@ -1477,7 +1489,7 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
             self.status.set_text(str(exc))
             return False
         except OSError:
-            self.status.set_text(_("Could not lock the saved passwords."))
+            self.status.set_text(_("Could not lock the vault."))
             return False
 
     def start_browser_bridge(self) -> bool:
@@ -1615,9 +1627,9 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
     def _clear_stale_lock_status(self) -> None:
         """Drop Generate status text that still says locked after a successful unlock."""
         if self.status.get_text() in (
-            _("Saved passwords are locked."),
-            _("Saved passwords locked after sitting idle."),
-            _("The saved password file is damaged."),
+            _("The vault is locked."),
+            _("The vault locked after sitting idle."),
+            _("The vault file is damaged."),
         ):
             self.status.set_text(_("Generate a password. Name it, then save it."))
 
@@ -1665,10 +1677,11 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
             self.strength.set_text(_("Result"))
             self.bits.set_text(_("Waiting to generate"))
             self.meter.set_fraction(0)
+            set_accessible_name(self.meter, _("Strength meter"), "")
             self.showing_saved = False
             self.save_ready = False
             self.save_button.set_sensitive(False)
-        self.status.set_text(_("Saved passwords are locked."))
+        self.status.set_text(_("The vault is locked."))
         self._update_lock_button()
         if self.section == "dashboard":
             self._refresh_dashboard()

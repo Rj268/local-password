@@ -8,7 +8,7 @@ import kotlinx.coroutines.withContext
 // Import and export: vault backups in, CSV in and out.
 // Part of PasswordModel; see the note on that class.
 
-fun PasswordModel.beginVaultImport(bytes: ByteArray, source: String = "backup") {
+fun PasswordModel.beginVaultImport(bytes: ByteArray, source: String = PasswordModel.IMPORT_FROM_BACKUP, offerMerge: Boolean = true) {
     if (busy || bytes.size < 48 || (!bytes.startsWithMagic("LPV2") && !bytes.startsWithMagic("LPV1"))) {
         error = text(R.string.that_file_is_not_a_local)
         return
@@ -17,6 +17,8 @@ fun PasswordModel.beginVaultImport(bytes: ByteArray, source: String = "backup") 
     importGeneration++
     pendingImportBlob = bytes.copyOf()
     pendingImportSource = source
+    importOffersMerge = offerMerge
+    pendingImportMerge = false
     error = ""
     if (hasVault()) {
         askImportOverwrite = true
@@ -27,6 +29,22 @@ fun PasswordModel.beginVaultImport(bytes: ByteArray, source: String = "backup") 
 
 fun PasswordModel.confirmVaultImportReplacement() {
     if (pendingImportBlob == null) return
+    pendingImportMerge = false
+    askImportOverwrite = false
+    askImportPassphrase = true
+}
+
+/** Merge keeps everything: the file's logins are added, and a name with a different password is kept beside it. */
+fun PasswordModel.chooseVaultImportMerge() {
+    if (pendingImportBlob == null) return
+    if (opened == null || !unlocked) {
+        cancelVaultImport()
+        status = ""
+        error = text(R.string.unlock_this_vault_to_merge)
+        askUnlock = true
+        return
+    }
+    pendingImportMerge = true
     askImportOverwrite = false
     askImportPassphrase = true
 }
@@ -37,6 +55,7 @@ fun PasswordModel.cancelVaultImport() {
     pendingImportBlob = null
     askImportOverwrite = false
     askImportPassphrase = false
+    pendingImportMerge = false
     status = text(R.string.vault_import_cancelled_your_existing_vault)
     error = ""
 }
@@ -53,6 +72,27 @@ fun PasswordModel.unlockImportedVault(secret: String) {
             withContext(Dispatchers.Default) { imported = Vault.open(secret, blob) }
             val verified = imported ?: return@launch
             if (generation != importGeneration) return@launch
+            // Either way, the vault as it is now is kept in Backups first.
+            withContext(Dispatchers.IO) { VaultFileStore.backup(getApplication(), VaultBackups.BEFORE_IMPORT) }
+            if (pendingImportMerge) {
+                var report = MergeReport()
+                writer.update { items ->
+                    val (merged, done) = Vault.mergeWithReport(items, verified.items, conflictSuffix = " (imported)")
+                    report = done
+                    merged
+                } ?: return@launch
+                askImportPassphrase = false
+                pendingImportMerge = false
+                pendingImportBlob?.fill(0)
+                pendingImportBlob = null
+                section = "saved"
+                scheduleFolderSync()
+                logActivity("import_vault", mapOf("added" to report.added, "matched" to report.matched, "renamed" to report.renamed.size))
+                val (extra, lines) = importDetails(report)
+                status = withExtra(plural(R.plurals.merged_vault_entries, report.added), extra)
+                importReport = lines
+                return@launch
+            }
             writer.writeFile(blob)
             forgetFolderBase()
             disableBiometric(announce = false)
@@ -80,7 +120,11 @@ fun PasswordModel.unlockImportedVault(secret: String) {
             pendingImportBlob?.fill(0)
             pendingImportBlob = null
             scheduleFolderSync()
-            status = if (pendingImportSource == "Wi-Fi transfer") {
+            logActivity(
+                if (pendingImportSource == PasswordModel.IMPORT_FROM_TRANSFER) "receive_vault" else "import_vault",
+                mapOf("entries" to verified.items.size)
+            )
+            status = if (pendingImportSource == PasswordModel.IMPORT_FROM_TRANSFER) {
                 text(R.string.received_vault_verified_and_opened_the)
             } else {
                 text(R.string.backup_verified_and_imported)
@@ -126,6 +170,7 @@ fun PasswordModel.importCsv(text: String) {
         error = ""
         try {
             val parsed = withContext(Dispatchers.Default) { Vault.readPasswordCsv(text) }
+            withContext(Dispatchers.IO) { VaultFileStore.backup(getApplication(), VaultBackups.BEFORE_CSV_IMPORT) }
             var report = MergeReport()
             writer.update { items ->
                 val (merged, done) = Vault.mergeWithReport(items, parsed.items, conflictSuffix = " (imported)")
@@ -139,6 +184,10 @@ fun PasswordModel.importCsv(text: String) {
             } else {
                 plural(R.plurals.imported_new_entries_from_csv, report.added)
             }
+            logActivity(
+                "import_csv",
+                mapOf("added" to report.added, "matched" to report.matched, "renamed" to splits, "skipped" to parsed.skipped.size)
+            )
             val (extra, lines) = importDetails(report, parsed.skipped, parsed.renamed)
             status = withExtra(summary, extra)
             importReport = lines

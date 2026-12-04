@@ -62,8 +62,12 @@ object CrashDiagnostics {
         File(file.parentFile, "$FILE_NAME.tmp").delete()
     }
 
-    /** Readable copy for a bug report. It is exactly what was recorded. */
-    fun exportText(records: List<String>): String = "{\"local_password_diagnostics\":[\n${records.joinToString(",\n")}\n]}\n"
+    /** Readable copy for a bug report. It is exactly what was recorded, plus the activity log when given. */
+    fun exportText(records: List<String>, activity: List<String>? = null): String {
+        val diagnostics = "\"local_password_diagnostics\":[\n${records.joinToString(",\n")}\n]"
+        val log = activity?.let { ",\n\"local_password_activity\":[\n${it.joinToString(",\n")}\n]" } ?: ""
+        return "{$diagnostics$log}\n"
+    }
 
     /** Chain onto the process's crash handler; record only while [enabled] is true. */
     fun install(file: File, version: String, sdk: Int, enabled: () -> Boolean) {
