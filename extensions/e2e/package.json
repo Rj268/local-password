@@ -6,6 +6,6 @@
     "test": "node --test fill.test.cjs"
   },
   "devDependencies": {
-    "playwright": "1.63.0"
+    "playwright": "1.65.2"
   }
 }
