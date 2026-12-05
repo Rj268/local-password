@@ -8,7 +8,7 @@ HOW IT WORKS
 For the next 10 minutes, or until the vault locks, later fills ask only for your approval.
 
 WHAT YOU NEED
-• The Local Password desktop app for Windows, macOS or Linux, with its browser bridge installed and registered for this browser. Setup steps: https://github.com/Rj268/local-password/blob/main/extensions/README.md
+• The Local Password desktop app 1.36.0 or later for Windows, macOS or Linux. In the app, open Settings → Browser fill and select Set up browser fill. Details: https://github.com/Rj268/local-password/blob/main/extensions/README.md
 • Logins saved with the full HTTPS address of each site.
 
 PRIVACY
@@ -18,7 +18,7 @@ PRIVACY
 • The extension does not read pages in the background. It runs on a page only when you click its button.
 
 LIMITS
-• The extension interface is in English.
+• The extension is in English and Spanish, following the browser's language.
 • Only the top-level page is filled: embedded login frames and multi-step sign-ins need copy and paste from the desktop app.
 • Safari is not supported.
 
