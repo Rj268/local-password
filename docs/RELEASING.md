@@ -187,8 +187,8 @@ The project depends on a few secrets that only the maintainer holds. Losing one 
 
 | Secret | What it does | If lost |
 | --- | --- | --- |
-| Android release keystore (`BB:63…6B:A7`) | Signs the GitHub and Zapstore APK, and the Play app bundle until the upload key's secrets are added | No more updates for GitHub and Zapstore installs |
-| Play upload keystore (`58:42…73:CE`) | Signs the app bundle sent to Google Play | Ask Google to reset it on the **App signing** page |
+| Android release keystore (`BB:63…6B:A7`) | Signs the GitHub and Zapstore APK | No more updates for GitHub and Zapstore installs |
+| Play upload keystore (`58:42…73:CE`) | Signs the app bundle sent to Google Play (its secrets are in `android-release`) | Ask Google to reset it on the **App signing** page |
 | Play app signing key | Held by Google | Google keeps it |
 | `rj268.dev@proton.me` | Project contact for security reports and the stores | Store listings and reports lose their contact |
 | GitHub account | Owns the repository, the ruleset and the environment secrets | The project cannot release |
