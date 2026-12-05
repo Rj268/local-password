@@ -43,9 +43,19 @@ do not take the development ID.
   computer, which holds the encrypted vault and asks the user to approve.
 - **Remote code:** No. All code ships in the package; there is no `eval`,
   remote script or network request.
-- **Data usage:** collects none of the listed data types. The approved login
-  is written into the page the user chose and is not stored or sent anywhere
-  else.
+- **Data usage:** tick **Authentication information** only. The extension
+  handles the username and password the user approves, carrying them from the
+  desktop app into the page the user chose; it does not store them or send them
+  anywhere else, so nothing leaves the computer. Password managers are expected
+  to declare this. It reads only the current tab's address, only on a click, and
+  keeps no history, so **Web history** stays unticked. Tick all three
+  certifications.
+- **Test instructions** (Access → Test instructions): reviewers need the desktop
+  app 1.36.0 or later. Ask them to install it, add a login with a full HTTPS
+  address, choose **Settings → Browser fill → Set up browser fill**, restart
+  Chrome, then click the toolbar button on that site and approve the login.
+- **Account:** contact email rj268.dev@proton.me (verified), publisher display
+  name **Local Password**, non-trader.
 - **Homepage:** https://rj268.github.io/local-password/ (the extension's `homepage_url` too)
 - **Privacy policy:** https://github.com/Rj268/local-password/blob/main/PRIVACY.md
 - **Category:** Tools. **Support:** rj268.dev@proton.me and https://github.com/Rj268/local-password/issues
