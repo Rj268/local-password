@@ -14,7 +14,7 @@ Build the extension packages with `python3 extensions/build.py`. The same
 sources always produce byte-identical ZIPs. `tests/test_store_packages.py`
 checks their contents and the store length limits for every listing text.
 
-Listings are in English and Spanish. From 1.35.0 the apps, the extension and
+Listings are in English and Spanish. From 1.36.0 the apps, the extension and
 the command-line generator are in both languages too, and follow the system
 language.
 

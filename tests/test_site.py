@@ -160,6 +160,7 @@ class SiteTests(unittest.TestCase):
             "LocalPassword-windows.zip", "SHA256SUMS.txt", f"local-password_{published}_all.deb",
             f"LocalPassword-{published}-android.apk", f"LocalPassword-{published}-macos15-arm64.dmg",
             f"LocalPassword-{published}-macos15-x86_64.dmg", f"LocalPassword-{published}-macos12-x86_64.dmg",
+            f"LocalPassword-{published}-x86_64.AppImage",
         }
         for lang, page in self.pages.items():
             with self.subTest(lang=lang):

@@ -120,7 +120,7 @@ See the [Mac build guide](../packaging/macos/README.md).
 
 ## Android
 
-Android version **1.32.0** uses version code **13112**, minimum SDK 26, compile SDK 37, and target SDK 36. Install the Android API 37 platform and use JDK 17 or newer compatible with the build tools.
+Android version **1.36.0** uses version code **13113**, minimum SDK 26, compile SDK 37, and target SDK 36. Install the Android API 37 platform and use JDK 17 or newer compatible with the build tools.
 
 Android includes biometric unlock with passphrase fallback and an Autofill service. Enable Local Password as the Autofill provider in Android settings, save an entry with the matching website URL, then focus a sign-in field. Check the destination shown before selecting a login. These features work with the local encrypted vault.
 

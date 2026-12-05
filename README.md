@@ -6,10 +6,10 @@ Website: **https://rj268.github.io/local-password/** (also [in Spanish](https://
 
 ## Downloads
 
-- **Desktop:** [Download v1.32.0](https://github.com/Rj268/local-password/releases/tag/v1.32.0). Choose your operating system and read that release's notes.
+- **Desktop:** [Download v1.36.0](https://github.com/Rj268/local-password/releases/tag/v1.36.0). Choose your operating system and read that release's notes.
 - **Android:** [Local Password on Zapstore](https://zapstore.dev/apps/app.localpassword).
 
-Published release: **1.32.0** (Android version code **13112**). GitHub downloads include Windows, macOS, Linux, and the Android APK, plus SHA-256 checksums. Android **1.31.10** is also available on Zapstore.
+Published release: **1.36.0** (Android version code **13113**). GitHub downloads include Windows, macOS, Linux (Debian package and AppImage), and the Android APK, plus SHA-256 checksums. Android **1.31.10** is also available on Zapstore.
 
 Google Play and the GitHub or Zapstore APK are signed with different keys, so one cannot update the other. To switch, use **Export vault** first, then import the vault into the new install ([details](SECURITY.md#checking-a-download)).
 
@@ -34,7 +34,7 @@ On other distributions, make the AppImage executable and run it: `chmod +x Local
 - Local password-health estimates and optional breach checks.
 - Light, dark, and system appearance, auto-lock, and clipboard-clearing preferences.
 
-Version 1.32.0 adds a sync folder, two-factor (TOTP) codes, Android Autofill saving, encrypted automatic backups, stronger checks on new vault passphrases, and signed build attestations for desktop downloads. [RELEASE_NOTES.md](RELEASE_NOTES.md) lists every change. Check your installed package's version before relying on these changes.
+Version 1.36.0 adds Spanish throughout, browser fill set up from the app, a Wi-Fi transfer that keeps the pairing code off the network, Android breach checks, import merging and automatic backups, and a Linux AppImage for distributions beyond Ubuntu. [RELEASE_NOTES.md](RELEASE_NOTES.md) lists every change. Check your installed package's version before relying on these changes.
 
 ## Not supported yet
 
@@ -49,8 +49,8 @@ The [browser extension](extensions/README.md) fills a login you approve in the d
 
 ## Planned for 1.37.0
 
-- **Stronger key stretching.** New vaults move to scrypt N = 2^17 inside a versioned vault format. Every app since 1.33.0 already reads it ([vault format](docs/VAULT_FORMAT.md)); 1.37.0 starts writing it.
-- **Wi-Fi transfer version 1 removed.** 1.36.0 sends and receives with a key exchange that keeps the pairing code off the network, and still talks to 1.35 and earlier. 1.37.0 drops that fallback, so update both devices.
+- **Stronger key stretching.** New vaults move to scrypt N = 2^17 inside a versioned vault format. Every app since 1.36.0 already reads it ([vault format](docs/VAULT_FORMAT.md)); 1.37.0 starts writing it.
+- **Wi-Fi transfer version 1 removed.** 1.36.0 sends and receives with a key exchange that keeps the pairing code off the network, and still talks to 1.32 and earlier. 1.37.0 drops that fallback, so update both devices.
 
 ## Privacy and recovery
 

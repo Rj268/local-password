@@ -35,7 +35,7 @@ Local Password encrypts saved passwords on this computer. It is not a guarantee 
 ## What is not guaranteed
 
 - Clipboard clearing is best-effort. Other apps or the operating system may keep a copy after Local Password clears its own clipboard contents.
-- Send vault / Receive vault still speak the old version 1 with 1.35 and earlier, for one release: the receiver falls back to it when the sender refuses version 2, and the sender accepts it from an older receiver. Version 1 sends the pairing code unencrypted, so a device that can intercept traffic (for example by ARP spoofing) can force that fallback and see the code. The vault stays encrypted with its passphrase either way. 1.37.0 removes version 1; update both devices to avoid it.
+- Send vault / Receive vault still speak the old version 1 with 1.32 and earlier, for one release: the receiver falls back to it when the sender refuses version 2, and the sender accepts it from an older receiver. Version 1 sends the pairing code unencrypted, so a device that can intercept traffic (for example by ARP spoofing) can force that fallback and see the code. The vault stays encrypted with its passphrase either way. 1.37.0 removes version 1; update both devices to avoid it.
 - A device on the network can hold a Send vault offer busy for a few seconds per connection without guessing codes. This can delay a transfer but cannot reveal the vault.
 - macOS and Linux do not yet mark copied passwords as concealed for clipboard managers.
 - Auto-lock hides decrypted entries after idle time in this app session. It does not erase residual memory the operating system may still hold. On the desktop, an open dialog is closed when auto-lock fires, and unsaved edits in it are discarded.
@@ -70,10 +70,10 @@ Android comes from two sources signed with different keys:
 - **GitHub Releases and Zapstore.** The APK is signed with the project's release key. `apksigner verify --print-certs` must report the certificate SHA-256 digest `bb632177825face88f440d8acfa9a32b67f4d046be2e671f85edb28bde4e6ba7`.
 - **Google Play.** Google signs the app it delivers with its Play app signing key, certificate SHA-256 `c6a65e2de46846dab76679377d6ad86a16401134e680b2378fee7a71f4e13b56`.
 
-From release 1.33.0, the APK from GitHub also has an attestation from the Draft release workflow, which builds it from the tag:
+From release 1.36.0, the APK from GitHub also has an attestation from the Draft release workflow, which builds it from the tag:
 
 ```sh
-gh attestation verify LocalPassword-1.33.0-android.apk --repo Rj268/local-password --signer-workflow Rj268/local-password/.github/workflows/draft-release.yml
+gh attestation verify LocalPassword-1.36.0-android.apk --repo Rj268/local-password --signer-workflow Rj268/local-password/.github/workflows/draft-release.yml
 ```
 
 Android refuses to update an installed copy with an APK signed by another key, so the Play version and the GitHub or Zapstore version cannot update each other. To switch, use **Export vault**, keep your passphrase or recovery key, uninstall, install from the other source, and import the vault. Uninstalling deletes the vault stored in the app.
