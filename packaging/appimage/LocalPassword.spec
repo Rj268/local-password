@@ -11,7 +11,8 @@ datas = [(str(root / name), '.') for name in (
 # build.sh adds THIRD_PARTY_NOTICES.txt to the bundle afterwards: it lists the
 # Ubuntu packages of the libraries PyInstaller collected.
 datas += [(str(root / 'locale'), 'locale')]
-datas += [(str(root / 'packaging/windows/local-password.png'), '.')]
+datas += [(str(root / 'packaging/windows/local-password.png'), '.'),
+          (str(root / 'packaging/appimage/fonts.conf'), 'etc/fonts')]
 for distribution in ('PyGObject', 'pycairo', 'cryptography', 'pyperclip'):
     datas += copy_metadata(distribution)
 a = Analysis(

@@ -4,6 +4,10 @@ PyInstaller and its GTK hooks point LD_LIBRARY_PATH, GI_TYPELIB_PATH,
 GDK_PIXBUF_MODULE_FILE and similar variables into the bundle. A web browser or
 xclip started from the app would load those libraries instead of its own and
 could crash, so every subprocess gets the environment the AppImage started with.
+
+Every desktop has /etc/fonts/fonts.conf, which the bundled fontconfig reads. A
+system without one (a minimal container) gets a bundled configuration that
+looks in the usual font folders, instead of fontconfig's warning.
 """
 import os
 import subprocess
@@ -12,6 +16,8 @@ import sys
 if sys.platform.startswith('linux') and getattr(sys, 'frozen', False):
     _bundle = getattr(sys, '_MEIPASS', '')
     _appdir = os.environ.get('APPDIR', '')
+    if not os.environ.get('FONTCONFIG_FILE') and not os.path.exists('/etc/fonts/fonts.conf'):
+        os.environ['FONTCONFIG_FILE'] = os.path.join(_bundle, 'etc', 'fonts', 'fonts.conf')
 
     def _outside_environment(environment):
         clean = {}
