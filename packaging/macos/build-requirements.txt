@@ -2,7 +2,7 @@
 # PyPI publishes for macOS. Install with:
 #   pip install --require-hashes -r packaging/macos/build-requirements.txt
 # Dependabot updates the versions and hashes. After changing a version by hand,
-# run python3 tools/lock_macos_requirements.py; see docs/RELEASING.md.
+# run python3 tools/lock_build_requirements.py macos; see docs/RELEASING.md.
 
 PyInstaller==6.22.3 \
     --hash=sha256:052f4a1cd4f81092ccb7a18fe8ebc9ecf832a5917317e39fb3775af4e959b253 \

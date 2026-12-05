@@ -2,6 +2,7 @@
 """Write THIRD_PARTY_NOTICES.txt for a desktop build.
 
     third_party_notices.py OUT [--msys2 PREFIX --pacman-info FILE] [--homebrew FORMULA ...] [--conda PREFIX]
+                               [--debian-bundle DIR] [--debian PACKAGE ...]
 
 The Windows ZIP and the macOS DMG bundle a Python runtime, Python packages,
 and native libraries (GTK, GLib, cairo, OpenSSL, ...). Their licences ask for
@@ -16,7 +17,10 @@ environment itself:
 - on macOS (``--homebrew gtk+3 ...``), the named Homebrew formulae and their
   dependencies, with the licence files in each keg;
 - for the Intel macOS 12 build (``--conda PREFIX``), every conda package in
-  that environment, from its ``conda-meta`` records.
+  that environment, from its ``conda-meta`` records;
+- for the Linux AppImage, the Debian or Ubuntu package of every shared library
+  in a built bundle (``--debian-bundle DIR``) plus any named packages
+  (``--debian``), with each package's ``copyright`` file.
 
 Missing licence files are listed as missing rather than failing the build;
 the package name, version, and declared licence are always written.
@@ -155,6 +159,33 @@ def conda_packages(prefix: Path) -> list[Component]:
     return sorted(components, key=lambda component: component.name)
 
 
+LIBRARY_FOLDERS = ("/usr/lib/x86_64-linux-gnu", "/lib/x86_64-linux-gnu", "/usr/lib", "/lib")
+
+
+def debian_packages(bundle: Path | None, names: list[str], runner: Run = run) -> list[Component]:
+    """The dpkg packages that installed the bundle's shared libraries, and the named packages."""
+    packages = set(names)
+    if bundle is not None:
+        libraries = sorted({path.name for path in bundle.rglob("*.so*") if path.is_file()})
+        sources = [str(Path(folder) / name) for name in libraries for folder in LIBRARY_FOLDERS if (Path(folder) / name).exists()]
+        for start in range(0, len(sources), 200):
+            try:
+                found = runner(["dpkg", "-S", *sources[start:start + 200]])
+            except subprocess.CalledProcessError as error:
+                found = error.output or ""
+            for line in found.splitlines():
+                if ": " in line:
+                    packages.update(part.strip().split(":")[0] for part in line.split(": ", 1)[0].split(","))
+    components = []
+    for package in sorted(packages):
+        fields = runner(["dpkg-query", "-W", "-f", "${Version}\\t${Homepage}", package]).split("\t")
+        copyright_file = Path("/usr/share/doc") / package / "copyright"
+        components.append(Component(package, fields[0], "see the copyright file below",
+                                    fields[1] if len(fields) > 1 else "",
+                                    [copyright_file] if copyright_file.is_file() else []))
+    return components
+
+
 def render(sections: list[tuple[str, list[Component]]]) -> str:
     lines = [
         "Third-party notices for Local Password",
@@ -195,6 +226,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--pacman-info", type=Path, metavar="FILE", help="saved output of pacman -Qi")
     parser.add_argument("--homebrew", nargs="+", metavar="FORMULA", help="Homebrew formulae the build bundles")
     parser.add_argument("--conda", type=Path, metavar="PREFIX", help="conda environment the build bundles")
+    parser.add_argument("--debian-bundle", type=Path, metavar="DIR", help="built bundle whose shared libraries came from dpkg packages")
+    parser.add_argument("--debian", nargs="+", default=[], metavar="PACKAGE", help="dpkg packages the build bundles")
     args = parser.parse_args(argv)
     sections = [("Python runtime", [python_runtime()]), ("Python packages", python_distributions())]
     if args.msys2:
@@ -206,6 +239,8 @@ def main(argv: list[str] | None = None) -> int:
         sections.append(("Homebrew packages (GTK and native libraries)", homebrew_formulae(args.homebrew)))
     if args.conda:
         sections.append(("conda packages (GTK and native libraries)", conda_packages(args.conda)))
+    if args.debian_bundle or args.debian:
+        sections.append(("Ubuntu packages (GTK and native libraries)", debian_packages(args.debian_bundle, args.debian)))
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(render(sections), encoding="utf-8")
     count = sum(len(components) for _title, components in sections)

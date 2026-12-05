@@ -102,6 +102,7 @@ What every release already has: SHA-256 checksums and a signed GitHub artifact a
    - If the release adds an Android permission, a network request, or a new kind of stored data, update `PRIVACY.md`, `android/app/src/main/assets/privacy-android.txt`, the Play **Data safety** answers, and the extension's store privacy answers ([STORE_LISTINGS.md](STORE_LISTINGS.md)) before tagging.
    - Write the Play **What's new** text in `android/fastlane/metadata/android/en-US/changelogs/VERSION_CODE.txt` and `es-419/changelogs/VERSION_CODE.txt` (500 characters at most).
    - The version mentioned in `README.md`, `packaging/macos/README.md`, `docs/BUILDING.md`, and both `site/` pages: the text, the direct download links and `softwareVersion` in the JSON-LD block. `tests/test_site.py` checks all three against the README. Merging that commit republishes the website.
+   - The first release with an AppImage (1.36.0): once it is published, add an **AppImage (other Linux)** button to the Linux card on both `site/` pages, linking to `LocalPassword-VERSION-x86_64.AppImage`, and add that file to the expected downloads in `tests/test_site.py`.
    - Run `python3 tools/extract_messages.py`, translate any new messages in `po/es.po` and `android/app/src/main/res/values-es/strings.xml`, then run `python3 tools/compile_messages.py`.
 4. Wait for that commit to pass on `main`.
 
@@ -112,13 +113,13 @@ git tag v1.32.0
 git push origin v1.32.0
 ```
 
-The tag push runs **Tests** (Windows ZIP), **Build Linux .deb** (one package each on Ubuntu 22.04 and 24.04, with the same files inside), **Build macOS DMGs** (Apple Silicon and Intel), and **Build Intel Mac Monterey DMG**. Each build signs an attestation of what it built. If one did not start, run it on the tag with **Actions → (workflow) → Run workflow**, choosing the tag. Never move or reuse a published tag: attestations name the tag and the commit.
+The tag push runs **Tests** (Windows ZIP), **Build Linux .deb** (one package each on Ubuntu 22.04 and 24.04, with the same files inside), **Build Linux AppImage** (built on Ubuntu 22.04, then started on Debian, Fedora, Arch and openSUSE), **Build macOS DMGs** (Apple Silicon and Intel), and **Build Intel Mac Monterey DMG**. Each build signs an attestation of what it built. If one did not start, run it on the tag with **Actions → (workflow) → Run workflow**, choosing the tag. Never move or reuse a published tag: attestations name the tag and the commit.
 
 Release only files built this way. Files built on a personal computer have no attestation, and `gh attestation verify` rejects them.
 
 ### 5. Draft the release
 
-Nothing to do: **Draft release** starts by itself whenever one of the four builds finishes on a tag, and drafts once all four have passed. To start it by hand, for example after rerunning a build, use **Actions → Draft release → Run workflow** on `main` with the tag (`v1.32.0`). It runs `tools/draft_release.py`, which stops without drafting if anything below fails:
+Nothing to do: **Draft release** starts by itself whenever one of the five builds finishes on a tag, and drafts once all five have passed. To start it by hand, for example after rerunning a build, use **Actions → Draft release → Run workflow** on `main` with the tag (`v1.32.0`). It runs `tools/draft_release.py`, which stops without drafting if anything below fails:
 
 - The tag holds the same version in `password_app.py` and `android/app/build.gradle.kts`, and `RELEASE_NOTES.md` has a section for it.
 - The newest push run of each build on the tag finished successfully. It downloads those runs.
@@ -133,7 +134,7 @@ Nothing to do: **Draft release** starts by itself whenever one of the four build
   `--source-ref` matters: pull-request builds carry valid attestations too, and only this flag tells them apart from the tag build.
 - The Android APK, built and signed from the tag by the workflow's `android` job, carries the release key's certificate, SHA-256 `bb632177825face88f440d8acfa9a32b67f4d046be2e671f85edb28bde4e6ba7`. Every earlier APK used that key, and a different key cannot update installed copies.
 
-It then writes `SHA256SUMS.txt` and creates a **draft** release with the notes for this version, the `.deb`, the three DMGs, the Windows ZIP, the APK as `LocalPassword-1.32.0-android.apk`, and the checksums. It never publishes, and it leaves an existing release for the tag alone. If the Android secrets are missing, the `android` job fails and names them, and nothing is drafted.
+It then writes `SHA256SUMS.txt` and creates a **draft** release with the notes for this version, the `.deb`, the AppImage, the three DMGs, the Windows ZIP, the APK as `LocalPassword-1.32.0-android.apk`, and the checksums. It never publishes, and it leaves an existing release for the tag alone. If the Android secrets are missing, the `android` job fails and names them, and nothing is drafted.
 
 To check the desktop files without creating a draft, run it on your computer instead:
 
@@ -207,5 +208,5 @@ Prefer a fixed release with a higher version over a rollback. When people need t
 ## Keeping dependencies current
 
 - Every workflow action is pinned to a full commit SHA with its version in a comment; `tests/test_release_pipeline.py` fails on an unpinned action. Dependabot opens one grouped pull request a week for actions, one for the macOS build's Python packages, and one for the Android Gradle build ([.github/dependabot.yml](../.github/dependabot.yml)). Read the upstream release notes before merging, and check a new action SHA belongs to its tag: `gh api repos/OWNER/ACTION/git/ref/tags/vX.Y.Z`.
-- The macOS build installs `packaging/macos/build-requirements.txt` with `pip install --require-hashes`, so any file whose hash is not listed is refused. To change a version by hand, edit its `name==version` line and run `python3 tools/lock_macos_requirements.py`, which rewrites the hashes from PyPI.
+- The macOS build installs `packaging/macos/build-requirements.txt` with `pip install --require-hashes`, so any file whose hash is not listed is refused. To change a version by hand, edit its `name==version` line and run `python3 tools/lock_build_requirements.py macos` (or `appimage`), which rewrites the hashes from PyPI.
 - Homebrew packages on macOS, the conda-forge environment of the Monterey build (`packaging/macos/intel-monterey.yml`), MSYS2 packages on Windows, and Ubuntu packages are not hash-pinned. Each comes from its distribution's signed repository, and the Monterey build records the exact packages in `conda-packages.txt` beside its DMG.

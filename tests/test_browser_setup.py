@@ -114,6 +114,28 @@ class RegisterTests(unittest.TestCase):
         (self.root / name).chmod(0o755)
         self.assertEqual(browser_setup.bundled_host(frozen=True, executable=str(executable)), self.root / name)
 
+    @unittest.skipIf(sys.platform == "win32", "AppImages are Linux only")
+    def test_an_appimage_gets_a_fixed_launcher_that_follows_it(self) -> None:
+        import os
+        import subprocess
+
+        image = self.root / "My Apps" / "Local Password's.AppImage"
+        image.parent.mkdir()
+        image.write_text('#!/bin/sh\nprintf "%s|" "$@"\n', encoding="utf-8")
+        image.chmod(0o755)
+        data = self.root / "data"
+        launcher = browser_setup.appimage_host(str(image), data)
+        self.assertEqual(launcher, data / "local-password" / "local-password-browser-host")
+        self.assertEqual(stat.S_IMODE(launcher.stat().st_mode), 0o700)
+        run = subprocess.run([str(launcher), "chrome-extension://abc/"], capture_output=True, text=True, check=True)
+        self.assertEqual(run.stdout, "--browser-host|chrome-extension://abc/|")
+        moved = self.root / "Moved.AppImage"
+        os.replace(image, moved)
+        self.assertEqual(browser_setup.appimage_host(str(moved), data), launcher)
+        self.assertIn(str(moved), launcher.read_text(encoding="utf-8"))
+        with patch.dict(os.environ, {"APPIMAGE": str(moved), "XDG_DATA_HOME": str(data)}), patch.object(sys, "platform", "linux"):
+            self.assertEqual(browser_setup.bundled_host(frozen=True, executable="/tmp/.mount_x/usr/lib/LocalPassword"), launcher)
+
     def test_command_line_registers_with_a_given_host(self) -> None:
         with patch.object(browser_setup.Places, "current", return_value=self.places), patch("builtins.print"):
             register_host.main(["--browser", "chrome", "--host", str(self.host)])

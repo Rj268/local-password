@@ -201,12 +201,13 @@ class PackagingListTests(unittest.TestCase):
         loop = re.search(r"for module in ([\w ]+); do", self.read(".github/workflows/tests.yml"))
         self.assert_lists(set(loop[1].split()), self.app)
 
-    def test_macos_build_names_every_module(self) -> None:
+    def test_macos_and_appimage_builds_name_every_module(self) -> None:
         import re
 
-        spec = self.read("packaging/macos/LocalPassword.spec")
-        hidden = re.search(r"hiddenimports=\[(.*?)\]", spec, re.S)[1]
-        self.assert_lists(set(re.findall(r"'(\w+)'", hidden)), self.app)
+        for path in ("packaging/macos/LocalPassword.spec", "packaging/appimage/LocalPassword.spec"):
+            with self.subTest(spec=path):
+                hidden = re.search(r"hiddenimports=\[(.*?)\]", self.read(path), re.S)[1]
+                self.assert_lists(set(re.findall(r"'(\w+)'", hidden)) - {"launcher"}, self.app)
 
     def test_browser_host_build_names_every_module(self) -> None:
         import re
@@ -219,6 +220,7 @@ class PackagingListTests(unittest.TestCase):
         self.assertIn("locale/*/LC_MESSAGES/local-password.mo", self.read("packaging/linux/verify-package.py"))
         self.assertIn('--add-data "$WINROOT/locale;locale"', self.read("packaging/windows/build.sh"))
         self.assertIn("(str(root / 'locale'), 'locale')", self.read("packaging/macos/LocalPassword.spec"))
+        self.assertIn("(str(root / 'locale'), 'locale')", self.read("packaging/appimage/LocalPassword.spec"))
         self.assertIn('locale"}', self.read("extensions/build_native_host.py"))
 
 

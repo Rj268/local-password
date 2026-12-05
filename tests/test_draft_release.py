@@ -104,11 +104,13 @@ class BuildRunTests(unittest.TestCase):
         gh = self.runs(
             ("Tests", 10, "completed", "failure"), ("Tests", 11, "completed", "success"),
             ("Build Linux Debian package", 12, "completed", "success"),
+            ("Build Linux AppImage", 15, "completed", "success"),
             ("Build macOS DMGs", 13, "completed", "success"),
             ("Build Intel Mac Monterey DMG", 14, "completed", "success"),
         )
         self.assertEqual(dr.tag_runs("v1.32.0", COMMIT, gh), {
-            "Tests": 11, "Build Linux Debian package": 12, "Build macOS DMGs": 13, "Build Intel Mac Monterey DMG": 14,
+            "Tests": 11, "Build Linux Debian package": 12, "Build Linux AppImage": 15,
+            "Build macOS DMGs": 13, "Build Intel Mac Monterey DMG": 14,
         })
 
     def test_missing_failed_or_running_builds_stop_the_draft(self) -> None:

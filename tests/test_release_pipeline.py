@@ -26,6 +26,7 @@ ATTEST = "actions/attest@"
 # Workflow file, job, and the release file that job must sign.
 SIGNED_DOWNLOADS = {
     ("linux-deb.yml", "build"): "dist/*.deb",
+    ("linux-appimage.yml", "build"): "dist/appimage/*.AppImage",
     ("macos-dmg.yml", "build"): "dist/macos-${{ matrix.architecture }}/*.dmg",
     ("macos-intel-monterey.yml", "build"): "dist/macos-x86_64/*macos12-x86_64.dmg",
     ("tests.yml", "desktop-windows"): "dist/windows/LocalPassword-windows.zip",
@@ -93,7 +94,7 @@ class ReleasePipelineTests(unittest.TestCase):
         on = triggers("draft-release.yml")
         self.assertEqual(set(on), {"workflow_run", "workflow_dispatch"})
         self.assertEqual(on["workflow_run"]["types"], ["completed"])
-        build_names = {WORKFLOWS[name]["name"] for name in ("tests.yml", "linux-deb.yml", "macos-dmg.yml", "macos-intel-monterey.yml")}
+        build_names = {WORKFLOWS[name]["name"] for name in ("tests.yml", "linux-deb.yml", "linux-appimage.yml", "macos-dmg.yml", "macos-intel-monterey.yml")}
         self.assertEqual(set(on["workflow_run"]["workflows"]), build_names)
         self.assertEqual(set(draft_release.BUILDS), build_names)
         concurrency = WORKFLOWS["draft-release.yml"]["concurrency"]
@@ -195,22 +196,39 @@ class ReleasePipelineTests(unittest.TestCase):
         script = (ROOT / "tools/play_upload.py").read_text(encoding="utf-8")
         self.assertIn('REFUSED_TRACKS = ("production",)', script)
 
-    def test_macos_requirements_are_pinned_with_hashes(self) -> None:
-        text = (ROOT / "packaging/macos/build-requirements.txt").read_text(encoding="utf-8")
-        requirements = re.split(r"\n(?=\S)", "\n".join(line for line in text.splitlines() if not line.startswith("#")).strip())
-        self.assertGreaterEqual(len(requirements), 13)
-        for requirement in requirements:
-            with self.subTest(requirement=requirement.split()[0]):
-                self.assertRegex(requirement, r"^[A-Za-z0-9_.-]+==[\w.]+ \\")
-                self.assertRegex(requirement, r"--hash=sha256:[0-9a-f]{64}")
-        install = [s["run"] for s in steps("macos-dmg.yml", "build") if "pip install" in s.get("run", "")]
-        self.assertEqual(len(install), 1)
-        self.assertIn("--require-hashes -r packaging/macos/build-requirements.txt", install[0])
+    def test_build_requirements_are_pinned_with_hashes(self) -> None:
+        for target, workflow, least in (("macos", "macos-dmg.yml", 13), ("appimage", "linux-appimage.yml", 10)):
+            lock = f"packaging/{target}/build-requirements.txt"
+            text = (ROOT / lock).read_text(encoding="utf-8")
+            requirements = re.split(r"\n(?=\S)", "\n".join(line for line in text.splitlines() if not line.startswith("#")).strip())
+            self.assertGreaterEqual(len(requirements), least)
+            for requirement in requirements:
+                with self.subTest(lock=lock, requirement=requirement.split()[0]):
+                    self.assertRegex(requirement, r"^[A-Za-z0-9_.-]+==[\w.]+ \\")
+                    self.assertRegex(requirement, r"--hash=sha256:[0-9a-f]{64}")
+            install = [s["run"] for s in steps(workflow, "build") if "pip install" in s.get("run", "")]
+            self.assertEqual(len(install), 1)
+            self.assertIn(f"--require-hashes -r {lock}", install[0])
+
+    def test_the_appimage_is_started_on_other_distributions(self) -> None:
+        job = WORKFLOWS["linux-appimage.yml"]["jobs"]["distributions"]
+        self.assertEqual(job["needs"], "build")
+        images = {entry["image"].split(":")[0] for entry in job["strategy"]["matrix"]["include"]}
+        self.assertEqual(images, {"debian", "fedora", "archlinux", "opensuse/tumbleweed"})
+        run = "\n".join(s.get("run", "") for s in job["steps"])
+        self.assertIn("--self-test", run)
+        self.assertIn("check_browser_host.py", run)
+        self.assertNotIn("permissions", job)
+        # Built on the oldest supported Ubuntu, so it needs only that glibc.
+        self.assertEqual(WORKFLOWS["linux-appimage.yml"]["jobs"]["build"]["runs-on"], "ubuntu-22.04")
 
     def test_dependabot_watches_every_pinned_ecosystem(self) -> None:
         config = yaml.safe_load((ROOT / ".github/dependabot.yml").read_text(encoding="utf-8"))
         watched = {(u["package-ecosystem"], u["directory"]): u for u in config["updates"]}
-        self.assertEqual(set(watched), {("github-actions", "/"), ("pip", "/packaging/macos"), ("gradle", "/android"), ("npm", "/extensions/e2e")})
+        self.assertEqual(set(watched), {
+            ("github-actions", "/"), ("pip", "/packaging/macos"), ("pip", "/packaging/appimage"),
+            ("gradle", "/android"), ("npm", "/extensions/e2e"),
+        })
         for update in watched.values():
             self.assertEqual(update["schedule"]["interval"], "weekly")
             self.assertEqual(len(update["groups"]), 1)

@@ -6,7 +6,7 @@ name: Draft release
 # published: a maintainer publishes on GitHub and promotes in Play Console.
 on:
   workflow_run:
-    workflows: [Tests, Build Linux Debian package, Build macOS DMGs, Build Intel Mac Monterey DMG]
+    workflows: [Tests, Build Linux Debian package, Build Linux AppImage, Build macOS DMGs, Build Intel Mac Monterey DMG]
     types: [completed]
   workflow_dispatch:
     inputs:

@@ -56,7 +56,9 @@ REPO = "Rj268/local-password"
 APK_CERT_SHA256 = "bb632177825face88f440d8acfa9a32b67f4d046be2e671f85edb28bde4e6ba7"
 # The Play upload key, registered with Google Play to replace the release key as upload key.
 UPLOAD_CERT_SHA256 = "5842131a068d29be7720e6852c473933a50d294d4d60d98e5826b43418bf73ce"
-BUILDS = ("Tests", "Build Linux Debian package", "Build macOS DMGs", "Build Intel Mac Monterey DMG")
+BUILDS = (
+    "Tests", "Build Linux Debian package", "Build Linux AppImage", "Build macOS DMGs", "Build Intel Mac Monterey DMG",
+)
 PUBLISHED_DEB_BUILD = "LocalPassword-linux-ubuntu-22.04"
 OTHER_DEB_BUILD = "LocalPassword-linux-ubuntu-24.04"
 SUMS = "SHA256SUMS.txt"
@@ -98,6 +100,7 @@ def release_files(version: str) -> dict[str, str]:
     """Published name -> artifact folder it comes from."""
     return {
         f"local-password_{version}_all.deb": PUBLISHED_DEB_BUILD,
+        f"LocalPassword-{version}-x86_64.AppImage": "LocalPassword-appimage",
         f"LocalPassword-{version}-macos15-arm64.dmg": "LocalPassword-macos15-arm64",
         f"LocalPassword-{version}-macos15-x86_64.dmg": "LocalPassword-macos15-x86_64",
         f"LocalPassword-{version}-macos12-x86_64.dmg": "LocalPassword-macos12-x86_64",
@@ -136,6 +139,7 @@ def release_notes(version: str, version_code: int, section: str) -> str:
 ## Downloads
 - **Windows:** extract the entire `LocalPassword-windows.zip` into a fresh folder and run **Install Local Password.cmd**. Python is bundled.
 - **Linux:** install `local-password_{version}_all.deb` with APT (`sudo apt install ./local-password_{version}_all.deb`). Package checks and smoke tests passed on Ubuntu 22.04 and 24.04.
+- **Any other Linux (64-bit):** download `LocalPassword-{version}-x86_64.AppImage`, make it executable (`chmod +x LocalPassword-{version}-x86_64.AppImage`) and run it. It needs glibc 2.35 or newer (Ubuntu 22.04, Debian 12, Fedora 36 or later; Arch; openSUSE Tumbleweed). It started and passed its self-test on Ubuntu 22.04, Debian 12, Fedora, Arch and openSUSE Tumbleweed.
 - **macOS 15+:** choose `arm64` for Apple Silicon or `x86_64` for Intel.
 - **Intel macOS 12+:** the `macos12-x86_64` DMG is **experimental**. Its binary compatibility checks passed, but runtime testing used macOS 15.
 - **Android:** use the signed APK for direct installation. It needs Android 8.0+, and the version code is {version_code}.

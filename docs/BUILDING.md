@@ -48,7 +48,7 @@ coverage run -m unittest discover -s tests -t . && coverage report
 - `theme.py` — the desktop colour palette and the stylesheets built from it. `tests/test_theme.py` checks the brand colours against Android, the browser extension and the website.
 - `random_password_generator.py` — the generator and command line.
 
-`password_app` re-exports the names that moved, so `password_app.SavedPassword` and similar still work. New files must be added to `packaging/build-deb.sh` and `packaging/linux/verify-package.py`, and to the hidden imports in `packaging/windows/build.sh`, `packaging/macos/LocalPassword.spec`, `extensions/build_native_host.py` and the Windows check in `.github/workflows/tests.yml`. `tests/test_desktop_modules.py` fails if any of those lists misses a module the app imports.
+`password_app` re-exports the names that moved, so `password_app.SavedPassword` and similar still work. New files must be added to `packaging/build-deb.sh` and `packaging/linux/verify-package.py`, and to the hidden imports in `packaging/windows/build.sh`, `packaging/macos/LocalPassword.spec`, `packaging/appimage/LocalPassword.spec`, `extensions/build_native_host.py` and the Windows check in `.github/workflows/tests.yml`. `tests/test_desktop_modules.py` fails if any of those lists misses a module the app imports.
 
 ## Translations
 
@@ -73,6 +73,8 @@ sh packaging/build-deb.sh
 GUI tests require a display or Xvfb. The package workflow validates Ubuntu 22.04 and 24.04. Native Wayland clipboard behavior needs separate testing.
 
 The package uses the last commit's time for file dates (or `SOURCE_DATE_EPOCH` if set), so the same commit builds the same `.deb`. Before a release, `python3 packaging/linux/verify-package.py` checks its file list and `lintian -I --pedantic dist/local-password_VERSION_all.deb` should print nothing. The only override, in `usr/share/lintian/overrides/local-password`, covers the wordlist and its license, which the app reads at run time from `usr/share/local-password/`.
+
+The AppImage for other distributions is built with `bash packaging/appimage/build.sh` on Ubuntu 22.04, in a virtual environment that uses the system's PyGObject; [packaging/appimage/README.md](../packaging/appimage/README.md) has the steps. It needs `squashfs-tools` and `xvfb`, and starts the finished AppImage to check it.
 
 ## Windows
 
