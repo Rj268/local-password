@@ -13,12 +13,14 @@ Planned as three releases. When one is tagged, rename its heading to `## [VERSIO
 - Android can check your passwords against known breaches, like the desktop: only when you tap **Check breaches**, and only a 5-character hash prefix leaves the phone.
 - Browser fill is a real feature: every desktop build ships its helper, and **Settings → Browser fill** sets it up for your browsers in one step.
 - Wi-Fi transfer keeps the pairing code off the network: both devices run a password-authenticated key exchange, and the vault travels encrypted with the key it gives.
+- Linux beyond Ubuntu: one AppImage runs on Debian, Fedora, Arch, openSUSE and most other 64-bit distributions, with nothing to install.
 
 #### New
 
 - Android: **Vault → Check breaches** asks Have I Been Pwned whether your passwords appear in known leaks, after a confirmation that says what is sent. Only the first five characters of each password's SHA-1 hash are sent, with padded answers; results are kept until the vault locks, found passwords show a warning, and a **breached** filter lists them. The desktop and Android share the same test cases. The privacy policy and the in-app privacy information say so.
 - Desktop: **Settings → Browser fill → Set up browser fill** registers the browser fill helper with Chrome, Chromium, Brave, Edge and Firefox for your user, and **Remove** undoes it. The helper now ships with the Windows ZIP, the macOS app and the Linux package, so there is nothing to build by hand.
-- The browser extension carries the app's version number, and its development build always has the same Chromium ID, so the app knows which extension to allow.
+- The browser extension carries the app's version number, and its development build always has the same Chromium ID, so the app knows which extension to allow. Browser fill also allows the Chrome Web Store version of the extension.
+- Linux: an AppImage, `LocalPassword-1.36.0-x86_64.AppImage`, runs on any 64-bit distribution with glibc 2.35 or newer (Debian 12+, Fedora 36+, Arch, openSUSE Tumbleweed, Mint 21+), with nothing to install. Browser fill works from it too. The Debian package stays for Ubuntu and Debian.
 - **Settings → About → Tell a friend** copies the address of the project website, in the app's language, on the desktop and Android. Nothing is sent and the link carries no tracking. The extension's homepage link points to the website too.
 
 #### Security
@@ -34,6 +36,7 @@ Planned as three releases. When one is tagged, rename its heading to `## [VERSIO
 - A nightly workflow runs the Android device tests on an emulator and checks that the shrunk release build installs and starts.
 - The Tests workflow loads the built extension in a real Chromium with Playwright and fills a local HTTPS page through a stand-in native host.
 - The project website (https://rj268.github.io/local-password/) is published from `site/` by the **Website** workflow whenever it changes on `main`. It has link-preview and search metadata, a sitemap, and one direct download button per system; `tests/test_site.py` checks that the download links, the JSON-LD version and the README agree.
+- The **Build Linux AppImage** workflow builds the AppImage on Ubuntu 22.04 with hash-pinned Python packages and a hash-pinned AppImage runtime, signs an attestation, and starts it on Debian 12, Fedora, Arch and openSUSE Tumbleweed. **Draft release** waits for it and attaches the AppImage. `tools/lock_macos_requirements.py` is now `tools/lock_build_requirements.py macos|appimage`.
 - The old Windows browser preview kit (`register-windows.ps1` and its ZIP) is gone; the Windows ZIP ships the helper and the app registers it.
 
 ### 1.35.0

@@ -19,9 +19,12 @@ Google Play and the GitHub or Zapstore APK are signed with different keys, so on
 | macOS | Separate macOS 15+ DMGs for Apple Silicon and Intel. Drag the app into Applications. Builds are not Developer ID signed or notarized. |
 | Intel macOS 12+ | Experimental Monterey DMG; validation on a newer runner does not establish compatibility on a real Monterey Mac. |
 | Linux | Debian package validated on Ubuntu 22.04 and 24.04. APT installs system dependencies. |
+| Other Linux | From 1.36.0, an AppImage for any 64-bit distribution with glibc 2.35 or newer (Debian 12+, Fedora 36+, Arch, openSUSE Tumbleweed, Mint 21+). Nothing to install; Python and GTK are inside. |
 | Android | Android 8.0+ (API 26), with biometric unlock, passphrase fallback, and Autofill. |
 
 On Linux, run `sudo apt install ./local-password_VERSION_all.deb` from the download folder, replacing `VERSION` with the downloaded version. Launch **Local Password** from the application menu or run `local-password`.
+
+On other distributions, make the AppImage executable and run it: `chmod +x LocalPassword-VERSION-x86_64.AppImage`, then `./LocalPassword-VERSION-x86_64.AppImage` ([details](packaging/appimage/README.md)).
 
 ## Features
 

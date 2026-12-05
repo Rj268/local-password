@@ -1,0 +1,4 @@
+#!/bin/sh
+# The AppImage runtime starts this with APPDIR set to where the image is mounted.
+HERE=${APPDIR:-$(dirname "$(readlink -f "$0")")}
+exec "$HERE/usr/lib/local-password/LocalPassword" "$@"

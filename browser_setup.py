@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shlex
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -19,8 +20,9 @@ NAME = "app.localpassword.browser"
 FIREFOX_ID = "browser@localpassword.app"
 # The development build's ID, fixed by the public key extensions/build.py puts in its manifest.
 CHROMIUM_DEVELOPMENT_ID = "cnkniohdnbolmkjadoefbbbpdbbajdip"
-# IDs the Chrome Web Store and Edge Add-ons assign; add each one when its listing is approved.
-CHROMIUM_STORE_IDS: tuple[str, ...] = ()
+# IDs the Chrome Web Store and Edge Add-ons assign. Chrome, Brave and Edge users who
+# install from the Chrome Web Store get the first. Add an Edge Add-ons ID if one is made.
+CHROMIUM_STORE_IDS: tuple[str, ...] = ("dmadlnapjlnlelfkemhlpomgnifffjkl",)
 
 HOST_NAMES = {"win32": "LocalPasswordBrowser.exe"}
 DEFAULT_HOST_NAME = "LocalPasswordBrowser"
@@ -139,12 +141,43 @@ def registered_host(browser: Browser, places: Places | None = None) -> Path | No
         return None
 
 
+def appimage_host(appimage: str, data_home: Path | None = None) -> Path:
+    """A launcher at a fixed place that starts this AppImage as the browser fill helper.
+
+    An AppImage is mounted at a new temporary folder each time it runs, so the
+    browsers are pointed at this script instead. It is rewritten whenever the
+    AppImage file has moved, and only the user can change it.
+    """
+    data_home = data_home or Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
+    path = data_home / "local-password" / "local-password-browser-host"
+    script = (
+        "#!/bin/sh\n"
+        "# Written by Local Password (Settings → Browser fill): starts its AppImage as the browser fill helper.\n"
+        f'exec {shlex.quote(appimage)} --browser-host "$@"\n'
+    )
+    try:
+        current = path.read_text(encoding="utf-8")
+    except OSError:
+        current = ""
+    if current != script or (path.stat().st_mode & 0o777) != 0o700:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = path.with_name(path.name + ".tmp")
+        temporary.write_text(script, encoding="utf-8")
+        os.chmod(temporary, 0o700)
+        os.replace(temporary, path)
+    return path
+
+
 def bundled_host(*, frozen: bool | None = None, executable: str | None = None) -> Path | None:
     """The helper that ships with this copy of the app, or None when running from source without one."""
     frozen = getattr(sys, "frozen", False) if frozen is None else frozen
     executable = executable or sys.executable
     name = HOST_NAMES.get(sys.platform, DEFAULT_HOST_NAME)
     candidates = []
+    appimage = os.environ.get("APPIMAGE", "")
+    if frozen and sys.platform.startswith("linux") and appimage and Path(appimage).is_file():
+        # The Linux AppImage is its own helper, started with --browser-host.
+        return appimage_host(appimage)
     if frozen:
         # Windows and macOS builds put it next to the app's own executable.
         candidates.append(Path(executable).resolve().parent / name)

@@ -24,10 +24,11 @@ The name and summary come from `extensions/_locales/` (`extName`,
 `extDescription`), so each store shows them in the browser's language. Use
 `listing/<language>/description.txt` as the long description.
 
-The store assigns a new extension ID. Once the listing is approved, add that
-ID to `CHROMIUM_STORE_IDS` in `browser_setup.py` so **Settings → Browser fill**
-allows it, and release the desktop app; the Firefox ID stays
-`browser@localpassword.app`. Store ZIPs leave out the development key, so they
+The store assigns a new extension ID when the package is first uploaded, before
+review. The Chrome Web Store ID is `dmadlnapjlnlelfkemhlpomgnifffjkl`, in
+`CHROMIUM_STORE_IDS` in `browser_setup.py` from 1.36.0, so **Settings → Browser
+fill** allows it. Submit the listing for review once a desktop release carrying
+the ID is published. The Firefox ID stays `browser@localpassword.app`. Store ZIPs leave out the development key, so they
 do not take the development ID.
 
 ### Chrome Web Store privacy tab

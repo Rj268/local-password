@@ -1,0 +1,107 @@
+name: Build Linux AppImage
+
+# One file that runs on most Linux distributions: Python, GTK and every library
+# except glibc, libxcb and the Wayland client come inside it. Built on Ubuntu
+# 22.04, so it needs glibc 2.35 or newer, then started on other distributions.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths:
+      - '.github/workflows/linux-appimage.yml'
+      - 'packaging/appimage/**'
+      - 'packaging/macos/launcher.py'
+      - 'tools/third_party_notices.py'
+      - 'browser_setup.py'
+  pull_request:
+    paths:
+      - '.github/workflows/linux-appimage.yml'
+      - 'packaging/appimage/**'
+      - 'packaging/macos/launcher.py'
+      - 'tools/third_party_notices.py'
+      - 'browser_setup.py'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the system GTK and build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-venv python3-gi python3-gi-cairo gir1.2-gtk-3.0 squashfs-tools xvfb
+      - name: Install the pinned Python build packages
+        run: |
+          # PyGObject and pycairo come from Ubuntu with GTK; everything else is pinned by hash.
+          python3 -m venv --system-site-packages "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/python" -m pip install --require-hashes -r packaging/appimage/build-requirements.txt
+      - name: Build and check the AppImage
+        run: PYTHON="$RUNNER_TEMP/venv/bin/python" bash packaging/appimage/build.sh
+      - name: Sign where the AppImage was built
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: dist/appimage/*.AppImage
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: LocalPassword-appimage
+          path: |
+            dist/appimage/*.AppImage
+            dist/appimage/SHA256SUMS.txt
+            dist/appimage/smoke-test.json
+          if-no-files-found: error
+          retention-days: 14
+
+  distributions:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: debian:12
+            install: apt-get update && apt-get install -y --no-install-recommends xvfb xauth fonts-dejavu-core python3 libwayland-client0 libwayland-cursor0 libwayland-egl1
+          - image: fedora:latest
+            install: dnf install -y xorg-x11-server-Xvfb xorg-x11-xauth dejavu-sans-fonts python3 libwayland-client libwayland-cursor libwayland-egl
+          - image: archlinux:latest
+            install: pacman -Syu --noconfirm xorg-server-xvfb xorg-xauth ttf-dejavu python wayland
+          - image: opensuse/tumbleweed:latest
+            install: zypper --non-interactive install xvfb-run xauth dejavu-fonts python3 libwayland-client0 libwayland-cursor0 libwayland-egl1
+    name: Starts on ${{ matrix.image }}
+    runs-on: ubuntu-24.04
+    container: ${{ matrix.image }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: tools
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: LocalPassword-appimage
+          path: appimage
+      - name: Install a display server and fonts, as a desktop has
+        run: ${{ matrix.install }}
+      - name: Start the AppImage and run its self-test
+        run: |
+          image=$(ls appimage/*.AppImage)
+          chmod +x "$image"
+          export APPIMAGE_EXTRACT_AND_RUN=1 HOME="$RUNNER_TEMP/home"
+          mkdir -p "$HOME"
+          xvfb-run -a "$image" --self-test "$RUNNER_TEMP/report.json" 2> "$RUNNER_TEMP/stderr.txt" || { cat "$RUNNER_TEMP/stderr.txt"; exit 1; }
+          cat "$RUNNER_TEMP/stderr.txt"
+          grep -q '"result": "passed"' "$RUNNER_TEMP/report.json"
+          # Libraries from the image must work with this system's settings, without warnings.
+          if grep -E 'Fontconfig (error|warning)|Gtk-WARNING|cannot open shared object' "$RUNNER_TEMP/stderr.txt"; then exit 1; fi
+          python3 tools/check_browser_host.py "$image" --browser-host

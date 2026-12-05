@@ -16,6 +16,18 @@ updates:
       macos-build:
         patterns: ['*']
 
+  - package-ecosystem: pip
+    directory: /packaging/appimage
+    schedule:
+      interval: weekly
+    groups:
+      appimage-build:
+        patterns: ['*']
+    ignore:
+      # The AppImage is built with Ubuntu 22.04's Python 3.10; pycparser 3.12 needs 3.11.
+      - dependency-name: pycparser
+        versions: ['>=3.12']
+
   - package-ecosystem: npm
     directory: /extensions/e2e
     schedule:
