@@ -19,7 +19,7 @@ Planned as three releases. When one is tagged, rename its heading to `## [VERSIO
 
 - Android: **Vault → Check breaches** asks Have I Been Pwned whether your passwords appear in known leaks, after a confirmation that says what is sent. Only the first five characters of each password's SHA-1 hash are sent, with padded answers; results are kept until the vault locks, found passwords show a warning, and a **breached** filter lists them. The desktop and Android share the same test cases. The privacy policy and the in-app privacy information say so.
 - Desktop: **Settings → Browser fill → Set up browser fill** registers the browser fill helper with Chrome, Chromium, Brave, Edge and Firefox for your user, and **Remove** undoes it. The helper now ships with the Windows ZIP, the macOS app and the Linux package, so there is nothing to build by hand.
-- The browser extension carries the app's version number, and its development build always has the same Chromium ID, so the app knows which extension to allow.
+- The browser extension carries the app's version number, and its development build always has the same Chromium ID, so the app knows which extension to allow. Browser fill also allows the Chrome Web Store version of the extension.
 - Linux: an AppImage, `LocalPassword-1.36.0-x86_64.AppImage`, runs on any 64-bit distribution with glibc 2.35 or newer (Debian 12+, Fedora 36+, Arch, openSUSE Tumbleweed, Mint 21+), with nothing to install. Browser fill works from it too. The Debian package stays for Ubuntu and Debian.
 - **Settings → About → Tell a friend** copies the address of the project website, in the app's language, on the desktop and Android. Nothing is sent and the link carries no tracking. The extension's homepage link points to the website too.
 

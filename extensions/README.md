@@ -60,7 +60,8 @@ Websites can read values entered into their own forms, just as when you type.
    manifest carries a public key, so the ID is always
    `cnkniohdnbolmkjadoefbbbpdbbajdip`, the one the app registers. The store
    ZIPs leave the key out; each store assigns its own ID, which goes in
-   `CHROMIUM_STORE_IDS` in `browser_setup.py` once a listing is approved.
+   `CHROMIUM_STORE_IDS` in `browser_setup.py`. The Chrome Web Store ID is
+   `dmadlnapjlnlelfkemhlpomgnifffjkl`.
 3. In Firefox, use `about:debugging`, **This Firefox**, **Load Temporary
    Add-on**, and select `dist/extensions/firefox/manifest.json`. Temporary
    loading ends on browser restart. The ID is `browser@localpassword.app`.

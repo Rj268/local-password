@@ -41,9 +41,10 @@ class ManifestTests(unittest.TestCase):
         self.assertEqual(data["name"], "app.localpassword.browser")
         self.assertEqual(data["type"], "stdio")
         self.assertEqual(data["path"], "/opt/host")
-        self.assertEqual(
-            data["allowed_origins"][0], f"chrome-extension://{browser_setup.CHROMIUM_DEVELOPMENT_ID}/"
-        )
+        self.assertEqual(data["allowed_origins"], [
+            f"chrome-extension://{browser_setup.CHROMIUM_DEVELOPMENT_ID}/",
+            "chrome-extension://dmadlnapjlnlelfkemhlpomgnifffjkl/",
+        ])
         self.assertNotIn("allowed_extensions", data)
 
     def test_firefox_allows_its_fixed_id(self) -> None:
@@ -182,6 +183,9 @@ class ExtensionBuildTests(unittest.TestCase):
     def test_store_ids_are_well_formed(self) -> None:
         for value in (browser_setup.CHROMIUM_DEVELOPMENT_ID, *browser_setup.CHROMIUM_STORE_IDS):
             self.assertTrue(browser_setup.valid_chromium_id(value), value)
+        # The Chrome Web Store listing's ID, allowed alongside the development build.
+        self.assertIn("dmadlnapjlnlelfkemhlpomgnifffjkl", browser_setup.CHROMIUM_STORE_IDS)
+        self.assertEqual(len(set(browser_setup.CHROMIUM_STORE_IDS)), len(browser_setup.CHROMIUM_STORE_IDS))
 
 
 if __name__ == "__main__":

@@ -20,8 +20,9 @@ NAME = "app.localpassword.browser"
 FIREFOX_ID = "browser@localpassword.app"
 # The development build's ID, fixed by the public key extensions/build.py puts in its manifest.
 CHROMIUM_DEVELOPMENT_ID = "cnkniohdnbolmkjadoefbbbpdbbajdip"
-# IDs the Chrome Web Store and Edge Add-ons assign; add each one when its listing is approved.
-CHROMIUM_STORE_IDS: tuple[str, ...] = ()
+# IDs the Chrome Web Store and Edge Add-ons assign. Chrome, Brave and Edge users who
+# install from the Chrome Web Store get the first. Add an Edge Add-ons ID if one is made.
+CHROMIUM_STORE_IDS: tuple[str, ...] = ("dmadlnapjlnlelfkemhlpomgnifffjkl",)
 
 HOST_NAMES = {"win32": "LocalPasswordBrowser.exe"}
 DEFAULT_HOST_NAME = "LocalPasswordBrowser"
