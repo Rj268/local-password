@@ -29,7 +29,8 @@ a = Analysis(
                         'icons': ['Adwaita', 'hicolor'], 'themes': ['Adwaita'],
                         'languages': ['en', 'es']}},
     runtime_hooks=[str(root / 'packaging/appimage/runtime.py')],
-    excludes=['tkinter', 'pytest'], noarchive=False,
+    # Ubuntu 22.04's own pkg_resources lacks its vendored packages; the app does not use it.
+    excludes=['tkinter', 'pytest', 'pkg_resources'], noarchive=False,
 )
 pyz = PYZ(a.pure)
 # One program: the browser fill helper is the same file started with --browser-host.
