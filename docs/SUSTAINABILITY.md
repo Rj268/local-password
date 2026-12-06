@@ -6,8 +6,7 @@ signing, store accounts, and an independent security review.
 
 ## How to help
 
-- **PayPal:** [paypal.me/rjsamuelii](https://paypal.me/rjsamuelii), any amount. The page shows the
-  maintainer's name, Ronnie Samuel II.
+- **PayPal:** [paypal.me/rjsamuelii](https://paypal.me/rjsamuelii), any amount.
 - **Bitcoin:** `1JfEq76mTfXX1JNNqjntmn74WQFYCfviUD`. Check the whole address in your wallet
   before you send.
 - **Without money:** report bugs, try the browser extension in Brave, check
@@ -35,7 +34,7 @@ conversion vary by country.
 
 | Cost | Price | Why | Paid yet |
 | --- | --- | --- | --- |
-| [Apple Developer Program](https://developer.apple.com/programs/) | US$99 a year | Developer ID signing and notarization, so macOS opens the app without a warning | No |
+| [Apple Developer Program](https://developer.apple.com/programs/) | US$99 a year | Developer ID signing and notarization, so macOS opens the app without a warning | Yes |
 | [Certum Open Source Code Signing](https://shop.certum.eu/code-signing.html) | €25–€69 a year (€49 in the cloud) | Signed Windows builds, so SmartScreen learns the publisher | No |
 | [Google Play](https://support.google.com/googleplay/android-developer/answer/6112435) registration | US$25 once | Publishing the Android app on Play | No |
 | [Chrome Web Store](https://github.com/GoogleChrome/webstore-docs/blob/master/publish.md) registration | US$5 once | Publishing the browser extension for Chrome, Brave, and Edge | No |
