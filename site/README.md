@@ -11,6 +11,13 @@ until it has its own domain. To move to that domain, change `SITE_URL` in `tests
 `WEBSITE_URL` in `page_settings.py`, `website_address` in both Android
 `strings.xml` files and `homepage_url` in `extensions/build.py`.
 
+The logo is the official app artwork, `packaging/branding/app-icon.png`.
+`python3 tools/make_site_icons.py` makes every size the site uses from it:
+`logo.webp` and `logo.png` (hero), `logo-64.png` (header and footer),
+`favicon.ico`, `favicon-32.png`, `apple-touch-icon.png` and `icon-192.png`
+(with `logo.png`, the icons in `site.webmanifest` and `es/site.webmanifest`).
+`icon.svg` is an older hand-drawn copy that nothing uses any more.
+
 `og.png` and `es/og.png` are the 1200 × 630 link-preview images, rendered from
 `tools/feature_graphic.html?size=share` (add `&lang=es` for Spanish).
 

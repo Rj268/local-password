@@ -91,7 +91,9 @@ class SiteTests(unittest.TestCase):
                 href = anchor["href"]
                 with self.subTest(lang=lang, href=href):
                     parts = urlsplit(href)
-                    if parts.scheme:
+                    if parts.scheme == "mailto":
+                        self.assertEqual(href, "mailto:rj268.dev@proton.me")
+                    elif parts.scheme:
                         self.assertEqual(parts.scheme, "https")
                     elif href.startswith("#"):
                         self.assertIn(href[1:], page.ids())
