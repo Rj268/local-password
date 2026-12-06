@@ -121,6 +121,14 @@ jobs:
           for setting in window_animation_scale transition_animation_scale animator_duration_scale; do
             "$adb" shell settings put global "$setting" 0
           done
+          # Right after boot, Google Play services keeps pushing feature flags to the system. Each
+          # push can restart Android's autofill manager, which ends every open autofill session, so
+          # a fill the tests are halfway through is lost. Android's own test suites switch that
+          # syncing off the same way.
+          "$adb" shell device_config set_sync_disabled_for_tests persistent
+          echo "Flag syncing: $("$adb" shell device_config get_sync_disabled_for_tests | tr -d '\r')"
+          # Autofill's own log, so a lost session shows why in the kept logcat.
+          "$adb" shell cmd autofill set log_level verbose
       - name: Device tests (without fingerprint confirmation)
         timeout-minutes: 30
         working-directory: android
