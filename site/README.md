@@ -4,10 +4,9 @@ A static page in English (`index.html`) and Spanish (`es/index.html`), with no
 scripts, cookies, analytics, web fonts or third-party content. The only
 `<script>` is a JSON-LD data block that browsers never run.
 
-`.github/workflows/site.yml` publishes this folder to GitHub Pages at
-https://rj268.github.io/local-password/ whenever it changes on `main`. It needs
-**Settings → Pages → Source: GitHub Actions** in the repository. To move to a
-custom domain later, change `SITE_URL` in `tests/test_site.py`, the canonical,
+The site is not published from this repository: upload this folder as it is
+to any static host. Its addresses still say https://rj268.github.io/local-password/
+until it has its own domain. To move to that domain, change `SITE_URL` in `tests/test_site.py`, the canonical,
 `og:` and JSON-LD addresses in both pages, `sitemap.xml`, `robots.txt`,
 `WEBSITE_URL` in `page_settings.py`, `website_address` in both Android
 `strings.xml` files and `homepage_url` in `extensions/build.py`.

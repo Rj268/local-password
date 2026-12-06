@@ -77,18 +77,7 @@ class ReleasePipelineTests(unittest.TestCase):
             for job, body in workflow["jobs"].items():
                 with self.subTest(workflow=name, job=job):
                     signs = any(s.get("uses", "").startswith(ATTEST) for s in body["steps"])
-                    publishes_site = (name, job) == ("site.yml", "deploy")
-                    self.assertEqual("id-token" in body.get("permissions", {}), signs or publishes_site)
-
-    def test_the_website_deploys_only_from_main_and_runs_no_repository_code(self) -> None:
-        site = WORKFLOWS["site.yml"]
-        self.assertEqual(set(triggers("site.yml")), {"push", "workflow_dispatch"})
-        self.assertEqual(triggers("site.yml")["push"]["branches"], ["main"])
-        deploy = site["jobs"]["deploy"]
-        self.assertEqual(deploy["permissions"], {"pages": "write", "id-token": "write"})
-        self.assertEqual(deploy["if"], "github.ref == 'refs/heads/main'")
-        self.assertEqual([s["uses"].split("@")[0] for s in deploy["steps"]], ["actions/deploy-pages"])
-        self.assertNotIn("permissions", site["jobs"]["build"])
+                    self.assertEqual("id-token" in body.get("permissions", {}), signs)
 
     def test_draft_release_follows_the_tag_builds_from_main(self) -> None:
         on = triggers("draft-release.yml")

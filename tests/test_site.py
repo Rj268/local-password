@@ -13,7 +13,7 @@ from urllib.parse import urlsplit
 ROOT = Path(__file__).resolve().parents[1]
 SITE = ROOT / "site"
 PAGES = {"en": SITE / "index.html", "es": SITE / "es/index.html"}
-# Where .github/workflows/site.yml publishes site/.
+# The address the pages name for themselves; site/README.md lists where else to change it.
 SITE_URL = "https://rj268.github.io/local-password/"
 
 
