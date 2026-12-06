@@ -275,7 +275,8 @@ def ready(tag: str, automatic: bool, gh: Run = run) -> bool:
 def check_apk(apk: Path, gh: Run = run) -> None:
     if not apk.is_file():
         raise ReleaseError(f"{apk} does not exist.")
-    certs = gh(apksigner(), "verify", "--print-certs", str(apk))
+    # Tools run from the repository root, so a path relative to the caller's folder would miss.
+    certs = gh(apksigner(), "verify", "--print-certs", str(apk.resolve()))
     if f"certificate SHA-256 digest: {APK_CERT_SHA256}" not in certs:
         raise ReleaseError(f"{apk.name} is not signed with the release key ({APK_CERT_SHA256[:16]}…).")
 
@@ -284,7 +285,8 @@ def bundle_signer(aab: Path, gh: Run = run) -> str:
     """The SHA-256 of the certificate that signed an app bundle, as lowercase hex."""
     if not aab.is_file():
         raise ReleaseError(f"{aab} does not exist.")
-    found = re.search(r"SHA256:\s*([0-9A-Fa-f:]{95})", gh("keytool", "-printcert", "-jarfile", str(aab)))
+    # keytool runs from the repository root; the workflow passes a path relative to tag/android.
+    found = re.search(r"SHA256:\s*([0-9A-Fa-f:]{95})", gh("keytool", "-printcert", "-jarfile", str(aab.resolve())))
     if not found:
         raise ReleaseError(f"{aab.name} is not signed.")
     return found.group(1).replace(":", "").lower()
