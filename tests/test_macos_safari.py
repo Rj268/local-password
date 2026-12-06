@@ -9,6 +9,7 @@ from __future__ import annotations
 import multiprocessing.connection as mp
 import plistlib
 import re
+import sys
 import unittest
 from pathlib import Path
 
@@ -41,12 +42,18 @@ class SafariExtensionTests(unittest.TestCase):
         self.assertEqual(errors, set(browser_bridge.ERRORS))
 
     def test_the_swift_handshake_is_pythons(self) -> None:
+        # The handshake of Python 3.12 and later, which both Mac builds bundle.
         client = read(SAFARI / "BridgeClient.swift")
-        self.assertEqual(swift_string(client, "challenge").encode(), mp._CHALLENGE)
-        self.assertEqual(swift_string(client, "welcome").encode(), mp._WELCOME)
-        self.assertEqual(swift_string(client, "failure").encode(), mp._FAILURE)
+        self.assertEqual(swift_string(client, "challenge"), "#CHALLENGE#")
+        self.assertEqual(swift_string(client, "welcome"), "#WELCOME#")
+        self.assertEqual(swift_string(client, "failure"), "#FAILURE#")
         self.assertEqual(swift_string(client, "digest"), "{sha256}")
-        self.assertIn(f"static let randomLength = {mp.MESSAGE_LENGTH}", client)
+        self.assertIn("static let randomLength = 40", client)
+        if sys.version_info >= (3, 12):
+            self.assertEqual(mp._CHALLENGE, b"#CHALLENGE#")
+            self.assertEqual(mp._WELCOME, b"#WELCOME#")
+            self.assertEqual(mp._FAILURE, b"#FAILURE#")
+            self.assertEqual(mp.MESSAGE_LENGTH, 40)
 
     def test_the_extension_bundle_names_its_handler_and_the_app_group(self) -> None:
         handler = read(SAFARI / "SafariWebExtensionHandler.swift")
