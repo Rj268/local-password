@@ -48,20 +48,25 @@ class VaultSyncTest {
 
     @Test
     fun receivingAnOversizedVaultSaysItIsTooLarge() {
-        // A version 1 sender: it refuses version 2, then announces more than the limit.
+        // A sender that knows the code, then announces more than the limit.
         java.net.ServerSocket(0, 2, java.net.InetAddress.getByName("127.0.0.1")).use { server ->
             val answer = Thread {
-                val length = VaultSync.MAX_VAULT_BYTES + 1
-                val replies = listOf(
-                    "NO".toByteArray(Charsets.US_ASCII),
-                    "OK".toByteArray(Charsets.US_ASCII) +
-                        byteArrayOf((length ushr 24).toByte(), (length ushr 16).toByte(), (length ushr 8).toByte(), length.toByte())
-                )
-                for (reply in replies) {
-                    server.accept().use { connection ->
-                        connection.getInputStream().readNBytes(10)
-                        connection.getOutputStream().write(reply)
-                    }
+                server.accept().use { connection ->
+                    val input = connection.getInputStream()
+                    val hello = input.readNBytes(4 + TransferPake.SID_BYTES + TransferPake.POINT_BYTES)
+                    val sid = hello.copyOfRange(4, 4 + TransferPake.SID_BYTES)
+                    val receiverPoint = hello.copyOfRange(4 + TransferPake.SID_BYTES, hello.size)
+                    val scalar = TransferPake.randomBytes(32)
+                    val senderPoint = TransferPake.x25519(scalar, TransferPake.calculateGenerator("123456", sid))
+                    val key = TransferPake.sessionKey(sid, TransferPake.x25519(scalar, receiverPoint), receiverPoint, senderPoint)
+                    val output = connection.getOutputStream()
+                    output.write("OK".toByteArray(Charsets.US_ASCII) + senderPoint + TransferPake.senderTag(key))
+                    input.readNBytes(TransferPake.TAG_BYTES)
+                    val length = VaultSync.MAX_VAULT_BYTES + TransferPake.SEAL_OVERHEAD + 1
+                    output.write(
+                        "OK".toByteArray(Charsets.US_ASCII) +
+                            byteArrayOf((length ushr 24).toByte(), (length ushr 16).toByte(), (length ushr 8).toByte(), length.toByte())
+                    )
                 }
             }.also { it.start() }
             val error = assertThrows<VaultException> {
@@ -69,6 +74,53 @@ class VaultSyncTest {
             }
             assertTrue(error.message!!.contains("too large to receive"))
             answer.join(5_000)
+        }
+    }
+
+    @Test
+    fun aVersion1ReceiverIsRefusedWithoutCountingAGuess() {
+        // 1.32 and earlier send the code in the clear; 1.37.0 no longer answers that.
+        val offer = VaultSync.Offer("LPV2".toByteArray(Charsets.US_ASCII) + ByteArray(60), "123456", host = "127.0.0.1")
+        offer.start()
+        try {
+            java.net.Socket("127.0.0.1", offer.port).use { connection ->
+                connection.soTimeout = 5_000
+                connection.getOutputStream().write("LPS1123456".toByteArray(Charsets.US_ASCII))
+                assertArrayEquals("NO".toByteArray(Charsets.US_ASCII), connection.getInputStream().readNBytes(2))
+                assertEquals(-1, connection.getInputStream().read())
+            }
+            assertEquals(0, offer.wrongCodes)
+            assertFalse(offer.sent)
+        } finally {
+            offer.stop()
+        }
+    }
+
+    @Test
+    fun anOlderSenderIsNamedAndNeverSentTheCode() {
+        java.net.ServerSocket(0, 2, java.net.InetAddress.getByName("127.0.0.1")).use { server ->
+            val heard = java.util.Collections.synchronizedList(mutableListOf<String>())
+            val oldSender = Thread {
+                // What 1.32 does: read the 4-byte magic and refuse anything but LPS1.
+                server.soTimeout = 1_000
+                repeat(2) {
+                    val connection = try {
+                        server.accept()
+                    } catch (_: java.io.IOException) {
+                        return@Thread
+                    }
+                    connection.use {
+                        heard.add(String(it.getInputStream().readNBytes(4), Charsets.US_ASCII))
+                        it.getOutputStream().write("NO".toByteArray(Charsets.US_ASCII))
+                    }
+                }
+            }.also { it.start() }
+            val error = assertThrows<VaultException> {
+                VaultSync.receiveVault("123456", "127.0.0.1:${server.localPort}", 5_000)
+            }
+            oldSender.join(5_000)
+            assertEquals(VaultSync.refusedByOlderDevice(), error.message)
+            assertEquals(listOf("LPS2"), heard.toList())
         }
     }
 

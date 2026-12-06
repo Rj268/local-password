@@ -3110,3 +3110,8 @@ msgstr "Copia la dirección del sitio web de Local Password para compartirla. No
 
 msgid "website-language:en"
 msgstr "website-language:es"
+
+msgid ""
+"The other device refused the connection. "
+"If it has Local Password 1.32 or earlier, update it, then try again."
+msgstr "El otro dispositivo rechazó la conexión. Si tiene Local Password 1.32 o anterior, actualízalo y vuelve a intentarlo."

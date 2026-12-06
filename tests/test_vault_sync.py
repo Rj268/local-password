@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import secrets
 import socket
 import tempfile
 import threading
@@ -49,18 +50,24 @@ class VaultSyncTests(unittest.TestCase):
         self.assertNotIn("damaged", str(caught.exception))
 
     def test_receiving_an_oversized_vault_says_it_is_too_large(self) -> None:
-        # A version 1 sender: it refuses version 2, then announces more than the limit.
+        # A sender that knows the code, then announces more than the limit.
         server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         server.bind(("127.0.0.1", 0))
         server.listen(2)
         port = server.getsockname()[1]
 
         def answer() -> None:
-            for reply in (b"NO", b"OK" + (vault_sync.MAX_VAULT_BYTES + 1).to_bytes(4, "big")):
-                connection, _address = server.accept()
-                with connection:
-                    connection.recv(10)
-                    connection.sendall(reply)
+            connection, _address = server.accept()
+            with connection:
+                hello = vault_sync._read_exact(connection, 4 + vault_sync.SID_BYTES + vault_sync.POINT_BYTES) or b""
+                sid, receiver_point = hello[4:4 + vault_sync.SID_BYTES], hello[4 + vault_sync.SID_BYTES:]
+                scalar = secrets.token_bytes(32)
+                sender_point = vault_sync.x25519(scalar, vault_sync.calculate_generator("123456", sid))
+                key = vault_sync.session_key(sid, vault_sync.x25519(scalar, receiver_point), receiver_point, sender_point)
+                connection.sendall(b"OK" + sender_point + vault_sync._tag(key, vault_sync._SENDER_CONFIRMS))
+                vault_sync._read_exact(connection, vault_sync.TAG_BYTES)
+                too_long = vault_sync.MAX_VAULT_BYTES + vault_sync.SEAL_OVERHEAD + 1
+                connection.sendall(b"OK" + too_long.to_bytes(4, "big"))
 
         thread = threading.Thread(target=answer, daemon=True)
         thread.start()
@@ -321,40 +328,46 @@ class ProtocolVersionTests(unittest.TestCase):
         self.assertTrue(bytes(relay.sent).startswith(vault_sync.MAGIC_V2))
         self.assertNotIn(b"123456", bytes(relay.sent))
 
-    def test_a_version_1_receiver_still_gets_the_vault(self) -> None:
+    def test_a_version_1_receiver_is_refused_without_counting_a_guess(self) -> None:
+        # 1.32 and earlier send the code in the clear; 1.37.0 no longer answers that.
         offer = self._offer()
         with socket.create_connection(("127.0.0.1", offer.port), timeout=5) as connection:
             connection.sendall(b"LPS1123456")
-            self.assertEqual(vault_sync._read_exact(connection, 2), b"OK")
-            length = int.from_bytes(vault_sync._read_exact(connection, 4) or b"", "big")
-            self.assertEqual(vault_sync._read_exact(connection, length), self.payload)
+            self.assertEqual(vault_sync._read_exact(connection, 2), b"NO")
+            self.assertEqual(connection.recv(10), b"")
+        self.assertEqual(offer.wrong_codes, 0)
+        self.assertFalse(offer.sent)
+        self.assertFalse(offer.error)
 
-    def test_a_version_1_sender_is_reached_by_falling_back(self) -> None:
+    def test_an_older_sender_is_named_and_never_sent_the_code(self) -> None:
         server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         server.bind(("127.0.0.1", 0))
         server.listen(2)
+        server.settimeout(1)
         port = server.getsockname()[1]
         heard: list[bytes] = []
 
         def old_sender() -> None:
+            # What 1.32 does: read the 4-byte magic and refuse anything but LPS1.
             for _attempt in range(2):
-                connection, _address = server.accept()
+                try:
+                    connection, _address = server.accept()
+                except OSError:
+                    return
                 with connection:
-                    hello = vault_sync._read_exact(connection, 10) or b""
-                    heard.append(hello)
-                    if hello == b"LPS1123456":
-                        connection.sendall(b"OK" + len(self.payload).to_bytes(4, "big") + self.payload)
-                    else:
-                        connection.sendall(b"NO")
+                    heard.append(vault_sync._read_exact(connection, 4) or b"")
+                    connection.sendall(b"NO")
 
         thread = threading.Thread(target=old_sender, daemon=True)
         thread.start()
         try:
-            self.assertEqual(vault_sync.receive_vault("123456", f"127.0.0.1:{port}", timeout=5), self.payload)
+            with self.assertRaises(ValueError) as caught:
+                vault_sync.receive_vault("123456", f"127.0.0.1:{port}", timeout=5)
         finally:
             thread.join(timeout=5)
             server.close()
-        self.assertEqual([hello[:4] for hello in heard], [b"LPS2", b"LPS1"])
+        self.assertEqual(str(caught.exception), vault_sync.refused_by_older_device())
+        self.assertEqual(heard, [vault_sync.MAGIC_V2])
 
     def test_leaving_after_the_senders_answer_counts_as_a_guess(self) -> None:
         offer = self._offer()
