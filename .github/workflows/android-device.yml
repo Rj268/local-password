@@ -33,6 +33,10 @@ jobs:
     name: Emulator (API 35)
     runs-on: ubuntu-24.04
     timeout-minutes: 90
+    strategy:  # TEMPORARY: samples of the flaky autofill tests; remove before merging.
+      fail-fast: false
+      matrix:
+        sample: [1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -180,7 +184,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: android-device-reports
+          name: android-device-reports-${{ matrix.sample }}
           path: |
             android/app/build/reports/androidTests/
             android/app/build/outputs/androidTest-results/
