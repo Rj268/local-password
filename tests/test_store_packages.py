@@ -182,8 +182,6 @@ class StoreImageTests(unittest.TestCase):
         for locale in ("en-US", "es-419"):
             for folder, size in sizes.items():
                 shots = sorted((PLAY / locale / "images" / folder).glob("*.png"))
-                if not shots and folder == "tenInchScreenshots":
-                    continue
                 with self.subTest(locale=locale, folder=folder):
                     self.assertEqual([p.name for p in shots], [f"{n}.png" for n in range(1, 7)])
                 for path in shots:
