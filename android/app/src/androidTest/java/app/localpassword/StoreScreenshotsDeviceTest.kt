@@ -10,6 +10,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
+import java.util.regex.Pattern
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
@@ -185,15 +187,25 @@ class StoreScreenshotsDeviceTest {
         error("$name never appeared in the list")
     }
 
+    /**
+     * Puts the status bar in demo mode: 9:30, a full battery, Wi-Fi and nothing else. System UI
+     * can miss the first commands while it is still starting, so they are sent again until the
+     * status bar shows the demo clock.
+     */
     private fun showCleanStatusBar() {
         shell("settings put global sysui_demo_allowed 1")
         val demo = "am broadcast -a com.android.systemui.demo -e command"
-        shell("$demo enter")
-        shell("$demo clock -e hhmm 0930")
-        shell("$demo battery -e level 100 -e plugged false")
-        shell("$demo network -e wifi show -e level 4")
-        shell("$demo network -e mobile hide")
-        shell("$demo notifications -e visible false")
+        val demoClock = By.pkg("com.android.systemui").text(Pattern.compile("9:30.*"))
+        repeat(10) {
+            shell("$demo enter")
+            shell("$demo clock -e hhmm 0930")
+            shell("$demo battery -e level 100 -e plugged false")
+            shell("$demo network -e wifi show -e level 4")
+            shell("$demo network -e mobile hide")
+            shell("$demo notifications -e visible false")
+            if (device.wait(Until.hasObject(demoClock), 3_000)) return
+        }
+        error("The status bar never showed the demo clock")
     }
 
     private fun capture(language: Language, name: String) {

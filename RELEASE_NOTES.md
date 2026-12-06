@@ -6,7 +6,7 @@ All notable changes are listed here, newest first. Headings follow [Keep a Chang
 
 ## [1.36.0] - 2026-12-06
 
-Available on GitHub Releases for Windows, macOS, Linux (Debian package and, new, an AppImage) and Android, and on Google Play. This release brings together the work planned as 1.33.0, 1.34.0 and 1.35.0, which were not released on their own. Vaults keep the same file format, and 1.32.0 still opens a vault saved by 1.36.0.
+Available on GitHub Releases for Windows, macOS, Linux (Debian package and, new, an AppImage) and Android. This release brings together the work planned as 1.33.0, 1.34.0 and 1.35.0, which were not released on their own. Vaults keep the same file format, and 1.32.0 still opens a vault saved by 1.36.0.
 
 ### Highlights
 
