@@ -6,6 +6,11 @@ All notable changes are listed here, newest first. Headings follow [Keep a Chang
 
 For 1.37.0. Highlights are written when the release is cut.
 
+#### Added
+
+- Safari: the Mac app carries the browser extension for Safari. Turn it on in **Safari → Settings → Extensions**; it fills a login you approve in the open desktop app, as in the other browsers. It needs the signed Mac app.
+- The Mac builds can be signed with Developer ID and notarized by Apple, so macOS opens them without a warning, once the signing secrets are in place.
+
 #### Security
 
 - Wi-Fi transfer speaks only the key exchange that keeps the pairing code off the network. The older exchange, kept in 1.36.0 for devices on 1.32 and earlier, sent the code unencrypted and is gone on the desktop and Android: such a device is refused, without counting as a wrong code, and **Receive vault** says to update it.

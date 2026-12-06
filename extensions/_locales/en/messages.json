@@ -66,5 +66,9 @@
   "errorBusy": {
     "message": "A login request is open. Use Cancel pending request if its window is stuck.",
     "description": "Another request is still open."
+  },
+  "errorAppNotRunning": {
+    "message": "Open the Local Password app on this Mac, then try again.",
+    "description": "Safari only: the desktop app is not open, so nothing can answer the request."
   }
 }

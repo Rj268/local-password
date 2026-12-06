@@ -28,7 +28,7 @@ import folder_sync
 import random_password_generator as generator
 from theme import app_stylesheet, high_contrast_active
 import vault_sync
-from browser_bridge import BridgeServer, BrowserSession
+from browser_bridge import BridgeServer, BrowserSession, running_app_safari_folder
 from totp import MAX_TOTP_LENGTH, TOTP_KEY, clean_totp, entry_totp, grouped_code, totp_code
 from i18n import _, ngettext
 
@@ -593,6 +593,7 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         self.current = ""
         self._browser_session = BrowserSession()
         self._browser_bridge: BridgeServer | None = None
+        self._safari_bridge: BridgeServer | None = None
         self.folder_settings = folder_sync.load_settings()
         self.folder_outcome: folder_sync.SyncOutcome | None = None
         self._folder_syncing = False
@@ -1494,14 +1495,23 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
 
     def start_browser_bridge(self) -> bool:
         """Let the browser host ask this window for logins while it runs."""
-        self._browser_bridge = BridgeServer(vault_path().parent, self._browser_request_from_thread)
-        return self._browser_bridge.start()
+        busy = threading.Lock()
+        self._browser_bridge = BridgeServer(vault_path().parent, self._browser_request_from_thread, busy)
+        started = self._browser_bridge.start()
+        # The Mac app's Safari extension can only reach its app group folder.
+        safari = running_app_safari_folder()
+        if safari is not None:
+            self._safari_bridge = BridgeServer(safari, self._browser_request_from_thread, busy)
+            if not self._safari_bridge.start():
+                self._safari_bridge = None
+        return started
 
     def stop_browser_bridge(self) -> None:
-        bridge = self._browser_bridge
-        if bridge is not None:
-            bridge.stop()
-            self._browser_bridge = None
+        for bridge in (self._browser_bridge, self._safari_bridge):
+            if bridge is not None:
+                bridge.stop()
+        self._browser_bridge = None
+        self._safari_bridge = None
 
     def _browser_request_from_thread(self, origin: str) -> dict:
         from gi.repository import GLib
