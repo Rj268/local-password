@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Local Password — a password manager with no account and no cloud</title>
 <meta name="description" content="Generate passwords and keep logins in an encrypted vault on your own devices. No account, no Local Password server, no tracking. Windows, macOS, Linux and Android.">
@@ -23,6 +23,10 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Local Password logo and the words: An encrypted vault on your device. No account, no tracking, no ads.">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://rj268.github.io/local-password/og.png">
+<meta name="twitter:image:alt" content="Local Password logo and the words: An encrypted vault on your device. No account, no tracking, no ads.">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#151f1c" media="(prefers-color-scheme: dark)">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -46,14 +50,17 @@
   "image": "https://rj268.github.io/local-password/og.png"
 }
 </script>
-<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="site.webmanifest">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="top">
   <div class="wrap">
-    <a class="brand" href="./"><img src="icon.svg" alt="">Local Password</a>
+    <a class="brand" href="./"><img src="logo-64.png" width="32" height="32" alt="">Local Password</a>
     <nav aria-label="Sections">
       <ul>
         <li><a href="#features">Features</a></li>
@@ -62,7 +69,7 @@
         <li><a href="#download">Download</a></li>
       </ul>
     </nav>
-    <a href="es/" hreflang="es" lang="es">Español</a>
+    <a class="lang" href="es/" hreflang="es" lang="es">Español</a>
   </div>
 </header>
 
@@ -76,9 +83,12 @@
         <a class="button primary" href="#download">Download</a>
         <a class="button secondary" href="#security">How it protects you</a>
       </div>
-      <p class="fine">Free and open source under the MIT License. Windows, macOS, Linux and Android. In English for now.</p>
+      <p class="fine">Free and open source under the MIT License. For Windows, macOS, Linux and Android, in English and Spanish.</p>
     </div>
-    <img class="mark" src="icon.svg" alt="Local Password logo: a white key on a green tile">
+    <picture class="mark">
+      <source srcset="logo.webp" type="image/webp">
+      <img src="logo.png" width="256" height="256" alt="Local Password logo: a white key on a green tile">
+    </picture>
   </div>
 </div>
 
@@ -89,9 +99,9 @@
     <div class="cards">
       <div class="card"><h3>Strong passwords</h3><p>Character passwords or word passphrases, with the length and characters you choose and an honest strength estimate.</p></div>
       <div class="card"><h3>An encrypted vault</h3><p>Usernames, websites, notes, categories, two-factor (TOTP) keys and password history, with search, favorites and archive.</p></div>
-      <div class="card"><h3>Password health</h3><p>Local checks for weak, reused and older passwords. On the desktop, an optional breach check sends only a short hash prefix.</p></div>
+      <div class="card"><h3>Password health</h3><p>Local checks for weak, reused and older passwords. An optional breach check, on the desktop and Android, sends only a short hash prefix.</p></div>
       <div class="card"><h3>Android Autofill</h3><p>Fill logins in apps and websites. You unlock and choose the entry before anything is filled.</p></div>
-      <div class="card"><h3>Browser fill <span class="tag">Preview</span></h3><p>An extension for Chrome, Brave and Firefox fills the login you approve in the desktop app. It never submits the form.</p></div>
+      <div class="card"><h3>Browser fill</h3><p>An extension for Chrome, Edge, Brave and Firefox fills the login you approve in the desktop app, which sets it up in one step. It never submits the form.</p></div>
       <div class="card"><h3>Sync folder</h3><p>Point each device at a folder that Syncthing, Dropbox or a similar app shares. Each one writes its own encrypted file and merges the others', deletions included.</p></div>
       <div class="card"><h3>Backups and transfer</h3><p>Automatic encrypted backups, encrypted export, and Wi-Fi transfer of the encrypted vault to another device.</p></div>
       <div class="card"><h3>Easy to switch</h3><p>Import the CSV export from your current password manager, and the vault is created around those entries.</p></div>
@@ -113,7 +123,7 @@
           <tr><th scope="row">Account needed</th><td class="us"><span class="yes">No</span></td><td>Yes, with the provider</td><td>No</td><td>Only to sync, with the browser's maker</td></tr>
           <tr><th scope="row">Where the vault lives</th><td class="us">Your devices, and a sync folder if you choose one</td><td>The provider's servers, encrypted, and your devices</td><td>A file you keep</td><td>Your browser profile, and the maker's servers when syncing</td></tr>
           <tr><th scope="row">Syncing devices</th><td class="us">A folder you already sync, or Wi-Fi transfer</td><td><span class="yes">Built in</span></td><td>You sync the file yourself</td><td><span class="yes">Built in</span></td></tr>
-          <tr><th scope="row">Browser fill</th><td class="us">Chrome, Brave and Firefox (preview), after your approval each time</td><td><span class="yes">Yes</span></td><td>Often through add-ons</td><td><span class="yes">Yes</span></td></tr>
+          <tr><th scope="row">Browser fill</th><td class="us">Chrome, Edge, Brave and Firefox, after your approval each time</td><td><span class="yes">Yes</span></td><td>Often through add-ons</td><td><span class="yes">Yes</span></td></tr>
           <tr><th scope="row">Phones</th><td class="us">Android. <span class="no">No iPhone app.</span></td><td>Usually Android and iPhone</td><td>Through separate apps</td><td>Where the browser runs</td></tr>
           <tr><th scope="row">Passkeys</th><td class="us"><span class="no">Not yet.</span> On the roadmap, not scheduled</td><td>Many support them</td><td>Some do</td><td><span class="yes">Yes</span></td></tr>
           <tr><th scope="row">Sharing with others</th><td class="us"><span class="no">No</span></td><td>Usually, often in paid plans</td><td>By sharing the file</td><td>Varies</td></tr>
@@ -147,7 +157,7 @@
           <li>If you lose both the passphrase and the recovery key, the vault cannot be opened. There is no backdoor and no reset.</li>
           <li>Malware running as your user can watch what you type and copy. That is outside what Local Password can protect against.</li>
           <li>Clipboard clearing is best effort; other apps may keep a copy.</li>
-          <li>Wi-Fi transfer uses a short pairing code that travels unencrypted. The vault stays encrypted either way.</li>
+          <li>Wi-Fi transfer keeps its pairing code off the network, except with a device on 1.32 or earlier, where the older exchange sends the code unencrypted. The vault stays encrypted either way.</li>
           <li>Sync folders resolve conflicts by the newest change, so a device with a wrong clock can win. A device offline for more than 180 days may bring back entries deleted elsewhere.</li>
           <li>No independent security audit has been published yet.</li>
         </ul>
@@ -165,7 +175,7 @@
       <div class="card"><h3>macOS</h3><p>macOS 15 or later. Open the DMG and drag the app into Applications. On older Intel Macs, try the <a href="https://github.com/Rj268/local-password/releases/download/v1.36.0/LocalPassword-1.36.0-macos12-x86_64.dmg">experimental macOS 12 build</a>.</p><p class="get"><a class="button primary" href="https://github.com/Rj268/local-password/releases/download/v1.36.0/LocalPassword-1.36.0-macos15-arm64.dmg">Apple silicon</a> <a class="button secondary" href="https://github.com/Rj268/local-password/releases/download/v1.36.0/LocalPassword-1.36.0-macos15-x86_64.dmg">Intel</a></p></div>
       <div class="card"><h3>Linux</h3><p>A Debian package for Ubuntu 22.04 and 24.04, installed with apt. For other 64-bit distributions with glibc 2.35 or newer (Debian 12, Fedora, Arch, openSUSE), the AppImage needs no install: make it executable and run it.</p><p class="get"><a class="button primary" href="https://github.com/Rj268/local-password/releases/download/v1.36.0/local-password_1.36.0_all.deb">Ubuntu (.deb)</a> <a class="button secondary" href="https://github.com/Rj268/local-password/releases/download/v1.36.0/LocalPassword-1.36.0-x86_64.AppImage">AppImage (other Linux)</a></p></div>
       <div class="card"><h3>Android</h3><p>Android 8.0 or later. <a href="https://zapstore.dev/apps/app.localpassword">Get it on Zapstore</a> for updates, or install the APK directly.</p><p class="get"><a class="button primary" href="https://github.com/Rj268/local-password/releases/download/v1.36.0/LocalPassword-1.36.0-android.apk">Download the APK</a></p></div>
-      <div class="card"><h3>Browser extension</h3><p>A preview for Chrome, Brave and Firefox. <a href="https://github.com/Rj268/local-password/blob/main/extensions/README.md">Install it by hand</a>; it is not in the browser stores yet.</p></div>
+      <div class="card wide"><h3>Browser extension</h3><p>For Chrome, Edge, Brave and Firefox. Install the desktop app first, then choose <strong>Settings → Browser fill</strong> in it. The extension is not in the browser stores yet, so for now you add it by hand.</p><p class="get"><a class="button secondary" href="https://github.com/Rj268/local-password/blob/main/extensions/README.md">How to install the extension</a></p></div>
     </div>
   </div>
 </section>
@@ -184,11 +194,13 @@
 
 <footer>
   <div class="wrap">
-    <p>Local Password · MIT License · No cookies, analytics or third-party content on this page.</p>
+    <p class="brand-line"><img src="logo-64.png" width="24" height="24" alt="">Local Password · MIT License · No cookies, analytics or third-party content on this page.</p>
     <ul>
       <li><a href="https://github.com/Rj268/local-password">Source code</a></li>
       <li><a href="https://github.com/Rj268/local-password/blob/main/PRIVACY.md">Privacy policy</a></li>
       <li><a href="https://github.com/Rj268/local-password/security">Report a security issue</a></li>
+      <li><a href="mailto:rj268.dev@proton.me">Contact</a></li>
+      <li><a href="es/" hreflang="es" lang="es">Español</a></li>
     </ul>
   </div>
 </footer>

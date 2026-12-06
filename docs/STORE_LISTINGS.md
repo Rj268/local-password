@@ -92,14 +92,22 @@ temporary add-on. Brave has not been tried.
 `android/fastlane/metadata/android/` uses the fastlane `supply` layout, which
 F-Droid also reads. It contains the title, short and full descriptions for
 `en-US` and `es-419`, the 512 × 512 icon, a 1024 × 500 feature graphic for
-each language, and four 1080 × 1920 phone screenshots in `en-US` (Play shows
-them for Spanish too). Add `changelogs/VERSION_CODE.txt` (500 characters at
+each language, and six screenshots per language for phones (1080 × 1920,
+`phoneScreenshots`), 7-inch tablets (1200 × 1920, `sevenInchScreenshots`) and
+10-inch tablets (1600 × 2560, `tenInchScreenshots`). Add `changelogs/VERSION_CODE.txt` (500 characters at
 most) for each release; `13112.txt` holds the 1.32.0 notes.
 
-The app blocks screenshots (`FLAG_SECURE`). The phone screenshots come from a
-local debug build with that line commented out, never committed, run with a
-vault of synthetic entries and the screen set to 1080 × 1920 so it stays
-within Play's 2:1 limit. To redo the feature graphic after a text change:
+The app blocks screenshots (`FLAG_SECURE`). To redo the screenshots, run the
+**Store screenshots** workflow (Actions → Store screenshots → Run workflow).
+It starts an emulator at each size and runs `StoreScreenshotsDeviceTest`, which
+opens the isolated `reviewtest` debug install with a vault of made-up logins,
+clears the flag on that test's own window only, and captures the generator,
+the locked vault, the unlocked vault, the list of logins, one login and
+Settings in English and Spanish. Its three `store-screenshots-*` artifacts
+hold 24-bit PNGs without alpha, as Play asks, and unzip into this folder's layout. The phone size stays within Play's 2:1 limit.
+The app itself is unchanged, and release builds still block screenshots.
+
+To redo the feature graphic after a text change:
 
 ```bash
 google-chrome --headless=new --hide-scrollbars --window-size=1024,500 \

@@ -13,7 +13,7 @@ from urllib.parse import urlsplit
 ROOT = Path(__file__).resolve().parents[1]
 SITE = ROOT / "site"
 PAGES = {"en": SITE / "index.html", "es": SITE / "es/index.html"}
-# Where .github/workflows/site.yml publishes site/.
+# The address the pages name for themselves; site/README.md lists where else to change it.
 SITE_URL = "https://rj268.github.io/local-password/"
 
 
@@ -91,7 +91,9 @@ class SiteTests(unittest.TestCase):
                 href = anchor["href"]
                 with self.subTest(lang=lang, href=href):
                     parts = urlsplit(href)
-                    if parts.scheme:
+                    if parts.scheme == "mailto":
+                        self.assertEqual(href, "mailto:rj268.dev@proton.me")
+                    elif parts.scheme:
                         self.assertEqual(parts.scheme, "https")
                     elif href.startswith("#"):
                         self.assertIn(href[1:], page.ids())
