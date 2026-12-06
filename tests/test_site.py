@@ -15,6 +15,8 @@ SITE = ROOT / "site"
 PAGES = {"en": SITE / "index.html", "es": SITE / "es/index.html"}
 # The address the pages name for themselves; site/README.md lists where else to change it.
 SITE_URL = "https://rj268.github.io/local-password/"
+# A Bitcoin address as wallets write it: bech32 (bc1...) or base58 (1... or 3...).
+BITCOIN_URI = r"^bitcoin:(bc1[02-9ac-hj-np-z]{11,71}|[13][1-9A-HJ-NP-Za-km-z]{25,34})$"
 
 
 class Page(HTMLParser):
@@ -93,6 +95,8 @@ class SiteTests(unittest.TestCase):
                     parts = urlsplit(href)
                     if parts.scheme == "mailto":
                         self.assertEqual(href, "mailto:rj268.dev@proton.me")
+                    elif parts.scheme == "bitcoin":
+                        self.assertRegex(href, BITCOIN_URI)
                     elif parts.scheme:
                         self.assertEqual(parts.scheme, "https")
                     elif href.startswith("#"):
@@ -169,6 +173,18 @@ class SiteTests(unittest.TestCase):
                 files = [a["href"] for a in page.all("a") if "/releases/download/" in a["href"]]
                 self.assertTrue(all(href.startswith(prefix) for href in files), files)
                 self.assertEqual({href[len(prefix):] for href in files}, expected)
+
+    def test_links_that_open_a_new_tab_say_so_and_cannot_reach_back(self) -> None:
+        for lang, page in self.pages.items():
+            for anchor in page.all("a"):
+                if anchor.get("target"):
+                    with self.subTest(lang=lang, href=anchor["href"]):
+                        self.assertEqual(anchor["target"], "_blank")
+                        self.assertIn("noopener", anchor.get("rel", "").split())
+            text = " ".join("".join(page.text).split())
+            new_tabs = sum(1 for a in page.all("a") if a.get("target"))
+            label = "(opens in a new tab)" if lang == "en" else "(se abre en una pestaña nueva)"
+            self.assertEqual(text.count(label), new_tabs, lang)
 
     def test_honest_limits_stay_on_the_page(self) -> None:
         required = {
