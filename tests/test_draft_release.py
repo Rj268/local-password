@@ -359,6 +359,22 @@ class CheckBundleTests(unittest.TestCase):
         with self.assertRaises(dr.ReleaseError):
             dr.check_bundle(self.folder / "missing.aab", True, self.keytool(dr.UPLOAD_CERT_SHA256))
 
+    def test_a_path_relative_to_the_callers_folder_reaches_keytool_whole(self) -> None:
+        # The workflow runs from tag/android and passes app/build/...; keytool runs from the
+        # repository root, so it must be given the full path (the 1.36.0 draft failed on this).
+        seen = []
+        check = self.keytool(dr.UPLOAD_CERT_SHA256)
+
+        def keytool(*command):
+            seen.append(Path(command[-1]))
+            return check(*command)
+        previous = Path.cwd()
+        os.chdir(self.folder)
+        self.addCleanup(os.chdir, previous)
+        self.assertEqual(dr.check_bundle(Path("app-release.aab"), True, keytool), "upload key")
+        self.assertTrue(seen[0].is_absolute())
+        self.assertEqual(seen[0], self.aab.resolve())
+
     def test_the_upload_key_is_not_the_release_key(self) -> None:
         self.assertRegex(dr.UPLOAD_CERT_SHA256, r"^[0-9a-f]{64}$")
         self.assertNotEqual(dr.UPLOAD_CERT_SHA256, dr.APK_CERT_SHA256)
