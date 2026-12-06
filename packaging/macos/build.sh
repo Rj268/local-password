@@ -42,6 +42,18 @@ if [ -n "${MACOS_SIGN_IDENTITY:-}" ]; then
   bash packaging/macos/sign.sh app "$APP"
 fi
 
+# On the hosted runners hdiutil sometimes answers "Resource temporarily unavailable" or
+# "Resource busy" just after a disk image is made, and works when asked again.
+hdiutil_retry() {
+  local attempt
+  for attempt in 1 2 3 4 5; do
+    /usr/bin/hdiutil "$@" && return 0
+    [ "$attempt" = 5 ] && return 1
+    echo "hdiutil $1 failed (attempt $attempt); trying again in $((attempt * 5)) seconds."
+    sleep $((attempt * 5))
+  done
+}
+
 STAGE=$(mktemp -d "$BUILD/dmg-stage.XXXXXX")
 MOUNT=$(mktemp -d "$BUILD/dmg-mount.XXXXXX")
 TEST_HOME=$(mktemp -d "$BUILD/test-home.XXXXXX")
@@ -56,12 +68,12 @@ cp packaging/macos/README.md "$STAGE/Read Me.md"
 cp LICENSE "$STAGE/LICENSE.txt"
 cp "$BUILD/THIRD_PARTY_NOTICES.txt" "$STAGE/Third-party notices.txt"
 DMG="$OUT/LocalPassword-$VERSION-macos${MACOSX_DEPLOYMENT_TARGET%%.*}-$ARCH.dmg"
-/usr/bin/hdiutil create -volname "Local Password $VERSION" -srcfolder "$STAGE" -format UDZO -ov "$DMG"
+hdiutil_retry create -volname "Local Password $VERSION" -srcfolder "$STAGE" -format UDZO -ov "$DMG"
 if [ -n "${MACOS_SIGN_IDENTITY:-}" ]; then
   bash packaging/macos/sign.sh dmg "$DMG"
 fi
-/usr/bin/hdiutil verify "$DMG"
-/usr/bin/hdiutil attach "$DMG" -readonly -nobrowse -mountpoint "$MOUNT"
+hdiutil_retry verify "$DMG"
+hdiutil_retry attach "$DMG" -readonly -nobrowse -mountpoint "$MOUNT"
 MOUNTED=1
 test -L "$MOUNT/Applications"
 
