@@ -53,7 +53,7 @@ class StoreScreenshotsDeviceTest {
                 login("Streaming", "alex@example.com", "https://watch.example.com", "Home")
             ),
             opened = "Example Mail",
-            firstListed = "Cloud Storage"
+            firstListed = "Example Bank"
         ),
         Language(
             "es-419",
@@ -67,7 +67,7 @@ class StoreScreenshotsDeviceTest {
                 login("Streaming", "alex@example.com", "https://ver.example.com", "Casa")
             ),
             opened = "Correo de ejemplo",
-            firstListed = "Almacenamiento en la nube"
+            firstListed = "Banco de ejemplo"
         )
     )
 
@@ -192,7 +192,7 @@ class StoreScreenshotsDeviceTest {
         shell("$demo clock -e hhmm 0930")
         shell("$demo battery -e level 100 -e plugged false")
         shell("$demo network -e wifi show -e level 4")
-        shell("$demo network -e mobile show -e datatype none -e level 4")
+        shell("$demo network -e mobile hide")
         shell("$demo notifications -e visible false")
     }
 
