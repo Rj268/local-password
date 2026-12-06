@@ -286,7 +286,7 @@ from preferences import (
 
 # "Last used" stamps from copying are saved at most this long after the copy.
 LAST_USED_FLUSH_SECONDS = 300
-APP_VERSION = "1.32.0"
+APP_VERSION = "1.36.0"
 HIBP_USER_AGENT = f"LocalPassword/{APP_VERSION}"
 
 STYLES = app_stylesheet()

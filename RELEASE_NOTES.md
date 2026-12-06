@@ -4,130 +4,69 @@ All notable changes are listed here, newest first. Headings follow [Keep a Chang
 
 ## [Unreleased]
 
-Planned as three releases. When one is tagged, rename its heading to `## [VERSION] - DATE` and its `####` group headings to `###`. Each release starts with three to five highlights, then **New**, **Security**, **Fixes** and **For developers**.
+## [1.36.0] - 2026-12-06
 
-### 1.36.0
+Available on GitHub Releases for Windows, macOS, Linux (Debian package and, new, an AppImage) and Android, and on Google Play. This release brings together the work planned as 1.33.0, 1.34.0 and 1.35.0, which were not released on their own. Vaults keep the same file format, and 1.32.0 still opens a vault saved by 1.36.0.
 
-#### Highlights
+### Highlights
 
-- Android can check your passwords against known breaches, like the desktop: only when you tap **Check breaches**, and only a 5-character hash prefix leaves the phone.
-- Browser fill is a real feature: every desktop build ships its helper, and **Settings → Browser fill** sets it up for your browsers in one step.
-- Wi-Fi transfer keeps the pairing code off the network: both devices run a password-authenticated key exchange, and the vault travels encrypted with the key it gives.
+- Local Password speaks Spanish: the desktop app, the Android app, the browser extension and the command-line generator follow the system language.
+- Browser fill is a real feature: every desktop build ships its helper, and **Settings → Browser fill** sets it up for Chrome, Chromium, Brave, Edge and Firefox in one step.
+- Wi-Fi transfer keeps the pairing code off the network: **Receive vault** shows every device offering a vault, and both devices run a password-authenticated key exchange before the vault travels, encrypted with the key it gives.
+- Android catches up with the desktop: breach checks you start yourself, **Import vault** that merges, and automatic encrypted backups.
 - Linux beyond Ubuntu: one AppImage runs on Debian, Fedora, Arch, openSUSE and most other 64-bit distributions, with nothing to install.
 
-#### New
+### New
 
+- Spanish: the desktop app, the command-line generator and the Android app are now in Spanish when the system language is Spanish. Windows and macOS read the system's language setting, so the app no longer needs a terminal setting to pick it. On Android 13 and later, **Settings → Apps → Local Password → Language** picks it for this app alone. The browser extension's popup is translated too.
 - Android: **Vault → Check breaches** asks Have I Been Pwned whether your passwords appear in known leaks, after a confirmation that says what is sent. Only the first five characters of each password's SHA-1 hash are sent, with padded answers; results are kept until the vault locks, found passwords show a warning, and a **breached** filter lists them. The desktop and Android share the same test cases. The privacy policy and the in-app privacy information say so.
-- Desktop: **Settings → Browser fill → Set up browser fill** registers the browser fill helper with Chrome, Chromium, Brave, Edge and Firefox for your user, and **Remove** undoes it. The helper now ships with the Windows ZIP, the macOS app and the Linux package, so there is nothing to build by hand.
-- The browser extension carries the app's version number, and its development build always has the same Chromium ID, so the app knows which extension to allow. Browser fill also allows the Chrome Web Store version of the extension.
+- Desktop: **Settings → Browser fill → Set up browser fill** registers the browser fill helper with Chrome, Chromium, Brave, Edge and Firefox for your user, and **Remove** undoes it. The helper ships with the Windows ZIP, the macOS app, the Linux package and the AppImage, so there is nothing to build by hand. Browser fill allows the development build of the extension and the Chrome Web Store version.
+- The browser extension carries the app's version number, and its development build always has the same Chromium ID, so the app knows which extension to allow.
 - Linux: an AppImage, `LocalPassword-1.36.0-x86_64.AppImage`, runs on any 64-bit distribution with glibc 2.35 or newer (Debian 12+, Fedora 36+, Arch, openSUSE Tumbleweed, Mint 21+), with nothing to install. Browser fill works from it too. The Debian package stays for Ubuntu and Debian.
-- **Settings → About → Tell a friend** copies the address of the project website, in the app's language, on the desktop and Android. Nothing is sent and the link carries no tracking. The extension's homepage link points to the website too.
-
-#### Security
-
-- Send vault / Receive vault use CPace (X25519, SHA-512), a password-authenticated key exchange, on the desktop and Android. The pairing code never crosses the network, each connection allows one guess at it, and the vault is sent encrypted with AES-256-GCM under the agreed key. A device on 1.35 or earlier still works, using the older exchange; 1.37.0 removes it.
-
-#### For developers
-
-- `android/vault/src/test/resources/transfer_vectors.json` holds the key-exchange test vectors both apps check: the CPace draft's own X25519 vectors (draft 21) and this protocol's, including Elligator2 and low-order points.
-- `extensions/register_host.py` uses the same code as the app and finds the bundled helper by itself; the Windows and macOS builds check that the helper starts and answers.
-- A test fails when the Android app gains a permission or a network host that the privacy texts do not describe.
-- Android release builds are shrunk with R8 (unused code and resources removed, names kept for crash diagnostics), and the Tests workflow builds that release on every pull request.
-- A nightly workflow runs the Android device tests on an emulator and checks that the shrunk release build installs and starts.
-- The Tests workflow loads the built extension in a real Chromium with Playwright and fills a local HTTPS page through a stand-in native host.
-- The project website (https://rj268.github.io/local-password/) is published from `site/` by the **Website** workflow whenever it changes on `main`. It has link-preview and search metadata, a sitemap, and one direct download button per system; `tests/test_site.py` checks that the download links, the JSON-LD version and the README agree.
-- The **Build Linux AppImage** workflow builds the AppImage on Ubuntu 22.04 with hash-pinned Python packages and a hash-pinned AppImage runtime, signs an attestation, and starts it on Debian 12, Fedora, Arch and openSUSE Tumbleweed. **Draft release** waits for it and attaches the AppImage. `tools/lock_macos_requirements.py` is now `tools/lock_build_requirements.py macos|appimage`.
-- The old Windows browser preview kit (`register-windows.ps1` and its ZIP) is gone; the Windows ZIP ships the helper and the app registers it.
-
-### 1.35.0
-
-#### Highlights
-
-- Local Password speaks Spanish: the desktop app, Android app, browser extension and command-line generator follow the system language.
-- Android **Import vault** can merge, and Android keeps automatic encrypted backups like the desktop.
-- New **Get set up** and **Security checkup** cards show what is left to do, worked out on the device.
-- An opt-in activity log, a copyable version line and a Troubleshooting guide make problems easier to report.
-- Linux: browser fill works from the .deb package; every fill request failed before.
-
-#### New
-
-- Spanish: the desktop app, the command-line generator and the Android app are now in Spanish when the system language is Spanish. Windows and macOS read the system's language setting, so the app no longer needs a terminal setting to pick it. On Android 13 and later, **Settings → Apps → Local Password → Language** picks it for this app alone.
-- Browser extension: the popup's messages are translated (English and Spanish) instead of fixed in English.
 - Android: **Import vault** offers **Merge** (the default, as on the desktop) or **Replace this vault**, and the vault is backed up first. Android now keeps automatic encrypted backups like the desktop: a daily copy and one before each import, merge or CSV import, the last 10 of each, with **Settings → Restore backup**.
+- **Import passwords** (CSV) and **Import vault** show what happened: how many entries were added, how many were already saved with the same password, which were renamed to avoid a clash, and which CSV rows were skipped and why (no password, a line break in the password, or a field that is too long). Before, skipped rows were dropped without a word. The list closes when the vault locks.
 - **Get set up** and **Security checkup** cards (desktop Dashboard, top of the Android Vault): the recovery key, a copy off this device, and Autofill (Android) or the weekly update check (desktop); then when the vault last left this device, whether sync is on, and weak or reused passwords. Worked out on the device; nothing is sent. The desktop welcome offers the weekly update check, off unless ticked.
 - Support: **Settings → Diagnostics → Keep an activity log** (off by default, desktop and Android) notes when each sync, import and Wi-Fi transfer happened and how many logins it added, changed, removed, renamed or skipped, never names or passwords; **Export diagnostics** includes it. **Settings → About** shows a version line with **Copy**, and **User guide** and **Report a problem** buttons. The user guide has a Troubleshooting section.
-- Editing has one place: **Edit** changes any field. The separate Rename, Category, Username, URL and Notes actions are gone from **Manage** on desktop and from each entry on Android, and Edit's category buttons now include the categories you made yourself.
-- Wording: the app now says **vault** for the encrypted store and **logins** for what is in it, instead of mixing in "saved passwords". Desktop's **Lock on open** is now **Ask to unlock when the app opens**, which is what it does: the vault is encrypted on disk either way.
-- Desktop (Windows and macOS): **Settings → About → Third-party licenses** opens the licence notices bundled with the build.
+- **Settings → About → Tell a friend** copies the address of the project website, in the app's language, on the desktop and Android. Nothing is sent and the link carries no tracking. The extension's homepage link points to the website too.
+- Editing has one place: **Edit** changes any field. The separate Rename, Category, Username, URL and Notes actions are gone from **Manage** on desktop and from each entry on Android, and Edit's category buttons include the categories you made yourself.
+- Wording: the app says **vault** for the encrypted store and **logins** for what is in it, instead of mixing in "saved passwords". Desktop's **Lock on open** is now **Ask to unlock when the app opens**, which is what it does: the vault is encrypted on disk either way.
+- Licences of bundled libraries ship with every download: `THIRD_PARTY_NOTICES.txt` in the Windows, Mac and AppImage builds (written from the build environment, so it matches what is bundled), **Settings → About → Third-party licenses** in those builds and on Android, and the MIT License inside the browser extension packages.
 - Desktop: the window fits a 1366×768 screen at 150% scaling. The Vault page scrolls as a whole like the other pages instead of forcing the window taller, and the minimum size is 640×480.
-- Accessibility: the browser unlock dialog's fields are labelled and translated for screen readers, the strength meter says its level in words, and the browser extension popup has a main landmark and a labelled site line.
-- Desktop: the browser unlock dialog follows dark mode, and High Contrast themes (Windows or GTK) now show unchanged instead of being painted over with the app's colours.
+- Accessibility: the browser unlock dialog's fields are labelled and translated for screen readers, the strength meter says its level in words, and the browser extension popup has a main landmark and a labelled site line. The browser unlock dialog follows dark mode, and High Contrast themes (Windows or GTK) show unchanged instead of being painted over with the app's colours.
+- Vaults that a later release may write now open: scrypt cost up to N = 2^18 (was 2^16) and a versioned entries list. This release still writes the same files as 1.32.0, and a vault that needs a newer app says so instead of calling itself damaged. See [docs/VAULT_FORMAT.md](docs/VAULT_FORMAT.md).
+- Documentation: the privacy policy covers the Android app and names a contact email (rj268.dev@proton.me), the security notes give the Google Play signing certificate and explain that Play and GitHub or Zapstore installs cannot update each other, and the README lists what is not supported yet (passkeys, iPhone, Safari).
 
-#### Security
+### Security
 
+- Send vault / Receive vault use CPace (X25519, SHA-512), a password-authenticated key exchange, on the desktop and Android. The pairing code never crosses the network, each connection allows one guess at it, and the vault is sent encrypted with AES-256-GCM under the agreed key. A device on 1.32 or earlier still works, using the older exchange; 1.37.0 removes it.
+- **Receive vault** lists every device offering a vault on the network, by address, and you pick the one the sending device shows. Before, the receiver connected to the first device that answered, so a device faking an offer could collect the code. **Send vault** shows its address for the comparison and listens only on the local network address. A typed address is still used directly.
+- Copied passwords clear when the vault locks and when the desktop window closes, not only when the timer runs out. Android gains the same clipboard setting as desktop (**Settings → Clipboard**: 15 seconds, 30 seconds by default, 1 minute, or never), and its timer keeps running after you switch to another app to paste. Both apps leave the clipboard alone if you copied something else since. Desktop on Linux with xclip no longer wipes text copied after the password.
+- Exports (encrypted vault and CSV) are private from the moment the file is created, instead of briefly following the system's default permissions, and a symbolic link at the chosen path is refused. CSV export on desktop and Android offers **Safe to open in a spreadsheet**, which puts an apostrophe before cells starting with `=`, `+`, `-` or `@`, so Excel or LibreOffice show them as text instead of running them as formulas. It is off by default because the apostrophe stays in the file when another password manager imports it.
+- Vaults from before recovery keys (LPV1) are read only on both apps until a recovery key is added; the desktop offers one at unlock, and Android adds one when you change the passphrase. Before, the desktop kept saving in the old format when the recovery key was declined.
 - Android: a lock that lands while Settings is checking your passphrase (to turn on app lock, or to change the passphrase) now wins. Before, finishing that check a moment after the app went to the background could reopen the vault it had just locked.
+- Small hardening: breach checks refuse an answer larger than 2 MiB, the browser bridge gives each connection 5 seconds to prove its key on its own thread so a stuck client cannot block later fills, settings files are replaced in one step, and saves flush the folder so a power cut right after cannot bring back the old vault.
 
-#### Fixes
-
-- Linux (.deb): browser fill works. The package left out a file the app needs to answer a browser, so every fill request failed.
-- The browser unlock dialog uses the app's colours; its background and text had drifted slightly.
-
-#### For developers
-
-- [docs/PARITY.md](docs/PARITY.md) lists what each app does and where they differ.
-
-### 1.34.0
-
-#### Highlights
-
-- Imports say what happened: added, already saved, renamed, and skipped rows with the reason.
-- Folder sync copes with a device whose clock is wrong, and the desktop no longer pauses while it syncs.
-- `Gmail` and `gmail` are one name on every device.
-
-#### New
-
-- **Import passwords** (CSV) and **Import vault** now show what happened: how many entries were added, how many were already saved with the same password, which were renamed to avoid a clash, and which CSV rows were skipped and why (no password, a line break in the password, or a field that is too long). Before, skipped rows were dropped without a word. The list closes when the vault locks.
-
-#### Security
-
-- Vaults from before recovery keys (LPV1) are now read only on both apps until a recovery key is added; the desktop offers one at unlock, and Android adds one when you change the passphrase. Before, the desktop kept saving in the old format when the recovery key was declined.
-
-#### Fixes
+### Fixes
 
 - Entry names are one name whatever their letter case, the same on desktop and Android: `Gmail` and `gmail` can no longer both exist. A vault that already holds names differing only in case keeps every entry; one of each pair is renamed `name (2)`, chosen the same way on every device so folder sync settles on one list.
-- Folder sync: a device whose clock runs ahead can no longer win every later edit. Times more than 10 minutes in the future are treated as 10 minutes from now. The sync status now says when an entry changed here was also changed or removed on another device (the replaced password stays under **Previous**), and when a device's clock looks wrong.
+- Folder sync: a device whose clock runs ahead can no longer win every later edit. Times more than 10 minutes in the future are treated as 10 minutes from now. The sync status says when an entry changed here was also changed or removed on another device (the replaced password stays under **Previous**), and when a device's clock looks wrong.
 - Desktop folder sync reads, decrypts and merges the other devices' files on a background thread, so the window no longer pauses every 45 seconds with a large vault or a slow sync folder, and files that have not changed are not decrypted again. A change made while a sync runs is kept, and the sync runs again.
 - Copying a saved password no longer rewrites the vault each time. The **Last used** time is saved with the next change, when the vault locks or the app closes (Android: goes to the background), or within five minutes, so copies no longer wake every synced device.
 - Desktop breach checks ask about four hash ranges at a time, and a failed request no longer discards the rest: the results found are kept and the status says how many passwords could not be checked.
+- Linux (.deb): browser fill works. The package left out a file the app needs to answer a browser, so every fill request failed.
+- The browser unlock dialog uses the app's colours; its background and text had drifted slightly.
 
-#### For developers
+### For developers
 
-- [docs/VAULT_FORMAT.md](docs/VAULT_FORMAT.md#size-limits) gives the practical vault size: about 460 bytes per typical entry, Send vault up to 16 MB, sync files up to 32 MiB, and about 10,000 entries as the practical ceiling.
-
-### 1.33.0
-
-#### Highlights
-
-- Copied passwords clear when the vault locks or the window closes, and Android gains the clipboard delay setting.
-- **Receive vault** shows every device offering a vault, and the pairing code goes only to the one you pick.
-- Exports are private from the moment the file is created.
-
-#### New
-
-- Vaults that a later release may write now open: scrypt cost up to N = 2^18 (was 2^16) and a versioned entries list. This release still writes the same files as 1.32.0, and a vault that needs a newer app says so instead of calling itself damaged. See [docs/VAULT_FORMAT.md](docs/VAULT_FORMAT.md).
-- Licences of bundled libraries now ship with every download: `THIRD_PARTY_NOTICES.txt` in the Windows and Mac builds (written from the build environment, so it matches what is bundled), **Settings → About Local Password → Third-party licenses** on Android, and the MIT License inside the browser extension packages.
-- Documentation: the privacy policy covers the Android app and names a contact email (rj268.dev@proton.me), the security notes give the Google Play signing certificate and explain that Play and GitHub or Zapstore installs cannot update each other, and the README lists what is not supported yet (passkeys, iPhone, Safari).
-
-#### Security
-
-- Copied passwords now clear when saved passwords lock and when the desktop window closes, not only when the timer runs out. Android gains the same clipboard setting as desktop (**Settings → Clipboard**: 15 seconds, 30 seconds by default, 1 minute, or never), and its timer keeps running after you switch to another app to paste. Both apps leave the clipboard alone if you copied something else since. Desktop on Linux with xclip no longer wipes text copied after the password.
-- Exports (encrypted vault and CSV) are private from the moment the file is created, instead of briefly following the system's default permissions, and a symbolic link at the chosen path is refused. CSV export on desktop and Android offers **Safe to open in a spreadsheet**, which puts an apostrophe before cells starting with `=`, `+`, `-` or `@`, so Excel or LibreOffice show them as text instead of running them as formulas. It is off by default because the apostrophe stays in the file when another password manager imports it.
-- **Receive vault** lists every device offering a vault on the network, by address, and you pick the one the sending device shows. The pairing code goes only to that device. Before, the code went to the first device that answered, so a device faking an offer could collect it. **Send vault** shows its address for the comparison and listens only on the local network address. A typed address is still used directly.
-- Small hardening: breach checks refuse an answer larger than 2 MiB, the browser bridge gives each connection 5 seconds to prove its key on its own thread so a stuck client cannot block later fills, settings files are replaced in one step, and saves flush the folder so a power cut right after cannot bring back the old vault.
-
-#### For developers
-
-- Development: CI adds a macOS desktop test job, ruff, mypy and ktlint checks, desktop and Android coverage reports, Gradle wrapper validation, Windows builds from pinned MSYS2 packages (checked weekly for updates), and build attestations for the Android APK and app bundle. Android builds with AGP 9.5.3, Kotlin 2.4.21, Gradle 9.9.3, Compose BOM 2026.11.01 and BouncyCastle 1.87, compiling against API 37.1 (still targeting 36). Release builds without a signing key now stop instead of producing an unsigned file, and the Play app bundle can be signed with a separate upload key, checked against the certificate Play has on record. New issue forms, a pull request template, CODEOWNERS, a dev container and `requirements-dev.txt`.
+- [docs/PARITY.md](docs/PARITY.md) lists what each app does and where they differ, and [docs/VAULT_FORMAT.md](docs/VAULT_FORMAT.md#size-limits) gives the practical vault size: about 460 bytes per typical entry, Send vault up to 16 MB, sync files up to 32 MiB, and about 10,000 entries as the practical ceiling.
+- `android/vault/src/test/resources/transfer_vectors.json` holds the key-exchange test vectors both apps check: the CPace draft's own X25519 vectors (draft 21) and this protocol's, including Elligator2 and low-order points.
+- `extensions/register_host.py` uses the same code as the app and finds the bundled helper by itself; the Windows and macOS builds check that the helper starts and answers. The old Windows browser preview kit (`register-windows.ps1` and its ZIP) is gone.
+- A test fails when the Android app gains a permission or a network host that the privacy texts do not describe.
+- Android release builds are shrunk with R8 (unused code and resources removed, names kept for crash diagnostics), and the Tests workflow builds that release on every pull request. A nightly workflow runs the Android device tests on an emulator and checks that the shrunk release build installs and starts. The Play app bundle is signed with a separate upload key, checked against the certificate Play has on record.
+- The Tests workflow loads the built extension in a real Chromium with Playwright and fills a local HTTPS page through a stand-in native host.
+- The **Build Linux AppImage** workflow builds the AppImage on Ubuntu 22.04 with hash-pinned Python packages and a hash-pinned AppImage runtime, signs an attestation, and starts it on Debian 12, Fedora, Arch and openSUSE Tumbleweed. **Draft release** waits for it and attaches the AppImage. `tools/lock_macos_requirements.py` is now `tools/lock_build_requirements.py macos|appimage`.
+- The project website in `site/` (English and Spanish) has link-preview and search metadata, a sitemap, and one direct download button per system; `tests/test_site.py` checks that the download links, the JSON-LD version and the README agree.
+- CI adds a macOS desktop test job, ruff, mypy and ktlint checks, desktop and Android coverage reports, Gradle wrapper validation, Windows builds from pinned MSYS2 packages (checked weekly for updates), and build attestations for the Android APK and app bundle. Android builds with AGP 9.5.3, Kotlin 2.4.21, Gradle 9.9.3, Compose BOM 2026.11.01 and BouncyCastle 1.87, compiling against API 37.1 (still targeting 36). Release builds without a signing key stop instead of producing an unsigned file. New issue forms, a pull request template, CODEOWNERS, a dev container and `requirements-dev.txt`.
 
 ## [1.32.0] - 2026-12-02
 

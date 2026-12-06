@@ -1,0 +1,7 @@
+• Now in Spanish when your phone is set to Spanish.
+• Check breaches: see if your passwords appear in known leaks. Only a 5-character hash prefix is sent, only when you tap.
+• Import vault can merge, and encrypted backups are made automatically.
+• Wi-Fi transfer keeps the pairing code off the network.
+• Copied passwords clear when the vault locks; choose the clipboard delay.
+• Get set up and Security checkup cards.
+• Imports say what was added, renamed or skipped.

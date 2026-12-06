@@ -15,7 +15,7 @@ passphrase and the recovery key, not on the format being unknown.
   New files use N = 2^15, r = 8, p = 1 (32 MiB of memory). Readers accept N
   from 2^14 to 2^18 (256 MiB) if it is a power of two, and only r = 8, p = 1.
   Anything else is treated as a damaged file, so a changed header cannot make a
-  reader spend unbounded memory. Readers before 1.33.0 stop at 2^16; the wider
+  reader spend unbounded memory. Readers before 1.36.0 stop at 2^16; the wider
   range lets a later release raise N without those readers being the ones
   still installed. On Android, a phone that cannot spare 256 MiB says so
   instead of opening the file.
@@ -58,9 +58,9 @@ wrong. If a wrap opens but the entries do not verify, the file is damaged.
 ## LPV1 (read only)
 
 Early versions wrote this before recovery keys existed. Readers still open it.
-From 1.34.0 neither app writes it: an LPV1 vault opens read only until a
+From 1.36.0 neither app writes it: an LPV1 vault opens read only until a
 recovery key is added (desktop offers one when it unlocks; on Android, change
-the passphrase), and the next save writes LPV2. Up to 1.33.0 the desktop app
+the passphrase), and the next save writes LPV2. Up to 1.32.0 the desktop app
 kept writing LPV1 when the recovery key was declined. New writers must not
 produce it.
 
@@ -92,7 +92,7 @@ both as a wrong passphrase.
 ## Entries
 
 The plaintext is a UTF-8 JSON array with one object per saved login. Readers
-from 1.33.0 also accept that array wrapped in an object, which a later release
+from 1.36.0 also accept that array wrapped in an object, which a later release
 may write:
 
 ```json
@@ -122,7 +122,7 @@ Each object in the array:
 Two names are the same name when their composed (NFC) forms match after
 upper-casing and then lower-casing, so `Gmail`, `GMAIL` and `gmail`, or `STRASSE`
 and `straße`, are one name. Readers drop an exact repeat of a name and, from
-1.34.0, rename names that differ only in letter case: in each such group the name
+1.36.0, rename names that differ only in letter case: in each such group the name
 that sorts first by Unicode code point stays and the others get ` (2)`, ` (3)` and
 so on, the first number whose name is free. Every device picks the same renames,
 so folder sync converges. `name_vectors.json` beside the format vectors holds
@@ -141,7 +141,7 @@ data key; only the plaintext differs. It is a JSON object with
 was written, the device's entries (each with the time this vault first saw
 that version), and recent deletions. `folder_sync.py` describes the merge.
 
-From 1.34.0 a reader treats any entry or deletion time later than its own
+From 1.36.0 a reader treats any entry or deletion time later than its own
 clock plus 10 minutes as that bound, and writes the lowered time, so a device
 whose clock runs ahead cannot win every later edit. Files larger than 32 MiB
 are not read.

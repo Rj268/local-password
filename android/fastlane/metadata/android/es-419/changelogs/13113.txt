@@ -1,0 +1,6 @@
+• Ahora en español si tu teléfono está en español.
+• Comprobar filtraciones: mira si tus contraseñas aparecen en filtraciones conocidas. Solo se envían 5 caracteres de un hash, y solo cuando lo pides.
+• Importar bóveda puede combinar, y copias de seguridad cifradas automáticas.
+• La transferencia por Wi-Fi no envía el código de emparejamiento por la red.
+• Las contraseñas copiadas se borran al bloquear la bóveda.
+• Tarjetas de Configuración inicial y Revisión de seguridad.

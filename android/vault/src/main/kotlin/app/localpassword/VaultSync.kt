@@ -21,7 +21,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * Both devices turn the pairing code into a shared key with CPace ([TransferPake]),
  * so the code never crosses the network and each connection allows one guess at it.
  * The vault is then sent encrypted with that key. Version 1 ("LPS1", the code in the
- * clear) is still accepted for one release, so 1.35 and earlier can take part.
+ * clear) is still accepted for one release, so 1.32 and earlier can take part.
  *
  * The receiving device lists every offer it hears and the user picks the one whose
  * address the sending device shows. It never sends the code to the first device
@@ -243,7 +243,7 @@ object VaultSync {
                 connection.getOutputStream().write(NO)
                 return
             }
-            // Version 1, for 1.35 and earlier: the code arrives in the clear. Drop in 1.37.0.
+            // Version 1, for 1.32 and earlier: the code arrives in the clear. Drop in 1.37.0.
             if (!MessageDigest.isEqual(rest, code.toByteArray(Charsets.US_ASCII))) {
                 wrongCode()
                 connection.getOutputStream().write(NO)
@@ -361,7 +361,7 @@ object VaultSync {
         return try {
             pullV2(host, port, pairing, deadline)
         } catch (_: OlderSender) {
-            // 1.35 and earlier answer version 2 with NO before any pairing step. Drop in 1.37.0.
+            // 1.32 and earlier answer version 2 with NO before any pairing step. Drop in 1.37.0.
             pull(host, port, pairing, deadline)
         }
     }

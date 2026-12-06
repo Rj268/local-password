@@ -7,7 +7,7 @@ Both devices turn the pairing code into a shared key with CPace (a
 password-authenticated key exchange on X25519, draft-irtf-cfrg-cpace), so the
 code never crosses the network and each connection allows one guess at it.
 The vault is then sent encrypted with that key. Version 1 ("LPS1", the code in
-the clear) is still accepted for one release, so 1.35 and earlier can take part.
+the clear) is still accepted for one release, so 1.32 and earlier can take part.
 
 The receiving device lists every offer it hears and the user picks the one whose
 address the sending device shows. It never sends the code to the first device
@@ -398,7 +398,7 @@ class VaultOffer:
         if rest is None:
             connection.sendall(b"NO")
             return
-        # Version 1, for 1.35 and earlier: the code arrives in the clear. Drop in 1.37.0.
+        # Version 1, for 1.32 and earlier: the code arrives in the clear. Drop in 1.37.0.
         presented = rest.decode("ascii", "replace")
         if not hmac.compare_digest(presented, self.code):
             self._wrong_code()
@@ -447,7 +447,7 @@ def receive_vault(code: str, address: str, timeout: float = 90) -> bytes:
     try:
         return _pull_v2(host, port, pairing, deadline)
     except _OlderSender:
-        # 1.35 and earlier answer version 2 with NO before any pairing step. Drop in 1.37.0.
+        # 1.32 and earlier answer version 2 with NO before any pairing step. Drop in 1.37.0.
         return _pull(host, port, pairing, deadline)
 
 

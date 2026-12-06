@@ -14,7 +14,7 @@ Build the extension packages with `python3 extensions/build.py`. The same
 sources always produce byte-identical ZIPs. `tests/test_store_packages.py`
 checks their contents and the store length limits for every listing text.
 
-Listings are in English and Spanish. From 1.35.0 the apps, the extension and
+Listings are in English and Spanish. From 1.36.0 the apps, the extension and
 the command-line generator are in both languages too, and follow the system
 language.
 
@@ -43,9 +43,19 @@ do not take the development ID.
   computer, which holds the encrypted vault and asks the user to approve.
 - **Remote code:** No. All code ships in the package; there is no `eval`,
   remote script or network request.
-- **Data usage:** collects none of the listed data types. The approved login
-  is written into the page the user chose and is not stored or sent anywhere
-  else.
+- **Data usage:** tick **Authentication information** only. The extension
+  handles the username and password the user approves, carrying them from the
+  desktop app into the page the user chose; it does not store them or send them
+  anywhere else, so nothing leaves the computer. Password managers are expected
+  to declare this. It reads only the current tab's address, only on a click, and
+  keeps no history, so **Web history** stays unticked. Tick all three
+  certifications.
+- **Test instructions** (Access → Test instructions): reviewers need the desktop
+  app 1.36.0 or later. Ask them to install it, add a login with a full HTTPS
+  address, choose **Settings → Browser fill → Set up browser fill**, restart
+  Chrome, then click the toolbar button on that site and approve the login.
+- **Account:** contact email rj268.dev@proton.me (verified), publisher display
+  name **Local Password**, non-trader.
 - **Homepage:** https://rj268.github.io/local-password/ (the extension's `homepage_url` too)
 - **Privacy policy:** https://github.com/Rj268/local-password/blob/main/PRIVACY.md
 - **Category:** Tools. **Support:** rj268.dev@proton.me and https://github.com/Rj268/local-password/issues
@@ -109,18 +119,29 @@ image.
 
 ### Data safety answers
 
-- **Data collected:** none. **Data shared:** none. Vault contents stay on the
-  device unless the user moves the encrypted file: by backup, Wi-Fi transfer
-  to their own device, or a sync folder they choose. None of these go to the
-  developer.
+These are the answers in Play Console (**Monitor and improve → Policy and
+programs → App content → Data safety**), as submitted in December 2026 for
+1.36.0:
+
+- **Collects or shares required user data types:** Yes. **Encrypted in
+  transit:** Yes. **Account creation:** the app does not allow users to create
+  an account, and users cannot log in with accounts created outside it.
+  **Data deletion request:** No; nothing is stored.
+- **Data types:** only **Personal info → Other info**: the breach check the user
+  starts with **Check breaches** sends a 5-character prefix of each password's
+  SHA-1 hash to Have I Been Pwned (k-anonymity), never a password or vault
+  data. Play counts anything sent off the device as collected, even to a third
+  party, so it is declared: **collected**, **not shared** (the user starts it),
+  **processed ephemerally**, **optional** (users can choose), purpose **App
+  functionality** only.
+- **Store listing result:** ephemeral data is not shown, so the listing reads
+  "No data collection declared" and "No data shared with third parties".
+- **Vault contents** stay on the device unless the user moves the encrypted
+  file: by backup, Wi-Fi transfer to their own device, or a sync folder they
+  choose. None of these go to the developer or a third party.
 - **Internet permission:** used for Wi-Fi transfer between the user's own
-  devices and, from 1.36.0, for the breach check the user starts with
-  **Check breaches**. That check sends only a 5-character prefix of a password
-  hash to Have I Been Pwned (k-anonymity), never a password or vault data, so
-  it stays **Data collected: none**: the prefix is shared by hundreds of
-  passwords and identifies neither the user nor a password. Before 1.36.0
-  ships, reread Play's *Data safety* guidance and update the form's
-  description of network use.
+  devices and the breach check above. If either changes, or a new network
+  request is added, update this form before the release ships.
 - **Autofill:** Android passes form details to the app on the device; the chosen
   login goes only to that form.
 - **Ads:** none. **Account required:** no, so reviewers need no login details.
@@ -140,8 +161,8 @@ more than the minimum.
 
 1. Get the app bundle: the **Draft release** run for the tag has an artifact
    `LocalPassword-android`; upload `bundle/release/app-release.aab` from it.
-   It is signed with the Play upload key (certificate SHA-256 `5842131a…bf73ce`;
-   the release key `bb632177…6ba7` until the upload key's secrets are added).
+   It is signed with the Play upload key (certificate SHA-256 `5842131a…bf73ce`),
+   whose secrets are in the `android-release` environment since December 2026.
    Google re-signs what it delivers with the Play app signing key
    (`c6a65e2d…e13b56`), so Play installs and GitHub or Zapstore installs
    cannot update each other ([SECURITY.md](../SECURITY.md#checking-a-download)).

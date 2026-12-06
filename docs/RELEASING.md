@@ -102,7 +102,6 @@ What every release already has: SHA-256 checksums and a signed GitHub artifact a
    - If the release adds an Android permission, a network request, or a new kind of stored data, update `PRIVACY.md`, `android/app/src/main/assets/privacy-android.txt`, the Play **Data safety** answers, and the extension's store privacy answers ([STORE_LISTINGS.md](STORE_LISTINGS.md)) before tagging.
    - Write the Play **What's new** text in `android/fastlane/metadata/android/en-US/changelogs/VERSION_CODE.txt` and `es-419/changelogs/VERSION_CODE.txt` (500 characters at most).
    - The version mentioned in `README.md`, `packaging/macos/README.md`, `docs/BUILDING.md`, and both `site/` pages: the text, the direct download links and `softwareVersion` in the JSON-LD block. `tests/test_site.py` checks all three against the README. Merging that commit republishes the website.
-   - The first release with an AppImage (1.36.0): once it is published, add an **AppImage (other Linux)** button to the Linux card on both `site/` pages, linking to `LocalPassword-VERSION-x86_64.AppImage`, and add that file to the expected downloads in `tests/test_site.py`.
    - Run `python3 tools/extract_messages.py`, translate any new messages in `po/es.po` and `android/app/src/main/res/values-es/strings.xml`, then run `python3 tools/compile_messages.py`.
 4. Wait for that commit to pass on `main`.
 
@@ -187,8 +186,8 @@ The project depends on a few secrets that only the maintainer holds. Losing one 
 
 | Secret | What it does | If lost |
 | --- | --- | --- |
-| Android release keystore (`BB:63…6B:A7`) | Signs the GitHub and Zapstore APK, and the Play app bundle until the upload key's secrets are added | No more updates for GitHub and Zapstore installs |
-| Play upload keystore (`58:42…73:CE`) | Signs the app bundle sent to Google Play | Ask Google to reset it on the **App signing** page |
+| Android release keystore (`BB:63…6B:A7`) | Signs the GitHub and Zapstore APK | No more updates for GitHub and Zapstore installs |
+| Play upload keystore (`58:42…73:CE`) | Signs the app bundle sent to Google Play (its secrets are in `android-release`) | Ask Google to reset it on the **App signing** page |
 | Play app signing key | Held by Google | Google keeps it |
 | `rj268.dev@proton.me` | Project contact for security reports and the stores | Store listings and reports lose their contact |
 | GitHub account | Owns the repository, the ruleset and the environment secrets | The project cannot release |
