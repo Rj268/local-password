@@ -188,7 +188,8 @@ class StoreScreenshotsDeviceTest {
     }
 
     /**
-     * Puts the status bar in demo mode: 9:30, a full battery, Wi-Fi and nothing else. System UI
+     * Puts the status bar in demo mode: 9:30, a full battery and nothing else. The emulator's
+     * Wi-Fi has no internet, which Android marks with "!", so no network icon is shown. System UI
      * can miss the first commands while it is still starting, so they are sent again until the
      * status bar shows the demo clock.
      */
@@ -200,7 +201,7 @@ class StoreScreenshotsDeviceTest {
             shell("$demo enter")
             shell("$demo clock -e hhmm 0930")
             shell("$demo battery -e level 100 -e plugged false")
-            shell("$demo network -e wifi show -e level 4")
+            shell("$demo network -e wifi hide")
             shell("$demo network -e mobile hide")
             shell("$demo notifications -e visible false")
             if (device.wait(Until.hasObject(demoClock), 3_000)) return

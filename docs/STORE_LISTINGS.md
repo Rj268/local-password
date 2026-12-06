@@ -104,7 +104,7 @@ opens the isolated `reviewtest` debug install with a vault of made-up logins,
 clears the flag on that test's own window only, and captures the generator,
 the locked vault, the unlocked vault, the list of logins, one login and
 Settings in English and Spanish. Its three `store-screenshots-*` artifacts
-unzip into this folder's layout. The phone size stays within Play's 2:1 limit.
+hold 24-bit PNGs without alpha, as Play asks, and unzip into this folder's layout. The phone size stays within Play's 2:1 limit.
 The app itself is unchanged, and release builds still block screenshots.
 
 To redo the feature graphic after a text change:

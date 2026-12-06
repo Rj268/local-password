@@ -160,7 +160,28 @@ jobs:
             mkdir -p "$out"
             cp "$RUNNER_TEMP/pulled/$language/"*.png "$out/"
           done
-          # Every screenshot is a PNG of the emulator's exact size.
+          # Play wants 24-bit PNGs without alpha, and screencap writes RGBA. The screen is
+          # opaque, so dropping the alpha channel leaves every pixel as it was.
+          cat > "$RUNNER_TEMP/Flatten.java" <<'JAVA'
+          import java.awt.image.BufferedImage;
+          import java.io.File;
+          import javax.imageio.ImageIO;
+
+          public class Flatten {
+              public static void main(String[] paths) throws Exception {
+                  for (String path : paths) {
+                      BufferedImage in = ImageIO.read(new File(path));
+                      BufferedImage out = new BufferedImage(in.getWidth(), in.getHeight(), BufferedImage.TYPE_INT_RGB);
+                      var g = out.createGraphics();
+                      g.drawImage(in, 0, 0, null);
+                      g.dispose();
+                      if (!ImageIO.write(out, "png", new File(path))) throw new IllegalStateException(path);
+                  }
+              }
+          }
+          JAVA
+          find "$RUNNER_TEMP/screenshots" -name '*.png' -print0 | xargs -0 java -Djava.awt.headless=true "$RUNNER_TEMP/Flatten.java"
+          # Every screenshot is a 24-bit PNG of the emulator's exact size.
           python3 - <<'PY'
           import os, pathlib, struct
           root = pathlib.Path(os.environ["RUNNER_TEMP"], "screenshots")
@@ -171,6 +192,7 @@ jobs:
               data = path.read_bytes()
               assert data[:8] == b"\x89PNG\r\n\x1a\n", path
               assert struct.unpack(">II", data[16:24]) == expected, (path, struct.unpack(">II", data[16:24]))
+              assert data[24:26] == b"\x08\x02", (path, "not a 24-bit PNG without alpha")
           print(f"{len(shots)} screenshots at {expected[0]} x {expected[1]}")
           PY
       - name: Keep the screenshots

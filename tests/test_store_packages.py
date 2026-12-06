@@ -172,18 +172,29 @@ class StoreImageTests(unittest.TestCase):
                 self.assertEqual(png_size(data), (1024, 500))
                 self.assertTrue(is_24_bit_rgb(data))
 
-    def test_phone_screenshots_meet_play_size_and_aspect_rules(self) -> None:
-        shots = sorted((PLAY / "en-US/images/phoneScreenshots").glob("*.png"))
-        self.assertGreaterEqual(len(shots), 2)
-        self.assertLessEqual(len(shots), 8)
-        for path in shots:
-            data = path.read_bytes()
-            short, long = sorted(png_size(data))
-            with self.subTest(path=path.name):
-                self.assertGreaterEqual(short, 320)
-                self.assertLessEqual(long, 3840)
-                self.assertLessEqual(long, 2 * short)
-                self.assertTrue(is_24_bit_rgb(data))
+    def test_play_screenshots_meet_play_size_and_aspect_rules(self) -> None:
+        # The sizes store-screenshots.yml takes them at; every language has the same set.
+        sizes = {
+            "phoneScreenshots": (1080, 1920),
+            "sevenInchScreenshots": (1200, 1920),
+            "tenInchScreenshots": (1600, 2560),
+        }
+        for locale in ("en-US", "es-419"):
+            for folder, size in sizes.items():
+                shots = sorted((PLAY / locale / "images" / folder).glob("*.png"))
+                if not shots and folder == "tenInchScreenshots":
+                    continue
+                with self.subTest(locale=locale, folder=folder):
+                    self.assertEqual([p.name for p in shots], [f"{n}.png" for n in range(1, 7)])
+                for path in shots:
+                    data = path.read_bytes()
+                    short, long = sorted(png_size(data))
+                    with self.subTest(path=f"{locale}/{folder}/{path.name}"):
+                        self.assertEqual(png_size(data), size)
+                        self.assertGreaterEqual(short, 320)
+                        self.assertLessEqual(long, 3840)
+                        self.assertLessEqual(long, 2 * short)
+                        self.assertTrue(is_24_bit_rgb(data))
 
     def test_extension_screenshots_fit_the_chrome_web_store(self) -> None:
         shots = sorted((ROOT / "extensions/store/screenshots").glob("*.png"))
