@@ -164,7 +164,7 @@ EOF
 
 Release builds are shrunk by R8 (`isMinifyEnabled` and `isShrinkResources`) but not renamed, so crash diagnostics keep readable names; the rules are in `android/app/proguard-rules.pro`. The Tests workflow builds the shrunk release on every pull request.
 
-`BiometricDeviceTest` waits for two fingerprint confirmations. On an emulator, send them with `adb emu finger touch 1` while the prompt is showing. The autofill tests (`SecurityDeviceTest`, `AutofillSaveDeviceTest`) temporarily switch the device's Autofill provider and restore it afterwards. `BrowserTrustDeviceTest` checks the installed Chrome against the bundled browser list, so run it on an image with Google Play.
+`BiometricDeviceTest` waits for two fingerprint confirmations. On an emulator, send them with `adb emu finger touch 1` while the prompt is showing. The autofill tests (`SecurityDeviceTest`, `AutofillSaveDeviceTest`) temporarily switch the device's Autofill provider and turn off DeviceConfig sync (`device_config set_sync_disabled_for_tests`), restoring both afterwards: Android ends every autofill session when an autofill flag changes, and Google Play services syncs flags for minutes after a device boots. `BrowserTrustDeviceTest` checks the installed Chrome against the bundled browser list, so run it on an image with Google Play.
 
 Autofill trusts the website a form reports only from the browsers in `app/src/main/assets/trusted_browsers.json`, a copy of Google's privileged-browser list with release signing certificates only. Refresh it before a release and commit both files it changes:
 
