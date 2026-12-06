@@ -188,25 +188,28 @@ class StoreScreenshotsDeviceTest {
     }
 
     /**
-     * Puts the status bar in demo mode: 9:30, a full battery and nothing else. The emulator's
-     * Wi-Fi has no internet, which Android marks with "!", so no network icon is shown. System UI
-     * can miss the first commands while it is still starting, so they are sent again until the
-     * status bar shows the demo clock.
+     * Puts the status bar in demo mode: 9:30, a full battery and full, working Wi-Fi. The
+     * emulator's own Wi-Fi has no internet, which Android marks with "!", and with no network
+     * at all a tablet shows a satellite icon instead. System UI can miss the first commands
+     * while it is still starting, so they are sent again until the status bar shows the demo
+     * clock and neither of those icons.
      */
     private fun showCleanStatusBar() {
         shell("settings put global sysui_demo_allowed 1")
         val demo = "am broadcast -a com.android.systemui.demo -e command"
         val demoClock = By.pkg("com.android.systemui").text(Pattern.compile("9:30.*"))
+        val offlineIcon = By.pkg("com.android.systemui").desc(Pattern.compile("(?is).*(satellite|no internet).*"))
         repeat(10) {
             shell("$demo enter")
             shell("$demo clock -e hhmm 0930")
             shell("$demo battery -e level 100 -e plugged false")
-            shell("$demo network -e wifi hide")
+            shell("$demo network -e wifi show -e level 4 -e fully true")
             shell("$demo network -e mobile hide")
             shell("$demo notifications -e visible false")
-            if (device.wait(Until.hasObject(demoClock), 3_000)) return
+            if (device.wait(Until.hasObject(demoClock), 3_000) && !device.hasObject(offlineIcon)) return
         }
-        error("The status bar never showed the demo clock")
+        check(device.hasObject(demoClock)) { "The status bar never showed the demo clock" }
+        error("The status bar still shows a satellite or no-internet icon")
     }
 
     private fun capture(language: Language, name: String) {
