@@ -34,7 +34,7 @@ Until that lands, say clearly that the project has not had a formal audit. [Supp
 ### 2. Code signing
 
 - **Windows:** Sign `LocalPassword.exe` (and the installer/zip contents as needed) with a code-signing certificate so SmartScreen warnings ease over time.
-- **macOS:** Use Developer ID signing and notarization for notarized distribution. Existing DMGs are not notarized.
+- **macOS:** Release builds sign with Developer ID and notarize once the `macos-release` environment has its secrets; [CODE_SIGNING.md](CODE_SIGNING.md#setting-up-mac-signing) lists them. Existing DMGs are not notarized.
 
 Until signed, keep the “More info → Run anyway” note in `SHARE.txt`. The costs and free signing options are in [Supporting Local Password](SUSTAINABILITY.md); update its **Paid yet** column when one is paid. Signing steps go in the build workflows, after the build and before the attestation step, so the attestation covers the signed file. Keep the certificates in repository secrets, never in the repository.
 

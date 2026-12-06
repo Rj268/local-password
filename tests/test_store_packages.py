@@ -133,6 +133,20 @@ class ExtensionPackageTests(unittest.TestCase):
                 self.assertEqual(manifest, json.loads(right.read("manifest.json")))
 
 
+    def test_safari_folder_has_the_same_files_and_permissions_without_store_settings(self) -> None:
+        folder = self.output / self.build.SAFARI
+        names = {str(path.relative_to(folder)) for path in folder.rglob("*") if path.is_file()}
+        with self.store_zip("firefox") as archive:
+            self.assertEqual(names, set(archive.namelist()))
+            for name in names - {"manifest.json"}:
+                self.assertEqual((folder / name).read_bytes(), archive.read(name), name)
+            firefox = json.loads(archive.read("manifest.json"))
+        manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+        firefox.pop("browser_specific_settings")
+        self.assertEqual(manifest, firefox)
+        self.assertFalse(list(self.output.glob("**/*safari*.zip")))
+
+
 class ListingTextTests(unittest.TestCase):
     def test_play_listing_fits_play_limits_in_each_language(self) -> None:
         locales = sorted(path.name for path in PLAY.iterdir() if path.is_dir())

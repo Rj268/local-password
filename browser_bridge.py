@@ -10,12 +10,18 @@ The app still shows every request and asks the user to approve one login, and th
 form is never submitted. What changes is the unlock: one passphrase entry starts a
 browser session that lasts BROWSER_SESSION_SECONDS, or until the app locks, so a
 second fill during that time needs only the approval.
+
+Safari has no helper program. Its extension lives inside the Mac app and is sandboxed:
+it can reach only its app group folder. So when the Mac app carries that extension, the
+app also listens there (see safari_folder), with its own key and the same protocol.
 """
 from __future__ import annotations
 
 import hashlib
 import json
 import os
+import plistlib
+import re
 import secrets
 import sys
 import threading
@@ -34,6 +40,11 @@ KEY_NAME = ".browser-bridge.key"
 SOCKET_NAME = ".browser-bridge.sock"
 # sockaddr_un.sun_path is 108 bytes on Linux and 104 on macOS.
 MAX_SOCKET_PATH = 100
+# The Safari extension inside the Mac app, and the Info.plist key that names the app group
+# it shares with the app. packaging/macos/safari/build.sh writes both.
+SAFARI_EXTENSION = "LocalPasswordSafari.appex"
+APP_GROUP_KEY = "LocalPasswordAppGroup"
+APP_GROUP = re.compile(r"[A-Z0-9]{10}\.app\.localpassword")
 ERRORS = ("cancelled", "no_matching_login", "unlock_failed", "busy", "request_failed", "timed_out")
 
 
@@ -80,6 +91,30 @@ def address(folder: Path) -> str | None:
         if len(os.fsencode(str(path))) <= MAX_SOCKET_PATH:
             return str(path)
     return None
+
+
+def safari_folder(contents: Path, home: Path | None = None) -> Path | None:
+    """The app group folder the Safari extension reads, or None when this app carries no extension.
+
+    [contents] is the app bundle's Contents folder.
+    """
+    if not (contents / "PlugIns" / SAFARI_EXTENSION).is_dir():
+        return None
+    try:
+        with (contents / "Info.plist").open("rb") as stream:
+            group = plistlib.load(stream).get(APP_GROUP_KEY)
+    except (OSError, ValueError, plistlib.InvalidFileException):
+        return None
+    if not isinstance(group, str) or not APP_GROUP.fullmatch(group):
+        return None
+    return (home or Path.home()) / "Library" / "Group Containers" / group
+
+
+def running_app_safari_folder() -> Path | None:
+    """safari_folder for this process, when it runs from a Mac app bundle."""
+    if sys.platform != "darwin" or not getattr(sys, "frozen", False):
+        return None
+    return safari_folder(Path(sys.executable).resolve().parents[1])
 
 
 def _encode(message: dict, limit: int) -> bytes:
@@ -153,15 +188,16 @@ class BridgeServer:
 
     [handle] receives the origin and returns the reply. It is called on the listener's
     thread, so the app passes a function that runs its dialogs on the GTK main loop.
+    Servers that pass the same [busy] lock answer one request at a time between them.
     """
 
-    def __init__(self, folder: Path, handle) -> None:
+    def __init__(self, folder: Path, handle, busy: threading.Lock | None = None) -> None:
         self.folder = folder
         self.handle = handle
         self.address = address(folder)
         self._listener: Listener | None = None
         self._thread: threading.Thread | None = None
-        self._busy = threading.Lock()
+        self._busy = busy or threading.Lock()
         self._stopping = False
         self._key = b""
 

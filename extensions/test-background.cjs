@@ -6,9 +6,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const code = fs.readFileSync(path.join(__dirname, 'shared/background.js'), 'utf8');
 
-function setup({changed = false, held = false} = {}) {
+function setup({changed = false, held = false, safari = false} = {}) {
   let listener, nativeCalls = 0, injections = 0;
   const ports = [];
+  const safariReplies = [];
   const timers = new Set();
   function event() {
     const listeners = new Set();
@@ -31,7 +32,11 @@ function setup({changed = false, held = false} = {}) {
     window: top, location: {origin: 'https://example.com', protocol: 'https:'},
     document: {querySelectorAll: selector => selector === 'input' ? inputs : inputs.filter(i => i.type === 'password')},
     chrome: {
-      runtime: {id: 'trusted', getURL: name => 'chrome-extension://trusted/' + name,
+      runtime: {id: 'trusted', getURL: name => (safari ? 'safari-web-extension://trusted/' : 'chrome-extension://trusted/') + name,
+        sendNativeMessage: (host, message) => {
+          nativeCalls++;
+          return new Promise(resolve => safariReplies.push({host, message, resolve}));
+        },
         onMessage: {addListener: fn => { listener = fn; }},
         connectNative: () => {
           nativeCalls++;
@@ -47,7 +52,7 @@ function setup({changed = false, held = false} = {}) {
     }};
   top.top = top;
   vm.runInNewContext(code, context);
-  return {context, Input, inputs, ports, login, timers, fill: context.module.exports.fillDocument,
+  return {context, Input, inputs, ports, safariReplies, login, timers, fill: context.module.exports.fillDocument,
     listener: (...args) => listener(...args),
     counts: () => ({nativeCalls, injections})};
 }
@@ -185,4 +190,50 @@ test('reopened popup exposes cancellation and unlocks the fill button afterward'
   assert.equal(elements.cancel.hidden, true);
   assert.equal(elements.fill.disabled, false);
   assert.match(elements.status.textContent, /Cancelled/);
+});
+
+const safariSender = {id: 'trusted', url: 'safari-web-extension://trusted/popup.html'};
+const sendSafari = (fixture, action) => new Promise(resolve => fixture.listener({action}, safariSender, resolve));
+
+test('Safari asks the Mac app once per fill and fills only the approved login', async () => {
+  const fixture = setup({safari: true});
+  const pending = sendSafari(fixture, 'fill');
+  await tick();
+  assert.equal(fixture.ports.length, 0);
+  assert.equal(fixture.safariReplies.length, 1);
+  const [{host, message, resolve}] = fixture.safariReplies;
+  assert.equal(host, 'app.localpassword.browser');
+  assert.deepEqual({...message}, {version: 1, action: 'fill', origin: 'https://example.com'});
+  resolve(fixture.login());
+  assert.equal((await pending).ok, true);
+  assert.equal(fixture.counts().injections, 1);
+  assert.equal(fixture.timers.size, 0);
+});
+
+test('in Safari a reply after cancelling is dropped', async () => {
+  const fixture = setup({safari: true});
+  const pending = sendSafari(fixture, 'fill');
+  await tick();
+  await sendSafari(fixture, 'cancel');
+  assert.equal((await pending).error, 'cancelled');
+  fixture.safariReplies[0].resolve(fixture.login());
+  await tick();
+  assert.equal(fixture.counts().injections, 0);
+  assert.equal((await sendSafari(fixture, 'status')).pending, false);
+});
+
+test('in Safari a failed native message reports the app as unreachable', async () => {
+  const fixture = setup({safari: true});
+  fixture.context.chrome.runtime.sendNativeMessage = () => Promise.reject(new Error('no handler'));
+  const result = await sendSafari(fixture, 'fill');
+  assert.equal(result.error, 'connection_failed');
+  assert.equal(fixture.counts().injections, 0);
+});
+
+test('in Safari an error from the Mac app reaches the popup', async () => {
+  const fixture = setup({safari: true});
+  const pending = sendSafari(fixture, 'fill');
+  await tick();
+  fixture.safariReplies[0].resolve({ok: false, error: 'app_not_running'});
+  assert.equal((await pending).error, 'app_not_running');
 });

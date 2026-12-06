@@ -88,6 +88,8 @@ internal val VAULT_TEXT: Map<String, Int> = mapOf(
     "No device is offering a vault." to R.string.vault_no_device_is_offering_a_vault,
     "That pairing code was refused." to R.string.vault_that_pairing_code_was_refused,
     "The other device closed the connection." to R.string.vault_the_other_device_closed_the_connection,
+    "The other device refused the connection. If it has Local Password 1.32 or earlier, update it, then try again." to
+        R.string.vault_the_other_device_refused_the_connection,
     "Could not reach the other device." to R.string.vault_could_not_reach_the_other_device,
     "That two-factor key was not recognized. Paste the setup key or the otpauth:// link the site shows." to
         R.string.vault_that_two_factor_key_was_not_recognized,

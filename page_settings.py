@@ -1355,7 +1355,7 @@ class SettingsPage:
         about.pack_start(about_support, False, False, 0)
         self.support_button = gtk.Button(label=_("Support the project"))
         self.support_button.get_style_context().add_class("secondary")
-        self.support_button.set_tooltip_text(_("Opens how to sponsor Local Password, in your browser"))
+        self.support_button.set_tooltip_text(_("Opens how to support Local Password, in your browser"))
         self.support_button.connect("clicked", lambda _button: webbrowser.open(SUPPORT_URL))
         # Tell a friend copies the website address in the app's language. No link tracking.
         self.tell_friend_button = gtk.Button(label=_("Tell a friend"))

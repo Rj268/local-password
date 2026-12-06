@@ -79,7 +79,8 @@ def verify_bundle(bundle, architecture):
             'minimum_macos': info['LSMinimumSystemVersion'], 'native_binaries_checked': binary_count,
             'highest_native_minimum_macos': '.'.join(map(str, highest_target)),
             'deployment_target_audit': 'passed', 'runtime_test_macos': platform.mac_ver()[0],
-            'bundle_signature_integrity': 'passed (ad-hoc, not notarized)',
+            'bundle_signature_integrity': 'passed (ad-hoc; release builds are then signed by sign.sh)',
+            'safari_extension': (bundle / 'Contents/PlugIns/LocalPasswordSafari.appex').is_dir(),
             'external_build_machine_dependencies': 'none', 'private_file_scan': 'passed'}
 
 

@@ -28,6 +28,8 @@ DEVELOPMENT_KEY = (
     'xVVYnHjiZJfuTeENNjxbKDAEFyiehQIQNF7iIKPvXwIDAQAB'
 )
 BROWSERS = ('chromium', 'firefox')
+# Safari loads the extension from inside the Mac app (packaging/macos/safari), so it gets a folder, not a store ZIP.
+SAFARI = 'safari'
 SCRIPTS = ('background.js', 'popup.html', 'popup.css', 'popup.js')
 ICON_SIZES = (16, 32, 48, 128)
 LOCALES = ('en', 'es')
@@ -85,17 +87,22 @@ def build(output: Path) -> list[Path]:
     written = []
     for browser in BROWSERS:
         files = package_files(browser)
-        destination = output / browser
-        if (destination / 'manifest.json').exists():
-            shutil.rmtree(destination)
-        for name, data in files.items():
-            (destination / name).parent.mkdir(parents=True, exist_ok=True)
-            (destination / name).write_bytes(data)
+        destination = write_folder(output / browser, files)
         write_zip(output / f'local-password-{browser}-development.zip', files)
         store = output / 'store' / f'local-password-{browser}-{VERSION}.zip'
         write_zip(store, package_files(browser, store=True))
         written += [destination, store]
+    written.append(write_folder(output / SAFARI, package_files(SAFARI)))
     return written
+
+
+def write_folder(destination: Path, files: dict[str, bytes]) -> Path:
+    if (destination / 'manifest.json').exists():
+        shutil.rmtree(destination)
+    for name, data in files.items():
+        (destination / name).parent.mkdir(parents=True, exist_ok=True)
+        (destination / name).write_bytes(data)
+    return destination
 
 
 if __name__ == '__main__':

@@ -67,8 +67,7 @@ do not take the development ID.
   generated except `manifest.json`, which `extensions/build.py` writes.
 - **Categories:** Privacy & Security.
 - **Homepage:** https://rj268.github.io/local-password/
-- **Contributions URL:** https://github.com/sponsors/Rj268, once GitHub has
-  approved the Sponsors profile. AMO accepts GitHub Sponsors there.
+- **Contributions URL:** https://paypal.me/rjsamuelii
 - **Platforms:** desktop Firefox only. The extension needs the desktop app,
   which does not run on Android. The package needs Firefox 140 or later
   because of `data_collection_permissions`.

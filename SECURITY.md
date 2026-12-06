@@ -35,7 +35,7 @@ Local Password encrypts saved passwords on this computer. It is not a guarantee 
 ## What is not guaranteed
 
 - Clipboard clearing is best-effort. Other apps or the operating system may keep a copy after Local Password clears its own clipboard contents.
-- Send vault / Receive vault still speak the old version 1 with 1.32 and earlier, for one release: the receiver falls back to it when the sender refuses version 2, and the sender accepts it from an older receiver. Version 1 sends the pairing code unencrypted, so a device that can intercept traffic (for example by ARP spoofing) can force that fallback and see the code. The vault stays encrypted with its passphrase either way. 1.37.0 removes version 1; update both devices to avoid it.
+- From 1.37.0, Send vault / Receive vault speak only version 2. A device on 1.32 or earlier is refused, without counting as a wrong code, and has to be updated. Version 1 sent the pairing code unencrypted, and 1.36.0 still falls back to it with those devices: a device that can intercept traffic (for example by ARP spoofing) can force that fallback and see the code, though the vault stays encrypted with its passphrase either way. Update both devices to 1.37.0 to rule it out.
 - A device on the network can hold a Send vault offer busy for a few seconds per connection without guessing codes. This can delay a transfer but cannot reveal the vault.
 - macOS and Linux do not yet mark copied passwords as concealed for clipboard managers.
 - Auto-lock hides decrypted entries after idle time in this app session. It does not erase residual memory the operating system may still hold. On the desktop, an open dialog is closed when auto-lock fires, and unsaved edits in it are discarded.

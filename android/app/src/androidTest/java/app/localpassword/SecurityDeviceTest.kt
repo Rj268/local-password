@@ -62,7 +62,8 @@ class SecurityDeviceTest {
         blob.fill(0)
         try {
             shell("settings put secure autofill_service ${context.packageName}/app.localpassword.PasswordAutofillService")
-            shell("am start -W -n ${instrumentation.context.packageName}/${AutofillFixtureActivity::class.java.name}")
+            // -S starts a fresh fixture, so no answer left over from an earlier test arrives first.
+            shell("am start -W -S -n ${instrumentation.context.packageName}/${AutofillFixtureActivity::class.java.name}")
             assertTrue(device.wait(Until.hasObject(By.text("Request Autofill")), 15000))
             device.findObject(By.text("Request Autofill")).click()
             val suggestion = By.textStartsWith("Use saved login")
