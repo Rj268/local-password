@@ -270,6 +270,31 @@ def _split_address(address: str) -> tuple[str, int]:
     return host, port
 
 
+# How long a served connection waits for the other device to close its side.
+_CLOSE_SECONDS = 2.0
+
+
+def _close_served(connection: socket.socket) -> None:
+    """Close a connection so the other device can still read the last reply.
+
+    Closing a socket that has unread bytes waiting makes Windows reset the
+    connection, and the reset can discard a reply the other device has not read
+    yet. So finish sending first, then read and discard what the other device
+    sent until it closes its side, for a short while at most, and only then close.
+    """
+    try:
+        connection.shutdown(socket.SHUT_WR)
+        deadline = time.monotonic() + _CLOSE_SECONDS
+        while (remaining := deadline - time.monotonic()) > 0:
+            connection.settimeout(remaining)
+            if not connection.recv(4096):
+                break
+    except OSError:
+        pass
+    finally:
+        connection.close()
+
+
 class VaultOffer:
     """Share one vault until another device presents the pairing code."""
 
@@ -356,7 +381,7 @@ class VaultOffer:
                 try:
                     self._handle(connection)
                 finally:
-                    connection.close()
+                    _close_served(connection)
         except OSError:
             if not self._stop.is_set():
                 self.error = _("Could not offer the vault on this network.")

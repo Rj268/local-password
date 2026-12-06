@@ -189,6 +189,9 @@ class PairingAttemptLimitTests(unittest.TestCase):
             with socket.create_connection(("127.0.0.1", offer.port), timeout=5) as probe:
                 probe.sendall(b"GET / HTTP")
                 self.assertEqual(probe.recv(2), b"NO")
+                # The offer closes cleanly even though it did not read everything the probe sent. A reset
+                # instead can discard the reply on Windows before the probe reads it.
+                self.assertEqual(probe.recv(1), b"")
         self.assertEqual(offer.wrong_codes, 0)
         received = vault_sync.receive_vault("123456", f"127.0.0.1:{offer.port}", timeout=5)
         self.assertEqual(received, self.payload)
