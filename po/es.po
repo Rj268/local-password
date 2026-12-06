@@ -2293,8 +2293,8 @@ msgid "Support the project"
 msgstr "Apoyar el proyecto"
 
 #: page_settings.py:1252
-msgid "Opens how to sponsor Local Password, in your browser"
-msgstr "Abre cómo patrocinar Local Password, en tu navegador"
+msgid "Opens how to support Local Password, in your browser"
+msgstr "Abre cómo apoyar Local Password, en tu navegador"
 
 #: page_sync.py:86
 msgid "Could not save the sync settings on this computer."

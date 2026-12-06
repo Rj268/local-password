@@ -14,7 +14,8 @@ import password_app
 
 ROOT = Path(__file__).resolve().parents[1]
 DOC = ROOT / "docs/SUSTAINABILITY.md"
-SPONSORS_URL = "https://github.com/sponsors/Rj268"
+PAYPAL_URL = "https://paypal.me/rjsamuelii"
+BITCOIN_ADDRESS = "1JfEq76mTfXX1JNNqjntmn74WQFYCfviUD"
 DONATION = re.compile(r"sponsors|donat|donac|liberapay|ko-fi|patreon|paypal|opencollective|buymeacoffee", re.IGNORECASE)
 
 
@@ -23,9 +24,9 @@ def text(path: Path) -> str:
 
 
 class FundingTests(unittest.TestCase):
-    def test_funding_file_names_only_the_maintainers_github_sponsors(self) -> None:
+    def test_funding_file_names_only_the_maintainers_paypal_and_the_support_page(self) -> None:
         lines = [line for line in (ROOT / ".github/FUNDING.yml").read_text(encoding="utf-8").splitlines() if line.strip()]
-        self.assertEqual(lines, ["github: Rj268"])
+        self.assertEqual(lines, [f'custom: ["{PAYPAL_URL}", "{password_app.SUPPORT_URL}"]'])
 
     def test_desktop_link_opens_the_support_page_in_this_repository(self) -> None:
         parts = urlsplit(password_app.SUPPORT_URL)
@@ -39,7 +40,7 @@ class FundingTests(unittest.TestCase):
         for promise in (
             "Everyone gets the same app.",
             "No ads, analytics, or tracking",
-            "never check whether you are a sponsor",
+            "never check whether you donated",
             "Security fixes and features are never held back for payment.",
             "Nothing has been decided.",
             "no licence check in the code",
@@ -47,7 +48,9 @@ class FundingTests(unittest.TestCase):
         ):
             with self.subTest(promise=promise):
                 self.assertIn(promise, page)
-        self.assertIn(SPONSORS_URL, page)
+        self.assertIn(PAYPAL_URL, page)
+        self.assertIn(BITCOIN_ADDRESS, page)
+        self.assertNotIn("github.com/sponsors", page)
         self.assertIn("| Paid yet |", page)
         for target in re.findall(r"\]\((?!https://)([^)#]+)\)", DOC.read_text(encoding="utf-8")):
             with self.subTest(link=target):
@@ -55,12 +58,15 @@ class FundingTests(unittest.TestCase):
 
     def test_readme_and_website_point_to_the_same_places(self) -> None:
         readme = text(ROOT / "README.md")
-        self.assertIn(f"[GitHub Sponsors]({SPONSORS_URL})", readme)
+        self.assertIn(f"[PayPal]({PAYPAL_URL})", readme)
+        self.assertIn(BITCOIN_ADDRESS, text(DOC))
         self.assertIn("(docs/SUSTAINABILITY.md)", readme)
         for page in ("site/index.html", "site/es/index.html"):
             with self.subTest(page=page):
                 html = text(ROOT / page)
-                self.assertIn(f'href="{SPONSORS_URL}"', html)
+                self.assertIn(f'href="{PAYPAL_URL}"', html)
+                self.assertIn(f'href="bitcoin:{BITCOIN_ADDRESS}"', html)
+                self.assertNotIn("github.com/sponsors", html)
                 self.assertIn(f'href="{password_app.SUPPORT_URL}"', html)
 
     def test_android_app_and_play_listing_have_no_donation_link(self) -> None:

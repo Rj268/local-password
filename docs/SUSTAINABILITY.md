@@ -6,25 +6,27 @@ signing, store accounts, and an independent security review.
 
 ## How to help
 
-- **Sponsor on GitHub:** [github.com/sponsors/Rj268](https://github.com/sponsors/Rj268).
-  GitHub takes no fee on sponsorships from personal accounts. The page starts
-  taking sponsorships once GitHub approves the maintainer's profile.
+- **PayPal:** [paypal.me/rjsamuelii](https://paypal.me/rjsamuelii), any amount. The page shows the
+  maintainer's name, Ronnie Samuel II.
+- **Bitcoin:** `1JfEq76mTfXX1JNNqjntmn74WQFYCfviUD`. Check the whole address in your wallet
+  before you send.
 - **Without money:** report bugs, try the browser extension in Brave, check
   the Spanish texts, or review the code and the
   [security notes](../SECURITY.md).
 
 ## What stays the same, whether you give or not
 
-- Everyone gets the same app. Sponsors get no extra features, badges, or names
+- Everyone gets the same app. Donors get no extra features, badges, or names
   shown in the app.
 - No ads, analytics, or tracking, now or to raise money. The apps never check
-  whether you are a sponsor; there is nothing to check against.
+  whether you donated; there is nothing to check against.
 - Security fixes and features are never held back for payment.
 - The source stays under the [MIT License](../LICENSE).
 
-Sponsoring happens on GitHub, in your browser, under
-[GitHub's privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement).
-Local Password itself never learns who sponsors.
+A PayPal donation happens on PayPal's website, under PayPal's privacy
+statement. A Bitcoin payment is recorded on the public blockchain, where
+anyone can see the amount and the sending address. Local Password itself
+never learns who donates.
 
 ## What the money pays for
 
@@ -80,10 +82,11 @@ built from the same source, with no licence check in the code.
   allows a link to an outside payment only in narrow cases, and Play has
   removed donation links from open-source apps. So the Android app and its
   Play listing have no donation link; this page and the website do.
-- **Firefox Add-ons.** The listing's Contributions URL accepts GitHub Sponsors.
+- **Firefox Add-ons.** The listing's Contributions URL is the PayPal link.
 - **Chrome Web Store.** There is no contributions field; the description does
   not ask for donations.
-- **GitHub.** `.github/FUNDING.yml` shows the Sponsor button on the repository.
+- **GitHub.** `.github/FUNDING.yml` shows the Sponsor button on the repository,
+  with the PayPal link and this page.
 
 Where each link appears: this page, the README, the website, and Settings >
 About in the desktop app. The browser extension and the Android app have none.

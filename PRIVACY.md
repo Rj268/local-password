@@ -37,7 +37,7 @@ The app shows this information under **Settings → About Local Password → Pri
 - **Sync folder.** If you choose a sync folder, each device writes its encrypted vault there as a file named with a random device ID. The app or service that shares the folder (Syncthing, Dropbox, and so on) carries that file under its own privacy policy and can see its name, size, and change times, not its contents. The passphrase and recovery key are never written to the folder.
 - **Browser extension.** The Chrome, Brave, and Firefox extension talks only to the desktop app on the same computer. It receives only the login you approve, writes it into the page you are on, and stores or sends nothing else.
 - **Update check (desktop).** **Check for updates** in Settings asks GitHub's public API (`api.github.com`) for the newest release of Local Password, only when you press it. If you turn on **Check weekly** (off by default), the app also asks when it starts and a week has passed since the last check. The request carries no account, cookie, app version, or vault data; like any web request, GitHub sees this computer's IP address and the request's `User-Agent: LocalPassword` header. The app reads only the release number from the reply. It never downloads or installs anything; **Open release page** opens the release in your browser when you click it.
-- **Support the project.** On the desktop, **Support the project** in Settings opens a web page in your browser when you click it. The app sends nothing, and it never learns whether you sponsor.
+- **Support the project.** On the desktop, **Support the project** in Settings opens a web page in your browser when you click it. The app sends nothing, and it never learns whether you donate.
 
 ## What we do not collect
 
@@ -47,7 +47,8 @@ The free core does not collect names, emails, vault contents, usage analytics, a
 
 - **Have I Been Pwned** — only if you run a breach check. See [haveibeenpwned.com](https://haveibeenpwned.com/).
 - **GitHub** — only if you check for updates, or turn on the weekly check, under the [GitHub General Privacy Statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement).
-- **GitHub Sponsors** — only if you choose to sponsor, on GitHub's website under GitHub's privacy statement.
+- **PayPal** — only if you choose to donate, on PayPal's website under PayPal's privacy statement.
+- **Bitcoin** — only if you choose to donate. Bitcoin payments are recorded on a public blockchain that anyone can read.
 - Your operating system and other apps may keep clipboard contents after a copy. Clipboard clear in Local Password is best-effort.
 
 ## Contact
