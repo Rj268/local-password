@@ -121,6 +121,11 @@ jobs:
           for setting in window_animation_scale transition_animation_scale animator_duration_scale; do
             "$adb" shell settings put global "$setting" 0
           done
+          # Autofill's own log says which fill requests, responses and results a session saw; a failed
+          # run prints it with the tests' DeviceDiagnostics. The bigger buffer keeps a whole run.
+          "$adb" shell cmd autofill set log_level verbose
+          "$adb" logcat -G 16M
+          "$adb" logcat -c
       - name: Device tests (without fingerprint confirmation)
         timeout-minutes: 30
         working-directory: android
@@ -139,6 +144,15 @@ jobs:
                       print(f"::error title=Device test failed::{case.get('classname')}.{case.get('name')}")
                       print("\n".join((problem.text or problem.get("message") or "").splitlines()[:40]))
           PY
+          adb="$ANDROID_HOME/platform-tools/adb"
+          "$adb" logcat -d -v threadtime > "$RUNNER_TEMP/logcat.txt" || true
+          echo "::group::Diagnostics written by the failing device tests"
+          grep -E " (DeviceDiagnostics|TestRunner) *:" "$RUNNER_TEMP/logcat.txt" | cut -c1-600 || true
+          echo "::endgroup::"
+          echo "::group::Autofill, activity and input method log"
+          grep -E "Autofill|FillUi|SaveUi|AutofillFixture|localpassword|ActivityTaskManager: (START|Displayed)|InputMethodManager|TestRunner *:" \
+            "$RUNNER_TEMP/logcat.txt" | grep -v " DeviceDiagnostics *:" | tail -1500 | cut -c1-400 || true
+          echo "::endgroup::"
       - name: The shrunk release build starts
         timeout-minutes: 5
         run: |
@@ -171,4 +185,5 @@ jobs:
             android/app/build/reports/androidTests/
             android/app/build/outputs/androidTest-results/
             ${{ runner.temp }}/emulator.log
+            ${{ runner.temp }}/logcat.txt
           retention-days: 14

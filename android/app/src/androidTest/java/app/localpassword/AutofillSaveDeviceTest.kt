@@ -33,6 +33,9 @@ class AutofillSaveDeviceTest {
         try {
             shell("settings put secure autofill_service ${context.packageName}/app.localpassword.PasswordAutofillService")
             body()
+        } catch (failure: Throwable) {
+            DeviceDiagnostics.dump(instrumentation, failure)
+            throw failure
         } finally {
             if (previous == "null" || previous.isBlank()) {
                 shell("settings delete secure autofill_service")

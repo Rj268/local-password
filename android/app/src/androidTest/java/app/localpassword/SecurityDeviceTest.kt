@@ -83,6 +83,9 @@ class SecurityDeviceTest {
             val fixture = instrumentation.context.packageName
             assertTrue("Username filled", device.wait(Until.hasObject(By.pkg(fixture).text("fixture@example.test")), 15000))
             assertTrue("Password filled", device.wait(Until.hasObject(By.pkg(fixture).text("Synthetic-Password-42!")), 15000))
+        } catch (failure: Throwable) {
+            DeviceDiagnostics.dump(instrumentation, failure)
+            throw failure
         } finally {
             if (previous == "null" || previous.isBlank()) {
                 shell("settings delete secure autofill_service")
