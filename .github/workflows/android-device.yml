@@ -157,6 +157,12 @@ jobs:
           grep -E "Autofill|FillUi|SaveUi|AutofillFixture|localpassword|ActivityTaskManager: (START|Displayed)|InputMethodManager|TestRunner *:" \
             "$RUNNER_TEMP/logcat.txt" | grep -v " DeviceDiagnostics *:" | tail -1500 | cut -c1-400 || true
           echo "::endgroup::"
+      - name: TEMPORARY evidence of retries and DeviceConfig changes
+        if: always()
+        run: |
+          adb="$ANDROID_HOME/platform-tools/adb"
+          "$adb" logcat -d -v threadtime > "$RUNNER_TEMP/all.txt" || true
+          grep -E "TestRunner *: (started|finished)|DeviceDiagnostics|setDeviceConfigProperties|destroyLocked for session|fill\(\) rejected|not active" "$RUNNER_TEMP/all.txt" | cut -c1-220 || true
       - name: The shrunk release build starts
         timeout-minutes: 5
         run: |
