@@ -184,7 +184,7 @@ object VaultSync {
                         try {
                             handle(connection)
                         } finally {
-                            connection.close()
+                            closePolitely(connection)
                         }
                     } catch (_: SocketTimeoutException) {
                     } catch (_: IOException) {
@@ -486,6 +486,34 @@ object VaultSync {
             throw VaultException(VaultText.text("The other device's address needs a port, such as 192.168.1.20:12345."))
         }
         return host to port
+    }
+
+    /**
+     * Closes a connection so that the answer already sent still arrives. Closing a socket while
+     * the other side's bytes are still unread resets the connection, and Windows then throws away
+     * an answer such as NO before the receiver reads it. So stop sending, read and drop what is
+     * left (for at most a second and 64 KiB), and only then close. The desktop app does the same.
+     */
+    private fun closePolitely(connection: Socket) {
+        try {
+            connection.shutdownOutput()
+            connection.soTimeout = 200
+            val input = connection.getInputStream()
+            val buffer = ByteArray(4_096)
+            val deadline = System.nanoTime() + 1_000_000_000L
+            var drained = 0
+            while (System.nanoTime() < deadline && drained < 65_536) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                drained += read
+            }
+        } catch (_: IOException) {
+        } finally {
+            try {
+                connection.close()
+            } catch (_: IOException) {
+            }
+        }
     }
 
     private fun readExact(input: InputStream, size: Int): ByteArray? {

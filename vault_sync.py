@@ -256,6 +256,29 @@ def _read_exact(connection: socket.socket, size: int) -> bytes | None:
     return bytes(buffer)
 
 
+def _close_politely(connection: socket.socket) -> None:
+    """Close a connection so that the answer already sent still arrives.
+
+    Closing a socket while the other side's bytes are still unread resets the connection, and
+    Windows then throws away an answer such as NO before the receiver reads it. So stop sending,
+    read and drop what is left (for at most a second and 64 KiB), and only then close.
+    """
+    try:
+        connection.shutdown(socket.SHUT_WR)
+        connection.settimeout(0.2)
+        deadline = time.monotonic() + 1.0
+        drained = 0
+        while time.monotonic() < deadline and drained < 65536:
+            chunk = connection.recv(4096)
+            if not chunk:
+                break
+            drained += len(chunk)
+    except OSError:
+        pass
+    finally:
+        connection.close()
+
+
 def _split_address(address: str) -> tuple[str, int]:
     text = address.strip()
     if ":" not in text:
@@ -356,7 +379,7 @@ class VaultOffer:
                 try:
                     self._handle(connection)
                 finally:
-                    connection.close()
+                    _close_politely(connection)
         except OSError:
             if not self._stop.is_set():
                 self.error = _("Could not offer the vault on this network.")

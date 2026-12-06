@@ -147,6 +147,8 @@ class VaultSyncTest {
                         read += count
                     }
                     assertArrayEquals("NO".toByteArray(Charsets.US_ASCII), reply)
+                    // A normal end, not a reset: on Windows a reset loses the NO before it is read.
+                    assertEquals(-1, probe.getInputStream().read())
                 }
             }
             assertEquals(0, offer.wrongCodes)
