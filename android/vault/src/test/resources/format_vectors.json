@@ -109,6 +109,60 @@
       ]
     },
     {
+      "name": "lpv2-versioned",
+      "file": "4c5056320000400000000008000000010fcbd877c83ea1a7d0ba01c1f272b437fe732d90512ac2083242e81dda2650706275c75053d315847d7e67937bc89f3ecdbc2c9ab5aaafcbbc90ba5c333c20d2591b75864d244364dcb612f317af0df43b2e5ace892c11edbd7d7af49679f48f01a57e63d8e701178b8acaf41a01673f56cb61f12c0e61c32ddebd9fc07fd14bb23daa9a1a33c375fb600fbee9e4040e63b93d41b471e3e8b7e6869034f110c0ea6ce15751e957e0cfd37b1da9f53387b6f126b4cbe8fa61b00476a8e3cde39cb9c85cb56e1a0e62ebe58df73183e699715be1242a6feee85e6abf3222ca179b46c9dbd8f6e5bd018343bb18042dbbbc1c09cf18bb5ba84dc086df120af8fc7ca01ccaadd479a4121336bda7c8ebf638e75850f63cc731cb25732ab506a60e9e7e0a405515fe90ee7c270baaac04c19b980aec6c6de6a6d0c51a7b0c48cb6303cbd7bbfa171ad78248856da45d2d70ca766cf36aed506cf65afdbbe1951cf8665194042f37817ddde827348bb87386cd4d6525b44563c9ec95d975fbd55c07808b448ff558e75e475836018326f16812fb87e32a7a64955eaf29f96af9f256741dc2fe1c02fe1e344529c17679d726f8b5a302ce6aec50e2cf7438fd9e739ccb05bcc236c75da3522e57263f82bf35d3e723b495404099d7469c570b581c8f428bd6c9af24cff1b26a146a9c0d41c0b0c1e8794a5cecebf982fcdc5a0320ad8ba648ac60902bcc9547963233952e37f22b3c8a4425c8cf58345aa3db6241db85b8c5fc7b484312ba988678173c49945b3c0c8d55851f25494f20988aec7609049aa6fec5796416e2477af3b55f613a1f571c1d982823ec8a0dceecc5e4643e33d51159183c14cfe903a1a652d5f33442d53e02bea6df44c4874cbef1c8f344ee11f3db8796e3994c55a50c8c5bb92bc15d9937ccce9a3d5828489f33ce7dbafffba5d3f06a8dcb9357fa6ec6b82bbf879250f9e50f4a793ed3badc7b9c8eb804a735edf3c3cff54cf90cea2e0a9f7e1696516b1844d0b8d2f4a3f3ee2efd560f4b4702d86d3a90b718708e1e4ce4815c7ab3e3fc2bd548f2c13d41aee15e48280531a2ae20e0e9593f6091a2650d",
+      "header": {
+        "magic": "LPV2",
+        "n": 16384,
+        "r": 8,
+        "p": 1,
+        "passphrase_salt": "0fcbd877c83ea1a7d0ba01c1f272b437",
+        "recovery_salt": "fe732d90512ac2083242e81dda265070"
+      },
+      "data_key": "b7176371d784f79691236b5354255f89fb600aeb7ba167af616376af7272f1f2",
+      "plaintext": "{\"version\": 2, \"entries\": [{\"name\": \"Email\", \"password\": \"Synthetic-Mail-Value-42!\", \"username\": \"person@example.com\", \"url\": \"https://mail.example.com\", \"notes\": \"Line one\\nLine two\", \"category\": \"Personal\", \"favorite\": true, \"created\": \"2026-11-01T09:00:00Z\", \"modified\": \"2026-11-20T10:30:00Z\", \"last_used\": \"2026-11-30T18:45:00Z\", \"history\": [{\"password\": \"Synthetic-Old-Value-1!\", \"replaced_at\": \"2026-11-20T10:30:00Z\"}], \"totp\": \"JBSWY3DPEHPK3PXP\", \"future_field\": \"kept as written\"}, {\"name\": \"Router\", \"password\": \"Synthetic-Router-Value-7#\", \"category\": \"Home\", \"archived\": true}], \"meta\": {}}",
+      "entries": [
+        {
+          "name": "Email",
+          "password": "Synthetic-Mail-Value-42!",
+          "username": "person@example.com",
+          "url": "https://mail.example.com",
+          "notes": "Line one\nLine two",
+          "category": "Personal",
+          "favorite": true,
+          "archived": false,
+          "created": "2026-11-01T09:00:00Z",
+          "modified": "2026-11-20T10:30:00Z",
+          "last_used": "2026-11-30T18:45:00Z",
+          "history": [
+            {
+              "password": "Synthetic-Old-Value-1!",
+              "replaced_at": "2026-11-20T10:30:00Z"
+            }
+          ],
+          "extras": {
+            "totp": "JBSWY3DPEHPK3PXP",
+            "future_field": "kept as written"
+          }
+        },
+        {
+          "name": "Router",
+          "password": "Synthetic-Router-Value-7#",
+          "username": "",
+          "url": "",
+          "notes": "",
+          "category": "Home",
+          "favorite": false,
+          "archived": true,
+          "created": "",
+          "modified": "",
+          "last_used": "",
+          "history": [],
+          "extras": {}
+        }
+      ]
+    },
+    {
       "name": "lpv2-next",
       "file": "4c505632000400000000000800000001736f0a2e7d12a3319c2a70e28a49251d10324aff3d9675bb66881468cf638d7184e205ed56d6cd5c8f5129a85b709a30c07b169dad8e5726c6cc99bbd7cbde78701f0d28d6077dab6ef4c08969ea819571798d09d20ebbbda295e0502ed2834c760c8c95908cc87ab408de400174af2f6ea81e693cffb12e2384ce3a4ab35496b147ee6015debef42b805f744c68b46ebbe99d9bd9af8328ffe6b6c551db4bd0855dab64bdeda17321d0585e05531e88bc2679b1f184a7048557f058e0c292b95471529bbe995642ccb258932ffe40e9ff8a0e933162155231114855cc10a62fe284ab8996502bf1b11242a29c30544e605bc45997b198ef738c0117f259bfc201ecca19523e0f08b1b7c6d586a680b2624c56805073cb46b723ee6438a3b976c3d392f2dab1ce89d3da1a4d121603df348f9422e712782598200f65c0c0d5cfa297fd9bd3da66e40ff15a31d81b1fd6a99bd8987c9368f19d805567ff7f861cb92185053c64f18c62e084f578cb7055ffd7f6ad816ab81866bdb171e12fe1f51fe6a0965f0f21309e812b1de4f7958603e53fc6c90cfa4622b10772f2c374481514b4e9a640b96d93aa0b469b33bad57240bce671598ce44a4f1c4900aa0047e39be68bc6a2f2172b32e5154550d93c2a3e913e608f40d879c76427647802978289f67097f12ce15916d87bf55d2472b903a442f66bb9eeb099b18910b4efa6de1aac1356afa81fee452e88745b65642ac8607dce5c4cc02659b737cc9c9a5ba6b4d80b7c7cd4fae25d9fd090e9fcfcba7ef20a65c87882c38c0a5bcd49e36f5f54caaeef4618b391ae1901e5af8cdae7bcad2869467bdd7ad50789b997d1f7627914eaf5ffa0e91ce4a6d868de3ce27ddcf396716a1d3b6a35580e7becd5cbbb8e6ae955beca48feddc454c22b96f74507256e57f65430467bfae085fc6197b030256da3de6193c24aedf1ea6acc0bfee9899b6b43b1377c6bd5dc57e9e4acd6e892c3c3ff0566232a42b221a7690cd3902e921c05384f25c336114cadec6e3eb0313d21da189f32f1d2b82270d76d30ce944c2c8e8ee8967c243f56767d4ddef3338700cf6c1bb595d8fbbe52",
       "header": {
@@ -207,10 +261,22 @@
       "why": "LPV1 has no recovery key"
     },
     {
+      "vault": "lpv2-versioned",
+      "secret": "vector café passphrase",
+      "outcome": "opens",
+      "why": "the versioned plaintext, written from 1.37.0"
+    },
+    {
+      "vault": "lpv2-versioned",
+      "secret": "alpha bravo charlie delta echo foxtrot golf hotel",
+      "outcome": "opens",
+      "why": "the versioned plaintext, written from 1.37.0, by the recovery key"
+    },
+    {
       "vault": "lpv2-next",
       "secret": "alpha bravo charlie delta echo foxtrot golf hotel",
       "outcome": "opens",
-      "why": "scrypt N = 2^18 and the versioned plaintext, which a later release may write"
+      "why": "scrypt N = 2^18, the most readers accept, which a later release may write"
     }
   ],
   "damaged": [
@@ -292,7 +358,7 @@
       "names": [
         "Email"
       ],
-      "why": "the bare list written today"
+      "why": "the bare list releases up to 1.36.0 wrote"
     },
     {
       "plaintext": "{\"version\": 2, \"entries\": [{\"name\": \"Email\", \"password\": \"Synthetic-Mail-Value-42!\"}], \"meta\": {}}",

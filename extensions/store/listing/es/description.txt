@@ -20,6 +20,6 @@ PRIVACIDAD
 LÍMITES
 • La extensión está en español e inglés, según el idioma del navegador.
 • Solo se rellena la página principal: los marcos de inicio de sesión incrustados y los inicios de sesión en varios pasos requieren copiar y pegar desde la app de escritorio.
-• Safari no es compatible.
+• Safari no se ofrece aquí. Desde la versión 1.37.0, la app Local Password para Mac lleva la extensión para Safari 18.4 o posterior.
 
 Código abierto con licencia MIT: https://github.com/Rj268/local-password

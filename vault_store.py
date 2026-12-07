@@ -49,13 +49,15 @@ from vault_model import (
 
 MIN_PASSPHRASE_LENGTH = generator.PASSPHRASE_MIN_LENGTH
 RECOVERY_WORD_COUNT = 8
-# scrypt memory is 128 * N * r bytes. 2**15 is 32 MB, slow enough to resist guessing.
-SCRYPT_N = 2**15
-# Readers accept up to 2^18 (256 MiB) so a later release can raise SCRYPT_N without
-# older installs calling the file damaged. Nothing writes more than SCRYPT_N yet.
+# scrypt memory is 128 * N * r bytes. New keys use 2**17 (128 MiB) from 1.37.0; earlier
+# releases used 2**15 (32 MiB). A vault keeps its N until both its secrets are chosen
+# again (a passphrase change, or adding a recovery key to an LPV1 vault), because the
+# recovery key is never stored and both wraps share the header's N.
+SCRYPT_N = 2**17
+# Readers accept up to 2^18 (256 MiB), as every release since 1.36.0 does.
 MAX_READ_SCRYPT_N = 2**18
-# Plaintext layout version this release can read in the {"version": ...} wrapper.
-# It still writes the bare list of entries.
+# Plaintext layout version written in the {"version": ...} wrapper from 1.37.0.
+# Releases from 1.36.0 read it; the bare list of entries is still read.
 PLAINTEXT_VERSION = 2
 SCRYPT_R = 8
 SCRYPT_P = 1
@@ -455,7 +457,8 @@ def _entry_from_json(entry: dict) -> SavedPassword:
 
 
 def _encode_saved(items: list[SavedPassword]) -> bytes:
-    payload = [_entry_to_json(item) for item in items]
+    # "meta" is reserved for later releases; they must not rely on this one keeping it.
+    payload = {"version": PLAINTEXT_VERSION, "entries": [_entry_to_json(item) for item in items], "meta": {}}
     return json.dumps(payload, ensure_ascii=False).encode("utf-8")
 
 
@@ -492,9 +495,8 @@ def newer_vault_message() -> str:
 def _entries_from_versioned(wrapper: dict) -> object:
     """The entries inside {"version": 2, "entries": [...], "meta": {...}}.
 
-    The bare list stays what this release writes; reading the wrapper now lets a
-    later release write it without older installs calling the vault damaged.
-    Unknown keys are ignored, and "meta" is reserved.
+    Written from 1.37.0 and read from 1.36.0. Earlier releases wrote the bare
+    list, which is still read. Unknown keys are ignored, and "meta" is reserved.
     """
     version = wrapper.get("version")
     if not isinstance(version, int) or isinstance(version, bool) or version < PLAINTEXT_VERSION:

@@ -63,7 +63,7 @@ function nativeLogin(request, origin) {
       // A reply that arrives after a cancel or the time limit finds the request settled and is dropped.
       Promise.resolve()
         .then(() => api.runtime.sendNativeMessage(HOST, {version: 1, action: "fill", origin}))
-        .then(finish, () => finish({ok: false, error: "connection_failed"}));
+        .then(finish, () => finish({ok: false, error: "safari_unreachable"}));
       return;
     }
     try {

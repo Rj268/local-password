@@ -80,15 +80,21 @@ object Vault {
     const val SAVED_SORT_NAME = "name"
     const val SAVED_SORT_RECENT = "recent"
     const val SAVED_SORT_CHANGED = "changed"
-    const val SCRYPT_N = 1 shl 15
 
     /**
-     * Readers accept up to 2^18 (256 MiB) so a later release can raise [SCRYPT_N]
-     * without older installs calling the file damaged. Nothing writes more yet.
+     * scrypt cost for new keys: 2^17, 128 MiB, from 1.37.0 (2^15 before). A vault keeps
+     * its N until both its secrets are chosen again, because the recovery key is never
+     * stored and both wraps share the header's N.
      */
+    const val SCRYPT_N = 1 shl 17
+
+    /** What [create] writes when this phone cannot spare [SCRYPT_N]'s memory: the N of releases before 1.37.0. */
+    const val FALLBACK_SCRYPT_N = 1 shl 15
+
+    /** Readers accept up to 2^18 (256 MiB), as every release since 1.36.0 does. */
     const val MAX_READ_SCRYPT_N = 1 shl 18
 
-    /** Plaintext layout version readable in the {"version": ...} wrapper. This release still writes the bare list. */
+    /** Plaintext layout version written in the {"version": ...} wrapper from 1.37.0. The bare list is still read. */
     const val PLAINTEXT_VERSION = 2
     const val SCRYPT_R = 8
     const val SCRYPT_P = 1
@@ -119,17 +125,35 @@ object Vault {
         secret
     ).distinct()
 
-    fun create(passphrase: String, recoveryKey: String, items: List<SavedPassword>): Pair<ByteArray, OpenVault> {
+    /**
+     * A new vault, or new secrets for one, with scrypt cost [n]. A phone that cannot
+     * spare the memory for [n] gets [FALLBACK_SCRYPT_N] instead, rather than being
+     * unable to create a vault or change its passphrase at all.
+     */
+    fun create(passphrase: String, recoveryKey: String, items: List<SavedPassword>, n: Int = SCRYPT_N): Pair<ByteArray, OpenVault> {
         requirePassphrase(passphrase)
         val composed = Normalizer.normalize(passphrase, Normalizer.Form.NFC)
         val normalized = requireRecoveryKey(recoveryKey)
-        val n = SCRYPT_N
+        return try {
+            createWith(composed, normalized, items, n)
+        } catch (_: OutOfMemoryError) {
+            if (n <= FALLBACK_SCRYPT_N) throw VaultException(NOT_ENOUGH_MEMORY)
+            try {
+                createWith(composed, normalized, items, FALLBACK_SCRYPT_N)
+            } catch (_: OutOfMemoryError) {
+                throw VaultException(NOT_ENOUGH_MEMORY)
+            }
+        }
+    }
+
+    private fun createWith(composed: String, normalized: String, items: List<SavedPassword>, n: Int): Pair<ByteArray, OpenVault> {
         val salt = randomBytes(16)
         val recoverySalt = randomBytes(16)
         val header = headerV2(n, SCRYPT_R, SCRYPT_P, salt, recoverySalt)
         val dek = randomBytes(32)
-        val passphraseWrap = wrap(derive(composed, salt, n, SCRYPT_R, SCRYPT_P), dek, header)
-        val recoveryWrap = wrap(derive(normalized, recoverySalt, n, SCRYPT_R, SCRYPT_P), dek, header)
+        // scryptKey, not derive: an OutOfMemoryError reaches create, which retries at a lower N.
+        val passphraseWrap = wrap(scryptKey(composed, salt, n, SCRYPT_R, SCRYPT_P), dek, header)
+        val recoveryWrap = wrap(scryptKey(normalized, recoverySalt, n, SCRYPT_R, SCRYPT_P), dek, header)
         val opened = OpenVault(items, dek, n, SCRYPT_R, SCRYPT_P, salt, recoverySalt, passphraseWrap, recoveryWrap)
         return seal(opened, items) to opened.copy(items = items)
     }
@@ -1068,8 +1092,10 @@ object Vault {
         val ciphertext = blob.copyOfRange(44, blob.size)
         val header = blob.copyOfRange(0, 32)
         val dek = passphraseForms(passphrase).firstNotNullOfOrNull { form ->
+            // A phone short of memory is told so by derive, not told the passphrase is wrong.
+            val key = derive(form, salt, n, r, p)
             try {
-                derive(form, salt, n, r, p).also { decrypt(it, nonce, ciphertext, header) }
+                key.also { decrypt(it, nonce, ciphertext, header) }
             } catch (_: VaultException) {
                 null
             }
@@ -1078,22 +1104,31 @@ object Vault {
         return OpenVault(decodeSaved(raw), dek, n, r, p, salt, ByteArray(0), ByteArray(0), ByteArray(0))
     }
 
-    private fun unlockDek(secret: String, salt: ByteArray, wrapped: ByteArray, n: Int, r: Int, p: Int, header: ByteArray): ByteArray? =
-        try {
-            val kek = derive(secret, salt, n, r, p)
+    private fun unlockDek(secret: String, salt: ByteArray, wrapped: ByteArray, n: Int, r: Int, p: Int, header: ByteArray): ByteArray? {
+        // Not inside the try: a phone short of memory must hear that, not "wrong passphrase".
+        val kek = derive(secret, salt, n, r, p)
+        return try {
             unwrap(kek, wrapped, header)
         } catch (_: VaultException) {
             null
         }
+    }
 
-    private fun derive(secret: String, salt: ByteArray, n: Int, r: Int, p: Int): ByteArray {
+    private fun derive(secret: String, salt: ByteArray, n: Int, r: Int, p: Int): ByteArray = try {
+        scryptKey(secret, salt, n, r, p)
+    } catch (_: OutOfMemoryError) {
+        // 2^17 needs 128 MiB and 2^18 256 MiB, more than some phones give one app.
+        throw VaultException(NOT_ENOUGH_MEMORY)
+    }
+
+    /** scrypt itself. Tests replace it to act as a phone short of memory. */
+    internal var scrypt: (ByteArray, ByteArray, Int, Int, Int) -> ByteArray = { secret, salt, n, r, p ->
+        SCrypt.generate(secret, salt, n, r, p, 32)
+    }
+
+    private fun scryptKey(secret: String, salt: ByteArray, n: Int, r: Int, p: Int): ByteArray {
         validateScryptParameters(n, r, p)
-        return try {
-            SCrypt.generate(secret.toByteArray(Charsets.UTF_8), salt, n, r, p, 32)
-        } catch (_: OutOfMemoryError) {
-            // 2^18 needs 256 MiB, more than some phones give one app.
-            throw VaultException(NOT_ENOUGH_MEMORY)
-        }
+        return scrypt(secret.toByteArray(Charsets.UTF_8), salt, n, r, p)
     }
 
     private fun validateScryptParameters(n: Int, r: Int, p: Int) {
@@ -1179,12 +1214,17 @@ object Vault {
         return password
     }
 
+    /** {"version": 2, "entries": [...], "meta": {}}, from 1.37.0. "meta" is reserved for later releases. */
     private fun encodeSaved(items: List<SavedPassword>): ByteArray {
         val array = JSONArray()
         for (item in items) {
             array.put(entryToJson(item))
         }
-        return array.toString().toByteArray(Charsets.UTF_8)
+        val wrapper = JSONObject()
+        wrapper.put("version", PLAINTEXT_VERSION)
+        wrapper.put("entries", array)
+        wrapper.put("meta", JSONObject())
+        return wrapper.toString().toByteArray(Charsets.UTF_8)
     }
 
     private fun entryToJson(item: SavedPassword): JSONObject {
@@ -1241,8 +1281,8 @@ object Vault {
         get() = VaultText.text("This vault was saved by a newer version of Local Password. Update this app to open it.")
 
     /**
-     * The entries of a decrypted payload: the bare list this release writes, or
-     * {"version": 2, "entries": [...], "meta": {...}}, which a later release may write.
+     * The entries of a decrypted payload: {"version": 2, "entries": [...], "meta": {...}},
+     * written from 1.37.0, or the bare list earlier releases wrote.
      * Unknown keys are ignored, and "meta" is reserved.
      */
     internal fun entriesArray(text: String): JSONArray {

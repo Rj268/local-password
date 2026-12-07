@@ -164,25 +164,34 @@ test('cancelling after approval but before tab validation prevents injection', a
   assert.equal(fixture.counts().injections, 0);
 });
 
-test('reopened popup exposes cancellation and unlocks the fill button afterward', async () => {
+function openPopup({pending = false, safari = false, fill = null} = {}) {
   const elements = Object.fromEntries(['fill', 'cancel', 'status', 'site'].map(id => [id, {
     hidden: id === 'cancel', disabled: false, textContent: '',
     addEventListener(name, fn) { this[name] = fn; }
   }]));
-  let pending = true;
+  const state = {pending};
   const messages = JSON.parse(fs.readFileSync(path.join(__dirname, '_locales/en/messages.json'), 'utf8'));
   const popup = {URL, document: {
     getElementById: id => elements[id], documentElement: {}, querySelectorAll: () => []
   }, chrome: {
     i18n: {getMessage: key => messages[key]?.message || '', getUILanguage: () => 'en'},
     tabs: {query: async () => [{url: 'https://example.com/login'}]},
-    runtime: {sendMessage: async ({action}) => {
-      if (action === 'cancel') { pending = false; return {ok: true}; }
-      if (action === 'status') return {pending};
-      throw new Error('Unexpected autofill');
-    }}
+    runtime: {
+      getURL: name => (safari ? 'safari-web-extension://trusted/' : 'chrome-extension://trusted/') + name,
+      sendMessage: async ({action}) => {
+        if (action === 'cancel') { state.pending = false; return {ok: true}; }
+        if (action === 'status') return {pending: state.pending};
+        if (action === 'fill' && fill) return fill;
+        throw new Error('Unexpected autofill');
+      }
+    }
   }};
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, 'shared/popup.js'), 'utf8'), popup);
+  return {elements, messages};
+}
+
+test('reopened popup exposes cancellation and unlocks the fill button afterward', async () => {
+  const {elements} = openPopup({pending: true});
   await tick();
   assert.equal(elements.cancel.hidden, false);
   assert.equal(elements.fill.disabled, true);
@@ -190,6 +199,19 @@ test('reopened popup exposes cancellation and unlocks the fill button afterward'
   assert.equal(elements.cancel.hidden, true);
   assert.equal(elements.fill.disabled, false);
   assert.match(elements.status.textContent, /Cancelled/);
+});
+
+test('in Safari an unexplained failure points to the Mac app, not a helper to install', async () => {
+  for (const [safari, key] of [[true, 'errorSafariUnreachable'], [false, 'popupNoBridge']]) {
+    const {elements, messages} = openPopup({safari, fill: {ok: false, error: 'request_failed'}});
+    await tick();
+    await elements.fill.click();
+    assert.equal(elements.status.textContent, messages[key].message);
+  }
+  const {elements, messages} = openPopup({safari: true, fill: {ok: false, error: 'safari_unreachable'}});
+  await tick();
+  await elements.fill.click();
+  assert.equal(elements.status.textContent, messages.errorSafariUnreachable.message);
 });
 
 const safariSender = {id: 'trusted', url: 'safari-web-extension://trusted/popup.html'};
@@ -222,11 +244,11 @@ test('in Safari a reply after cancelling is dropped', async () => {
   assert.equal((await sendSafari(fixture, 'status')).pending, false);
 });
 
-test('in Safari a failed native message reports the app as unreachable', async () => {
+test('in Safari a failed native message reports the app as unreachable, not a missing helper', async () => {
   const fixture = setup({safari: true});
   fixture.context.chrome.runtime.sendNativeMessage = () => Promise.reject(new Error('no handler'));
   const result = await sendSafari(fixture, 'fill');
-  assert.equal(result.error, 'connection_failed');
+  assert.equal(result.error, 'safari_unreachable');
   assert.equal(fixture.counts().injections, 0);
 });
 

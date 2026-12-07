@@ -115,11 +115,62 @@ class VaultFormatTest {
         }
     }
 
+    private fun headerN(blob: ByteArray): Int = blob.copyOfRange(4, 8).fold(0) { acc, byte -> (acc shl 8) or (byte.toInt() and 0xff) }
+
     @Test
-    fun thisReleaseStillWritesTheBareListAndN215() {
-        assertEquals(1 shl 15, Vault.SCRYPT_N)
+    fun newKeysUseN217AndSavesWriteTheVersionedWrapper() {
+        assertEquals(1 shl 17, Vault.SCRYPT_N)
         assertEquals(1 shl 18, Vault.MAX_READ_SCRYPT_N)
         assertEquals(Vault.MAX_READ_SCRYPT_N, vaults.getValue("lpv2-next").getJSONObject("header").getInt("n"))
+        val (blob, opened) = Vault.create(passphrase, recovery, listOf(SavedPassword("A", "b")))
+        assertEquals(1 shl 17, headerN(blob))
+        assertEquals(1 shl 17, opened.n)
+        val written = JSONObject(Vault.sameKeyBytes(blob, opened)!!.toString(Charsets.UTF_8))
+        assertEquals(setOf("version", "entries", "meta"), written.keySet())
+        assertEquals(2, written.getInt("version"))
+        assertEquals(0, written.getJSONObject("meta").length())
+        assertEquals("A", written.getJSONArray("entries").getJSONObject(0).getString("name"))
+        for (secret in listOf(passphrase, recovery)) {
+            assertEquals(listOf("A"), Vault.open(secret, blob).items.map { it.name })
+        }
+    }
+
+    @Test
+    fun anExistingVaultKeepsItsNWhenSaved() {
+        val opened = Vault.open(passphrase, bytes("lpv2"))
+        val resealed = Vault.seal(opened, opened.items)
+        assertEquals(vaults.getValue("lpv2").getJSONObject("header").getInt("n"), headerN(resealed))
+        assertEquals(2, JSONObject(Vault.sameKeyBytes(resealed, opened)!!.toString(Charsets.UTF_8)).getInt("version"))
+    }
+
+    @Test
+    fun aPhoneShortOfMemoryCreatesTheVaultAtTheEarlierN() {
+        val real = Vault.scrypt
+        val asked = mutableListOf<Int>()
+        Vault.scrypt = { secret, salt, n, r, p ->
+            asked += n
+            if (n > Vault.FALLBACK_SCRYPT_N) throw OutOfMemoryError("synthetic")
+            real(secret, salt, n, r, p)
+        }
+        try {
+            val (blob, opened) = Vault.create(passphrase, recovery, listOf(SavedPassword("A", "b")))
+            assertEquals(Vault.FALLBACK_SCRYPT_N, headerN(blob))
+            assertEquals(Vault.FALLBACK_SCRYPT_N, opened.n)
+            assertEquals(Vault.SCRYPT_N, asked.first())
+            for (secret in listOf(passphrase, recovery)) {
+                assertEquals(listOf("A"), Vault.open(secret, blob).items.map { it.name })
+            }
+            // Opening a 2^17 vault on that phone explains itself instead of calling the file damaged.
+            Vault.scrypt = real
+            val (larger, _) = Vault.create(passphrase, recovery, emptyList())
+            Vault.scrypt = { _, _, _, _, _ -> throw OutOfMemoryError("synthetic") }
+            val refused = assertThrows<VaultException> { Vault.open(passphrase, larger) }
+            assertTrue(refused.message.orEmpty().contains("enough free memory"), refused.message)
+            // With no memory even for the earlier N, creating explains itself too.
+            assertThrows<VaultException> { Vault.create(passphrase, recovery, emptyList()) }
+        } finally {
+            Vault.scrypt = real
+        }
     }
 
     @Test

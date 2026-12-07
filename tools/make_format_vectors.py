@@ -63,10 +63,9 @@ class Seeded:
         return out[:size]
 
 
-def versioned_plaintext(items: list[app.SavedPassword]) -> bytes:
-    """The wrapper a later release may write; this one reads it but writes the bare list."""
-    wrapper = {"version": app.PLAINTEXT_VERSION, "entries": [app._entry_to_json(item) for item in items], "meta": {}}
-    return json.dumps(wrapper, ensure_ascii=False).encode("utf-8")
+def bare_plaintext(items: list[app.SavedPassword]) -> bytes:
+    """The bare list of entries, which every release up to 1.36.0 wrote."""
+    return json.dumps([app._entry_to_json(item) for item in items], ensure_ascii=False).encode("utf-8")
 
 
 def seal(label: str, recovery: str | None, n: int = N, encode=app._encode_saved) -> tuple[bytes, app.VaultKey]:
@@ -124,17 +123,21 @@ def vault_vector(name: str, blob: bytes, material: app.VaultKey, encode=app._enc
 
 
 def build() -> dict:
-    v2, v2_key = seal("lpv2", RECOVERY)
-    v1, v1_key = seal("lpv1", None)
-    following, following_key = seal("lpv2-next", RECOVERY, n=NEXT_N, encode=versioned_plaintext)
+    v2, v2_key = seal("lpv2", RECOVERY, encode=bare_plaintext)
+    v1, v1_key = seal("lpv1", None, encode=bare_plaintext)
+    # What this release writes: the versioned plaintext. N is kept small here so the
+    # vectors stay quick; both test suites check separately that new keys use 2^17.
+    current, current_key = seal("lpv2-versioned", RECOVERY)
+    following, following_key = seal("lpv2-next", RECOVERY, n=NEXT_N)
     wraps = 48
     ciphertext_start = 48 + 2 * app.WRAP_LEN + 12
     return {
         "about": "Synthetic vaults for docs/VAULT_FORMAT.md. Regenerate with python3 tools/make_format_vectors.py.",
         "vaults": [
-            vault_vector("lpv2", v2, v2_key),
-            vault_vector("lpv1", v1, v1_key),
-            vault_vector("lpv2-next", following, following_key, versioned_plaintext),
+            vault_vector("lpv2", v2, v2_key, bare_plaintext),
+            vault_vector("lpv1", v1, v1_key, bare_plaintext),
+            vault_vector("lpv2-versioned", current, current_key),
+            vault_vector("lpv2-next", following, following_key),
         ],
         "unlock": [
             {"vault": "lpv2", "secret": PASSPHRASE, "outcome": "opens", "why": "passphrase"},
@@ -146,8 +149,12 @@ def build() -> dict:
             {"vault": "lpv2", "secret": "short", "outcome": "wrong_secret", "why": "shorter than any passphrase"},
             {"vault": "lpv1", "secret": PASSPHRASE, "outcome": "opens", "why": "passphrase"},
             {"vault": "lpv1", "secret": RECOVERY, "outcome": "wrong_secret", "why": "LPV1 has no recovery key"},
+            {"vault": "lpv2-versioned", "secret": PASSPHRASE, "outcome": "opens",
+             "why": "the versioned plaintext, written from 1.37.0"},
+            {"vault": "lpv2-versioned", "secret": RECOVERY, "outcome": "opens",
+             "why": "the versioned plaintext, written from 1.37.0, by the recovery key"},
             {"vault": "lpv2-next", "secret": RECOVERY, "outcome": "opens",
-             "why": "scrypt N = 2^18 and the versioned plaintext, which a later release may write"},
+             "why": "scrypt N = 2^18, the most readers accept, which a later release may write"},
         ],
         "damaged": [
             {"vault": "lpv2", "secret": PASSPHRASE, "flip_byte": len(v2) - 1, "outcome": "damaged",
@@ -179,7 +186,7 @@ def plaintext_cases() -> list[dict]:
     """Decrypted payloads and what a reader makes of them."""
     entry = '{"name": "Email", "password": "Synthetic-Mail-Value-42!"}'
     return [
-        {"plaintext": f"[{entry}]", "outcome": "opens", "names": ["Email"], "why": "the bare list written today"},
+        {"plaintext": f"[{entry}]", "outcome": "opens", "names": ["Email"], "why": "the bare list releases up to 1.36.0 wrote"},
         {"plaintext": f'{{"version": 2, "entries": [{entry}], "meta": {{}}}}', "outcome": "opens",
          "names": ["Email"], "why": "the versioned wrapper"},
         {"plaintext": f'{{"version": 2, "entries": [{entry}]}}', "outcome": "opens", "names": ["Email"],
