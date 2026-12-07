@@ -11,8 +11,17 @@ For 1.37.0. Highlights are written when the release is cut.
 - Safari: the Mac app carries the browser extension for Safari. Turn it on in **Safari → Settings → Extensions**; it fills a login you approve in the open desktop app, as in the other browsers. It needs the signed Mac app and Safari 18.4 or later (macOS 13 Ventura or later). Older Safari versions, including Safari 17.6 on macOS 12, show it only with the developer setting **Allow unsigned extensions**, which Safari switches off each time it quits.
 - The Mac builds can be signed with Developer ID and notarized by Apple, so macOS opens them without a warning, once the signing secrets are in place.
 
+#### Changed
+
+- Vaults are saved in the versioned layout that 1.36.0 introduced for reading. 1.36.0 opens everything 1.37.0 saves; 1.35.0 and earlier do not, and report the vault as damaged without changing it. Update every device that shares a vault (sync folder, Wi-Fi transfer or **Export vault**) to 1.36.0 or later first.
+
+#### Fixed
+
+- Android: a phone that ran out of memory while unlocking said the passphrase was wrong. It now says the phone does not have enough free memory. The app also asks Android for a larger memory allowance.
+
 #### Security
 
+- Stronger key stretching: new vaults, and any vault whose passphrase is changed, derive their keys with scrypt N = 2^17 (128 MiB of memory) instead of 2^15 (32 MiB), so each guess at a stolen vault file costs four times as much. An existing vault keeps its cost until its passphrase is changed, because the recovery key is never stored and both keys share the cost; **Change passphrase** moves it to the new cost. Unlocking takes a little longer. On Android, a phone that cannot spare the memory while creating a vault creates it at the earlier cost.
 - Wi-Fi transfer speaks only the key exchange that keeps the pairing code off the network. The older exchange, kept in 1.36.0 for devices on 1.32 and earlier, sent the code unencrypted and is gone on the desktop and Android: such a device is refused, without counting as a wrong code, and **Receive vault** says to update it.
 
 ## [1.36.0] - 2026-12-06

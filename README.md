@@ -49,7 +49,7 @@ The [browser extension](extensions/README.md) fills a login you approve in the d
 
 ## Planned for 1.37.0
 
-- **Stronger key stretching.** New vaults move to scrypt N = 2^17 inside a versioned vault format. Every app since 1.36.0 already reads it ([vault format](docs/VAULT_FORMAT.md)); 1.37.0 starts writing it.
+- **Stronger key stretching** (done on the main branch). New vaults, and vaults whose passphrase is changed, use scrypt N = 2^17, and every save uses the versioned vault format. Every app since 1.36.0 already reads both ([vault format](docs/VAULT_FORMAT.md)); 1.35.0 and earlier cannot, so update every device that shares a vault first.
 - **Wi-Fi transfer version 1 removed** (done on the main branch). 1.36.0 sends and receives with a key exchange that keeps the pairing code off the network, and still talks to 1.32 and earlier. 1.37.0 drops that fallback: an older device is refused with a message to update it.
 
 ## Privacy and recovery

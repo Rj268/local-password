@@ -12,13 +12,20 @@ passphrase and the recovery key, not on the format being unknown.
 ## Building blocks
 
 - **scrypt** (RFC 7914) turns a passphrase or recovery key into a 32-byte key.
-  New files use N = 2^15, r = 8, p = 1 (32 MiB of memory). Readers accept N
-  from 2^14 to 2^18 (256 MiB) if it is a power of two, and only r = 8, p = 1.
-  Anything else is treated as a damaged file, so a changed header cannot make a
-  reader spend unbounded memory. Readers before 1.36.0 stop at 2^16; the wider
-  range lets a later release raise N without those readers being the ones
-  still installed. On Android, a phone that cannot spare 256 MiB says so
-  instead of opening the file.
+  New keys use N = 2^17, r = 8, p = 1 (128 MiB of memory) from 1.37.0;
+  earlier releases used N = 2^15 (32 MiB). Readers accept N from 2^14 to 2^18
+  (256 MiB) if it is a power of two, and only r = 8, p = 1. Anything else is
+  treated as a damaged file, so a changed header cannot make a reader spend
+  unbounded memory. Readers before 1.36.0 stop at 2^16, so they cannot open a
+  file keyed at 2^17. On Android, a phone that cannot spare the memory says so
+  instead of opening the file, and one that cannot spare it while creating a
+  vault creates it at N = 2^15.
+- A vault keeps its N when it is saved. N changes only when both secrets are
+  chosen again: a new vault, a passphrase change (which also makes a new
+  recovery key), or adding a recovery key to an LPV1 vault. Both wraps share
+  the header's N, and the recovery key is never stored, so an ordinary save
+  cannot re-wrap it at a new cost. A vault made before 1.37.0 therefore stays
+  at 2^15 until its passphrase is changed.
 - **AES-256-GCM** with a 12-byte random nonce and a 16-byte tag. Every
   encryption uses a fresh nonce from the operating system's random source.
 - All integers are 4-byte unsigned big-endian.
@@ -91,9 +98,9 @@ both as a wrong passphrase.
 
 ## Entries
 
-The plaintext is a UTF-8 JSON array with one object per saved login. Readers
-from 1.36.0 also accept that array wrapped in an object, which a later release
-may write:
+The plaintext is UTF-8 JSON. From 1.37.0 every save writes the array of
+entries, one object per saved login, wrapped in an object; readers from 1.36.0
+accept it:
 
 ```json
 {"version": 2, "entries": [ ... ], "meta": {}}
@@ -103,7 +110,10 @@ may write:
 message that the vault needs a newer app, not as damaged; a lower one, a
 missing one or one that is not a whole number is damaged. `entries` must be an
 array and `meta`, if present, an object. `meta` is reserved, and other keys are
-ignored. Every release so far writes the bare array.
+ignored. Releases up to 1.36.0 write the bare array, which every reader
+still accepts, and LPV1 files always hold the bare array. A release before
+1.36.0 cannot read the wrapper, so it treats a vault saved by 1.37.0 as
+damaged and leaves it unchanged.
 
 Each object in the array:
 
@@ -178,9 +188,10 @@ event backups of a 4.6 MB vault use about 92 MB.
 ## Test vectors
 
 `android/vault/src/test/resources/format_vectors.json` holds one LPV2 and one
-LPV1 vault, sealed from fixed salts, nonces and data key with N = 2^14 so tests
-stay fast, and `lpv2-next`, an LPV2 vault at N = 2^18 whose plaintext is the
-versioned object. For each it lists the header fields, the data key, the exact
+LPV1 vault with the bare array, sealed from fixed salts, nonces and data key
+with N = 2^14 so tests stay fast; `lpv2-versioned`, the same at N = 2^14 with
+the versioned object that 1.37.0 writes; and `lpv2-next`, an LPV2 vault at
+N = 2^18 whose plaintext is the versioned object. For each it lists the header fields, the data key, the exact
 plaintext and the decoded entries. It also lists unlock cases (the passphrase,
 the same passphrase decomposed, the recovery key in mixed case, wrong secrets),
 damaged copies (a flipped byte, a cut-off file, N = 2^19), each with its

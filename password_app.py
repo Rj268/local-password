@@ -1441,7 +1441,7 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
                 if not material.recovery_wrap:
                     recovery = new_recovery_key()
                     if self._confirm_recovery_key(recovery):
-                        material = new_vault_key(phrase, recovery, n=material.n)
+                        material = new_vault_key(phrase, recovery, n=max(material.n, SCRYPT_N))
                         try:
                             write_vault(material, items, expect_fingerprint=opened_fingerprint)
                         except VaultChangedError:

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import sys
+import tempfile
 import unicodedata
 import unittest
 from pathlib import Path
@@ -127,10 +128,37 @@ class VaultFormatTests(unittest.TestCase):
                     self.assertEqual([item.name for item in items], case["names"])
                 self.assertEqual(got, case["outcome"])
 
-    def test_this_release_still_writes_the_bare_list_and_n_2_15(self) -> None:
-        material = app.new_vault_key("correct horse battery staple", app.new_recovery_key())
-        self.assertEqual(material.n, 2**15)
-        self.assertIsInstance(json.loads(app._encode_saved([app.SavedPassword("A", "b")])), list)
+    def test_new_keys_use_n_2_17_and_saves_write_the_versioned_wrapper(self) -> None:
+        recovery = app.new_recovery_key()
+        material = app.new_vault_key("correct horse battery staple", recovery)
+        self.assertEqual(material.n, 2**17)
+        written = json.loads(app._encode_saved([app.SavedPassword("A", "b")]))
+        self.assertEqual(written, {"version": 2, "entries": [{"name": "A", "password": "b"}], "meta": {}})
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "saved.vault"
+            app.write_vault(material, [app.SavedPassword("A", "b")], path, auto_backup=False)
+            blob = path.read_bytes()
+            self.assertEqual(int.from_bytes(blob[4:8], "big"), 2**17)
+            for secret in ("correct horse battery staple", recovery):
+                opened, items = app.open_vault(secret, path)
+                self.assertEqual(opened.n, 2**17)
+                self.assertEqual([item.name for item in items], ["A"])
+            self.assertEqual(json.loads(app.same_key_bytes(blob, material)), written)
+
+    def test_an_existing_vault_keeps_its_n_until_its_secrets_change(self) -> None:
+        # The recovery key is not stored, so a save cannot re-derive its wrap at a new N.
+        recovery = app.new_recovery_key()
+        older = app.new_vault_key("correct horse battery staple", recovery, n=2**15)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "saved.vault"
+            app.write_vault(older, [app.SavedPassword("A", "b")], path, auto_backup=False)
+            opened, items = app.open_vault("correct horse battery staple", path)
+            app.write_vault(opened, items + [app.SavedPassword("C", "d")], path, auto_backup=False)
+            self.assertEqual(int.from_bytes(path.read_bytes()[4:8], "big"), 2**15)
+            self.assertEqual(app.open_vault(recovery, path)[0].n, 2**15)
+            changed, _shown = app.change_vault_credentials(items, "a new passphrase here", path=path)
+            self.assertEqual(changed.n, 2**17)
+            self.assertEqual(int.from_bytes(path.read_bytes()[4:8], "big"), 2**17)
 
     def test_the_largest_accepted_n_is_2_18(self) -> None:
         self.assertEqual(app.MAX_READ_SCRYPT_N, 2**18)
