@@ -22,7 +22,8 @@ const errors = {
   cancelled: "errorCancelled",
   timed_out: "errorTimedOut",
   form_not_supported: "errorFormNotSupported",
-  busy: "errorBusy"
+  busy: "errorBusy",
+  app_not_running: "errorAppNotRunning"
 };
 api.tabs.query({active: true, currentWindow: true}).then(([tab]) => {
   const url = new URL(tab.url);

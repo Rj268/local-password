@@ -2293,8 +2293,8 @@ msgid "Support the project"
 msgstr "Apoyar el proyecto"
 
 #: page_settings.py:1252
-msgid "Opens how to sponsor Local Password, in your browser"
-msgstr "Abre cómo patrocinar Local Password, en tu navegador"
+msgid "Opens how to support Local Password, in your browser"
+msgstr "Abre cómo apoyar Local Password, en tu navegador"
 
 #: page_sync.py:86
 msgid "Could not save the sync settings on this computer."
@@ -3110,3 +3110,8 @@ msgstr "Copia la dirección del sitio web de Local Password para compartirla. No
 
 msgid "website-language:en"
 msgstr "website-language:es"
+
+msgid ""
+"The other device refused the connection. "
+"If it has Local Password 1.32 or earlier, update it, then try again."
+msgstr "El otro dispositivo rechazó la conexión. Si tiene Local Password 1.32 o anterior, actualízalo y vuelve a intentarlo."

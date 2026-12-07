@@ -97,10 +97,40 @@ and in Brave and Edge, is still to be run before the store submissions.
 
 ## Safari
 
-Safari is not supported yet. It needs a Safari Web Extension target
-in a containing macOS app, its own native message handler, and integration with
-the desktop vault. Reusing the Chromium host manifest does not implement Safari.
-Plan its build, sandbox access and signing with the later Apple developer work.
+Safari loads extensions only from inside a Mac app, so the Safari extension
+ships inside the Local Password Mac app as
+`Contents/PlugIns/LocalPasswordSafari.appex`. It is the same extension
+(`dist/extensions/safari`), with a small Swift handler in place of the helper
+program the other browsers start:
+
+- `background.js` sees it runs in Safari and sends each fill request with
+  `browser.runtime.sendNativeMessage`. Safari hands it to
+  `SafariWebExtensionHandler.swift`.
+- Safari extensions are sandboxed, so the handler can reach only the app group
+  folder it shares with the app, `~/Library/Group Containers/TEAMID.app.localpassword`.
+  While the Mac app runs it listens there as well as in the vault folder, with
+  its own key, and `BridgeClient.swift` speaks the same protocol as
+  `browser_bridge.py`. The app still shows every request and asks you to
+  approve one login.
+- Safari needs the desktop app to be open. There is no separate unlock window
+  as with the other browsers; the popup says to open the app.
+- **Cancel pending request** stops waiting in Safari, and a late answer is
+  dropped, but the app's approval window stays open until you close it.
+
+The extension is built only once the Apple Team ID is in
+`packaging/macos/apple-team-id.txt`, and Safari runs it without a developer
+setting only when the app is signed with Developer ID
+([CODE_SIGNING.md](../docs/CODE_SIGNING.md#setting-up-mac-signing)). To turn it
+on: open the Local Password app once, then in Safari choose **Safari →
+Settings → Extensions** and select **Local Password**.
+
+The Mac build checks the Swift client against the real Python bridge
+(`tools/check_safari_bridge.py`) and checks that macOS registers the extension.
+A real fill in Safari is still to be run by hand.
+
+To try an unsigned build, choose **Safari → Settings → Advanced → Show
+features for web developers**, then **Develop → Developer Settings → Allow
+unsigned extensions**. Safari turns that setting off each time it quits.
 
 ## References
 

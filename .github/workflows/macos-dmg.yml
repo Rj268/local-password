@@ -8,10 +8,16 @@ on:
     paths:
       - '.github/workflows/macos-dmg.yml'
       - 'packaging/macos/**'
+      - 'browser_bridge.py'
+      - 'extensions/**'
+      - 'tools/check_safari_bridge.py'
   pull_request:
     paths:
       - '.github/workflows/macos-dmg.yml'
       - 'packaging/macos/**'
+      - 'browser_bridge.py'
+      - 'extensions/**'
+      - 'tools/check_safari_bridge.py'
 
 permissions:
   contents: read
@@ -32,6 +38,9 @@ jobs:
           - runner: macos-15-intel
             architecture: x86_64
     runs-on: ${{ matrix.runner }}
+    # The Developer ID secrets live in the macos-release environment, which only main and v* tags
+    # can use (docs/CODE_SIGNING.md). Other runs use no environment and stay unsigned.
+    environment: ${{ (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch') && 'macos-release' || '' }}
     timeout-minutes: 90
     permissions:
       contents: read
@@ -57,11 +66,26 @@ jobs:
           export XDG_DATA_HOME="$RUNNER_TEMP/desktop-unit-tests"
           mkdir -p "$XDG_DATA_HOME"
           python -m unittest discover -s tests -t . -q
+      - name: Load the Developer ID certificate (release builds only)
+        # Tags and manual runs only, so pull requests never sign or reach Apple's notary service.
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        env:
+          MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+        run: bash packaging/macos/load_certificate.sh
       - name: Build and verify native app and disk image
+        env:
+          NOTARY_KEY: ${{ secrets.NOTARY_KEY }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
         run: |
           bash packaging/macos/build.sh
           # Which Homebrew and Python packages this disk image bundles.
           { brew list --versions; echo; python -m pip freeze --all; } > "dist/macos-${{ matrix.architecture }}/toolchain-versions.txt"
+      - name: Remove the signing keychain
+        if: always()
+        run: |
+          if [ -n "${MACOS_KEYCHAIN:-}" ]; then security delete-keychain "$MACOS_KEYCHAIN"; fi
       - name: Sign where the disk image was built
         if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2

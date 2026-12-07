@@ -48,20 +48,25 @@ class VaultSyncTest {
 
     @Test
     fun receivingAnOversizedVaultSaysItIsTooLarge() {
-        // A version 1 sender: it refuses version 2, then announces more than the limit.
+        // A sender that knows the code, then announces more than the limit.
         java.net.ServerSocket(0, 2, java.net.InetAddress.getByName("127.0.0.1")).use { server ->
             val answer = Thread {
-                val length = VaultSync.MAX_VAULT_BYTES + 1
-                val replies = listOf(
-                    "NO".toByteArray(Charsets.US_ASCII),
-                    "OK".toByteArray(Charsets.US_ASCII) +
-                        byteArrayOf((length ushr 24).toByte(), (length ushr 16).toByte(), (length ushr 8).toByte(), length.toByte())
-                )
-                for (reply in replies) {
-                    server.accept().use { connection ->
-                        connection.getInputStream().readNBytes(10)
-                        connection.getOutputStream().write(reply)
-                    }
+                server.accept().use { connection ->
+                    val input = connection.getInputStream()
+                    val hello = input.readNBytes(4 + TransferPake.SID_BYTES + TransferPake.POINT_BYTES)
+                    val sid = hello.copyOfRange(4, 4 + TransferPake.SID_BYTES)
+                    val receiverPoint = hello.copyOfRange(4 + TransferPake.SID_BYTES, hello.size)
+                    val scalar = TransferPake.randomBytes(32)
+                    val senderPoint = TransferPake.x25519(scalar, TransferPake.calculateGenerator("123456", sid))
+                    val key = TransferPake.sessionKey(sid, TransferPake.x25519(scalar, receiverPoint), receiverPoint, senderPoint)
+                    val output = connection.getOutputStream()
+                    output.write("OK".toByteArray(Charsets.US_ASCII) + senderPoint + TransferPake.senderTag(key))
+                    input.readNBytes(TransferPake.TAG_BYTES)
+                    val length = VaultSync.MAX_VAULT_BYTES + TransferPake.SEAL_OVERHEAD + 1
+                    output.write(
+                        "OK".toByteArray(Charsets.US_ASCII) +
+                            byteArrayOf((length ushr 24).toByte(), (length ushr 16).toByte(), (length ushr 8).toByte(), length.toByte())
+                    )
                 }
             }.also { it.start() }
             val error = assertThrows<VaultException> {
@@ -147,6 +152,8 @@ class VaultSyncTest {
                         read += count
                     }
                     assertArrayEquals("NO".toByteArray(Charsets.US_ASCII), reply)
+                    // A normal end, not a reset: on Windows a reset loses the NO before it is read.
+                    assertEquals(-1, probe.getInputStream().read())
                 }
             }
             assertEquals(0, offer.wrongCodes)

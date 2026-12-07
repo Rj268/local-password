@@ -120,37 +120,37 @@ class VaultSyncPakeTest {
     }
 
     @Test
-    fun aVersion1SenderIsReachedByFallingBackAndTheFirstTryHidesTheCode() {
+    fun anOlderSenderIsNamedAndNeverHearsTheCode() {
+        // What 1.32 does: refuse anything but LPS1. Since 1.37.0 there is no second, version 1 try.
         val heard = Collections.synchronizedList(mutableListOf<ByteArray>())
         ServerSocket(0, 2, InetAddress.getByName("127.0.0.1")).use { server ->
+            server.soTimeout = 1_000
             val sender = Thread {
                 repeat(2) {
-                    server.accept().use { connection ->
-                        val first = connection.getInputStream().readNBytes(10)
-                        if (first.copyOfRange(0, 4).contentEquals("LPS2".toByteArray(Charsets.US_ASCII))) {
-                            heard += first + connection.getInputStream().readNBytes(42)
-                            connection.getOutputStream().write("NO".toByteArray(Charsets.US_ASCII))
-                        } else {
-                            heard += first
-                            val length = payload.size
-                            connection.getOutputStream().write(
-                                "OK".toByteArray(Charsets.US_ASCII) +
-                                    byteArrayOf(0, 0, (length ushr 8).toByte(), length.toByte()) + payload
-                            )
-                        }
+                    val connection = try {
+                        server.accept()
+                    } catch (_: java.io.IOException) {
+                        return@Thread
+                    }
+                    connection.use {
+                        heard += it.getInputStream().readNBytes(52)
+                        it.getOutputStream().write("NO".toByteArray(Charsets.US_ASCII))
                     }
                 }
             }.also { it.start() }
-            assertArrayEquals(payload, VaultSync.receiveVault("123456", "127.0.0.1:${server.localPort}", 5_000))
+            val error = assertThrows<VaultException> {
+                VaultSync.receiveVault("123456", "127.0.0.1:${server.localPort}", 5_000)
+            }
             sender.join(5_000)
+            assertEquals(VaultSync.refusedByOlderDevice(), error.message)
         }
-        assertEquals(listOf("LPS2", "LPS1"), heard.map { String(it.copyOfRange(0, 4), Charsets.US_ASCII) })
+        assertEquals(listOf("LPS2"), heard.map { String(it.copyOfRange(0, 4), Charsets.US_ASCII) })
         assertFalse(String(heard[0], Charsets.ISO_8859_1).contains("123456"))
-        assertEquals("LPS1123456", String(heard[1], Charsets.US_ASCII))
     }
 
     @Test
-    fun aVersion1ReceiverStillGetsTheVault() {
+    fun aVersion1ReceiverIsRefusedWithoutCountingAGuess() {
+        // 1.32 and earlier send the code in the clear; 1.37.0 no longer answers that.
         val offer = VaultSync.Offer(payload, "123456", host = "127.0.0.1")
         offer.start()
         try {
@@ -158,10 +158,11 @@ class VaultSyncPakeTest {
                 connection.soTimeout = 5_000
                 connection.getOutputStream().write("LPS1123456".toByteArray(Charsets.US_ASCII))
                 val input = connection.getInputStream()
-                assertEquals("OK", String(readExact(input, 2), Charsets.US_ASCII))
-                val length = BigInteger(1, readExact(input, 4)).toInt()
-                assertArrayEquals(payload, readExact(input, length))
+                assertEquals("NO", String(readExact(input, 2), Charsets.US_ASCII))
+                assertEquals(-1, input.read())
             }
+            assertEquals(0, offer.wrongCodes)
+            assertFalse(offer.sent)
         } finally {
             offer.stop()
         }

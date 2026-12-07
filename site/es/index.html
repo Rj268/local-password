@@ -56,7 +56,7 @@
 <link rel="manifest" href="site.webmanifest">
 <link rel="stylesheet" href="../style.css">
 </head>
-<body>
+<body id="top">
 <a class="skip" href="#main">Ir al contenido</a>
 <header class="top">
   <div class="wrap">
@@ -170,38 +170,41 @@
   <div class="wrap">
     <h2 id="download-title">Descargar</h2>
     <p class="intro">La versión actual es la 1.36.0. Cada botón descarga un archivo directamente de la versión en GitHub; compruébalo con <a href="https://github.com/Rj268/local-password/releases/download/v1.36.0/SHA256SUMS.txt">SHA256SUMS.txt</a> o con su atestación de compilación (<a href="https://github.com/Rj268/local-password/blob/main/SECURITY.md#checking-a-download">cómo</a>, en inglés).</p>
-    <div class="cards">
-      <div class="card"><h3>Windows</h3><p>Windows de 64 bits. Extrae todo el ZIP y ejecuta <strong>Install Local Password</strong>.</p><p class="get"><a class="button primary" href="https://github.com/Rj268/local-password/releases/download/v1.36.0/LocalPassword-windows.zip">Descargar para Windows</a></p></div>
-      <div class="card"><h3>macOS</h3><p>macOS 15 o posterior. Abre el DMG y arrastra la app a Aplicaciones. En Mac Intel más antiguos, prueba la <a href="https://github.com/Rj268/local-password/releases/download/v1.36.0/LocalPassword-1.36.0-macos12-x86_64.dmg">versión experimental para macOS 12</a>.</p><p class="get"><a class="button primary" href="https://github.com/Rj268/local-password/releases/download/v1.36.0/LocalPassword-1.36.0-macos15-arm64.dmg">Apple silicon</a> <a class="button secondary" href="https://github.com/Rj268/local-password/releases/download/v1.36.0/LocalPassword-1.36.0-macos15-x86_64.dmg">Intel</a></p></div>
-      <div class="card"><h3>Linux</h3><p>Un paquete Debian para Ubuntu 22.04 y 24.04, que se instala con apt. Para otras distribuciones de 64 bits con glibc 2.35 o posterior (Debian 12, Fedora, Arch, openSUSE), el AppImage no necesita instalación: hazlo ejecutable y ábrelo.</p><p class="get"><a class="button primary" href="https://github.com/Rj268/local-password/releases/download/v1.36.0/local-password_1.36.0_all.deb">Ubuntu (.deb)</a> <a class="button secondary" href="https://github.com/Rj268/local-password/releases/download/v1.36.0/LocalPassword-1.36.0-x86_64.AppImage">AppImage (otros Linux)</a></p></div>
-      <div class="card"><h3>Android</h3><p>Android 8.0 o posterior. <a href="https://zapstore.dev/apps/app.localpassword">Consíguela en Zapstore</a> para recibir actualizaciones, o instala el APK directamente.</p><p class="get"><a class="button primary" href="https://github.com/Rj268/local-password/releases/download/v1.36.0/LocalPassword-1.36.0-android.apk">Descargar el APK</a></p></div>
-      <div class="card wide"><h3>Extensión del navegador</h3><p>Para Chrome, Edge, Brave y Firefox. Instala primero la app de escritorio y elige en ella <strong>Ajustes → Relleno en el navegador</strong>. La extensión todavía no está en las tiendas de los navegadores, así que por ahora se añade a mano.</p><p class="get"><a class="button secondary" href="https://github.com/Rj268/local-password/blob/main/extensions/README.md">Cómo instalar la extensión (en inglés)</a></p></div>
+    <div class="platforms">
+      <div class="card dl"><h3>Windows</h3><p class="req">Windows de 64 bits</p><p class="get"><a class="button primary" href="https://github.com/Rj268/local-password/releases/download/v1.36.0/LocalPassword-windows.zip">Descargar (.zip)</a></p><p class="how">Extrae todo el ZIP y ejecuta <strong>Install Local Password</strong>.</p></div>
+      <div class="card dl"><h3>macOS</h3><p class="req">macOS 15 o posterior</p><p class="get"><a class="button primary" href="https://github.com/Rj268/local-password/releases/download/v1.36.0/LocalPassword-1.36.0-macos15-arm64.dmg">Apple silicon</a><a class="button secondary" href="https://github.com/Rj268/local-password/releases/download/v1.36.0/LocalPassword-1.36.0-macos15-x86_64.dmg">Intel</a></p><p class="how">Abre el DMG y arrastra la app a Aplicaciones. En Mac Intel más antiguos, prueba la <a href="https://github.com/Rj268/local-password/releases/download/v1.36.0/LocalPassword-1.36.0-macos12-x86_64.dmg">versión experimental para macOS 12</a>.</p></div>
+      <div class="card dl"><h3>Linux</h3><p class="req">Linux de 64 bits</p><p class="get"><a class="button primary" href="https://github.com/Rj268/local-password/releases/download/v1.36.0/local-password_1.36.0_all.deb">Ubuntu (.deb)</a><a class="button secondary" href="https://github.com/Rj268/local-password/releases/download/v1.36.0/LocalPassword-1.36.0-x86_64.AppImage">AppImage</a></p><p class="how">El .deb se instala con apt en Ubuntu 22.04 y 24.04. El AppImage funciona en Debian 12, Fedora, Arch, openSUSE y otras con glibc 2.35 o posterior: hazlo ejecutable y ábrelo.</p></div>
+      <div class="card dl"><h3>Android</h3><p class="req">Android 8.0 o posterior</p><p class="get"><a class="button primary" href="https://github.com/Rj268/local-password/releases/download/v1.36.0/LocalPassword-1.36.0-android.apk">Descargar (.apk)</a><a class="button secondary" href="https://zapstore.dev/apps/app.localpassword">Zapstore</a></p><p class="how">Recibe actualizaciones con Zapstore o instala el APK directamente.</p></div>
     </div>
+      <div class="card ext"><div><h3>Extensión del navegador</h3><p>Para Chrome, Edge, Brave y Firefox. Instala primero la app de escritorio y elige en ella <strong>Ajustes → Relleno en el navegador</strong>. La extensión todavía no está en las tiendas de los navegadores, así que por ahora se añade a mano.</p></div><p class="get"><a class="button secondary" href="https://github.com/Rj268/local-password/blob/main/extensions/README.md">Cómo instalar la extensión (en inglés)</a></p></div>
   </div>
 </section>
 
 <section id="support" aria-labelledby="support-title">
   <div class="wrap">
     <h2 id="support-title">Apoya el proyecto</h2>
-    <p class="intro">Local Password es gratis para todos, sin anuncios, sin rastreo y sin funciones de pago. Las donaciones pagan la firma de código, las cuentas en las tiendas y una revisión de seguridad independiente. Quien patrocina recibe la misma app que todos, y las apps nunca comprueban quién patrocina.</p>
-    <div class="actions">
-      <a class="button primary" href="https://github.com/sponsors/Rj268">Patrocina en GitHub</a>
-      <a class="button secondary" href="https://github.com/Rj268/local-password/blob/main/docs/SUSTAINABILITY.md">En qué se usa el dinero (en inglés)</a>
+    <p class="intro">Local Password es gratis para todos, sin anuncios, sin rastreo y sin funciones de pago. Las donaciones pagan la firma de código, las cuentas en las tiendas y una revisión de seguridad independiente. Quien dona recibe la misma app que todos, y las apps nunca comprueban quién dona.</p>
+    <div class="give">
+      <div class="card"><h3>PayPal</h3><p>Dona la cantidad que quieras con PayPal.</p><p class="get"><a class="button primary" href="https://paypal.me/rjsamuelii" target="_blank" rel="noopener">Donar con PayPal<span class="sr"> (se abre en una pestaña nueva)</span></a></p></div>
+      <div class="card"><h3>Bitcoin</h3><p>Envía a esta dirección. Comprueba la dirección completa en tu cartera antes de enviar.</p><p class="address"><code aria-label="Dirección de Bitcoin">1JfEq76mTfXX1JNNqjntmn74WQFYCfviUD</code></p><p class="get"><a class="button secondary" href="bitcoin:1JfEq76mTfXX1JNNqjntmn74WQFYCfviUD">Abrir en una app de cartera</a></p></div>
     </div>
+    <p class="actions more"><a class="button secondary" href="https://github.com/Rj268/local-password/blob/main/docs/SUSTAINABILITY.md" target="_blank" rel="noopener">En qué se usa el dinero (en inglés)<span class="sr"> (se abre en una pestaña nueva)</span></a></p>
   </div>
 </section>
+<div class="to-top-track"><a class="to-top" href="#top" aria-label="Volver arriba" title="Volver arriba"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a></div>
 </main>
 
 <footer>
   <div class="wrap">
-    <p class="brand-line"><img src="../logo-64.png" width="24" height="24" alt="">Local Password · Licencia MIT · Esta página no usa cookies, analíticas ni contenido de terceros.</p>
-    <ul>
-      <li><a href="https://github.com/Rj268/local-password">Código fuente</a></li>
-      <li><a href="https://github.com/Rj268/local-password/blob/main/PRIVACY.md">Política de privacidad (en inglés)</a></li>
-      <li><a href="https://github.com/Rj268/local-password/security">Informar de un problema de seguridad</a></li>
-      <li><a href="mailto:rj268.dev@proton.me">Contacto</a></li>
-      <li><a href="../" hreflang="en" lang="en">English</a></li>
-    </ul>
+    <div class="foot-grid">
+      <div class="foot-brand"><a class="brand" href="./"><img src="../logo-64.png" width="32" height="32" alt="">Local Password</a><p>Tus contraseñas, en tus dispositivos. En ningún otro lugar.</p></div>
+      <nav class="foot-links" aria-label="Pie de página">
+      <div><p class="foot-title">Producto</p><ul><li><a href="#features">Funciones</a></li><li><a href="#compare">Comparación</a></li><li><a href="#security">Modelo de seguridad</a></li><li><a href="#download">Descargar</a></li></ul></div>
+      <div><p class="foot-title">Proyecto</p><ul><li><a href="https://github.com/Rj268/local-password">Código fuente</a></li><li><a href="https://github.com/Rj268/local-password/releases">Notas de versión (en inglés)</a></li><li><a href="#support">Apoya el proyecto</a></li></ul></div>
+      <div><p class="foot-title">Ayuda y legal</p><ul><li><a href="mailto:rj268.dev@proton.me">Contacto</a></li><li><a href="https://github.com/Rj268/local-password/security">Informar de un problema de seguridad</a></li><li><a href="https://github.com/Rj268/local-password/blob/main/PRIVACY.md">Política de privacidad (en inglés)</a></li><li><a href="https://github.com/Rj268/local-password/blob/main/LICENSE">Licencia MIT</a></li></ul></div>
+      </nav>
+    </div>
+    <div class="foot-bottom"><p>Licencia MIT · Esta página no usa cookies, analíticas ni contenido de terceros.</p><p><a href="../" hreflang="en" lang="en">English</a></p></div>
   </div>
 </footer>
 </body>

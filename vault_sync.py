@@ -6,8 +6,9 @@ part of this exchange. The offer stops when the window closes.
 Both devices turn the pairing code into a shared key with CPace (a
 password-authenticated key exchange on X25519, draft-irtf-cfrg-cpace), so the
 code never crosses the network and each connection allows one guess at it.
-The vault is then sent encrypted with that key. Version 1 ("LPS1", the code in
-the clear) is still accepted for one release, so 1.32 and earlier can take part.
+The vault is then sent encrypted with that key. 1.37.0 removed version 1, which
+sent the code in the clear: a device on 1.32 or earlier is refused and has to be
+updated. "LPS1" still starts the discovery beacon, which carries no secret.
 
 The receiving device lists every offer it hears and the user picks the one whose
 address the sending device shows. It never sends the code to the first device
@@ -31,6 +32,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 from i18n import _
 
+# Starts the UDP discovery beacon. Before 1.37.0 it also started the version 1 exchange.
 MAGIC = b"LPS1"
 CODE_LENGTH = 6
 UDP_PORT = 39221
@@ -50,7 +52,6 @@ TOO_MANY_WRONG_CODES = (
     _("Too many wrong pairing codes, so the offer stopped. Nothing was sent. "
     "Start a new offer to try again.")
 )
-_HANDSHAKE = 4 + CODE_LENGTH
 
 # Version 2: CPace on X25519 with SHA-512 (draft-irtf-cfrg-cpace, the CPACE-X25519-SHA512 suite).
 MAGIC_V2 = b"LPS2"
@@ -142,10 +143,6 @@ def unseal(key: bytes, sid: bytes, sealed: bytes) -> bytes:
         return AESGCM(_tag(key, _VAULT_KEY)).decrypt(sealed[:NONCE_BYTES], sealed[NONCE_BYTES:], MAGIC_V2 + sid)
     except (InvalidTag, ValueError) as exc:
         raise ValueError(_("The vault file is damaged.")) from exc
-
-
-class _OlderSender(Exception):
-    """The other device only speaks version 1."""
 
 
 def too_large_to_send() -> str:
@@ -256,6 +253,29 @@ def _read_exact(connection: socket.socket, size: int) -> bytes | None:
     return bytes(buffer)
 
 
+def _close_politely(connection: socket.socket) -> None:
+    """Close a connection so that the answer already sent still arrives.
+
+    Closing a socket while the other side's bytes are still unread resets the connection, and
+    Windows then throws away an answer such as NO before the receiver reads it. So stop sending,
+    read and drop what is left (for at most a second and 64 KiB), and only then close.
+    """
+    try:
+        connection.shutdown(socket.SHUT_WR)
+        connection.settimeout(0.2)
+        deadline = time.monotonic() + 1.0
+        drained = 0
+        while time.monotonic() < deadline and drained < 65536:
+            chunk = connection.recv(4096)
+            if not chunk:
+                break
+            drained += len(chunk)
+    except OSError:
+        pass
+    finally:
+        connection.close()
+
+
 def _split_address(address: str) -> tuple[str, int]:
     text = address.strip()
     if ":" not in text:
@@ -356,7 +376,7 @@ class VaultOffer:
                 try:
                     self._handle(connection)
                 finally:
-                    connection.close()
+                    _close_politely(connection)
         except OSError:
             if not self._stop.is_set():
                 self.error = _("Could not offer the vault on this network.")
@@ -390,26 +410,11 @@ class VaultOffer:
 
     def _handle(self, connection: socket.socket) -> None:
         connection.settimeout(5)
-        magic = _read_exact(connection, 4)
-        if magic == MAGIC_V2:
-            self._handle_v2(connection)
-            return
-        rest = _read_exact(connection, CODE_LENGTH) if magic == MAGIC else None
-        if rest is None:
+        # Anything but version 2 is refused without counting as a guess, including a 1.32
+        # receiver's version 1 request, which carries the code in the clear.
+        if _read_exact(connection, 4) != MAGIC_V2:
             connection.sendall(b"NO")
             return
-        # Version 1, for 1.32 and earlier: the code arrives in the clear. Drop in 1.37.0.
-        presented = rest.decode("ascii", "replace")
-        if not hmac.compare_digest(presented, self.code):
-            self._wrong_code()
-            connection.sendall(b"NO")
-            return
-        # sendall's timeout covers the whole payload, so allow a slow network for a large vault.
-        connection.settimeout(SEND_SECONDS)
-        connection.sendall(b"OK" + len(self.payload).to_bytes(4, "big") + self.payload)
-        self.sent = True
-
-    def _handle_v2(self, connection: socket.socket) -> None:
         hello = _read_exact(connection, SID_BYTES + POINT_BYTES)
         if hello is None:
             connection.sendall(b"NO")
@@ -434,6 +439,7 @@ class VaultOffer:
                 pass
             return
         sealed = seal(key, sid, self.payload)
+        # sendall's timeout covers the whole payload, so allow a slow network for a large vault.
         connection.settimeout(SEND_SECONDS)
         connection.sendall(b"OK" + len(sealed).to_bytes(4, "big") + sealed)
         self.sent = True
@@ -444,11 +450,14 @@ def receive_vault(code: str, address: str, timeout: float = 90) -> bytes:
     pairing = normalize_code(code)
     deadline = time.monotonic() + timeout
     host, port = _split_address(address)
-    try:
-        return _pull_v2(host, port, pairing, deadline)
-    except _OlderSender:
-        # 1.32 and earlier answer version 2 with NO before any pairing step. Drop in 1.37.0.
-        return _pull(host, port, pairing, deadline)
+    return _pull_v2(host, port, pairing, deadline)
+
+
+def refused_by_older_device() -> str:
+    return _(
+        "The other device refused the connection. "
+        "If it has Local Password 1.32 or earlier, update it, then try again."
+    )
 
 
 def _connect(host: str, port: int, deadline: float) -> socket.socket:
@@ -483,10 +492,10 @@ def _pull_v2(host: str, port: int, code: str, deadline: float) -> bytes:
         try:
             marker = _read_exact(connection, 2)
         except OSError as exc:
-            # An older sender closes after the first 10 bytes, which can reset the connection.
-            raise _OlderSender from exc
+            # 1.32 and earlier refuse version 2, and may reset the connection as they close it.
+            raise ValueError(refused_by_older_device()) from exc
         if marker in (b"NO", None):
-            raise _OlderSender
+            raise ValueError(refused_by_older_device())
         answer = _read_exact(connection, POINT_BYTES + TAG_BYTES) if marker == b"OK" else None
         if answer is None:
             raise ValueError(_("The other device closed the connection."))
@@ -510,20 +519,5 @@ def _pull_v2(host: str, port: int, code: str, deadline: float) -> bytes:
         return blob
     except OSError as exc:
         raise ValueError(_("The other device closed the connection.")) from exc
-    finally:
-        connection.close()
-
-
-def _pull(host: str, port: int, code: str, deadline: float) -> bytes:
-    connection = _connect(host, port, deadline)
-    try:
-        connection.sendall(MAGIC + code.encode("ascii"))
-        marker = _read_exact(connection, 2)
-        if marker != b"OK":
-            raise ValueError(_("That pairing code was refused."))
-        blob = _read_exact(connection, _read_length(connection, 0))
-        if blob is None or not blob.startswith(b"LPV"):
-            raise ValueError(_("The vault file is damaged."))
-        return blob
     finally:
         connection.close()

@@ -1,6 +1,9 @@
 /* No persistent credentials, network calls, or website message listeners. */
 const api = typeof browser === "undefined" ? chrome : browser;
 const HOST = "app.localpassword.browser";
+// Safari has no helper program: it hands each native message to the extension inside the
+// Local Password Mac app, which answers it once.
+const SAFARI = api.runtime.getURL("").startsWith("safari-web-extension:");
 
 function fillDocument(origin, username, password) {
   if (window.top !== window || location.origin !== origin || location.protocol !== "https:") return false;
@@ -56,6 +59,13 @@ function nativeLogin(request, origin) {
       finish({ok: false, error: "timed_out"});
     }, REQUEST_TIMEOUT_MS);
     request.abort = () => finish({ok: false, error: "cancelled"});
+    if (SAFARI) {
+      // A reply that arrives after a cancel or the time limit finds the request settled and is dropped.
+      Promise.resolve()
+        .then(() => api.runtime.sendNativeMessage(HOST, {version: 1, action: "fill", origin}))
+        .then(finish, () => finish({ok: false, error: "connection_failed"}));
+      return;
+    }
     try {
       port = api.runtime.connectNative(HOST);
       port.onMessage.addListener(onMessage);

@@ -222,6 +222,19 @@ class FolderSyncWindowTests(unittest.TestCase):
         self.assertTrue(own.is_file(), "turning sync off leaves the other devices' copy of this device")
         self.assertIn(own.name, laptop.folder_status.get_text())
 
+    def drop_scheduled_syncs(self) -> None:
+        """Cancel the syncs that edits scheduled 300 ms ahead; these tests run each sync themselves.
+
+        One window's timer must not fire while the test speaks for the other device: it would
+        run with the other device's files, and through any patched folder_sync function.
+        """
+        from gi.repository import GLib
+
+        for window in self.windows.values():
+            if window._folder_sync_source:
+                GLib.source_remove(window._folder_sync_source)
+                window._folder_sync_source = 0
+
     def settle(self, window: password_app.PasswordWindow) -> None:
         deadline = time.monotonic() + 20
         while window._folder_syncing and time.monotonic() < deadline:
@@ -235,6 +248,7 @@ class FolderSyncWindowTests(unittest.TestCase):
         with self.on("laptop"):
             laptop.on_toggle_favorite(next(item for item in laptop.saved if item.name == "Mail"))
         self.sync("laptop")
+        self.drop_scheduled_syncs()
         desktop._folder_sync_inline = False
         threads: list[str] = []
         real = sync.plan_sync
@@ -259,6 +273,7 @@ class FolderSyncWindowTests(unittest.TestCase):
         with self.on("laptop"):
             laptop.on_toggle_favorite(next(item for item in laptop.saved if item.name == "Mail"))
         self.sync("laptop")
+        self.drop_scheduled_syncs()
         desktop._folder_sync_inline = False
         real = sync.plan_sync
         own = self.folder / sync.file_name(desktop.folder_settings.device)
@@ -268,6 +283,8 @@ class FolderSyncWindowTests(unittest.TestCase):
 
         def edit_then_sync(*args, **kwargs):
             result = real(*args, **kwargs)
+            if threading.current_thread().name != "folder-sync":
+                return result
             # An edit lands on the GTK thread before the result is applied. The worker waits
             # for it rather than sleeping, so a busy main loop on a slow runner cannot reorder them.
             from gi.repository import GLib
@@ -302,6 +319,7 @@ class FolderSyncWindowTests(unittest.TestCase):
         with self.on("laptop"):
             laptop.on_toggle_favorite(next(item for item in laptop.saved if item.name == "Mail"))
         self.sync("laptop")
+        self.drop_scheduled_syncs()
         desktop._folder_sync_inline = False
         dialog = self.gtk.Window(title="Edit")
         dialog.set_modal(True)
@@ -325,6 +343,7 @@ class FolderSyncWindowTests(unittest.TestCase):
         with self.on("laptop"):
             laptop.on_toggle_favorite(next(item for item in laptop.saved if item.name == "Mail"))
         self.sync("laptop")
+        self.drop_scheduled_syncs()
         desktop._folder_sync_inline = False
         with self.on("desktop"):
             desktop.run_folder_sync(manual=True)

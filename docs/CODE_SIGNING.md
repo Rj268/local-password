@@ -5,6 +5,10 @@ Windows SmartScreen and macOS Gatekeeper warn when you open them. Until that
 changes, check a download with its checksum and signed build attestation
 ([SECURITY.md](../SECURITY.md#checking-a-download)).
 
+The Mac builds are ready to be signed: the project has an Apple Developer
+account, and the build signs and notarizes as soon as the secrets below are in
+place. See [Setting up Mac signing](#setting-up-mac-signing).
+
 This page is the policy the project will follow once signing is in place.
 The project plans to apply to the [SignPath Foundation](https://signpath.org)
 for free Windows code signing and to sign macOS builds with an Apple
@@ -28,6 +32,75 @@ will say:
 Third-party programs are never signed with the project's certificate. The
 bundled Python runtime and libraries keep their own signatures, where they
 have any.
+
+## Setting up Mac signing
+
+Release builds of the Mac app (tags and manual runs of **Build macOS DMGs** and
+**Build Intel Mac Monterey DMG**) sign the app with the Developer ID
+certificate, then sign the disk image and send it to Apple to be notarized.
+Pull requests never sign. Only the account holder of the Apple Developer
+account can do the steps below. **Never paste a certificate, password or key
+into an issue, a pull request, a chat or a file in the repository.** They go
+only into the GitHub environment.
+
+### 1. The Team ID
+
+Find it at [developer.apple.com/account](https://developer.apple.com/account)
+under **Membership details**: 10 capital letters and digits. It is public (it
+is printed inside every app you sign), so it is kept in the repository, in
+`packaging/macos/apple-team-id.txt`. The Safari extension and the app share a
+folder named after it.
+
+### 2. The Developer ID Application certificate
+
+1. On your Mac, open **Xcode → Settings → Accounts**, select your Apple
+   account, then **Manage Certificates…**. Click **+** and choose
+   **Developer ID Application**. (Or create it at
+   [Certificates, Identifiers & Profiles](https://developer.apple.com/account/resources/certificates/list)
+   with a certificate signing request from **Keychain Access**.)
+2. Open **Keychain Access**, find **Developer ID Application: (your name)**
+   under **My Certificates**, right-click it and choose **Export**. Save it as
+   a `.p12` file and choose a strong password.
+3. In Terminal, copy the file as text: `base64 -i DeveloperID.p12 | pbcopy`
+
+### 3. The App Store Connect API key, for notarizing
+
+1. In [App Store Connect](https://appstoreconnect.apple.com/access/integrations/api),
+   open **Users and Access → Integrations → App Store Connect API → Team
+   Keys** and generate a key with the **Developer** role.
+2. Download the `.p8` file. Apple lets you download it only once.
+3. Note the **Key ID** next to the key and the **Issuer ID** above the list.
+
+### 4. Put them in a GitHub environment
+
+In the repository, open **Settings → Environments → New environment**, name it
+`macos-release`, set **Deployment branches and tags** to **Selected branches
+and tags**, and add the branch `main` and the tag pattern `v*`. Then add these
+environment secrets:
+
+| Secret | Value |
+| --- | --- |
+| `MACOS_CERTIFICATE` | the text `base64 -i DeveloperID.p12` printed |
+| `MACOS_CERTIFICATE_PASSWORD` | the password you chose when exporting |
+| `NOTARY_KEY` | the whole text of the `.p8` file, including the `BEGIN` and `END` lines |
+| `NOTARY_KEY_ID` | the Key ID |
+| `NOTARY_ISSUER_ID` | the Issuer ID |
+
+Then delete the `.p12` and `.p8` files from your Downloads, or keep them only
+in an encrypted backup.
+
+### 5. Try it
+
+Run **Actions → Build macOS DMGs → Run workflow** on `main`. The log says
+"Signing with the Developer ID certificate of team …", and the build fails if
+Apple does not accept the disk image. A downloaded DMG then opens without the
+"Apple could not verify" warning. `packaging/macos/sign.sh` holds the signing
+steps, and `packaging/macos/load_certificate.sh` puts the certificate in a
+throwaway keychain that the job deletes when it ends.
+
+Once the first signed release is out, update the texts that say the Mac builds
+are not signed: the README, the website's download note, the user guide,
+`packaging/macos/README.md`, and the release text in `tools/draft_release.py`.
 
 ## Who can approve a signing request
 

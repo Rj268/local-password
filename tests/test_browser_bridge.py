@@ -1,5 +1,6 @@
 import json
 import os
+import plistlib
 import sys
 import tempfile
 import threading
@@ -193,6 +194,71 @@ class BridgeRoundTripTests(unittest.TestCase):
         threading.Thread(target=lambda: (server.stop(), stopped.set()), daemon=True).start()
         self.assertTrue(stopped.wait(5))
         self.assertFalse(server.key_path.exists())
+
+
+    def test_servers_that_share_a_lock_answer_one_request_between_them(self):
+        release = threading.Event()
+        entered = threading.Event()
+
+        def handle(origin):
+            entered.set()
+            release.wait(10)
+            return {"ok": False, "error": "cancelled"}
+
+        busy = threading.Lock()
+        other = Path(tempfile.mkdtemp())
+        self.addCleanup(lambda: __import__("shutil").rmtree(other, ignore_errors=True))
+        for folder in (self.folder, other):
+            server = bridge.BridgeServer(folder, handle, busy)
+            self.assertTrue(server.start())
+            self.addCleanup(server.stop)
+        results = []
+        worker = threading.Thread(target=lambda: results.append(bridge.request_fill(self.folder, "https://example.com")))
+        worker.start()
+        self.assertTrue(entered.wait(10))
+        self.assertEqual(bridge.request_fill(other, "https://example.com"), {"ok": False, "error": "busy"})
+        release.set()
+        worker.join(10)
+        self.assertEqual(results, [{"ok": False, "error": "cancelled"}])
+
+
+class SafariFolderTests(unittest.TestCase):
+    def setUp(self):
+        self.contents = Path(tempfile.mkdtemp())
+        self.addCleanup(lambda: __import__("shutil").rmtree(self.contents, ignore_errors=True))
+        self.home = Path("/Users/ana")
+
+    def write_info(self, info):
+        with (self.contents / "Info.plist").open("wb") as stream:
+            plistlib.dump(info, stream)
+
+    def test_the_folder_is_the_app_group_named_in_the_bundle(self):
+        (self.contents / "PlugIns" / bridge.SAFARI_EXTENSION).mkdir(parents=True)
+        self.write_info({bridge.APP_GROUP_KEY: "ABCDE12345.app.localpassword"})
+        self.assertEqual(
+            bridge.safari_folder(self.contents, self.home),
+            self.home / "Library/Group Containers/ABCDE12345.app.localpassword",
+        )
+
+    def test_no_extension_or_no_valid_group_means_no_safari_folder(self):
+        self.write_info({bridge.APP_GROUP_KEY: "ABCDE12345.app.localpassword"})
+        self.assertIsNone(bridge.safari_folder(self.contents, self.home))
+        (self.contents / "PlugIns" / bridge.SAFARI_EXTENSION).mkdir(parents=True)
+        for group in (None, "", "group.app.localpassword", "ABCDE12345.app.localpassword/../..", "abcde12345.app.localpassword"):
+            with self.subTest(group=group):
+                self.write_info({} if group is None else {bridge.APP_GROUP_KEY: group})
+                self.assertIsNone(bridge.safari_folder(self.contents, self.home))
+        (self.contents / "Info.plist").write_bytes(b"not a plist")
+        self.assertIsNone(bridge.safari_folder(self.contents, self.home))
+
+    def test_the_socket_fits_for_a_long_mac_user_name(self):
+        # Mac account names are usually shorter; the limit is 100 bytes for the whole path.
+        folder = Path("/Users/" + "a" * 16) / "Library/Group Containers/ABCDE12345.app.localpassword"
+        if sys.platform != "win32":
+            self.assertEqual(bridge.address(folder), str(folder / bridge.SOCKET_NAME))
+
+    def test_source_runs_have_no_safari_folder(self):
+        self.assertIsNone(bridge.running_app_safari_folder())
 
 
 if __name__ == "__main__":

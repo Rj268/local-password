@@ -20,14 +20,16 @@ import java.util.concurrent.atomic.AtomicBoolean
  *
  * Both devices turn the pairing code into a shared key with CPace ([TransferPake]),
  * so the code never crosses the network and each connection allows one guess at it.
- * The vault is then sent encrypted with that key. Version 1 ("LPS1", the code in the
- * clear) is still accepted for one release, so 1.32 and earlier can take part.
+ * The vault is then sent encrypted with that key. 1.37.0 removed version 1, which sent
+ * the code in the clear: a device on 1.32 or earlier is refused and has to be updated.
+ * "LPS1" still starts the discovery beacon, which carries no secret.
  *
  * The receiving device lists every offer it hears and the user picks the one whose
  * address the sending device shows. It never sends the code to the first device
  * that answers, so a device that only pretends to offer a vault cannot collect it.
  */
 object VaultSync {
+    // Starts the UDP discovery beacon. Before 1.37.0 it also started the version 1 exchange.
     private val MAGIC = "LPS1".toByteArray(Charsets.US_ASCII)
     private const val CODE_LENGTH = 6
     const val UDP_PORT = 39221
@@ -184,7 +186,7 @@ object VaultSync {
                         try {
                             handle(connection)
                         } finally {
-                            connection.close()
+                            closePolitely(connection)
                         }
                     } catch (_: SocketTimeoutException) {
                     } catch (_: IOException) {
@@ -233,31 +235,13 @@ object VaultSync {
 
         private fun handle(connection: Socket) {
             connection.soTimeout = 5_000
+            // Anything but version 2 is refused without counting as a guess, including a 1.32
+            // receiver's version 1 request, which carries the code in the clear.
             val magic = readExact(connection.getInputStream(), 4)
-            if (magic != null && magic.contentEquals(TransferPake.MAGIC_V2)) {
-                handleV2(connection)
-                return
-            }
-            val rest = if (magic != null && magic.contentEquals(MAGIC)) readExact(connection.getInputStream(), CODE_LENGTH) else null
-            if (rest == null) {
+            if (magic == null || !magic.contentEquals(TransferPake.MAGIC_V2)) {
                 connection.getOutputStream().write(NO)
                 return
             }
-            // Version 1, for 1.32 and earlier: the code arrives in the clear. Drop in 1.37.0.
-            if (!MessageDigest.isEqual(rest, code.toByteArray(Charsets.US_ASCII))) {
-                wrongCode()
-                connection.getOutputStream().write(NO)
-                return
-            }
-            val output = connection.getOutputStream()
-            output.write(OK)
-            output.write(lengthBytes(payload.size))
-            output.write(payload)
-            output.flush()
-            sent = true
-        }
-
-        private fun handleV2(connection: Socket) {
             val input = connection.getInputStream()
             val output = connection.getOutputStream()
             val hello = readExact(input, TransferPake.SID_BYTES + TransferPake.POINT_BYTES) ?: run {
@@ -293,8 +277,6 @@ object VaultSync {
             sent = true
         }
     }
-
-    private class OlderSender : Exception()
 
     private val OK = "OK".toByteArray(Charsets.US_ASCII)
     private val NO = "NO".toByteArray(Charsets.US_ASCII)
@@ -358,13 +340,11 @@ object VaultSync {
         val pairing = normalizeCode(code)
         val deadline = System.nanoTime() + timeoutMs * 1_000_000L
         val (host, port) = splitAddress(address)
-        return try {
-            pullV2(host, port, pairing, deadline)
-        } catch (_: OlderSender) {
-            // 1.32 and earlier answer version 2 with NO before any pairing step. Drop in 1.37.0.
-            pull(host, port, pairing, deadline)
-        }
+        return pullV2(host, port, pairing, deadline)
     }
+
+    fun refusedByOlderDevice(): String =
+        VaultText.text("The other device refused the connection. If it has Local Password 1.32 or earlier, update it, then try again.")
 
     private fun connect(host: String, port: Int, deadline: Long): Socket {
         val remaining = ((deadline - System.nanoTime()) / 1_000_000L).coerceAtLeast(1_000)
@@ -402,13 +382,13 @@ object VaultSync {
             val receiverPoint = TransferPake.x25519(scalar, TransferPake.calculateGenerator(code, sid))
             output.write(TransferPake.MAGIC_V2 + sid + receiverPoint)
             output.flush()
-            // An older sender closes after the first 10 bytes, which can reset the connection.
+            // 1.32 and earlier refuse version 2, and may reset the connection as they close it.
             val marker = try {
                 readExact(input, 2)
             } catch (_: IOException) {
                 null
             }
-            if (marker == null || marker.contentEquals(NO)) throw OlderSender()
+            if (marker == null || marker.contentEquals(NO)) throw VaultException(refusedByOlderDevice())
             val answer = (if (marker.contentEquals(OK)) readExact(input, TransferPake.POINT_BYTES + TransferPake.TAG_BYTES) else null)
                 ?: throw VaultException(VaultText.text("The other device closed the connection."))
             val senderPoint = answer.copyOfRange(0, TransferPake.POINT_BYTES)
@@ -439,36 +419,8 @@ object VaultSync {
             return blob
         } catch (exc: VaultException) {
             throw exc
-        } catch (exc: OlderSender) {
-            throw exc
         } catch (_: IOException) {
             throw VaultException(VaultText.text("The other device closed the connection."))
-        } finally {
-            connection.close()
-        }
-    }
-
-    private fun pull(host: String, port: Int, code: String, deadline: Long): ByteArray {
-        val connection = connect(host, port, deadline)
-        try {
-            connection.getOutputStream().write(MAGIC + code.toByteArray(Charsets.US_ASCII))
-            connection.getOutputStream().flush()
-            val marker = readExact(connection.getInputStream(), 2)
-            if (marker == null || !marker.contentEquals(OK)) {
-                throw VaultException(VaultText.text("That pairing code was refused."))
-            }
-            val length = readLength(connection.getInputStream(), 0)
-            val blob = readExact(connection.getInputStream(), length)
-                ?: throw VaultException(VaultText.text("The vault file is damaged."))
-            val magic = blob.copyOfRange(0, 3)
-            if (!magic.contentEquals("LPV".toByteArray(Charsets.US_ASCII))) {
-                throw VaultException(VaultText.text("The vault file is damaged."))
-            }
-            return blob
-        } catch (exc: VaultException) {
-            throw exc
-        } catch (_: IOException) {
-            throw VaultException(VaultText.text("Could not reach the other device."))
         } finally {
             connection.close()
         }
@@ -486,6 +438,34 @@ object VaultSync {
             throw VaultException(VaultText.text("The other device's address needs a port, such as 192.168.1.20:12345."))
         }
         return host to port
+    }
+
+    /**
+     * Closes a connection so that the answer already sent still arrives. Closing a socket while
+     * the other side's bytes are still unread resets the connection, and Windows then throws away
+     * an answer such as NO before the receiver reads it. So stop sending, read and drop what is
+     * left (for at most a second and 64 KiB), and only then close. The desktop app does the same.
+     */
+    private fun closePolitely(connection: Socket) {
+        try {
+            connection.shutdownOutput()
+            connection.soTimeout = 200
+            val input = connection.getInputStream()
+            val buffer = ByteArray(4_096)
+            val deadline = System.nanoTime() + 1_000_000_000L
+            var drained = 0
+            while (System.nanoTime() < deadline && drained < 65_536) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                drained += read
+            }
+        } catch (_: IOException) {
+        } finally {
+            try {
+                connection.close()
+            } catch (_: IOException) {
+            }
+        }
     }
 
     private fun readExact(input: InputStream, size: Int): ByteArray? {

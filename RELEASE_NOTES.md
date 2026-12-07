@@ -4,6 +4,17 @@ All notable changes are listed here, newest first. Headings follow [Keep a Chang
 
 ## [Unreleased]
 
+For 1.37.0. Highlights are written when the release is cut.
+
+#### Added
+
+- Safari: the Mac app carries the browser extension for Safari. Turn it on in **Safari → Settings → Extensions**; it fills a login you approve in the open desktop app, as in the other browsers. It needs the signed Mac app.
+- The Mac builds can be signed with Developer ID and notarized by Apple, so macOS opens them without a warning, once the signing secrets are in place.
+
+#### Security
+
+- Wi-Fi transfer speaks only the key exchange that keeps the pairing code off the network. The older exchange, kept in 1.36.0 for devices on 1.32 and earlier, sent the code unencrypted and is gone on the desktop and Android: such a device is refused, without counting as a wrong code, and **Receive vault** says to update it.
+
 ## [1.36.0] - 2026-12-06
 
 Available on GitHub Releases for Windows, macOS, Linux (Debian package and, new, an AppImage) and Android. This release brings together the work planned as 1.33.0, 1.34.0 and 1.35.0, which were not released on their own. Vaults keep the same file format, and 1.32.0 still opens a vault saved by 1.36.0.

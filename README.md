@@ -50,7 +50,7 @@ The [browser extension](extensions/README.md) fills a login you approve in the d
 ## Planned for 1.37.0
 
 - **Stronger key stretching.** New vaults move to scrypt N = 2^17 inside a versioned vault format. Every app since 1.36.0 already reads it ([vault format](docs/VAULT_FORMAT.md)); 1.37.0 starts writing it.
-- **Wi-Fi transfer version 1 removed.** 1.36.0 sends and receives with a key exchange that keeps the pairing code off the network, and still talks to 1.32 and earlier. 1.37.0 drops that fallback, so update both devices.
+- **Wi-Fi transfer version 1 removed** (done on the main branch). 1.36.0 sends and receives with a key exchange that keeps the pairing code off the network, and still talks to 1.32 and earlier. 1.37.0 drops that fallback: an older device is refused with a message to update it.
 
 ## Privacy and recovery
 
@@ -70,7 +70,7 @@ Optional breach checks contact Have I Been Pwned using a short hash prefix. Clip
 
 ## Support the project
 
-Local Password is free for everyone, with no ads, tracking, or paid features. Donations through [GitHub Sponsors](https://github.com/sponsors/Rj268) pay for code signing, store accounts, and an independent security review. Sponsors get the same app as everyone else. [Supporting Local Password](docs/SUSTAINABILITY.md) lists the costs and what has been paid so far.
+Local Password is free for everyone, with no ads, tracking, or paid features. Donations through [PayPal](https://paypal.me/rjsamuelii) or Bitcoin pay for code signing, store accounts, and an independent security review. Donors get the same app as everyone else. [Supporting Local Password](docs/SUSTAINABILITY.md) lists the costs and what has been paid so far.
 
 ## License and credits
 

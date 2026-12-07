@@ -571,6 +571,7 @@
     <string name="vault_no_device_is_offering_a_vault">Ningún dispositivo está ofreciendo una bóveda.</string>
     <string name="vault_that_pairing_code_was_refused">Se rechazó ese código de emparejamiento.</string>
     <string name="vault_the_other_device_closed_the_connection">El otro dispositivo cerró la conexión.</string>
+    <string name="vault_the_other_device_refused_the_connection">El otro dispositivo rechazó la conexión. Si tiene Local Password 1.32 o anterior, actualízalo y vuelve a intentarlo.</string>
     <string name="vault_could_not_reach_the_other_device">No se pudo contactar con el otro dispositivo.</string>
     <string name="vault_this_vault_is_larger_than_mb">Esta bóveda ocupa más de %1$s MB, demasiado para enviarla por la red. Usa Exportar bóveda y copia el archivo al otro dispositivo.</string>
     <string name="vault_the_other_device_s_vault_is_larger">La bóveda del otro dispositivo ocupa más de %1$s MB, demasiado para recibirla por la red. Usa Exportar bóveda en ese dispositivo y copia el archivo aquí.</string>
