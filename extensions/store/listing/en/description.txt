@@ -20,6 +20,6 @@ PRIVACY
 LIMITS
 • The extension is in English and Spanish, following the browser's language.
 • Only the top-level page is filled: embedded login frames and multi-step sign-ins need copy and paste from the desktop app.
-• Safari is not supported.
+• Safari is not offered here. From version 1.37.0 the Local Password Mac app carries the extension for Safari 18.4 or later.
 
 Open source under the MIT License: https://github.com/Rj268/local-password

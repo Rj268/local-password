@@ -34,8 +34,10 @@ deployment targets above the minimum declared by the application. It checks
 the minimum OS, not the SDK version used to compile the file. The report records
 both the declared minimum and the actual macOS version used for the smoke test.
 GitHub's runner is macOS 15, so that runtime test does not certify macOS 12.
-The candidate includes the desktop application; Safari integration remains
-separate and is not added by changing the deployment target.
+The Monterey build also carries the Safari extension. Safari on macOS 12 stops
+at 17.6, which shows an extension from outside the Mac App Store only with the
+developer setting **Allow unsigned extensions**; on an Intel Mac with macOS 13
+or 14 and Safari 18.4 or later it works as in the macOS 15 builds.
 
 Conda package versions/URLs are included in `conda-packages.txt` with the build
 artifacts. The existing Apple Silicon release is unaffected. This workflow does

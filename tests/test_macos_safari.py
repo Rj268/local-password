@@ -91,6 +91,15 @@ class SafariExtensionTests(unittest.TestCase):
     def test_the_popup_explains_a_closed_app(self) -> None:
         self.assertIn('app_not_running: "errorAppNotRunning"', read("extensions/shared/popup.js"))
 
+    def test_safari_never_asks_for_the_helper_the_other_browsers_need(self) -> None:
+        # Safari has no browser bridge to install: a failed native message means the app.
+        popup = read("extensions/shared/popup.js")
+        self.assertIn('safari_unreachable: "errorSafariUnreachable"', popup)
+        self.assertIn('(SAFARI ? "errorSafariUnreachable" : "popupNoBridge")', popup)
+        self.assertIn('error: "safari_unreachable"', read("extensions/shared/background.js"))
+        for language in ("en", "es"):
+            self.assertIn('"errorSafariUnreachable"', read(f"extensions/_locales/{language}/messages.json"))
+
 
 class SigningTests(unittest.TestCase):
     def test_only_release_builds_load_the_certificate_and_always_remove_it(self) -> None:

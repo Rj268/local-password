@@ -70,5 +70,9 @@
   "errorAppNotRunning": {
     "message": "Abre la app Local Password en este Mac y vuelve a intentarlo.",
     "description": "Safari only: the desktop app is not open, so nothing can answer the request."
+  },
+  "errorSafariUnreachable": {
+    "message": "No se pudo contactar con la app Local Password. Comprueba que esté en Aplicaciones y abierta, y vuelve a intentarlo.",
+    "description": "Safari only: Safari could not start the extension's part inside the Mac app, or it gave no usable answer."
   }
 }

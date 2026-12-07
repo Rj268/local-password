@@ -40,12 +40,12 @@ Version 1.36.0 adds Spanish throughout, browser fill set up from the app, a Wi-F
 
 - **Passkeys (WebAuthn).** Local Password stores passwords and two-factor codes, not passkeys. Passkey support is on the roadmap but not scheduled.
 - **iPhone and iPad.** There is no iOS app, and none is planned for now. Vault files and the sync folder work on Windows, macOS, Linux, and Android only.
-- **Safari.** The browser extension covers Chrome, Chromium, Brave, Edge, and Firefox.
+- **Safari before 18.4.** From 1.37.0 the Mac app carries the browser extension for Safari 18.4 or later (macOS 13 Ventura or later). Older Safari versions accept extensions from outside the Mac App Store only with a developer setting that switches off each time Safari quits.
 - **Very large vaults.** Every save rewrites the whole vault. About 10,000 logins is the practical ceiling; [Size limits](docs/VAULT_FORMAT.md#size-limits) gives the numbers.
 
 ## Browser integration
 
-The [browser extension](extensions/README.md) fills a login you approve in the desktop app into the current HTTPS page, for Chrome, Chromium, Brave, Edge and Firefox. Every desktop build ships the helper the browser talks to; **Settings → Browser fill** sets it up. The extension is not in the browser stores yet, so it is installed from this repository for now. Safari integration is not implemented.
+The [browser extension](extensions/README.md) fills a login you approve in the desktop app into the current HTTPS page, for Chrome, Chromium, Brave, Edge and Firefox. Every desktop build ships the helper the browser talks to; **Settings → Browser fill** sets it up. The extension is not in the browser stores yet, so it is installed from this repository for now. From 1.37.0 the Mac app also carries the extension for Safari 18.4 or later; turn it on in **Safari → Settings → Extensions**.
 
 ## Planned for 1.37.0
 

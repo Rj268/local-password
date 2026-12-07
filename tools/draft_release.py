@@ -156,7 +156,7 @@ Checksums are in `{SUMS}` (`sha256sum -c {SUMS}`). The Android APK is signed wit
 ## Installation
 Close the app before updating, and keep an encrypted vault backup. Check for version {version} in Settings after installing.
 
-Windows builds are not code-signed. Mac builds are ad-hoc signed, not Developer ID signed or notarized. Browser integration remains a separate development preview, and Safari is not included. No independent security audit has been published.
+Windows builds are not code-signed. Mac builds are signed with Developer ID and notarized by Apple. The Mac app carries the Safari extension, which needs Safari 18.4 or later. No independent security audit has been published.
 """
 
 
