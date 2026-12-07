@@ -59,7 +59,7 @@ do not take the development ID.
   Chrome, then click the toolbar button on that site and approve the login.
 - **Account:** contact email rj268.dev@proton.me (verified), publisher display
   name **Local Password**, non-trader.
-- **Homepage:** https://rj268.github.io/local-password/ (the extension's `homepage_url` too)
+- **Homepage:** https://localpassword.org/ (the extension's `homepage_url` too)
 - **Privacy policy:** https://github.com/Rj268/local-password/blob/main/PRIVACY.md
 - **Category:** Tools. **Support:** rj268.dev@proton.me and https://github.com/Rj268/local-password/issues
 
@@ -69,7 +69,7 @@ do not take the development ID.
 - **Source code:** the ZIP is the source. Nothing is bundled, minified or
   generated except `manifest.json`, which `extensions/build.py` writes.
 - **Categories:** Privacy & Security.
-- **Homepage:** https://rj268.github.io/local-password/
+- **Homepage:** https://localpassword.org/
 - **Contributions URL:** https://paypal.me/rjsamuelii
 - **Platforms:** desktop Firefox only. The extension needs the desktop app,
   which does not run on Android. The package needs Firefox 140 or later
@@ -122,7 +122,7 @@ image.
 
 ### Store settings
 
-- **Website:** https://rj268.github.io/local-password/. **Email:** rj268.dev@proton.me. **Privacy policy:**
+- **Website:** https://localpassword.org/. **Email:** rj268.dev@proton.me. **Privacy policy:**
   https://github.com/Rj268/local-password/blob/main/PRIVACY.md
 - **Tell a friend** in Settings → About copies the website address; it is not a
   store-rating prompt and adds no Google library.

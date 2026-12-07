@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://rj268.github.io/local-password/sitemap.xml
+Sitemap: https://localpassword.org/sitemap.xml

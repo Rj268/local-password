@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SITE = ROOT / "site"
 PAGES = {"en": SITE / "index.html", "es": SITE / "es/index.html"}
 # The address the pages name for themselves; site/README.md lists where else to change it.
-SITE_URL = "https://rj268.github.io/local-password/"
+SITE_URL = "https://localpassword.org/"
 # A Bitcoin address as wallets write it: bech32 (bc1...) or base58 (1... or 3...).
 BITCOIN_URI = r"^bitcoin:(bc1[02-9ac-hj-np-z]{11,71}|[13][1-9A-HJ-NP-Za-km-z]{25,34})$"
 

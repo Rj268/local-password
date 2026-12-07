@@ -41,7 +41,7 @@ def manifest(browser: str, *, store: bool = False) -> dict:
     result = {
         'manifest_version': 3, 'name': '__MSG_extName__', 'version': VERSION,
         'description': '__MSG_extDescription__', 'default_locale': 'en',
-        'homepage_url': 'https://rj268.github.io/local-password/',
+        'homepage_url': 'https://localpassword.org/',
         'permissions': ['activeTab', 'scripting', 'nativeMessaging'],
         'action': {'default_popup': 'popup.html', 'default_title': 'Local Password',
                    'default_icon': {size: icons[size] for size in ('16', '32')}},
