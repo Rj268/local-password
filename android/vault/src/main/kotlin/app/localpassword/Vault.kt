@@ -80,6 +80,7 @@ object Vault {
     const val SAVED_SORT_NAME = "name"
     const val SAVED_SORT_RECENT = "recent"
     const val SAVED_SORT_CHANGED = "changed"
+
     /**
      * scrypt cost for new keys: 2^17, 128 MiB, from 1.37.0 (2^15 before). A vault keeps
      * its N until both its secrets are chosen again, because the recovery key is never
