@@ -8,13 +8,21 @@ version number, so the two always match.
 `python extensions/build.py` writes development folders to `dist/extensions/`
 and store-ready ZIPs to `dist/extensions/store/`;
 [docs/STORE_LISTINGS.md](../docs/STORE_LISTINGS.md) holds the listing texts and
-store answers. Until the store listings are approved, install the development
-build as described below.
+store answers.
+
+## Install
+
+- **Chrome, Brave and Edge:** install it from the
+  [Chrome Web Store](https://chromewebstore.google.com/detail/local-password/dmadlnapjlnlelfkemhlpomgnifffjkl).
+  Edge first asks you to allow extensions from other stores.
+- **Firefox:** the listing is waiting for review on Firefox Add-ons. Until it
+  is approved, load it as described in
+  [Development installation](#development-installation).
+- **Safari:** from 1.37.0 the Mac app carries it; see [Safari](#safari).
 
 ## Turn it on
 
-1. Install the extension (see [Development installation](#development-installation)
-   until it is in the stores).
+1. Install the extension (see [Install](#install)).
 2. In the desktop app, open **Settings → Browser fill** and select **Set up
    browser fill**. The app registers its bundled helper with every browser
    that has run on this computer for your user. **Remove** takes it away again.

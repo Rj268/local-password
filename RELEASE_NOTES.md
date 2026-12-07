@@ -9,6 +9,7 @@ For 1.37.0. Highlights are written when the release is cut.
 #### Added
 
 - Safari: the Mac app carries the browser extension for Safari. Turn it on in **Safari → Settings → Extensions**; it fills a login you approve in the open desktop app, as in the other browsers. It needs the signed Mac app and Safari 18.4 or later (macOS 13 Ventura or later). Older Safari versions, including Safari 17.6 on macOS 12, show it only with the developer setting **Allow unsigned extensions**, which Safari switches off each time it quits.
+- The browser extension is in the [Chrome Web Store](https://chromewebstore.google.com/detail/local-password/dmadlnapjlnlelfkemhlpomgnifffjkl) for Chrome, Brave and Edge, and the website, README and guides link to it. The Firefox version is waiting for review on Firefox Add-ons.
 - The Mac builds can be signed with Developer ID and notarized by Apple, so macOS opens them without a warning, once the signing secrets are in place.
 
 #### Changed
