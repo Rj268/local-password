@@ -59,7 +59,7 @@ from vault_store import (
 
 SUPPORT_URL = "https://github.com/Rj268/local-password/blob/main/docs/SUSTAINABILITY.md"
 USER_GUIDE_URL = "https://github.com/Rj268/local-password/blob/main/USER_GUIDE.md"
-WEBSITE_URL = "https://rj268.github.io/local-password/"
+WEBSITE_URL = "https://localpassword.org/"
 REPORT_PROBLEM_URL = "https://github.com/Rj268/local-password/issues/new/choose"
 # Until the extension is in the browser stores, its page explains how to add it.
 EXTENSION_URL = "https://github.com/Rj268/local-password/blob/main/extensions/README.md"

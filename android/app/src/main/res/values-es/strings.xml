@@ -681,5 +681,5 @@
     </plurals>
     <string name="tell_a_friend">Recomendar a alguien</string>
     <string name="tell_a_friend_copies_the_website">Copia la dirección del sitio web de Local Password para compartirla. No se envía nada.</string>
-    <string name="website_address">https://rj268.github.io/local-password/es/</string>
+    <string name="website_address">https://localpassword.org/es/</string>
 </resources>

@@ -74,11 +74,21 @@ header.top nav a:hover { color: var(--text); background: var(--bg-alt); }
     radial-gradient(60rem 30rem at 85% 30%, var(--glow), transparent 70%),
     linear-gradient(180deg, var(--surface), var(--bg));
 }
-.hero .wrap { display: grid; grid-template-columns: 1.35fr 1fr; gap: 3rem; align-items: center; }
+.hero .wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 3rem; align-items: center; }
 .hero h1 { font-size: clamp(2.2rem, 5vw, 3.5rem); line-height: 1.08; margin: 0 0 1.1rem; letter-spacing: -.025em; text-wrap: balance; }
 .hero p.lead { font-size: 1.2rem; color: var(--muted); margin: 0 0 2rem; max-width: 36rem; }
-.hero .mark { justify-self: center; display: block; width: min(256px, 60vw); }
-.hero .mark img { display: block; width: 100%; filter: drop-shadow(0 22px 34px rgb(4 80 60 / .28)); }
+/* Real screenshots: the desktop approval step, with two Android screens in front of it. */
+.shots { margin: 0; }
+.shots .stage { position: relative; padding: 0 0 16%; }
+.shots a { display: block; }
+.shots img { display: block; width: 100%; }
+.shots .desk { margin: 0 7%; }
+.shots .desk img { border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 24px 60px rgb(4 40 30 / .28); }
+.shots .phone { position: absolute; bottom: 0; width: 26%; }
+.shots .phone.left { left: 0; }
+.shots .phone.right { right: 0; }
+.shots .phone img { border: 5px solid #18221f; border-radius: 22px; background: #fff; box-shadow: 0 18px 40px rgb(4 40 30 / .3); }
+.shots figcaption { margin-top: 1rem; font-size: .85rem; color: var(--muted); text-align: center; }
 .fine { font-size: .9rem; color: var(--muted); margin-top: 1.1rem; }
 
 /* Buttons */
@@ -119,6 +129,12 @@ section > .wrap > p.intro { color: var(--muted); max-width: 46rem; margin: 0 0 2
 .card.dl .get { margin: 0; padding: .2rem 0 0; flex-direction: column; flex-wrap: nowrap; align-self: start; }
 .card.dl .get .button { width: 100%; }
 .card.dl .how { font-size: .92rem; border-top: 1px solid var(--line); padding-top: .9rem; }
+.card.dl .how p + p { margin-top: .6rem; }
+.card.dl .warn {
+  padding: .6rem .75rem; border-radius: 10px; color: var(--text);
+  background: color-mix(in srgb, var(--no) 9%, var(--surface)); border: 1px solid color-mix(in srgb, var(--no) 35%, transparent);
+}
+.card.dl .warn strong:first-child { color: var(--no); }
 .card.ext { margin-top: 1rem; flex-direction: row; align-items: center; justify-content: space-between; gap: 1rem 2rem; }
 .card.ext .get { margin: 0; padding: 0; flex: none; }
 
@@ -134,7 +150,9 @@ section > .wrap > p.intro { color: var(--muted); max-width: 46rem; margin: 0 0 2
 /* Back to top: the track starts below the first screen, so the arrow only slides in once you
    have scrolled; it then sticks to the corner and stops above the footer. No script needed. */
 main { position: relative; }
-.to-top-track { position: absolute; top: 150vh; bottom: 1.25rem; right: 1.25rem; width: 3rem; pointer-events: none; }
+/* It sits in the page margin when there is room; narrower screens keep that strip clear of text
+   (see the media queries below), and phones use the footer's Back to top link instead. */
+.to-top-track { position: absolute; top: 150vh; bottom: 1.25rem; right: max(1rem, calc((100% - 1120px) / 2 - 4.25rem)); width: 3rem; pointer-events: none; }
 .to-top {
   position: sticky; top: calc(100vh - 4.5rem); top: calc(100dvh - 4.5rem);
   display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 50%;
@@ -143,7 +161,18 @@ main { position: relative; }
 .to-top:hover { background: var(--brand-strong); color: var(--on-brand); }
 
 /* Comparison table */
-.table-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
+.table-scroll {
+  overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow);
+  /* A shadow at an edge while more of the table is hidden past it. */
+  background:
+    linear-gradient(to right, var(--surface) 40%, transparent) left / 48px 100% no-repeat local,
+    linear-gradient(to left, var(--surface) 40%, transparent) right / 48px 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, rgb(0 0 0 / .2), transparent) left / 16px 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, rgb(0 0 0 / .2), transparent) right / 16px 100% no-repeat scroll,
+    var(--surface);
+}
+.scroll-hint { display: none; margin: 0 0 .6rem; font-size: .88rem; font-weight: 600; color: var(--brand); }
+.nav-short { display: none; }
 table { border-collapse: collapse; width: 100%; min-width: 760px; font-size: .95rem; }
 caption { text-align: left; padding: 1rem 1.1rem 0; color: var(--muted); font-size: .9rem; }
 th, td { text-align: left; vertical-align: top; padding: .8rem 1.1rem; border-bottom: 1px solid var(--line); }
@@ -181,11 +210,15 @@ footer .brand, footer .brand:hover { color: var(--text); text-decoration: none; 
 @media (max-width: 860px) {
   .hero { padding: 3rem 0 3.25rem; }
   .hero .wrap, .model { grid-template-columns: 1fr; gap: 1.75rem; }
-  .hero .mark { grid-row: 1; justify-self: start; width: 104px; }
-  .hero .mark img { filter: drop-shadow(0 10px 18px rgb(4 80 60 / .25)); }
+  .shots { max-width: 640px; }
   section { padding: 3.25rem 0; }
   .platforms { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .foot-grid { grid-template-columns: 1fr; }
+}
+
+/* Between phones and wide screens, the back-to-top strip is kept clear of the text. */
+@media (min-width: 761px) and (max-width: 1289px) {
+  main section > .wrap { padding-right: 5rem; }
 }
 
 @media (max-width: 760px) {
@@ -198,16 +231,30 @@ footer .brand, footer .brand:hover { color: var(--text); text-decoration: none; 
   header.top nav a { padding: .5rem .6rem; }
   .button { flex: 1 1 auto; }
   .actions .button { flex: 0 1 auto; }
+  .to-top-track { display: none; }
+  .scroll-hint { display: block; }
 }
 
 @media (max-width: 560px) {
   .platforms, .give, .foot-links { grid-template-columns: 1fr; }
   .card.ext { flex-direction: column; align-items: stretch; }
-  .to-top-track { right: 1rem; }
+}
+
+@media (max-width: 480px) {
+  /* Keep the four section links on one line. */
+  header.top nav ul { gap: 0; font-size: .9rem; }
+  header.top nav a { padding: .5rem .45rem; }
+  .nav-long { display: none; }
+  .nav-short { display: inline; }
 }
 
 @media (max-width: 420px) {
   .actions .button { flex: 1 1 100%; }
+}
+
+@media (max-width: 380px) {
+  header.top nav ul { font-size: .85rem; }
+  header.top nav a { padding: .5rem .35rem; }
 }
 
 @media (prefers-reduced-motion: no-preference) {

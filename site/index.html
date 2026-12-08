@@ -7,23 +7,23 @@
 <meta name="referrer" content="no-referrer">
 <title>Local Password — a password manager with no account and no cloud</title>
 <meta name="description" content="Generate passwords and keep logins in an encrypted vault on your own devices. No account, no Local Password server, no tracking. Windows, macOS, Linux and Android.">
-<link rel="alternate" hreflang="en" href="https://rj268.github.io/local-password/">
-<link rel="alternate" hreflang="es" href="https://rj268.github.io/local-password/es/">
-<link rel="canonical" href="https://rj268.github.io/local-password/">
-<link rel="alternate" hreflang="x-default" href="https://rj268.github.io/local-password/">
+<link rel="alternate" hreflang="en" href="https://localpassword.org/">
+<link rel="alternate" hreflang="es" href="https://localpassword.org/es/">
+<link rel="canonical" href="https://localpassword.org/">
+<link rel="alternate" hreflang="x-default" href="https://localpassword.org/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Local Password">
 <meta property="og:title" content="Local Password — a password manager with no account and no cloud">
 <meta property="og:description" content="Generate passwords and keep logins in an encrypted vault on your own devices. No account, no Local Password server, no tracking. Windows, macOS, Linux and Android.">
-<meta property="og:url" content="https://rj268.github.io/local-password/">
+<meta property="og:url" content="https://localpassword.org/">
 <meta property="og:locale" content="en_US">
 <meta property="og:locale:alternate" content="es_ES">
-<meta property="og:image" content="https://rj268.github.io/local-password/og.png">
+<meta property="og:image" content="https://localpassword.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Local Password logo and the words: An encrypted vault on your device. No account, no tracking, no ads.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://rj268.github.io/local-password/og.png">
+<meta name="twitter:image" content="https://localpassword.org/og.png">
 <meta name="twitter:image:alt" content="Local Password logo and the words: An encrypted vault on your device. No account, no tracking, no ads.">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#151f1c" media="(prefers-color-scheme: dark)">
@@ -32,7 +32,7 @@
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
   "name": "Local Password",
-  "url": "https://rj268.github.io/local-password/",
+  "url": "https://localpassword.org/",
   "description": "Generate passwords and keep logins in an encrypted vault on your own devices. No account, no Local Password server, no tracking. Windows, macOS, Linux and Android.",
   "inLanguage": "en",
   "applicationCategory": "SecurityApplication",
@@ -47,7 +47,7 @@
   },
   "downloadUrl": "https://github.com/Rj268/local-password/releases/latest",
   "sameAs": "https://github.com/Rj268/local-password",
-  "image": "https://rj268.github.io/local-password/og.png"
+  "image": "https://localpassword.org/og.png"
 }
 </script>
 <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
@@ -65,7 +65,7 @@
       <ul>
         <li><a href="#features">Features</a></li>
         <li><a href="#compare">Compare</a></li>
-        <li><a href="#security">Security model</a></li>
+        <li><a href="#security">Security<span class="nav-long"> model</span></a></li>
         <li><a href="#download">Download</a></li>
       </ul>
     </nav>
@@ -83,12 +83,16 @@
         <a class="button primary" href="#download">Download</a>
         <a class="button secondary" href="#security">How it protects you</a>
       </div>
-      <p class="fine">Free and open source under the MIT License. For Windows, macOS, Linux and Android, in English and Spanish.</p>
+      <p class="fine">Free and open source under the MIT License. For Windows, macOS, Linux and Android, in English and Spanish. The Windows and Mac downloads are not code-signed yet, so your system warns the first time you open them; each download card says what to do.</p>
     </div>
-    <picture class="mark">
-      <source srcset="logo.webp" type="image/webp">
-      <img src="logo.png" width="256" height="256" alt="Local Password logo: a white key on a green tile">
-    </picture>
+    <figure class="shots">
+      <div class="stage">
+        <a class="desk" href="shots/browser-fill-approval.jpg"><picture><source srcset="shots/browser-fill-approval.webp" type="image/webp"><img src="shots/browser-fill-approval.jpg" width="1280" height="800" alt="The Local Password desktop app asking which saved login to fill into accounts.example.test in the browser, with Cancel and Fill selected login buttons"></picture><span class="sr"> (opens the full-size screenshot)</span></a>
+        <a class="phone left" href="shots/android-generator-en.jpg"><picture><source srcset="shots/android-generator-en.webp" type="image/webp"><img src="shots/android-generator-en.jpg" width="540" height="960" alt="Local Password on Android: the Create screen with a generated password rated Strong, about 105 bits"></picture><span class="sr"> (opens the full-size screenshot)</span></a>
+        <a class="phone right" href="shots/android-vault-en.jpg"><picture><source srcset="shots/android-vault-en.webp" type="image/webp"><img src="shots/android-vault-en.jpg" width="540" height="960" alt="Local Password on Android: the vault list with sample entries such as Example Bank and Example Mail"></picture><span class="sr"> (opens the full-size screenshot)</span></a>
+      </div>
+      <figcaption>The real apps, with sample entries: browser fill waiting for your approval in the desktop app, and the password generator and vault on Android.</figcaption>
+    </figure>
   </div>
 </div>
 
@@ -113,6 +117,7 @@
   <div class="wrap">
     <h2 id="compare-title">How it compares</h2>
     <p class="intro">Password managers take different approaches, and each has trade-offs. This table compares the approaches, not particular products; details vary from product to product, so check the ones you are considering.</p>
+    <p class="scroll-hint" aria-hidden="true">Swipe the table sideways to see all four approaches →</p>
     <div class="table-scroll" role="region" aria-labelledby="compare-title" tabindex="0">
       <table>
         <caption>Typical behavior of each approach</caption>
@@ -132,7 +137,6 @@
         </tbody>
       </table>
     </div>
-    <p class="fine">Also worth knowing: the Windows and macOS builds are not code-signed or notarized yet, so your system will warn when you first open them.</p>
   </div>
 </section>
 
@@ -171,8 +175,8 @@
     <h2 id="download-title">Download</h2>
     <p class="intro">The current release is 1.36.0. Each button downloads one file straight from the GitHub release; check it against <a href="https://github.com/Rj268/local-password/releases/download/v1.36.0/SHA256SUMS.txt">SHA256SUMS.txt</a> or its build attestation (<a href="https://github.com/Rj268/local-password/blob/main/SECURITY.md#checking-a-download">how</a>).</p>
     <div class="platforms">
-      <div class="card dl"><h3>Windows</h3><p class="req">64-bit Windows</p><p class="get"><a class="button primary" href="https://github.com/Rj268/local-password/releases/download/v1.36.0/LocalPassword-windows.zip">Download (.zip)</a></p><p class="how">Extract the whole ZIP and run <strong>Install Local Password</strong>.</p></div>
-      <div class="card dl"><h3>macOS</h3><p class="req">macOS 15 or later</p><p class="get"><a class="button primary" href="https://github.com/Rj268/local-password/releases/download/v1.36.0/LocalPassword-1.36.0-macos15-arm64.dmg">Apple silicon</a><a class="button secondary" href="https://github.com/Rj268/local-password/releases/download/v1.36.0/LocalPassword-1.36.0-macos15-x86_64.dmg">Intel</a></p><p class="how">Open the DMG and drag the app into Applications. On older Intel Macs, try the <a href="https://github.com/Rj268/local-password/releases/download/v1.36.0/LocalPassword-1.36.0-macos12-x86_64.dmg">experimental macOS 12 build</a>.</p></div>
+      <div class="card dl"><h3>Windows</h3><p class="req">64-bit Windows</p><p class="get"><a class="button primary" href="https://github.com/Rj268/local-password/releases/download/v1.36.0/LocalPassword-windows.zip">Download (.zip)</a></p><div class="how"><p class="warn"><strong>Expect a warning.</strong> This build is not code-signed yet, so Windows may say “Windows protected your PC”. Choose <strong>More info</strong>, then <strong>Run anyway</strong>.</p><p>Extract the whole ZIP and run <strong>Install Local Password</strong>.</p></div></div>
+      <div class="card dl"><h3>macOS</h3><p class="req">macOS 15 or later</p><p class="get"><a class="button primary" href="https://github.com/Rj268/local-password/releases/download/v1.36.0/LocalPassword-1.36.0-macos15-arm64.dmg">Apple silicon</a><a class="button secondary" href="https://github.com/Rj268/local-password/releases/download/v1.36.0/LocalPassword-1.36.0-macos15-x86_64.dmg">Intel</a></p><div class="how"><p class="warn"><strong>Expect a warning.</strong> This build is not notarized yet, so macOS says it cannot verify Local Password. Open <strong>System Settings → Privacy &amp; Security</strong> and choose <strong>Open Anyway</strong>.</p><p>Open the DMG and drag the app into Applications. On older Intel Macs, try the <a href="https://github.com/Rj268/local-password/releases/download/v1.36.0/LocalPassword-1.36.0-macos12-x86_64.dmg">experimental macOS 12 build</a>.</p></div></div>
       <div class="card dl"><h3>Linux</h3><p class="req">64-bit Linux</p><p class="get"><a class="button primary" href="https://github.com/Rj268/local-password/releases/download/v1.36.0/local-password_1.36.0_all.deb">Ubuntu (.deb)</a><a class="button secondary" href="https://github.com/Rj268/local-password/releases/download/v1.36.0/LocalPassword-1.36.0-x86_64.AppImage">AppImage</a></p><p class="how">The .deb installs with apt on Ubuntu 22.04 and 24.04. The AppImage runs on Debian 12, Fedora, Arch, openSUSE and others with glibc 2.35 or newer: make it executable and run it.</p></div>
       <div class="card dl"><h3>Android</h3><p class="req">Android 8.0 or later</p><p class="get"><a class="button primary" href="https://github.com/Rj268/local-password/releases/download/v1.36.0/LocalPassword-1.36.0-android.apk">Download (.apk)</a><a class="button secondary" href="https://zapstore.dev/apps/app.localpassword">Zapstore</a></p><p class="how">Get updates through Zapstore, or install the APK directly.</p></div>
     </div>
@@ -204,7 +208,7 @@
       <div><p class="foot-title">Help and legal</p><ul><li><a href="mailto:rj268.dev@proton.me">Contact</a></li><li><a href="https://github.com/Rj268/local-password/security">Report a security issue</a></li><li><a href="https://github.com/Rj268/local-password/blob/main/PRIVACY.md">Privacy policy</a></li><li><a href="https://github.com/Rj268/local-password/blob/main/LICENSE">MIT License</a></li></ul></div>
       </nav>
     </div>
-    <div class="foot-bottom"><p>MIT License · No cookies, analytics or third-party content on this page.</p><p><a href="es/" hreflang="es" lang="es">Español</a></p></div>
+    <div class="foot-bottom"><p>MIT License · No cookies, analytics or third-party content on this page.</p><p><a href="#top">Back to top</a> · <a href="es/" hreflang="es" lang="es">Español</a></p></div>
   </div>
 </footer>
 </body>
