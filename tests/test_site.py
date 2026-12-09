@@ -97,6 +97,8 @@ class SiteTests(unittest.TestCase):
                         self.assertEqual(href, "mailto:rj268.dev@proton.me")
                     elif parts.scheme == "bitcoin":
                         self.assertRegex(href, BITCOIN_URI)
+                    elif parts.scheme == "lightning":
+                        self.assertTrue(decode_lnurl(href.removeprefix("lightning:")).startswith("https://"))
                     elif parts.scheme:
                         self.assertEqual(parts.scheme, "https")
                     elif href.startswith("#"):
@@ -222,7 +224,14 @@ class SiteTests(unittest.TestCase):
                 self.assertIn(bitcoin[0].removeprefix("bitcoin:"), text)
                 self.assertFalse([h for h in hrefs if "github.com/sponsors" in h])
                 self.assertNotIn("PENDING", text)
-                found[lang] = (paypal[0], bitcoin[0])
+                lightning = [h for h in hrefs if h.startswith("lightning:")]
+                self.assertEqual(len(lightning), 1, lightning)
+                # The button's LNURL must lead to the Lightning address the card shows.
+                url = urlsplit(decode_lnurl(lightning[0].removeprefix("lightning:")))
+                self.assertEqual(url.scheme, "https")
+                self.assertTrue(url.path.startswith("/.well-known/lnurlp/"), url)
+                self.assertIn(f"{url.path.rsplit('/', 1)[1]}@{url.hostname}", text)
+                found[lang] = (paypal[0], bitcoin[0], lightning[0])
         self.assertEqual(found["en"], found["es"])
 
     def test_honest_limits_stay_on_the_page(self) -> None:
@@ -238,6 +247,27 @@ class SiteTests(unittest.TestCase):
                 with self.subTest(lang=lang, phrase=phrase):
                     self.assertIn(phrase, text)
 
+
+
+def decode_lnurl(lnurl: str) -> str:
+    """Bech32-decode an LNURL (BIP 173 checksum, no length limit) to its URL."""
+    charset = "qpzry9x8gf2tvdw0s3jn54khce6mua7l"
+    hrp, data = lnurl.lower().rsplit("1", 1)
+    values = [charset.index(c) for c in data]
+    check = 1
+    for value in [ord(c) >> 5 for c in hrp] + [0] + [ord(c) & 31 for c in hrp] + values:
+        top, check = check >> 25, (check & 0x1FFFFFF) << 5 ^ value
+        for i, gen in enumerate((0x3B6A57B2, 0x26508E6D, 0x1EA119FA, 0x3D4233DD, 0x2A1462B3)):
+            check ^= gen if (top >> i) & 1 else 0
+    assert hrp == "lnurl" and check == 1, "bad LNURL checksum"
+    acc = bits = 0
+    out = bytearray()
+    for value in values[:-6]:
+        acc, bits = (acc << 5) | value, bits + 5
+        while bits >= 8:
+            bits -= 8
+            out.append((acc >> bits) & 0xFF)
+    return out.decode("ascii")
 
 
 class HostingTests(unittest.TestCase):

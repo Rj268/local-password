@@ -139,7 +139,7 @@ section > .wrap > p.intro { color: var(--muted); max-width: 46rem; margin: 0 0 2
 .card.ext .get { margin: 0; padding: 0; flex: none; }
 
 /* Support */
-.give { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; max-width: 52rem; }
+.give { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; max-width: 72rem; }
 .address code {
   display: block; margin-top: .8rem; padding: .6rem .8rem; user-select: all; overflow-wrap: anywhere;
   font: .95rem/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--text);

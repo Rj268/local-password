@@ -70,7 +70,7 @@ Optional breach checks contact Have I Been Pwned using a short hash prefix. Clip
 
 ## Support the project
 
-Local Password is free for everyone, with no ads, tracking, or paid features. Donations through [PayPal](https://paypal.me/rjsamuelii) or Bitcoin pay for code signing, store accounts, and an independent security review. Donors get the same app as everyone else. [Supporting Local Password](docs/SUSTAINABILITY.md) lists the costs and what has been paid so far.
+Local Password is free for everyone, with no ads, tracking, or paid features. Donations through [PayPal](https://paypal.me/rjsamuelii), Bitcoin or Lightning pay for code signing, store accounts, and an independent security review. Donors get the same app as everyone else. [Supporting Local Password](docs/SUSTAINABILITY.md) lists the costs and what has been paid so far.
 
 ## License and credits
 
