@@ -10,11 +10,20 @@ README and without `--delete`. CLAUDE.md, "Deploy", has the steps.
 
 The server's own `.htaccess`, `php.ini`, `.user.ini`, `cgi-bin` and `.well-known`
 are never overwritten, so `.htaccess` (HTTPS and www redirects, security headers,
-caching, the 404 page) and `.well-known/security.txt` here are held back. To use
-them, merge them by hand into the server's copies. `404.html` is deployed, but
-Apache shows it only once `ErrorDocument 404 /404.html` is in the server's
-`.htaccess`. `security.txt` expires a year after it was written, and
-`tests/test_site.py` fails once it has, as a reminder to renew it.
+caching, the 404 page) and `.well-known/security.txt` here are not deployed.
+Instead, the server's checkout of this repository holds them, and they are
+copied in by hand. `.htaccess` is one block, from `# BEGIN Local Password` to
+`# END Local Password`, appended below cPanel's own sections. After a change,
+merge and `git push cpanel main` first, then replace the block:
+
+    ssh localpassword "cd ~/public_html && cp .htaccess ~/htaccess.backup && sed -i '/^# BEGIN Local Password/,/^# END Local Password/d' .htaccess && echo >> .htaccess && cat ~/repositories/localpassword.org/site/.htaccess >> .htaccess"
+
+If the site then answers 500, put the backup back with
+`ssh localpassword "cp ~/htaccess.backup ~/public_html/.htaccess"`.
+`security.txt` is copied with
+`ssh localpassword "cp ~/repositories/localpassword.org/site/.well-known/security.txt ~/public_html/.well-known/"`.
+It expires a year after it was written, and `tests/test_site.py` fails once it
+has, as a reminder to renew it.
 
 To move to another address, change `SITE_URL` in `tests/test_site.py`, the
 canonical, `og:` and JSON-LD addresses in both pages, `sitemap.xml`, `robots.txt`,
