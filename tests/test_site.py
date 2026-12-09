@@ -225,9 +225,13 @@ class HostingTests(unittest.TestCase):
         deploy = (ROOT / ".cpanel.yml").read_text(encoding="utf-8")
         tasks = [line.strip()[2:] for line in deploy.splitlines() if line.strip().startswith("- ")]
         self.assertEqual(tasks[:2], ["export DEPLOYPATH=/home/rjsamuel/public_html/", "export SRC=site"])
-        self.assertEqual(len(tasks), 3)
-        rsync = tasks[2].split()
-        self.assertEqual(rsync[:2], ["/usr/bin/rsync", "-a"])
+        self.assertEqual(len(tasks), 5)
+        # public_html keeps its own mode (the host's 750); rsync -a would copy site/'s onto it.
+        self.assertEqual(tasks[2], "export ROOTMODE=$(/usr/bin/stat -c %a $DEPLOYPATH)")
+        self.assertEqual(tasks[4], "/bin/chmod $ROOTMODE $DEPLOYPATH")
+        rsync = tasks[3].split()
+        # The server's checkout is group-writable; the published copies must not be.
+        self.assertEqual(rsync[:3], ["/usr/bin/rsync", "-a", "--chmod=D755,F644"])
         self.assertEqual(rsync[-2:], ["$SRC/", "$DEPLOYPATH"])
         # Never --delete, and never the files cPanel and AutoSSL keep in the web root.
         self.assertFalse([flag for flag in rsync if flag.startswith("--delete")])

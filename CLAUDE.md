@@ -6,6 +6,7 @@ The website is `site/`, published to https://localpassword.org/ by cPanel Git Ve
 Control. `.cpanel.yml` copies `site/` into `/home/rjsamuel/public_html/` with rsync,
 without `--delete`, and never touches the server's `.htaccess`, `php.ini`, `.user.ini`,
 `cgi-bin` or `.well-known`. Do not add `--delete` without asking the maintainer.
+Copies get 755/644, and `public_html` keeps the host's mode (750).
 
 1. Commit, and merge to `main` on GitHub through a pull request.
 2. From the maintainer's computer (SSH alias `localpassword`), with `main` up to date:
