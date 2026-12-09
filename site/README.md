@@ -4,12 +4,23 @@ A static page in English (`index.html`) and Spanish (`es/index.html`), with no
 scripts, cookies, analytics, web fonts or third-party content. The only
 `<script>` is a JSON-LD data block that browsers never run.
 
-The site is not published from this repository: upload this folder, without
-this README, to the web root of https://localpassword.org/. To move to another
-address, change `SITE_URL` in `tests/test_site.py`, the canonical, `og:` and
-JSON-LD addresses in both pages, `sitemap.xml`, `robots.txt`, `WEBSITE_URL` in
-`page_settings.py`, `website_address` in both Android `strings.xml` files,
-`homepage_url` in `extensions/build.py`, the README and `docs/STORE_LISTINGS.md`.
+cPanel Git Version Control publishes this folder to https://localpassword.org/:
+`.cpanel.yml` copies it into the server's `public_html` with rsync, without this
+README and without `--delete`. CLAUDE.md, "Deploy", has the steps.
+
+The server's own `.htaccess`, `php.ini`, `.user.ini`, `cgi-bin` and `.well-known`
+are never overwritten, so `.htaccess` (HTTPS and www redirects, security headers,
+caching, the 404 page) and `.well-known/security.txt` here are held back. To use
+them, merge them by hand into the server's copies. `404.html` is deployed, but
+Apache shows it only once `ErrorDocument 404 /404.html` is in the server's
+`.htaccess`. `security.txt` expires a year after it was written, and
+`tests/test_site.py` fails once it has, as a reminder to renew it.
+
+To move to another address, change `SITE_URL` in `tests/test_site.py`, the
+canonical, `og:` and JSON-LD addresses in both pages, `sitemap.xml`, `robots.txt`,
+`.htaccess`, `.well-known/security.txt`, `WEBSITE_URL` in `page_settings.py`,
+`website_address` in both Android `strings.xml` files, `homepage_url` in
+`extensions/build.py`, the README and `docs/STORE_LISTINGS.md`.
 
 `shots/` holds the screenshots in the hero, as WebP with a JPEG fallback. They
 come from real screens with sample entries only:

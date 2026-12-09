@@ -267,3 +267,7 @@ footer .brand, footer .brand:hover { color: var(--text); text-decoration: none; 
   .model .card { border-top-width: 1px; }
   .to-top { border: 1px solid ButtonText; }
 }
+
+/* The 404 page: the hero alone, one column. */
+.hero.lost .wrap { grid-template-columns: minmax(0, 1fr); }
+.hero.lost { min-height: 60vh; }
