@@ -29,7 +29,10 @@ merge and `git push cpanel main` first, then replace the block:
 If the site then answers 500, put the backup back with
 `ssh localpassword "cp ~/htaccess.backup ~/public_html/.htaccess"`.
 `security.txt` is copied with
-`ssh localpassword "cp ~/repositories/localpassword.org/site/.well-known/security.txt ~/public_html/.well-known/"`.
+`ssh localpassword "cp ~/repositories/localpassword.org/site/.well-known/security.txt ~/public_html/.well-known/"`. Renew it once a year: set its
+`Expires` about a year ahead. On the 1st of each month the **security.txt
+reminder** workflow opens an issue assigned to the maintainer, so GitHub emails
+them, once 45 days or fewer are left; the website tests fail 30 days before.
 It expires a year after it was written, and `tests/test_site.py` fails once it
 has, as a reminder to renew it.
 

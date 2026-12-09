@@ -1,0 +1,47 @@
+name: security.txt reminder
+
+# site/.well-known/security.txt must be renewed before its Expires date
+# (RFC 9116 recommends less than a year ahead). On the 1st of each month this
+# opens an issue, assigned to the maintainer, once 45 days or fewer are left.
+# GitHub emails the assignee about it. It opens one issue at a time.
+on:
+  schedule:
+    - cron: '23 7 1 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  remind:
+    name: Check when security.txt expires
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Open an issue when 45 days or fewer are left
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          expires=$(sed -n 's/^Expires: //p' site/.well-known/security.txt)
+          days=$(( ($(date -d "$expires" +%s) - $(date +%s)) / 86400 ))
+          echo "security.txt expires $expires, in $days days."
+          if [ "$days" -gt 45 ]; then exit 0; fi
+          title="Renew security.txt before $(date -d "$expires" +%Y-%m-%d)"
+          open=$(gh api -X GET "repos/$REPO/issues" -f state=open -f per_page=100 \
+            --jq "[.[] | select(.title == \"$title\")] | length")
+          if [ "$open" -gt 0 ]; then echo "The reminder is already open."; exit 0; fi
+          body="site/.well-known/security.txt expires on $expires ($days days from now).
+          After that date, security researchers and scanners treat it as out of date.
+
+          To renew it:
+          1. Set **Expires** in \`site/.well-known/security.txt\` to about a year ahead.
+          2. Merge the change, publish the site (\`git push cpanel main\`), then copy the file to the server:
+             \`ssh localpassword \"cp ~/repositories/localpassword.org/site/.well-known/security.txt ~/public_html/.well-known/\"\`"
+          gh api -X POST "repos/$REPO/issues" -f title="$title" -f body="$body" -f "assignees[]=Rj268" --jq .html_url
