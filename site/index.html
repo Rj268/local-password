@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; img-src 'self'; style-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Local Password — a password manager with no account and no cloud</title>
 <meta name="description" content="Generate passwords and keep logins in an encrypted vault on your own devices. No account, no Local Password server, no tracking. Windows, macOS, Linux and Android.">
@@ -193,8 +193,8 @@
     <p class="intro">Local Password is free for everyone, with no ads, no tracking and no paid features. Donations pay for code signing, store accounts and an independent security review. Donors get the same app as everyone else, and the apps never check who donates.</p>
     <div class="give">
       <div class="card"><h3>PayPal</h3><p>Give any amount through PayPal.</p><p class="get"><a class="button primary" href="https://paypal.me/rjsamuelii" target="_blank" rel="noopener">Donate with PayPal<span class="sr"> (opens in a new tab)</span></a></p></div>
-      <div class="card"><h3>Bitcoin</h3><p>Send to this address. Check the whole address in your wallet before you send.</p><p class="address"><code aria-label="Bitcoin address">1JfEq76mTfXX1JNNqjntmn74WQFYCfviUD</code></p></div>
-      <div class="card"><h3>Lightning</h3><p>Send any amount from a Lightning wallet to this Lightning address.</p><p class="address"><code aria-label="Lightning address">preciseoath789@<wbr>walletofsatoshi.com</code></p></div>
+      <div class="card"><h3>Bitcoin</h3><p>Send to this address. Check the whole address in your wallet before you send.</p><p class="address"><code id="btc-address" aria-label="Bitcoin address">1JfEq76mTfXX1JNNqjntmn74WQFYCfviUD</code></p><p class="get"><button class="button secondary" type="button" data-copy="btc-address" data-done="Copied" data-fail="Select it and copy" hidden>Copy address</button></p></div>
+      <div class="card"><h3>Lightning</h3><p>Send any amount from a Lightning wallet to this Lightning address.</p><p class="address"><code id="ln-address" aria-label="Lightning address">preciseoath789@<wbr>walletofsatoshi.com</code></p><p class="get"><button class="button secondary" type="button" data-copy="ln-address" data-done="Copied" data-fail="Select it and copy" hidden>Copy address</button></p></div>
     </div>
     <p class="actions more"><a class="button secondary" href="https://github.com/Rj268/local-password/blob/main/docs/SUSTAINABILITY.md" target="_blank" rel="noopener">What the money pays for<span class="sr"> (opens in a new tab)</span></a></p>
   </div>
@@ -215,5 +215,6 @@
     <div class="foot-bottom"><p>MIT License · No cookies, analytics or third-party content on this page.</p><p><a href="#top">Back to top</a> · <a href="es/" hreflang="es" lang="es">Español</a></p></div>
   </div>
 </footer>
+<script src="copy.js" defer></script>
 </body>
 </html>

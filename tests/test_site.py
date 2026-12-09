@@ -63,15 +63,21 @@ class SiteTests(unittest.TestCase):
                 alternates = {a["hreflang"]: page.local_target(a["href"]) for a in page.all("link") if a.get("rel") == "alternate"}
                 self.assertEqual(alternates, {**PAGES, "x-default": PAGES["en"]})
 
-    def test_no_scripts_and_a_strict_content_security_policy(self) -> None:
+    def test_one_small_own_script_and_a_strict_content_security_policy(self) -> None:
         for lang, page in self.pages.items():
             with self.subTest(lang=lang):
-                # Only the JSON-LD data block, which browsers never run.
-                self.assertEqual(page.all("script"), [{"type": "application/ld+json"}])
+                # The JSON-LD data block, which browsers never run, and copy.js for the Copy buttons.
+                scripts = page.all("script")
+                self.assertEqual(scripts[0], {"type": "application/ld+json"})
+                self.assertEqual(len(scripts), 2)
+                self.assertEqual(page.local_target(scripts[1]["src"]), SITE / "copy.js")
+                self.assertIn("defer", scripts[1])
                 self.assertEqual(page.all("iframe"), [])
                 policies = [m["content"] for m in page.all("meta") if m.get("http-equiv") == "Content-Security-Policy"]
                 self.assertEqual(len(policies), 1)
                 self.assertIn("default-src 'none'", policies[0])
+                self.assertIn("script-src 'self';", policies[0])
+                self.assertNotIn("unsafe", policies[0])
                 self.assertNotIn("http", policies[0])
 
     def test_every_loaded_resource_is_a_file_in_the_site_folder(self) -> None:
@@ -230,6 +236,11 @@ class SiteTests(unittest.TestCase):
                 bitcoin = [code for code in shown if re.fullmatch(BITCOIN_ADDRESS, code)]
                 lightning = [code for code in shown if re.fullmatch(r"[a-z0-9._-]+@walletofsatoshi\.com", code)]
                 self.assertEqual(len(shown), 2, shown)
+                # Each address has a Copy button, hidden until copy.js shows it.
+                copies = [b for b in page.all("button") if "data-copy" in b]
+                self.assertEqual(sorted(b["data-copy"] for b in copies), ["btc-address", "ln-address"])
+                self.assertTrue(all("hidden" in b and b.get("type") == "button" and b.get("data-done") for b in copies))
+                self.assertTrue({"btc-address", "ln-address"} <= page.ids())
                 self.assertEqual(len(bitcoin), 1, bitcoin)
                 self.assertEqual(len(lightning), 1, lightning)
                 self.assertFalse([h for h in hrefs if "github.com/sponsors" in h])

@@ -1,8 +1,11 @@
 # Project website
 
 A static page in English (`index.html`) and Spanish (`es/index.html`), with no
-scripts, cookies, analytics, web fonts or third-party content. The only
-`<script>` is a JSON-LD data block that browsers never run.
+cookies, analytics, web fonts or third-party content. Its only script is
+`copy.js`, which shows the Copy buttons next to the Bitcoin and Lightning
+addresses; without it the buttons stay hidden and the addresses can still be
+selected. The other `<script>` is a JSON-LD data block that browsers never run.
+The pages' policy allows scripts from the site itself only (`script-src 'self'`).
 
 cPanel Git Version Control publishes this folder to https://localpassword.org/:
 `.cpanel.yml` copies it into the server's `public_html` with rsync, without this

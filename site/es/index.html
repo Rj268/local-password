@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; img-src 'self'; style-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Local Password — un gestor de contraseñas sin cuenta y sin nube</title>
 <meta name="description" content="Genera contraseñas y guarda tus inicios de sesión en una bóveda cifrada en tus propios dispositivos. Sin cuenta, sin servidor de Local Password, sin rastreo. Windows, macOS, Linux y Android.">
@@ -193,8 +193,8 @@
     <p class="intro">Local Password es gratis para todos, sin anuncios, sin rastreo y sin funciones de pago. Las donaciones pagan la firma de código, las cuentas en las tiendas y una revisión de seguridad independiente. Quien dona recibe la misma app que todos, y las apps nunca comprueban quién dona.</p>
     <div class="give">
       <div class="card"><h3>PayPal</h3><p>Dona la cantidad que quieras con PayPal.</p><p class="get"><a class="button primary" href="https://paypal.me/rjsamuelii" target="_blank" rel="noopener">Donar con PayPal<span class="sr"> (se abre en una pestaña nueva)</span></a></p></div>
-      <div class="card"><h3>Bitcoin</h3><p>Envía a esta dirección. Comprueba la dirección completa en tu cartera antes de enviar.</p><p class="address"><code aria-label="Dirección de Bitcoin">1JfEq76mTfXX1JNNqjntmn74WQFYCfviUD</code></p></div>
-      <div class="card"><h3>Lightning</h3><p>Envía la cantidad que quieras desde una cartera Lightning a esta dirección Lightning.</p><p class="address"><code aria-label="Dirección Lightning">preciseoath789@<wbr>walletofsatoshi.com</code></p></div>
+      <div class="card"><h3>Bitcoin</h3><p>Envía a esta dirección. Comprueba la dirección completa en tu cartera antes de enviar.</p><p class="address"><code id="btc-address" aria-label="Dirección de Bitcoin">1JfEq76mTfXX1JNNqjntmn74WQFYCfviUD</code></p><p class="get"><button class="button secondary" type="button" data-copy="btc-address" data-done="Copiada" data-fail="Selecciónala y cópiala" hidden>Copiar dirección</button></p></div>
+      <div class="card"><h3>Lightning</h3><p>Envía la cantidad que quieras desde una cartera Lightning a esta dirección Lightning.</p><p class="address"><code id="ln-address" aria-label="Dirección Lightning">preciseoath789@<wbr>walletofsatoshi.com</code></p><p class="get"><button class="button secondary" type="button" data-copy="ln-address" data-done="Copiada" data-fail="Selecciónala y cópiala" hidden>Copiar dirección</button></p></div>
     </div>
     <p class="actions more"><a class="button secondary" href="https://github.com/Rj268/local-password/blob/main/docs/SUSTAINABILITY.md" target="_blank" rel="noopener">En qué se usa el dinero (en inglés)<span class="sr"> (se abre en una pestaña nueva)</span></a></p>
   </div>
@@ -215,5 +215,6 @@
     <div class="foot-bottom"><p>Licencia MIT · Esta página no usa cookies, analíticas ni contenido de terceros.</p><p><a href="#top">Volver arriba</a> · <a href="../" hreflang="en" lang="en">English</a></p></div>
   </div>
 </footer>
+<script src="../copy.js" defer></script>
 </body>
 </html>

@@ -288,3 +288,7 @@ footer .brand, footer .brand:hover { color: var(--text); text-decoration: none; 
   .card.ext { flex-direction: column; align-items: stretch; }
   .card.ext .get { min-width: 0; }
 }
+
+/* Copy buttons (copy.js) look like the link buttons. */
+button.button { font: inherit; font-weight: 600; cursor: pointer; }
+button.button[hidden] { display: none; }
