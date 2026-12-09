@@ -8,6 +8,7 @@ Website: **https://localpassword.org/** (also [in Spanish](https://localpassword
 
 - **Desktop:** [Download v1.36.0](https://github.com/Rj268/local-password/releases/tag/v1.36.0). Choose your operating system and read that release's notes.
 - **Android:** [Local Password on Zapstore](https://zapstore.dev/apps/app.localpassword).
+- **Browser extension:** [Chrome Web Store](https://chromewebstore.google.com/detail/local-password/dmadlnapjlnlelfkemhlpomgnifffjkl) for Chrome, Brave and Edge, and [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/local-password/) for Firefox. It needs the desktop app ([how it works](extensions/README.md)).
 
 Published release: **1.36.0** (Android version code **13113**). GitHub downloads include Windows, macOS, Linux (Debian package and AppImage), and the Android APK, plus SHA-256 checksums. Android **1.31.10** is also available on Zapstore.
 
