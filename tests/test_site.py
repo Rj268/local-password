@@ -337,8 +337,16 @@ class HostingTests(unittest.TestCase):
         expires = datetime.fromisoformat(fields["Expires"][0].replace("Z", "+00:00"))
         now = datetime.now(timezone.utc)
         # RFC 9116: always in the future, and less than a year ahead is recommended.
-        self.assertGreater(expires, now, "security.txt has expired: set Expires about a year ahead")
+        # Fails 30 days early, so it is renewed before it lapses; the monthly
+        # security-txt-reminder workflow opens an issue 45 days early.
+        self.assertGreater(
+            (expires - now).days, 30,
+            f"security.txt expires on {expires:%Y-%m-%d}: set Expires about a year ahead",
+        )
         self.assertLess((expires - now).days, 400)
+        reminder = (ROOT / ".github/workflows/security-txt-reminder.yml").read_text(encoding="utf-8")
+        self.assertIn("site/.well-known/security.txt", reminder)
+        self.assertIn('-gt 45 ]', reminder)
 
 if __name__ == "__main__":
     unittest.main()
