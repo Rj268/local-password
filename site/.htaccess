@@ -1,6 +1,9 @@
-# Apache settings for https://localpassword.org/ on cPanel, deployed with the site
-# by .cpanel.yml. The security headers repeat the pages' own policy and add what a
-# <meta> tag cannot: framing protection and HSTS.
+# BEGIN Local Password
+# Apache settings for https://localpassword.org/. .cpanel.yml does not deploy this
+# file: the block from BEGIN to END is appended once to the server's own .htaccess,
+# below cPanel's sections, and replaced the same way after a change (site/README.md).
+# The security headers repeat the pages' own policy and add what a <meta> tag
+# cannot: framing protection and HSTS.
 
 Options -Indexes
 DirectoryIndex index.html
@@ -46,3 +49,4 @@ RedirectMatch 404 /\.git
   ExpiresByType image/x-icon "access plus 7 days"
   ExpiresByType image/vnd.microsoft.icon "access plus 7 days"
 </IfModule>
+# END Local Password

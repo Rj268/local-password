@@ -5,8 +5,12 @@
 # Never overwritten: the server's own .htaccess, php.ini, .user.ini, cgi-bin and .well-known.
 # site/.htaccess and site/.well-known/security.txt are therefore held back until the
 # maintainer chooses to merge them into the server's copies by hand.
+# Permissions: the server's checkout is group-writable (umask 002), so --chmod gives the
+# copies the usual 755/644, and public_html keeps the mode the host gave it (750).
 deployment:
   tasks:
     - export DEPLOYPATH=/home/rjsamuel/public_html/
     - export SRC=site
-    - /usr/bin/rsync -a --exclude=.git --exclude=.cpanel.yml --exclude=README.md --exclude=.htaccess --exclude=php.ini --exclude=.user.ini --exclude=cgi-bin --exclude=.well-known $SRC/ $DEPLOYPATH
+    - export ROOTMODE=$(/usr/bin/stat -c %a $DEPLOYPATH)
+    - /usr/bin/rsync -a --chmod=D755,F644 --exclude=.git --exclude=.cpanel.yml --exclude=README.md --exclude=.htaccess --exclude=php.ini --exclude=.user.ini --exclude=cgi-bin --exclude=.well-known $SRC/ $DEPLOYPATH
+    - /bin/chmod $ROOTMODE $DEPLOYPATH
