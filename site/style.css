@@ -271,3 +271,14 @@ footer .brand, footer .brand:hover { color: var(--text); text-decoration: none; 
 /* The 404 page: the hero alone, one column. */
 .hero.lost .wrap { grid-template-columns: minmax(0, 1fr); }
 .hero.lost { min-height: 60vh; }
+
+/* Full-size screenshots open over the page (CSS :target, no scripts) and close with the
+   button, a click outside the picture, or the browser's Back button. */
+.shots { scroll-margin-top: calc(var(--header) + 1rem); }
+.lightbox { display: none; position: fixed; inset: 0; z-index: 30; padding: 4rem 1rem 1rem; background: rgb(6 12 10 / .9); align-items: center; justify-content: center; }
+.lightbox:target { display: flex; }
+.lb-backdrop { position: absolute; inset: 0; }
+.lightbox picture { display: contents; }
+.lightbox img { position: relative; display: block; width: auto; height: auto; max-width: 100%; max-height: 100%; border-radius: 10px; box-shadow: 0 24px 60px rgb(0 0 0 / .5); }
+.lb-close { position: absolute; top: 1rem; right: 1rem; padding: .45rem 1rem; border-radius: 999px; background: #ffffff; color: #15201c; font-weight: 600; text-decoration: none; }
+.lb-close:hover, .lb-close:focus-visible { background: #d9f2e8; color: #04503c; }

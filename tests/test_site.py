@@ -186,6 +186,28 @@ class SiteTests(unittest.TestCase):
             label = "(opens in a new tab)" if lang == "en" else "(se abre en una pestaña nueva)"
             self.assertEqual(text.count(label), new_tabs, lang)
 
+    def test_links_that_leave_the_site_open_a_new_tab(self) -> None:
+        # Only app downloads stay in the same tab: they save a file and the page stays put.
+        for lang, page in self.pages.items():
+            for anchor in page.all("a"):
+                href = anchor["href"]
+                if href.startswith("http") and not ("/releases/download/" in href and not href.endswith(".txt")):
+                    with self.subTest(lang=lang, href=href):
+                        self.assertEqual(anchor.get("target"), "_blank")
+
+    def test_each_screenshot_opens_over_the_page_with_a_way_back(self) -> None:
+        for lang, page in self.pages.items():
+            ids = {tag.get("id") for tag in page.all("div") + page.all("figure")}
+            self.assertIn("shots", ids)
+            shots = [a for a in page.all("a") if a.get("class", "").split()[:1] in (["desk"], ["phone"])]
+            self.assertEqual(len(shots), 3, lang)
+            for anchor in shots:
+                with self.subTest(lang=lang, href=anchor["href"]):
+                    self.assertRegex(anchor["href"], r"^#view-(desk|left|right)$")
+                    self.assertIn(anchor["href"][1:], ids)
+            closes = [a for a in page.all("a") if a.get("class") == "lb-close"]
+            self.assertEqual([a["href"] for a in closes], ["#shots"] * 3, lang)
+
     def test_donations_go_to_one_real_paypal_page_and_bitcoin_address(self) -> None:
         found = {}
         for lang, page in self.pages.items():
