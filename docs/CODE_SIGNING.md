@@ -1,19 +1,19 @@
 # Code signing policy
 
-Status: **not signed yet.** Desktop downloads are not code-signed today, so
-Windows SmartScreen and macOS Gatekeeper warn when you open them. Until that
-changes, check a download with its checksum and signed build attestation
-([SECURITY.md](../SECURITY.md#checking-a-download)).
+Status: **not signed yet.** The published desktop downloads (1.36.0) are not
+code-signed, so Windows SmartScreen and macOS Gatekeeper warn when you open
+them. Until that changes, check a download with its checksum and signed build
+attestation ([SECURITY.md](../SECURITY.md#checking-a-download)).
 
-The Mac builds are ready to be signed: the project has an Apple Developer
-account, and the build signs and notarizes as soon as the secrets below are in
-place. See [Setting up Mac signing](#setting-up-mac-signing).
+- **macOS:** the release build signs the app with the project's Apple
+  Developer ID and has Apple notarize it. The first release built this way is
+  1.37.0. See [Setting up Mac signing](#setting-up-mac-signing).
+- **Windows:** the project is applying to the
+  [SignPath Foundation](https://signpath.org) for free code signing.
 
-This page is the policy the project will follow once signing is in place.
-The project plans to apply to the [SignPath Foundation](https://signpath.org)
-for free Windows code signing and to sign macOS builds with an Apple
-Developer ID. When Windows signing starts, release notes and the download page
-will say:
+This page is the policy the project follows for every signed file. It is
+linked from the footer of [localpassword.org](https://localpassword.org/).
+When Windows signing starts, release notes and the download page will say:
 
 > Free code signing provided by [SignPath.io](https://signpath.io),
 > certificate by [SignPath Foundation](https://signpath.org).

@@ -25,9 +25,9 @@ def text(path: Path) -> str:
 
 
 class FundingTests(unittest.TestCase):
-    def test_funding_file_names_only_the_maintainers_paypal_and_the_support_page(self) -> None:
+    def test_funding_file_names_only_the_website_paypal_and_the_support_page(self) -> None:
         lines = [line for line in (ROOT / ".github/FUNDING.yml").read_text(encoding="utf-8").splitlines() if line.strip()]
-        self.assertEqual(lines, [f'custom: ["{PAYPAL_URL}", "{password_app.SUPPORT_URL}"]'])
+        self.assertEqual(lines, [f'custom: ["https://localpassword.org/#support", "{PAYPAL_URL}", "{password_app.SUPPORT_URL}"]'])
 
     def test_desktop_link_opens_the_support_page_in_this_repository(self) -> None:
         parts = urlsplit(password_app.SUPPORT_URL)
