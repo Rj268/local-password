@@ -217,5 +217,65 @@ class SiteTests(unittest.TestCase):
                     self.assertIn(phrase, text)
 
 
+
+class HostingTests(unittest.TestCase):
+    """The files that publish the site on cPanel: .cpanel.yml, .htaccess, 404.html, security.txt."""
+
+    def test_cpanel_copies_only_the_site_folder_and_keeps_the_servers_files(self) -> None:
+        deploy = (ROOT / ".cpanel.yml").read_text(encoding="utf-8")
+        tasks = [line.strip()[2:] for line in deploy.splitlines() if line.strip().startswith("- ")]
+        self.assertEqual(tasks[:2], ["export DEPLOYPATH=/home/rjsamuel/public_html/", "export SRC=site"])
+        self.assertEqual(len(tasks), 3)
+        rsync = tasks[2].split()
+        self.assertEqual(rsync[:2], ["/usr/bin/rsync", "-a"])
+        self.assertEqual(rsync[-2:], ["$SRC/", "$DEPLOYPATH"])
+        # Never --delete, and never the files cPanel and AutoSSL keep in the web root.
+        self.assertFalse([flag for flag in rsync if flag.startswith("--delete")])
+        for name in (".git", ".cpanel.yml", "README.md", ".htaccess", "php.ini", ".user.ini", "cgi-bin", ".well-known"):
+            self.assertIn(f"--exclude={name}", rsync)
+
+    def test_the_server_sends_the_pages_policy_and_framing_protection(self) -> None:
+        htaccess = (SITE / ".htaccess").read_text(encoding="utf-8")
+        page_policy = Page(SITE / "index.html")
+        meta = [m["content"] for m in page_policy.all("meta") if m.get("http-equiv") == "Content-Security-Policy"]
+        self.assertEqual(len(meta), 1)
+        self.assertIn(f'Content-Security-Policy "{meta[0]}; frame-ancestors \'none\'"', htaccess)
+        for line in ('X-Frame-Options "DENY"', 'X-Content-Type-Options "nosniff"', 'Referrer-Policy "no-referrer"',
+                     "ErrorDocument 404 /404.html", "Options -Indexes", "RedirectMatch 404 /\\.git"):
+            self.assertIn(line, htaccess)
+        host = urlsplit(SITE_URL).netloc
+        self.assertIn(f"RewriteRule ^ https://{host}%{{REQUEST_URI}} [L,R=301]", htaccess)
+        self.assertIn(f"RewriteCond %{{HTTP_HOST}} !^{re.escape(host)}$ [NC]", htaccess)
+        self.assertIn("RewriteCond %{REQUEST_URI} !^/\\.well-known/", htaccess)
+        self.assertIn("RewriteCond %{ENV:REDIRECT_STATUS} ^$", htaccess)
+        # HSTS for this host only: a subdomain without HTTPS must not break.
+        self.assertIn('Header always set Strict-Transport-Security "max-age=31536000" "expr=%{HTTPS} == \'on\'"', htaccess)
+
+    def test_the_404_page_works_at_any_depth(self) -> None:
+        page = Page(SITE / "404.html")
+        references = [a["href"] for a in page.all("link")] + [a["href"] for a in page.all("a")] + [a["src"] for a in page.all("img")]
+        for reference in references:
+            with self.subTest(reference=reference):
+                self.assertTrue(reference.startswith("/"), reference)
+                self.assertTrue((SITE / reference.lstrip("/").split("#")[0]).resolve().is_relative_to(SITE))
+                target = SITE / reference.lstrip("/").split("#")[0]
+                self.assertTrue((target / "index.html" if reference.split("#")[0].endswith("/") else target).is_file(), reference)
+        self.assertIn("noindex", page.meta("robots"))
+
+    def test_security_txt_is_valid_and_current(self) -> None:
+        from datetime import datetime, timezone
+
+        fields: dict[str, list[str]] = {}
+        for line in (SITE / ".well-known/security.txt").read_text(encoding="utf-8").splitlines():
+            name, _, value = line.partition(": ")
+            fields.setdefault(name, []).append(value)
+        self.assertIn("mailto:rj268.dev@proton.me", fields["Contact"])
+        self.assertEqual(fields["Canonical"], [f"{SITE_URL}.well-known/security.txt"])
+        expires = datetime.fromisoformat(fields["Expires"][0].replace("Z", "+00:00"))
+        now = datetime.now(timezone.utc)
+        # RFC 9116: always in the future, and less than a year ahead is recommended.
+        self.assertGreater(expires, now, "security.txt has expired: set Expires about a year ahead")
+        self.assertLess((expires - now).days, 400)
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,12 @@
+---
+# cPanel Git Version Control deploys the website from this file on every push to the
+# cPanel repository's main branch (see CLAUDE.md, "Deploy"). Only site/ is copied.
+# No --delete: files cPanel keeps in public_html stay. Ask the maintainer before adding it.
+# Never overwritten: the server's own .htaccess, php.ini, .user.ini, cgi-bin and .well-known.
+# site/.htaccess and site/.well-known/security.txt are therefore held back until the
+# maintainer chooses to merge them into the server's copies by hand.
+deployment:
+  tasks:
+    - export DEPLOYPATH=/home/rjsamuel/public_html/
+    - export SRC=site
+    - /usr/bin/rsync -a --exclude=.git --exclude=.cpanel.yml --exclude=README.md --exclude=.htaccess --exclude=php.ini --exclude=.user.ini --exclude=cgi-bin --exclude=.well-known $SRC/ $DEPLOYPATH

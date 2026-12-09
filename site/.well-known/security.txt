@@ -1,0 +1,6 @@
+Contact: https://github.com/Rj268/local-password/security/advisories/new
+Contact: mailto:rj268.dev@proton.me
+Expires: 2027-12-09T00:00:00.000Z
+Preferred-Languages: en, es
+Canonical: https://localpassword.org/.well-known/security.txt
+Policy: https://github.com/Rj268/local-password/blob/main/SECURITY.md#reporting-issues
