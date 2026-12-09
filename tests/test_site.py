@@ -242,6 +242,8 @@ class HostingTests(unittest.TestCase):
         staging = (ROOT / "netlify.toml").read_text(encoding="utf-8")
         self.assertIn('publish = "site"', staging)
         self.assertIn('X-Robots-Tag = "noindex, nofollow"', staging)
+        # Production leaves the folder's README out (see .cpanel.yml); staging hides it too.
+        self.assertIn('from = "/README.md"\n  to = "/404.html"\n  status = 404\n  force = true', staging)
         htaccess = (SITE / ".htaccess").read_text(encoding="utf-8")
         for name in ("Content-Security-Policy", "X-Frame-Options", "X-Content-Type-Options",
                      "Referrer-Policy", "Permissions-Policy"):
