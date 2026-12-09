@@ -136,7 +136,8 @@ section > .wrap > p.intro { color: var(--muted); max-width: 46rem; margin: 0 0 2
 }
 .card.dl .warn strong:first-child { color: var(--no); }
 .card.ext { margin-top: 1rem; flex-direction: row; align-items: center; justify-content: space-between; gap: 1rem 2rem; }
-.card.ext .get { margin: 0; padding: 0; flex: none; }
+.card.ext .get { margin: 0; padding: 0; flex: none; flex-direction: column; flex-wrap: nowrap; min-width: 15rem; }
+.card.ext .get .button { width: 100%; }
 
 /* Support */
 .give { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; max-width: 72rem; }
@@ -282,3 +283,8 @@ footer .brand, footer .brand:hover { color: var(--text); text-decoration: none; 
 .lightbox img { position: relative; display: block; width: auto; height: auto; max-width: 100%; max-height: 100%; border-radius: 10px; box-shadow: 0 24px 60px rgb(0 0 0 / .5); }
 .lb-close { position: absolute; top: 1rem; right: 1rem; padding: .45rem 1rem; border-radius: 999px; background: #ffffff; color: #15201c; font-weight: 600; text-decoration: none; }
 .lb-close:hover, .lb-close:focus-visible { background: #d9f2e8; color: #04503c; }
+/* With three buttons, the extension card stacks below wide screens so its text keeps room. */
+@media (max-width: 960px) {
+  .card.ext { flex-direction: column; align-items: stretch; }
+  .card.ext .get { min-width: 0; }
+}

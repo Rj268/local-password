@@ -188,6 +188,15 @@ class SiteTests(unittest.TestCase):
             label = "(opens in a new tab)" if lang == "en" else "(se abre en una pestaña nueva)"
             self.assertEqual(text.count(label), new_tabs, lang)
 
+    def test_both_extension_stores_are_linked(self) -> None:
+        stores = ("https://chromewebstore.google.com/detail/local-password/dmadlnapjlnlelfkemhlpomgnifffjkl",
+                  "https://addons.mozilla.org/firefox/addon/local-password/")
+        for lang, page in self.pages.items():
+            hrefs = [a["href"] for a in page.all("a")]
+            for store in stores:
+                with self.subTest(lang=lang, store=store):
+                    self.assertTrue([h for h in hrefs if h.startswith(store)])
+
     def test_links_that_leave_the_site_open_a_new_tab(self) -> None:
         # Only app downloads stay in the same tab: they save a file and the page stays put.
         for lang, page in self.pages.items():

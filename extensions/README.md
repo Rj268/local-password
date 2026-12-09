@@ -15,9 +15,8 @@ store answers.
 - **Chrome, Brave and Edge:** install it from the
   [Chrome Web Store](https://chromewebstore.google.com/detail/local-password/dmadlnapjlnlelfkemhlpomgnifffjkl).
   Edge first asks you to allow extensions from other stores.
-- **Firefox:** the listing is waiting for review on Firefox Add-ons. Until it
-  is approved, load it as described in
-  [Development installation](#development-installation).
+- **Firefox:** install it from
+  [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/local-password/).
 - **Safari:** from 1.37.0 the Mac app carries it; see [Safari](#safari).
 
 ## Turn it on

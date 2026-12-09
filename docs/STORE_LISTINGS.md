@@ -29,9 +29,9 @@ review. The Chrome Web Store ID is `dmadlnapjlnlelfkemhlpomgnifffjkl`, in
 `CHROMIUM_STORE_IDS` in `browser_setup.py` from 1.36.0, so **Settings → Browser
 fill** allows it. The listing is published at
 https://chromewebstore.google.com/detail/local-password/dmadlnapjlnlelfkemhlpomgnifffjkl.
-On Firefox Add-ons, 1.36.0 is awaiting review (the listing was last updated on
-6 December 2026); once it is approved, link it from the README, the user guide, the
-extension guide and the website. The Firefox ID stays `browser@localpassword.app`. Store ZIPs leave out the development key, so they
+On Firefox Add-ons, 1.36.0 is approved and published at
+https://addons.mozilla.org/firefox/addon/local-password/, linked from the README, the user guide,
+the extension guide and the website. The Firefox ID stays `browser@localpassword.app`. Store ZIPs leave out the development key, so they
 do not take the development ID.
 
 ### Chrome Web Store privacy tab
