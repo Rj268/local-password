@@ -16,7 +16,7 @@ PAGES = {"en": SITE / "index.html", "es": SITE / "es/index.html"}
 # The address the pages name for themselves; site/README.md lists where else to change it.
 SITE_URL = "https://localpassword.org/"
 # A Bitcoin address as wallets write it: bech32 (bc1...) or base58 (1... or 3...).
-BITCOIN_URI = r"^bitcoin:(bc1[02-9ac-hj-np-z]{11,71}|[13][1-9A-HJ-NP-Za-km-z]{25,34})$"
+BITCOIN_ADDRESS = r"bc1[02-9ac-hj-np-z]{11,71}|[13][1-9A-HJ-NP-Za-km-z]{25,34}"
 
 
 class Page(HTMLParser):
@@ -95,10 +95,6 @@ class SiteTests(unittest.TestCase):
                     parts = urlsplit(href)
                     if parts.scheme == "mailto":
                         self.assertEqual(href, "mailto:rj268.dev@proton.me")
-                    elif parts.scheme == "bitcoin":
-                        self.assertRegex(href, BITCOIN_URI)
-                    elif parts.scheme == "lightning":
-                        self.assertTrue(decode_lnurl(href.removeprefix("lightning:")).startswith("https://"))
                     elif parts.scheme:
                         self.assertEqual(parts.scheme, "https")
                     elif href.startswith("#"):
@@ -219,27 +215,25 @@ class SiteTests(unittest.TestCase):
             closes = [a for a in page.all("a") if a.get("class") == "lb-close"]
             self.assertEqual([a["href"] for a in closes], ["#shots"] * 3, lang)
 
-    def test_donations_go_to_one_real_paypal_page_and_bitcoin_address(self) -> None:
+    def test_donations_go_to_one_real_paypal_page_bitcoin_and_lightning_address(self) -> None:
         found = {}
         for lang, page in self.pages.items():
             with self.subTest(lang=lang):
                 hrefs = [a["href"] for a in page.all("a")]
                 paypal = [h for h in hrefs if re.match(r"^https://(www\.)?(paypal\.me|paypal\.com)/", h)]
-                bitcoin = [h for h in hrefs if h.startswith("bitcoin:")]
                 self.assertEqual(len(paypal), 1, paypal)
-                self.assertEqual(len(bitcoin), 1, bitcoin)
-                self.assertRegex(bitcoin[0], BITCOIN_URI)
+                # The addresses are shown to copy; there are no wallet-app links.
+                self.assertFalse([h for h in hrefs if h.startswith(("bitcoin:", "lightning:"))])
                 text = " ".join("".join(page.text).split())
-                self.assertIn(bitcoin[0].removeprefix("bitcoin:"), text)
+                shown = [re.sub(r"<wbr>", "", code) for code in
+                         re.findall(r'<p class="address"><code [^>]*>(.*?)</code>', PAGES[lang].read_text(encoding="utf-8"))]
+                bitcoin = [code for code in shown if re.fullmatch(BITCOIN_ADDRESS, code)]
+                lightning = [code for code in shown if re.fullmatch(r"[a-z0-9._-]+@walletofsatoshi\.com", code)]
+                self.assertEqual(len(shown), 2, shown)
+                self.assertEqual(len(bitcoin), 1, bitcoin)
+                self.assertEqual(len(lightning), 1, lightning)
                 self.assertFalse([h for h in hrefs if "github.com/sponsors" in h])
                 self.assertNotIn("PENDING", text)
-                lightning = [h for h in hrefs if h.startswith("lightning:")]
-                self.assertEqual(len(lightning), 1, lightning)
-                # The button's LNURL must lead to the Lightning address the card shows.
-                url = urlsplit(decode_lnurl(lightning[0].removeprefix("lightning:")))
-                self.assertEqual(url.scheme, "https")
-                self.assertTrue(url.path.startswith("/.well-known/lnurlp/"), url)
-                self.assertIn(f"{url.path.rsplit('/', 1)[1]}@{url.hostname}", text)
                 found[lang] = (paypal[0], bitcoin[0], lightning[0])
         self.assertEqual(found["en"], found["es"])
 
@@ -256,27 +250,6 @@ class SiteTests(unittest.TestCase):
                 with self.subTest(lang=lang, phrase=phrase):
                     self.assertIn(phrase, text)
 
-
-
-def decode_lnurl(lnurl: str) -> str:
-    """Bech32-decode an LNURL (BIP 173 checksum, no length limit) to its URL."""
-    charset = "qpzry9x8gf2tvdw0s3jn54khce6mua7l"
-    hrp, data = lnurl.lower().rsplit("1", 1)
-    values = [charset.index(c) for c in data]
-    check = 1
-    for value in [ord(c) >> 5 for c in hrp] + [0] + [ord(c) & 31 for c in hrp] + values:
-        top, check = check >> 25, (check & 0x1FFFFFF) << 5 ^ value
-        for i, gen in enumerate((0x3B6A57B2, 0x26508E6D, 0x1EA119FA, 0x3D4233DD, 0x2A1462B3)):
-            check ^= gen if (top >> i) & 1 else 0
-    assert hrp == "lnurl" and check == 1, "bad LNURL checksum"
-    acc = bits = 0
-    out = bytearray()
-    for value in values[:-6]:
-        acc, bits = (acc << 5) | value, bits + 5
-        while bits >= 8:
-            bits -= 8
-            out.append((acc >> bits) & 0xFF)
-    return out.decode("ascii")
 
 
 class HostingTests(unittest.TestCase):
