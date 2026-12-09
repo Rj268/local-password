@@ -136,10 +136,11 @@ section > .wrap > p.intro { color: var(--muted); max-width: 46rem; margin: 0 0 2
 }
 .card.dl .warn strong:first-child { color: var(--no); }
 .card.ext { margin-top: 1rem; flex-direction: row; align-items: center; justify-content: space-between; gap: 1rem 2rem; }
-.card.ext .get { margin: 0; padding: 0; flex: none; }
+.card.ext .get { margin: 0; padding: 0; flex: none; flex-direction: column; flex-wrap: nowrap; min-width: 15rem; }
+.card.ext .get .button { width: 100%; }
 
 /* Support */
-.give { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; max-width: 52rem; }
+.give { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; max-width: 72rem; }
 .address code {
   display: block; margin-top: .8rem; padding: .6rem .8rem; user-select: all; overflow-wrap: anywhere;
   font: .95rem/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--text);
@@ -271,3 +272,23 @@ footer .brand, footer .brand:hover { color: var(--text); text-decoration: none; 
 /* The 404 page: the hero alone, one column. */
 .hero.lost .wrap { grid-template-columns: minmax(0, 1fr); }
 .hero.lost { min-height: 60vh; }
+
+/* Full-size screenshots open over the page (CSS :target, no scripts) and close with the
+   button, a click outside the picture, or the browser's Back button. */
+.shots { scroll-margin-top: calc(var(--header) + 1rem); }
+.lightbox { display: none; position: fixed; inset: 0; z-index: 30; padding: 4rem 1rem 1rem; background: rgb(6 12 10 / .9); align-items: center; justify-content: center; }
+.lightbox:target { display: flex; }
+.lb-backdrop { position: absolute; inset: 0; }
+.lightbox picture { display: contents; }
+.lightbox img { position: relative; display: block; width: auto; height: auto; max-width: 100%; max-height: 100%; border-radius: 10px; box-shadow: 0 24px 60px rgb(0 0 0 / .5); }
+.lb-close { position: absolute; top: 1rem; right: 1rem; padding: .45rem 1rem; border-radius: 999px; background: #ffffff; color: #15201c; font-weight: 600; text-decoration: none; }
+.lb-close:hover, .lb-close:focus-visible { background: #d9f2e8; color: #04503c; }
+/* With three buttons, the extension card stacks below wide screens so its text keeps room. */
+@media (max-width: 960px) {
+  .card.ext { flex-direction: column; align-items: stretch; }
+  .card.ext .get { min-width: 0; }
+}
+
+/* Copy buttons (copy.js) look like the link buttons. */
+button.button { font: inherit; font-weight: 600; cursor: pointer; }
+button.button[hidden] { display: none; }

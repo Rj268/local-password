@@ -16,7 +16,7 @@ PAGES = {"en": SITE / "index.html", "es": SITE / "es/index.html"}
 # The address the pages name for themselves; site/README.md lists where else to change it.
 SITE_URL = "https://localpassword.org/"
 # A Bitcoin address as wallets write it: bech32 (bc1...) or base58 (1... or 3...).
-BITCOIN_URI = r"^bitcoin:(bc1[02-9ac-hj-np-z]{11,71}|[13][1-9A-HJ-NP-Za-km-z]{25,34})$"
+BITCOIN_ADDRESS = r"bc1[02-9ac-hj-np-z]{11,71}|[13][1-9A-HJ-NP-Za-km-z]{25,34}"
 
 
 class Page(HTMLParser):
@@ -63,15 +63,21 @@ class SiteTests(unittest.TestCase):
                 alternates = {a["hreflang"]: page.local_target(a["href"]) for a in page.all("link") if a.get("rel") == "alternate"}
                 self.assertEqual(alternates, {**PAGES, "x-default": PAGES["en"]})
 
-    def test_no_scripts_and_a_strict_content_security_policy(self) -> None:
+    def test_one_small_own_script_and_a_strict_content_security_policy(self) -> None:
         for lang, page in self.pages.items():
             with self.subTest(lang=lang):
-                # Only the JSON-LD data block, which browsers never run.
-                self.assertEqual(page.all("script"), [{"type": "application/ld+json"}])
+                # The JSON-LD data block, which browsers never run, and copy.js for the Copy buttons.
+                scripts = page.all("script")
+                self.assertEqual(scripts[0], {"type": "application/ld+json"})
+                self.assertEqual(len(scripts), 2)
+                self.assertEqual(page.local_target(scripts[1]["src"]), SITE / "copy.js")
+                self.assertIn("defer", scripts[1])
                 self.assertEqual(page.all("iframe"), [])
                 policies = [m["content"] for m in page.all("meta") if m.get("http-equiv") == "Content-Security-Policy"]
                 self.assertEqual(len(policies), 1)
                 self.assertIn("default-src 'none'", policies[0])
+                self.assertIn("script-src 'self';", policies[0])
+                self.assertNotIn("unsafe", policies[0])
                 self.assertNotIn("http", policies[0])
 
     def test_every_loaded_resource_is_a_file_in_the_site_folder(self) -> None:
@@ -95,8 +101,6 @@ class SiteTests(unittest.TestCase):
                     parts = urlsplit(href)
                     if parts.scheme == "mailto":
                         self.assertEqual(href, "mailto:rj268.dev@proton.me")
-                    elif parts.scheme == "bitcoin":
-                        self.assertRegex(href, BITCOIN_URI)
                     elif parts.scheme:
                         self.assertEqual(parts.scheme, "https")
                     elif href.startswith("#"):
@@ -186,21 +190,62 @@ class SiteTests(unittest.TestCase):
             label = "(opens in a new tab)" if lang == "en" else "(se abre en una pestaña nueva)"
             self.assertEqual(text.count(label), new_tabs, lang)
 
-    def test_donations_go_to_one_real_paypal_page_and_bitcoin_address(self) -> None:
+    def test_both_extension_stores_are_linked(self) -> None:
+        stores = ("https://chromewebstore.google.com/detail/local-password/dmadlnapjlnlelfkemhlpomgnifffjkl",
+                  "https://addons.mozilla.org/firefox/addon/local-password/")
+        for lang, page in self.pages.items():
+            hrefs = [a["href"] for a in page.all("a")]
+            for store in stores:
+                with self.subTest(lang=lang, store=store):
+                    self.assertTrue([h for h in hrefs if h.startswith(store)])
+
+    def test_links_that_leave_the_site_open_a_new_tab(self) -> None:
+        # Only app downloads stay in the same tab: they save a file and the page stays put.
+        for lang, page in self.pages.items():
+            for anchor in page.all("a"):
+                href = anchor["href"]
+                if href.startswith("http") and not ("/releases/download/" in href and not href.endswith(".txt")):
+                    with self.subTest(lang=lang, href=href):
+                        self.assertEqual(anchor.get("target"), "_blank")
+
+    def test_each_screenshot_opens_over_the_page_with_a_way_back(self) -> None:
+        for lang, page in self.pages.items():
+            ids = {tag.get("id") for tag in page.all("div") + page.all("figure")}
+            self.assertIn("shots", ids)
+            shots = [a for a in page.all("a") if a.get("class", "").split()[:1] in (["desk"], ["phone"])]
+            self.assertEqual(len(shots), 3, lang)
+            for anchor in shots:
+                with self.subTest(lang=lang, href=anchor["href"]):
+                    self.assertRegex(anchor["href"], r"^#view-(desk|left|right)$")
+                    self.assertIn(anchor["href"][1:], ids)
+            closes = [a for a in page.all("a") if a.get("class") == "lb-close"]
+            self.assertEqual([a["href"] for a in closes], ["#shots"] * 3, lang)
+
+    def test_donations_go_to_one_real_paypal_page_bitcoin_and_lightning_address(self) -> None:
         found = {}
         for lang, page in self.pages.items():
             with self.subTest(lang=lang):
                 hrefs = [a["href"] for a in page.all("a")]
                 paypal = [h for h in hrefs if re.match(r"^https://(www\.)?(paypal\.me|paypal\.com)/", h)]
-                bitcoin = [h for h in hrefs if h.startswith("bitcoin:")]
                 self.assertEqual(len(paypal), 1, paypal)
-                self.assertEqual(len(bitcoin), 1, bitcoin)
-                self.assertRegex(bitcoin[0], BITCOIN_URI)
+                # The addresses are shown to copy; there are no wallet-app links.
+                self.assertFalse([h for h in hrefs if h.startswith(("bitcoin:", "lightning:"))])
                 text = " ".join("".join(page.text).split())
-                self.assertIn(bitcoin[0].removeprefix("bitcoin:"), text)
+                shown = [re.sub(r"<wbr>", "", code) for code in
+                         re.findall(r'<p class="address"><code [^>]*>(.*?)</code>', PAGES[lang].read_text(encoding="utf-8"))]
+                bitcoin = [code for code in shown if re.fullmatch(BITCOIN_ADDRESS, code)]
+                lightning = [code for code in shown if re.fullmatch(r"[a-z0-9._-]+@walletofsatoshi\.com", code)]
+                self.assertEqual(len(shown), 2, shown)
+                # Each address has a Copy button, hidden until copy.js shows it.
+                copies = [b for b in page.all("button") if "data-copy" in b]
+                self.assertEqual(sorted(b["data-copy"] for b in copies), ["btc-address", "ln-address"])
+                self.assertTrue(all("hidden" in b and b.get("type") == "button" and b.get("data-done") for b in copies))
+                self.assertTrue({"btc-address", "ln-address"} <= page.ids())
+                self.assertEqual(len(bitcoin), 1, bitcoin)
+                self.assertEqual(len(lightning), 1, lightning)
                 self.assertFalse([h for h in hrefs if "github.com/sponsors" in h])
                 self.assertNotIn("PENDING", text)
-                found[lang] = (paypal[0], bitcoin[0])
+                found[lang] = (paypal[0], bitcoin[0], lightning[0])
         self.assertEqual(found["en"], found["es"])
 
     def test_honest_limits_stay_on_the_page(self) -> None:

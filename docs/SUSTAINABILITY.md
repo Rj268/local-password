@@ -9,6 +9,7 @@ signing, store accounts, and an independent security review.
 - **PayPal:** [paypal.me/rjsamuelii](https://paypal.me/rjsamuelii), any amount.
 - **Bitcoin:** `1JfEq76mTfXX1JNNqjntmn74WQFYCfviUD`. Check the whole address in your wallet
   before you send.
+- **Lightning:** `preciseoath789@walletofsatoshi.com`, any amount, from any Lightning wallet.
 - **Without money:** report bugs, try the browser extension in Brave, check
   the Spanish texts, or review the code and the
   [security notes](../SECURITY.md).
@@ -24,8 +25,9 @@ signing, store accounts, and an independent security review.
 
 A PayPal donation happens on PayPal's website, under PayPal's privacy
 statement. A Bitcoin payment is recorded on the public blockchain, where
-anyone can see the amount and the sending address. Local Password itself
-never learns who donates.
+anyone can see the amount and the sending address. A Lightning payment is
+received by Wallet of Satoshi on the maintainer's behalf and is not recorded on
+the public blockchain. Local Password itself never learns who donates.
 
 ## What the money pays for
 

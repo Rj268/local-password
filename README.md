@@ -45,7 +45,7 @@ Version 1.36.0 adds Spanish throughout, browser fill set up from the app, a Wi-F
 
 ## Browser integration
 
-The [browser extension](extensions/README.md) fills a login you approve in the desktop app into the current HTTPS page, for Chrome, Chromium, Brave, Edge and Firefox. Every desktop build ships the helper the browser talks to; **Settings → Browser fill** sets it up. Chrome, Brave and Edge install it from the [Chrome Web Store](https://chromewebstore.google.com/detail/local-password/dmadlnapjlnlelfkemhlpomgnifffjkl). The Firefox version is waiting for review on Firefox Add-ons; until it is approved, Firefox users install it from this repository. From 1.37.0 the Mac app also carries the extension for Safari 18.4 or later; turn it on in **Safari → Settings → Extensions**.
+The [browser extension](extensions/README.md) fills a login you approve in the desktop app into the current HTTPS page, for Chrome, Chromium, Brave, Edge and Firefox. Every desktop build ships the helper the browser talks to; **Settings → Browser fill** sets it up. Chrome, Brave and Edge install it from the [Chrome Web Store](https://chromewebstore.google.com/detail/local-password/dmadlnapjlnlelfkemhlpomgnifffjkl). Firefox installs it from [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/local-password/). From 1.37.0 the Mac app also carries the extension for Safari 18.4 or later; turn it on in **Safari → Settings → Extensions**.
 
 ## Planned for 1.37.0
 
@@ -70,7 +70,7 @@ Optional breach checks contact Have I Been Pwned using a short hash prefix. Clip
 
 ## Support the project
 
-Local Password is free for everyone, with no ads, tracking, or paid features. Donations through [PayPal](https://paypal.me/rjsamuelii) or Bitcoin pay for code signing, store accounts, and an independent security review. Donors get the same app as everyone else. [Supporting Local Password](docs/SUSTAINABILITY.md) lists the costs and what has been paid so far.
+Local Password is free for everyone, with no ads, tracking, or paid features. Donations through [PayPal](https://paypal.me/rjsamuelii), Bitcoin or Lightning pay for code signing, store accounts, and an independent security review. Donors get the same app as everyone else. [Supporting Local Password](docs/SUSTAINABILITY.md) lists the costs and what has been paid so far.
 
 ## License and credits
 
