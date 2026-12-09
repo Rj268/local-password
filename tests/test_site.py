@@ -238,6 +238,20 @@ class HostingTests(unittest.TestCase):
         for name in (".git", ".cpanel.yml", "README.md", ".htaccess", "php.ini", ".user.ini", "cgi-bin", ".well-known"):
             self.assertIn(f"--exclude={name}", rsync)
 
+    def test_netlify_staging_publishes_the_site_unindexed_with_productions_headers(self) -> None:
+        staging = (ROOT / "netlify.toml").read_text(encoding="utf-8")
+        self.assertIn('publish = "site"', staging)
+        self.assertIn('X-Robots-Tag = "noindex, nofollow"', staging)
+        # Production leaves the folder's README out (see .cpanel.yml); staging hides it too.
+        self.assertIn('from = "/README.md"\n  to = "/404.html"\n  status = 404\n  force = true', staging)
+        htaccess = (SITE / ".htaccess").read_text(encoding="utf-8")
+        for name in ("Content-Security-Policy", "X-Frame-Options", "X-Content-Type-Options",
+                     "Referrer-Policy", "Permissions-Policy"):
+            with self.subTest(header=name):
+                production = re.search(rf'Header always set {name} "(.*)"$', htaccess, re.M)
+                self.assertIsNotNone(production)
+                self.assertIn(f'{name} = "{production.group(1)}"', staging)
+
     def test_the_server_sends_the_pages_policy_and_framing_protection(self) -> None:
         htaccess = (SITE / ".htaccess").read_text(encoding="utf-8")
         page_policy = Page(SITE / "index.html")

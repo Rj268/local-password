@@ -1,0 +1,26 @@
+# Netlify is the staging copy of the website, at https://localpassword268.netlify.app/.
+# Production is cPanel (.cpanel.yml, CLAUDE.md "Deploy"). Netlify publishes site/
+# from main, and gives every pull request its own preview address, so a change can be
+# looked at before it is merged and pushed to cPanel. Nothing is built.
+[build]
+  publish = "site"
+  command = ""
+
+# The same headers as production (site/.htaccess), plus noindex: staging copies must
+# never show up in search results next to https://localpassword.org/.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+    Content-Security-Policy = "default-src 'none'; img-src 'self'; style-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    X-Frame-Options = "DENY"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "no-referrer"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=()"
+
+# Match production, where .cpanel.yml leaves site/README.md out of public_html.
+[[redirects]]
+  from = "/README.md"
+  to = "/404.html"
+  status = 404
+  force = true

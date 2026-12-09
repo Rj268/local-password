@@ -8,7 +8,11 @@ without `--delete`, and never touches the server's `.htaccess`, `php.ini`, `.use
 `cgi-bin` or `.well-known`. Do not add `--delete` without asking the maintainer.
 Copies get 755/644, and `public_html` keeps the host's mode (750).
 
-1. Commit, and merge to `main` on GitHub through a pull request.
+Staging is Netlify (`netlify.toml`): every pull request gets a preview address,
+and `main` is at https://localpassword268.netlify.app/. Staging is never indexed.
+
+1. Commit, open a pull request, and have the maintainer look at its Netlify preview.
+   Merge to `main` on GitHub only when they say so.
 2. From the maintainer's computer (SSH alias `localpassword`), with `main` up to date:
    `git push cpanel main`. A push to `main` deploys automatically.
 3. If it did not deploy, run:

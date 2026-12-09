@@ -8,6 +8,11 @@ cPanel Git Version Control publishes this folder to https://localpassword.org/:
 `.cpanel.yml` copies it into the server's `public_html` with rsync, without this
 README and without `--delete`. CLAUDE.md, "Deploy", has the steps.
 
+Netlify is the staging copy (`netlify.toml` at the repository root): each pull
+request gets its own preview address, and `main` is published to
+https://localpassword268.netlify.app/. Staging sends `X-Robots-Tag: noindex` and
+the same security headers as production, so it never appears in search results.
+
 The server's own `.htaccess`, `php.ini`, `.user.ini`, `cgi-bin` and `.well-known`
 are never overwritten, so `.htaccess` (HTTPS and www redirects, security headers,
 caching, the 404 page) and `.well-known/security.txt` here are not deployed.
