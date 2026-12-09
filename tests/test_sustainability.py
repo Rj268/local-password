@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DOC = ROOT / "docs/SUSTAINABILITY.md"
 PAYPAL_URL = "https://paypal.me/rjsamuelii"
 BITCOIN_ADDRESS = "1JfEq76mTfXX1JNNqjntmn74WQFYCfviUD"
+LIGHTNING_ADDRESS = "preciseoath789@walletofsatoshi.com"
 DONATION = re.compile(r"sponsors|donat|donac|liberapay|ko-fi|patreon|paypal|opencollective|buymeacoffee", re.IGNORECASE)
 
 
@@ -60,12 +61,17 @@ class FundingTests(unittest.TestCase):
         readme = text(ROOT / "README.md")
         self.assertIn(f"[PayPal]({PAYPAL_URL})", readme)
         self.assertIn(BITCOIN_ADDRESS, text(DOC))
+        self.assertIn(LIGHTNING_ADDRESS, text(DOC))
         self.assertIn("(docs/SUSTAINABILITY.md)", readme)
         for page in ("site/index.html", "site/es/index.html"):
             with self.subTest(page=page):
                 html = text(ROOT / page)
                 self.assertIn(f'href="{PAYPAL_URL}"', html)
-                self.assertIn(f'href="bitcoin:{BITCOIN_ADDRESS}"', html)
+                # Shown to copy, with a Copy button; no wallet links.
+                self.assertIn('id="btc-address" aria-label="', html)
+                self.assertIn(f">{BITCOIN_ADDRESS}</code>", html)
+                self.assertIn(LIGHTNING_ADDRESS, html.replace("<wbr>", ""))
+                self.assertNotIn('href="bitcoin:', html)
                 self.assertNotIn("github.com/sponsors", html)
                 self.assertIn(f'href="{password_app.SUPPORT_URL}"', html)
 
