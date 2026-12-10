@@ -33,7 +33,7 @@ foreach ($field in "name", "publisher", "publisher_display_name") {
 
 # The Store needs four numbers, the last one 0.
 $app = Get-Content -Raw -LiteralPath (Join-Path $root "password_app.py")
-if ($app -notmatch '(?m)^APP_VERSION = "(\d+\.\d+\.\d+)"$') {
+if ($app -notmatch '(?m)^APP_VERSION = "(\d+\.\d+\.\d+)"\r?$') {
     throw "APP_VERSION not found in password_app.py"
 }
 $appVersion = $Matches[1]
