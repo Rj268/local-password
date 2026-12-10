@@ -868,16 +868,31 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
             controllers.append(press)
         except (AttributeError, TypeError):
             pass
-        scroll_class = getattr(gtk, "EventControllerScroll", None)
-        if scroll_class is not None:
-            try:
-                scroll = scroll_class.new(window, gtk.EventControllerScrollFlags.BOTH_AXES)
-                scroll.set_propagation_phase(gtk.PropagationPhase.CAPTURE)
-                scroll.connect("scroll", self._note_activity)
-                controllers.append(scroll)
-            except (AttributeError, TypeError):
-                pass
+        self._watch_scrolling()
         window._lp_activity_controllers = controllers
+
+    def _watch_scrolling(self) -> None:
+        """Count scrolling in any window as activity, without taking the scroll away.
+
+        A capture-phase Gtk.EventControllerScroll on the window would see every scroll,
+        but in GTK 3 it also stops the event there, so lists stopped moving with a mouse
+        wheel or trackpad. Look at events on their way into GTK instead, then hand each
+        one on unchanged.
+        """
+        if getattr(self, "_lp_scroll_hook", False):
+            return
+        gtk, gdk = self.gtk, self.gdk
+
+        def hook(event, *_data) -> None:
+            if event.type == gdk.EventType.SCROLL:
+                self._note_activity()
+            gtk.main_do_event(event)
+
+        try:
+            gdk.event_handler_set(hook)
+        except (AttributeError, TypeError):
+            return
+        self._lp_scroll_hook = True
 
     def _open_modal_windows(self) -> list:
         return [
