@@ -2,7 +2,7 @@
 
 Both apps read and write the same vault format ([VAULT_FORMAT.md](VAULT_FORMAT.md)) and share test vectors, so a vault moves between them unchanged. This page lists the features side by side. Where they differ, it says whether the difference is on purpose or still open.
 
-Last checked for release 1.36.0.
+Last checked for release 1.37.0.
 
 ## Same on both
 

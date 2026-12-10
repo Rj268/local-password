@@ -1,0 +1,5 @@
+• Palabras de recuperación: guarda la frase semilla de una cartera, oculta hasta que toques Mostrar. Nunca se autocompleta ni se envía.
+• Derivación de claves más fuerte en bóvedas nuevas.
+• Si falta memoria al desbloquear, ahora lo dice en vez de decir que la frase de contraseña es incorrecta.
+• La transferencia por Wi-Fi necesita la 1.36.0 o posterior en el otro dispositivo.
+• Las bóvedas guardadas abren en la 1.36.0 o posterior: actualiza antes tus otros dispositivos.

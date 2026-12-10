@@ -1,12 +1,12 @@
 # Local Password for macOS
 
-This Mac build uses the same desktop code and Create / Vault / Settings layout as Windows and Linux. Version **1.36.0** DMGs are available on [GitHub Releases](https://github.com/Rj268/local-password/releases/tag/v1.36.0).
+This Mac build uses the same desktop code and Create / Vault / Settings layout as Windows and Linux. Version **1.37.0** DMGs are available on [GitHub Releases](https://github.com/Rj268/local-password/releases/tag/v1.37.0).
 
 ## Install
 
 The published `macos15` DMGs require macOS 15 or later. Choose `arm64` for Apple Silicon (M-series), or `x86_64` for Intel. A separate experimental `macos12-x86_64` build targets Intel Macs running macOS 12 Monterey or newer; it passed the binary minimum-version audit and still needs testing on an actual Monterey Mac. Open the DMG and drag **Local Password.app** to **Applications**, then eject the disk image and open the app from Applications.
 
-These initial Mac builds have an ad-hoc integrity signature. They are **not Developer ID signed or notarized**, so macOS may block normal opening. The 1.31.8 Apple Silicon build was manually exercised on an M1 Mac. Intel Monterey still needs testing on a real Monterey Mac; this does not validate every build or feature. The build does not remove quarantine attributes or disable macOS security settings.
+From 1.37.0 the release DMGs, and the app inside each, are signed with the project's Apple Developer ID and notarized by Apple, so macOS opens them without a warning ([code signing policy](../../docs/CODE_SIGNING.md)). Releases up to 1.36.0 had only an ad-hoc integrity signature, and builds from pull requests still do. The 1.31.8 Apple Silicon build was manually exercised on an M1 Mac. Intel Monterey still needs testing on a real Monterey Mac; this does not validate every build or feature. The build does not remove quarantine attributes or disable macOS security settings.
 
 ## Vault and settings
 

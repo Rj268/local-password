@@ -1,0 +1,5 @@
+• Recovery words: keep a wallet seed phrase or another app's recovery words, hidden until you tap Show. Never autofilled or sent anywhere.
+• Stronger key stretching for new vaults and changed passphrases.
+• A phone low on memory while unlocking now says so, instead of saying the passphrase is wrong.
+• Wi-Fi transfer needs 1.36.0 or later on the other device.
+• Vaults saved now open in 1.36.0 and later, so update your other devices first.

@@ -1,13 +1,13 @@
 # Code signing policy
 
-Status: **not signed yet.** The published desktop downloads (1.36.0) are not
-code-signed, so Windows SmartScreen and macOS Gatekeeper warn when you open
-them. Until that changes, check a download with its checksum and signed build
-attestation ([SECURITY.md](../SECURITY.md#checking-a-download)).
+Status: **Mac signed from 1.37.0; Windows not signed yet.** Windows
+SmartScreen still warns when you open the Windows download. Check any download
+with its checksum and signed build attestation
+([SECURITY.md](../SECURITY.md#checking-a-download)).
 
 - **macOS:** the release build signs the app with the project's Apple
-  Developer ID and has Apple notarize it. The first release built this way is
-  1.37.0. See [Setting up Mac signing](#setting-up-mac-signing).
+  Developer ID and has Apple notarize it, from 1.37.0. Releases up to 1.36.0
+  were not signed. See [Setting up Mac signing](#setting-up-mac-signing).
 - **Windows:** not signed yet. The project applied to the
   [SignPath Foundation](https://signpath.org)'s free program in December 2026
   and was declined for now: the Foundation looks for projects that are already
@@ -100,9 +100,9 @@ Apple does not accept the disk image. A downloaded DMG then opens without the
 steps, and `packaging/macos/load_certificate.sh` puts the certificate in a
 throwaway keychain that the job deletes when it ends.
 
-Once the first signed release is out, update the texts that say the Mac builds
-are not signed: the README, the website's download note, the user guide,
-`packaging/macos/README.md`, and the release text in `tools/draft_release.py`.
+The README, the website's download cards, the user guide,
+`packaging/macos/README.md` and the release text in `tools/draft_release.py`
+say the Mac builds are signed. If signing ever stops, change them back.
 
 ## Who can approve a signing request
 
