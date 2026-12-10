@@ -129,6 +129,14 @@ class SiteTests(unittest.TestCase):
                 self.assertEqual(ld["url"], url)
                 self.assertEqual(ld["softwareVersion"], published)
                 self.assertEqual(ld["description"], page.meta("description"))
+                # Links to the project and its live store listings, and real screenshots.
+                self.assertIn("https://github.com/Rj268/local-password", ld["sameAs"])
+                source = PAGES[lang].read_text(encoding="utf-8")
+                linked = {href.split("?")[0] for href in re.findall(r'href="(https://[^"]+)"', source)}
+                for listing in ld["sameAs"][1:]:
+                    self.assertIn(listing, linked, "a store in sameAs must also be linked on the page")
+                for shot in ld["screenshot"]:
+                    self.assertTrue((SITE / shot.removeprefix(SITE_URL)).is_file(), shot)
 
     def test_sitemap_and_robots_list_both_pages(self) -> None:
         sitemap = (SITE / "sitemap.xml").read_text(encoding="utf-8")
