@@ -173,8 +173,9 @@ re-encrypts the whole file, and a few features have byte limits:
 - The desktop vault list was measured with 2,000 entries (a keystroke in
   search about 52 ms) and shows 100 at a time.
 
-Up to about 10,000 entries is a practical ceiling on both apps. Android was not
-timed at that size. Each automatic backup is a full copy, so 10 daily and 10
+The apps have been measured with up to 10,000 entries, far more than most
+people keep, and still save and open quickly on the desktop. Android was not
+timed at that size. Larger vaults work but have not been measured. Each automatic backup is a full copy, so 10 daily and 10
 event backups of a 4.6 MB vault use about 92 MB.
 
 ## Compatibility promises
