@@ -51,6 +51,7 @@ install -m 0644 \
   "$ROOT/crash_log.py" \
   "$ROOT/activity_log.py" \
   "$ROOT/vault_checkup.py" \
+  "$ROOT/store_package.py" \
   "$ROOT/totp.py" \
   "$ROOT/browser_bridge.py" \
   "$ROOT/browser_native.py" \

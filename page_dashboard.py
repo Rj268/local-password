@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import replace
 from datetime import date
 
+import store_package
 import vault_checkup
 from i18n import _, ngettext
 from vault_entries import entry_dates_label, last_used_label, recently_used_entries
@@ -134,6 +135,7 @@ class DashboardPage:
         self.setup_progress = gtk.Label(label="", xalign=0)
         inner.pack_start(self.setup_progress, False, False, 0)
         self.setup_rows: dict[str, tuple] = {}
+        self.setup_row_boxes: dict[str, object] = {}
         steps = (
             (vault_checkup.STEP_RECOVERY_KEY, _("Write down the recovery key"),
              _("Done when the vault was created. Keep the key somewhere safe, away from this computer."),
@@ -165,6 +167,7 @@ class DashboardPage:
                 row.pack_end(button, False, False, 0)
             inner.pack_start(row, False, False, 0)
             self.setup_rows[key] = (title, label, button)
+            self.setup_row_boxes[key] = row
         hide = gtk.Button(label=_("Hide"))
         hide.get_style_context().add_class("secondary")
         hide.set_halign(gtk.Align.START)
@@ -206,6 +209,7 @@ class DashboardPage:
             last_copy=self.preferences.last_copy,
             sync_on=sync_on,
             updates_on=self.preferences.check_updates_weekly,
+            store_updates=store_package.running_from_store(),
         )
         done = sum(1 for _key, finished in steps if finished)
         if done == len(steps) or self.preferences.setup_hidden:
@@ -216,6 +220,9 @@ class DashboardPage:
             )
             # The card itself is no-show-all, so it stays hidden through the page's show_all.
             self.setup_card.get_children()[0].show_all()
+            shown = {key for key, _finished in steps}
+            for key, row in self.setup_row_boxes.items():
+                row.set_visible(key in shown)
             for key, finished in steps:
                 title, label, button = self.setup_rows[key]
                 # The mark is part of the text so screen readers say whether the step is done.

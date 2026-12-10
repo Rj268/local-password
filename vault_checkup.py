@@ -47,13 +47,20 @@ def copy_recorded(last_copy: str, today: date) -> str | None:
     return None if last_copy == stamp else stamp
 
 
-def setup_steps(*, has_recovery_key: bool, last_copy: str, sync_on: bool, updates_on: bool) -> list[tuple[str, bool]]:
-    """The three Get set up steps, in order, each with whether it is done."""
-    return [
+def setup_steps(
+    *, has_recovery_key: bool, last_copy: str, sync_on: bool, updates_on: bool, store_updates: bool = False
+) -> list[tuple[str, bool]]:
+    """The Get set up steps, in order, each with whether it is done.
+
+    The Microsoft Store copy gets its updates from the Store, so it has no update step.
+    """
+    steps = [
         (STEP_RECOVERY_KEY, has_recovery_key),
         (STEP_COPY, sync_on or bool(last_copy)),
-        (STEP_UPDATES, updates_on),
     ]
+    if not store_updates:
+        steps.append((STEP_UPDATES, updates_on))
+    return steps
 
 
 def copy_line(last_copy: str, today: date) -> CheckupLine:

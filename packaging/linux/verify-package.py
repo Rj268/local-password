@@ -28,7 +28,7 @@ expected.update('usr/share/local-password/' + name for name in (
     'password_app.py', 'random_password_generator.py', 'vault_sync.py', 'folder_sync.py',
     'vault_model.py', 'vault_store.py', 'preferences.py',
     'vault_entries.py', 'generation.py', 'ui_common.py', 'page_generator.py', 'page_dashboard.py', 'page_vault.py', 'page_settings.py', 'page_sync.py',
-    'vault_health.py', 'breach_check.py', 'update_check.py', 'crash_log.py', 'activity_log.py', 'vault_checkup.py', 'totp.py', 'browser_bridge.py', 'browser_native.py', 'browser_setup.py',
+    'vault_health.py', 'breach_check.py', 'update_check.py', 'crash_log.py', 'activity_log.py', 'vault_checkup.py', 'store_package.py', 'totp.py', 'browser_bridge.py', 'browser_native.py', 'browser_setup.py',
     'i18n.py', 'theme.py',
     'eff_large_wordlist.txt', 'eff_large_wordlist.LICENSE.txt',
     'local-password.svg', 'local-password.png'))

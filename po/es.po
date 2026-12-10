@@ -2199,6 +2199,10 @@ msgstr "Pregunta a GitHub por la versión más reciente solo cuando pulsas el bo
 msgid "Check for updates"
 msgstr "Buscar actualizaciones"
 
+#: page_settings.py
+msgid "This copy came from the Microsoft Store, which installs its updates."
+msgstr "Esta copia viene de Microsoft Store, que instala sus actualizaciones."
+
 #: page_settings.py:1085
 msgid "Check weekly"
 msgstr "Buscar cada semana"

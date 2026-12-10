@@ -43,6 +43,7 @@ files = [
     "activity_log.py",
     "browser_setup.py",
     "vault_checkup.py",
+    "store_package.py",
     "totp.py",
     "folder_sync.py",
     "vault_sync.py",
