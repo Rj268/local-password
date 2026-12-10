@@ -145,17 +145,24 @@ class GenerateTests(unittest.TestCase):
         self.assertTrue(set(pool) <= set(string.ascii_uppercase))
 
     def test_hyphen_passphrase_and_capitalize(self) -> None:
-        result = password_app.generate(
-            mode="passphrase",
-            length=16,
-            words=4,
-            count=1,
-            separator="-",
-            capitalize=True,
-        )
+        # The EFF list has four hyphenated words (drop-down, felt-tip, t-shirt, yo-yo),
+        # so leave them out here or about 1 run in 500 splits into an extra part.
+        import random_password_generator as generator
+
+        plain = [word for word in generator.load_wordlist() if "-" not in word]
+        with patch.object(generator, "load_wordlist", return_value=plain):
+            result = password_app.generate(
+                mode="passphrase",
+                length=16,
+                words=4,
+                count=1,
+                separator="-",
+                capitalize=True,
+            )
         parts = result.text.split("-")
         self.assertEqual(len(parts), 4)
         self.assertTrue(all(part[:1].isupper() for part in parts))
+        self.assertTrue(all(part.lower() in plain for part in parts))
 
     def test_chip_label_states_on_and_off(self) -> None:
         self.assertIn("On", password_app.chip_label("Digits", True))
