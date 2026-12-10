@@ -54,14 +54,14 @@ Done (December 2026):
   so a mistyped publisher fails it. The package's display name is the reserved
   name; the Start menu entry still says "Local Password".
 
-Still to do:
+- Submission 1 (1.37.0) went to certification on 10 December 2026 with
+  Private audience visibility, filled in from
+  [STORE_LISTINGS.md](../../../docs/STORE_LISTINGS.md#microsoft-store).
 
-1. The Windows job now builds the Store package too. Download the
-   **LocalPassword-microsoft-store** artifact from the run for the release tag.
-2. Install it on a Windows PC first (see *Trying the Store package* below).
-3. Create a submission: upload the `.msix` under **Packages**, fill in the
-   listing from [STORE_LISTINGS.md](../../../docs/STORE_LISTINGS.md#microsoft-store),
-   and submit. The Store reviews it before it is published.
+Still to do: once it is approved, install it from the Store with the
+maintainer's account, check the vault opens, browser fill works and
+uninstalling keeps `%LOCALAPPDATA%\local-password`, then switch visibility to
+Public in a new submission.
 
 Each release after that: download the artifact from the tag's run and create a
 new submission with it. The version comes from `APP_VERSION` in
