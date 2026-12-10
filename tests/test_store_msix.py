@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import struct
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -77,8 +78,6 @@ class ManifestTests(unittest.TestCase):
         self.assertEqual(application.get("Id"), "LocalPassword")
 
     def test_images_exist_at_the_size_windows_expects(self) -> None:
-        from PIL import Image
-
         root = manifest()
         visual = root.find(".//uap:VisualElements", NS)
         wanted = {
@@ -88,8 +87,12 @@ class ManifestTests(unittest.TestCase):
         }
         for name, size in wanted.items():
             with self.subTest(image=name):
-                with Image.open(MSIX / name.replace("\\", "/")) as image:
-                    self.assertEqual(image.size, (size, size))
+                header = (MSIX / name.replace("\\", "/")).read_bytes()[:24]
+                # A PNG starts with its signature, then the IHDR chunk holding
+                # width and height as big-endian 32-bit numbers.
+                self.assertEqual(header[:8], b"\x89PNG\r\n\x1a\n")
+                self.assertEqual(header[12:16], b"IHDR")
+                self.assertEqual(struct.unpack(">II", header[16:24]), (size, size))
 
     def test_identity_tokens_and_test_identity(self) -> None:
         text = (MSIX / "AppxManifest.xml.in").read_text(encoding="utf-8")
