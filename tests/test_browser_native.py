@@ -163,6 +163,41 @@ class ApprovalWindowTests(unittest.TestCase):
         self.assertEqual(count, 3)
         self.assertEqual(result, {'ok': False, 'error': 'no_matching_login'})
 
+    def test_a_wrong_passphrase_keeps_the_window_open_for_another_try(self):
+        import gi
+        gi.require_version('Gtk', '3.0')
+        from gi.repository import Gtk
+        original_run = Gtk.Dialog.run
+        calls = []
+        shown = []
+        item = SavedPassword('Synthetic account', 'synthetic-password',
+                             username='synthetic-user', url='https://example.com/login')
+        tries = iter(['synthetic wrong passphrase', 'synthetic right passphrase'])
+
+        def scripted_run(dialog):
+            calls.append(True)
+            children = dialog.get_content_area().get_children()
+            shown.append([c.get_text() for c in children if isinstance(c, Gtk.Label)])
+            if len(calls) in (1, 3):
+                entry = next(c for c in children if isinstance(c, Gtk.Entry))
+                self.assertTrue(entry.get_sensitive())
+                entry.set_text(next(tries))
+                return Gtk.ResponseType.OK
+            if len(calls) in (2, 4):
+                return original_run(dialog)
+            return Gtk.ResponseType.OK
+
+        wrong = ValueError('That passphrase or recovery key did not unlock the vault.')
+        with patch('gi._ossighelper.wakeup_on_signal', lambda: nullcontext()), \
+             patch('password_app.open_vault', side_effect=[wrong, (object(), [item])]) as unlock, \
+             patch.object(Gtk.Dialog, 'run', scripted_run):
+            result = bridge.choose_login('https://example.com')
+        self.assertEqual([c.args[0] for c in unlock.call_args_list],
+                         ['synthetic wrong passphrase', 'synthetic right passphrase'])
+        self.assertIn('did not unlock the vault. Try again, or cancel.', ' '.join(shown[2]))
+        self.assertEqual(result, {'ok': True, 'origin': 'https://example.com',
+                                 'username': 'synthetic-user', 'password': 'synthetic-password'})
+
     def test_window_is_labelled_for_screen_readers_and_follows_dark_mode(self):
         import gi
         gi.require_version('Gtk', '3.0')

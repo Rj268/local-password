@@ -2379,7 +2379,7 @@ class NewPassphraseStrengthTests(unittest.TestCase):
         while self.gtk.events_pending():
             self.gtk.main_iteration_do(False)
 
-    def _answer(self, attempts: list[str], *, confirm: bool):
+    def _answer(self, attempts: list[str], *, confirm: bool, attempt=None):
         gtk = self.gtk
         pending = list(attempts)
         seen: dict[str, list[str]] = {"problems": [], "strength": []}
@@ -2403,8 +2403,31 @@ class NewPassphraseStrengthTests(unittest.TestCase):
             return gtk.ResponseType.OK
 
         with patch.object(gtk.Dialog, "run", run):
-            result = self.window._prompt_passphrase(confirm=confirm)
+            result = self.window._prompt_passphrase(confirm=confirm, attempt=attempt)
+        seen["left"] = pending
         return result, seen
+
+    def test_a_wrong_passphrase_keeps_the_unlock_window_open(self):
+        tried: list[str] = []
+
+        def attempt(phrase: str) -> None:
+            tried.append(phrase)
+            if phrase != "right horse battery":
+                raise ValueError("That passphrase or recovery key did not unlock the vault.")
+
+        result, seen = self._answer(["wrong horse battery", "right horse battery"], confirm=False, attempt=attempt)
+        self.assertEqual(result, "right horse battery")
+        self.assertEqual(tried, ["wrong horse battery", "right horse battery"])
+        self.assertEqual(len(seen["problems"]), 1)
+        self.assertIn("did not unlock the vault. Try again, or cancel.", seen["problems"][0])
+
+    def test_cancel_after_a_wrong_passphrase_still_closes(self):
+        def attempt(_phrase: str) -> None:
+            raise ValueError("That passphrase or recovery key did not unlock the vault.")
+
+        result, seen = self._answer(["wrong horse battery"], confirm=False, attempt=attempt)
+        self.assertIsNone(result)
+        self.assertEqual(seen["left"], [])
 
     def test_weak_new_passphrase_is_refused_with_guidance(self):
         result, seen = self._answer(["Password2024!"], confirm=True)
@@ -2624,6 +2647,27 @@ class BrowserFillWindowTests(unittest.TestCase):
         self.assertIsNone(self.window.vault_key)
         self.assertFalse(self.window._browser_session.active)
         self.assertEqual(self.chosen, [])
+
+    def test_a_wrong_passphrase_can_be_retried_in_the_same_window(self):
+        errors: list[str] = []
+
+        def prompt(**kwargs):
+            # The real window calls attempt for each try and stays open on ValueError.
+            self.prompts.append(kwargs.get("message") or "")
+            for phrase in ("wrong-passphrase", "browser-passphrase"):
+                try:
+                    kwargs["attempt"](phrase)
+                except ValueError as exc:
+                    errors.append(str(exc))
+                    continue
+                return phrase
+            return None
+
+        self.window._prompt_passphrase = prompt
+        self.assertEqual(self.window.answer_browser_request(self.ORIGIN), self._approved())
+        self.assertEqual(len(self.prompts), 1)
+        self.assertEqual(len(errors), 1)
+        self.assertIn("did not unlock", errors[0])
 
     def test_no_match_is_reported_without_offering_logins(self):
         self.answers = iter(["browser-passphrase"])

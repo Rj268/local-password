@@ -1202,7 +1202,15 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         self.header_lock_button.hide()
         self.vault_status.set_text(_("No vault yet"))
 
-    def _prompt_passphrase(self, *, confirm: bool, message: str | None = None) -> str | None:
+    def _prompt_passphrase(
+        self, *, confirm: bool, message: str | None = None, attempt: Callable[[str], None] | None = None
+    ) -> str | None:
+        """Ask for a passphrase. With [attempt], the window stays open until it accepts one.
+
+        [attempt] gets each passphrase and raises ValueError with the reason when it is
+        wrong; the reason shows in the window, which stays open for another try. Cancel
+        still closes it and returns None.
+        """
         gtk = self.gtk
         dialog = gtk.Dialog(title=_("Local Password"), transient_for=self.window, modal=True)
         self._match_dialog(dialog)
@@ -1287,6 +1295,25 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
             if first != second:
                 problem.set_text(_("Those passphrases do not match."))
                 continue
+            if attempt is not None:
+                # Unlocking takes a moment; say so before the key derivation runs.
+                problem.get_style_context().remove_class("danger")
+                problem.set_text(_("Unlocking…"))
+                dialog.set_sensitive(False)
+                while gtk.events_pending():
+                    gtk.main_iteration_do(False)
+                try:
+                    attempt(first)
+                except ValueError as exc:
+                    dialog.set_sensitive(True)
+                    problem.get_style_context().add_class("danger")
+                    problem.set_text(_("{reason} Try again, or cancel.").format(reason=str(exc)))
+                    entry.grab_focus()
+                    entry.select_region(0, -1)
+                    continue
+                except Exception:
+                    dialog.destroy()
+                    raise
             dialog.destroy()
             return first
 
@@ -1448,12 +1475,20 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         plain = saved_passwords_path()
         try:
             if vault.exists():
-                phrase = self._prompt_passphrase(confirm=False, message=message)
+                opened: dict = {}
+
+                def attempt(secret: str) -> None:
+                    blob = read_vault_blob()
+                    opened["blob"] = blob
+                    opened["material"], opened["items"] = open_vault_bytes(secret, blob)
+
+                phrase = self._prompt_passphrase(confirm=False, message=message, attempt=attempt)
                 if phrase is None:
                     self.status.set_text(_("Not saved. The vault stays locked."))
                     return False
-                blob = read_vault_blob()
-                material, items = open_vault_bytes(phrase, blob)
+                if "material" not in opened:  # a prompt that returned without trying it
+                    attempt(phrase)
+                blob, material, items = opened["blob"], opened["material"], opened["items"]
                 opened_fingerprint = hashlib.sha256(blob).hexdigest()
                 rewritten = False
                 if not material.recovery_wrap:
@@ -1563,20 +1598,33 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
             return {"ok": False, "error": "no_matching_login"}
         session = self._browser_session
         if self.vault_key is None or not session.active:
-            phrase = self._prompt_passphrase(
-                confirm=False,
-                message=_("A browser asks for a saved login for {origin}. Enter the passphrase or the recovery key.").format(origin=origin),
-            )
+            opened: dict = {}
+
+            def attempt(phrase: str) -> None:
+                blob = read_vault_blob()
+                opened["blob"] = blob
+                opened["material"], opened["items"] = open_vault_bytes(phrase, blob)
+
+            try:
+                phrase = self._prompt_passphrase(
+                    confirm=False,
+                    message=_("A browser asks for a saved login for {origin}. Enter the passphrase or the recovery key.").format(origin=origin),
+                    attempt=attempt,
+                )
+            except OSError:
+                self.status.set_text(_("The vault could not be unlocked for the browser. Check your passphrase or recovery key, then try again from the browser."))
+                return {"ok": False, "error": "unlock_failed"}
             if phrase is None:
                 return {"ok": False, "error": "cancelled"}
             try:
-                blob = read_vault_blob()
-                material, items = open_vault_bytes(phrase, blob)
+                if "material" not in opened:  # a prompt that returned without trying it
+                    attempt(phrase)
             except (ValueError, OSError):
                 self.status.set_text(_("The vault could not be unlocked for the browser. Check your passphrase or recovery key, then try again from the browser."))
                 return {"ok": False, "error": "unlock_failed"}
             finally:
                 del phrase
+            blob, material, items = opened["blob"], opened["material"], opened["items"]
             if self.vault_key is None:
                 self.vault_key = material
                 self._vault_fingerprint = hashlib.sha256(blob).hexdigest()
