@@ -39,7 +39,7 @@ conversion vary by country.
 | [Apple Developer Program](https://developer.apple.com/programs/) | US$99 a year | Developer ID signing and notarization, so macOS opens the app without a warning | Yes |
 | [Certum Open Source Code Signing](https://shop.certum.eu/code-signing.html) | €25–€69 a year (€49 in the cloud) | Signed Windows builds, so SmartScreen learns the publisher | No |
 | [Google Play](https://support.google.com/googleplay/android-developer/answer/6112435) registration | US$25 once | Publishing the Android app on Play | No |
-| [Chrome Web Store](https://github.com/GoogleChrome/webstore-docs/blob/master/publish.md) registration | US$5 once | Publishing the browser extension for Chrome, Brave, and Edge | No |
+| [Chrome Web Store](https://github.com/GoogleChrome/webstore-docs/blob/master/publish.md) registration | US$5 once | Publishing the browser extension for Chrome, Brave, and Edge || Yes |
 | Firefox Add-ons, [Microsoft Store](https://learn.microsoft.com/en-us/windows/apps/publish/whats-new-individual-developer), Zapstore, F-Droid | Free | — | — |
 | Independent security review | See below | A published audit of the vault format and the apps | No |
 
@@ -48,8 +48,10 @@ cost nothing instead:
 
 - The [SignPath Foundation](https://signpath.org/) signs open-source builds
   for free once it has checked that they come from the public repository. The
-  publisher shown is SignPath Foundation, and the project has to apply and be
-  accepted.
+  publisher shown is SignPath Foundation. The project applied in December 2026
+  and was declined for now, because the Foundation wants projects with more
+  public visibility (stars, contributors, articles, discussions); it can
+  reapply once Local Password is more widely used.
 - The Microsoft Store [signs the MSIX packages it distributes](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options),
   which covers Store copies but not GitHub downloads.
 - [Azure Artifact Signing](https://learn.microsoft.com/en-us/azure/artifact-signing/how-to-change-sku)
