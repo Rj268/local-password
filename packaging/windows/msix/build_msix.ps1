@@ -32,7 +32,7 @@ if ($Probe -and $Identity -ne "test") {
     throw "-Probe is for the test package only; the Store package never carries it."
 }
 $ids = (Get-Content -Raw -LiteralPath (Join-Path $here "identity.json") | ConvertFrom-Json).$Identity
-foreach ($field in "name", "publisher", "publisher_display_name") {
+foreach ($field in "name", "publisher", "publisher_display_name", "display_name") {
     if (-not $ids.$field) {
         throw "identity.json has no $Identity.$field yet. Copy it from Partner Center (Product identity)."
     }
@@ -59,6 +59,7 @@ Copy-Item -LiteralPath (Join-Path $here "Assets") -Destination (Join-Path $layou
 function Escape-Xml([string]$text) { [System.Security.SecurityElement]::Escape($text) }
 $manifest = Get-Content -Raw -LiteralPath (Join-Path $here "AppxManifest.xml.in")
 $manifest = $manifest.Replace("@NAME@", (Escape-Xml $ids.name)).
+    Replace("@DISPLAY_NAME@", (Escape-Xml $ids.display_name)).
     Replace("@PUBLISHER@", (Escape-Xml $ids.publisher)).
     Replace("@PUBLISHER_DISPLAY_NAME@", (Escape-Xml $ids.publisher_display_name)).
     Replace("@VERSION@", $version)

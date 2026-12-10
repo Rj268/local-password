@@ -40,19 +40,26 @@ fails if the vault folder or the registry key went with it.
 
 ## Publishing, once
 
-1. Create a free individual developer account at
-   [storedeveloper.microsoft.com](https://storedeveloper.microsoft.com)
-   (**Get started for free → Individual developer**). Microsoft verifies your
-   identity with a government ID and a selfie.
-2. In Partner Center, **Apps and games → New product → MSIX or PWA app**, and
-   reserve the name **Local Password**.
-3. Open **Product management → Product identity**. Copy **Package/Identity/Name**,
-   **Package/Identity/Publisher** and **Package/Properties/PublisherDisplayName**
-   into the `store` section of `identity.json`, and merge that change. These
-   values are public; they are printed inside every copy of the package.
-4. From then on, the Windows job builds the Store package too. Download the
+Done (December 2026):
+
+- An individual developer account (free) at
+  [storedeveloper.microsoft.com](https://storedeveloper.microsoft.com).
+- The Store name **LocalPassword**, reserved on 10 December 2026. "Local
+  Password" and "Local Password Manager" belong to other developers. A
+  reservation lapses if nothing is submitted within three months, so the first
+  submission is due by **10 March 2027**.
+- Its public identity is in the `store` section of `identity.json` (Store ID
+  `9PNZ4D9WFZRQ`, <https://apps.microsoft.com/detail/9PNZ4D9WFZRQ>). The test
+  checks the publisher against the package family name Partner Center shows,
+  so a mistyped publisher fails it. The package's display name is the reserved
+  name; the Start menu entry still says "Local Password".
+
+Still to do:
+
+1. The Windows job now builds the Store package too. Download the
    **LocalPassword-microsoft-store** artifact from the run for the release tag.
-5. Create a submission: upload the `.msix` under **Packages**, fill in the
+2. Install it on a Windows PC first (see *Trying the Store package* below).
+3. Create a submission: upload the `.msix` under **Packages**, fill in the
    listing from [STORE_LISTINGS.md](../../../docs/STORE_LISTINGS.md#microsoft-store),
    and submit. The Store reviews it before it is published.
 
@@ -67,3 +74,11 @@ On Windows with the Windows SDK, after `packaging/windows/build.sh`:
 ```powershell
 powershell -ExecutionPolicy Bypass -File packaging\windows\msix\build_msix.ps1 -Identity store
 ```
+
+## Trying the Store package
+
+The Store package is unsigned, so Windows only installs it from Partner
+Center. To try it on a PC before submitting, use the test package: the same
+app under the test identity, signed with a throwaway certificate the way
+`test_msix.ps1` does it. Remove the test package before installing the Store
+copy; the two can sit side by side, but would both register browser fill.

@@ -92,9 +92,10 @@ temporary add-on. Brave has not been tried.
 
 ## Microsoft Store
 
-Not submitted yet. [packaging/windows/msix/README.md](../packaging/windows/msix/README.md)
-has the account and upload steps. Registration is free for individual
-developers.
+Not submitted yet. The name **LocalPassword** is reserved (Store ID
+`9PNZ4D9WFZRQ`) until 10 March 2027; submit before then.
+[packaging/windows/msix/README.md](../packaging/windows/msix/README.md) has the
+upload steps.
 
 - **Category:** Security (or Utilities & tools).
 - **Privacy policy URL:** `https://github.com/Rj268/local-password/blob/main/PRIVACY.md`
