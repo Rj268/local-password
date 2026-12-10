@@ -34,15 +34,15 @@ On other distributions, make the AppImage executable and run it: `chmod +x Local
 - Passphrase or recovery-key unlock, encrypted backups, and vault transfers between devices.
 - Local password-health estimates and optional breach checks.
 - Light, dark, and system appearance, auto-lock, and clipboard-clearing preferences.
+- Measured with up to 10,000 logins, far more than most people keep: on the desktop such a vault saves in under a tenth of a second. [Size limits](docs/VAULT_FORMAT.md#size-limits) gives the measurements.
 
 Version 1.37.0 signs and notarizes the Mac apps and brings the browser extension to Safari, adds recovery words entries, strengthens key stretching for new vaults, and fixes scrolling and passphrase retry on the desktop. [RELEASE_NOTES.md](RELEASE_NOTES.md) lists every change. Check your installed package's version before relying on these changes.
 
 ## Not supported yet
 
-- **Passkeys (WebAuthn).** Local Password stores passwords and two-factor codes, not passkeys. Passkey support is on the roadmap but not scheduled.
+- **Passkeys (WebAuthn).** Passkeys replace a password with a key kept on your device, confirmed with your fingerprint, face or PIN. Local Password stores passwords and two-factor codes, not passkeys; sites that offer a passkey almost always still accept a password. Passkey support is on the roadmap but not scheduled.
 - **iPhone and iPad.** There is no iOS app, and none is planned for now. Vault files and the sync folder work on Windows, macOS, Linux, and Android only.
 - **Safari before 18.4.** The Mac app carries the browser extension for Safari 18.4 or later (macOS 13 Ventura or later). Older Safari versions accept extensions from outside the Mac App Store only with a developer setting that switches off each time Safari quits.
-- **Very large vaults.** Every save rewrites the whole vault. About 10,000 logins is the practical ceiling; [Size limits](docs/VAULT_FORMAT.md#size-limits) gives the numbers.
 
 ## Browser integration
 
