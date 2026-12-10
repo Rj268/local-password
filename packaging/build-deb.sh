@@ -53,6 +53,7 @@ install -m 0644 \
   "$ROOT/vault_checkup.py" \
   "$ROOT/store_package.py" \
   "$ROOT/totp.py" \
+  "$ROOT/recovery_words.py" \
   "$ROOT/browser_bridge.py" \
   "$ROOT/browser_native.py" \
   "$ROOT/browser_setup.py" \

@@ -8,6 +8,7 @@ from datetime import date
 import random_password_generator as generator
 from breach_check import password_sha1_hex
 from i18n import _, ngettext
+from recovery_words import is_recovery_words, password_entries
 from vault_model import SavedPassword, active_saved_entries, stamp_date, utc_now
 
 STALE_PASSWORD_DAYS = 180
@@ -27,9 +28,9 @@ def tier_label(tier: str) -> str:
 
 
 def reused_password_groups(items: list[SavedPassword]) -> dict[str, list[str]]:
-    """Map a password to the entry names that share it, only when reused."""
+    """Map a password to the entry names that share it, only when reused. Recovery words are left out."""
     groups: dict[str, list[str]] = {}
-    for item in items:
+    for item in password_entries(items):
         groups.setdefault(item.password, []).append(item.name)
     return {password: names for password, names in groups.items() if len(names) > 1}
 
@@ -116,7 +117,7 @@ def strength_warning_for(item: SavedPassword) -> str:
 
 def weak_password_names(items: list[SavedPassword]) -> list[str]:
     """Names of entries whose passwords stay under the strong line."""
-    return [item.name for item in items if saved_entry_is_weak(item)]
+    return [item.name for item in password_entries(items) if saved_entry_is_weak(item)]
 
 
 def _parse_stamp_day(stamp: str) -> date | None:
@@ -169,7 +170,7 @@ def stale_password_names(
     today: date | None = None,
 ) -> list[str]:
     """Names of entries whose passwords are older than the stale window."""
-    return [item.name for item in items if entry_is_stale(item, days=days, today=today)]
+    return [item.name for item in password_entries(items) if entry_is_stale(item, days=days, today=today)]
 
 
 class HealthIndex:
@@ -198,17 +199,19 @@ class HealthIndex:
         return _reuse_message(self.reused_with(item))
 
     def breach_count(self, item: SavedPassword) -> int:
-        if not self.breach_counts:
+        if not self.breach_counts or is_recovery_words(item):
             return 0
         return self.breach_counts.get(password_sha1_hex(item.password), 0)
 
     def is_weak(self, item: SavedPassword) -> bool:
-        return saved_entry_is_weak(item)
+        return not is_recovery_words(item) and saved_entry_is_weak(item)
 
     def is_stale(self, item: SavedPassword) -> bool:
-        return entry_is_stale(item, today=self.today)
+        return not is_recovery_words(item) and entry_is_stale(item, today=self.today)
 
     def needs_attention(self, item: SavedPassword) -> bool:
+        if is_recovery_words(item):
+            return False
         return (
             self.breach_count(item) > 0
             or self.is_weak(item)
@@ -242,10 +245,10 @@ def password_health_summary(
 ) -> tuple[int, int, int, int, int]:
     """Return (weak, reuse, stale, breached, attention) counts for active entries.
 
-    Archived entries are ignored so they do not keep Needs attention lit.
+    Archived entries and recovery words are ignored so they do not keep Needs attention lit.
     Breached counts use session results from an optional HIBP check.
     """
-    active = active_saved_entries(items)
+    active = password_entries(active_saved_entries(items))
     health = HealthIndex(active, today=today, breach_counts=breach_counts)
     weak_count = reuse_count = stale_count = breached_count = attention_count = 0
     for item in active:

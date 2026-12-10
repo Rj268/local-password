@@ -3140,3 +3140,61 @@ msgstr "Guardado en {path}. Cualquiera que tenga este archivo y el archivo de tu
 
 msgid "Could not save the PDF. Print the sheet or write the key down instead."
 msgstr "No se pudo guardar el PDF. Imprime la hoja o anota la clave."
+
+msgid "Add recovery words"
+msgstr "Añadir palabras de recuperación"
+
+msgid "Save a wallet seed phrase or another app's recovery words. They are never filled into websites or sent anywhere."
+msgstr "Guarda la frase semilla de una cartera o las palabras de recuperación de otra app. Nunca se rellenan en sitios web ni se envían a ningún sitio."
+
+#, python-brace-format
+msgid "Recovery words · {count} word"
+msgid_plural "Recovery words · {count} words"
+msgstr[0] "Palabras de recuperación · {count} palabra"
+msgstr[1] "Palabras de recuperación · {count} palabras"
+
+msgid "Recovery words hidden"
+msgstr "Palabras de recuperación ocultas"
+
+msgid "Copy words"
+msgstr "Copiar palabras"
+
+#, python-brace-format
+msgid "Hide recovery words for {name}"
+msgstr "Ocultar las palabras de recuperación de {name}"
+
+#, python-brace-format
+msgid "Show recovery words for {name}"
+msgstr "Mostrar las palabras de recuperación de {name}"
+
+#, python-brace-format
+msgid "Copy recovery words for {name}"
+msgstr "Copiar las palabras de recuperación de {name}"
+
+msgid "Show these recovery words?"
+msgstr "¿Mostrar estas palabras de recuperación?"
+
+msgid "Edit recovery words"
+msgstr "Editar palabras de recuperación"
+
+msgid "For example: Bitcoin wallet"
+msgstr "Por ejemplo: cartera de Bitcoin"
+
+msgid "Recovery words"
+msgstr "Palabras de recuperación"
+
+msgid "Type or paste the words in order. Numbering such as \"1.\" and extra spaces are removed. The words show while you type, so make sure no one can see your screen. They are never filled into websites, sent to the breach check, or sent anywhere else."
+msgstr "Escribe o pega las palabras en orden. Se quitan la numeración como \"1.\" y los espacios de más. Las palabras se ven mientras escribes, así que asegúrate de que nadie vea tu pantalla. Nunca se rellenan en sitios web, no se envían a la comprobación de filtraciones ni a ningún otro sitio."
+
+#, python-brace-format
+msgid "{count} word"
+msgid_plural "{count} words"
+msgstr[0] "{count} palabra"
+msgstr[1] "{count} palabras"
+
+msgid "Enter the recovery words to save."
+msgstr "Escribe las palabras de recuperación que quieres guardar."
+
+#, python-brace-format
+msgid "That is more than {count} words. Save each set of recovery words as its own entry."
+msgstr "Son más de {count} palabras. Guarda cada conjunto de palabras de recuperación como una entrada distinta."

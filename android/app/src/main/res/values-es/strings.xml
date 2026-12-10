@@ -682,4 +682,24 @@
     <string name="tell_a_friend">Recomendar a alguien</string>
     <string name="tell_a_friend_copies_the_website">Copia la dirección del sitio web de Local Password para compartirla. No se envía nada.</string>
     <string name="website_address">https://localpassword.org/es/</string>
+    <string name="add_recovery_words">Añadir palabras de recuperación</string>
+    <string name="edit_recovery_words">Editar palabras de recuperación</string>
+    <string name="recovery_words">Palabras de recuperación</string>
+    <string name="recovery_words_hidden">Palabras de recuperación ocultas</string>
+    <string name="recovery_words_name_hint">Por ejemplo: cartera de Bitcoin</string>
+    <string name="recovery_words_add_hint">Guarda la frase semilla de una cartera o las palabras de recuperación de otra app. Nunca se ofrecen para autocompletar ni se envían a ningún sitio.</string>
+    <string name="recovery_words_hint">Escribe o pega las palabras en orden. Se quitan la numeración como \"1.\" y los espacios de más. Las palabras se ven mientras escribes, así que asegúrate de que nadie vea tu pantalla. Nunca se ofrecen para autocompletar, no se envían a la comprobación de filtraciones ni a ningún otro sitio.</string>
+    <string name="saved_entry">Se guardó %1$s.</string>
+    <string name="vault_enter_the_recovery_words_to_save">Escribe las palabras de recuperación que quieres guardar.</string>
+    <string name="vault_that_is_more_than_words">Son más de %1$s palabras. Guarda cada conjunto de palabras de recuperación como una entrada distinta.</string>
+    <plurals name="recovery_words_count">
+        <item quantity="one">Palabras de recuperación · %1$d palabra</item>
+        <item quantity="many">Palabras de recuperación · %1$d palabras</item>
+        <item quantity="other">Palabras de recuperación · %1$d palabras</item>
+    </plurals>
+    <plurals name="word_count">
+        <item quantity="one">%1$d palabra</item>
+        <item quantity="many">%1$d palabras</item>
+        <item quantity="other">%1$d palabras</item>
+    </plurals>
 </resources>

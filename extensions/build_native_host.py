@@ -14,7 +14,7 @@ command = [sys.executable, '-m', 'PyInstaller', '--noconfirm', '--clean', '--con
            '--hidden-import', 'vault_model', '--hidden-import', 'vault_store', '--hidden-import', 'preferences',
            '--hidden-import', 'vault_entries', '--hidden-import', 'generation', '--hidden-import', 'ui_common', '--hidden-import', 'page_generator', '--hidden-import', 'page_dashboard', '--hidden-import', 'page_vault', '--hidden-import', 'page_settings', '--hidden-import', 'page_sync',
            '--hidden-import', 'vault_health', '--hidden-import', 'breach_check', '--hidden-import', 'update_check', '--hidden-import', 'crash_log', '--hidden-import', 'activity_log', '--hidden-import', 'vault_checkup', '--hidden-import', 'store_package',
-           '--hidden-import', 'totp', '--hidden-import', 'browser_bridge', '--hidden-import', 'browser_setup', '--hidden-import', 'i18n',
+           '--hidden-import', 'totp', '--hidden-import', 'recovery_words', '--hidden-import', 'browser_bridge', '--hidden-import', 'browser_setup', '--hidden-import', 'i18n',
            '--hidden-import', 'theme', '--hidden-import', 'random_password_generator',
            '--hidden-import', 'gi.repository.Gtk', '--hidden-import', 'gi.repository.Gdk',
            '--hidden-import', 'gi.repository.GLib', '--hidden-import', 'cairo']

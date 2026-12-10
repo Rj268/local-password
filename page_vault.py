@@ -8,6 +8,7 @@ from dataclasses import replace
 from breach_check import BreachResults, breach_warning_for, check_breaches, fetch_hibp_range, password_sha1_hex
 from generation import strong_replacement_password
 from i18n import _, ngettext
+from recovery_words import KIND_KEY, RECOVERY_WORDS, clean_words, is_recovery_words, numbered, password_entries, word_list
 from totp import MAX_TOTP_LENGTH, TOTP_KEY, clean_totp, entry_totp, grouped_code, totp_code
 from ui_common import PASSPHRASE_LOSS_WARNING, label_control, set_accessible_name
 from vault_entries import (
@@ -119,11 +120,18 @@ class VaultPage:
         self.saved_generate_button = gtk.Button(label=_("Generate password"))
         self.saved_generate_button.get_style_context().add_class("primary")
         self.saved_generate_button.connect("clicked", lambda *_: self.show_section("generate"))
+        self.add_words_button = gtk.Button(label=_("Add recovery words"))
+        self.add_words_button.get_style_context().add_class("secondary")
+        self.add_words_button.set_tooltip_text(
+            _("Save a wallet seed phrase or another app's recovery words. They are never filled into websites or sent anywhere.")
+        )
+        self.add_words_button.connect("clicked", self.on_add_recovery_words)
         self.check_breaches_button = gtk.Button(label=_("Check breaches"))
         self.check_breaches_button.get_style_context().add_class("secondary")
         self.check_breaches_button.connect("clicked", self.on_check_breaches)
         saved_actions.pack_start(self.saved_generate_button, False, False, 0)
         saved_actions.pack_start(self.add_password_button, False, False, 0)
+        saved_actions.pack_start(self.add_words_button, False, False, 0)
         saved_actions.pack_start(self.check_breaches_button, False, False, 0)
         page.pack_start(saved_actions, False, False, 0)
         self.saved_actions_row = saved_actions
@@ -436,7 +444,8 @@ class VaultPage:
     def _saved_row_more_menu(self, item: SavedPassword):
         gtk = self.gtk
         menu = gtk.Menu()
-        login_text = login_copy_text(item)
+        words = is_recovery_words(item)
+        login_text = "" if words else login_copy_text(item)
         if login_text:
             self._menu_action(
                 menu,
@@ -450,7 +459,7 @@ class VaultPage:
                 _("Copy username"),
                 lambda *_args, entry=item: self.on_copy_saved_secret(entry, entry.username),
             )
-        for label, value in optional_copy_fields(item):
+        for label, value in ([] if words else optional_copy_fields(item)):
             self._menu_action(
                 menu,
                 label,
@@ -462,11 +471,12 @@ class VaultPage:
                     _("Open URL"),
                     lambda *_args, entry=item: self.on_open_url(entry),
                 )
-        self._menu_action(
-            menu,
-            _("Check breach"),
-            lambda *_args, entry=item: self.on_check_breach_one(entry),
-        )
+        if not words:
+            self._menu_action(
+                menu,
+                _("Check breach"),
+                lambda *_args, entry=item: self.on_check_breach_one(entry),
+            )
         if item.history:
             self._menu_action(
                 menu,
@@ -560,6 +570,7 @@ class VaultPage:
         ):
             setter(10)
         text = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=2)
+        words = is_recovery_words(item)
         title = item.name
         if item.favorite:
             title = f"★ {title}"
@@ -570,7 +581,12 @@ class VaultPage:
         name.get_style_context().add_class("saved-name")
         if item.favorite:
             set_accessible_name(name, _("Favorite: {value}").format(value=title[2:]))
-        meta_bits = [part for part in (item.username, item.category, item.url) if part]
+        if words:
+            count = len(word_list(item.password))
+            kind = ngettext("Recovery words · {count} word", "Recovery words · {count} words", count).format(count=count)
+            meta_bits = [part for part in (kind, item.category) if part]
+        else:
+            meta_bits = [part for part in (item.username, item.category, item.url) if part]
         text.pack_start(name, False, False, 0)
         if meta_bits:
             meta = gtk.Label(label=" · ".join(meta_bits), xalign=0)
@@ -589,12 +605,13 @@ class VaultPage:
         used.get_style_context().add_class("hint")
         text.pack_start(used, False, False, 0)
         health = HealthIndex(self.saved, breach_counts=self.breach_counts)
-        for warning in (
+        warnings = () if words else (
             breach_warning_for(health.breach_count(item)),
             strength_warning_for(item),
             health.reuse_warning(item),
             stale_warning_for(item, today=health.today),
-        ):
+        )
+        for warning in warnings:
             if not warning:
                 continue
             warn = gtk.Label(label=warning, xalign=0)
@@ -603,22 +620,25 @@ class VaultPage:
             warn.get_style_context().add_class("danger")
             text.pack_start(warn, False, False, 0)
         shown = item.name in self.revealed_names
-        secret = gtk.Label(label=item.password if shown else "••••••••••••", xalign=0)
-        secret.set_line_wrap(True)
-        secret.set_selectable(shown)
-        secret.set_halign(gtk.Align.START)
-        secret.get_style_context().add_class("hint")
-        if not shown:
-            set_accessible_name(secret, _("Password hidden"))
-        text.pack_start(secret, False, False, 0)
+        if words and shown:
+            text.pack_start(self._numbered_words(item.password), False, False, 0)
+        else:
+            secret = gtk.Label(label=item.password if shown else "••••••••••••", xalign=0)
+            secret.set_line_wrap(True)
+            secret.set_selectable(shown)
+            secret.set_halign(gtk.Align.START)
+            secret.get_style_context().add_class("hint")
+            if not shown:
+                set_accessible_name(secret, _("Recovery words hidden") if words else _("Password hidden"))
+            text.pack_start(secret, False, False, 0)
         if item.notes.strip():
             notes = gtk.Label(label=item.notes, xalign=0)
             notes.set_line_wrap(True)
             notes.set_halign(gtk.Align.START)
             notes.get_style_context().add_class("hint")
             text.pack_start(notes, False, False, 0)
-        otp = entry_totp(item.extras)
-        if otp is None and entry_totp_text(item):
+        otp = None if words else entry_totp(item.extras)
+        if otp is None and not words and entry_totp_text(item):
             unreadable = gtk.Label(
                 label=_("The two-factor key could not be read. Use Edit to fix or clear it."), xalign=0
             )
@@ -631,7 +651,7 @@ class VaultPage:
         show = gtk.Button(label=_("Hide") if shown else _("Show"))
         show.get_style_context().add_class("secondary")
         show.connect("clicked", lambda *_args, label=item.name: self.on_toggle_reveal(label))
-        copy = gtk.Button(label=_("Copy password"))
+        copy = gtk.Button(label=_("Copy words") if words else _("Copy password"))
         copy.get_style_context().add_class("primary")
         copy.connect(
             "clicked",
@@ -651,12 +671,17 @@ class VaultPage:
         more = gtk.MenuButton(label=_("Manage"))
         more.get_style_context().add_class("secondary")
         more.set_popup(self._saved_row_more_menu(item))
+        if words:
+            show_spoken = (
+                _("Hide recovery words for {name}") if shown else _("Show recovery words for {name}")
+            ).format(name=item.name)
+            copy_spoken = _("Copy recovery words for {name}").format(name=item.name)
+        else:
+            show_spoken = (_("Hide password for {name}") if shown else _("Show password for {name}")).format(name=item.name)
+            copy_spoken = _("Copy password for {name}").format(name=item.name)
         for button, spoken in (
-            (
-                show,
-                (_("Hide password for {name}") if shown else _("Show password for {name}")).format(name=item.name),
-            ),
-            (copy, _("Copy password for {name}").format(name=item.name)),
+            (show, show_spoken),
+            (copy, copy_spoken),
             (replace_btn, _("Replace password for {name}").format(name=item.name)),
             (edit, _("Edit {name}").format(name=item.name)),
             (more, _("Manage {name}").format(name=item.name)),
@@ -679,12 +704,30 @@ class VaultPage:
             actions.pack_start(copy_code, False, False, 0)
             self._keep_code_current(code_label, otp)
         actions.pack_start(edit, False, False, 0)
-        actions.pack_start(replace_btn, False, False, 0)
+        if not words:
+            actions.pack_start(replace_btn, False, False, 0)
         actions.pack_start(more, False, False, 0)
         row.pack_start(text, True, True, 0)
         row.pack_start(actions, False, False, 0)
         shell.pack_start(row, False, False, 0)
         return shell
+
+    def _numbered_words(self, stored: str):
+        """The words in a grid of numbered columns, read down then across, selectable."""
+        gtk = self.gtk
+        grid = gtk.Grid()
+        grid.set_column_spacing(24)
+        grid.set_row_spacing(2)
+        grid.set_halign(gtk.Align.START)
+        lines = numbered(stored)
+        columns = 3 if len(lines) > 12 else 2 if len(lines) > 4 else 1
+        rows = -(-len(lines) // columns)
+        for index, line in enumerate(lines):
+            label = gtk.Label(label=line, xalign=0)
+            label.set_selectable(True)
+            label.get_style_context().add_class("recovery-word")
+            grid.attach(label, index // rows, index % rows, 1, 1)
+        return grid
 
     def _keep_code_current(self, label, config) -> None:
         """Show the entry's one-time code and refresh it every second while the label is on screen."""
@@ -836,7 +879,7 @@ class VaultPage:
         if self._breach_check_running:
             self.status.set_text(_("A breach check is already running."))
             return
-        active = active_saved_entries(self.saved)
+        active = password_entries(active_saved_entries(self.saved))
         if not active:
             self.status.set_text(_("Nothing saved to check yet."))
             return
@@ -847,6 +890,8 @@ class VaultPage:
 
     def on_check_breach_one(self, item: SavedPassword) -> None:
         self._note_activity()
+        if is_recovery_words(item):
+            return
         if self.vault_key is None:
             self.status.set_text(_("Unlock the vault before checking for breaches."))
             return
@@ -904,7 +949,7 @@ class VaultPage:
         self.breach_counts.update(results)
         hit_names = [
             item.name
-            for item in active_saved_entries(self.saved)
+            for item in password_entries(active_saved_entries(self.saved))
             if self.breach_counts.get(password_sha1_hex(item.password), 0) > 0
         ]
         checked = len(results)
@@ -1150,19 +1195,20 @@ class VaultPage:
         if name in self.revealed_names:
             self.revealed_names.remove(name)
         else:
-            if self.preferences.confirm_before_reveal and not self._confirm_reveal(name):
+            words = any(entry.name == name and is_recovery_words(entry) for entry in self.saved)
+            if self.preferences.confirm_before_reveal and not self._confirm_reveal(name, words=words):
                 return
             self.revealed_names.add(name)
         self._refresh_saved_rows()
 
-    def _confirm_reveal(self, name: str) -> bool:
+    def _confirm_reveal(self, name: str, *, words: bool = False) -> bool:
         gtk = self.gtk
         dialog = gtk.MessageDialog(
             transient_for=self.window,
             modal=True,
             message_type=gtk.MessageType.QUESTION,
             buttons=gtk.ButtonsType.OK_CANCEL,
-            text=_("Show this password?"),
+            text=_("Show these recovery words?") if words else _("Show this password?"),
         )
         dialog.format_secondary_text(
             _("\"{name}\" will be visible on screen until you hide it or lock the vault.").format(name=name)
@@ -1291,6 +1337,20 @@ class VaultPage:
         created = self._edit_entry_dialog(blank, title=_("Add password"), require_password=True)
         if created is None:
             return
+        self._save_new_entry(created)
+
+    def on_add_recovery_words(self, *_args) -> None:
+        """Save a wallet seed phrase or another app's recovery words."""
+        self._note_activity()
+        if not self._ensure_vault_key():
+            return
+        blank = SavedPassword("", "", extras={KIND_KEY: RECOVERY_WORDS})
+        created = self._edit_words_dialog(blank, title=_("Add recovery words"))
+        if created is None:
+            return
+        self._save_new_entry(created)
+
+    def _save_new_entry(self, created: SavedPassword) -> None:
         stamp = utc_now()
         created = replace(created, created=stamp, modified=stamp)
         try:
@@ -1315,7 +1375,10 @@ class VaultPage:
         if self.vault_key is None:
             self.status.set_text(_("The vault is locked."))
             return
-        edited = self._edit_entry_dialog(item)
+        if is_recovery_words(item):
+            edited = self._edit_words_dialog(item)
+        else:
+            edited = self._edit_entry_dialog(item)
         if edited is None:
             return
         if edited.password != item.password:
@@ -1495,3 +1558,131 @@ class VaultPage:
                 continue
             dialog.destroy()
             return edited
+
+    def _edit_words_dialog(
+        self,
+        item: SavedPassword,
+        *,
+        title: str = _("Edit recovery words"),
+    ) -> SavedPassword | None:
+        """Name, the words in order, category and notes for a recovery words entry."""
+        gtk = self.gtk
+        dialog = gtk.Dialog(title=title, transient_for=self.window, modal=True)
+        self._match_dialog(dialog)
+        dialog.add_button(_("Cancel"), gtk.ResponseType.CANCEL)
+        save = dialog.add_button(_("Save"), gtk.ResponseType.OK)
+        save.get_style_context().add_class("primary")
+        dialog.set_default_size(560, 560)
+        dialog.set_resizable(True)
+        content = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=8)
+        for setter in (
+            content.set_margin_top,
+            content.set_margin_bottom,
+            content.set_margin_start,
+            content.set_margin_end,
+        ):
+            setter(16)
+        dialog.get_content_area().pack_start(content, True, True, 0)
+
+        def caption(text: str):
+            label = gtk.Label(label=text, xalign=0)
+            content.pack_start(label, False, False, 0)
+            return label
+
+        name_label = caption(_("Name"))
+        name_entry = gtk.Entry()
+        name_entry.set_text(item.name)
+        name_entry.set_placeholder_text(_("For example: Bitcoin wallet"))
+        label_control(name_label, name_entry)
+        content.pack_start(name_entry, False, False, 0)
+        words_label = caption(_("Recovery words"))
+        words_view = gtk.TextView()
+        words_view.set_wrap_mode(gtk.WrapMode.WORD)
+        words_view.set_accepts_tab(False)
+        words_view.get_buffer().set_text(item.password)
+        words_view.set_size_request(-1, 110)
+        for setter in (words_view.set_left_margin, words_view.set_right_margin, words_view.set_top_margin, words_view.set_bottom_margin):
+            setter(8)
+        label_control(words_label, words_view)
+        content.pack_start(words_view, False, False, 0)
+        count_label = gtk.Label(xalign=0)
+        count_label.get_style_context().add_class("hint")
+        content.pack_start(count_label, False, False, 0)
+        hint = gtk.Label(
+            label=_("Type or paste the words in order. Numbering such as \"1.\" and extra spaces are removed. "
+            "The words show while you type, so make sure no one can see your screen. "
+            "They are never filled into websites, sent to the breach check, or sent anywhere else."),
+            xalign=0,
+        )
+        hint.set_line_wrap(True)
+        hint.get_style_context().add_class("hint")
+        content.pack_start(hint, False, False, 0)
+
+        def words_text() -> str:
+            buffer = words_view.get_buffer()
+            return buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), False)
+
+        def show_count(*_args) -> None:
+            try:
+                count = len(word_list(clean_words(words_text())))
+            except ValueError:
+                count = 0
+            count_label.set_text(ngettext("{count} word", "{count} words", count).format(count=count))
+
+        words_view.get_buffer().connect("changed", show_count)
+        show_count()
+        category_label = caption(_("Category"))
+        category_entry = gtk.Entry()
+        category_entry.set_text(item.category)
+        label_control(category_label, category_entry)
+        content.pack_start(category_entry, False, False, 0)
+        notes_label = caption(_("Notes"))
+        notes_view = gtk.TextView()
+        notes_view.set_wrap_mode(gtk.WrapMode.WORD_CHAR)
+        notes_view.get_buffer().set_text(item.notes)
+        notes_view.set_size_request(-1, 60)
+        label_control(notes_label, notes_view)
+        content.pack_start(notes_view, False, False, 0)
+        favorite = gtk.CheckButton(label=_("Favorite"))
+        favorite.set_active(item.favorite)
+        content.pack_start(favorite, False, False, 0)
+        archived = gtk.CheckButton(label=_("Archived"))
+        archived.set_active(item.archived)
+        content.pack_start(archived, False, False, 0)
+        problem = gtk.Label(label="", xalign=0)
+        problem.set_line_wrap(True)
+        problem.get_style_context().add_class("danger")
+        content.pack_start(problem, False, False, 0)
+        dialog.show_all()
+        name_entry.grab_focus()
+        try:
+            while True:
+                if dialog.run() != gtk.ResponseType.OK:
+                    return None
+                buffer = notes_view.get_buffer()
+                notes = buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), False)
+                try:
+                    edited = replace(
+                        item,
+                        name=clean_name(name_entry.get_text()),
+                        password=clean_words(words_text()),
+                        username="",
+                        url="",
+                        notes=clean_notes(notes),
+                        category=clean_category(category_entry.get_text()),
+                        favorite=favorite.get_active(),
+                        archived=archived.get_active(),
+                        extras={**item.extras, KIND_KEY: RECOVERY_WORDS},
+                    )
+                except ValueError as exc:
+                    problem.set_text(str(exc))
+                    continue
+                if any(
+                    name_key(entry.name) == name_key(edited.name) and entry.name != item.name for entry in self.saved
+                ):
+                    problem.set_text(_("Another login already uses that name."))
+                    continue
+                return edited
+        finally:
+            words_view.get_buffer().set_text("")
+            dialog.destroy()

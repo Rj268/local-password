@@ -252,6 +252,9 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
 
     var editing by mutableStateOf<SavedPassword?>(null)
 
+    /** The Add recovery words dialog is open. */
+    var addingWords by mutableStateOf(false)
+
     internal var opened: OpenVault? = null
         set(value) {
             val opening = field == null && value != null
@@ -598,6 +601,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         historyFor = null
         pendingSaveReplacement = null
         editing = null
+        addingWords = false
         askUnlock = false
         askNewPassphrase = false
         pendingCsvItems = null

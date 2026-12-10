@@ -31,6 +31,7 @@ SOURCES = (
     "breach_check.py",
     "update_check.py",
     "totp.py",
+    "recovery_words.py",
     "browser_bridge.py",
     "vault_sync.py",
     "browser_native.py",

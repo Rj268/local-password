@@ -27,3 +27,7 @@ Keep this fixture when cleaning the repository. It is test input, not a build ar
 # CSV export
 
 `csv_export_vectors.json` holds the spreadsheet-safe CSV rule shared by `password_app.py` (desktop) and `Vault.kt` (Android): which cells get a leading apostrophe, and a whole export with the option off and on. Both test suites read it.
+
+# Recovery words
+
+`recovery_words_vectors.json` holds how pasted recovery words are cleaned before saving (spaces, line breaks, list numbering, commas) and which inputs are refused, shared by `recovery_words.py` (desktop) and `RecoveryWords.kt` (Android). Both test suites read it. The words in it are made-up examples, not a real wallet.

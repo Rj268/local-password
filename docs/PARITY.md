@@ -9,7 +9,7 @@ Last checked for release 1.36.0.
 | Area | What both apps do |
 | --- | --- |
 | Create | Characters or Words, length, character switches, **Also exclude**, strength meter in words |
-| Vault | Search, favorites, categories, sort, archive, duplicate, password history, two-factor codes (TOTP), one **Edit** dialog for every field |
+| Vault | Search, favorites, categories, sort, archive, duplicate, password history, two-factor codes (TOTP), recovery words entries, one **Edit** dialog for every field |
 | Password health | Weak, reused and older counts, worked out on the device, with review filters |
 | Breach check | **Check breaches** (opt-in, after a confirmation): sends only 5-character SHA-1 prefixes to Have I Been Pwned, keeps results until the vault locks, adds a **breached** filter; same rules and test cases (`breach_check.py`, `BreachCheck.kt`) |
 | Import and export | **Import vault** (Merge by default, or Replace), **Export vault**, **Import CSV** with a report, **Export CSV** (with a spreadsheet-safe option) |
