@@ -8,15 +8,17 @@ attestation ([SECURITY.md](../SECURITY.md#checking-a-download)).
 - **macOS:** the release build signs the app with the project's Apple
   Developer ID and has Apple notarize it. The first release built this way is
   1.37.0. See [Setting up Mac signing](#setting-up-mac-signing).
-- **Windows:** the project is applying to the
-  [SignPath Foundation](https://signpath.org) for free code signing.
+- **Windows:** not signed yet. The project applied to the
+  [SignPath Foundation](https://signpath.org)'s free program in December 2026
+  and was declined for now: the Foundation looks for projects that are already
+  widely known (stars, contributors, articles, discussions). The project can
+  reapply later. The other options and their costs are in
+  [Supporting Local Password](SUSTAINABILITY.md#what-the-money-pays-for).
 
 This page is the policy the project follows for every signed file. It is
 linked from the footer of [localpassword.org](https://localpassword.org/).
-When Windows signing starts, release notes and the download page will say:
-
-> Free code signing provided by [SignPath.io](https://signpath.io),
-> certificate by [SignPath Foundation](https://signpath.org).
+When Windows signing starts, the release notes and the download page will say
+who signs the Windows files.
 
 ## What gets signed
 
