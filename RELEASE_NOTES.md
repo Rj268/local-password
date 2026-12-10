@@ -4,34 +4,46 @@ All notable changes are listed here, newest first. Headings follow [Keep a Chang
 
 ## [Unreleased]
 
-For 1.37.0. Highlights are written when the release is cut.
+Nothing yet.
 
-#### Added
+## [1.37.0] - 2026-12-10
 
+Available on GitHub Releases for Windows, macOS, Linux (Debian package and AppImage) and Android. Vaults saved by 1.37.0 open in 1.36.0 and later, not in 1.35.0 or earlier, so update every device that shares a vault first.
+
+### Highlights
+
+- The Mac apps are signed and notarized by Apple, and they carry the browser extension for Safari 18.4 or later.
+- Recovery words: keep a wallet seed phrase or another app's recovery words in the vault, hidden until you choose **Show**, and never filled into a browser or sent anywhere.
+- Stronger key stretching for new vaults and changed passphrases: each guess at a stolen vault file costs four times as much.
+- Desktop: pages scroll again with a mouse wheel or trackpad, a wrong passphrase lets you try again, and the recovery key can be saved as a PDF.
+- The browser extension is in the Chrome Web Store and on Firefox Add-ons.
+
+### New
+
+- Mac: the apps are signed with the project's Apple Developer ID and notarized by Apple, so macOS opens them without the "Apple could not verify" warning. This covers the macOS 15 builds for Apple silicon and Intel and the experimental macOS 12 build.
 - Safari: the Mac app carries the browser extension for Safari. Turn it on in **Safari → Settings → Extensions**; it fills a login you approve in the open desktop app, as in the other browsers. It needs the signed Mac app and Safari 18.4 or later (macOS 13 Ventura or later). Older Safari versions, including Safari 17.6 on macOS 12, show it only with the developer setting **Allow unsigned extensions**, which Safari switches off each time it quits.
 - The browser extension is in the [Chrome Web Store](https://chromewebstore.google.com/detail/local-password/dmadlnapjlnlelfkemhlpomgnifffjkl) for Chrome, Brave and Edge, and on [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/local-password/) for Firefox; the website, README and guides link to both.
-- Windows: a Microsoft Store package (MSIX) is built alongside the ZIP, ready for a Store submission. The Store copy gets its updates from the Store, registers browser fill through an app alias so it survives updates, and keeps the vault in the same folder as the ZIP, so uninstalling it does not delete your passwords.
-- The Mac builds can be signed with Developer ID and notarized by Apple, so macOS opens them without a warning, once the signing secrets are in place.
 - Recovery words: **Add recovery words** (desktop Vault page and Android Vault) saves a wallet seed phrase or another app's recovery words as their own kind of entry. Paste them in any layout; numbering such as "1." and extra spaces are removed. They stay hidden until **Show**, then appear as a numbered list, and **Copy words** copies them in order. They are never offered for browser fill or Android autofill, never sent to the breach check, and never counted as weak, reused or old. Older versions show them as an ordinary entry and keep the marker when they save.
 - Desktop: **Save as PDF** next to **Print recovery sheet**, so the recovery key can be kept as a file without a PDF printer. The file is readable only by your user account, and the window says where it went and to keep it out of synced or shared folders.
-
-#### Changed
-
 - Desktop: a wrong passphrase or recovery key no longer closes the unlock window, or the approval window a browser opens. It says what was wrong and lets you try again; **Cancel** still closes it.
 - Browser extension: when it cannot reach the app, it now says to open **Settings → Browser fill** in the desktop app and select **Set up browser fill**. The website and the store descriptions list that step first.
 - Vaults are saved in the versioned layout that 1.36.0 introduced for reading. 1.36.0 opens everything 1.37.0 saves; 1.35.0 and earlier do not, and report the vault as damaged without changing it. Update every device that shares a vault (sync folder, Wi-Fi transfer or **Export vault**) to 1.36.0 or later first.
 
-#### Fixed
+### Security
+
+- Stronger key stretching: new vaults, and any vault whose passphrase is changed, derive their keys with scrypt N = 2^17 (128 MiB of memory) instead of 2^15 (32 MiB), so each guess at a stolen vault file costs four times as much. An existing vault keeps its cost until its passphrase is changed, because the recovery key is never stored and both keys share the cost; **Change passphrase** moves it to the new cost. Unlocking takes a little longer. On Android, a phone that cannot spare the memory while creating a vault creates it at the earlier cost.
+- Wi-Fi transfer speaks only the key exchange that keeps the pairing code off the network. The older exchange, kept in 1.36.0 for devices on 1.32 and earlier, sent the code unencrypted and is gone on the desktop and Android: such a device is refused, without counting as a wrong code, and **Receive vault** says to update it.
+
+### Fixes
 
 - Desktop: pages scroll again with a mouse wheel or trackpad. Since 1.32.0 they moved only by dragging the scroll bar, because the watcher that keeps auto-lock from locking while you scroll was also stopping the scroll.
 - Firefox: when the extension could not reach Local Password's browser fill helper, for example because **Settings → Browser fill** was not turned on for Firefox, the popup said "Cancelled. Nothing was filled." It now says it could not connect and to check the browser fill setup, as Chrome, Brave and Edge already did.
 - Android: a phone that ran out of memory while unlocking said the passphrase was wrong. It now says the phone does not have enough free memory. The app also asks Android for a larger memory allowance.
+
+### For developers
+
+- Windows: a Microsoft Store package (MSIX) is built alongside the ZIP, ready for a Store submission; the Store listing comes later. The Store copy gets its updates from the Store, registers browser fill through an app alias so it survives updates, and keeps the vault in the same folder as the ZIP, so uninstalling it does not delete your passwords.
 - Mac: the Intel (x86_64) macOS 15 download is built from conda-forge, like the Monterey one. Homebrew stopped publishing Intel packages, and building them from source failed on most runs, which would have blocked the release. Apple Silicon is unchanged. The Intel app now bundles Python 3.12 instead of 3.14.
-
-#### Security
-
-- Stronger key stretching: new vaults, and any vault whose passphrase is changed, derive their keys with scrypt N = 2^17 (128 MiB of memory) instead of 2^15 (32 MiB), so each guess at a stolen vault file costs four times as much. An existing vault keeps its cost until its passphrase is changed, because the recovery key is never stored and both keys share the cost; **Change passphrase** moves it to the new cost. Unlocking takes a little longer. On Android, a phone that cannot spare the memory while creating a vault creates it at the earlier cost.
-- Wi-Fi transfer speaks only the key exchange that keeps the pairing code off the network. The older exchange, kept in 1.36.0 for devices on 1.32 and earlier, sent the code unencrypted and is gone on the desktop and Android: such a device is refused, without counting as a wrong code, and **Receive vault** says to update it.
 
 ## [1.36.0] - 2026-12-06
 

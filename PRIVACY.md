@@ -2,7 +2,7 @@
 
 Local Password is a local password manager for Windows, macOS, Linux, and Android, with a browser extension for the desktop. This policy describes what the free core does with your data on each of them.
 
-Last updated: 4 December 2026.
+Last updated: 10 December 2026.
 
 ## Short version
 
@@ -13,7 +13,7 @@ Last updated: 4 December 2026.
 
 ## What stays on this device
 
-- Saved passwords live in an encrypted vault file on this computer (or phone).
+- Saved passwords live in an encrypted vault file on this computer (or phone), with everything else you save in the vault: usernames, websites, notes, two-factor secrets, and recovery words such as a wallet seed phrase.
 - Preferences such as theme, clipboard clear, auto-lock, lock-on-open, the update and diagnostics switches, and the date of the last update check stay on this device and hold no passwords.
 - **Crash diagnostics (desktop and Android, off by default).** When you turn on **Record crash diagnostics** in Settings, an unexpected error adds a record on the device (on the desktop, `diagnostics.jsonl` beside the vault; on Android, the app's private storage): the time, app version, operating system family and version (and, on the desktop, the Python version), the error's type, and the file name, line number, and function name of each step in the app's code that led to it. It never records the error message, values the code was handling, folder paths, passwords, or vault contents. At most 20 records are kept. **Export diagnostics** saves a readable copy where you choose, so you can read it before attaching it to a bug report. Turning the switch off deletes the records.
 - Export vault, Import vault, Send vault, and Receive vault move the encrypted vault file. The passphrase is not inside those transfers.
@@ -32,7 +32,7 @@ The app shows this information under **Settings → About Local Password → Pri
 ## What can leave this device
 
 - **Nothing by default.** Opening, generating, saving, locking, and exporting do not contact a Local Password server. There is no Local Password cloud account.
-- **Optional breach checks (desktop and Android).** If you choose **Check breaches** (on the desktop also **Check breach** on one row), the app contacts Have I Been Pwned’s Pwned Passwords service using k-anonymity: only the first five characters of a SHA-1 password hash are sent. The password, full hash, vault file, and passphrase are never sent. Have I Been Pwned sees the request's IP address, like any web request, and the header `User-Agent: LocalPassword`. Results are kept only until the vault locks. You can stay offline; the vault still works.
+- **Optional breach checks (desktop and Android).** If you choose **Check breaches** (on the desktop also **Check breach** on one row), the app contacts Have I Been Pwned’s Pwned Passwords service using k-anonymity: only the first five characters of a SHA-1 password hash are sent. The password, full hash, vault file, and passphrase are never sent. Recovery words entries are never checked, so nothing about them is sent. Have I Been Pwned sees the request's IP address, like any web request, and the header `User-Agent: LocalPassword`. Results are kept only until the vault locks. You can stay offline; the vault still works.
 - **LAN transfer.** Send vault / Receive vault talk to another device you choose on the same Wi-Fi. That is peer-to-peer for the encrypted file, not an upload to Local Password.
 - **Sync folder.** If you choose a sync folder, each device writes its encrypted vault there as a file named with a random device ID. The app or service that shares the folder (Syncthing, Dropbox, and so on) carries that file under its own privacy policy and can see its name, size, and change times, not its contents. The passphrase and recovery key are never written to the folder.
 - **Browser extension.** The Chrome, Brave, and Firefox extension talks only to the desktop app on the same computer. It receives only the login you approve, writes it into the page you are on, and stores or sends nothing else.

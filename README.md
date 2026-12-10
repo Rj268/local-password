@@ -6,19 +6,19 @@ Website: **https://localpassword.org/** (also [in Spanish](https://localpassword
 
 ## Downloads
 
-- **Desktop:** [Download v1.36.0](https://github.com/Rj268/local-password/releases/tag/v1.36.0). Choose your operating system and read that release's notes.
+- **Desktop:** [Download v1.37.0](https://github.com/Rj268/local-password/releases/tag/v1.37.0). Choose your operating system and read that release's notes.
 - **Android:** [Local Password on Zapstore](https://zapstore.dev/apps/app.localpassword).
 - **Browser extension:** [Chrome Web Store](https://chromewebstore.google.com/detail/local-password/dmadlnapjlnlelfkemhlpomgnifffjkl) for Chrome, Brave and Edge, and [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/local-password/) for Firefox. It needs the desktop app ([how it works](extensions/README.md)).
 
-Published release: **1.36.0** (Android version code **13113**). GitHub downloads include Windows, macOS, Linux (Debian package and AppImage), and the Android APK, plus SHA-256 checksums. Android **1.31.10** is also available on Zapstore.
+Published release: **1.37.0** (Android version code **13114**). GitHub downloads include Windows, macOS, Linux (Debian package and AppImage), and the Android APK, plus SHA-256 checksums. Android **1.31.10** is also available on Zapstore.
 
 Google Play and the GitHub or Zapstore APK are signed with different keys, so one cannot update the other. To switch, use **Export vault** first, then import the vault into the new install ([details](SECURITY.md#checking-a-download)).
 
 | Platform | Package and status |
 | --- | --- |
 | Windows | Extract the entire ZIP and run **Install Local Password**. Python and supporting libraries are bundled. |
-| macOS | Separate macOS 15+ DMGs for Apple Silicon and Intel. Drag the app into Applications. Builds are not Developer ID signed or notarized. |
-| Intel macOS 12+ | Experimental Monterey DMG; validation on a newer runner does not establish compatibility on a real Monterey Mac. |
+| macOS | Separate macOS 15+ DMGs for Apple Silicon and Intel. Drag the app into Applications. From 1.37.0 they are signed with Developer ID and notarized by Apple. |
+| Intel macOS 12+ | Experimental Monterey DMG, signed and notarized like the macOS 15 builds; validation on a newer runner does not establish compatibility on a real Monterey Mac. |
 | Linux | Debian package validated on Ubuntu 22.04 and 24.04. APT installs system dependencies. |
 | Other Linux | From 1.36.0, an AppImage for any 64-bit distribution with glibc 2.35 or newer (Debian 12+, Fedora 36+, Arch, openSUSE Tumbleweed, Mint 21+). Nothing to install; Python and GTK are inside. |
 | Android | Android 8.0+ (API 26), with biometric unlock, passphrase fallback, and Autofill. |
@@ -35,23 +35,18 @@ On other distributions, make the AppImage executable and run it: `chmod +x Local
 - Local password-health estimates and optional breach checks.
 - Light, dark, and system appearance, auto-lock, and clipboard-clearing preferences.
 
-Version 1.36.0 adds Spanish throughout, browser fill set up from the app, a Wi-Fi transfer that keeps the pairing code off the network, Android breach checks, import merging and automatic backups, and a Linux AppImage for distributions beyond Ubuntu. [RELEASE_NOTES.md](RELEASE_NOTES.md) lists every change. Check your installed package's version before relying on these changes.
+Version 1.37.0 signs and notarizes the Mac apps and brings the browser extension to Safari, adds recovery words entries, strengthens key stretching for new vaults, and fixes scrolling and passphrase retry on the desktop. [RELEASE_NOTES.md](RELEASE_NOTES.md) lists every change. Check your installed package's version before relying on these changes.
 
 ## Not supported yet
 
 - **Passkeys (WebAuthn).** Local Password stores passwords and two-factor codes, not passkeys. Passkey support is on the roadmap but not scheduled.
 - **iPhone and iPad.** There is no iOS app, and none is planned for now. Vault files and the sync folder work on Windows, macOS, Linux, and Android only.
-- **Safari before 18.4.** From 1.37.0 the Mac app carries the browser extension for Safari 18.4 or later (macOS 13 Ventura or later). Older Safari versions accept extensions from outside the Mac App Store only with a developer setting that switches off each time Safari quits.
+- **Safari before 18.4.** The Mac app carries the browser extension for Safari 18.4 or later (macOS 13 Ventura or later). Older Safari versions accept extensions from outside the Mac App Store only with a developer setting that switches off each time Safari quits.
 - **Very large vaults.** Every save rewrites the whole vault. About 10,000 logins is the practical ceiling; [Size limits](docs/VAULT_FORMAT.md#size-limits) gives the numbers.
 
 ## Browser integration
 
-The [browser extension](extensions/README.md) fills a login you approve in the desktop app into the current HTTPS page, for Chrome, Chromium, Brave, Edge and Firefox. Every desktop build ships the helper the browser talks to; **Settings → Browser fill** sets it up. Chrome, Brave and Edge install it from the [Chrome Web Store](https://chromewebstore.google.com/detail/local-password/dmadlnapjlnlelfkemhlpomgnifffjkl). Firefox installs it from [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/local-password/). From 1.37.0 the Mac app also carries the extension for Safari 18.4 or later; turn it on in **Safari → Settings → Extensions**.
-
-## Planned for 1.37.0
-
-- **Stronger key stretching** (done on the main branch). New vaults, and vaults whose passphrase is changed, use scrypt N = 2^17, and every save uses the versioned vault format. Every app since 1.36.0 already reads both ([vault format](docs/VAULT_FORMAT.md)); 1.35.0 and earlier cannot, so update every device that shares a vault first.
-- **Wi-Fi transfer version 1 removed** (done on the main branch). 1.36.0 sends and receives with a key exchange that keeps the pairing code off the network, and still talks to 1.32 and earlier. 1.37.0 drops that fallback: an older device is refused with a message to update it.
+The [browser extension](extensions/README.md) fills a login you approve in the desktop app into the current HTTPS page, for Chrome, Chromium, Brave, Edge and Firefox. Every desktop build ships the helper the browser talks to; **Settings → Browser fill** sets it up. Chrome, Brave and Edge install it from the [Chrome Web Store](https://chromewebstore.google.com/detail/local-password/dmadlnapjlnlelfkemhlpomgnifffjkl). Firefox installs it from [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/local-password/). The Mac app also carries the extension for Safari 18.4 or later; turn it on in **Safari → Settings → Extensions**.
 
 ## Privacy and recovery
 

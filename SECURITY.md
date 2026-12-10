@@ -78,7 +78,7 @@ gh attestation verify LocalPassword-1.36.0-android.apk --repo Rj268/local-passwo
 
 Android refuses to update an installed copy with an APK signed by another key, so the Play version and the GitHub or Zapstore version cannot update each other. To switch, use **Export vault**, keep your passphrase or recovery key, uninstall, install from the other source, and import the vault. Uninstalling deletes the vault stored in the app.
 
-None of this is code signing. Windows SmartScreen and macOS Gatekeeper still warn, because the desktop builds have no Authenticode certificate or Apple Developer ID yet.
+None of this is code signing. From 1.37.0 the Mac apps are also signed with the project's Apple Developer ID and notarized by Apple, so Gatekeeper opens them without a warning. The Windows download has no Authenticode certificate yet, so SmartScreen still warns ([code signing policy](docs/CODE_SIGNING.md)).
 
 ## Public distribution status
 

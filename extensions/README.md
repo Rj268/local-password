@@ -97,7 +97,11 @@ unlock, and pages with multiple or embedded login forms.
 A real fill has been run on Linux in Chrome 157 and Firefox 161 with the store
 packages and the open desktop app: popup, unlock, choosing one of two matching
 logins, fill without submit. Both runs used `browser_native.py` from source as
-the host. The Tests workflow loads the extension in Chromium against a local
+the host. In December 2026 a fill was also run in Firefox on Fedora with the
+1.36.0 AppImage and the helper it ships, once **Settings → Browser fill** was
+set up. Snap and Flatpak browsers are still untested.
+
+The Tests workflow loads the extension in Chromium against a local
 HTTPS page, and the Windows and macOS builds check that the bundled helper
 starts and answers. A real fill with the bundled helper on Windows and macOS,
 and in Brave and Edge, is still to be run before the store submissions.
