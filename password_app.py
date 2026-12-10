@@ -1358,6 +1358,9 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         print_button.get_style_context().add_class("secondary")
         print_button.connect("clicked", lambda *_args: self._print_recovery_sheet(recovery_key))
         key_actions.pack_start(print_button, True, True, 0)
+        save_pdf = gtk.Button(label=_("Save as PDF"))
+        save_pdf.get_style_context().add_class("secondary")
+        key_actions.pack_start(save_pdf, True, True, 0)
         copy = gtk.Button(label=_("Copy recovery key"))
         copy.get_style_context().add_class("secondary")
         copy.connect("clicked", lambda *_args: self.on_copy_text(recovery_key))
@@ -1374,6 +1377,32 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         copy_warning.set_max_width_chars(42)
         copy_warning.get_style_context().add_class("hint")
         content.pack_start(copy_warning, False, False, 0)
+        pdf_note = gtk.Label(label="", xalign=0)
+        pdf_note.set_line_wrap(True)
+        pdf_note.set_max_width_chars(42)
+        pdf_note.set_selectable(True)
+        pdf_note.set_no_show_all(True)
+        content.pack_start(pdf_note, False, False, 0)
+
+        def on_save_pdf(*_args) -> None:
+            target = self._choose_recovery_pdf(dialog)
+            if target is None:
+                return
+            if self._print_recovery_sheet(recovery_key, export_to=target):
+                pdf_note.get_style_context().remove_class("danger")
+                pdf_note.get_style_context().add_class("hint")
+                pdf_note.set_text(
+                    _("Saved to {path}. Anyone with this file and your vault file can open the vault. "
+                    "Print it, then delete the file, or keep it on a drive only you can reach, never in "
+                    "a synced or shared folder.").format(path=str(target))
+                )
+            else:
+                pdf_note.get_style_context().remove_class("hint")
+                pdf_note.get_style_context().add_class("danger")
+                pdf_note.set_text(_("Could not save the PDF. Print the sheet or write the key down instead."))
+            pdf_note.show()
+
+        save_pdf.connect("clicked", on_save_pdf)
 
         positions = recovery_check_positions()
         check_page = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=8)
@@ -1431,8 +1460,40 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
                 return True
             problem.set_text(_("Those words do not match the recovery key. Check what you wrote, or go Back to see it."))
 
+    def _choose_recovery_pdf(self, parent) -> Path | None:
+        """Ask where to save the recovery sheet as a PDF. Returns a path ending in .pdf."""
+        gtk = self.gtk
+        chooser = gtk.FileChooserDialog(
+            title=_("Save recovery sheet as PDF"), transient_for=parent, action=gtk.FileChooserAction.SAVE
+        )
+        chooser.add_button(_("Cancel"), gtk.ResponseType.CANCEL)
+        chooser.add_button(_("Save"), gtk.ResponseType.ACCEPT)
+        chooser.set_default_response(gtk.ResponseType.ACCEPT)
+        chooser.set_do_overwrite_confirmation(True)
+        chooser.set_current_name(_("Local Password recovery key") + ".pdf")
+        pdf = gtk.FileFilter()
+        pdf.set_name(_("PDF files"))
+        pdf.add_pattern("*.pdf")
+        pdf.add_pattern("*.PDF")
+        chooser.add_filter(pdf)
+        try:
+            if chooser.run() != gtk.ResponseType.ACCEPT:
+                return None
+            name = chooser.get_filename()
+        finally:
+            chooser.destroy()
+        if not name:
+            return None
+        target = Path(name)
+        if target.suffix.lower() != ".pdf":
+            target = target.with_name(target.name + ".pdf")
+        return target
+
     def _print_recovery_sheet(self, recovery_key: str, export_to: Path | None = None) -> bool:
-        """Print the recovery sheet. No copy is written to disk unless the user prints to a file."""
+        """Print the recovery sheet, or with [export_to] save it as a PDF readable only by this user.
+
+        No copy is written to disk unless the user saves a PDF or prints to a file.
+        """
         gtk = self.gtk
         sheet = recovery_sheet_text(recovery_key)
         operation = gtk.PrintOperation()
@@ -1459,6 +1520,10 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         operation.connect("draw-page", draw_page)
         try:
             if export_to is not None:
+                if os.name != "nt":
+                    # Owner-only from the start: the sheet opens the vault on its own.
+                    os.close(os.open(export_to, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600))
+                    os.chmod(export_to, 0o600)
                 operation.set_export_filename(str(export_to))
                 result = operation.run(gtk.PrintOperationAction.EXPORT, None)
             else:
