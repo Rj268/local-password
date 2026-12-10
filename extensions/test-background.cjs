@@ -150,6 +150,31 @@ test('closing the native host releases the request', async () => {
   assert.equal(fixture.timers.size, 0);
 });
 
+test('a helper that cannot be started is a connection failure, not a cancel', async () => {
+  // Firefox: the port's error property ("No such native application …").
+  const firefox = setup({held: true});
+  const firefoxPending = send(firefox, 'fill');
+  await tick();
+  const port = firefox.ports[0];
+  port.error = new Error('No such native application app.localpassword.browser');
+  port.onDisconnect.emit(port);
+  assert.equal((await firefoxPending).error, 'connection_failed');
+  // Chrome: runtime.lastError while onDisconnect runs.
+  const chrome = setup({held: true});
+  const chromePending = send(chrome, 'fill');
+  await tick();
+  chrome.context.chrome.runtime.lastError = {message: 'Specified native messaging host not found.'};
+  chrome.ports[0].onDisconnect.emit(chrome.ports[0]);
+  delete chrome.context.chrome.runtime.lastError;
+  assert.equal((await chromePending).error, 'connection_failed');
+  // A helper that closes cleanly (its window was cancelled) stays a cancel.
+  const closed = setup({held: true});
+  const closedPending = send(closed, 'fill');
+  await tick();
+  closed.ports[0].onDisconnect.emit(closed.ports[0]);
+  assert.equal((await closedPending).error, 'cancelled');
+});
+
 test('cancelling after approval but before tab validation prevents injection', async () => {
   const fixture = setup({held: true});
   let release;

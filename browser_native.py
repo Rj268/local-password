@@ -141,32 +141,6 @@ def choose_login(origin):
     status.set_xalign(0)
     status.set_max_width_chars(48)
     box.pack_start(status, False, False, 8)
-    dialog.show_all()
-    if dialog.run() != Gtk.ResponseType.OK:
-        dialog.destroy()
-        return {'ok': False, 'error': 'cancelled'}
-    passphrase = secret.get_text()
-    secret.set_text('')
-    secret.set_sensitive(False)
-    unlock.set_sensitive(False)
-    status.set_text(_('Unlocking your local vault…'))
-    # The expensive key derivation must not freeze the approval window.
-    executor = concurrent.futures.ThreadPoolExecutor(max_workers=1)
-    future = executor.submit(app.open_vault, passphrase)
-    del passphrase
-    def ready():
-        if not future.done():
-            return True
-        dialog.response(Gtk.ResponseType.APPLY)
-        return False
-    timer = GLib.timeout_add(100, ready)
-    response = dialog.run()
-    if response != Gtk.ResponseType.APPLY:
-        GLib.source_remove(timer)
-        dialog.destroy()
-        executor.shutdown(wait=True)
-        return {'ok': False, 'error': 'cancelled'}
-    executor.shutdown(wait=True)
     def show_problem(text):
         status.set_text(text)
         secret.hide()
@@ -175,11 +149,47 @@ def choose_login(origin):
         unlock.set_sensitive(True)
         dialog.run()
         dialog.destroy()
-    try:
-        _key, items = future.result()
-    except Exception:
-        show_problem(_('The vault could not be unlocked. Check your passphrase or recovery key, then try again from the browser.'))
-        return {'ok': False, 'error': 'unlock_failed'}
+
+    dialog.show_all()
+    while True:
+        if dialog.run() != Gtk.ResponseType.OK:
+            dialog.destroy()
+            return {'ok': False, 'error': 'cancelled'}
+        passphrase = secret.get_text()
+        secret.set_text('')
+        secret.set_sensitive(False)
+        unlock.set_sensitive(False)
+        status.set_text(_('Unlocking your local vault…'))
+        # The expensive key derivation must not freeze the approval window.
+        executor = concurrent.futures.ThreadPoolExecutor(max_workers=1)
+        future = executor.submit(app.open_vault, passphrase)
+        del passphrase
+        def ready():
+            if not future.done():
+                return True
+            dialog.response(Gtk.ResponseType.APPLY)
+            return False
+        timer = GLib.timeout_add(100, ready)
+        response = dialog.run()
+        if response != Gtk.ResponseType.APPLY:
+            GLib.source_remove(timer)
+            dialog.destroy()
+            executor.shutdown(wait=True)
+            return {'ok': False, 'error': 'cancelled'}
+        executor.shutdown(wait=True)
+        try:
+            _key, items = future.result()
+        except ValueError as exc:
+            # A wrong passphrase or recovery key: say so and keep the window open.
+            status.set_text(_('{reason} Try again, or cancel.').format(reason=str(exc)))
+            secret.set_sensitive(True)
+            unlock.set_sensitive(True)
+            secret.grab_focus()
+            continue
+        except Exception:
+            show_problem(_('The vault could not be unlocked. Check your passphrase or recovery key, then try again from the browser.'))
+            return {'ok': False, 'error': 'unlock_failed'}
+        break
     candidates = [item for item in items if matches(item, origin)]
     if not candidates:
         show_problem(_('No saved login matches this exact site. Add its full HTTPS URL to the entry in your desktop vault.'))

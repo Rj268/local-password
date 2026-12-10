@@ -36,8 +36,8 @@
     "description": "Status after a fill."
   },
   "popupNoBridge": {
-    "message": "No se pudo conectar. Comprueba que el puente del navegador de Local Password esté instalado.",
-    "description": "Status when the desktop helper is missing."
+    "message": "No se pudo conectar con la app Local Password. En la app de escritorio, abre Ajustes → Relleno en el navegador y selecciona Configurar el relleno en el navegador; luego vuelve a intentarlo.",
+    "description": "Status when the browser cannot start the desktop helper: browser fill is not set up for this browser."
   },
   "popupNoConnection": {
     "message": "No se pudo conectar con Local Password.",

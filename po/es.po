@@ -3119,3 +3119,24 @@ msgid ""
 "The other device refused the connection. "
 "If it has Local Password 1.32 or earlier, update it, then try again."
 msgstr "El otro dispositivo rechazó la conexión. Si tiene Local Password 1.32 o anterior, actualízalo y vuelve a intentarlo."
+
+msgid "Unlocking…"
+msgstr "Desbloqueando…"
+
+msgid "{reason} Try again, or cancel."
+msgstr "{reason} Vuelve a intentarlo o cancela."
+
+msgid "Save as PDF"
+msgstr "Guardar como PDF"
+
+msgid "Save recovery sheet as PDF"
+msgstr "Guardar la hoja de recuperación como PDF"
+
+msgid "PDF files"
+msgstr "Archivos PDF"
+
+msgid "Saved to {path}. Anyone with this file and your vault file can open the vault. Print it, then delete the file, or keep it on a drive only you can reach, never in a synced or shared folder."
+msgstr "Guardado en {path}. Cualquiera que tenga este archivo y el archivo de tu bóveda puede abrir la bóveda. Imprímelo y luego borra el archivo, o guárdalo en una unidad a la que solo tú puedas acceder, nunca en una carpeta sincronizada o compartida."
+
+msgid "Could not save the PDF. Print the sheet or write the key down instead."
+msgstr "No se pudo guardar el PDF. Imprime la hoja o anota la clave."

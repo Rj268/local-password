@@ -48,10 +48,12 @@ function nativeLogin(request, origin) {
       resolve(result);
     };
     const onMessage = result => finish(result);
-    const onDisconnect = () => {
-      // Read lastError here so an expected closed host does not leave an unchecked error.
+    const onDisconnect = closed => {
+      // Chrome reports a failed connection in runtime.lastError, Firefox in the port's own
+      // error property. Read lastError either way so a closed host leaves no unchecked error.
       const lastError = api.runtime.lastError;
-      finish({ok: false, error: lastError ? "connection_failed" : "cancelled"});
+      const failed = lastError || closed?.error;
+      finish({ok: false, error: failed ? "connection_failed" : "cancelled"});
     };
     const timer = setTimeout(() => {
       request.cancelled = true;

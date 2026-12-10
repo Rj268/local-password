@@ -138,6 +138,8 @@ section > .wrap > p.intro { color: var(--muted); max-width: 46rem; margin: 0 0 2
 .card.ext { margin-top: 1rem; flex-direction: row; align-items: center; justify-content: space-between; gap: 1rem 2rem; }
 .card.ext .get { margin: 0; padding: 0; flex: none; flex-direction: column; flex-wrap: nowrap; min-width: 15rem; }
 .card.ext .get .button { width: 100%; }
+.card.ext ol.steps { margin: .75rem 0 0; padding-left: 1.4rem; }
+.card.ext ol.steps li { margin: .25rem 0; }
 
 /* Support */
 .give { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; max-width: 72rem; }

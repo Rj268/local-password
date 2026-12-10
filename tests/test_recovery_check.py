@@ -152,6 +152,41 @@ class RecoveryDialogTests(unittest.TestCase):
         result, _pages = self.run_script(self.respond(self.gtk.ResponseType.CANCEL))
         self.assertFalse(result)
 
+    def test_save_as_pdf_writes_a_private_sheet_and_says_where(self) -> None:
+        target = Path(self.directory.name) / "Recovery"  # the .pdf ending is added
+        notes = []
+
+        def save(dialog):
+            button = next(
+                w for w in self.descendants(dialog) if isinstance(w, self.gtk.Button) and w.get_label() == "Save as PDF"
+            )
+            with patch.object(self.window, "_choose_recovery_pdf", return_value=target.with_suffix(".pdf")):
+                button.clicked()
+            notes.extend(
+                w.get_text() for w in self.descendants(dialog) if isinstance(w, self.gtk.Label) and w.get_text().startswith("Saved to")
+            )
+            return self.gtk.ResponseType.CANCEL
+
+        result, _pages = self.run_script(save)
+        self.assertFalse(result)
+        saved = target.with_suffix(".pdf")
+        self.assertTrue(saved.read_bytes().startswith(b"%PDF"))
+        if os.name != "nt":
+            self.assertEqual(saved.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(len(notes), 1)
+        self.assertIn(str(saved), notes[0])
+        self.assertIn("never in a synced or shared folder", notes[0])
+
+    def test_the_pdf_chooser_adds_the_pdf_ending(self) -> None:
+        chosen = str(Path(self.directory.name) / "my sheet")
+
+        with patch.object(self.gtk.FileChooserDialog, "run", lambda _self: self.gtk.ResponseType.ACCEPT), patch.object(
+            self.gtk.FileChooserDialog, "get_filename", lambda _self: chosen
+        ):
+            self.assertEqual(self.window._choose_recovery_pdf(self.window.window), Path(chosen + ".pdf"))
+        with patch.object(self.gtk.FileChooserDialog, "run", lambda _self: self.gtk.ResponseType.CANCEL):
+            self.assertIsNone(self.window._choose_recovery_pdf(self.window.window))
+
     def test_recovery_sheet_prints(self) -> None:
         target = Path(self.directory.name) / "sheet.pdf"
         self.assertTrue(self.window._print_recovery_sheet(KEY, export_to=target))

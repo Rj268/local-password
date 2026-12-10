@@ -868,16 +868,31 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
             controllers.append(press)
         except (AttributeError, TypeError):
             pass
-        scroll_class = getattr(gtk, "EventControllerScroll", None)
-        if scroll_class is not None:
-            try:
-                scroll = scroll_class.new(window, gtk.EventControllerScrollFlags.BOTH_AXES)
-                scroll.set_propagation_phase(gtk.PropagationPhase.CAPTURE)
-                scroll.connect("scroll", self._note_activity)
-                controllers.append(scroll)
-            except (AttributeError, TypeError):
-                pass
+        self._watch_scrolling()
         window._lp_activity_controllers = controllers
+
+    def _watch_scrolling(self) -> None:
+        """Count scrolling in any window as activity, without taking the scroll away.
+
+        A capture-phase Gtk.EventControllerScroll on the window would see every scroll,
+        but in GTK 3 it also stops the event there, so lists stopped moving with a mouse
+        wheel or trackpad. Look at events on their way into GTK instead, then hand each
+        one on unchanged.
+        """
+        if getattr(self, "_lp_scroll_hook", False):
+            return
+        gtk, gdk = self.gtk, self.gdk
+
+        def hook(event, *_data) -> None:
+            if event.type == gdk.EventType.SCROLL:
+                self._note_activity()
+            gtk.main_do_event(event)
+
+        try:
+            gdk.event_handler_set(hook)
+        except (AttributeError, TypeError):
+            return
+        self._lp_scroll_hook = True
 
     def _open_modal_windows(self) -> list:
         return [
@@ -1187,7 +1202,15 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         self.header_lock_button.hide()
         self.vault_status.set_text(_("No vault yet"))
 
-    def _prompt_passphrase(self, *, confirm: bool, message: str | None = None) -> str | None:
+    def _prompt_passphrase(
+        self, *, confirm: bool, message: str | None = None, attempt: Callable[[str], None] | None = None
+    ) -> str | None:
+        """Ask for a passphrase. With [attempt], the window stays open until it accepts one.
+
+        [attempt] gets each passphrase and raises ValueError with the reason when it is
+        wrong; the reason shows in the window, which stays open for another try. Cancel
+        still closes it and returns None.
+        """
         gtk = self.gtk
         dialog = gtk.Dialog(title=_("Local Password"), transient_for=self.window, modal=True)
         self._match_dialog(dialog)
@@ -1272,6 +1295,25 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
             if first != second:
                 problem.set_text(_("Those passphrases do not match."))
                 continue
+            if attempt is not None:
+                # Unlocking takes a moment; say so before the key derivation runs.
+                problem.get_style_context().remove_class("danger")
+                problem.set_text(_("Unlocking…"))
+                dialog.set_sensitive(False)
+                while gtk.events_pending():
+                    gtk.main_iteration_do(False)
+                try:
+                    attempt(first)
+                except ValueError as exc:
+                    dialog.set_sensitive(True)
+                    problem.get_style_context().add_class("danger")
+                    problem.set_text(_("{reason} Try again, or cancel.").format(reason=str(exc)))
+                    entry.grab_focus()
+                    entry.select_region(0, -1)
+                    continue
+                except Exception:
+                    dialog.destroy()
+                    raise
             dialog.destroy()
             return first
 
@@ -1316,6 +1358,9 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         print_button.get_style_context().add_class("secondary")
         print_button.connect("clicked", lambda *_args: self._print_recovery_sheet(recovery_key))
         key_actions.pack_start(print_button, True, True, 0)
+        save_pdf = gtk.Button(label=_("Save as PDF"))
+        save_pdf.get_style_context().add_class("secondary")
+        key_actions.pack_start(save_pdf, True, True, 0)
         copy = gtk.Button(label=_("Copy recovery key"))
         copy.get_style_context().add_class("secondary")
         copy.connect("clicked", lambda *_args: self.on_copy_text(recovery_key))
@@ -1332,6 +1377,32 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         copy_warning.set_max_width_chars(42)
         copy_warning.get_style_context().add_class("hint")
         content.pack_start(copy_warning, False, False, 0)
+        pdf_note = gtk.Label(label="", xalign=0)
+        pdf_note.set_line_wrap(True)
+        pdf_note.set_max_width_chars(42)
+        pdf_note.set_selectable(True)
+        pdf_note.set_no_show_all(True)
+        content.pack_start(pdf_note, False, False, 0)
+
+        def on_save_pdf(*_args) -> None:
+            target = self._choose_recovery_pdf(dialog)
+            if target is None:
+                return
+            if self._print_recovery_sheet(recovery_key, export_to=target):
+                pdf_note.get_style_context().remove_class("danger")
+                pdf_note.get_style_context().add_class("hint")
+                pdf_note.set_text(
+                    _("Saved to {path}. Anyone with this file and your vault file can open the vault. "
+                    "Print it, then delete the file, or keep it on a drive only you can reach, never in "
+                    "a synced or shared folder.").format(path=str(target))
+                )
+            else:
+                pdf_note.get_style_context().remove_class("hint")
+                pdf_note.get_style_context().add_class("danger")
+                pdf_note.set_text(_("Could not save the PDF. Print the sheet or write the key down instead."))
+            pdf_note.show()
+
+        save_pdf.connect("clicked", on_save_pdf)
 
         positions = recovery_check_positions()
         check_page = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=8)
@@ -1389,8 +1460,40 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
                 return True
             problem.set_text(_("Those words do not match the recovery key. Check what you wrote, or go Back to see it."))
 
+    def _choose_recovery_pdf(self, parent) -> Path | None:
+        """Ask where to save the recovery sheet as a PDF. Returns a path ending in .pdf."""
+        gtk = self.gtk
+        chooser = gtk.FileChooserDialog(
+            title=_("Save recovery sheet as PDF"), transient_for=parent, action=gtk.FileChooserAction.SAVE
+        )
+        chooser.add_button(_("Cancel"), gtk.ResponseType.CANCEL)
+        chooser.add_button(_("Save"), gtk.ResponseType.ACCEPT)
+        chooser.set_default_response(gtk.ResponseType.ACCEPT)
+        chooser.set_do_overwrite_confirmation(True)
+        chooser.set_current_name(_("Local Password recovery key") + ".pdf")
+        pdf = gtk.FileFilter()
+        pdf.set_name(_("PDF files"))
+        pdf.add_pattern("*.pdf")
+        pdf.add_pattern("*.PDF")
+        chooser.add_filter(pdf)
+        try:
+            if chooser.run() != gtk.ResponseType.ACCEPT:
+                return None
+            name = chooser.get_filename()
+        finally:
+            chooser.destroy()
+        if not name:
+            return None
+        target = Path(name)
+        if target.suffix.lower() != ".pdf":
+            target = target.with_name(target.name + ".pdf")
+        return target
+
     def _print_recovery_sheet(self, recovery_key: str, export_to: Path | None = None) -> bool:
-        """Print the recovery sheet. No copy is written to disk unless the user prints to a file."""
+        """Print the recovery sheet, or with [export_to] save it as a PDF readable only by this user.
+
+        No copy is written to disk unless the user saves a PDF or prints to a file.
+        """
         gtk = self.gtk
         sheet = recovery_sheet_text(recovery_key)
         operation = gtk.PrintOperation()
@@ -1417,6 +1520,10 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         operation.connect("draw-page", draw_page)
         try:
             if export_to is not None:
+                if os.name != "nt":
+                    # Owner-only from the start: the sheet opens the vault on its own.
+                    os.close(os.open(export_to, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600))
+                    os.chmod(export_to, 0o600)
                 operation.set_export_filename(str(export_to))
                 result = operation.run(gtk.PrintOperationAction.EXPORT, None)
             else:
@@ -1433,12 +1540,20 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         plain = saved_passwords_path()
         try:
             if vault.exists():
-                phrase = self._prompt_passphrase(confirm=False, message=message)
+                opened: dict = {}
+
+                def attempt(secret: str) -> None:
+                    blob = read_vault_blob()
+                    opened["blob"] = blob
+                    opened["material"], opened["items"] = open_vault_bytes(secret, blob)
+
+                phrase = self._prompt_passphrase(confirm=False, message=message, attempt=attempt)
                 if phrase is None:
                     self.status.set_text(_("Not saved. The vault stays locked."))
                     return False
-                blob = read_vault_blob()
-                material, items = open_vault_bytes(phrase, blob)
+                if "material" not in opened:  # a prompt that returned without trying it
+                    attempt(phrase)
+                blob, material, items = opened["blob"], opened["material"], opened["items"]
                 opened_fingerprint = hashlib.sha256(blob).hexdigest()
                 rewritten = False
                 if not material.recovery_wrap:
@@ -1548,20 +1663,33 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
             return {"ok": False, "error": "no_matching_login"}
         session = self._browser_session
         if self.vault_key is None or not session.active:
-            phrase = self._prompt_passphrase(
-                confirm=False,
-                message=_("A browser asks for a saved login for {origin}. Enter the passphrase or the recovery key.").format(origin=origin),
-            )
+            opened: dict = {}
+
+            def attempt(phrase: str) -> None:
+                blob = read_vault_blob()
+                opened["blob"] = blob
+                opened["material"], opened["items"] = open_vault_bytes(phrase, blob)
+
+            try:
+                phrase = self._prompt_passphrase(
+                    confirm=False,
+                    message=_("A browser asks for a saved login for {origin}. Enter the passphrase or the recovery key.").format(origin=origin),
+                    attempt=attempt,
+                )
+            except OSError:
+                self.status.set_text(_("The vault could not be unlocked for the browser. Check your passphrase or recovery key, then try again from the browser."))
+                return {"ok": False, "error": "unlock_failed"}
             if phrase is None:
                 return {"ok": False, "error": "cancelled"}
             try:
-                blob = read_vault_blob()
-                material, items = open_vault_bytes(phrase, blob)
+                if "material" not in opened:  # a prompt that returned without trying it
+                    attempt(phrase)
             except (ValueError, OSError):
                 self.status.set_text(_("The vault could not be unlocked for the browser. Check your passphrase or recovery key, then try again from the browser."))
                 return {"ok": False, "error": "unlock_failed"}
             finally:
                 del phrase
+            blob, material, items = opened["blob"], opened["material"], opened["items"]
             if self.vault_key is None:
                 self.vault_key = material
                 self._vault_fingerprint = hashlib.sha256(blob).hexdigest()

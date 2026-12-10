@@ -12,13 +12,18 @@ For 1.37.0. Highlights are written when the release is cut.
 - The browser extension is in the [Chrome Web Store](https://chromewebstore.google.com/detail/local-password/dmadlnapjlnlelfkemhlpomgnifffjkl) for Chrome, Brave and Edge, and on [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/local-password/) for Firefox; the website, README and guides link to both.
 - Windows: a Microsoft Store package (MSIX) is built alongside the ZIP, ready for a Store submission. The Store copy gets its updates from the Store, registers browser fill through an app alias so it survives updates, and keeps the vault in the same folder as the ZIP, so uninstalling it does not delete your passwords.
 - The Mac builds can be signed with Developer ID and notarized by Apple, so macOS opens them without a warning, once the signing secrets are in place.
+- Desktop: **Save as PDF** next to **Print recovery sheet**, so the recovery key can be kept as a file without a PDF printer. The file is readable only by your user account, and the window says where it went and to keep it out of synced or shared folders.
 
 #### Changed
 
+- Desktop: a wrong passphrase or recovery key no longer closes the unlock window, or the approval window a browser opens. It says what was wrong and lets you try again; **Cancel** still closes it.
+- Browser extension: when it cannot reach the app, it now says to open **Settings → Browser fill** in the desktop app and select **Set up browser fill**. The website and the store descriptions list that step first.
 - Vaults are saved in the versioned layout that 1.36.0 introduced for reading. 1.36.0 opens everything 1.37.0 saves; 1.35.0 and earlier do not, and report the vault as damaged without changing it. Update every device that shares a vault (sync folder, Wi-Fi transfer or **Export vault**) to 1.36.0 or later first.
 
 #### Fixed
 
+- Desktop: pages scroll again with a mouse wheel or trackpad. Since 1.32.0 they moved only by dragging the scroll bar, because the watcher that keeps auto-lock from locking while you scroll was also stopping the scroll.
+- Firefox: when the extension could not reach Local Password's browser fill helper, for example because **Settings → Browser fill** was not turned on for Firefox, the popup said "Cancelled. Nothing was filled." It now says it could not connect and to check the browser fill setup, as Chrome, Brave and Edge already did.
 - Android: a phone that ran out of memory while unlocking said the passphrase was wrong. It now says the phone does not have enough free memory. The app also asks Android for a larger memory allowance.
 
 #### Security
