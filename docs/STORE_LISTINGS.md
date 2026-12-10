@@ -94,39 +94,81 @@ temporary add-on. Brave has not been tried.
 
 ## Microsoft Store
 
-Not submitted yet. The name **LocalPassword** is reserved (Store ID
-`9PNZ4D9WFZRQ`) until 10 March 2027; submit before then.
+Submission 1 (version 1.37.0) went to certification on 10 December 2026 with
+**Private audience** visibility, so only the maintainer's account can install
+it. After testing the Store copy (vault opens, browser fill works, uninstalling
+keeps `%LOCALAPPDATA%\local-password`), a new submission switches visibility to
+Public. The name **LocalPassword** is reserved (Store ID `9PNZ4D9WFZRQ`).
 [packaging/windows/msix/README.md](../packaging/windows/msix/README.md) has the
 upload steps.
 
+- **Pricing:** choose **Free** from the Retail price list; a typed `0` is
+  rejected. No in-app purchases. The Support links in the app are voluntary
+  donations that give nothing in return, which Store policy 10.8.2 allows
+  through a third-party payment page (PayPal).
 - **Category:** Security (or Utilities & tools).
-- **Privacy policy URL:** `https://github.com/Rj268/local-password/blob/main/PRIVACY.md`
+- **Privacy policy:** Yes, `https://github.com/Rj268/local-password/blob/main/PRIVACY.md`
 - **Website:** `https://localpassword.org`
-- **Support contact:** rj268.dev@proton.me
-- **Age rating:** answer the questionnaire as for Google Play: no violence,
-  user content, purchases or location; the app can reach the internet only for
-  the optional breach and update checks.
-- **Pricing:** free. No in-app purchases. The Support links in the app are
-  voluntary donations that give nothing in return, which Store policy 10.8.2
-  allows through a third-party payment page (PayPal).
-- **Screenshots:** at least one desktop screenshot of 1366×768 or larger, in
-  English and Spanish. `site/shots/browser-fill-approval.jpg` (1280×800) is too
-  small; take new ones of the Vault and Create pages.
+- **Support contact:** rj268.dev@proton.me. Leave phone and address empty; they
+  are shown publicly.
+- **Product declarations:** untick automatic OneDrive backups (the vault is not
+  in the app's data folder) and recording/broadcasting clips.
+- **Age ratings:** All Other App Types. No violence, user content, purchases,
+  location sharing, ads or unrestricted web access; the app reaches the
+  internet only for the optional breach and update checks.
+- **Packages:** Windows 10/11 Desktop only.
+- **Screenshots:** PNG only, at least one desktop screenshot of 1366×768 or
+  larger per language. Submission 1 used five per language (Dashboard, Vault
+  with one login open, Create with characters, Create with words, Settings) at
+  1440×900, made with sample logins. Store logos: 9:16 poster art and 1:1 box
+  art made from `packaging/branding/app-icon.png` on the site's green.
+- **Supplemental fields:** short description, keywords, copyright and license
+  terms below; leave short title and voice title empty (Xbox only).
 
-### Restricted capability: unvirtualizedResources
+### Restricted capabilities
 
-Partner Center asks why the package needs it. Paste:
+Partner Center asks why the package needs each one, in boxes of at most 500
+characters. Paste:
 
-> Local Password is an offline password manager. It keeps the user's encrypted
-> vault, its backups and settings in %LOCALAPPDATA%\local-password, the same
-> folder the standalone Windows build uses, and registers its browser fill
-> helper under each browser's NativeMessagingHosts registry key and in
-> %LOCALAPPDATA%\LocalPasswordBrowser. Without this capability Windows would
-> hide those writes in the package's private copy: browsers could not find the
-> helper, and uninstalling the app would silently delete the user's only copy
-> of their passwords. The package exempts only those two folders and the
-> browsers' NativeMessagingHosts keys (Windows 11); everything else the app
-> writes stays virtualized.
+**runFullTrust**
+
+```
+Local Password is a classic Win32 desktop app (Python and GTK 3, built with PyInstaller), not a UWP app, so it runs full trust like other desktop programs. It writes its encrypted vault with normal file APIs and starts a small helper (local-password-browser.exe) that browsers launch via native messaging for the optional browser extension. No admin rights or system-wide changes.
+```
+
+**unvirtualizedResources**
+
+```
+Offline password manager. It keeps the encrypted vault, backups and settings in %LOCALAPPDATA%\local-password (as the non-Store build does) and registers its browser helper in browsers' NativeMessagingHosts keys and %LOCALAPPDATA%\LocalPasswordBrowser. Virtualized, browsers can't find the helper and uninstalling deletes the user's only copy of their passwords. Only these paths are exempt.
+```
+
+### Additional testing information
+
+Testers see this; customers do not.
+
+```
+No account, sign-in or test credentials are needed. Everything works offline.
+
+To test: open Local Password, choose to create a new vault, pick any passphrase, write down (or skip past) the recovery key shown, then use Create to generate a password and Save to Vault. The Vault page lists saved logins; Settings has appearance, clipboard, auto-lock, export and backups.
+
+The only network use is optional and off until the user turns it on: a breach check (sends five characters of a SHA-1 hash to api.pwnedpasswords.com) and an update check (asks api.github.com for the latest release). Browser fill needs the free Local Password extension for Chrome, Edge or Firefox plus Settings > Browser fill in the app; it is optional for testing.
+
+Uninstalling deliberately keeps the user's vault in %LOCALAPPDATA%\local-password so passwords are never lost; this is explained in the restricted capability notes.
+```
+
+### Short description, keywords, copyright
+
+- **Short description (English):** An offline password manager and password
+  generator. Your logins stay in an encrypted vault on your own computer: no
+  account, no server, no tracking. Free and open source.
+- **Short description (Spanish):** Gestor y generador de contraseñas sin
+  conexión. Tus inicios de sesión quedan en una bóveda cifrada en tu propio
+  equipo: sin cuenta, sin servidor y sin rastreo. Gratis y de código abierto.
+- **Keywords:** at most 7, and 21 words across all of them.
+- **Copyright:** Copyright (c) 2026 Ronnie Samuel
+- **Additional license terms:** Local Password is free and open-source software
+  under the MIT License:
+  https://github.com/Rj268/local-password/blob/main/LICENSE
 
 ### Description (English)
 

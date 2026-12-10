@@ -75,6 +75,18 @@ class ManifestTests(unittest.TestCase):
         capabilities = {c.get("Name") for c in root.iterfind(".//rescap:Capability", NS)}
         self.assertEqual(capabilities, {"runFullTrust", "unvirtualizedResources"})
 
+    def test_each_restricted_capability_has_an_answer_that_fits_partner_center(self) -> None:
+        # Partner Center cuts these answers off at 500 characters.
+        import re
+
+        listings = (ROOT / "docs" / "STORE_LISTINGS.md").read_text(encoding="utf-8")
+        answers = dict(re.findall(r"\*\*(\w+)\*\*\n\n```\n(.*?)\n```", listings, re.S))
+        capabilities = {c.get("Name") for c in manifest().iterfind(".//rescap:Capability", NS)}
+        for name in capabilities:
+            with self.subTest(capability=name):
+                self.assertIn(name, answers)
+                self.assertLessEqual(len(answers[name]), 500)
+
     def test_the_browser_helper_alias_matches_the_app(self) -> None:
         root = manifest()
         alias = root.find(".//desktop:ExecutionAlias", NS)
