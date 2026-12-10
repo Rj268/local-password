@@ -6,6 +6,7 @@ These checks run everywhere and keep the manifest in step with the code.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import struct
@@ -21,6 +22,14 @@ import vault_store
 
 ROOT = Path(__file__).resolve().parents[1]
 MSIX = ROOT / "packaging" / "windows" / "msix"
+
+
+def publisher_id(publisher: str) -> str:
+    """The 13-character publisher ID Windows puts in a package family name."""
+    digest = hashlib.sha256(publisher.encode("utf-16-le")).digest()[:8]
+    bits = int.from_bytes(digest, "big") << 1
+    alphabet = "0123456789abcdefghjkmnpqrstvwxyz"
+    return "".join(alphabet[(bits >> (5 * (12 - i))) & 31] for i in range(13))
 NS = {
     "f": "http://schemas.microsoft.com/appx/manifest/foundation/windows10",
     "uap": "http://schemas.microsoft.com/appx/manifest/uap/windows10",
@@ -96,16 +105,22 @@ class ManifestTests(unittest.TestCase):
 
     def test_identity_tokens_and_test_identity(self) -> None:
         text = (MSIX / "AppxManifest.xml.in").read_text(encoding="utf-8")
-        for token in ("@NAME@", "@PUBLISHER@", "@PUBLISHER_DISPLAY_NAME@", "@VERSION@"):
+        for token in ("@NAME@", "@DISPLAY_NAME@", "@PUBLISHER@", "@PUBLISHER_DISPLAY_NAME@", "@VERSION@"):
             self.assertIn(token, text)
         ids = json.loads((MSIX / "identity.json").read_text(encoding="utf-8"))
         self.assertTrue(ids["test"]["publisher"].startswith("CN="))
         store = ids["store"]
-        # Either all three Store values are filled in from Partner Center, or none.
-        filled = [bool(store[key]) for key in ("name", "publisher", "publisher_display_name")]
-        self.assertIn(filled, ([True] * 3, [False] * 3))
+        # Either all the Store values are filled in from Partner Center, or none.
+        filled = [bool(store[key]) for key in ("name", "publisher", "publisher_display_name", "display_name")]
+        self.assertIn(filled, ([True] * 4, [False] * 4))
         if store["publisher"]:
             self.assertTrue(store["publisher"].startswith("CN="))
+            # Partner Center shows the package family name, whose suffix Windows
+            # derives from the publisher; a mistyped publisher would not match.
+            self.assertEqual(
+                store["package_family_name"],
+                f"{store['name']}_{publisher_id(store['publisher'])}",
+            )
 
 
 class StoreCopyTests(unittest.TestCase):

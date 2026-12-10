@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   The Microsoft Store package of the Windows app. build_msix.ps1 fills in the
-  @NAME@, @PUBLISHER@, @PUBLISHER_DISPLAY_NAME@ and @VERSION@ tokens.
+  @NAME@, @DISPLAY_NAME@, @PUBLISHER@, @PUBLISHER_DISPLAY_NAME@ and
+  @VERSION@ tokens. @DISPLAY_NAME@ is the name reserved in Partner Center; the
+  Start menu entry keeps the name "Local Password".
 
   Virtualization: by default Windows hides a packaged app's new files under
   AppData and its HKCU registry writes in a private copy, and deletes them when
@@ -28,7 +30,7 @@
   IgnorableNamespaces="uap uap3 desktop desktop6 rescap virtualization">
   <Identity Name="@NAME@" Publisher="@PUBLISHER@" Version="@VERSION@" ProcessorArchitecture="x64"/>
   <Properties>
-    <DisplayName>Local Password</DisplayName>
+    <DisplayName>@DISPLAY_NAME@</DisplayName>
     <PublisherDisplayName>@PUBLISHER_DISPLAY_NAME@</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
     <desktop6:RegistryWriteVirtualization>disabled</desktop6:RegistryWriteVirtualization>
