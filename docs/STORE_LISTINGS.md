@@ -3,6 +3,8 @@
 The browser extension is published on the Chrome Web Store and Firefox
 Add-ons. The other packages and texts are ready for the project owner to upload
 from their own developer accounts; each store then runs its own review.
+Search engines, directories and announcement posts are in
+[Getting found](PROMOTION.md).
 
 | Store | Package | Listing text |
 | --- | --- | --- |
