@@ -35,7 +35,7 @@ class RecoveryWordsTest {
         val words = SavedPassword(
             "Wallet",
             "abandon ability able",
-            extras = RecoveryWords.marked(mapOf("note" to "kept")),
+            extras = RecoveryWords.marked(mapOf("note" to "kept"))
         )
         val login = SavedPassword("Mail", "abandon ability able")
         val reopened = listOf(words, login).map { Vault.entryOf(Vault.entryJson(it)) }
