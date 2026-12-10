@@ -19,6 +19,7 @@ For 1.37.0. Highlights are written when the release is cut.
 
 #### Fixed
 
+- Firefox: when the extension could not reach Local Password's browser fill helper, for example because **Settings → Browser fill** was not turned on for Firefox, the popup said "Cancelled. Nothing was filled." It now says it could not connect and to check the browser fill setup, as Chrome, Brave and Edge already did.
 - Android: a phone that ran out of memory while unlocking said the passphrase was wrong. It now says the phone does not have enough free memory. The app also asks Android for a larger memory allowance.
 
 #### Security
