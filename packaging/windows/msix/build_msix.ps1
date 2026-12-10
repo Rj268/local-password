@@ -6,11 +6,15 @@
 #                    signs it. Needs the values in identity.json.
 #   -Identity test   the same files under a test identity, which CI signs with a
 #                    throwaway certificate, installs and uninstalls.
+#   -Probe EXE       test identity only: adds EXE with the alias
+#                    LocalPasswordMsixProbe.exe, so test_msix.ps1 can write
+#                    files and registry keys from a real process of the package.
 param(
     [ValidateSet("store", "test")]
     [string]$Identity = "test",
     [string]$Source = "dist\windows\LocalPassword",
-    [string]$Out = "dist\windows\store"
+    [string]$Out = "dist\windows\store",
+    [string]$Probe = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -24,6 +28,9 @@ if (-not (Test-Path -LiteralPath (Join-Path $Source "LocalPasswordBrowser.exe"))
     throw "LocalPasswordBrowser.exe is not in $Source."
 }
 
+if ($Probe -and $Identity -ne "test") {
+    throw "-Probe is for the test package only; the Store package never carries it."
+}
 $ids = (Get-Content -Raw -LiteralPath (Join-Path $here "identity.json") | ConvertFrom-Json).$Identity
 foreach ($field in "name", "publisher", "publisher_display_name") {
     if (-not $ids.$field) {
@@ -55,6 +62,20 @@ $manifest = $manifest.Replace("@NAME@", (Escape-Xml $ids.name)).
     Replace("@PUBLISHER@", (Escape-Xml $ids.publisher)).
     Replace("@PUBLISHER_DISPLAY_NAME@", (Escape-Xml $ids.publisher_display_name)).
     Replace("@VERSION@", $version)
+if ($Probe) {
+    Copy-Item -LiteralPath $Probe -Destination (Join-Path $layout "LocalPassword\msix-probe.exe")
+    $alias = @"
+        <uap3:Extension Category="windows.appExecutionAlias" Executable="LocalPassword\msix-probe.exe" EntryPoint="Windows.FullTrustApplication">
+          <uap3:AppExecutionAlias>
+            <desktop:ExecutionAlias Alias="LocalPasswordMsixProbe.exe"/>
+          </uap3:AppExecutionAlias>
+        </uap3:Extension>
+      </Extensions>
+"@
+    $end = $manifest.IndexOf("</Extensions>")
+    if ($end -lt 0) { throw "The manifest has no Extensions element for the probe alias." }
+    $manifest = $manifest.Substring(0, $end) + $alias.TrimStart() + $manifest.Substring($end + "</Extensions>".Length)
+}
 [System.IO.File]::WriteAllText((Join-Path $layout "AppxManifest.xml"), $manifest, (New-Object System.Text.UTF8Encoding $false))
 
 $kits = Join-Path ${env:ProgramFiles(x86)} "Windows Kits\10\bin"
@@ -67,8 +88,9 @@ if (-not $makeappx) {
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
 $suffix = if ($Identity -eq "test") { "-test" } else { "" }
 $package = Join-Path (Resolve-Path $Out).Path "LocalPassword-$appVersion$suffix.msix"
-& $makeappx.FullName pack /d $layout /p $package /o
+$packed = & $makeappx.FullName pack /d $layout /p $package /o 2>&1
 if ($LASTEXITCODE -ne 0) {
+    $packed | Where-Object { $_ -notmatch '^Processing ' } | ForEach-Object { Write-Output "$_" }
     throw "makeappx failed with exit code $LASTEXITCODE"
 }
 Remove-Item -LiteralPath $layout -Recurse -Force

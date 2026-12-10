@@ -109,6 +109,26 @@ class ManifestTests(unittest.TestCase):
 
 
 class StoreCopyTests(unittest.TestCase):
+    def test_gtk_loader_cache_moves_out_of_a_read_only_install(self) -> None:
+        import importlib.util
+        import tempfile
+        from unittest import mock
+
+        spec = importlib.util.spec_from_file_location(
+            "pyi_rth_gtk_under_test", ROOT / "packaging" / "windows" / "pyi_rth_gtk.py"
+        )
+        hook = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(hook)
+        with tempfile.TemporaryDirectory() as home:
+            # A cache whose folder cannot be written, like the Store's install folder.
+            unwritable = Path(home) / "WindowsApps" / "loaders.cache"
+            with mock.patch.dict(os.environ, {"LOCALAPPDATA": home}):
+                moved = hook._write_loader_cache(unwritable, "old", "new")
+            self.assertEqual(moved, Path(home) / "LocalPasswordCache" / "gdk-pixbuf-loaders.cache")
+            self.assertEqual(moved.read_text(encoding="utf-8"), "new")
+            # An unchanged cache is used where it is.
+            self.assertEqual(hook._write_loader_cache(unwritable, "same", "same"), unwritable)
+
     def setUp(self) -> None:
         store_package.running_from_store.cache_clear()
         self.addCleanup(store_package.running_from_store.cache_clear)

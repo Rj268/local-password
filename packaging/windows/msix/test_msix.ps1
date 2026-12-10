@@ -2,8 +2,10 @@
 # Windows runners are), after build.sh. It:
 #   1. builds the package under the test identity and signs it with a throwaway
 #      certificate, then installs it;
-#   2. writes a file and registry key from inside the package where the vault
-#      and the browser fill registration live, and checks they are real;
+#   2. runs a small probe program from inside the package, through its own alias,
+#      which writes files and registry keys where the vault and the browser fill
+#      registration live, and elsewhere; checks the first are real and the
+#      others stay private to the package;
 #   3. starts the browser fill helper through its app execution alias;
 #   4. uninstalls the package and checks the file and key are still there.
 param(
@@ -17,7 +19,39 @@ $here = $PSScriptRoot
 $root = (Resolve-Path (Join-Path $here "..\..\..")).Path
 $ids = (Get-Content -Raw -LiteralPath (Join-Path $here "identity.json") | ConvertFrom-Json).test
 
-$built = & (Join-Path $here "build_msix.ps1") -Identity test -Source $Source -Out $Out
+# The probe runs as a real process of the package, with its virtualization rules.
+# (Invoke-CommandInDesktopPackage only approximates that, so it is not used.)
+$probeDir = Join-Path ([System.IO.Path]::GetTempPath()) "local-password-msix-probe"
+New-Item -ItemType Directory -Force -Path $probeDir | Out-Null
+$probeSource = Join-Path $probeDir "probe.cs"
+$probeExe = Join-Path $probeDir "msix-probe.exe"
+@'
+using System;
+using System.IO;
+using Microsoft.Win32;
+
+static class Probe {
+    static int Main() {
+        string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        Directory.CreateDirectory(Path.Combine(local, "local-password"));
+        File.WriteAllText(Path.Combine(local, "local-password", "msix-probe.txt"), "kept");
+        File.WriteAllText(Path.Combine(local, "local-password-msix-probe-private.txt"), "private");
+        using (RegistryKey key = Registry.CurrentUser.CreateSubKey(@"Software\Google\Chrome\NativeMessagingHosts\msix.probe")) {
+            key.SetValue("", "kept");
+        }
+        using (RegistryKey key = Registry.CurrentUser.CreateSubKey(@"Software\LocalPasswordMsixProbe")) {
+            key.SetValue("", "private");
+        }
+        Console.WriteLine("probe wrote its files and keys");
+        return 0;
+    }
+}
+'@ | Set-Content -LiteralPath $probeSource -Encoding UTF8
+$csc = Join-Path $env:WINDIR "Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+& $csc /nologo /target:exe "/out:$probeExe" $probeSource
+if ($LASTEXITCODE -ne 0) { throw "Compiling the probe failed with exit code $LASTEXITCODE" }
+
+$built = & (Join-Path $here "build_msix.ps1") -Identity test -Source $Source -Out $Out -Probe $probeExe
 Write-Output $built
 $package = Get-ChildItem -LiteralPath $Out -Filter "*-test.msix" | Select-Object -First 1
 if (-not $package) { throw "No test package was built." }
@@ -44,21 +78,20 @@ $kept = Join-Path $env:LOCALAPPDATA "local-password\msix-probe.txt"
 $private = Join-Path $env:LOCALAPPDATA "local-password-msix-probe-private.txt"
 $keptKey = "HKCU:\Software\Google\Chrome\NativeMessagingHosts\msix.probe"
 $privateKey = "HKCU:\Software\LocalPasswordMsixProbe"
+# Leftovers from an earlier run would make the checks pass without the probe.
+Remove-Item -LiteralPath $kept, $private -ErrorAction SilentlyContinue
+Remove-Item -Path $keptKey, $privateKey -Recurse -ErrorAction SilentlyContinue
 $failures = @()
 try {
-    # Written from inside the package, as the app would.
-    $commands = @(
-        'if not exist "%LOCALAPPDATA%\local-password" mkdir "%LOCALAPPDATA%\local-password"',
-        'echo kept> "%LOCALAPPDATA%\local-password\msix-probe.txt"',
-        'echo private> "%LOCALAPPDATA%\local-password-msix-probe-private.txt"',
-        'reg add HKCU\Software\Google\Chrome\NativeMessagingHosts\msix.probe /ve /d kept /f',
-        'reg add HKCU\Software\LocalPasswordMsixProbe /ve /d private /f',
-        'echo done> "%LOCALAPPDATA%\local-password\msix-probe-done.txt"'
-    ) -join " & "
-    Invoke-CommandInDesktopPackage -PackageFamilyName $installed.PackageFamilyName -AppId "LocalPassword" `
-        -Command "cmd.exe" -Args "/d /c $commands"
-    $done = Join-Path $env:LOCALAPPDATA "local-password\msix-probe-done.txt"
-    for ($i = 0; $i -lt 60 -and -not (Test-Path -LiteralPath $done); $i++) { Start-Sleep -Milliseconds 500 }
+    $probeAlias = Join-Path $env:LOCALAPPDATA "Microsoft\WindowsApps\LocalPasswordMsixProbe.exe"
+    if (-not (Test-Path -LiteralPath $probeAlias)) {
+        throw "The probe's app execution alias $probeAlias is missing."
+    }
+    $said = & $probeAlias
+    if ($LASTEXITCODE -ne 0) { throw "The probe exited with $LASTEXITCODE" }
+    Write-Output "Probe: $said"
+    # Where Windows keeps the package's private copy of AppData.
+    $privateCopy = Join-Path $env:LOCALAPPDATA "Packages\$($installed.PackageFamilyName)\LocalCache\Local"
 
     if (Test-Path -LiteralPath $kept) {
         Write-Output "OK: a file written inside the package's vault folder is in the real %LOCALAPPDATA%\local-password."
@@ -70,11 +103,14 @@ try {
     } else {
         $failures += "A key written under NativeMessagingHosts inside the package is not in the real registry, so browsers would not find browser fill."
     }
-    # Everything else stays private to the package (Windows 11 lists). Report only.
+    # Everything else stays private to the package where Windows reads the
+    # Windows 11 lists; the Windows 10 fallback unvirtualizes all of AppData.
     if (Test-Path -LiteralPath $private) {
         Write-Output "::warning::Other AppData writes are not virtualized here (the Windows 10 fallback applies)."
-    } else {
+    } elseif (Test-Path -LiteralPath (Join-Path $privateCopy "local-password-msix-probe-private.txt")) {
         Write-Output "OK: other AppData writes stay private to the package."
+    } else {
+        $failures += "The probe's private file is neither in AppData nor in the package's private copy."
     }
     if (Test-Path -LiteralPath $privateKey) {
         Write-Output "::warning::Other HKCU writes are not virtualized here (the Windows 10 fallback applies)."
@@ -110,8 +146,8 @@ if (Test-Path -LiteralPath $keptKey) {
     $failures += "Uninstalling the package deleted the NativeMessagingHosts key."
 }
 
-Remove-Item -LiteralPath (Join-Path $env:LOCALAPPDATA "local-password\msix-probe.txt"), `
-    (Join-Path $env:LOCALAPPDATA "local-password\msix-probe-done.txt"), $private -ErrorAction SilentlyContinue
+Remove-Item -LiteralPath (Join-Path $env:LOCALAPPDATA "local-password\msix-probe.txt"), $private -ErrorAction SilentlyContinue
+Remove-Item -LiteralPath $probeDir -Recurse -ErrorAction SilentlyContinue
 Remove-Item -Path $keptKey, $privateKey -Recurse -ErrorAction SilentlyContinue
 Remove-Item -Path "Cert:\CurrentUser\My\$($cert.Thumbprint)", "Cert:\LocalMachine\TrustedPeople\$($cert.Thumbprint)" -ErrorAction SilentlyContinue
 
