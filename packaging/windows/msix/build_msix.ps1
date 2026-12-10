@@ -64,17 +64,30 @@ $manifest = $manifest.Replace("@NAME@", (Escape-Xml $ids.name)).
     Replace("@VERSION@", $version)
 if ($Probe) {
     Copy-Item -LiteralPath $Probe -Destination (Join-Path $layout "LocalPassword\msix-probe.exe")
-    $alias = @"
+    # A second, hidden application: an application may declare only one alias
+    # extension, and the probe must run under the same package rules as the app.
+    $probeApp = @"
+    <Application Id="MsixProbe" Executable="LocalPassword\msix-probe.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements
+        DisplayName="Local Password test probe"
+        Description="Test only."
+        BackgroundColor="transparent"
+        Square150x150Logo="Assets\Square150x150Logo.png"
+        Square44x44Logo="Assets\Square44x44Logo.png"
+        AppListEntry="none"/>
+      <Extensions>
         <uap3:Extension Category="windows.appExecutionAlias" Executable="LocalPassword\msix-probe.exe" EntryPoint="Windows.FullTrustApplication">
           <uap3:AppExecutionAlias>
             <desktop:ExecutionAlias Alias="LocalPasswordMsixProbe.exe"/>
           </uap3:AppExecutionAlias>
         </uap3:Extension>
       </Extensions>
+    </Application>
+  </Applications>
 "@
-    $end = $manifest.IndexOf("</Extensions>")
-    if ($end -lt 0) { throw "The manifest has no Extensions element for the probe alias." }
-    $manifest = $manifest.Substring(0, $end) + $alias.TrimStart() + $manifest.Substring($end + "</Extensions>".Length)
+    $end = $manifest.IndexOf("</Applications>")
+    if ($end -lt 0) { throw "The manifest has no Applications element for the probe." }
+    $manifest = $manifest.Substring(0, $end) + $probeApp.TrimStart() + $manifest.Substring($end + "</Applications>".Length)
 }
 [System.IO.File]::WriteAllText((Join-Path $layout "AppxManifest.xml"), $manifest, (New-Object System.Text.UTF8Encoding $false))
 
