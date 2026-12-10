@@ -26,6 +26,7 @@ For 1.37.0. Highlights are written when the release is cut.
 - Desktop: pages scroll again with a mouse wheel or trackpad. Since 1.32.0 they moved only by dragging the scroll bar, because the watcher that keeps auto-lock from locking while you scroll was also stopping the scroll.
 - Firefox: when the extension could not reach Local Password's browser fill helper, for example because **Settings → Browser fill** was not turned on for Firefox, the popup said "Cancelled. Nothing was filled." It now says it could not connect and to check the browser fill setup, as Chrome, Brave and Edge already did.
 - Android: a phone that ran out of memory while unlocking said the passphrase was wrong. It now says the phone does not have enough free memory. The app also asks Android for a larger memory allowance.
+- Mac: the Intel (x86_64) macOS 15 download is built from conda-forge, like the Monterey one. Homebrew stopped publishing Intel packages, and building them from source failed on most runs, which would have blocked the release. Apple Silicon is unchanged. The Intel app now bundles Python 3.12 instead of 3.14.
 
 #### Security
 

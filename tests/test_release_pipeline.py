@@ -28,6 +28,7 @@ SIGNED_DOWNLOADS = {
     ("linux-deb.yml", "build"): "dist/*.deb",
     ("linux-appimage.yml", "build"): "dist/appimage/*.AppImage",
     ("macos-dmg.yml", "build"): "dist/macos-${{ matrix.architecture }}/*.dmg",
+    ("macos-dmg.yml", "intel"): "dist/macos-x86_64/*macos15-x86_64.dmg",
     ("macos-intel-monterey.yml", "build"): "dist/macos-x86_64/*macos12-x86_64.dmg",
     ("tests.yml", "desktop-windows"): "dist/windows/LocalPassword-windows.zip",
 }

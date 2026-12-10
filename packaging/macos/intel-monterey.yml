@@ -1,3 +1,5 @@
+# conda-forge environment for both Intel Mac builds: macOS 15 (macos-dmg.yml, intel job)
+# and Monterey (macos-intel-monterey.yml). Homebrew no longer ships Intel bottles.
 name: local-password-monterey
 channels:
   - conda-forge

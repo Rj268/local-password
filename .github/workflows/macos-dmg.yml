@@ -33,10 +33,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # Intel builds from conda-forge in the intel job below: Homebrew no longer
+          # publishes Intel bottles and building them from source fails on the runner.
           - runner: macos-15
             architecture: arm64
-          - runner: macos-15-intel
-            architecture: x86_64
     runs-on: ${{ matrix.runner }}
     # The Developer ID secrets live in the macos-release environment, which only main and v* tags
     # can use (docs/CODE_SIGNING.md). Other runs use no environment and stay unsigned.
@@ -100,5 +100,84 @@ jobs:
             dist/macos-${{ matrix.architecture }}/*verification.json
             dist/macos-${{ matrix.architecture }}/smoke-test.json
             dist/macos-${{ matrix.architecture }}/toolchain-versions.txt
+          if-no-files-found: error
+          retention-days: 14
+
+  intel:
+    # Same files, signing and attestation as the build job, with GTK and Python from
+    # conda-forge, which still ships Intel macOS packages (the Monterey build uses it too).
+    name: macOS 15 / x86_64
+    runs-on: macos-15-intel
+    environment: ${{ (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch') && 'macos-release' || '' }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    env:
+      PIP_DISABLE_PIP_VERSION_CHECK: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: mamba-org/setup-micromamba@f457c30a868e4760d3a6fcea5f25dc655b8edf39 # v3.2.1
+        with:
+          environment-file: packaging/macos/intel-monterey.yml
+          init-shell: none
+          post-cleanup: all
+          condarc: |
+            channels:
+              - conda-forge
+            channel_priority: strict
+      - name: Install packager and check native Quartz display
+        shell: micromamba-shell {0}
+        run: |
+          python -m pip install PyInstaller==6.22.3
+          python -c "import gi; gi.require_version('Gtk', '3.0'); gi.require_version('Gdk', '3.0'); from gi.repository import Gtk, Gdk; assert Gtk.init_check([])[0]; display = Gdk.Display.get_default(); assert display is not None and 'Quartz' in type(display).__name__, type(display).__name__"
+      - name: Test shared desktop code with empty test data
+        shell: micromamba-shell {0}
+        run: |
+          export XDG_DATA_HOME="$RUNNER_TEMP/desktop-unit-tests"
+          mkdir -p "$XDG_DATA_HOME"
+          python -m unittest discover -s tests -t . -q
+      - name: Load the Developer ID certificate (release builds only)
+        # Tags and manual runs only, so pull requests never sign or reach Apple's notary service.
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        env:
+          MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+        run: bash packaging/macos/load_certificate.sh
+      - name: Build and verify native app and disk image
+        shell: micromamba-shell {0}
+        env:
+          NOTARY_KEY: ${{ secrets.NOTARY_KEY }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
+        run: |
+          # ctypes and PyInstaller must resolve the conda libraries while building.
+          # The mounted-app test clears this variable and still checks portability.
+          export DYLD_FALLBACK_LIBRARY_PATH="$CONDA_PREFIX/lib:${DYLD_FALLBACK_LIBRARY_PATH:-/usr/local/lib:/usr/lib}"
+          bash packaging/macos/build.sh
+          # Which conda-forge and Python packages this disk image bundles.
+          { micromamba list --explicit; echo; python -m pip freeze --all; } > dist/macos-x86_64/toolchain-versions.txt
+      - name: Remove the signing keychain
+        if: always()
+        run: |
+          if [ -n "${MACOS_KEYCHAIN:-}" ]; then security delete-keychain "$MACOS_KEYCHAIN"; fi
+      - name: Sign where the disk image was built
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: dist/macos-x86_64/*macos15-x86_64.dmg
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: LocalPassword-macos15-x86_64
+          path: |
+            dist/macos-x86_64/*macos15-x86_64.dmg
+            dist/macos-x86_64/SHA256SUMS.txt
+            dist/macos-x86_64/*verification.json
+            dist/macos-x86_64/smoke-test.json
+            dist/macos-x86_64/toolchain-versions.txt
           if-no-files-found: error
           retention-days: 14
