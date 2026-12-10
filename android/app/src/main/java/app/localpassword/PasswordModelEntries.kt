@@ -192,6 +192,65 @@ fun PasswordModel.saveEdit(updated: SavedPassword) {
     }
 }
 
+/** Saves a wallet seed phrase or another app's recovery words as a new entry. */
+fun PasswordModel.addRecoveryWords(name: String, words: String, category: String, notes: String) {
+    if (opened == null) return
+    viewModelScope.launch {
+        busy = true
+        error = ""
+        try {
+            val now = Vault.utcNow()
+            val fresh = SavedPassword(
+                Vault.cleanName(name),
+                RecoveryWords.clean(words),
+                notes = Vault.cleanNotes(notes),
+                category = Vault.cleanCategory(category),
+                created = now,
+                modified = now,
+                extras = RecoveryWords.marked(emptyMap())
+            )
+            writer.update { items -> Vault.addEntry(items, fresh) } ?: return@launch
+            addingWords = false
+            status = text(R.string.saved_entry, fresh.name)
+        } catch (exc: VaultException) {
+            error = exc.message ?: text(R.string.not_saved)
+        } finally {
+            busy = false
+        }
+    }
+}
+
+/** Saves changes to the recovery words entry being edited. */
+fun PasswordModel.saveRecoveryWordsEdit(
+    name: String,
+    words: String,
+    category: String,
+    notes: String,
+    favorite: Boolean,
+    archived: Boolean
+) {
+    val previous = editing ?: return
+    val cleaned = try {
+        RecoveryWords.clean(words)
+    } catch (exc: VaultException) {
+        error = exc.message ?: text(R.string.not_saved)
+        return
+    }
+    saveEdit(
+        previous.copy(
+            name = name,
+            password = cleaned,
+            username = "",
+            url = "",
+            category = category,
+            notes = notes,
+            favorite = favorite,
+            archived = archived,
+            extras = RecoveryWords.marked(previous.extras) - Totp.KEY
+        )
+    )
+}
+
 fun PasswordModel.filteredSaved(): List<SavedPassword> {
     val needle = savedQuery.trim().lowercase(Locale.getDefault())
     val pool = if (archivedOnly) saved.filter { it.archived } else Vault.activeSavedEntries(saved)

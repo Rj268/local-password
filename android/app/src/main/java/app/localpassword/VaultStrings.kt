@@ -51,6 +51,8 @@ internal val VAULT_TEXT: Map<String, Int> = mapOf(
         R.string.vault_this_phone_does_not_have_enough_memory,
     "Last used %1\$s" to R.string.vault_last_used,
     "Not used yet" to R.string.vault_not_used_yet,
+    "Enter the recovery words to save." to R.string.vault_enter_the_recovery_words_to_save,
+    "That is more than %1\$s words. Save each set of recovery words as its own entry." to R.string.vault_that_is_more_than_words,
     "Created %1\$s" to R.string.vault_created,
     "Changed %1\$s" to R.string.vault_changed,
     "That login is gone." to R.string.vault_that_saved_password_is_gone,

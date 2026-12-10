@@ -1,0 +1,70 @@
+{
+  "_comment": "Shared by tests/test_recovery_words.py and RecoveryWordsTest.kt. clean_words / RecoveryWords.clean must give the same result.",
+  "max_words": 48,
+  "max_length": 1000,
+  "clean": [
+    {
+      "name": "plain",
+      "input": "abandon ability able",
+      "stored": "abandon ability able"
+    },
+    {
+      "name": "lines and tabs",
+      "input": "abandon\nability\t able  \r\n about",
+      "stored": "abandon ability able about"
+    },
+    {
+      "name": "numbered with dots",
+      "input": "1. abandon 2. ability 3. able",
+      "stored": "abandon ability able"
+    },
+    {
+      "name": "numbered with brackets",
+      "input": "1) abandon\n2) ability\n12) able",
+      "stored": "abandon ability able"
+    },
+    {
+      "name": "numbering glued to the word",
+      "input": "1.abandon 2.ability",
+      "stored": "abandon ability"
+    },
+    {
+      "name": "commas",
+      "input": "abandon, ability, able,",
+      "stored": "abandon ability able"
+    },
+    {
+      "name": "bare numbers stay",
+      "input": "1234 5678 9012",
+      "stored": "1234 5678 9012"
+    },
+    {
+      "name": "letter case kept",
+      "input": "Abandon ABILITY able",
+      "stored": "Abandon ABILITY able"
+    },
+    {
+      "name": "non-Latin words",
+      "input": "あいこくしん　あいさつ",
+      "stored": "あいこくしん あいさつ"
+    }
+  ],
+  "rejected": [
+    {
+      "name": "empty",
+      "input": ""
+    },
+    {
+      "name": "only spaces",
+      "input": "   \n\t"
+    },
+    {
+      "name": "only numbering",
+      "input": "1. 2. 3."
+    },
+    {
+      "name": "too many words",
+      "input": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word"
+    }
+  ]
+}

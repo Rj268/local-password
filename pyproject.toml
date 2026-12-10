@@ -45,6 +45,7 @@ files = [
     "vault_checkup.py",
     "store_package.py",
     "totp.py",
+    "recovery_words.py",
     "folder_sync.py",
     "vault_sync.py",
     "browser_bridge.py",

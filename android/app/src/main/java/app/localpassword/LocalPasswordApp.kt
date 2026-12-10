@@ -31,6 +31,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -758,6 +759,7 @@ private fun AppLockPane(model: PasswordModel, ink: Color, muted: Color) {
 fun CredentialDetailsContent(model: PasswordModel, item: SavedPassword, ink: Color, muted: Color) {
     val resources = LocalResources.current
     var more by remember(item.name) { mutableStateOf(false) }
+    val words = RecoveryWords.isRecoveryWords(item)
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -775,7 +777,13 @@ fun CredentialDetailsContent(model: PasswordModel, item: SavedPassword, ink: Col
             fontWeight = FontWeight.Bold,
             fontSize = 17.sp
         )
-        val meta = listOf(item.username, item.category).filter { it.isNotEmpty() }
+        val kind = if (words) {
+            val count = RecoveryWords.words(item.password).size
+            pluralStringResource(R.plurals.recovery_words_count, count, count)
+        } else {
+            item.username
+        }
+        val meta = listOf(kind, item.category).filter { it.isNotEmpty() }
         if (meta.isNotEmpty()) {
             Text(meta.joinToString(" · "), color = muted, fontSize = 13.sp)
         }
@@ -785,36 +793,28 @@ fun CredentialDetailsContent(model: PasswordModel, item: SavedPassword, ink: Col
             Text(dates, color = muted, fontSize = 12.sp)
         }
         Text(Vault.lastUsedLabel(item), color = muted, fontSize = 12.sp)
-        val strength = model.strengthWarning(item)
-        if (strength.isNotEmpty()) {
-            Text(strength, color = Danger, fontSize = 13.sp)
+        if (!words) {
+            listOf(model.strengthWarning(item), model.reuseWarning(item), model.staleWarning(item), model.breachWarning(item))
+                .filter { it.isNotEmpty() }
+                .forEach { Text(it, color = Danger, fontSize = 13.sp) }
         }
-        val warning = model.reuseWarning(item)
-        if (warning.isNotEmpty()) {
-            Text(warning, color = Danger, fontSize = 13.sp)
-        }
-        val stale = model.staleWarning(item)
-        if (stale.isNotEmpty()) {
-            Text(stale, color = Danger, fontSize = 13.sp)
-        }
-        val breach = model.breachWarning(item)
-        if (breach.isNotEmpty()) {
-            Text(breach, color = Danger, fontSize = 13.sp)
-        }
-        if (model.revealed == item.name) {
+        if (model.revealed == item.name && words) {
+            NumberedWords(item.password, ink)
+        } else if (model.revealed == item.name) {
             Text(item.password, color = ink, fontFamily = FontFamily.Monospace)
         } else {
+            val hidden = resources.getString(if (words) R.string.recovery_words_hidden else R.string.password_hidden)
             Text(
                 "••••••••••••",
                 color = muted,
                 fontFamily = FontFamily.Monospace,
-                modifier = Modifier.semantics { contentDescription = resources.getString(R.string.password_hidden) }
+                modifier = Modifier.semantics { contentDescription = hidden }
             )
         }
         if (item.notes.isNotBlank()) {
             Text(item.notes, color = muted, fontSize = 13.sp)
         }
-        if (Totp.text(item).isNotEmpty()) {
+        if (!words && Totp.text(item).isNotEmpty()) {
             OneTimeCode(model, item, ink)
         }
         FlowRow(
@@ -871,8 +871,10 @@ fun CredentialDetailsContent(model: PasswordModel, item: SavedPassword, ink: Col
                         }
                     }
                 }
-                TextButton(onClick = { model.requestReplace(item) }) {
-                    Text(stringResource(R.string.replace))
+                if (!words) {
+                    TextButton(onClick = { model.requestReplace(item) }) {
+                        Text(stringResource(R.string.replace))
+                    }
                 }
                 if (item.history.isNotEmpty()) {
                     TextButton(onClick = { model.showHistory(item) }) {
@@ -887,6 +889,22 @@ fun CredentialDetailsContent(model: PasswordModel, item: SavedPassword, ink: Col
                 }
                 TextButton(onClick = { model.duplicateEntry(item) }, enabled = !model.busy) {
                     Text(stringResource(R.string.duplicate))
+                }
+            }
+        }
+    }
+}
+
+/** Recovery words in two numbered columns, read down then across. */
+@Composable
+private fun NumberedWords(stored: String, ink: Color) {
+    val lines = RecoveryWords.numbered(stored)
+    val half = (lines.size + 1) / 2
+    SelectionContainer {
+        Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+            listOf(lines.take(half), lines.drop(half)).filter { it.isNotEmpty() }.forEach { column ->
+                Column {
+                    column.forEach { Text(it, color = ink, fontFamily = FontFamily.Monospace) }
                 }
             }
         }
@@ -1029,10 +1047,115 @@ fun SavedPaneDialogs(model: PasswordModel, muted: Color, ink: Color) {
         )
     }
     model.editing?.let { item ->
-        EditEntryDialog(item = item, categories = Vault.categoryChoices(model.saved), busy = model.busy, error = model.error, onCancel = {
-            model.cancelEdit()
-        }, onSave = { model.saveEdit(it) })
+        if (RecoveryWords.isRecoveryWords(item)) {
+            RecoveryWordsDialog(
+                item = item,
+                busy = model.busy,
+                error = model.error,
+                onCancel = { model.cancelEdit() },
+                onSave = { name, words, category, notes, favorite, archived ->
+                    model.saveRecoveryWordsEdit(name, words, category, notes, favorite, archived)
+                }
+            )
+        } else {
+            EditEntryDialog(
+                item = item,
+                categories = Vault.categoryChoices(model.saved),
+                busy = model.busy,
+                error = model.error,
+                onCancel = { model.cancelEdit() },
+                onSave = { model.saveEdit(it) }
+            )
+        }
     }
+    if (model.addingWords) {
+        RecoveryWordsDialog(
+            item = null,
+            busy = model.busy,
+            error = model.error,
+            onCancel = { model.addingWords = false },
+            onSave = { name, words, category, notes, _, _ -> model.addRecoveryWords(name, words, category, notes) }
+        )
+    }
+}
+
+/** Name, the words in order, category and notes for a recovery words entry; [item] is null when adding one. */
+@Composable
+private fun RecoveryWordsDialog(
+    item: SavedPassword?,
+    busy: Boolean,
+    error: String,
+    onCancel: () -> Unit,
+    onSave: (name: String, words: String, category: String, notes: String, favorite: Boolean, archived: Boolean) -> Unit
+) {
+    var name by remember(item) { mutableStateOf(item?.name.orEmpty()) }
+    var words by remember(item) { mutableStateOf(item?.password.orEmpty()) }
+    var category by remember(item) { mutableStateOf(item?.category.orEmpty()) }
+    var notes by remember(item) { mutableStateOf(item?.notes.orEmpty()) }
+    var favorite by remember(item) { mutableStateOf(item?.favorite ?: false) }
+    var archived by remember(item) { mutableStateOf(item?.archived ?: false) }
+    val count = try {
+        RecoveryWords.words(RecoveryWords.clean(words)).size
+    } catch (_: VaultException) {
+        0
+    }
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text(stringResource(if (item == null) R.string.add_recovery_words else R.string.edit_recovery_words)) },
+        text = {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text(stringResource(R.string.name)) },
+                    placeholder = { Text(stringResource(R.string.recovery_words_name_hint)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = words,
+                    onValueChange = { words = it },
+                    label = { Text(stringResource(R.string.recovery_words)) },
+                    supportingText = { Text(pluralStringResource(R.plurals.word_count, count, count)) },
+                    minLines = 3,
+                    keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Text(stringResource(R.string.recovery_words_hint), color = Muted, fontSize = 13.sp)
+                OutlinedTextField(value = category, onValueChange = {
+                    category = it
+                }, label = { Text(stringResource(R.string.category)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = notes, onValueChange = {
+                    notes = it
+                }, label = { Text(stringResource(R.string.notes)) }, modifier = Modifier.fillMaxWidth())
+                if (item != null) {
+                    TextButton(onClick = { favorite = !favorite }) {
+                        Text(
+                            if (favorite) stringResource(R.string.favorite_on) else stringResource(R.string.favorite_off),
+                            color = if (favorite) Green else Muted
+                        )
+                    }
+                    TextButton(onClick = { archived = !archived }) {
+                        Text(
+                            if (archived) stringResource(R.string.archived_on) else stringResource(R.string.archived_off),
+                            color = if (archived) Green else Muted
+                        )
+                    }
+                }
+                if (error.isNotEmpty()) {
+                    Text(error, color = Danger)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = !busy, onClick = { onSave(name, words, category, notes, favorite, archived) }) {
+                Text(stringResource(R.string.save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onCancel, enabled = !busy) { Text(stringResource(R.string.cancel)) }
+        }
+    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)

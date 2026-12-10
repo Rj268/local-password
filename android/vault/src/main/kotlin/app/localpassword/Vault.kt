@@ -824,7 +824,7 @@ object Vault {
 
     fun reusedPasswordGroups(items: List<SavedPassword>): Map<String, List<String>> {
         val groups = linkedMapOf<String, MutableList<String>>()
-        for (item in items) {
+        for (item in RecoveryWords.passwordEntries(items)) {
             groups.getOrPut(item.password) { mutableListOf() }.add(item.name)
         }
         return groups.filterValues { it.size > 1 }
@@ -889,7 +889,7 @@ object Vault {
     }
 
     fun weakPasswordNames(items: List<SavedPassword>, strength: StrengthCheck = StrengthCheck.DEFAULT): List<String> =
-        items.filter { strength.isWeak(it) }.map { it.name }
+        RecoveryWords.passwordEntries(items).filter { strength.isWeak(it) }.map { it.name }
 
     fun entryChangedDay(item: SavedPassword): LocalDate? {
         val day = stampDate(item.modified).ifEmpty { stampDate(item.created) }
@@ -914,7 +914,7 @@ object Vault {
     }
 
     fun stalePasswordNames(items: List<SavedPassword>, days: Int = STALE_PASSWORD_DAYS, today: LocalDate? = null): List<String> =
-        items.filter { entryIsStale(it, days, today) }.map { it.name }
+        RecoveryWords.passwordEntries(items).filter { entryIsStale(it, days, today) }.map { it.name }
 
     fun entryNeedsAttention(
         item: SavedPassword,
@@ -922,10 +922,13 @@ object Vault {
         today: LocalDate? = null,
         strength: StrengthCheck = StrengthCheck.DEFAULT,
         breached: (SavedPassword) -> Boolean = { false }
-    ): Boolean = strength.isWeak(item) ||
-        reuseWarningFor(item, items).isNotEmpty() ||
-        entryIsStale(item, today = today) ||
-        breached(item)
+    ): Boolean = !RecoveryWords.isRecoveryWords(item) &&
+        (
+            strength.isWeak(item) ||
+                reuseWarningFor(item, items).isNotEmpty() ||
+                entryIsStale(item, today = today) ||
+                breached(item)
+            )
 
     fun passwordHealthSummary(
         items: List<SavedPassword>,
@@ -933,7 +936,7 @@ object Vault {
         strength: StrengthCheck = StrengthCheck.DEFAULT,
         breached: (SavedPassword) -> Boolean = { false }
     ): PasswordHealth {
-        val active = activeSavedEntries(items)
+        val active = RecoveryWords.passwordEntries(activeSavedEntries(items))
         val weakCount = weakPasswordNames(active, strength).size
         val reuseCount = reusedPasswordGroups(active).size
         val staleCount = stalePasswordNames(active, today = today).size

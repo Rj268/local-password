@@ -10,7 +10,8 @@ import kotlinx.coroutines.withContext
 internal fun PasswordModel.digestOf(item: SavedPassword): String =
     breachDigests.getOrPut(item.password) { BreachCheck.sha1Hex(item.password) }
 
-fun PasswordModel.breachCount(item: SavedPassword): Int = if (breachCounts.isEmpty()) 0 else breachCounts[digestOf(item)] ?: 0
+fun PasswordModel.breachCount(item: SavedPassword): Int =
+    if (breachCounts.isEmpty() || RecoveryWords.isRecoveryWords(item)) 0 else breachCounts[digestOf(item)] ?: 0
 
 fun PasswordModel.isBreached(item: SavedPassword): Boolean = breachCount(item) > 0
 
@@ -23,7 +24,7 @@ fun PasswordModel.requestBreachCheck() {
     when {
         !unlocked -> error = text(R.string.unlock_the_vault_before_checking_for_breaches)
         breachCheckRunning -> status = text(R.string.a_breach_check_is_already_running)
-        Vault.activeSavedEntries(saved).isEmpty() -> status = text(R.string.nothing_saved_to_check_yet)
+        RecoveryWords.passwordEntries(Vault.activeSavedEntries(saved)).isEmpty() -> status = text(R.string.nothing_saved_to_check_yet)
         else -> askBreachCheck = true
     }
 }
@@ -31,7 +32,8 @@ fun PasswordModel.requestBreachCheck() {
 fun PasswordModel.checkBreaches(fetch: (String) -> String = BreachService::fetchRange) {
     askBreachCheck = false
     if (!unlocked || breachCheckRunning) return
-    val passwords = Vault.activeSavedEntries(saved).map { it.password }
+    // Recovery words never leave the phone, not even as a hash prefix.
+    val passwords = RecoveryWords.passwordEntries(Vault.activeSavedEntries(saved)).map { it.password }
     if (passwords.isEmpty()) return
     breachCheckRunning = true
     error = ""

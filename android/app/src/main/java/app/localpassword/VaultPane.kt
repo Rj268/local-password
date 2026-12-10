@@ -89,6 +89,13 @@ fun SavedPane(model: PasswordModel, onImportCsv: () -> Unit) {
                         color = colors.onSurfaceVariant
                     )
                     OutlinedButton(
+                        onClick = {
+                            model.error = ""
+                            model.addingWords = true
+                        },
+                        enabled = !model.busy
+                    ) { Text(stringResource(R.string.add_recovery_words)) }
+                    OutlinedButton(
                         onClick = model::requestBreachCheck,
                         enabled = !model.busy && !model.breachCheckRunning
                     ) {

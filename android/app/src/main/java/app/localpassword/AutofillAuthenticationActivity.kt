@@ -357,7 +357,7 @@ class AutofillAuthenticationActivity : FragmentActivity() {
                     unlockedForSave = vault.items
                     return@launch
                 }
-                val active = vault.items.filter { !it.archived && it.password.isNotEmpty() }
+                val active = vault.items.filter { !it.archived && it.password.isNotEmpty() && !RecoveryWords.isRecoveryWords(it) }
                 val matches = active.filter { AutofillTrust.matches(it, origin) }
                 allAccounts = active
                 if (siteName != null) {

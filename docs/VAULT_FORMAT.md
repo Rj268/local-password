@@ -141,7 +141,10 @@ cases both apps check.
 Keys that are left out, `null`, or empty mean "not set". Any other key is kept
 exactly as read and written back unchanged, so a newer version can add a field
 without an older one deleting it. The two-factor setup key is stored this way,
-as `totp`.
+as `totp`. Since 1.37.0 an entry with `"kind": "recovery_words"` holds a seed
+phrase or another app's recovery words in `password`, one space between words;
+both apps leave it out of browser fill, autofill, the breach check and the
+weak, reused and old checks (`recovery_words.py`, `RecoveryWords.kt`).
 
 ## Sync-folder files
 
