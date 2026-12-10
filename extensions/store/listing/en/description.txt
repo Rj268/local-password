@@ -1,5 +1,8 @@
 Local Password fills a saved login into the page you are on, from the encrypted vault in the Local Password desktop app. Nothing is filled until you approve it.
 
+FIRST, ONCE
+Install the Local Password desktop app, open Settings → Browser fill in it and select Set up browser fill. Until then the extension cannot reach your vault.
+
 HOW IT WORKS
 1. Open an HTTPS sign-in page and click the Local Password toolbar button.
 2. Choose "Choose saved login". The desktop app asks for your vault passphrase or recovery key and shows the logins saved for this exact site.

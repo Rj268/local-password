@@ -36,8 +36,8 @@
     "description": "Status after a fill."
   },
   "popupNoBridge": {
-    "message": "Could not connect. Check that the Local Password browser bridge is installed.",
-    "description": "Status when the desktop helper is missing."
+    "message": "Could not reach the Local Password app. In the desktop app, open Settings → Browser fill and select Set up browser fill, then try again.",
+    "description": "Status when the browser cannot start the desktop helper: browser fill is not set up for this browser."
   },
   "popupNoConnection": {
     "message": "Could not connect to Local Password.",

@@ -1,5 +1,8 @@
 Local Password rellena la página en la que estás con un inicio de sesión guardado en la bóveda cifrada de la app de escritorio Local Password. No se rellena nada hasta que lo apruebas.
 
+PRIMERO, UNA VEZ
+Instala la app de escritorio Local Password, abre en ella Ajustes → Relleno en el navegador y selecciona Configurar el relleno en el navegador. Hasta entonces, la extensión no puede llegar a tu bóveda.
+
 CÓMO FUNCIONA
 1. Abre una página de inicio de sesión HTTPS y haz clic en el botón de Local Password de la barra de herramientas.
 2. Elige «Elegir inicio de sesión guardado». La app de escritorio te pide la frase de contraseña o la clave de recuperación de la bóveda y muestra los inicios de sesión guardados para ese sitio exacto.
