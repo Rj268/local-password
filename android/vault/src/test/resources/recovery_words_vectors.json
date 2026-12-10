@@ -47,6 +47,16 @@
       "name": "non-Latin words",
       "input": "あいこくしん　あいさつ",
       "stored": "あいこくしん あいさつ"
+    },
+    {
+      "name": "no-break and other Unicode spaces",
+      "input": "abandon ability ableabout",
+      "stored": "abandon ability able about"
+    },
+    {
+      "name": "only ASCII numbering is removed",
+      "input": "١. abandon 2. ability",
+      "stored": "١. abandon ability"
     }
   ],
   "rejected": [

@@ -18,7 +18,7 @@ RECOVERY_WORDS = "recovery_words"
 MAX_WORDS = 48
 MAX_WORDS_LENGTH = 1000
 # "1." or "12)" on its own, or glued to the word that follows ("1.abandon").
-_NUMBERING = re.compile(r"^\d{1,2}[.):]")
+_NUMBERING = re.compile(r"^[0-9]{1,2}[.):]")
 
 
 def is_recovery_words(item) -> bool:

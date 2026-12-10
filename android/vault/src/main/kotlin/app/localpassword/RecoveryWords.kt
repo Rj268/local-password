@@ -14,7 +14,11 @@ object RecoveryWords {
     const val MAX_LENGTH = 1000
 
     // "1." or "12)" on its own, or glued to the word that follows ("1.abandon").
-    private val numbering = Regex("^\\d{1,2}[.):]")
+    private val numbering = Regex("^[0-9]{1,2}[.):]")
+
+    // The characters Python's str.split() splits on. Java's \\s alone misses
+    // Unicode spaces such as the ideographic space U+3000.
+    private val spaces = Regex("[\\s\\x1C-\\x1F\\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000]+")
 
     fun isRecoveryWords(item: SavedPassword): Boolean = item.extras[KIND_KEY] == KIND
 
@@ -29,12 +33,12 @@ object RecoveryWords {
      * and list numbering such as "1." or "12)" is removed. A bare number stays.
      */
     fun clean(text: String): String {
-        val words = text.split(Regex("\\s+"))
+        val words = text.split(spaces)
             .map { numbering.replaceFirst(it, "").trimEnd(',', ';') }
             .filter { it.isNotEmpty() }
         if (words.isEmpty()) throw VaultException(VaultText.text("Enter the recovery words to save."))
         val joined = words.joinToString(" ")
-        if (words.size > MAX_WORDS || joined.length > MAX_LENGTH) {
+        if (words.size > MAX_WORDS || joined.codePointCount(0, joined.length) > MAX_LENGTH) {
             throw VaultException(
                 VaultText.text("That is more than %1\$s words. Save each set of recovery words as its own entry.", MAX_WORDS)
             )

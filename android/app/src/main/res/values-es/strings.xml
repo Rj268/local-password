@@ -693,13 +693,13 @@
     <string name="vault_enter_the_recovery_words_to_save">Escribe las palabras de recuperación que quieres guardar.</string>
     <string name="vault_that_is_more_than_words">Son más de %1$s palabras. Guarda cada conjunto de palabras de recuperación como una entrada distinta.</string>
     <plurals name="recovery_words_count">
-        <item quantity="one">Palabras de recuperación · %d palabra</item>
-        <item quantity="many">Palabras de recuperación · %d palabras</item>
-        <item quantity="other">Palabras de recuperación · %d palabras</item>
+        <item quantity="one">Palabras de recuperación · %1$d palabra</item>
+        <item quantity="many">Palabras de recuperación · %1$d palabras</item>
+        <item quantity="other">Palabras de recuperación · %1$d palabras</item>
     </plurals>
     <plurals name="word_count">
-        <item quantity="one">%d palabra</item>
-        <item quantity="many">%d palabras</item>
-        <item quantity="other">%d palabras</item>
+        <item quantity="one">%1$d palabra</item>
+        <item quantity="many">%1$d palabras</item>
+        <item quantity="other">%1$d palabras</item>
     </plurals>
 </resources>

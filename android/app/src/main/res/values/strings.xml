@@ -680,11 +680,11 @@
     <string name="vault_enter_the_recovery_words_to_save">Enter the recovery words to save.</string>
     <string name="vault_that_is_more_than_words">That is more than %1$s words. Save each set of recovery words as its own entry.</string>
     <plurals name="recovery_words_count">
-        <item quantity="one">Recovery words · %d word</item>
-        <item quantity="other">Recovery words · %d words</item>
+        <item quantity="one">Recovery words · %1$d word</item>
+        <item quantity="other">Recovery words · %1$d words</item>
     </plurals>
     <plurals name="word_count">
-        <item quantity="one">%d word</item>
-        <item quantity="other">%d words</item>
+        <item quantity="one">%1$d word</item>
+        <item quantity="other">%1$d words</item>
     </plurals>
 </resources>
