@@ -90,7 +90,7 @@ $suffix = if ($Identity -eq "test") { "-test" } else { "" }
 $package = Join-Path (Resolve-Path $Out).Path "LocalPassword-$appVersion$suffix.msix"
 $packed = & $makeappx.FullName pack /d $layout /p $package /o 2>&1
 if ($LASTEXITCODE -ne 0) {
-    $packed | Where-Object { $_ -notmatch '^Processing ' } | ForEach-Object { Write-Output "$_" }
+    $packed | Where-Object { $_ -notmatch '^Processing ' } | ForEach-Object { Write-Host "$_" }
     throw "makeappx failed with exit code $LASTEXITCODE"
 }
 Remove-Item -LiteralPath $layout -Recurse -Force
