@@ -239,12 +239,24 @@ jobs:
           test -f dist/windows/LocalPassword-windows.zip
           # The Spanish catalog must sit in locale/ next to the bundled i18n module.
           find dist/windows/LocalPassword -path '*/locale/es/LC_MESSAGES/local-password.mo' | grep -q .
-          for module in password_app random_password_generator vault_sync folder_sync vault_model vault_store preferences vault_entries generation ui_common page_generator page_dashboard page_vault page_settings page_sync vault_health breach_check update_check crash_log activity_log vault_checkup totp browser_bridge browser_native browser_setup i18n theme; do
+          for module in password_app random_password_generator vault_sync folder_sync vault_model vault_store preferences vault_entries generation ui_common page_generator page_dashboard page_vault page_settings page_sync vault_health breach_check update_check crash_log activity_log vault_checkup store_package totp browser_bridge browser_native browser_setup i18n theme; do
             grep -q "$module" build/windows/LocalPassword/xref-LocalPassword.html
           done
           (cd dist/windows && sha256sum LocalPassword-windows.zip > SHA256SUMS-windows.txt)
           # Which MSYS2 packages (GTK, Python, OpenSSL, ...) this ZIP bundles.
           pacman -Q > dist/windows/toolchain-versions.txt
+      - name: "Microsoft Store package: install it, start browser fill, and check an uninstall keeps the vault"
+        shell: pwsh
+        run: packaging/windows/msix/test_msix.ps1
+      - name: Microsoft Store package for Partner Center
+        shell: pwsh
+        run: |
+          $ids = (Get-Content -Raw packaging/windows/msix/identity.json | ConvertFrom-Json).store
+          if ($ids.name) {
+            packaging/windows/msix/build_msix.ps1 -Identity store
+          } else {
+            Write-Output "identity.json has no Store identity yet, so only the test package was built."
+          }
       - name: Sign where the ZIP was built
         if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
@@ -259,3 +271,12 @@ jobs:
             dist/windows/toolchain-versions.txt
           if-no-files-found: error
           retention-days: 14
+      # Unsigned: Partner Center signs it. Upload it to the Store submission by hand.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: LocalPassword-microsoft-store
+          path: |
+            dist/windows/store/*.msix
+            !dist/windows/store/*-test.msix
+          if-no-files-found: ignore
+          retention-days: 30

@@ -13,6 +13,7 @@ from pathlib import Path
 import activity_log
 import browser_setup
 import crash_log
+import store_package
 from i18n import _, ngettext
 from preferences import (
     AUTO_LOCK_OPTIONS,
@@ -166,6 +167,8 @@ class SettingsPage:
 
     def maybe_check_for_updates(self) -> bool:
         """The weekly check, which runs only after the user turns it on."""
+        if store_package.running_from_store():
+            return False
         if automatic_check_due(
             self.preferences.check_updates_weekly, self.preferences.last_update_check, date.today()
         ):
@@ -1205,6 +1208,12 @@ class SettingsPage:
         self.release_page_button.connect("clicked", self.on_open_release_page)
         updates.pack_start(self.release_page_button, False, False, 0)
         page.pack_start(updates, False, False, 0)
+        if store_package.running_from_store():
+            # The Microsoft Store installs this copy's updates, so it never asks GitHub.
+            updates_hint.set_text(_("This copy came from the Microsoft Store, which installs its updates."))
+            for widget in (self.check_updates_button, self.weekly_updates_switch.get_parent()):
+                widget.set_no_show_all(True)
+                widget.hide()
 
         diagnostics = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=10)
         diagnostics.get_style_context().add_class("settings-block")

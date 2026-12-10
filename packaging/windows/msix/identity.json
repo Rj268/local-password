@@ -1,0 +1,14 @@
+{
+  "store": {
+    "comment": "Copy these from Partner Center: Apps and games > Local Password > Product identity. They are public. Leave them empty until the name is reserved.",
+    "name": "",
+    "publisher": "",
+    "publisher_display_name": ""
+  },
+  "test": {
+    "comment": "CI signs this one with a throwaway certificate whose subject is the publisher, installs it, and uninstalls it.",
+    "name": "LocalPassword.Test",
+    "publisher": "CN=Local Password Test",
+    "publisher_display_name": "Local Password (test build)"
+  }
+}

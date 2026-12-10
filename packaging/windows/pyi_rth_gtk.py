@@ -41,6 +41,35 @@ def _keep_dll_dir(path: Path) -> None:
         _DLL_DIRECTORIES.append(os.add_dll_directory(str(path)))
 
 
+def _write_loader_cache(cache: Path, text: str, rewritten: str) -> Path:
+    """Return a loaders.cache whose paths point at this copy's loaders.
+
+    The cache is rewritten beside the loaders when the folder is writable. The
+    Microsoft Store installs the app in a read-only folder, so there the
+    rewritten cache goes to a per-user folder instead.
+    """
+    if rewritten == text:
+        return cache
+    try:
+        cache.write_text(rewritten, encoding="utf-8")
+        return cache
+    except OSError:
+        pass
+    import tempfile
+
+    for base in (os.environ.get("LOCALAPPDATA"), tempfile.gettempdir()):
+        if not base:
+            continue
+        target = Path(base) / "LocalPasswordCache" / "gdk-pixbuf-loaders.cache"
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(rewritten, encoding="utf-8")
+            return target
+        except OSError:
+            continue
+    return cache
+
+
 def _prepare_gtk() -> None:
     exe_dir = Path(sys.executable).resolve().parent
     meipass = Path(getattr(sys, "_MEIPASS", exe_dir))
@@ -96,8 +125,7 @@ def _prepare_gtk() -> None:
             return '"' + target.as_posix() + '"'
 
         rewritten = re.sub(r'"([^"]*loaders[/\\][^"]+)"', relocate, text)
-        cache.write_text(rewritten, encoding="utf-8")
-        os.environ["GDK_PIXBUF_MODULE_FILE"] = str(cache)
+        os.environ["GDK_PIXBUF_MODULE_FILE"] = str(_write_loader_cache(cache, text, rewritten))
         os.environ["GDK_PIXBUF_MODULEDIR"] = str(loaders)
         break
 

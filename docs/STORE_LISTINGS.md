@@ -1,14 +1,15 @@
 # Store packages and listings
 
-Nothing here has been submitted. The packages and texts are ready for the
-project owner to upload from their own developer accounts; each store then
-runs its own review.
+The browser extension is published on the Chrome Web Store and Firefox
+Add-ons. The other packages and texts are ready for the project owner to upload
+from their own developer accounts; each store then runs its own review.
 
 | Store | Package | Listing text |
 | --- | --- | --- |
 | Chrome Web Store (also Brave, Edge) | `dist/extensions/store/local-password-chromium-VERSION.zip` | `extensions/store/listing/` |
 | Firefox Add-ons (AMO) | `dist/extensions/store/local-password-firefox-VERSION.zip` | `extensions/store/listing/` |
 | Google Play | the signed release AAB from `docs/BUILDING.md` | `android/fastlane/metadata/android/` |
+| Microsoft Store | the `LocalPassword-microsoft-store` artifact of the Windows CI job ([packaging/windows/msix](../packaging/windows/msix/README.md)) | [below](#microsoft-store) |
 
 Build the extension packages with `python3 extensions/build.py`. The same
 sources always produce byte-identical ZIPs. `tests/test_store_packages.py`
@@ -88,6 +89,73 @@ Chrome 157 on Linux with the desktop app, on a demo page served from this
 computer (`accounts.example.test`) and a vault with synthetic entries only.
 The same fill was run in Firefox 161 with the store package loaded as a
 temporary add-on. Brave has not been tried.
+
+## Microsoft Store
+
+Not submitted yet. [packaging/windows/msix/README.md](../packaging/windows/msix/README.md)
+has the account and upload steps. Registration is free for individual
+developers.
+
+- **Category:** Security (or Utilities & tools).
+- **Privacy policy URL:** `https://github.com/Rj268/local-password/blob/main/PRIVACY.md`
+- **Website:** `https://localpassword.org`
+- **Support contact:** rj268.dev@proton.me
+- **Age rating:** answer the questionnaire as for Google Play: no violence,
+  user content, purchases or location; the app can reach the internet only for
+  the optional breach and update checks.
+- **Pricing:** free. No in-app purchases. The Support links in the app are
+  voluntary donations that give nothing in return, which Store policy 10.8.2
+  allows through a third-party payment page (PayPal).
+- **Screenshots:** at least one desktop screenshot of 1366×768 or larger, in
+  English and Spanish. `site/shots/browser-fill-approval.jpg` (1280×800) is too
+  small; take new ones of the Vault and Create pages.
+
+### Restricted capability: unvirtualizedResources
+
+Partner Center asks why the package needs it. Paste:
+
+> Local Password is an offline password manager. It keeps the user's encrypted
+> vault, its backups and settings in %LOCALAPPDATA%\local-password, the same
+> folder the standalone Windows build uses, and registers its browser fill
+> helper under each browser's NativeMessagingHosts registry key and in
+> %LOCALAPPDATA%\LocalPasswordBrowser. Without this capability Windows would
+> hide those writes in the package's private copy: browsers could not find the
+> helper, and uninstalling the app would silently delete the user's only copy
+> of their passwords. The package exempts only those two folders and the
+> browsers' NativeMessagingHosts keys (Windows 11); everything else the app
+> writes stays virtualized.
+
+### Description (English)
+
+```
+Local Password generates strong passwords and word passphrases and keeps your logins in an encrypted vault on this computer. There is no account, no server and no tracking.
+
+• Character passwords and word passphrases, with length and exclusions you choose
+• An encrypted vault (scrypt and AES-256-GCM) that you unlock with your passphrase or a recovery key
+• Search, categories, favourites, two-factor codes and archived logins
+• Password health: weak and reused passwords, and an optional breach check that sends only five characters of a hash
+• Fill logins in Chrome, Edge, Brave and Firefox with the free browser extension, after you approve each one in the app
+• Encrypted backups, a sync folder you choose, and vault transfer to the Android app over Wi-Fi
+• English and Spanish
+
+Local Password is free and open source under the MIT License. The source code, the privacy policy and the security notes are at https://localpassword.org.
+```
+
+### Description (Spanish)
+
+```
+Local Password genera contraseñas seguras y frases de contraseña, y guarda tus inicios de sesión en una bóveda cifrada en este equipo. Sin cuenta, sin servidor y sin rastreo.
+
+• Contraseñas de caracteres y frases de palabras, con la longitud y las exclusiones que elijas
+• Una bóveda cifrada (scrypt y AES-256-GCM) que abres con tu frase de contraseña o una clave de recuperación
+• Búsqueda, categorías, favoritos, códigos de dos pasos e inicios de sesión archivados
+• Salud de las contraseñas: débiles y repetidas, y una comprobación opcional de filtraciones que solo envía cinco caracteres de un hash
+• Rellena inicios de sesión en Chrome, Edge, Brave y Firefox con la extensión gratuita, después de aprobar cada uno en la app
+• Copias de seguridad cifradas, una carpeta de sincronización que eliges y transferencia de la bóveda a la app de Android por Wi-Fi
+• Español e inglés
+
+Local Password es gratis y de código abierto con licencia MIT. El código fuente, la política de privacidad y las notas de seguridad están en https://localpassword.org/es/.
+```
 
 ## Google Play
 

@@ -1,0 +1,69 @@
+# Microsoft Store package (MSIX)
+
+The Windows app, packaged for the Microsoft Store. It is the same app as the
+ZIP, built from the same `dist/windows/LocalPassword` folder. The Store signs
+the copies it installs, so they open without a SmartScreen warning. The ZIP on
+GitHub stays unsigned.
+
+| File | What it is |
+| --- | --- |
+| `AppxManifest.xml.in` | The package manifest. `build_msix.ps1` fills in the identity and version. |
+| `identity.json` | The Store identity from Partner Center, and the test identity CI uses. |
+| `build_msix.ps1` | Builds `dist\windows\store\LocalPassword-VERSION.msix` with the Windows SDK's `makeappx.exe`. |
+| `test_msix.ps1` | CI: signs a test copy with a throwaway certificate, installs it, checks it, uninstalls it. |
+| `make_assets.py` | Writes the tile images in `Assets/` from `packaging/branding/app-icon.png`. |
+
+## What differs from the ZIP
+
+- **Updates** come from the Store. The Store copy hides **Check for updates**
+  and the weekly check, and its **Get set up** card has no update step
+  (`store_package.py`).
+- **Browser fill** registers the helper by its app execution alias,
+  `%LOCALAPPDATA%\Microsoft\WindowsApps\LocalPasswordBrowser.exe`. Windows
+  installs the package in a folder whose name changes with every version; the
+  alias keeps the same path, so browsers still find the helper after an update.
+- **Where data lives** does not change. Windows normally keeps a packaged app's
+  new AppData files and HKCU registry keys in a private copy and deletes them
+  when the app is uninstalled. The manifest exempts the vault folder
+  (`%LOCALAPPDATA%\local-password`), the browser fill manifests
+  (`%LOCALAPPDATA%\LocalPasswordBrowser`) and the browsers'
+  `NativeMessagingHosts` keys, so uninstalling the Store copy keeps the vault,
+  as uninstalling the ZIP does. Someone moving from the ZIP to the Store copy
+  keeps the same vault. This needs the restricted capability
+  `unvirtualizedResources`, which Partner Center asks you to justify (the text
+  is in [STORE_LISTINGS.md](../../../docs/STORE_LISTINGS.md#microsoft-store)).
+
+CI (the **Desktop tests and build (Windows)** job) runs `test_msix.ps1` on every
+change: it writes from inside the installed package where the vault lives,
+starts the browser fill helper through its alias, uninstalls the package, and
+fails if the vault folder or the registry key went with it.
+
+## Publishing, once
+
+1. Create a free individual developer account at
+   [storedeveloper.microsoft.com](https://storedeveloper.microsoft.com)
+   (**Get started for free → Individual developer**). Microsoft verifies your
+   identity with a government ID and a selfie.
+2. In Partner Center, **Apps and games → New product → MSIX or PWA app**, and
+   reserve the name **Local Password**.
+3. Open **Product management → Product identity**. Copy **Package/Identity/Name**,
+   **Package/Identity/Publisher** and **Package/Properties/PublisherDisplayName**
+   into the `store` section of `identity.json`, and merge that change. These
+   values are public; they are printed inside every copy of the package.
+4. From then on, the Windows job builds the Store package too. Download the
+   **LocalPassword-microsoft-store** artifact from the run for the release tag.
+5. Create a submission: upload the `.msix` under **Packages**, fill in the
+   listing from [STORE_LISTINGS.md](../../../docs/STORE_LISTINGS.md#microsoft-store),
+   and submit. The Store reviews it before it is published.
+
+Each release after that: download the artifact from the tag's run and create a
+new submission with it. The version comes from `APP_VERSION` in
+`password_app.py`, with `.0` added, as the Store requires.
+
+## Building it yourself
+
+On Windows with the Windows SDK, after `packaging/windows/build.sh`:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File packaging\windows\msix\build_msix.ps1 -Identity store
+```

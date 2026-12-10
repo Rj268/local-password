@@ -16,6 +16,8 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+import store_package
+
 NAME = "app.localpassword.browser"
 FIREFOX_ID = "browser@localpassword.app"
 # The development build's ID, fixed by the public key extensions/build.py puts in its manifest.
@@ -178,6 +180,9 @@ def bundled_host(*, frozen: bool | None = None, executable: str | None = None) -
     if frozen and sys.platform.startswith("linux") and appimage and Path(appimage).is_file():
         # The Linux AppImage is its own helper, started with --browser-host.
         return appimage_host(appimage)
+    if frozen and sys.platform == "win32" and store_package.running_from_store():
+        # The Store copy's folder changes with every update; its alias does not.
+        return store_package.browser_host_alias()
     if frozen:
         # Windows and macOS builds put it next to the app's own executable.
         candidates.append(Path(executable).resolve().parent / name)
