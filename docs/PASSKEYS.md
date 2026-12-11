@@ -268,6 +268,11 @@ site names no `rp_id`, it gets its own host.
   `localhost`, upper-case hosts and internationalised names, checked by both
   apps against the real list.
 - Offline: the import check described at the top.
+- Each pull request's Android check saves a test copy, `LocalPassword-android-test`
+  ("Local Password (test)", app ID `app.localpassword.preview`). It installs
+  next to the real app with its own empty vault, so it can be tried on a phone
+  without touching real logins. It is signed with a throwaway key, so uninstall
+  the old test copy before installing a newer one.
 - By hand on real devices before each release: Android 14 or later with Chrome
   and with a native app, and desktop Chrome and Firefox, on webauthn.io and on
   real sites such as GitHub and Google.
