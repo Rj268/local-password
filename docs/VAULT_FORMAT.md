@@ -106,7 +106,10 @@ accept it:
 {"version": 2, "entries": [ ... ], "meta": {}}
 ```
 
-`version` must be the whole number 2. A higher version is refused with a
+`version` must be the whole number 2, or 3 from 1.38.0. Version 3 is written
+only when the vault holds a login with a passkey and no password (see
+[PASSKEYS.md](PASSKEYS.md)); otherwise 1.38.0 keeps writing 2, so the vault
+still opens in 1.36.0 and 1.37.0. A higher version is refused with a
 message that the vault needs a newer app, not as damaged; a lower one, a
 missing one or one that is not a whole number is damaged. `entries` must be an
 array and `meta`, if present, an object. `meta` is reserved, and other keys are
@@ -120,7 +123,7 @@ Each object in the array:
 | Key | Type | Notes |
 | --- | --- | --- |
 | `name` | string | Required. One line, spaces collapsed, at most 80 characters. Unique ignoring letter case (see below). |
-| `password` | string | Required. One line, not empty. |
+| `password` | string | Required. One line, not empty, except that from 1.38.0 a login with a valid passkey may have an empty password. |
 | `username` | string | At most 200 characters. |
 | `url` | string | At most 500 characters. |
 | `notes` | string | Line breaks as `\n`, at most 2000 characters. |
@@ -144,13 +147,17 @@ without an older one deleting it. The two-factor setup key is stored this way,
 as `totp`. Since 1.37.0 an entry with `"kind": "recovery_words"` holds a seed
 phrase or another app's recovery words in `password`, one space between words;
 both apps leave it out of browser fill, autofill, the breach check and the
-weak, reused and old checks (`recovery_words.py`, `RecoveryWords.kt`).
+weak, reused and old checks (`recovery_words.py`, `RecoveryWords.kt`). From
+1.38.0 a login's passkeys are stored in `passkeys` and the ones deleted in
+`passkeys_deleted`, as described in [PASSKEYS.md](PASSKEYS.md#in-the-vault);
+releases before 1.38.0 keep them as unknown keys.
 
 ## Sync-folder files
 
 A `.lpsync` file uses the LPV2 layout with the vault's own header, wraps and
 data key; only the plaintext differs. It is a JSON object with
-`"format": "local-password-sync"`, `"version": 1`, the device ID, the time it
+`"format": "local-password-sync"`, `"version": 1` (or 2, from 1.38.0, when
+the copy holds a login with a passkey and no password), the device ID, the time it
 was written, the device's entries (each with the time this vault first saw
 that version), and recent deletions. `folder_sync.py` describes the merge.
 

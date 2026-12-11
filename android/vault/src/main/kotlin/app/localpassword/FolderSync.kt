@@ -102,6 +102,9 @@ class DirectorySyncStore(private val directory: File) : SyncStore {
 object FolderSync {
     const val FORMAT = "local-password-sync"
     const val VERSION = 1
+
+    /** Written instead of 1 only when a copy has a login with a passkey and no password. */
+    const val PASSKEY_VERSION = 2
     const val MAX_SYNC_FILE = 32 * 1024 * 1024
     const val DELETION_DAYS = 180L
     const val MAX_CLOCK_SKEW_MINUTES = 10L
@@ -186,7 +189,10 @@ object FolderSync {
             val winner = Vault.entryOf(winnerJson)
             val losers = ranked.drop(1).map { Vault.entryOf(it.first) }
             val lastUsed = (listOf(winner.lastUsed) + losers.map { it.lastUsed }).max()
-            val merged = winner.copy(history = mergeHistory(winner, losers, stamp), lastUsed = lastUsed)
+            val extras = Passkeys.withMerged(winner.extras, ranked.map { Passkeys.extrasOf(it.first) })
+            // Its last passkeys were deleted on different devices: nothing is left to sign in with.
+            if (winner.password.isEmpty() && !Passkeys.hasPasskeys(extras)) continue
+            val merged = winner.copy(history = mergeHistory(winner, losers, stamp), lastUsed = lastUsed, extras = extras)
             items.add(merged)
             published[name] = Vault.entryJson(merged) to stamp
         }
@@ -233,7 +239,7 @@ object FolderSync {
         }
         return JSONObject()
             .put("format", FORMAT)
-            .put("version", VERSION)
+            .put("version", if (copy.entries.values.any { Passkeys.entryIsPasskeyOnly(it.first) }) PASSKEY_VERSION else VERSION)
             .put("device", copy.device)
             .put("written", copy.written)
             .put("entries", entries)
@@ -250,7 +256,7 @@ object FolderSync {
             throw VaultException(damaged)
         }
         if (data.optString("format") != FORMAT) throw VaultException(damaged)
-        if (data.opt("version") != VERSION) {
+        if (data.opt("version") != VERSION && data.opt("version") != PASSKEY_VERSION) {
             throw VaultException(VaultText.text("A synced copy was made by a newer version of Local Password. Update this device."))
         }
         val device = data.opt("device") as? String ?: throw VaultException(damaged)

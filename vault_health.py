@@ -8,7 +8,7 @@ from datetime import date
 import random_password_generator as generator
 from breach_check import password_sha1_hex
 from i18n import _, ngettext
-from recovery_words import is_recovery_words, password_entries
+from recovery_words import holds_password, password_entries
 from vault_model import SavedPassword, active_saved_entries, stamp_date, utc_now
 
 STALE_PASSWORD_DAYS = 180
@@ -199,18 +199,18 @@ class HealthIndex:
         return _reuse_message(self.reused_with(item))
 
     def breach_count(self, item: SavedPassword) -> int:
-        if not self.breach_counts or is_recovery_words(item):
+        if not self.breach_counts or not holds_password(item):
             return 0
         return self.breach_counts.get(password_sha1_hex(item.password), 0)
 
     def is_weak(self, item: SavedPassword) -> bool:
-        return not is_recovery_words(item) and saved_entry_is_weak(item)
+        return holds_password(item) and saved_entry_is_weak(item)
 
     def is_stale(self, item: SavedPassword) -> bool:
-        return not is_recovery_words(item) and entry_is_stale(item, today=self.today)
+        return holds_password(item) and entry_is_stale(item, today=self.today)
 
     def needs_attention(self, item: SavedPassword) -> bool:
-        if is_recovery_words(item):
+        if not holds_password(item):
             return False
         return (
             self.breach_count(item) > 0

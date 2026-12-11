@@ -185,6 +185,12 @@ def build() -> dict:
 def plaintext_cases() -> list[dict]:
     """Decrypted payloads and what a reader makes of them."""
     entry = '{"name": "Email", "password": "Synthetic-Mail-Value-42!"}'
+    passkey = (
+        '{"credential_id": "c3ludGhldGljLWNyZWQtMQ", "rp_id": "forum.example", "algorithm": -7, '
+        '"private_key": "c3ludGhldGljLWtleQ", "user_handle": "dXNlci0x", "user_name": "me"}'
+    )
+    passkey_only = f'{{"name": "Forum", "password": "", "passkeys": [{passkey}]}}'
+    no_key = '{"name": "Forum", "password": "", "passkeys": [{"credential_id": "x"}]}'
     return [
         {"plaintext": f"[{entry}]", "outcome": "opens", "names": ["Email"], "why": "the bare list releases up to 1.36.0 wrote"},
         {"plaintext": f'{{"version": 2, "entries": [{entry}], "meta": {{}}}}', "outcome": "opens",
@@ -193,7 +199,11 @@ def plaintext_cases() -> list[dict]:
          "why": "meta may be left out"},
         {"plaintext": f'{{"version": 2, "entries": [{entry}], "meta": {{"x": 1}}, "later": true}}',
          "outcome": "opens", "names": ["Email"], "why": "unknown keys are ignored"},
-        {"plaintext": '{"version": 3, "entries": []}', "outcome": "newer", "why": "a version this reader does not know"},
+        {"plaintext": f'{{"version": 3, "entries": [{entry}, {passkey_only}], "meta": {{}}}}', "outcome": "opens",
+         "names": ["Email", "Forum"], "why": "version 3, written when a login has only a passkey (1.38.0)"},
+        {"plaintext": f'{{"version": 3, "entries": [{no_key}]}}', "outcome": "damaged",
+         "why": "an empty password needs a valid passkey"},
+        {"plaintext": '{"version": 4, "entries": []}', "outcome": "newer", "why": "a version this reader does not know"},
         {"plaintext": '{"version": 1, "entries": []}', "outcome": "damaged", "why": "version 1 is the bare list"},
         {"plaintext": '{"entries": []}', "outcome": "damaged", "why": "no version"},
         {"plaintext": '{"version": "2", "entries": []}', "outcome": "damaged", "why": "version is not a number"},

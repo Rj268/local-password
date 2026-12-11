@@ -18,11 +18,11 @@ enum class HealthReview {
         today: LocalDate? = null,
         strength: StrengthCheck = StrengthCheck.DEFAULT,
         breached: (SavedPassword) -> Boolean = { false }
-    ): Boolean = !RecoveryWords.isRecoveryWords(item) &&
+    ): Boolean = RecoveryWords.holdsPassword(item) &&
         when (this) {
             ALL -> Vault.entryNeedsAttention(item, peers, today, strength, breached)
             WEAK -> strength.isWeak(item)
-            REUSED -> peers.count { it.password == item.password && !RecoveryWords.isRecoveryWords(it) } > 1
+            REUSED -> peers.count { it.password == item.password && RecoveryWords.holdsPassword(it) } > 1
             OLDER -> Vault.entryIsStale(item, today = today)
             BREACHED -> breached(item)
         }

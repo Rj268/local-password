@@ -1,0 +1,128 @@
+package app.localpassword
+
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+
+/** The same cases tests/test_passkeys.py checks on the computer. */
+class PasskeysTest {
+    private val vectors = JSONObject(javaClass.getResourceAsStream("/passkey_format_vectors.json")!!.reader().readText())
+
+    private fun cases(section: String): List<JSONObject> =
+        vectors.getJSONArray(section).let { array -> (0 until array.length()).map { array.getJSONObject(it) } }
+
+    private fun extras(obj: JSONObject): Map<String, Any?> = Passkeys.extrasOf(obj)
+
+    private fun canonical(value: Any?): String = when (value) {
+        is JSONObject -> value.keys().asSequence().sorted().joinToString(",", "{", "}") {
+            JSONObject.quote(it) + ":" + canonical(value.opt(it))
+        }
+
+        is JSONArray -> (0 until value.length()).joinToString(",", "[", "]") { canonical(value.opt(it)) }
+
+        is Map<*, *> -> canonical(JSONObject(value))
+
+        is String -> JSONObject.quote(value)
+
+        else -> value.toString()
+    }
+
+    private fun syntheticKey(credential: String = "Y3JlZC0x"): JSONObject = JSONObject()
+        .put("credential_id", credential)
+        .put("rp_id", "forum.example")
+        .put("algorithm", -7)
+        .put("private_key", "c3ludGhldGljLWtleQ")
+        .put("user_handle", "dXNlci0x")
+        .put("created", "2026-12-01T10:00:00Z")
+
+    private fun passkeyOnly(name: String = "Forum") =
+        SavedPassword(name, "", url = "https://forum.example", extras = mapOf("passkeys" to JSONArray().put(syntheticKey())))
+
+    @Test
+    fun whichPasskeysAreValid() {
+        val rows = cases("valid")
+        assertTrue(rows.size >= 15)
+        for (case in rows) {
+            assertEquals(case.getBoolean("valid"), Passkeys.isValid(case.get("passkey")), case.getString("why"))
+        }
+    }
+
+    @Test
+    fun listingPasskeys() {
+        for (case in cases("lists")) {
+            val found = Passkeys.passkeysOf(extras(case.getJSONObject("extras"))).map { it.getString("credential_id") }
+            val expect = case.getJSONArray("credential_ids").let { list -> (0 until list.length()).map { list.getString(it) } }
+            assertEquals(expect, found, case.getString("why"))
+        }
+    }
+
+    @Test
+    fun passkeyOnlyEntries() {
+        for (case in cases("passkey_only")) {
+            assertEquals(case.getBoolean("passkey_only"), Passkeys.entryIsPasskeyOnly(case.getJSONObject("entry")), case.getString("why"))
+        }
+    }
+
+    @Test
+    fun merging() {
+        for (case in cases("merge")) {
+            val versions = case.getJSONArray("versions").let { list -> (0 until list.length()).map { extras(list.getJSONObject(it)) } }
+            assertEquals(canonical(case.getJSONObject("expect")), canonical(Passkeys.mergeExtras(versions)), case.getString("why"))
+        }
+    }
+
+    @Test
+    fun deleting() {
+        for (case in cases("delete")) {
+            val result = Passkeys.withoutPasskey(
+                extras(case.getJSONObject("extras")),
+                case.getString("credential_id"),
+                case.getString("now")
+            )
+            assertEquals(canonical(case.getJSONObject("expect")), canonical(result), case.getString("why"))
+        }
+    }
+
+    @Test
+    fun aPasskeyOnlyLoginIsSavedAsVersion3AndReadBack() {
+        val items = listOf(SavedPassword("Email", "secret"), passkeyOnly())
+        val text = Vault.encodedForTest(items)
+        assertEquals(3, JSONObject(text).getInt("version"))
+        val read = Vault.parseSaved(text)
+        assertEquals(listOf("Email" to "secret", "Forum" to ""), read.map { it.name to it.password })
+        assertTrue(Passkeys.isPasskeyOnly(read[1]))
+        val both = SavedPassword("Forum", "pw", extras = mapOf("passkeys" to JSONArray().put(syntheticKey())))
+        assertEquals(2, JSONObject(Vault.encodedForTest(listOf(both))).getInt("version"))
+    }
+
+    @Test
+    fun anEmptyPasswordWithoutAPasskeyIsStillRefused() {
+        assertThrows<VaultException> { Vault.encodedForTest(listOf(SavedPassword("Forum", ""))) }
+    }
+
+    @Test
+    fun aSyncCopyIsVersion2OnlyWithAPasskeyOnlyLogin() {
+        val email = Vault.entryJson(SavedPassword("Email", "x"))
+        val plain = DeviceCopy("e".repeat(16), "2026-12-01T00:00:00Z", mapOf("Email" to (email to "2026-12-01T00:00:00Z")), emptyMap())
+        assertEquals(1, JSONObject(String(FolderSync.encode(plain))).getInt("version"))
+        val entry = Vault.entryJson(passkeyOnly())
+        val withKey = DeviceCopy("e".repeat(16), "2026-12-01T00:00:00Z", mapOf("Forum" to (entry to "2026-12-01T00:00:00Z")), emptyMap())
+        val raw = FolderSync.encode(withKey)
+        assertEquals(2, JSONObject(String(raw)).getInt("version"))
+        assertEquals(canonical(entry), canonical(FolderSync.decode(raw).entries.getValue("Forum").first))
+    }
+
+    @Test
+    fun passwordChecksAndAutofillSkipPasskeyOnlyLogins() {
+        val items = listOf(passkeyOnly(), passkeyOnly("Shop"), SavedPassword("Mail", "abc"))
+        assertFalse(RecoveryWords.holdsPassword(items[0]))
+        assertEquals(listOf("Mail"), RecoveryWords.passwordEntries(items).map { it.name })
+        assertTrue(Vault.reusedPasswordGroups(items).isEmpty())
+        assertFalse(Vault.entryNeedsAttention(items[0], items))
+        for (filter in HealthReview.entries) assertFalse(filter.matches(items[0], items), filter.name)
+    }
+}

@@ -43,9 +43,11 @@ from vault_model import (
     clean_username,
     distinct_names,
     name_key,
+    stored_password,
     utc_now,
     with_changed_password,
 )
+from passkeys import entry_is_passkey_only, has_passkeys, with_merged
 
 MIN_PASSPHRASE_LENGTH = generator.PASSPHRASE_MIN_LENGTH
 RECOVERY_WORD_COUNT = 8
@@ -59,6 +61,9 @@ MAX_READ_SCRYPT_N = 2**18
 # Plaintext layout version written in the {"version": ...} wrapper from 1.37.0.
 # Releases from 1.36.0 read it; the bare list of entries is still read.
 PLAINTEXT_VERSION = 2
+# Written instead of 2 only when the vault holds a login with a passkey and no
+# password, which 1.37.0 and earlier would read as damaged (docs/PASSKEYS.md).
+PASSKEY_PLAINTEXT_VERSION = 3
 SCRYPT_R = 8
 SCRYPT_P = 1
 VAULT_MAGIC = b"LPV1"
@@ -199,7 +204,7 @@ def upsert_entry(existing: list[SavedPassword], item: SavedPassword, *, previous
     stamped = replace(
         item,
         name=label,
-        password=_password_line(item.password),
+        password=stored_password(item),
         username=clean_username(item.username),
         url=clean_url(item.url),
         notes=clean_notes(item.notes),
@@ -335,7 +340,7 @@ def _derive_key(passphrase: str, salt: bytes, n: int, r: int, p: int) -> bytes:
 def _entry_to_json(item: SavedPassword) -> dict[str, object]:
     payload: dict[str, object] = {
         "name": clean_name(item.name),
-        "password": _password_line(item.password),
+        "password": stored_password(item),
     }
     if item.username:
         payload["username"] = clean_username(item.username)
@@ -439,9 +444,12 @@ def _entry_from_json(entry: dict) -> SavedPassword:
         for key, value in entry.items()
         if key not in KNOWN_ENTRY_KEYS
     }
+    password = entry["password"]
+    if not (password == "" and has_passkeys(extras)):
+        password = _password_line(password)
     return SavedPassword(
         clean_name(entry["name"]),
-        _password_line(entry["password"]),
+        password,
         username=clean_username(username),
         url=clean_url(url),
         notes=clean_notes(notes),
@@ -458,7 +466,9 @@ def _entry_from_json(entry: dict) -> SavedPassword:
 
 def _encode_saved(items: list[SavedPassword]) -> bytes:
     # "meta" is reserved for later releases; they must not rely on this one keeping it.
-    payload = {"version": PLAINTEXT_VERSION, "entries": [_entry_to_json(item) for item in items], "meta": {}}
+    entries = [_entry_to_json(item) for item in items]
+    version = PASSKEY_PLAINTEXT_VERSION if any(entry_is_passkey_only(entry) for entry in entries) else PLAINTEXT_VERSION
+    payload = {"version": version, "entries": entries, "meta": {}}
     return json.dumps(payload, ensure_ascii=False).encode("utf-8")
 
 
@@ -501,7 +511,7 @@ def _entries_from_versioned(wrapper: dict) -> object:
     version = wrapper.get("version")
     if not isinstance(version, int) or isinstance(version, bool) or version < PLAINTEXT_VERSION:
         raise ValueError(_("The vault file is damaged."))
-    if version > PLAINTEXT_VERSION:
+    if version > PASSKEY_PLAINTEXT_VERSION:
         raise ValueError(newer_vault_message())
     meta = wrapper.get("meta", {})
     if not isinstance(meta, dict):
@@ -542,6 +552,7 @@ def _merge_matching_entry(local: SavedPassword, incoming: SavedPassword) -> Save
     extras = dict(local.extras)
     for key, value in incoming.extras.items():
         extras.setdefault(key, value)
+    extras = with_merged(extras, [local.extras, incoming.extras])
     created = local.created or incoming.created
     modified = max(local.modified, incoming.modified) if local.modified and incoming.modified else (
         local.modified or incoming.modified
