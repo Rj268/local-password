@@ -169,6 +169,23 @@ After publishing:
 
 - On the previous version, **Settings → Check for updates** should now offer the new release.
 - Commit the upgrade fixture made by the new release, so the next release is tested against it: unpack its `.deb` as in step 3, run `python3 tools/upgrade_check.py make /tmp/new/deb/usr/share/local-password`, and set `PUBLISHED_VERSION` and `PUBLISHED_VERSION_CODE` to the new release.
+- Publish the APK to Zapstore, below.
+
+#### Zapstore
+
+Zapstore does not pick up new GitHub releases of this app by itself, although zsp's setup says it will: 1.32.0 to 1.36.0 never appeared. Publish each release with [zsp](https://github.com/zapstore/zsp) from Linux, macOS or WSL on Windows, from a checkout of this repository. zsp reads `zapstore.yaml`, takes the `-android.apk` from the latest `vX.Y.Z` release, checks it and sends it to the relay.
+
+```bash
+cd ~/local-password && git pull
+read -rs -p "nsec: " SIGN_WITH; echo
+SIGN_WITH="$SIGN_WITH" GODEBUG=netdns=cgo ~/zsp publish --skip-preview
+unset SIGN_WITH
+```
+
+- `read -rs` keeps the Nostr secret key (`nsec`) off the screen and out of the shell history. Never put it in a file in this repository, a screenshot or a chat.
+- `GODEBUG=netdns=cgo` is needed in WSL, where zsp's own address lookup fails with `no such host`.
+- "Release pending" means the relay accepted it and is reading the APK; it is usually listed within a minute at <https://zapstore.dev/apps/app.localpassword>.
+- The C1 proof that ties the Android release key to the project's Nostr key is valid until 10 November 2028. Renew it before then by running `zsp` (its setup) from the checkout.
 
 ### 8. Public page copy
 
@@ -189,6 +206,7 @@ The project depends on a few secrets that only the maintainer holds. Losing one 
 | Android release keystore (`BB:63…6B:A7`) | Signs the GitHub and Zapstore APK | No more updates for GitHub and Zapstore installs |
 | Play upload keystore (`58:42…73:CE`) | Signs the app bundle sent to Google Play (its secrets are in `android-release`) | Ask Google to reset it on the **App signing** page |
 | Play app signing key | Held by Google | Google keeps it |
+| Nostr key (`npub1g7033…hhrz5n`) | Publishes the Zapstore listing; its C1 proof (valid until 10 November 2028) ties it to the Android release key | Zapstore updates stop until a new key is proven with the release keystore |
 | `rj268.dev@proton.me` | Project contact for security reports and the stores | Store listings and reports lose their contact |
 | GitHub account | Owns the repository, the ruleset and the environment secrets | The project cannot release |
 
