@@ -19,21 +19,12 @@ import androidx.credentials.provider.ProviderClearCredentialStateRequest
 
 /**
  * Offers Local Password in Android's passkey sheet (Android 14 and later). The vault is
- * locked here, so this only offers Local Password when a trusted browser asks
- * for a website that may use passkeys; [PasskeyActivity] unlocks the vault and does the
- * rest. Other apps get nothing: only browsers can speak for a website without going online.
+ * locked here, so this only offers Local Password when a trusted browser asks;
+ * [PasskeyActivity] checks the website, unlocks the vault and does the rest, and explains
+ * any problem (no vault yet, a request it cannot use) instead of Local Password missing. Other apps get nothing: only browsers can speak for a website without going online.
  */
 @RequiresApi(34)
 class PasskeyProviderService : CredentialProviderService() {
-    private fun allowed(check: () -> Unit): Boolean = try {
-        check()
-        true
-    } catch (_: PasskeyException) {
-        false
-    } catch (_: Exception) {
-        false
-    }
-
     override fun onBeginCreateCredentialRequest(
         request: BeginCreateCredentialRequest,
         cancellationSignal: CancellationSignal,
@@ -41,9 +32,10 @@ class PasskeyProviderService : CredentialProviderService() {
     ) {
         val create = request as? BeginCreatePublicKeyCredentialRequest
         val origin = PasskeyProvider.origin(this, request.callingAppInfo)
-        val usable = create != null && origin != null && VaultFileStore.exists(this) &&
-            allowed { PasskeyRequests.parseCreate(create.requestJson, origin, PasskeyProvider.rules(this)) }
-        if (!usable) {
+        // Only a trusted browser gets an answer. For one, Local Password is offered even
+        // without a vault or with a request it cannot use: the screen then says why,
+        // instead of Local Password silently missing from Android's list.
+        if (create == null || origin == null) {
             callback.onResult(BeginCreateCredentialResponse())
             return
         }
@@ -61,9 +53,7 @@ class PasskeyProviderService : CredentialProviderService() {
     ) {
         val origin = PasskeyProvider.origin(this, request.callingAppInfo)
         val options = request.beginGetCredentialOptions.filterIsInstance<BeginGetPublicKeyCredentialOption>()
-        val usable = origin != null && VaultFileStore.exists(this) &&
-            options.any { option -> allowed { PasskeyRequests.parseGet(option.requestJson, origin, PasskeyProvider.rules(this)) } }
-        if (!usable) {
+        if (origin == null || options.isEmpty()) {
             callback.onResult(BeginGetCredentialResponse())
             return
         }

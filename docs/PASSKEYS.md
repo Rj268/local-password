@@ -199,6 +199,10 @@ the AAGUID, "multi-device, backed up", a zero counter, and refusal for another
   one pick (only a random token travels through Android); after that, picking
   one asks for the unlock again. The browser sends the hash of its own client
   data, which the passkey signs.
+- For a trusted browser, Local Password is always listed, even when the device
+  has no vault yet or the request cannot be used; choosing it then says why
+  (for example "Open Local Password and create a vault first") instead of Local
+  Password missing from the list with no explanation.
 - Every answer carries "user verified", because every one follows an unlock.
 - Android does not yet record when a passkey was last used; the computer does.
 - Code: `PasskeyRequests.kt` (reading the requests and saving, tested in the
