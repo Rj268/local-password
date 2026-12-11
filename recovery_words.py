@@ -26,9 +26,14 @@ def is_recovery_words(item) -> bool:
     return item.extras.get(KIND_KEY) == RECOVERY_WORDS
 
 
+def holds_password(item) -> bool:
+    """True for an entry with a password: not recovery words, not a passkey-only login."""
+    return bool(item.password) and not is_recovery_words(item)
+
+
 def password_entries(items: list) -> list:
-    """Entries that hold a password, leaving out recovery words."""
-    return [item for item in items if not is_recovery_words(item)]
+    """Entries that hold a password, leaving out recovery words and passkey-only logins."""
+    return [item for item in items if holds_password(item)]
 
 
 def clean_words(text: str) -> str:

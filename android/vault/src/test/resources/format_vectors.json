@@ -385,7 +385,21 @@
       "why": "unknown keys are ignored"
     },
     {
-      "plaintext": "{\"version\": 3, \"entries\": []}",
+      "plaintext": "{\"version\": 3, \"entries\": [{\"name\": \"Email\", \"password\": \"Synthetic-Mail-Value-42!\"}, {\"name\": \"Forum\", \"password\": \"\", \"passkeys\": [{\"credential_id\": \"c3ludGhldGljLWNyZWQtMQ\", \"rp_id\": \"forum.example\", \"algorithm\": -7, \"private_key\": \"c3ludGhldGljLWtleQ\", \"user_handle\": \"dXNlci0x\", \"user_name\": \"me\"}]}], \"meta\": {}}",
+      "outcome": "opens",
+      "names": [
+        "Email",
+        "Forum"
+      ],
+      "why": "version 3, written when a login has only a passkey (1.38.0)"
+    },
+    {
+      "plaintext": "{\"version\": 3, \"entries\": [{\"name\": \"Forum\", \"password\": \"\", \"passkeys\": [{\"credential_id\": \"x\"}]}]}",
+      "outcome": "damaged",
+      "why": "an empty password needs a valid passkey"
+    },
+    {
+      "plaintext": "{\"version\": 4, \"entries\": []}",
       "outcome": "newer",
       "why": "a version this reader does not know"
     },

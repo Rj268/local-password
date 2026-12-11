@@ -239,7 +239,7 @@ jobs:
           test -f dist/windows/LocalPassword-windows.zip
           # The Spanish catalog must sit in locale/ next to the bundled i18n module.
           find dist/windows/LocalPassword -path '*/locale/es/LC_MESSAGES/local-password.mo' | grep -q .
-          for module in password_app random_password_generator vault_sync folder_sync vault_model vault_store preferences vault_entries generation ui_common page_generator page_dashboard page_vault page_settings page_sync vault_health breach_check update_check crash_log activity_log vault_checkup store_package totp recovery_words browser_bridge browser_native browser_setup i18n theme; do
+          for module in password_app random_password_generator vault_sync folder_sync vault_model vault_store preferences vault_entries generation ui_common page_generator page_dashboard page_vault page_settings page_sync vault_health breach_check update_check crash_log activity_log vault_checkup store_package totp recovery_words passkeys browser_bridge browser_native browser_setup i18n theme; do
             grep -q "$module" build/windows/LocalPassword/xref-LocalPassword.html
           done
           (cd dist/windows && sha256sum LocalPassword-windows.zip > SHA256SUMS-windows.txt)

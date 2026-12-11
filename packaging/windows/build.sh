@@ -85,6 +85,7 @@ MSYS2_ARG_CONV_EXCL='*' python -m PyInstaller --noconfirm --windowed --onedir --
   --hidden-import store_package \
   --hidden-import totp \
   --hidden-import recovery_words \
+  --hidden-import passkeys \
   --hidden-import browser_bridge \
   --hidden-import browser_native \
   --hidden-import browser_setup \

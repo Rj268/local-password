@@ -96,6 +96,9 @@ object Vault {
 
     /** Plaintext layout version written in the {"version": ...} wrapper from 1.37.0. The bare list is still read. */
     const val PLAINTEXT_VERSION = 2
+
+    /** Written instead of 2 only when a login has a passkey and no password (docs/PASSKEYS.md). */
+    const val PASSKEY_PLAINTEXT_VERSION = 3
     const val SCRYPT_R = 8
     const val SCRYPT_P = 1
     private const val WRAP_LEN = 60
@@ -329,10 +332,11 @@ object Vault {
     }
 
     private fun mergeMatching(local: SavedPassword, incoming: SavedPassword): SavedPassword {
-        val extras = local.extras.toMutableMap()
+        val filled = local.extras.toMutableMap()
         for ((key, value) in incoming.extras) {
-            extras.putIfAbsent(key, value)
+            filled.putIfAbsent(key, value)
         }
+        val extras = Passkeys.withMerged(filled, listOf(local.extras, incoming.extras))
         val modified = when {
             local.modified.isNotEmpty() && incoming.modified.isNotEmpty() ->
                 maxOf(local.modified, incoming.modified)
@@ -922,7 +926,7 @@ object Vault {
         today: LocalDate? = null,
         strength: StrengthCheck = StrengthCheck.DEFAULT,
         breached: (SavedPassword) -> Boolean = { false }
-    ): Boolean = !RecoveryWords.isRecoveryWords(item) &&
+    ): Boolean = RecoveryWords.holdsPassword(item) &&
         (
             strength.isWeak(item) ||
                 reuseWarningFor(item, items).isNotEmpty() ||
@@ -995,7 +999,7 @@ object Vault {
 
     fun normalizeEntry(item: SavedPassword): SavedPassword = item.copy(
         name = cleanName(item.name),
-        password = passwordLine(item.password),
+        password = storedPassword(item),
         username = cleanUsername(item.username),
         url = cleanUrl(item.url),
         notes = cleanNotes(item.notes),
@@ -1210,6 +1214,10 @@ object Vault {
         return cleaned
     }
 
+    /** The password as saved: empty only for a login that has a passkey instead. */
+    private fun storedPassword(item: SavedPassword): String =
+        if (item.password.isEmpty() && Passkeys.hasPasskeys(item.extras)) "" else passwordLine(item.password)
+
     private fun passwordLine(password: String): String {
         if (password.isEmpty() || '\n' in password || '\r' in password) {
             throw VaultException(VaultText.text("A password must be a single line."))
@@ -1218,13 +1226,18 @@ object Vault {
     }
 
     /** {"version": 2, "entries": [...], "meta": {}}, from 1.37.0. "meta" is reserved for later releases. */
+    internal fun encodedForTest(items: List<SavedPassword>): String = encodeSaved(items).toString(Charsets.UTF_8)
+
     private fun encodeSaved(items: List<SavedPassword>): ByteArray {
         val array = JSONArray()
+        var passkeyOnly = false
         for (item in items) {
-            array.put(entryToJson(item))
+            val entry = entryToJson(item)
+            if (Passkeys.entryIsPasskeyOnly(entry)) passkeyOnly = true
+            array.put(entry)
         }
         val wrapper = JSONObject()
-        wrapper.put("version", PLAINTEXT_VERSION)
+        wrapper.put("version", if (passkeyOnly) PASSKEY_PLAINTEXT_VERSION else PLAINTEXT_VERSION)
         wrapper.put("entries", array)
         wrapper.put("meta", JSONObject())
         return wrapper.toString().toByteArray(Charsets.UTF_8)
@@ -1233,7 +1246,7 @@ object Vault {
     private fun entryToJson(item: SavedPassword): JSONObject {
         val obj = JSONObject()
         obj.put("name", cleanName(item.name))
-        obj.put("password", passwordLine(item.password))
+        obj.put("password", storedPassword(item))
         if (item.username.isNotEmpty()) obj.put("username", cleanUsername(item.username))
         if (item.url.isNotEmpty()) obj.put("url", cleanUrl(item.url))
         if (item.notes.isNotEmpty()) obj.put("notes", cleanNotes(item.notes))
@@ -1300,7 +1313,7 @@ object Vault {
                     else -> throw damaged()
                 }
                 if (version < PLAINTEXT_VERSION) throw damaged()
-                if (version > PLAINTEXT_VERSION) throw VaultException(NEWER_VAULT)
+                if (version > PASSKEY_PLAINTEXT_VERSION) throw VaultException(NEWER_VAULT)
                 if (value.has("meta") && value.opt("meta") !is JSONObject) throw damaged()
                 value.opt("entries") as? JSONArray ?: throw damaged()
             }

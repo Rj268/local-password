@@ -29,6 +29,12 @@ def e(name: str, password: str, **fields) -> dict:
     return {"name": name, "password": password, **fields}
 
 
+def pk(credential: str, created: str) -> dict:
+    """A synthetic passkey; the key is placeholder text, not a real key."""
+    return {"credential_id": credential, "rp_id": "forum.example", "algorithm": -7,
+            "private_key": "c3ludGhldGljLWtleQ", "user_handle": "dXNlci0x", "created": created}
+
+
 def copy(device: str, entries, deleted=None) -> dict:
     return {
         "device": device,
@@ -102,6 +108,23 @@ def cases() -> list[dict]:
         ("favorite_without_modified_change", "A favorite toggle is a change even though modified did not move.",
          [e("Email", "one", modified=T(1), favorite=True)], copy(DEVICE, [(e("Email", "one", modified=T(1)), T(2))]),
          [copy("b" * 16, [(e("Email", "one", modified=T(1)), T(2))])]),
+        ("passkeys_from_both_devices_are_kept",
+         "The peer's newer password edit wins, but the passkey created here is kept beside the peer's.",
+         [e("Forum", "one", modified=T(1), passkeys=[pk("bG9jYWw", T(8))])],
+         copy(DEVICE, [(e("Forum", "one", modified=T(1)), T(2))]),
+         [copy("b" * 16, [(e("Forum", "two", modified=T(9, 1), passkeys=[pk("cGVlcg", T(3))]), T(9, 1))])]),
+        ("a_passkey_deleted_on_a_peer_is_removed_here",
+         "The peer deleted a passkey that is still here: the deletion record wins and travels on.",
+         [e("Forum", "", modified=T(1), passkeys=[pk("YQ", T(1)), pk("Yg", T(1))])], None,
+         [copy("b" * 16, [(e("Forum", "", modified=T(5), passkeys=[pk("Yg", T(1))],
+                             passkeys_deleted=[{"credential_id": "YQ", "deleted_at": T(5)}]), T(5))])]),
+        ("a_login_whose_passkeys_were_all_deleted_is_dropped",
+         "Two devices each deleted one of the two passkeys of a login with no password: nothing is left, "
+         "so the login is dropped on every device.",
+         [e("Forum", "", modified=T(6), passkeys=[pk("Yg", T(1))],
+            passkeys_deleted=[{"credential_id": "YQ", "deleted_at": T(6)}])], None,
+         [copy("b" * 16, [(e("Forum", "", modified=T(5), passkeys=[pk("YQ", T(1))],
+                             passkeys_deleted=[{"credential_id": "Yg", "deleted_at": T(5)}]), T(5))])]),
     ]
     return [
         {"name": name, "note": note, "now": T(9), "device": DEVICE, "local": local, "base": base, "peers": peers}
@@ -110,7 +133,7 @@ def cases() -> list[dict]:
 
 
 def as_copy(data: dict) -> sync.DeviceCopy:
-    return sync.decode_copy(json.dumps({"format": sync.SYNC_FORMAT, "version": sync.SYNC_VERSION, **data}).encode())
+    return sync.decode_copy(json.dumps({"format": sync.SYNC_FORMAT, "version": sync.PASSKEY_SYNC_VERSION, **data}).encode())
 
 
 def expected(case: dict) -> dict:

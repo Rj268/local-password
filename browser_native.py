@@ -13,7 +13,7 @@ import sys
 from urllib.parse import urlsplit
 
 from i18n import _
-from recovery_words import is_recovery_words
+from recovery_words import holds_password
 import theme
 
 MAX_MESSAGE = 16 * 1024
@@ -50,7 +50,7 @@ def site_key(origin: str) -> str:
 
 
 def matches(item, origin: str) -> bool:
-    if item.archived or not item.url or is_recovery_words(item):
+    if item.archived or not item.url or not holds_password(item):
         return False
     try:
         return site_key(saved_origin(item.url)) == site_key(origin)

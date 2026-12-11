@@ -1,0 +1,1011 @@
+{
+  "valid": [
+    {
+      "why": "a complete ES256 passkey",
+      "passkey": {
+        "credential_id": "Y3JlZC0x",
+        "rp_id": "forum.example",
+        "rp_name": "Forum",
+        "user_handle": "dXNlci0x",
+        "user_name": "me@example.com",
+        "user_display_name": "Me",
+        "algorithm": -7,
+        "private_key": "c3ludGhldGljLWtleQ",
+        "created": "2026-12-01T10:00:00Z",
+        "last_used": ""
+      },
+      "valid": true
+    },
+    {
+      "why": "only the required fields",
+      "passkey": {
+        "credential_id": "Y3JlZC0x",
+        "rp_id": "forum.example",
+        "algorithm": -7,
+        "private_key": "c3ludGhldGljLWtleQ"
+      },
+      "valid": true
+    },
+    {
+      "why": "another algorithm is kept and listed",
+      "passkey": {
+        "credential_id": "Y3JlZC0x",
+        "rp_id": "forum.example",
+        "rp_name": "Forum",
+        "user_handle": "dXNlci0x",
+        "user_name": "me@example.com",
+        "user_display_name": "Me",
+        "algorithm": -8,
+        "private_key": "c3ludGhldGljLWtleQ",
+        "created": "2026-12-01T10:00:00Z",
+        "last_used": ""
+      },
+      "valid": true
+    },
+    {
+      "why": "unknown fields are allowed",
+      "passkey": {
+        "credential_id": "Y3JlZC0x",
+        "rp_id": "forum.example",
+        "rp_name": "Forum",
+        "user_handle": "dXNlci0x",
+        "user_name": "me@example.com",
+        "user_display_name": "Me",
+        "algorithm": -7,
+        "private_key": "c3ludGhldGljLWtleQ",
+        "created": "2026-12-01T10:00:00Z",
+        "last_used": "",
+        "extra": {
+          "later": true
+        }
+      },
+      "valid": true
+    },
+    {
+      "why": "empty credential_id",
+      "passkey": {
+        "credential_id": "",
+        "rp_id": "forum.example",
+        "rp_name": "Forum",
+        "user_handle": "dXNlci0x",
+        "user_name": "me@example.com",
+        "user_display_name": "Me",
+        "algorithm": -7,
+        "private_key": "c3ludGhldGljLWtleQ",
+        "created": "2026-12-01T10:00:00Z",
+        "last_used": ""
+      },
+      "valid": false
+    },
+    {
+      "why": "credential_id is not base64url",
+      "passkey": {
+        "credential_id": "a+b/c=",
+        "rp_id": "forum.example",
+        "rp_name": "Forum",
+        "user_handle": "dXNlci0x",
+        "user_name": "me@example.com",
+        "user_display_name": "Me",
+        "algorithm": -7,
+        "private_key": "c3ludGhldGljLWtleQ",
+        "created": "2026-12-01T10:00:00Z",
+        "last_used": ""
+      },
+      "valid": false
+    },
+    {
+      "why": "no private key",
+      "passkey": {
+        "credential_id": "Y3JlZC0x",
+        "rp_id": "forum.example",
+        "rp_name": "Forum",
+        "user_handle": "dXNlci0x",
+        "user_name": "me@example.com",
+        "user_display_name": "Me",
+        "algorithm": -7,
+        "created": "2026-12-01T10:00:00Z",
+        "last_used": ""
+      },
+      "valid": false
+    },
+    {
+      "why": "private key is not base64url",
+      "passkey": {
+        "credential_id": "Y3JlZC0x",
+        "rp_id": "forum.example",
+        "rp_name": "Forum",
+        "user_handle": "dXNlci0x",
+        "user_name": "me@example.com",
+        "user_display_name": "Me",
+        "algorithm": -7,
+        "private_key": "a b",
+        "created": "2026-12-01T10:00:00Z",
+        "last_used": ""
+      },
+      "valid": false
+    },
+    {
+      "why": "empty rp_id",
+      "passkey": {
+        "credential_id": "Y3JlZC0x",
+        "rp_id": "",
+        "rp_name": "Forum",
+        "user_handle": "dXNlci0x",
+        "user_name": "me@example.com",
+        "user_display_name": "Me",
+        "algorithm": -7,
+        "private_key": "c3ludGhldGljLWtleQ",
+        "created": "2026-12-01T10:00:00Z",
+        "last_used": ""
+      },
+      "valid": false
+    },
+    {
+      "why": "rp_id in upper case",
+      "passkey": {
+        "credential_id": "Y3JlZC0x",
+        "rp_id": "Forum.Example",
+        "rp_name": "Forum",
+        "user_handle": "dXNlci0x",
+        "user_name": "me@example.com",
+        "user_display_name": "Me",
+        "algorithm": -7,
+        "private_key": "c3ludGhldGljLWtleQ",
+        "created": "2026-12-01T10:00:00Z",
+        "last_used": ""
+      },
+      "valid": false
+    },
+    {
+      "why": "rp_id with a port",
+      "passkey": {
+        "credential_id": "Y3JlZC0x",
+        "rp_id": "forum.example:443",
+        "rp_name": "Forum",
+        "user_handle": "dXNlci0x",
+        "user_name": "me@example.com",
+        "user_display_name": "Me",
+        "algorithm": -7,
+        "private_key": "c3ludGhldGljLWtleQ",
+        "created": "2026-12-01T10:00:00Z",
+        "last_used": ""
+      },
+      "valid": false
+    },
+    {
+      "why": "rp_id with a scheme",
+      "passkey": {
+        "credential_id": "Y3JlZC0x",
+        "rp_id": "https://forum.example",
+        "rp_name": "Forum",
+        "user_handle": "dXNlci0x",
+        "user_name": "me@example.com",
+        "user_display_name": "Me",
+        "algorithm": -7,
+        "private_key": "c3ludGhldGljLWtleQ",
+        "created": "2026-12-01T10:00:00Z",
+        "last_used": ""
+      },
+      "valid": false
+    },
+    {
+      "why": "algorithm as text",
+      "passkey": {
+        "credential_id": "Y3JlZC0x",
+        "rp_id": "forum.example",
+        "rp_name": "Forum",
+        "user_handle": "dXNlci0x",
+        "user_name": "me@example.com",
+        "user_display_name": "Me",
+        "algorithm": "-7",
+        "private_key": "c3ludGhldGljLWtleQ",
+        "created": "2026-12-01T10:00:00Z",
+        "last_used": ""
+      },
+      "valid": false
+    },
+    {
+      "why": "algorithm as true",
+      "passkey": {
+        "credential_id": "Y3JlZC0x",
+        "rp_id": "forum.example",
+        "rp_name": "Forum",
+        "user_handle": "dXNlci0x",
+        "user_name": "me@example.com",
+        "user_display_name": "Me",
+        "algorithm": true,
+        "private_key": "c3ludGhldGljLWtleQ",
+        "created": "2026-12-01T10:00:00Z",
+        "last_used": ""
+      },
+      "valid": false
+    },
+    {
+      "why": "algorithm not a whole number",
+      "passkey": {
+        "credential_id": "Y3JlZC0x",
+        "rp_id": "forum.example",
+        "rp_name": "Forum",
+        "user_handle": "dXNlci0x",
+        "user_name": "me@example.com",
+        "user_display_name": "Me",
+        "algorithm": -7.5,
+        "private_key": "c3ludGhldGljLWtleQ",
+        "created": "2026-12-01T10:00:00Z",
+        "last_used": ""
+      },
+      "valid": false
+    },
+    {
+      "why": "user_handle is not base64url",
+      "passkey": {
+        "credential_id": "Y3JlZC0x",
+        "rp_id": "forum.example",
+        "rp_name": "Forum",
+        "user_handle": "a b",
+        "user_name": "me@example.com",
+        "user_display_name": "Me",
+        "algorithm": -7,
+        "private_key": "c3ludGhldGljLWtleQ",
+        "created": "2026-12-01T10:00:00Z",
+        "last_used": ""
+      },
+      "valid": false
+    },
+    {
+      "why": "user_name on two lines",
+      "passkey": {
+        "credential_id": "Y3JlZC0x",
+        "rp_id": "forum.example",
+        "rp_name": "Forum",
+        "user_handle": "dXNlci0x",
+        "user_name": "two\nlines",
+        "user_display_name": "Me",
+        "algorithm": -7,
+        "private_key": "c3ludGhldGljLWtleQ",
+        "created": "2026-12-01T10:00:00Z",
+        "last_used": ""
+      },
+      "valid": false
+    },
+    {
+      "why": "user_display_name longer than 200",
+      "passkey": {
+        "credential_id": "Y3JlZC0x",
+        "rp_id": "forum.example",
+        "rp_name": "Forum",
+        "user_handle": "dXNlci0x",
+        "user_name": "me@example.com",
+        "user_display_name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "algorithm": -7,
+        "private_key": "c3ludGhldGljLWtleQ",
+        "created": "2026-12-01T10:00:00Z",
+        "last_used": ""
+      },
+      "valid": false
+    },
+    {
+      "why": "last_used not text",
+      "passkey": {
+        "credential_id": "Y3JlZC0x",
+        "rp_id": "forum.example",
+        "rp_name": "Forum",
+        "user_handle": "dXNlci0x",
+        "user_name": "me@example.com",
+        "user_display_name": "Me",
+        "algorithm": -7,
+        "private_key": "c3ludGhldGljLWtleQ",
+        "created": "2026-12-01T10:00:00Z",
+        "last_used": 5
+      },
+      "valid": false
+    },
+    {
+      "why": "not an object",
+      "passkey": "Y3JlZC0x",
+      "valid": false
+    }
+  ],
+  "lists": [
+    {
+      "why": "two passkeys",
+      "extras": {
+        "passkeys": [
+          {
+            "credential_id": "Y3JlZC0x",
+            "rp_id": "forum.example",
+            "rp_name": "Forum",
+            "user_handle": "dXNlci0x",
+            "user_name": "me@example.com",
+            "user_display_name": "Me",
+            "algorithm": -7,
+            "private_key": "c3ludGhldGljLWtleQ",
+            "created": "2026-12-01T10:00:00Z",
+            "last_used": ""
+          },
+          {
+            "credential_id": "Y3JlZC0y",
+            "rp_id": "forum.example",
+            "rp_name": "Forum",
+            "user_handle": "dXNlci0x",
+            "user_name": "me@example.com",
+            "user_display_name": "Me",
+            "algorithm": -7,
+            "private_key": "c3ludGhldGljLWtleQ",
+            "created": "2026-12-01T10:00:00Z",
+            "last_used": ""
+          }
+        ]
+      },
+      "credential_ids": [
+        "Y3JlZC0x",
+        "Y3JlZC0y"
+      ]
+    },
+    {
+      "why": "a malformed passkey is skipped",
+      "extras": {
+        "passkeys": [
+          {
+            "credential_id": "Y3JlZC0x",
+            "rp_id": "forum.example",
+            "rp_name": "Forum",
+            "user_handle": "dXNlci0x",
+            "user_name": "me@example.com",
+            "user_display_name": "Me",
+            "algorithm": -7,
+            "private_key": "c3ludGhldGljLWtleQ",
+            "created": "2026-12-01T10:00:00Z",
+            "last_used": ""
+          },
+          {
+            "credential_id": "bad"
+          },
+          {
+            "credential_id": "Y3JlZC0y",
+            "rp_id": "forum.example",
+            "rp_name": "Forum",
+            "user_handle": "dXNlci0x",
+            "user_name": "me@example.com",
+            "user_display_name": "Me",
+            "algorithm": -7,
+            "private_key": "c3ludGhldGljLWtleQ",
+            "created": "2026-12-01T10:00:00Z",
+            "last_used": ""
+          }
+        ]
+      },
+      "credential_ids": [
+        "Y3JlZC0x",
+        "Y3JlZC0y"
+      ]
+    },
+    {
+      "why": "a repeated credential_id keeps the first",
+      "extras": {
+        "passkeys": [
+          {
+            "credential_id": "Y3JlZC0x",
+            "rp_id": "forum.example",
+            "rp_name": "Forum",
+            "user_handle": "dXNlci0x",
+            "user_name": "me@example.com",
+            "user_display_name": "Me",
+            "algorithm": -7,
+            "private_key": "c3ludGhldGljLWtleQ",
+            "created": "2026-12-01T10:00:00Z",
+            "last_used": ""
+          },
+          {
+            "credential_id": "Y3JlZC0x",
+            "rp_id": "forum.example",
+            "rp_name": "Forum",
+            "user_handle": "dXNlci0x",
+            "user_name": "other",
+            "user_display_name": "Me",
+            "algorithm": -7,
+            "private_key": "c3ludGhldGljLWtleQ",
+            "created": "2026-12-01T10:00:00Z",
+            "last_used": ""
+          }
+        ]
+      },
+      "credential_ids": [
+        "Y3JlZC0x"
+      ]
+    },
+    {
+      "why": "not a list",
+      "extras": {
+        "passkeys": {
+          "credential_id": "Y3JlZC0x",
+          "rp_id": "forum.example",
+          "rp_name": "Forum",
+          "user_handle": "dXNlci0x",
+          "user_name": "me@example.com",
+          "user_display_name": "Me",
+          "algorithm": -7,
+          "private_key": "c3ludGhldGljLWtleQ",
+          "created": "2026-12-01T10:00:00Z",
+          "last_used": ""
+        }
+      },
+      "credential_ids": []
+    },
+    {
+      "why": "no passkeys key",
+      "extras": {},
+      "credential_ids": []
+    }
+  ],
+  "passkey_only": [
+    {
+      "why": "empty password and a passkey",
+      "entry": {
+        "name": "Forum",
+        "password": "",
+        "passkeys": [
+          {
+            "credential_id": "Y3JlZC0x",
+            "rp_id": "forum.example",
+            "rp_name": "Forum",
+            "user_handle": "dXNlci0x",
+            "user_name": "me@example.com",
+            "user_display_name": "Me",
+            "algorithm": -7,
+            "private_key": "c3ludGhldGljLWtleQ",
+            "created": "2026-12-01T10:00:00Z",
+            "last_used": ""
+          }
+        ]
+      },
+      "passkey_only": true
+    },
+    {
+      "why": "a password and a passkey",
+      "entry": {
+        "name": "Forum",
+        "password": "secret",
+        "passkeys": [
+          {
+            "credential_id": "Y3JlZC0x",
+            "rp_id": "forum.example",
+            "rp_name": "Forum",
+            "user_handle": "dXNlci0x",
+            "user_name": "me@example.com",
+            "user_display_name": "Me",
+            "algorithm": -7,
+            "private_key": "c3ludGhldGljLWtleQ",
+            "created": "2026-12-01T10:00:00Z",
+            "last_used": ""
+          }
+        ]
+      },
+      "passkey_only": false
+    },
+    {
+      "why": "only a malformed passkey",
+      "entry": {
+        "name": "Forum",
+        "password": "",
+        "passkeys": [
+          {
+            "credential_id": "Y3JlZC0x"
+          }
+        ]
+      },
+      "passkey_only": false
+    },
+    {
+      "why": "a password only",
+      "entry": {
+        "name": "Forum",
+        "password": "secret"
+      },
+      "passkey_only": false
+    }
+  ],
+  "merge": [
+    {
+      "why": "the union, ordered by created",
+      "versions": [
+        {
+          "passkeys": [
+            {
+              "credential_id": "Y3JlZC0x",
+              "rp_id": "forum.example",
+              "rp_name": "Forum",
+              "user_handle": "dXNlci0x",
+              "user_name": "me@example.com",
+              "user_display_name": "Me",
+              "algorithm": -7,
+              "private_key": "c3ludGhldGljLWtleQ",
+              "created": "2026-12-01T10:00:00Z",
+              "last_used": ""
+            }
+          ]
+        },
+        {
+          "passkeys": [
+            {
+              "credential_id": "Y3JlZC0y",
+              "rp_id": "forum.example",
+              "rp_name": "Forum",
+              "user_handle": "dXNlci0x",
+              "user_name": "me@example.com",
+              "user_display_name": "Me",
+              "algorithm": -7,
+              "private_key": "c3ludGhldGljLWtleQ",
+              "created": "2026-12-01T09:00:00Z",
+              "last_used": ""
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "passkeys": [
+          {
+            "credential_id": "Y3JlZC0y",
+            "rp_id": "forum.example",
+            "rp_name": "Forum",
+            "user_handle": "dXNlci0x",
+            "user_name": "me@example.com",
+            "user_display_name": "Me",
+            "algorithm": -7,
+            "private_key": "c3ludGhldGljLWtleQ",
+            "created": "2026-12-01T09:00:00Z",
+            "last_used": ""
+          },
+          {
+            "credential_id": "Y3JlZC0x",
+            "rp_id": "forum.example",
+            "rp_name": "Forum",
+            "user_handle": "dXNlci0x",
+            "user_name": "me@example.com",
+            "user_display_name": "Me",
+            "algorithm": -7,
+            "private_key": "c3ludGhldGljLWtleQ",
+            "created": "2026-12-01T10:00:00Z",
+            "last_used": ""
+          }
+        ]
+      }
+    },
+    {
+      "why": "the same passkey comes from the first version, with the latest last_used",
+      "versions": [
+        {
+          "passkeys": [
+            {
+              "credential_id": "Y3JlZC0x",
+              "rp_id": "forum.example",
+              "rp_name": "Forum",
+              "user_handle": "dXNlci0x",
+              "user_name": "me@example.com",
+              "user_display_name": "Me",
+              "algorithm": -7,
+              "private_key": "c3ludGhldGljLWtleQ",
+              "created": "2026-12-01T10:00:00Z",
+              "last_used": ""
+            }
+          ]
+        },
+        {
+          "passkeys": [
+            {
+              "credential_id": "Y3JlZC0x",
+              "rp_id": "forum.example",
+              "rp_name": "Forum",
+              "user_handle": "dXNlci0x",
+              "user_name": "renamed",
+              "user_display_name": "Me",
+              "algorithm": -7,
+              "private_key": "c3ludGhldGljLWtleQ",
+              "created": "2026-12-01T10:00:00Z",
+              "last_used": "2026-12-03T10:00:00Z"
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "passkeys": [
+          {
+            "credential_id": "Y3JlZC0x",
+            "rp_id": "forum.example",
+            "rp_name": "Forum",
+            "user_handle": "dXNlci0x",
+            "user_name": "me@example.com",
+            "user_display_name": "Me",
+            "algorithm": -7,
+            "private_key": "c3ludGhldGljLWtleQ",
+            "created": "2026-12-01T10:00:00Z",
+            "last_used": "2026-12-03T10:00:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "why": "a deletion on one device removes the passkey everywhere",
+      "versions": [
+        {
+          "passkeys": [
+            {
+              "credential_id": "Y3JlZC0y",
+              "rp_id": "forum.example",
+              "rp_name": "Forum",
+              "user_handle": "dXNlci0x",
+              "user_name": "me@example.com",
+              "user_display_name": "Me",
+              "algorithm": -7,
+              "private_key": "c3ludGhldGljLWtleQ",
+              "created": "2026-12-01T09:00:00Z",
+              "last_used": ""
+            }
+          ],
+          "passkeys_deleted": [
+            {
+              "credential_id": "Y3JlZC0x",
+              "deleted_at": "2026-12-02T10:00:00Z"
+            }
+          ]
+        },
+        {
+          "passkeys": [
+            {
+              "credential_id": "Y3JlZC0x",
+              "rp_id": "forum.example",
+              "rp_name": "Forum",
+              "user_handle": "dXNlci0x",
+              "user_name": "me@example.com",
+              "user_display_name": "Me",
+              "algorithm": -7,
+              "private_key": "c3ludGhldGljLWtleQ",
+              "created": "2026-12-01T10:00:00Z",
+              "last_used": ""
+            },
+            {
+              "credential_id": "Y3JlZC0y",
+              "rp_id": "forum.example",
+              "rp_name": "Forum",
+              "user_handle": "dXNlci0x",
+              "user_name": "me@example.com",
+              "user_display_name": "Me",
+              "algorithm": -7,
+              "private_key": "c3ludGhldGljLWtleQ",
+              "created": "2026-12-01T09:00:00Z",
+              "last_used": ""
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "passkeys": [
+          {
+            "credential_id": "Y3JlZC0y",
+            "rp_id": "forum.example",
+            "rp_name": "Forum",
+            "user_handle": "dXNlci0x",
+            "user_name": "me@example.com",
+            "user_display_name": "Me",
+            "algorithm": -7,
+            "private_key": "c3ludGhldGljLWtleQ",
+            "created": "2026-12-01T09:00:00Z",
+            "last_used": ""
+          }
+        ],
+        "passkeys_deleted": [
+          {
+            "credential_id": "Y3JlZC0x",
+            "deleted_at": "2026-12-02T10:00:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "why": "a deletion wins even from a version that lost",
+      "versions": [
+        {
+          "passkeys": [
+            {
+              "credential_id": "Y3JlZC0x",
+              "rp_id": "forum.example",
+              "rp_name": "Forum",
+              "user_handle": "dXNlci0x",
+              "user_name": "me@example.com",
+              "user_display_name": "Me",
+              "algorithm": -7,
+              "private_key": "c3ludGhldGljLWtleQ",
+              "created": "2026-12-01T10:00:00Z",
+              "last_used": ""
+            },
+            {
+              "credential_id": "Y3JlZC0y",
+              "rp_id": "forum.example",
+              "rp_name": "Forum",
+              "user_handle": "dXNlci0x",
+              "user_name": "me@example.com",
+              "user_display_name": "Me",
+              "algorithm": -7,
+              "private_key": "c3ludGhldGljLWtleQ",
+              "created": "2026-12-01T09:00:00Z",
+              "last_used": ""
+            }
+          ]
+        },
+        {
+          "passkeys": [
+            {
+              "credential_id": "Y3JlZC0y",
+              "rp_id": "forum.example",
+              "rp_name": "Forum",
+              "user_handle": "dXNlci0x",
+              "user_name": "me@example.com",
+              "user_display_name": "Me",
+              "algorithm": -7,
+              "private_key": "c3ludGhldGljLWtleQ",
+              "created": "2026-12-01T09:00:00Z",
+              "last_used": ""
+            }
+          ],
+          "passkeys_deleted": [
+            {
+              "credential_id": "Y3JlZC0x",
+              "deleted_at": "2026-12-02T10:00:00Z"
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "passkeys": [
+          {
+            "credential_id": "Y3JlZC0y",
+            "rp_id": "forum.example",
+            "rp_name": "Forum",
+            "user_handle": "dXNlci0x",
+            "user_name": "me@example.com",
+            "user_display_name": "Me",
+            "algorithm": -7,
+            "private_key": "c3ludGhldGljLWtleQ",
+            "created": "2026-12-01T09:00:00Z",
+            "last_used": ""
+          }
+        ],
+        "passkeys_deleted": [
+          {
+            "credential_id": "Y3JlZC0x",
+            "deleted_at": "2026-12-02T10:00:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "why": "deletion records keep the latest time",
+      "versions": [
+        {
+          "passkeys_deleted": [
+            {
+              "credential_id": "Y3JlZC0x",
+              "deleted_at": "2026-12-02T10:00:00Z"
+            }
+          ]
+        },
+        {
+          "passkeys_deleted": [
+            {
+              "credential_id": "Y3JlZC0x",
+              "deleted_at": "2026-12-04T10:00:00Z"
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "passkeys_deleted": [
+          {
+            "credential_id": "Y3JlZC0x",
+            "deleted_at": "2026-12-04T10:00:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "why": "a deleted passkey is not brought back",
+      "versions": [
+        {
+          "passkeys": [
+            {
+              "credential_id": "Y3JlZC0x",
+              "rp_id": "forum.example",
+              "rp_name": "Forum",
+              "user_handle": "dXNlci0x",
+              "user_name": "me@example.com",
+              "user_display_name": "Me",
+              "algorithm": -7,
+              "private_key": "c3ludGhldGljLWtleQ",
+              "created": "2026-12-01T10:00:00Z",
+              "last_used": ""
+            }
+          ],
+          "passkeys_deleted": [
+            {
+              "credential_id": "Y3JlZC0x",
+              "deleted_at": "2026-12-02T10:00:00Z"
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "passkeys_deleted": [
+          {
+            "credential_id": "Y3JlZC0x",
+            "deleted_at": "2026-12-02T10:00:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "why": "a version without passkeys removes nothing",
+      "versions": [
+        {
+          "passkeys": [
+            {
+              "credential_id": "Y3JlZC0x",
+              "rp_id": "forum.example",
+              "rp_name": "Forum",
+              "user_handle": "dXNlci0x",
+              "user_name": "me@example.com",
+              "user_display_name": "Me",
+              "algorithm": -7,
+              "private_key": "c3ludGhldGljLWtleQ",
+              "created": "2026-12-01T10:00:00Z",
+              "last_used": ""
+            }
+          ]
+        },
+        {}
+      ],
+      "expect": {
+        "passkeys": [
+          {
+            "credential_id": "Y3JlZC0x",
+            "rp_id": "forum.example",
+            "rp_name": "Forum",
+            "user_handle": "dXNlci0x",
+            "user_name": "me@example.com",
+            "user_display_name": "Me",
+            "algorithm": -7,
+            "private_key": "c3ludGhldGljLWtleQ",
+            "created": "2026-12-01T10:00:00Z",
+            "last_used": ""
+          }
+        ]
+      }
+    }
+  ],
+  "delete": [
+    {
+      "why": "deleting one of two keeps the other and other extras",
+      "extras": {
+        "passkeys": [
+          {
+            "credential_id": "Y3JlZC0x",
+            "rp_id": "forum.example",
+            "rp_name": "Forum",
+            "user_handle": "dXNlci0x",
+            "user_name": "me@example.com",
+            "user_display_name": "Me",
+            "algorithm": -7,
+            "private_key": "c3ludGhldGljLWtleQ",
+            "created": "2026-12-01T10:00:00Z",
+            "last_used": ""
+          },
+          {
+            "credential_id": "Y3JlZC0y",
+            "rp_id": "forum.example",
+            "rp_name": "Forum",
+            "user_handle": "dXNlci0x",
+            "user_name": "me@example.com",
+            "user_display_name": "Me",
+            "algorithm": -7,
+            "private_key": "c3ludGhldGljLWtleQ",
+            "created": "2026-12-01T10:00:00Z",
+            "last_used": ""
+          }
+        ],
+        "totp": "JBSWY3DPEHPK3PXP"
+      },
+      "credential_id": "Y3JlZC0x",
+      "now": "2026-12-05T10:00:00Z",
+      "expect": {
+        "totp": "JBSWY3DPEHPK3PXP",
+        "passkeys": [
+          {
+            "credential_id": "Y3JlZC0y",
+            "rp_id": "forum.example",
+            "rp_name": "Forum",
+            "user_handle": "dXNlci0x",
+            "user_name": "me@example.com",
+            "user_display_name": "Me",
+            "algorithm": -7,
+            "private_key": "c3ludGhldGljLWtleQ",
+            "created": "2026-12-01T10:00:00Z",
+            "last_used": ""
+          }
+        ],
+        "passkeys_deleted": [
+          {
+            "credential_id": "Y3JlZC0x",
+            "deleted_at": "2026-12-05T10:00:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "why": "deleting the last one leaves only the record",
+      "extras": {
+        "passkeys": [
+          {
+            "credential_id": "Y3JlZC0x",
+            "rp_id": "forum.example",
+            "rp_name": "Forum",
+            "user_handle": "dXNlci0x",
+            "user_name": "me@example.com",
+            "user_display_name": "Me",
+            "algorithm": -7,
+            "private_key": "c3ludGhldGljLWtleQ",
+            "created": "2026-12-01T10:00:00Z",
+            "last_used": ""
+          }
+        ]
+      },
+      "credential_id": "Y3JlZC0x",
+      "now": "2026-12-05T10:00:00Z",
+      "expect": {
+        "passkeys_deleted": [
+          {
+            "credential_id": "Y3JlZC0x",
+            "deleted_at": "2026-12-05T10:00:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "why": "records add up",
+      "extras": {
+        "passkeys": [
+          {
+            "credential_id": "Y3JlZC0y",
+            "rp_id": "forum.example",
+            "rp_name": "Forum",
+            "user_handle": "dXNlci0x",
+            "user_name": "me@example.com",
+            "user_display_name": "Me",
+            "algorithm": -7,
+            "private_key": "c3ludGhldGljLWtleQ",
+            "created": "2026-12-01T10:00:00Z",
+            "last_used": ""
+          }
+        ],
+        "passkeys_deleted": [
+          {
+            "credential_id": "Y3JlZC0x",
+            "deleted_at": "2026-12-01T00:00:00Z"
+          }
+        ]
+      },
+      "credential_id": "Y3JlZC0y",
+      "now": "2026-12-05T10:00:00Z",
+      "expect": {
+        "passkeys_deleted": [
+          {
+            "credential_id": "Y3JlZC0y",
+            "deleted_at": "2026-12-05T10:00:00Z"
+          },
+          {
+            "credential_id": "Y3JlZC0x",
+            "deleted_at": "2026-12-01T00:00:00Z"
+          }
+        ]
+      }
+    }
+  ]
+}

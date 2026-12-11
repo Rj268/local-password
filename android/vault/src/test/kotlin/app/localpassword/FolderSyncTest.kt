@@ -208,7 +208,7 @@ class FolderSyncTest {
         assertThrows<VaultException> { FolderSync.sync(missing, SyncSettings(), opened(), emptyList()) }
         val raw = String(
             FolderSync.encode(DeviceCopy("f".repeat(16), stamp(1), emptyMap(), emptyMap()))
-        ).replace("\"version\":1", "\"version\":2")
+        ).replace("\"version\":1", "\"version\":3")
         val error = assertThrows<VaultException> { FolderSync.decode(raw.toByteArray()) }
         assertTrue(error.message!!.contains("newer version"))
         assertTrue(FolderSync.isDeviceFile("local-password-0123456789abcdef.sync-conflict-20261201-120000-ABC.lpsync"))

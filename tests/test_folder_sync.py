@@ -300,7 +300,7 @@ class FolderSyncTests(unittest.TestCase):
         self.assertNotIn("Bank", later.copy.deleted)
 
     def test_a_copy_from_a_newer_version_is_not_read(self):
-        raw = sync.encode_copy(sync.DeviceCopy("e" * 16, _stamp(1), {}, {})).replace(b'"version": 1', b'"version": 2')
+        raw = sync.encode_copy(sync.DeviceCopy("e" * 16, _stamp(1), {}, {})).replace(b'"version": 1', b'"version": 3')
         (self.folder / sync.file_name("e" * 16)).write_bytes(password_app.seal_bytes(self.material, raw))
         with self.assertRaisesRegex(ValueError, "newer version"):
             sync.decode_copy(raw)
@@ -372,7 +372,7 @@ class SharedVectorTests(unittest.TestCase):
         self.assertGreaterEqual(len(cases), 10)
 
         def as_copy(data):
-            raw = {"format": sync.SYNC_FORMAT, "version": sync.SYNC_VERSION, **data}
+            raw = {"format": sync.SYNC_FORMAT, "version": sync.PASSKEY_SYNC_VERSION, **data}
             return sync.decode_copy(json.dumps(raw).encode())
 
         for case in cases:

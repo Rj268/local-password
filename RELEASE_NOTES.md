@@ -4,7 +4,9 @@ All notable changes are listed here, newest first. Headings follow [Keep a Chang
 
 ## [Unreleased]
 
-Nothing yet.
+### For developers
+
+- Passkey storage, the first part of passkey support ([docs/PASSKEYS.md](docs/PASSKEYS.md)). Both apps can store passkeys with a login, keep logins whose only sign-in is a passkey, and merge passkeys and their deletions through folder sync, and when an import or Wi-Fi transfer meets the same login with the same password. Logins with only a passkey are left out of browser fill, autofill, the breach check and the weak, reused and old checks. A vault holding such a login is saved as version 3 (a sync file as version 2), which 1.37.0 refuses with "update this app" and leaves unchanged; other vaults keep the current versions. Nothing creates passkeys yet.
 
 ## [1.37.0] - 2026-12-10
 

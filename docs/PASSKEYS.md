@@ -94,26 +94,38 @@ password, so from 1.38.0:
   So the first passkey-only login asks the user's other devices to update;
   nothing is lost.
 - `tools/upgrade_check.py rollback` keeps checking that the previous release
-  opens what this one saves for vaults without passkey-only logins, and a new
-  check confirms the clean "update" message for vaults with them.
+  opens what this one saves for vaults without passkey-only logins. Run
+  against 1.37.0's own code, a version 3 vault and a version 2 sync file give
+  the "update" messages above, and a version 2 vault with a passkey beside a
+  password opens and is written back with the passkey kept.
 
 ### Sync and merge
 
 Folder sync today keeps the newest version of an entry whole. That would lose
 a passkey created on the phone if the desktop edited the same login's password
-a moment later, so passkeys merge on their own:
+a moment later, so passkeys merge on their own (`passkeys.py`, `Passkeys.kt`):
 
 - The passkeys of a login are the union, by `credential_id`, of every
-  version's passkeys.
-- Deleting a passkey records `{"credential_id": …, "deleted_at": …}` in the
-  sync file's deletions, like a deleted entry, and a deletion wins over the
-  same credential with an older `created`.
-- A deleted login still removes all its passkeys, as now.
+  version's passkeys, each taken from the best version that has it, with the
+  latest `last_used`, ordered by `created` and then `credential_id`.
+- Deleting a passkey adds `{"credential_id": …, "deleted_at": …}` to the
+  login's `passkeys_deleted` list, which merges the same way (the latest time
+  per `credential_id`, at most 100 records). A passkey with a record is left
+  out wherever it comes from, so a deletion cannot be undone by a device that
+  still has the passkey. Credential IDs are random, so a record never blocks a
+  new passkey. Keeping the records on the login means the sync file's layout
+  does not change, and 1.37.0 carries them along as unknown fields.
+- A deleted login still removes all its passkeys, as now. If a login with no
+  password loses its last passkeys to deletions made on different devices,
+  every device drops the login.
 - If two devices create a passkey for the same site and user at the same time,
   both are kept; the site accepts only the one it registered, and the user can
   delete the other.
+- When an import or a Wi-Fi transfer meets the same login with the same
+  password, the two copies' passkeys merge the same way.
 
-The other parts of the entry merge as today.
+The other parts of the entry merge as today. Shared cases are in
+`passkey_format_vectors.json` and `sync_vectors.json`.
 
 ### Health checks and browser fill
 
@@ -215,10 +227,11 @@ browser's own check:
   and with a native app, and desktop Chrome and Firefox, on webauthn.io and on
   real sites such as GitHub and Google.
 
-## Decisions needed
+## Decisions
+
+All three were agreed on 11 December 2026:
 
 1. Add `androidx.credentials` to the Android app (1.38.0).
 2. Passkey-only logins write vault version 3, so other devices must be on
    1.38.0 or later once one exists.
-3. The extension's access to all websites is optional and only for passkeys
-   (decided 11 December 2026).
+3. The extension's access to all websites is optional and only for passkeys.

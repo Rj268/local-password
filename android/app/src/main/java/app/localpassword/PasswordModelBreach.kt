@@ -11,7 +11,7 @@ internal fun PasswordModel.digestOf(item: SavedPassword): String =
     breachDigests.getOrPut(item.password) { BreachCheck.sha1Hex(item.password) }
 
 fun PasswordModel.breachCount(item: SavedPassword): Int =
-    if (breachCounts.isEmpty() || RecoveryWords.isRecoveryWords(item)) 0 else breachCounts[digestOf(item)] ?: 0
+    if (breachCounts.isEmpty() || !RecoveryWords.holdsPassword(item)) 0 else breachCounts[digestOf(item)] ?: 0
 
 fun PasswordModel.isBreached(item: SavedPassword): Boolean = breachCount(item) > 0
 

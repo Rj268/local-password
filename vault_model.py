@@ -7,6 +7,7 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 
 from i18n import _
+from passkeys import has_passkeys
 
 MAX_NAME_LENGTH = 80
 MAX_USERNAME_LENGTH = 200
@@ -203,3 +204,10 @@ def _password_line(password: str) -> str:
     if not password or "\n" in password or "\r" in password:
         raise ValueError(_("A password must be a single line."))
     return password
+
+
+def stored_password(item: SavedPassword) -> str:
+    """The password as saved: empty only for a login that has a passkey instead."""
+    if not item.password and has_passkeys(item.extras):
+        return ""
+    return _password_line(item.password)

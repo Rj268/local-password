@@ -24,6 +24,10 @@ Keep this fixture when cleaning the repository. It is test input, not a build ar
 
 `android.vault` is a vault created by `Vault.create` on Android with the same secrets and entries. The desktop test opens it. To refresh it, run `./gradlew :vault:test` and copy `android/vault/build/format/android.vault` here.
 
+# Passkeys
+
+`passkey_format_vectors.json` holds the stored-passkey rules shared by `passkeys.py` (desktop) and `Passkeys.kt` (Android): which passkeys are valid, which logins have only a passkey, and how passkeys and deletion records merge. Its keys are placeholder text, not real keys. Regenerate it with `python3 tools/make_passkey_vectors.py` and review the printed results by hand.
+
 # CSV export
 
 `csv_export_vectors.json` holds the spreadsheet-safe CSV rule shared by `password_app.py` (desktop) and `Vault.kt` (Android): which cells get a leading apostrophe, and a whole export with the option off and on. Both test suites read it.
