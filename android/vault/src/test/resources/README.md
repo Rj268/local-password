@@ -30,6 +30,8 @@ Keep this fixture when cleaning the repository. It is test input, not a build ar
 
 `passkey_signing_vectors.json` holds the signing cases shared by `passkey_signing.py` and `PasskeySigning.kt`: CBOR, COSE keys, authenticator data, client data, the attestation object, the registration and sign-in answers, and signatures made by Python and by Java, which both apps verify. Its keys are test keys made from fixed text and used nowhere else. Regenerate it with `python3 tools/make_passkey_signing_vectors.py`; signatures already in the file are kept while they still verify. The Java signature is made once with `SHA256withECDSA` and kept in the tool.
 
+`passkey_site_vectors.json` holds the site check shared by `passkey_sites.py` and `PasskeySites.kt`: public suffixes, which page may use which `rp_id`, and the default `rp_id`. Both apps check it against the real `public_suffixes.txt` at the repository root. Regenerate it with `python3 tools/make_passkey_site_vectors.py`; every expected answer is written in the script by hand, and it refuses to write the file if the code disagrees.
+
 # CSV export
 
 `csv_export_vectors.json` holds the spreadsheet-safe CSV rule shared by `password_app.py` (desktop) and `Vault.kt` (Android): which cells get a leading apostrophe, and a whole export with the option off and on. Both test suites read it.

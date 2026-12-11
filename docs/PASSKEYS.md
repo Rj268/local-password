@@ -224,6 +224,18 @@ browser's own check:
   2.0), is shipped as a data file and listed in the third-party notices.
 - Sign-in offers only passkeys whose `rp_id` passes for the page's origin.
 
+Built in `passkey_sites.py` (desktop) and `PasskeySites.kt` (Android, vault
+module), following the HTML standard's "is a registrable domain suffix of or is
+equal to". The list is `public_suffixes.txt` at the repository root, with the
+same file in the Android assets and its licence in `public_suffixes.LICENSE.txt`.
+`tools/update_public_suffixes.py` refreshes it before a release: it keeps every
+rule (the ICANN and the private part, as browsers do), drops comments and
+writes internationalised names as `xn--` labels, so both apps compare plain
+ASCII, the form browsers report hosts in. The apps never download the list.
+Hosts must be lower case; IP addresses, a trailing dot, paths, user names and
+any scheme other than `https` (or `http` on `localhost`) are refused. When a
+site names no `rp_id`, it gets its own host.
+
 ## Tests
 
 - Shared vectors (`passkey_signing_vectors.json` beside the format vectors,
@@ -234,8 +246,11 @@ browser's own check:
   Java (ECDSA signatures differ each time, so they are verified, not compared).
 - Vault: round trips, unknown algorithms kept, passkey-only entries, version 3
   only when needed, the merge rules above, and 1.37.0's refusal message.
-- Site checks: the public suffix cases above, ports, IP addresses, `localhost`,
-  upper-case hosts and internationalised names.
+- Site checks (`passkey_site_vectors.json`, made by
+  `tools/make_passkey_site_vectors.py` with every answer written by hand): the
+  public suffix cases above, wildcard and exception rules, ports, IP addresses,
+  `localhost`, upper-case hosts and internationalised names, checked by both
+  apps against the real list.
 - Offline: the import check described at the top.
 - By hand on real devices before each release: Android 14 or later with Chrome
   and with a native app, and desktop Chrome and Firefox, on webauthn.io and on

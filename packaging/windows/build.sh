@@ -87,6 +87,7 @@ MSYS2_ARG_CONV_EXCL='*' python -m PyInstaller --noconfirm --windowed --onedir --
   --hidden-import recovery_words \
   --hidden-import passkeys \
   --hidden-import passkey_signing \
+  --hidden-import passkey_sites \
   --hidden-import browser_bridge \
   --hidden-import browser_native \
   --hidden-import browser_setup \
@@ -94,6 +95,8 @@ MSYS2_ARG_CONV_EXCL='*' python -m PyInstaller --noconfirm --windowed --onedir --
   --hidden-import theme \
   --add-data "$WINROOT/eff_large_wordlist.txt;." \
   --add-data "$WINROOT/eff_large_wordlist.LICENSE.txt;." \
+  --add-data "$WINROOT/public_suffixes.txt;." \
+  --add-data "$WINROOT/public_suffixes.LICENSE.txt;." \
   --add-data "$WINROOT/locale;locale" \
   --add-data "$WINROOT/PRIVACY.md;." \
   --add-data "$WINROOT/SECURITY.md;." \

@@ -56,6 +56,7 @@ install -m 0644 \
   "$ROOT/recovery_words.py" \
   "$ROOT/passkeys.py" \
   "$ROOT/passkey_signing.py" \
+  "$ROOT/passkey_sites.py" \
   "$ROOT/browser_bridge.py" \
   "$ROOT/browser_native.py" \
   "$ROOT/browser_setup.py" \
@@ -63,6 +64,8 @@ install -m 0644 \
   "$ROOT/theme.py" \
   "$ROOT/eff_large_wordlist.txt" \
   "$ROOT/eff_large_wordlist.LICENSE.txt" \
+  "$ROOT/public_suffixes.txt" \
+  "$ROOT/public_suffixes.LICENSE.txt" \
   "$ROOT/packaging/local-password.svg" \
   "$PKG/usr/share/local-password/"
 # Translations, as locale/<language>/LC_MESSAGES/local-password.mo next to i18n.py.
@@ -80,6 +83,8 @@ install -m 0644 "$ROOT/packaging/windows/local-password.png" \
   "$PKG/usr/share/icons/hicolor/256x256/apps/local-password.png"
 install -m 0644 "$ROOT/eff_large_wordlist.LICENSE.txt" \
   "$PKG/usr/share/doc/local-password/eff_large_wordlist.LICENSE.txt"
+install -m 0644 "$ROOT/public_suffixes.LICENSE.txt" \
+  "$PKG/usr/share/doc/local-password/public_suffixes.LICENSE.txt"
 install -m 0644 "$ROOT/PRIVACY.md" "$PKG/usr/share/doc/local-password/PRIVACY.md"
 install -m 0644 "$ROOT/SECURITY.md" "$PKG/usr/share/doc/local-password/SECURITY.md"
 install -m 0644 "$ROOT/USER_GUIDE.md" "$PKG/usr/share/doc/local-password/USER_GUIDE.md"
@@ -122,6 +127,19 @@ License: CC-BY-3.0-US
  https://creativecommons.org/licenses/by/3.0/us/
  The EFF does not endorse this project.
 
+Files: usr/share/local-password/public_suffixes.txt
+       usr/share/local-password/public_suffixes.LICENSE.txt
+       usr/share/doc/local-password/public_suffixes.LICENSE.txt
+Copyright: Mozilla Foundation and the Public Suffix List contributors
+License: MPL-2.0
+ The Public Suffix List (https://publicsuffix.org/list/), with comments
+ removed and internationalised names written as xn-- labels. The full
+ licence text is in /usr/share/doc/local-password/public_suffixes.LICENSE.txt.
+
+License: MPL-2.0
+ On Debian systems, the full text of the Mozilla Public License 2.0 is in
+ /usr/share/common-licenses/MPL-2.0.
+
 License: MIT
 EOF
   # The MIT text from LICENSE, after its copyright line, in copyright-format layout.
@@ -133,6 +151,9 @@ cat > "$PKG/usr/share/lintian/overrides/local-password" <<'EOF'
 local-password: package-contains-documentation-outside-usr-share-doc [usr/share/local-password/eff_large_wordlist.txt]
 # CC BY 3.0 attribution travels with the wordlist it covers.
 local-password: package-contains-documentation-outside-usr-share-doc [usr/share/local-password/eff_large_wordlist.LICENSE.txt]
+# The passkey site check reads the public suffix list at run time; its MPL-2.0 text travels with it.
+local-password: package-contains-documentation-outside-usr-share-doc [usr/share/local-password/public_suffixes.txt]
+local-password: package-contains-documentation-outside-usr-share-doc [usr/share/local-password/public_suffixes.LICENSE.txt]
 EOF
 chmod 0644 "$PKG/usr/share/lintian/overrides/local-password"
 

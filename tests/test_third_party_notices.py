@@ -108,7 +108,7 @@ class BuildsShipNoticesTests(unittest.TestCase):
         for group, artifact in shipped:
             with self.subTest(library=f"{group}:{artifact}"):
                 self.assertIn(f"{group}:{artifact}", text)
-        for licence in ("Apache License", "Version 2.0", "Bouncy Castle", "Public Domain", "CC BY 3.0"):
+        for licence in ("Apache License", "Version 2.0", "Bouncy Castle", "Public Domain", "CC BY 3.0", "Mozilla Public License"):
             self.assertIn(licence, text)
 
 
