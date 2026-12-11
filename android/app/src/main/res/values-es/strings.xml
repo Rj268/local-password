@@ -702,4 +702,21 @@
         <item quantity="many">%1$d palabras</item>
         <item quantity="other">%1$d palabras</item>
     </plurals>
+    <string name="passkeys">Llaves de acceso</string>
+    <string name="passkeys_settings_description">Inicia sesión en sitios web desde tu navegador con llaves de acceso guardadas en tu bóveda cifrada. Activa Local Password en los ajustes de llaves de acceso de Android.</string>
+    <string name="open_passkey_settings">Abrir ajustes de llaves de acceso</string>
+    <string name="passkeys_need_android_14">Las llaves de acceso necesitan Android 14 o posterior.</string>
+    <string name="open_android_settings_passkeys">Abre los Ajustes de Android, luego Contraseñas, llaves de acceso y cuentas, y activa Local Password.</string>
+    <string name="passkey_saved_in_your_encrypted_vault">Se guarda en tu bóveda cifrada</string>
+    <string name="save_a_passkey_for">Guardar una llave de acceso para %1$s</string>
+    <string name="sign_in_to_with_a_passkey">Iniciar sesión en %1$s con una llave de acceso</string>
+    <string name="passkey_for_account">Cuenta: %1$s</string>
+    <string name="passkey_asked_by">Lo pide %1$s para %2$s. Desbloquea para continuar.</string>
+    <string name="passkey_request_not_usable">Local Password no puede responder a esta solicitud de llave de acceso.</string>
+    <string name="create_a_vault_in_local_password_first">Abre Local Password y crea una bóveda primero.</string>
+    <string name="no_passkey_for_is_saved">No hay ninguna llave de acceso para %1$s guardada en Local Password.</string>
+    <string name="passkey_already_saved">Local Password ya tiene una llave de acceso para esta cuenta.</string>
+    <string name="saving_passkey">Guardando la llave de acceso…</string>
+    <string name="local_password_could_not_save_this_passkey">Local Password no pudo guardar esta llave de acceso.</string>
+    <string name="passkey_saved_in">Llave de acceso guardada en %1$s.</string>
 </resources>

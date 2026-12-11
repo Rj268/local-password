@@ -6,9 +6,11 @@ All notable changes are listed here, newest first. Headings follow [Keep a Chang
 
 ### For developers
 
+
 - Passkey storage, the first part of passkey support ([docs/PASSKEYS.md](docs/PASSKEYS.md)). Both apps can store passkeys with a login, keep logins whose only sign-in is a passkey, and merge passkeys and their deletions through folder sync, and when an import or Wi-Fi transfer meets the same login with the same password. Logins with only a passkey are left out of browser fill, autofill, the breach check and the weak, reused and old checks. A vault holding such a login is saved as version 3 (a sync file as version 2), which 1.37.0 refuses with "update this app" and leaves unchanged; other vaults keep the current versions. Nothing creates passkeys yet.
 - Passkey signing, the second part ([docs/PASSKEYS.md](docs/PASSKEYS.md)): both apps can make a new passkey and answer a website's registration and sign-in requests in the WebAuthn format, with ES256 keys, attestation "none", a zero counter and Local Password's own AAGUID. Both are checked against shared test vectors and an independent WebAuthn server library. Nothing in the apps uses it yet, and nothing goes online.
 - The passkey site check ([docs/PASSKEYS.md](docs/PASSKEYS.md)): both apps decide whether a web page may create or use a passkey for a site, as browsers do, so `accounts.example.co.uk` may use `example.co.uk` but never `co.uk`, and one GitHub Pages site never another's. It uses the Public Suffix List, shipped with the apps under the Mozilla Public License 2.0 and listed in the third-party notices; the apps never download it.
+- The Android passkey provider, the third part ([docs/PASSKEYS.md](docs/PASSKEYS.md)), and the first one users see: on Android 14 and later, Local Password can save passkeys and sign in with them in the browser, after the vault is unlocked. Settings → Passkeys opens Android's passkey settings to turn it on. Passkeys stay in the encrypted vault and work offline. Only browsers on Google's published list of trusted browsers are offered passkeys; other apps are not. It uses `androidx.credentials` 1.6.0 (Apache 2.0, listed in the third-party notices) and needs no Google Play services. These notes get their highlights when 1.38.0 is prepared.
 
 ## [1.37.0] - 2026-12-10
 

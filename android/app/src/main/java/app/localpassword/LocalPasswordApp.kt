@@ -1519,6 +1519,19 @@ private fun SettingsPane(
         }
 
         SettingsCard(
+            title = stringResource(R.string.passkeys),
+            description = stringResource(R.string.passkeys_settings_description)
+        ) {
+            if (android.os.Build.VERSION.SDK_INT >= 34) {
+                PrimaryActionButton(stringResource(R.string.open_passkey_settings), fillMaxWidth = true) {
+                    openPasskeySettings(context, model)
+                }
+            } else {
+                Text(stringResource(R.string.passkeys_need_android_14), style = MaterialTheme.typography.bodySmall, color = muted)
+            }
+        }
+
+        SettingsCard(
             title = stringResource(R.string.accessibility),
             description = stringResource(R.string.text_size_follows_android_s_display)
         ) { }
@@ -1846,6 +1859,16 @@ private fun PassphraseDialog(
             TextButton(onClick = onDismiss, enabled = !busy) { Text(stringResource(R.string.cancel)) }
         }
     )
+}
+
+/** Opens Android's screen for turning on Local Password as a passkey provider (Android 14+). */
+internal fun openPasskeySettings(context: android.content.Context, model: PasswordModel) {
+    try {
+        if (android.os.Build.VERSION.SDK_INT < 34) throw UnsupportedOperationException()
+        androidx.credentials.CredentialManager.create(context).createSettingsPendingIntent().send()
+    } catch (_: Exception) {
+        model.error = context.getString(R.string.open_android_settings_passkeys)
+    }
 }
 
 /** Opens Android's screen for choosing Local Password as the Autofill service. */
