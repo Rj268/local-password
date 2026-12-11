@@ -14,7 +14,7 @@ command = [sys.executable, '-m', 'PyInstaller', '--noconfirm', '--clean', '--con
            '--hidden-import', 'vault_model', '--hidden-import', 'vault_store', '--hidden-import', 'preferences',
            '--hidden-import', 'vault_entries', '--hidden-import', 'generation', '--hidden-import', 'ui_common', '--hidden-import', 'page_generator', '--hidden-import', 'page_dashboard', '--hidden-import', 'page_vault', '--hidden-import', 'page_settings', '--hidden-import', 'page_sync',
            '--hidden-import', 'vault_health', '--hidden-import', 'breach_check', '--hidden-import', 'update_check', '--hidden-import', 'crash_log', '--hidden-import', 'activity_log', '--hidden-import', 'vault_checkup', '--hidden-import', 'store_package',
-           '--hidden-import', 'totp', '--hidden-import', 'recovery_words', '--hidden-import', 'passkeys', '--hidden-import', 'passkey_signing', '--hidden-import', 'browser_bridge', '--hidden-import', 'browser_setup', '--hidden-import', 'i18n',
+           '--hidden-import', 'totp', '--hidden-import', 'recovery_words', '--hidden-import', 'passkeys', '--hidden-import', 'passkey_signing', '--hidden-import', 'passkey_sites', '--hidden-import', 'browser_bridge', '--hidden-import', 'browser_setup', '--hidden-import', 'i18n',
            '--hidden-import', 'theme', '--hidden-import', 'random_password_generator',
            '--hidden-import', 'gi.repository.Gtk', '--hidden-import', 'gi.repository.Gdk',
            '--hidden-import', 'gi.repository.GLib', '--hidden-import', 'cairo']
@@ -23,7 +23,8 @@ if sys.platform == 'win32':
                     '--runtime-hook', str(root / 'packaging/windows/pyi_rth_gtk.py')])
 elif sys.platform == 'darwin':
     command.extend(['--runtime-hook', str(root / 'packaging/macos/runtime.py')])
-for name in ('local-password.png', 'eff_large_wordlist.txt', 'eff_large_wordlist.LICENSE.txt', 'LICENSE'):
+for name in ('local-password.png', 'eff_large_wordlist.txt', 'eff_large_wordlist.LICENSE.txt',
+             'public_suffixes.txt', 'public_suffixes.LICENSE.txt', 'LICENSE'):
     command.extend(['--add-data', f'{root / name}{";" if sys.platform == "win32" else ":"}.'])
 command.extend(['--add-data', f'{root / "locale"}{";" if sys.platform == "win32" else ":"}locale'])
 command.append(str(root / 'browser_native.py'))

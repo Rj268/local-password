@@ -193,6 +193,8 @@ def render(sections: list[tuple[str, list[Component]]]) -> str:
         "Local Password itself is released under the MIT License (LICENSE). This",
         "build also contains the software listed below, each under its own licence.",
         "The EFF large wordlist is used under CC BY 3.0 US (eff_large_wordlist.LICENSE.txt).",
+        "The Public Suffix List (public_suffixes.txt) is used under the Mozilla Public License 2.0",
+        "(public_suffixes.LICENSE.txt); its source is https://publicsuffix.org/list/.",
         "Source code for every component is available from the address listed with it.",
         "",
     ]

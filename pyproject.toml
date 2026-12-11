@@ -48,6 +48,7 @@ files = [
     "recovery_words.py",
     "passkeys.py",
     "passkey_signing.py",
+    "passkey_sites.py",
     "folder_sync.py",
     "vault_sync.py",
     "browser_bridge.py",

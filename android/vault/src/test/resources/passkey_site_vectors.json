@@ -1,0 +1,306 @@
+{
+  "public_suffix": [
+    {
+      "host": "example.com",
+      "suffix": "com",
+      "note": "an ordinary .com name"
+    },
+    {
+      "host": "a.b.example.co.uk",
+      "suffix": "co.uk",
+      "note": "a two-label suffix"
+    },
+    {
+      "host": "alice.github.io",
+      "suffix": "github.io",
+      "note": "a suffix from the private part of the list"
+    },
+    {
+      "host": "bar.ck",
+      "suffix": "bar.ck",
+      "note": "a wildcard rule: *.ck"
+    },
+    {
+      "host": "a.bar.ck",
+      "suffix": "bar.ck",
+      "note": "under a wildcard"
+    },
+    {
+      "host": "www.ck",
+      "suffix": "ck",
+      "note": "an exception rule: !www.ck"
+    },
+    {
+      "host": "a.www.ck",
+      "suffix": "ck",
+      "note": "under an exception"
+    },
+    {
+      "host": "city.kawasaki.jp",
+      "suffix": "kawasaki.jp",
+      "note": "an exception under a wildcard"
+    },
+    {
+      "host": "x.y.kawasaki.jp",
+      "suffix": "y.kawasaki.jp",
+      "note": "the wildcard beside it"
+    },
+    {
+      "host": "shop.xn--55qx5d.cn",
+      "suffix": "xn--55qx5d.cn",
+      "note": "an internationalised rule in xn-- form"
+    },
+    {
+      "host": "a.b.unknowntld",
+      "suffix": "unknowntld",
+      "note": "an unknown ending: the default rule"
+    },
+    {
+      "host": "localhost",
+      "suffix": "localhost",
+      "note": "a single label"
+    }
+  ],
+  "allowed": [
+    {
+      "origin": "https://example.com",
+      "rp_id": "example.com",
+      "allowed": true,
+      "note": "the page's own host"
+    },
+    {
+      "origin": "https://login.example.com",
+      "rp_id": "example.com",
+      "allowed": true,
+      "note": "a parent domain"
+    },
+    {
+      "origin": "https://login.example.com:8443",
+      "rp_id": "example.com",
+      "allowed": true,
+      "note": "a port does not matter"
+    },
+    {
+      "origin": "https://example.com",
+      "rp_id": "login.example.com",
+      "allowed": false,
+      "note": "a child domain"
+    },
+    {
+      "origin": "https://example.com",
+      "rp_id": "com",
+      "allowed": false,
+      "note": "a top-level domain"
+    },
+    {
+      "origin": "https://accounts.example.co.uk",
+      "rp_id": "example.co.uk",
+      "allowed": true,
+      "note": "a parent under a two-label suffix"
+    },
+    {
+      "origin": "https://accounts.example.co.uk",
+      "rp_id": "co.uk",
+      "allowed": false,
+      "note": "a two-label public suffix"
+    },
+    {
+      "origin": "https://alice.github.io",
+      "rp_id": "alice.github.io",
+      "allowed": true,
+      "note": "a GitHub Pages site's own host"
+    },
+    {
+      "origin": "https://alice.github.io",
+      "rp_id": "github.io",
+      "allowed": false,
+      "note": "a private public suffix"
+    },
+    {
+      "origin": "https://bob.github.io",
+      "rp_id": "alice.github.io",
+      "allowed": false,
+      "note": "another GitHub Pages site"
+    },
+    {
+      "origin": "https://evil-example.com",
+      "rp_id": "example.com",
+      "allowed": false,
+      "note": "not at a dot"
+    },
+    {
+      "origin": "https://example.com.evil.com",
+      "rp_id": "example.com",
+      "allowed": false,
+      "note": "a lookalike in front of another domain"
+    },
+    {
+      "origin": "https://a.bar.ck",
+      "rp_id": "bar.ck",
+      "allowed": false,
+      "note": "a public suffix by wildcard"
+    },
+    {
+      "origin": "https://a.www.ck",
+      "rp_id": "www.ck",
+      "allowed": true,
+      "note": "not a public suffix because of an exception"
+    },
+    {
+      "origin": "https://shop.city.kawasaki.jp",
+      "rp_id": "city.kawasaki.jp",
+      "allowed": true,
+      "note": "an exception under a wildcard"
+    },
+    {
+      "origin": "https://a.b.unknowntld",
+      "rp_id": "b.unknowntld",
+      "allowed": true,
+      "note": "an unknown ending"
+    },
+    {
+      "origin": "https://a.b.unknowntld",
+      "rp_id": "unknowntld",
+      "allowed": false,
+      "note": "an unknown ending itself"
+    },
+    {
+      "origin": "https://xn--bcher-kva.example",
+      "rp_id": "xn--bcher-kva.example",
+      "allowed": true,
+      "note": "an internationalised host in xn-- form"
+    },
+    {
+      "origin": "http://example.com",
+      "rp_id": "example.com",
+      "allowed": false,
+      "note": "plain http"
+    },
+    {
+      "origin": "http://localhost:3000",
+      "rp_id": "localhost",
+      "allowed": true,
+      "note": "http on localhost, for testing"
+    },
+    {
+      "origin": "https://localhost",
+      "rp_id": "localhost",
+      "allowed": true,
+      "note": "https on localhost"
+    },
+    {
+      "origin": "http://login.localhost",
+      "rp_id": "localhost",
+      "allowed": false,
+      "note": "http on another host"
+    },
+    {
+      "origin": "https://127.0.0.1",
+      "rp_id": "127.0.0.1",
+      "allowed": false,
+      "note": "an IP address"
+    },
+    {
+      "origin": "https://[::1]",
+      "rp_id": "::1",
+      "allowed": false,
+      "note": "an IPv6 address"
+    },
+    {
+      "origin": "https://Example.com",
+      "rp_id": "example.com",
+      "allowed": false,
+      "note": "an origin not in lower case"
+    },
+    {
+      "origin": "https://example.com",
+      "rp_id": "Example.com",
+      "allowed": false,
+      "note": "an rp_id not in lower case"
+    },
+    {
+      "origin": "https://example.com/",
+      "rp_id": "example.com",
+      "allowed": false,
+      "note": "an origin with a path"
+    },
+    {
+      "origin": "https://user@example.com",
+      "rp_id": "example.com",
+      "allowed": false,
+      "note": "an origin with a user name"
+    },
+    {
+      "origin": "https://example.com.",
+      "rp_id": "example.com",
+      "allowed": false,
+      "note": "a trailing dot"
+    },
+    {
+      "origin": "https://example.com:0",
+      "rp_id": "example.com",
+      "allowed": false,
+      "note": "port 0"
+    },
+    {
+      "origin": "https://example.com:99999",
+      "rp_id": "example.com",
+      "allowed": false,
+      "note": "a port that does not exist"
+    },
+    {
+      "origin": "https://example.com:",
+      "rp_id": "example.com",
+      "allowed": false,
+      "note": "an empty port"
+    },
+    {
+      "origin": "ftp://example.com",
+      "rp_id": "example.com",
+      "allowed": false,
+      "note": "another scheme"
+    },
+    {
+      "origin": "example.com",
+      "rp_id": "example.com",
+      "allowed": false,
+      "note": "no scheme"
+    },
+    {
+      "origin": "https://example.com",
+      "rp_id": "",
+      "allowed": false,
+      "note": "an empty rp_id"
+    },
+    {
+      "origin": "https://bücher.example",
+      "rp_id": "bücher.example",
+      "allowed": false,
+      "note": "an internationalised name not in xn-- form"
+    },
+    {
+      "origin": "android:apk-key-hash:abc",
+      "rp_id": "example.com",
+      "allowed": false,
+      "note": "an app, not a website"
+    }
+  ],
+  "default_rp_id": [
+    {
+      "origin": "https://login.example.com:8443",
+      "rp_id": "login.example.com"
+    },
+    {
+      "origin": "http://localhost:3000",
+      "rp_id": "localhost"
+    },
+    {
+      "origin": "http://example.com",
+      "rp_id": null
+    },
+    {
+      "origin": "https://127.0.0.1",
+      "rp_id": null
+    }
+  ]
+}

@@ -26,7 +26,8 @@ Apache License, Version 2.0 (full text at the end):
   Source: https://github.com/Kotlin/kotlinx.coroutines
 
 MIT License:
-- Bouncy Castle (org.bouncycastle:bcprov-jdk18on), used for scrypt.
+- Bouncy Castle (org.bouncycastle:bcprov-jdk18on), used for scrypt, X25519 and
+  the P-256 curve for passkeys.
   Source: https://www.bouncycastle.org
 
 MIT License (https://opensource.org/licenses/MIT)
@@ -63,6 +64,20 @@ https://creativecommons.org/licenses/by/3.0/us/
 
 The file eff_large_wordlist.txt is the unmodified EFF wordlist.
 The Electronic Frontier Foundation does not endorse this project.
+
+Mozilla Public License 2.0 (MPL-2.0):
+- Public Suffix List, used to check which website may use which passkey.
+
+Public Suffix List
+Copyright Mozilla Foundation and the Public Suffix List contributors.
+Source: https://publicsuffix.org/list/
+
+This Source Code Form is subject to the terms of the Mozilla Public License,
+v. 2.0. If a copy of the MPL was not distributed with this file, you can obtain
+one at https://mozilla.org/MPL/2.0/. The app ships the list as
+public_suffixes.txt, with comments removed and internationalised names written
+as xn-- labels, together with the full licence text as
+public_suffixes.LICENSE.txt.
 
 ------------------------------------------------------------------------------
 Apache License, Version 2.0

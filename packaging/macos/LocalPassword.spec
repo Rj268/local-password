@@ -10,6 +10,7 @@ version = next(node.value.value for node in tree.body if isinstance(node, ast.As
                and any(isinstance(t, ast.Name) and t.id == 'APP_VERSION' for t in node.targets))
 datas = [(str(root / name), '.') for name in (
     'eff_large_wordlist.txt', 'eff_large_wordlist.LICENSE.txt',
+    'public_suffixes.txt', 'public_suffixes.LICENSE.txt',
     'LICENSE', 'PRIVACY.md', 'SECURITY.md', 'USER_GUIDE.md',
 )]
 # Written by tools/third_party_notices.py in build.sh before PyInstaller runs.
@@ -24,7 +25,7 @@ a = Analysis(
     pathex=[str(root)], binaries=[], datas=datas,
     hiddenimports=['password_app', 'vault_sync', 'folder_sync', 'vault_model', 'vault_store', 'preferences',
                    'vault_entries', 'generation', 'ui_common', 'page_generator', 'page_dashboard', 'page_vault', 'page_settings', 'page_sync',
-                   'vault_health', 'breach_check', 'update_check', 'crash_log', 'activity_log', 'vault_checkup', 'store_package', 'totp', 'recovery_words', 'passkeys', 'passkey_signing', 'browser_bridge',
+                   'vault_health', 'breach_check', 'update_check', 'crash_log', 'activity_log', 'vault_checkup', 'store_package', 'totp', 'recovery_words', 'passkeys', 'passkey_signing', 'passkey_sites', 'browser_bridge',
                    'browser_native', 'browser_setup', 'i18n', 'theme', 'random_password_generator',
                    'gi.repository.Gtk', 'gi.repository.Gdk',
                    'gi.repository.GLib', 'gi.repository.Gio', 'gi.repository.GdkPixbuf',
