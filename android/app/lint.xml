@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<lint>
+    <!--
+      Local Password is a passkey provider (Android 14+), not a Credential Manager client,
+      and it works without Google Play services on purpose. The Play services add-on lint
+      suggests is only for apps that ask other providers for credentials on Android 13 and
+      earlier, so it is left out.
+    -->
+    <issue id="CredentialDependency" severity="ignore" />
+</lint>

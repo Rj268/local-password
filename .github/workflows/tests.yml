@@ -126,6 +126,21 @@ jobs:
           apk=$(find app/build/outputs/apk/release -name '*.apk' | head -1)
           ls -l "$apk"
           echo "Release APK: $(du -k "$apk" | cut -f1) KB (shrunk with R8)" >> "$GITHUB_STEP_SUMMARY"
+      - name: Test copy for phones
+        working-directory: android
+        # "Local Password (test)": installs next to the real app, with its own empty vault.
+        # Signed with this machine's throwaway debug key, so a newer one installs only after
+        # the old test copy is uninstalled. Never published as a release.
+        run: |
+          ./gradlew --console=plain :app:assemblePreview
+          mkdir -p "$RUNNER_TEMP/test-copy"
+          cp app/build/outputs/apk/preview/app-preview.apk "$RUNNER_TEMP/test-copy/LocalPassword-test.apk"
+      - name: Keep the test copy
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: LocalPassword-android-test
+          path: ${{ runner.temp }}/test-copy/LocalPassword-test.apk
+          retention-days: 14
       - name: Coverage report
         working-directory: android
         # vault must keep 90% line coverage; the app's unit tests are reported only,

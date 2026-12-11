@@ -687,4 +687,21 @@
         <item quantity="one">%1$d word</item>
         <item quantity="other">%1$d words</item>
     </plurals>
+    <string name="passkeys">Passkeys</string>
+    <string name="passkeys_settings_description">Sign in to websites in your browser with passkeys saved in your encrypted vault. Turn on Local Password in Android’s passkey settings.</string>
+    <string name="open_passkey_settings">Open passkey settings</string>
+    <string name="passkeys_need_android_14">Passkeys need Android 14 or later.</string>
+    <string name="open_android_settings_passkeys">Open Android Settings, then Passwords, passkeys and accounts, and turn on Local Password.</string>
+    <string name="passkey_saved_in_your_encrypted_vault">Saved in your encrypted vault</string>
+    <string name="save_a_passkey_for">Save a passkey for %1$s</string>
+    <string name="sign_in_to_with_a_passkey">Sign in to %1$s with a passkey</string>
+    <string name="passkey_for_account">Account: %1$s</string>
+    <string name="passkey_asked_by">Asked by %1$s for %2$s. Unlock to continue.</string>
+    <string name="passkey_request_not_usable">Local Password can’t answer this passkey request.</string>
+    <string name="create_a_vault_in_local_password_first">Open Local Password and create a vault first.</string>
+    <string name="no_passkey_for_is_saved">No passkey for %1$s is saved in Local Password.</string>
+    <string name="passkey_already_saved">Local Password already has a passkey for this account.</string>
+    <string name="saving_passkey">Saving passkey…</string>
+    <string name="local_password_could_not_save_this_passkey">Local Password could not save this passkey.</string>
+    <string name="passkey_saved_in">Passkey saved in %1$s.</string>
 </resources>

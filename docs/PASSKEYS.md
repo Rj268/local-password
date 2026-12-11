@@ -172,22 +172,42 @@ the AAGUID, "multi-device, backed up", a zero counter, and refusal for another
 
 ## Android (1.38.0)
 
-- Local Password becomes a credential provider for Credential Manager, on
-  Android 14 and later. On older versions nothing changes. The user turns it on
-  in the system settings (Passwords, passkeys and accounts); the app explains
-  where.
+- Local Password becomes a passkey provider for Android's Credential Manager,
+  on Android 14 and later. On older versions nothing changes. The user turns it
+  on in the system settings (Passwords, passkeys and accounts); the app's
+  Settings has a Passkeys card that opens that screen.
 - It uses `androidx.credentials`, Google's open-source Jetpack library for
   Credential Manager. It does not need Google Play services, and the app keeps
-  working without them. This is a new dependency and needs the maintainer's OK.
-- **Browsers** such as Chrome send the website's origin. The app accepts it only
-  from browsers on Google's published list of privileged browsers, shipped
-  inside the app, and checks the passkey's `rp_id` against that origin as
-  below.
-- **Other apps** cannot claim a website's origin: the request carries the
-  app's own signing-key hash (`android:apk-key-hash:…`) and the website checks
-  it. Checking an app against the site's Digital Asset Links file would need the
-  network, so the app does not do it; the approval screen names the requesting
-  app instead.
+  working without them. (Lint suggests Google's Play services add-on, which is
+  only for apps that ask other providers for credentials; `app/lint.xml` turns
+  that suggestion off.)
+- **Browsers only.** A browser sends the website's origin. The app accepts it
+  only from browsers on Google's published list of privileged browsers, shipped
+  inside the app (`trusted_browsers.json`, passed to Credential Manager's
+  `CallingAppInfo.getOrigin`), and checks the passkey's `rp_id` against that
+  origin as below. Other apps get no offer: telling which websites an app may
+  speak for needs the site's Digital Asset Links file, which would mean going
+  online.
+- **Saving a passkey:** Android lists Local Password as a place to save it. The
+  user unlocks the vault (passphrase, recovery key or biometrics); the passkey
+  is saved in the login for the same site and user name, or in a new login with
+  only the passkey, and the website gets the public key. A website that lists a
+  passkey the vault already has gets "already registered" (InvalidStateError).
+- **Signing in:** the vault is locked when Android asks, so Local Password
+  offers "Unlock Local Password". After the unlock, the matching passkeys appear
+  in Android's list. They stay unlocked in the app's memory for one minute and
+  one pick (only a random token travels through Android); after that, picking
+  one asks for the unlock again. The browser sends the hash of its own client
+  data, which the passkey signs.
+- For a trusted browser, Local Password is always listed, even when the device
+  has no vault yet or the request cannot be used; choosing it then says why
+  (for example "Open Local Password and create a vault first") instead of Local
+  Password missing from the list with no explanation.
+- Every answer carries "user verified", because every one follows an unlock.
+- Android does not yet record when a passkey was last used; the computer does.
+- Code: `PasskeyRequests.kt` (reading the requests and saving, tested in the
+  vault module), `PasskeyProviderService.kt`, `PasskeyActivity.kt`,
+  `PasskeySessions.kt` and `PasskeyProvider.kt` in the app.
 
 ## Browser extension and desktop (1.39.0)
 
@@ -252,6 +272,11 @@ site names no `rp_id`, it gets its own host.
   `localhost`, upper-case hosts and internationalised names, checked by both
   apps against the real list.
 - Offline: the import check described at the top.
+- Each pull request's Android check saves a test copy, `LocalPassword-android-test`
+  ("Local Password (test)", app ID `app.localpassword.preview`). It installs
+  next to the real app with its own empty vault, so it can be tried on a phone
+  without touching real logins. It is signed with a throwaway key, so uninstall
+  the old test copy before installing a newer one.
 - By hand on real devices before each release: Android 14 or later with Chrome
   and with a native app, and desktop Chrome and Firefox, on webauthn.io and on
   real sites such as GitHub and Google.

@@ -59,6 +59,15 @@ android {
         debug {
             isPseudoLocalesEnabled = true
         }
+        // A test copy each pull request builds: "Local Password (test)", installed next to the
+        // real app (its own app ID and empty vault) and signed with the build machine's debug key.
+        create("preview") {
+            initWith(getByName("debug"))
+            isPseudoLocalesEnabled = false
+            applicationIdSuffix = ".preview"
+            versionNameSuffix = "-preview"
+            matchingFallbacks += listOf("debug")
+        }
         release {
             // R8 drops unused code (most of BouncyCastle and Compose) and resources; see proguard-rules.pro.
             isMinifyEnabled = true
@@ -104,6 +113,7 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.0")
     implementation("androidx.biometric:biometric:1.4.0")
     implementation("androidx.fragment:fragment-ktx:1.9.1")
+    implementation("androidx.credentials:credentials:1.6.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     testImplementation("org.junit.jupiter:junit-jupiter:6.1.3")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
