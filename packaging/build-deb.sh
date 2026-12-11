@@ -55,6 +55,7 @@ install -m 0644 \
   "$ROOT/totp.py" \
   "$ROOT/recovery_words.py" \
   "$ROOT/passkeys.py" \
+  "$ROOT/passkey_signing.py" \
   "$ROOT/browser_bridge.py" \
   "$ROOT/browser_native.py" \
   "$ROOT/browser_setup.py" \

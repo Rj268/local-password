@@ -1,0 +1,454 @@
+{
+  "aaguid": "b2dda68e9b5147769a7431a91301b716",
+  "cbor": [
+    {
+      "value": {
+        "int": 0
+      },
+      "hex": "00",
+      "note": "zero"
+    },
+    {
+      "value": {
+        "int": 23
+      },
+      "hex": "17",
+      "note": "largest one-byte integer"
+    },
+    {
+      "value": {
+        "int": 24
+      },
+      "hex": "1818",
+      "note": "one extra byte"
+    },
+    {
+      "value": {
+        "int": 255
+      },
+      "hex": "18ff",
+      "note": "largest one extra byte"
+    },
+    {
+      "value": {
+        "int": 256
+      },
+      "hex": "190100",
+      "note": "two extra bytes"
+    },
+    {
+      "value": {
+        "int": 65535
+      },
+      "hex": "19ffff",
+      "note": "largest two extra bytes"
+    },
+    {
+      "value": {
+        "int": 65536
+      },
+      "hex": "1a00010000",
+      "note": "four extra bytes"
+    },
+    {
+      "value": {
+        "int": 4294967296
+      },
+      "hex": "1b0000000100000000",
+      "note": "eight extra bytes"
+    },
+    {
+      "value": {
+        "int": -1
+      },
+      "hex": "20",
+      "note": "minus one"
+    },
+    {
+      "value": {
+        "int": -7
+      },
+      "hex": "26",
+      "note": "ES256"
+    },
+    {
+      "value": {
+        "int": -24
+      },
+      "hex": "37",
+      "note": "largest one-byte negative"
+    },
+    {
+      "value": {
+        "int": -25
+      },
+      "hex": "3818",
+      "note": "negative with one extra byte"
+    },
+    {
+      "value": {
+        "int": -257
+      },
+      "hex": "390100",
+      "note": "negative with two extra bytes"
+    },
+    {
+      "value": {
+        "bytes": ""
+      },
+      "hex": "40",
+      "note": "empty bytes"
+    },
+    {
+      "value": {
+        "bytes": "000102030405060708090a0b0c0d0e0f1011121314151617"
+      },
+      "hex": "5818000102030405060708090a0b0c0d0e0f1011121314151617",
+      "note": "24 bytes"
+    },
+    {
+      "value": {
+        "text": ""
+      },
+      "hex": "60",
+      "note": "empty text"
+    },
+    {
+      "value": {
+        "text": "none"
+      },
+      "hex": "646e6f6e65",
+      "note": "text"
+    },
+    {
+      "value": {
+        "text": "ü€"
+      },
+      "hex": "65c3bce282ac",
+      "note": "non-ASCII text, by UTF-8 length"
+    },
+    {
+      "value": {
+        "list": [
+          {
+            "int": 1
+          },
+          {
+            "list": [
+              {
+                "int": 2
+              },
+              {
+                "int": 3
+              }
+            ]
+          }
+        ]
+      },
+      "hex": "8201820203",
+      "note": "nested lists"
+    },
+    {
+      "value": {
+        "map": []
+      },
+      "hex": "a0",
+      "note": "empty map"
+    },
+    {
+      "value": {
+        "map": [
+          [
+            {
+              "text": "fmt"
+            },
+            {
+              "int": 1
+            }
+          ],
+          [
+            {
+              "text": "attStmt"
+            },
+            {
+              "int": 2
+            }
+          ],
+          [
+            {
+              "text": "authData"
+            },
+            {
+              "int": 3
+            }
+          ]
+        ]
+      },
+      "hex": "a363666d74016761747453746d740268617574684461746103",
+      "note": "text keys: shorter first"
+    },
+    {
+      "value": {
+        "map": [
+          [
+            {
+              "int": -3
+            },
+            {
+              "int": 0
+            }
+          ],
+          [
+            {
+              "text": "a"
+            },
+            {
+              "int": 0
+            }
+          ],
+          [
+            {
+              "int": 10
+            },
+            {
+              "int": 0
+            }
+          ],
+          [
+            {
+              "int": 1
+            },
+            {
+              "int": 0
+            }
+          ],
+          [
+            {
+              "int": -1
+            },
+            {
+              "int": 0
+            }
+          ],
+          [
+            {
+              "int": 100
+            },
+            {
+              "int": 0
+            }
+          ]
+        ]
+      },
+      "hex": "a601000a0020002200186400616100",
+      "note": "mixed keys in canonical order"
+    }
+  ],
+  "keys": [
+    {
+      "name": "key1",
+      "private_key": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgGsEfr5ntHX8VioH9Jf2YhIhTdvbOdwHQvS5Rhp8AZ7ahRANCAAROQffRy9BU2r2oFAkj1e9k-rSA4MvlOHfNbrxmVdrcswt2F_zeVvuVWxysxj1W6P0TWSBxxsPWcqEHJgm0gMxA",
+      "x": "4e41f7d1cbd054dabda8140923d5ef64fab480e0cbe53877cd6ebc6655dadcb3",
+      "y": "0b7617fcde56fb955b1cacc63d56e8fd13592071c6c3d672a1072609b480cc40",
+      "spki": "3059301306072a8648ce3d020106082a8648ce3d030107034200044e41f7d1cbd054dabda8140923d5ef64fab480e0cbe53877cd6ebc6655dadcb30b7617fcde56fb955b1cacc63d56e8fd13592071c6c3d672a1072609b480cc40",
+      "cose": "a50102032620012158204e41f7d1cbd054dabda8140923d5ef64fab480e0cbe53877cd6ebc6655dadcb32258200b7617fcde56fb955b1cacc63d56e8fd13592071c6c3d672a1072609b480cc40"
+    },
+    {
+      "name": "key2",
+      "private_key": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgFaPeA_oBdj_GpKyi8LfwYBVsf8Xx9W2Ip0NAWHgEvXyhRANCAATghYKYYrEqkOZTjyETsBjaMj5oT7yB0wtAFfdKk96cLXlc7PqbSuoqsZLTCg_jFCX-Qs0HAlluHdBI5cgtZeIE",
+      "x": "e085829862b12a90e6538f2113b018da323e684fbc81d30b4015f74a93de9c2d",
+      "y": "795cecfa9b4aea2ab192d30a0fe31425fe42cd0702596e1dd048e5c82d65e204",
+      "spki": "3059301306072a8648ce3d020106082a8648ce3d03010703420004e085829862b12a90e6538f2113b018da323e684fbc81d30b4015f74a93de9c2d795cecfa9b4aea2ab192d30a0fe31425fe42cd0702596e1dd048e5c82d65e204",
+      "cose": "a5010203262001215820e085829862b12a90e6538f2113b018da323e684fbc81d30b4015f74a93de9c2d225820795cecfa9b4aea2ab192d30a0fe31425fe42cd0702596e1dd048e5c82d65e204"
+    }
+  ],
+  "authenticator_data": [
+    {
+      "rp_id": "example.com",
+      "user_verified": false,
+      "credential_id": null,
+      "key": null,
+      "hex": "a379a6f6eeafb9a55e378c118034e2751e682fab9f2d30ab13d2125586ce19471900000000"
+    },
+    {
+      "rp_id": "example.com",
+      "user_verified": true,
+      "credential_id": null,
+      "key": null,
+      "hex": "a379a6f6eeafb9a55e378c118034e2751e682fab9f2d30ab13d2125586ce19471d00000000"
+    },
+    {
+      "rp_id": "forum.example",
+      "user_verified": true,
+      "credential_id": "ABEiM0RVZneImaq7zN3u_w",
+      "key": "key1",
+      "hex": "4355e567923347f6215f033e5e37311dec43255a711bbea11e7e5b89b66398195d00000000b2dda68e9b5147769a7431a91301b716001000112233445566778899aabbccddeeffa50102032620012158204e41f7d1cbd054dabda8140923d5ef64fab480e0cbe53877cd6ebc6655dadcb32258200b7617fcde56fb955b1cacc63d56e8fd13592071c6c3d672a1072609b480cc40"
+    },
+    {
+      "rp_id": "forum.example",
+      "user_verified": false,
+      "credential_id": "ABEiM0RVZneImaq7zN3u_w",
+      "key": "key1",
+      "hex": "4355e567923347f6215f033e5e37311dec43255a711bbea11e7e5b89b66398195900000000b2dda68e9b5147769a7431a91301b716001000112233445566778899aabbccddeeffa50102032620012158204e41f7d1cbd054dabda8140923d5ef64fab480e0cbe53877cd6ebc6655dadcb32258200b7617fcde56fb955b1cacc63d56e8fd13592071c6c3d672a1072609b480cc40"
+    }
+  ],
+  "client_data": [
+    {
+      "kind": "webauthn.create",
+      "challenge": "Dx4tPEtaaXiHlqW0w9Lh8A",
+      "origin": "https://forum.example",
+      "json": "{\"type\":\"webauthn.create\",\"challenge\":\"Dx4tPEtaaXiHlqW0w9Lh8A\",\"origin\":\"https://forum.example\",\"crossOrigin\":false}",
+      "note": "create"
+    },
+    {
+      "kind": "webauthn.get",
+      "challenge": "Dx4tPEtaaXiHlqW0w9Lh8A",
+      "origin": "https://login.example.com:8443",
+      "json": "{\"type\":\"webauthn.get\",\"challenge\":\"Dx4tPEtaaXiHlqW0w9Lh8A\",\"origin\":\"https://login.example.com:8443\",\"crossOrigin\":false}",
+      "note": "sign-in with a port"
+    },
+    {
+      "kind": "webauthn.get",
+      "challenge": "Dx4tPEtaaXiHlqW0w9Lh8A",
+      "origin": "https://a\"b\\c\n\u0001é",
+      "json": "{\"type\":\"webauthn.get\",\"challenge\":\"Dx4tPEtaaXiHlqW0w9Lh8A\",\"origin\":\"https://a\\\"b\\\\c\\n\\u0001é\",\"crossOrigin\":false}",
+      "note": "escaping"
+    }
+  ],
+  "attestation_object": {
+    "auth_data": "4355e567923347f6215f033e5e37311dec43255a711bbea11e7e5b89b66398195d00000000b2dda68e9b5147769a7431a91301b716001000112233445566778899aabbccddeeffa50102032620012158204e41f7d1cbd054dabda8140923d5ef64fab480e0cbe53877cd6ebc6655dadcb32258200b7617fcde56fb955b1cacc63d56e8fd13592071c6c3d672a1072609b480cc40",
+    "hex": "a363666d74646e6f6e656761747453746d74a068617574684461746158944355e567923347f6215f033e5e37311dec43255a711bbea11e7e5b89b66398195d00000000b2dda68e9b5147769a7431a91301b716001000112233445566778899aabbccddeeffa50102032620012158204e41f7d1cbd054dabda8140923d5ef64fab480e0cbe53877cd6ebc6655dadcb32258200b7617fcde56fb955b1cacc63d56e8fd13592071c6c3d672a1072609b480cc40"
+  },
+  "passkey": {
+    "credential_id": "ABEiM0RVZneImaq7zN3u_w",
+    "rp_id": "forum.example",
+    "rp_name": "Forum",
+    "user_handle": "dXNlci0x",
+    "user_name": "me@example.com",
+    "user_display_name": "Me",
+    "algorithm": -7,
+    "private_key": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgGsEfr5ntHX8VioH9Jf2YhIhTdvbOdwHQvS5Rhp8AZ7ahRANCAAROQffRy9BU2r2oFAkj1e9k-rSA4MvlOHfNbrxmVdrcswt2F_zeVvuVWxysxj1W6P0TWSBxxsPWcqEHJgm0gMxA",
+    "created": "2026-12-01T10:00:00Z",
+    "last_used": ""
+  },
+  "registration": {
+    "client_data": "{\"type\":\"webauthn.create\",\"challenge\":\"Dx4tPEtaaXiHlqW0w9Lh8A\",\"origin\":\"https://forum.example\",\"crossOrigin\":false}",
+    "user_verified": true,
+    "response": {
+      "id": "ABEiM0RVZneImaq7zN3u_w",
+      "rawId": "ABEiM0RVZneImaq7zN3u_w",
+      "type": "public-key",
+      "authenticatorAttachment": "platform",
+      "response": {
+        "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uY3JlYXRlIiwiY2hhbGxlbmdlIjoiRHg0dFBFdGFhWGlIbHFXMHc5TGg4QSIsIm9yaWdpbiI6Imh0dHBzOi8vZm9ydW0uZXhhbXBsZSIsImNyb3NzT3JpZ2luIjpmYWxzZX0",
+        "attestationObject": "o2NmbXRkbm9uZWdhdHRTdG10oGhhdXRoRGF0YViUQ1XlZ5IzR_YhXwM-XjcxHexDJVpxG76hHn5bibZjmBldAAAAALLdpo6bUUd2mnQxqRMBtxYAEAARIjNEVWZ3iJmqu8zd7v-lAQIDJiABIVggTkH30cvQVNq9qBQJI9XvZPq0gODL5Th3zW68ZlXa3LMiWCALdhf83lb7lVscrMY9Vuj9E1kgccbD1nKhByYJtIDMQA",
+        "authenticatorData": "Q1XlZ5IzR_YhXwM-XjcxHexDJVpxG76hHn5bibZjmBldAAAAALLdpo6bUUd2mnQxqRMBtxYAEAARIjNEVWZ3iJmqu8zd7v-lAQIDJiABIVggTkH30cvQVNq9qBQJI9XvZPq0gODL5Th3zW68ZlXa3LMiWCALdhf83lb7lVscrMY9Vuj9E1kgccbD1nKhByYJtIDMQA",
+        "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAETkH30cvQVNq9qBQJI9XvZPq0gODL5Th3zW68ZlXa3LMLdhf83lb7lVscrMY9Vuj9E1kgccbD1nKhByYJtIDMQA",
+        "publicKeyAlgorithm": -7,
+        "transports": [
+          "internal"
+        ]
+      },
+      "clientExtensionResults": {
+        "credProps": {
+          "rk": true
+        }
+      }
+    }
+  },
+  "authentication": {
+    "client_data": "{\"type\":\"webauthn.get\",\"challenge\":\"Dx4tPEtaaXiHlqW0w9Lh8A\",\"origin\":\"https://forum.example\",\"crossOrigin\":false}",
+    "user_verified": false,
+    "response": {
+      "id": "ABEiM0RVZneImaq7zN3u_w",
+      "rawId": "ABEiM0RVZneImaq7zN3u_w",
+      "type": "public-key",
+      "authenticatorAttachment": "platform",
+      "response": {
+        "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiRHg0dFBFdGFhWGlIbHFXMHc5TGg4QSIsIm9yaWdpbiI6Imh0dHBzOi8vZm9ydW0uZXhhbXBsZSIsImNyb3NzT3JpZ2luIjpmYWxzZX0",
+        "authenticatorData": "Q1XlZ5IzR_YhXwM-XjcxHexDJVpxG76hHn5bibZjmBkZAAAAAA",
+        "signature": "MEYCIQDQxH81EF5h9ijCE11bP-vKQPN0JYexRQaBdl5wZ-PGcwIhAL1pY4RiERo549vbOnRq9pi3NIkjDE5DQyfdXKBF5sfL",
+        "userHandle": "dXNlci0x"
+      },
+      "clientExtensionResults": {}
+    }
+  },
+  "signed": {
+    "key": "key1",
+    "auth_data": "4355e567923347f6215f033e5e37311dec43255a711bbea11e7e5b89b66398191d00000000",
+    "client_data_hash": "426f325267c9e73bfa355501fb9e8ed5f9d1cd31229acf82ea18e34829b48a24",
+    "signatures": [
+      {
+        "made_by": "python",
+        "hex": "304502205fd1ea8aab987596fa14d85090c9906885a81430e8a1aa6fd7f256831e97809c022100d5d67dd005182d9ceee63302d17829f715a0e72694d8d4f35173ea17f26f4240"
+      },
+      {
+        "made_by": "java",
+        "hex": "30460221009acd54b6ca427c164cd660522078d8e5511c2d7b9cce775356b5745eae7983000221009fcf07268eb8c40cca40ce6b5f703d8a39e3973385e0c5af2d29dd8ded325109"
+      }
+    ],
+    "wrong_key": "key2"
+  },
+  "cannot_sign": [
+    {
+      "passkey": {
+        "credential_id": "ABEiM0RVZneImaq7zN3u_w",
+        "rp_id": "forum.example",
+        "rp_name": "Forum",
+        "user_handle": "dXNlci0x",
+        "user_name": "me@example.com",
+        "user_display_name": "Me",
+        "algorithm": -8,
+        "private_key": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgGsEfr5ntHX8VioH9Jf2YhIhTdvbOdwHQvS5Rhp8AZ7ahRANCAAROQffRy9BU2r2oFAkj1e9k-rSA4MvlOHfNbrxmVdrcswt2F_zeVvuVWxysxj1W6P0TWSBxxsPWcqEHJgm0gMxA",
+        "created": "2026-12-01T10:00:00Z",
+        "last_used": ""
+      },
+      "note": "not ES256"
+    },
+    {
+      "passkey": {
+        "credential_id": "ABEiM0RVZneImaq7zN3u_w",
+        "rp_id": "forum.example",
+        "rp_name": "Forum",
+        "user_handle": "dXNlci0x",
+        "user_name": "me@example.com",
+        "user_display_name": "Me",
+        "algorithm": -7,
+        "private_key": "MIG2AgEAMBAGByqGSM49AgEGBSuBBAAiBIGeMIGbAgEBBDAAAAAAAAAAAAAAAAAAAAAAvzUJIW27CAtee0L3wjQs_d_v3oEK2E8WcQZTneiS2UqhZANiAATG2P49GyJ7ONebXp9WM17njMEjp7bHgn97RTQ1vwUetDGtxgQLRXZQZdB6UZCYjBLTDNqeduxHMyTzENg3iHy0oHgzrq7ZtPxHXiTEgq5zOUvfdKA2mLQSZI5k8byAMNY",
+        "created": "2026-12-01T10:00:00Z",
+        "last_used": ""
+      },
+      "note": "a P-384 key"
+    },
+    {
+      "passkey": {
+        "credential_id": "ABEiM0RVZneImaq7zN3u_w",
+        "rp_id": "forum.example",
+        "rp_name": "Forum",
+        "user_handle": "dXNlci0x",
+        "user_name": "me@example.com",
+        "user_display_name": "Me",
+        "algorithm": -7,
+        "private_key": "bm90LWEta2V5",
+        "created": "2026-12-01T10:00:00Z",
+        "last_used": ""
+      },
+      "note": "not a key"
+    },
+    {
+      "passkey": {
+        "credential_id": "ABEiM0RVZneImaq7zN3u_w",
+        "rp_id": "",
+        "rp_name": "Forum",
+        "user_handle": "dXNlci0x",
+        "user_name": "me@example.com",
+        "user_display_name": "Me",
+        "algorithm": -7,
+        "private_key": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgGsEfr5ntHX8VioH9Jf2YhIhTdvbOdwHQvS5Rhp8AZ7ahRANCAAROQffRy9BU2r2oFAkj1e9k-rSA4MvlOHfNbrxmVdrcswt2F_zeVvuVWxysxj1W6P0TWSBxxsPWcqEHJgm0gMxA",
+        "created": "2026-12-01T10:00:00Z",
+        "last_used": ""
+      },
+      "note": "not a valid passkey"
+    }
+  ]
+}
