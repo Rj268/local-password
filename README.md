@@ -40,7 +40,7 @@ Version 1.37.0 signs and notarizes the Mac apps and brings the browser extension
 
 ## Not supported yet
 
-- **Passkeys (WebAuthn).** Passkeys replace a password with a key kept on your device, confirmed with your fingerprint, face or PIN. Local Password stores passwords and two-factor codes, not passkeys; sites that offer a passkey almost always still accept a password. Passkey support is on the roadmap but not scheduled.
+- **Passkeys (WebAuthn).** Passkeys replace a password with a key kept on your device, confirmed with your fingerprint, face or PIN. Local Password stores passwords and two-factor codes, not passkeys; sites that offer a passkey almost always still accept a password. Passkey support is planned, starting with Android in 1.38.0; the design is in [docs/PASSKEYS.md](docs/PASSKEYS.md) and keeps the app offline.
 - **iPhone and iPad.** There is no iOS app, and none is planned for now. Vault files and the sync folder work on Windows, macOS, Linux, and Android only.
 - **Safari before 18.4.** The Mac app carries the browser extension for Safari 18.4 or later (macOS 13 Ventura or later). Older Safari versions accept extensions from outside the Mac App Store only with a developer setting that switches off each time Safari quits.
 
