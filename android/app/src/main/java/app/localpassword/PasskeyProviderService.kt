@@ -6,6 +6,7 @@ import androidx.annotation.RequiresApi
 import androidx.credentials.exceptions.ClearCredentialException
 import androidx.credentials.exceptions.CreateCredentialException
 import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.provider.Action
 import androidx.credentials.provider.AuthenticationAction
 import androidx.credentials.provider.BeginCreateCredentialRequest
 import androidx.credentials.provider.BeginCreateCredentialResponse
@@ -61,7 +62,13 @@ class PasskeyProviderService : CredentialProviderService() {
             getString(R.string.unlock_local_password),
             PasskeyProvider.pendingIntent(this, PasskeyActivity.intent(this, PasskeyActivity.MODE_UNLOCK))
         )
-        callback.onResult(BeginGetCredentialResponse(authenticationActions = listOf(unlock)))
+        // Android's sign-in suggestions (form autofill) show only the preferred provider's
+        // actions while it is locked, not its unlock entry, so the same unlock is offered as one.
+        val choose = Action(
+            getString(R.string.use_a_passkey_from_local_password),
+            PasskeyProvider.pendingIntent(this, PasskeyActivity.intent(this, PasskeyActivity.MODE_CHOOSE))
+        )
+        callback.onResult(BeginGetCredentialResponse(authenticationActions = listOf(unlock), actions = listOf(choose)))
     }
 
     override fun onClearCredentialStateRequest(

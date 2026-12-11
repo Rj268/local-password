@@ -403,6 +403,8 @@
     <string name="unlocking_vault">Unlocking vault…</string>
     <string name="no_saved_passwords_are_available_to">No saved logins are available to fill.</string>
     <string name="no_saved_login_matches">No saved login matches %1$s.</string>
+    <string name="use_a_passkey_from_local_password">Use a passkey from Local Password</string>
+    <string name="choose_a_passkey">Choose a passkey</string>
     <string name="login_has_only_a_passkey">Your login for %1$s has a passkey, not a password. Use the website\'s passkey sign-in instead.</string>
     <string name="choose_a_saved_login_to_fill">Choose a saved login to fill.</string>
     <string name="could_not_unlock_the_vault">Could not unlock the vault.</string>

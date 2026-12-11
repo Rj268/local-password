@@ -25,6 +25,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -80,6 +81,9 @@ import org.json.JSONObject
  * - [MODE_UNLOCK]: the user chose the unlock action in the sign-in sheet; the
  *   matching passkeys go back to Android's list, kept unlocked for [PasskeySessions.TTL_MS].
  * - [MODE_SIGN]: the user picked one of those passkeys; it signs the sign-in.
+ * - [MODE_CHOOSE]: the user chose Local Password's action, which is what Android shows in a
+ *   website's sign-in suggestions (form autofill) while the vault is locked. After the
+ *   unlock the user picks the passkey here, and it signs the sign-in.
  */
 @RequiresApi(34)
 class PasskeyActivity : FragmentActivity() {
@@ -103,6 +107,7 @@ class PasskeyActivity : FragmentActivity() {
     private var getOptions: List<Pair<BeginGetPublicKeyCredentialOption, PasskeyRequests.Get>> = emptyList()
     private var signOption: GetPublicKeyCredentialOption? = null
     private var signRequest: PasskeyRequests.Get? = null
+    private var choices by mutableStateOf<List<PasskeyRequests.Match>>(emptyList())
 
     private val writer by lazy {
         VaultWriter(
@@ -153,6 +158,8 @@ class PasskeyActivity : FragmentActivity() {
                             },
                             notice = stringResource(R.string.passkey_asked_by, appName, origin),
                             account = account,
+                            choices = choices.map { it.passkey.optString("user_name").ifEmpty { it.itemName } },
+                            onChoose = { index -> choices.getOrNull(index)?.let { sign(it.passkey) } },
                             secret = enteredSecret,
                             error = error,
                             status = status,
@@ -188,7 +195,7 @@ class PasskeyActivity : FragmentActivity() {
                     account = parsed.userName.ifEmpty { parsed.userDisplayName }
                 }
 
-                MODE_SIGN -> {
+                MODE_SIGN, MODE_CHOOSE -> {
                     val request = PendingIntentHandler.retrieveProviderGetCredentialRequest(intent)
                         ?: return failed(getString(R.string.passkey_request_not_usable))
                     val option = request.credentialOptions.filterIsInstance<GetPublicKeyCredentialOption>().firstOrNull()
@@ -253,6 +260,8 @@ class PasskeyActivity : FragmentActivity() {
         prompt?.cancelAuthentication()
         biometricAttempted = false
         enteredSecret = ""
+        // Unlocked passkeys waiting for a pick are not kept once the screen is left.
+        choices = emptyList()
         if (!busy) forgetVault()
         super.onStop()
     }
@@ -348,6 +357,7 @@ class PasskeyActivity : FragmentActivity() {
                 next = when (mode) {
                     MODE_CREATE -> ({ save(vault.items) })
                     MODE_SIGN -> ({ signFrom(vault.items) })
+                    MODE_CHOOSE -> ({ choose(vault.items) })
                     else -> ({ offer(vault.items) })
                 }
             } catch (exc: CancellationException) {
@@ -394,6 +404,18 @@ class PasskeyActivity : FragmentActivity() {
         PendingIntentHandler.setBeginGetCredentialResponse(result, BeginGetCredentialResponse(credentialEntries = entries))
         setResult(RESULT_OK, result)
         finish()
+    }
+
+    /** MODE_CHOOSE: signs with the only matching passkey, or lists them for the user to pick. */
+    private fun choose(items: List<SavedPassword>) {
+        val request = signRequest ?: return fail(getString(R.string.passkey_request_not_usable))
+        val matches = PasskeyRequests.matches(items, request)
+        forgetVault()
+        when (matches.size) {
+            0 -> fail(getString(R.string.no_passkey_for_is_saved, site))
+            1 -> sign(matches.single().passkey)
+            else -> choices = matches
+        }
     }
 
     /** MODE_SIGN after an unlock: the session had expired, so the passkey comes from the vault. */
@@ -487,7 +509,7 @@ class PasskeyActivity : FragmentActivity() {
         when (mode) {
             MODE_CREATE -> PendingIntentHandler.setCreateCredentialException(result, CreateCredentialUnknownException(message))
 
-            MODE_SIGN -> PendingIntentHandler.setGetCredentialException(result, GetCredentialUnknownException(message))
+            MODE_SIGN, MODE_CHOOSE -> PendingIntentHandler.setGetCredentialException(result, GetCredentialUnknownException(message))
 
             else -> {
                 setResult(RESULT_CANCELED)
@@ -504,7 +526,7 @@ class PasskeyActivity : FragmentActivity() {
         when (mode) {
             MODE_CREATE -> PendingIntentHandler.setCreateCredentialException(result, CreateCredentialCancellationException())
 
-            MODE_SIGN -> PendingIntentHandler.setGetCredentialException(result, GetCredentialCancellationException())
+            MODE_SIGN, MODE_CHOOSE -> PendingIntentHandler.setGetCredentialException(result, GetCredentialCancellationException())
 
             else -> {
                 setResult(RESULT_CANCELED)
@@ -520,6 +542,7 @@ class PasskeyActivity : FragmentActivity() {
         const val MODE_CREATE = "create"
         const val MODE_UNLOCK = "unlock"
         const val MODE_SIGN = "sign"
+        const val MODE_CHOOSE = "choose"
         private const val EXTRA_MODE = "app.localpassword.extra.PASSKEY_MODE"
         private const val EXTRA_TOKEN = "app.localpassword.extra.PASSKEY_TOKEN"
         private const val EXTRA_CREDENTIAL = "app.localpassword.extra.PASSKEY_CREDENTIAL"
@@ -533,6 +556,8 @@ private fun PasskeyScreen(
     title: String,
     notice: String,
     account: String,
+    choices: List<String>,
+    onChoose: (Int) -> Unit,
     secret: String,
     error: String,
     status: String,
@@ -550,6 +575,14 @@ private fun PasskeyScreen(
         Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
         if (account.isNotEmpty()) Text(stringResource(R.string.passkey_for_account, account), style = MaterialTheme.typography.bodyMedium)
         Text(notice, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (choices.isNotEmpty()) {
+            Text(stringResource(R.string.choose_a_passkey), style = MaterialTheme.typography.titleMedium)
+            choices.forEachIndexed { index, name ->
+                OutlinedButton(onClick = { onChoose(index) }, modifier = Modifier.fillMaxWidth()) { Text(name) }
+            }
+            TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) }
+            return@Column
+        }
         OutlinedTextField(
             value = secret,
             onValueChange = onSecretChange,

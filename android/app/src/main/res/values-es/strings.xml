@@ -409,6 +409,8 @@
     <string name="unlocking_vault">Desbloqueando la bóveda…</string>
     <string name="no_saved_passwords_are_available_to">No hay inicios de sesión guardados para rellenar.</string>
     <string name="no_saved_login_matches">Ningún inicio de sesión guardado coincide con %1$s.</string>
+    <string name="use_a_passkey_from_local_password">Usar una llave de acceso de Local Password</string>
+    <string name="choose_a_passkey">Elige una llave de acceso</string>
     <string name="login_has_only_a_passkey">Tu inicio de sesión para %1$s tiene una llave de acceso, no una contraseña. Usa el inicio de sesión con llave de acceso del sitio web.</string>
     <string name="choose_a_saved_login_to_fill">Elige un inicio de sesión guardado para rellenar.</string>
     <string name="could_not_unlock_the_vault">No se pudo desbloquear la bóveda.</string>
