@@ -7,6 +7,7 @@ All notable changes are listed here, newest first. Headings follow [Keep a Chang
 ### For developers
 
 - Passkey storage, the first part of passkey support ([docs/PASSKEYS.md](docs/PASSKEYS.md)). Both apps can store passkeys with a login, keep logins whose only sign-in is a passkey, and merge passkeys and their deletions through folder sync, and when an import or Wi-Fi transfer meets the same login with the same password. Logins with only a passkey are left out of browser fill, autofill, the breach check and the weak, reused and old checks. A vault holding such a login is saved as version 3 (a sync file as version 2), which 1.37.0 refuses with "update this app" and leaves unchanged; other vaults keep the current versions. Nothing creates passkeys yet.
+- Passkey signing, the second part ([docs/PASSKEYS.md](docs/PASSKEYS.md)): both apps can make a new passkey and answer a website's registration and sign-in requests in the WebAuthn format, with ES256 keys, attestation "none", a zero counter and Local Password's own AAGUID. Both are checked against shared test vectors and an independent WebAuthn server library. Nothing in the apps uses it yet, and nothing goes online.
 
 ## [1.37.0] - 2026-12-10
 

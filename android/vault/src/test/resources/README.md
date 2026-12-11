@@ -28,6 +28,8 @@ Keep this fixture when cleaning the repository. It is test input, not a build ar
 
 `passkey_format_vectors.json` holds the stored-passkey rules shared by `passkeys.py` (desktop) and `Passkeys.kt` (Android): which passkeys are valid, which logins have only a passkey, and how passkeys and deletion records merge. Its keys are placeholder text, not real keys. Regenerate it with `python3 tools/make_passkey_vectors.py` and review the printed results by hand.
 
+`passkey_signing_vectors.json` holds the signing cases shared by `passkey_signing.py` and `PasskeySigning.kt`: CBOR, COSE keys, authenticator data, client data, the attestation object, the registration and sign-in answers, and signatures made by Python and by Java, which both apps verify. Its keys are test keys made from fixed text and used nowhere else. Regenerate it with `python3 tools/make_passkey_signing_vectors.py`; signatures already in the file are kept while they still verify. The Java signature is made once with `SHA256withECDSA` and kept in the tool.
+
 # CSV export
 
 `csv_export_vectors.json` holds the spreadsheet-safe CSV rule shared by `password_app.py` (desktop) and `Vault.kt` (Android): which cells get a leading apostrophe, and a whole export with the option off and on. Both test suites read it.

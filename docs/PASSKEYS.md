@@ -157,6 +157,19 @@ The same on both apps, with shared test vectors:
   account, and waits for the user, like browser fill. Nothing is signed in the
   background.
 
+Built in `passkey_signing.py` (desktop) and `PasskeySigning.kt` (Android, in
+the vault module, using Java's EC keys and BouncyCastle's P-256 curve only to
+work out a public key from a stored private key). The AAGUID is
+`b2dda68e-9b51-4776-9a74-31a91301b716`. Client data is written in WebAuthn's
+field order (`type`, `challenge`, `origin`, `crossOrigin`) with its string
+escaping, and the registration and sign-in answers are the `PublicKeyCredential`
+JSON that browsers and Android's Credential Manager pass to websites, with
+transport `internal` and `credProps.rk` true. Answers from both apps were also
+checked with an independent WebAuthn server library (py_webauthn 2.7.0, not a
+project dependency): registration, sign-in with and without user verification,
+the AAGUID, "multi-device, backed up", a zero counter, and refusal for another
+`rp_id`.
+
 ## Android (1.38.0)
 
 - Local Password becomes a credential provider for Credential Manager, on
@@ -213,11 +226,12 @@ browser's own check:
 
 ## Tests
 
-- Shared vectors (`passkey_vectors.json` beside the format vectors): fixed keys,
-  challenges and origins with the expected authenticator data, client data and
-  COSE keys. Both apps produce byte-identical results and verify each other's
-  signatures (ECDSA signatures differ each time, so they are verified, not
-  compared).
+- Shared vectors (`passkey_signing_vectors.json` beside the format vectors,
+  made by `tools/make_passkey_signing_vectors.py`): CBOR, fixed test keys,
+  challenges and origins with the expected authenticator data, client data,
+  COSE keys, attestation object and JSON answers. Both apps produce
+  byte-identical results and verify a signature made by Python and one made by
+  Java (ECDSA signatures differ each time, so they are verified, not compared).
 - Vault: round trips, unknown algorithms kept, passkey-only entries, version 3
   only when needed, the merge rules above, and 1.37.0's refusal message.
 - Site checks: the public suffix cases above, ports, IP addresses, `localhost`,

@@ -47,6 +47,7 @@ files = [
     "totp.py",
     "recovery_words.py",
     "passkeys.py",
+    "passkey_signing.py",
     "folder_sync.py",
     "vault_sync.py",
     "browser_bridge.py",
