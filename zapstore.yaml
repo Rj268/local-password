@@ -1,8 +1,53 @@
-# Public repository ownership verification for Zapstore.
-# Signing credentials belong only in the local publishing environment.
+# Zapstore listing for the Android app. Zapstore reads this file from the
+# repository and publishes each new GitHub release itself. Ownership is proven
+# by a C1 proof made with zsp (valid until 10 November 2028), so no key or
+# signing credential belongs here. Check with zsp's rules before adding a field.
 repository: https://github.com/Rj268/local-password
-pubkey: npub1g7033uda5k2pfqepgt4aaxssl823g45dy3s7jq6865durqfnx38qhhrz5n
+release_filter: '^v[0-9]+\.[0-9]+\.[0-9]+$'
+match: '-android\.apk$'
+
 name: Local Password
-summary: Generate passwords and manage logins in a local encrypted vault
-description: Generate strong passwords and passphrases, save logins in an encrypted local vault, and fill them using Android autofill.
+summary: Logins in an encrypted vault on your phone. No account, no cloud, no ads.
+description: |
+  Local Password keeps your logins in an encrypted vault on your phone. There is no account to create, no Local Password server, and no ads, analytics or crash reporting. The app is in English and Spanish and follows your phone's language.
+
+  WHAT IT DOES
+  • Generate strong passwords or word passphrases, with the length and characters you choose.
+  • Save logins with a username, website, notes, category and an optional two-factor (TOTP) key.
+  • Fill logins in apps and websites with Android Autofill. You unlock and choose the login before anything is filled.
+  • Unlock with your passphrase, your recovery key or, if you turn it on, biometrics.
+  • Search, favorites, categories, archived entries and password history.
+  • Get set up and Security checkup cards: your recovery key, a copy off this phone, Autofill, and weak or reused passwords. Worked out on the phone; nothing is sent.
+  • Optional breach check: when you tap Check breaches, the app asks Have I Been Pwned whether your passwords appear in known leaks. Only the first five characters of each password's SHA-1 hash are sent, never the password.
+  • Copied passwords clear from the clipboard after a delay you choose and when the vault locks.
+  • Import a CSV export from another password manager, with a report of what was added, renamed or skipped.
+  • Automatic encrypted backups, daily and before each import, plus encrypted exports to a place you choose.
+
+  USE IT ON MORE THAN ONE DEVICE
+  • Sync folder: choose a folder that a sync app such as Syncthing keeps in step across your devices. Each device writes its own encrypted file there and merges the others', including deletions. When two devices change the same login, the newer change wins and the other password is kept in its history. Your passphrase is never written to the folder.
+  • Wi-Fi transfer: send the encrypted vault to another device on the same network. The pairing code is checked without crossing the network, and the vault travels encrypted.
+  • Import vault merges another vault into this one, or replaces it.
+  • Works with the Local Password desktop apps for Windows, macOS and Linux.
+
+  YOUR RECOVERY KEY
+  When you create the vault, you get a recovery key, shown once. Either the passphrase or the recovery key opens the vault. If you lose both, nobody can recover your passwords, including the developer.
+
+  PRIVACY
+  • Your passwords are not sent to the developer or anyone else.
+  • The app uses the internet only for Wi-Fi transfers between your own devices and for the breach check you start yourself.
+  • App screens are hidden from screenshots and the recent-apps preview.
+  • Open source under the MIT License: https://github.com/Rj268/local-password
+  • No independent security audit has been published yet.
+license: MIT
+website: https://localpassword.org
+tags: [password-manager, password-generator, security, privacy, offline]
+
+images:
+  - https://raw.githubusercontent.com/Rj268/local-password/main/android/fastlane/metadata/android/en-US/images/phoneScreenshots/1.png
+  - https://raw.githubusercontent.com/Rj268/local-password/main/android/fastlane/metadata/android/en-US/images/phoneScreenshots/2.png
+  - https://raw.githubusercontent.com/Rj268/local-password/main/android/fastlane/metadata/android/en-US/images/phoneScreenshots/3.png
+  - https://raw.githubusercontent.com/Rj268/local-password/main/android/fastlane/metadata/android/en-US/images/phoneScreenshots/4.png
+  - https://raw.githubusercontent.com/Rj268/local-password/main/android/fastlane/metadata/android/en-US/images/phoneScreenshots/5.png
+  - https://raw.githubusercontent.com/Rj268/local-password/main/android/fastlane/metadata/android/en-US/images/phoneScreenshots/6.png
+
 metadata_sources: [github]
