@@ -446,9 +446,13 @@ object Vault {
     fun toggleEntryArchived(items: List<SavedPassword>, item: SavedPassword): List<SavedPassword> =
         setEntryArchived(items, item, !item.archived)
 
+    /** A copy under a new name. History, last-used and passkeys stay on the original: a passkey belongs to one account. */
     fun duplicateEntry(items: List<SavedPassword>, item: SavedPassword, whenStamp: String = utcNow()): List<SavedPassword> {
         if (items.none { it.name == item.name }) {
             throw VaultException(VaultText.text("That login is gone."))
+        }
+        if (Passkeys.isPasskeyOnly(item)) {
+            throw VaultException(VaultText.text("This login has only a passkey, so there is no password to copy."))
         }
         val taken = items.mapIndexed { index, entry -> nameKey(entry.name) to index }.toMap()
         val label = uniqueEntryName(item.name, taken, " (copy)")
@@ -465,7 +469,7 @@ object Vault {
             modified = whenStamp,
             lastUsed = "",
             history = emptyList(),
-            extras = item.extras
+            extras = item.extras - Passkeys.PASSKEYS_KEY - Passkeys.DELETED_KEY
         )
         return listOf(fresh) + items
     }
@@ -879,6 +883,7 @@ object Vault {
     }
 
     fun strengthWarningFor(item: SavedPassword, strength: StrengthCheck = StrengthCheck.DEFAULT): String {
+        if (!RecoveryWords.holdsPassword(item)) return ""
         val (bits, patterned) = strength.of(item)
         if (bits >= Generator.STRONG_ENTROPY_BITS) return ""
         val tier = Generator.strengthTierLabel(bits)
@@ -912,7 +917,7 @@ object Vault {
     }
 
     fun staleWarningFor(item: SavedPassword, days: Int = STALE_PASSWORD_DAYS, today: LocalDate? = null): String {
-        if (!entryIsStale(item, days, today)) return ""
+        if (!RecoveryWords.holdsPassword(item) || !entryIsStale(item, days, today)) return ""
         val day = stampDate(item.modified).ifEmpty { stampDate(item.created) }
         return VaultText.text("Not changed since %1\$s.", day)
     }
@@ -965,14 +970,18 @@ object Vault {
         return revisions.take(MAX_PASSWORD_HISTORY)
     }
 
+    /**
+     * Swaps the password and keeps the old one in history. The new password may be empty only when
+     * the login has a passkey; an empty old password (a passkey-only login) is not added to history.
+     */
     fun withChangedPassword(item: SavedPassword, newPassword: String): SavedPassword {
-        val secret = passwordLine(newPassword)
+        val secret = storedPassword(item.copy(password = newPassword))
         if (secret == item.password) return item
         return normalizeEntry(
             item.copy(
                 password = secret,
                 modified = utcNow(),
-                history = historyAfterChange(item.password, item.history)
+                history = if (item.password.isEmpty()) item.history else historyAfterChange(item.password, item.history)
             )
         )
     }

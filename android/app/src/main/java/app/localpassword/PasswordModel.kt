@@ -230,6 +230,9 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     var savedSortMode by mutableStateOf(Vault.SAVED_SORT_NAME)
     var pendingRemove by mutableStateOf<SavedPassword?>(null)
     var lastRemoved by mutableStateOf<SavedPassword?>(null)
+
+    /** The login name and credential ID of the passkey waiting for the user to confirm its deletion. */
+    var pendingPasskeyDelete by mutableStateOf<Pair<String, String>?>(null)
     var pendingReplace by mutableStateOf<SavedPassword?>(null)
     var historyFor by mutableStateOf<SavedPassword?>(null)
     var pendingSaveReplacement by mutableStateOf<Pair<SavedPassword, String>?>(null)

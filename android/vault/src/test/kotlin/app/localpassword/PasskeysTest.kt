@@ -125,4 +125,51 @@ class PasskeysTest {
         assertFalse(Vault.entryNeedsAttention(items[0], items))
         for (filter in HealthReview.entries) assertFalse(filter.matches(items[0], items), filter.name)
     }
+
+    @Test
+    fun aPasskeyOnlyLoginCanGetAPasswordWithoutAnEmptyHistory() {
+        val changed = Vault.withChangedPassword(passkeyOnly(), "new-secret")
+        assertEquals("new-secret", changed.password)
+        assertTrue(changed.history.isEmpty())
+    }
+
+    @Test
+    fun aLoginWithAPasskeyMayDropItsPassword() {
+        val changed = Vault.withChangedPassword(passkeyOnly().copy(password = "old-secret"), "")
+        assertEquals("", changed.password)
+        assertEquals(listOf("old-secret"), changed.history.map { it.password })
+    }
+
+    @Test
+    fun aLoginWithoutAPasskeyStillNeedsAPassword() {
+        assertThrows<VaultException> { Vault.withChangedPassword(SavedPassword("Mail", "secret"), "") }
+    }
+
+    @Test
+    fun duplicateLeavesThePasskeysOnTheOriginal() {
+        val item = passkeyOnly().copy(password = "secret", extras = passkeyOnly().extras + ("passkeys_deleted" to JSONArray()))
+        val copies = Vault.duplicateEntry(listOf(item), item, "2026-12-12T00:00:00Z")
+        assertEquals("secret", copies[0].password)
+        assertFalse(copies[0].extras.containsKey("passkeys"))
+        assertFalse(copies[0].extras.containsKey("passkeys_deleted"))
+        assertEquals(1, Passkeys.passkeysOf(copies[1].extras).size)
+    }
+
+    @Test
+    fun aPasskeyOnlyLoginIsNotDuplicated() {
+        assertThrows<VaultException> { Vault.duplicateEntry(listOf(passkeyOnly()), passkeyOnly()) }
+    }
+
+    @Test
+    fun syncDoesNotRememberAnEmptyPassword() {
+        val winner = passkeyOnly().copy(password = "new-secret")
+        assertTrue(FolderSync.mergeHistory(winner, listOf(passkeyOnly()), "2026-12-12T00:00:00Z").isEmpty())
+    }
+
+    @Test
+    fun noPasswordWarningsForAPasskeyOnlyLogin() {
+        val old = passkeyOnly().copy(modified = "2020-01-01T00:00:00Z")
+        assertEquals("", Vault.strengthWarningFor(old))
+        assertEquals("", Vault.staleWarningFor(old))
+    }
 }

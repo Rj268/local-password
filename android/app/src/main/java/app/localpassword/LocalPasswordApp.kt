@@ -85,6 +85,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.delay
+import org.json.JSONObject
 
 private val Green: Color @Composable get() = MaterialTheme.colorScheme.primary
 private val Muted: Color @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant
@@ -760,6 +761,7 @@ fun CredentialDetailsContent(model: PasswordModel, item: SavedPassword, ink: Col
     val resources = LocalResources.current
     var more by remember(item.name) { mutableStateOf(false) }
     val words = RecoveryWords.isRecoveryWords(item)
+    val passkeyOnly = !words && Passkeys.isPasskeyOnly(item)
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -793,12 +795,14 @@ fun CredentialDetailsContent(model: PasswordModel, item: SavedPassword, ink: Col
             Text(dates, color = muted, fontSize = 12.sp)
         }
         Text(Vault.lastUsedLabel(item), color = muted, fontSize = 12.sp)
-        if (!words) {
+        if (!words && !passkeyOnly) {
             listOf(model.strengthWarning(item), model.reuseWarning(item), model.staleWarning(item), model.breachWarning(item))
                 .filter { it.isNotEmpty() }
                 .forEach { Text(it, color = Danger, fontSize = 13.sp) }
         }
-        if (model.revealed == item.name && words) {
+        if (passkeyOnly) {
+            Text(stringResource(R.string.no_password_signs_in_with_a_passkey), color = muted)
+        } else if (model.revealed == item.name && words) {
             NumberedWords(item.password, ink)
         } else if (model.revealed == item.name) {
             Text(item.password, color = ink, fontFamily = FontFamily.Monospace)
@@ -814,6 +818,9 @@ fun CredentialDetailsContent(model: PasswordModel, item: SavedPassword, ink: Col
         if (item.notes.isNotBlank()) {
             Text(item.notes, color = muted, fontSize = 13.sp)
         }
+        if (!words) {
+            Passkeys.passkeysOf(item.extras).forEach { passkey -> PasskeyRow(model, item, passkey, ink, muted) }
+        }
         if (!words && Totp.text(item).isNotEmpty()) {
             OneTimeCode(model, item, ink)
         }
@@ -821,11 +828,13 @@ fun CredentialDetailsContent(model: PasswordModel, item: SavedPassword, ink: Col
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalArrangement = Arrangement.spacedBy(0.dp)
         ) {
-            TextButton(onClick = { model.revealed = if (model.revealed == item.name) null else item.name }) {
-                Text(if (model.revealed == item.name) stringResource(R.string.hide) else stringResource(R.string.show), color = Green)
-            }
-            TextButton(onClick = { model.copySavedSecret(item, item.password) }) {
-                Text(stringResource(R.string.copy))
+            if (!passkeyOnly) {
+                TextButton(onClick = { model.revealed = if (model.revealed == item.name) null else item.name }) {
+                    Text(if (model.revealed == item.name) stringResource(R.string.hide) else stringResource(R.string.show), color = Green)
+                }
+                TextButton(onClick = { model.copySavedSecret(item, item.password) }) {
+                    Text(stringResource(R.string.copy))
+                }
             }
             TextButton(onClick = { model.beginEdit(item) }) {
                 Text(stringResource(R.string.edit))
@@ -843,11 +852,13 @@ fun CredentialDetailsContent(model: PasswordModel, item: SavedPassword, ink: Col
                 TextButton(onClick = { model.requestRemove(item) }, enabled = !model.busy) {
                     Text(stringResource(R.string.remove_entry), color = Danger)
                 }
-                val loginText = Vault.loginCopyText(item)
+                val loginText = if (passkeyOnly) "" else Vault.loginCopyText(item)
                 if (loginText.isNotEmpty()) {
                     TextButton(onClick = { model.copySavedSecret(item, loginText) }) {
                         Text(stringResource(R.string.copy_login))
                     }
+                }
+                if ((loginText.isNotEmpty() || passkeyOnly) && item.username.isNotBlank()) {
                     TextButton(onClick = { model.copySavedSecret(item, item.username) }) {
                         Text(stringResource(R.string.copy_username))
                     }
@@ -871,7 +882,7 @@ fun CredentialDetailsContent(model: PasswordModel, item: SavedPassword, ink: Col
                         }
                     }
                 }
-                if (!words) {
+                if (!words && !passkeyOnly) {
                     TextButton(onClick = { model.requestReplace(item) }) {
                         Text(stringResource(R.string.replace))
                     }
@@ -887,12 +898,46 @@ fun CredentialDetailsContent(model: PasswordModel, item: SavedPassword, ink: Col
                 TextButton(onClick = { model.toggleArchived(item) }, enabled = !model.busy) {
                     Text(if (item.archived) stringResource(R.string.unarchive) else stringResource(R.string.archive), color = Green)
                 }
-                TextButton(onClick = { model.duplicateEntry(item) }, enabled = !model.busy) {
-                    Text(stringResource(R.string.duplicate))
+                if (!passkeyOnly) {
+                    TextButton(onClick = { model.duplicateEntry(item) }, enabled = !model.busy) {
+                        Text(stringResource(R.string.duplicate))
+                    }
                 }
             }
         }
     }
+}
+
+/** One saved passkey in a login's details: its account, site and dates, and a Delete passkey button. */
+@Composable
+private fun PasskeyRow(model: PasswordModel, item: SavedPassword, passkey: JSONObject, ink: Color, muted: Color) {
+    val account = passkeyAccount(passkey)
+    val site = passkey.optString("rp_id")
+    val spoken = stringResource(R.string.delete_passkey_for, account, site)
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(stringResource(R.string.passkey_account_on_site, account, site), color = ink)
+        Text(passkeyDates(passkey), color = muted, fontSize = 12.sp)
+        TextButton(
+            onClick = { model.requestDeletePasskey(item, passkey.optString("credential_id")) },
+            enabled = !model.busy,
+            modifier = Modifier.semantics { contentDescription = spoken }
+        ) { Text(stringResource(R.string.delete_passkey), color = Danger) }
+    }
+}
+
+@Composable
+private fun passkeyAccount(passkey: JSONObject): String = passkey.optString("user_name").ifEmpty {
+    passkey.optString("user_display_name")
+}.ifEmpty { stringResource(R.string.passkey_no_account_name) }
+
+@Composable
+private fun passkeyDates(passkey: JSONObject): String {
+    val created = Vault.stampDate(passkey.optString("created"))
+    val used = Vault.stampDate(passkey.optString("last_used"))
+    return listOfNotNull(
+        if (created.isNotEmpty()) stringResource(R.string.passkey_created, created) else null,
+        if (used.isNotEmpty()) stringResource(R.string.passkey_last_used, used) else stringResource(R.string.passkey_not_used_yet)
+    ).joinToString(" · ")
 }
 
 /** Recovery words in two numbered columns, read down then across. */
@@ -943,6 +988,31 @@ private fun OneTimeCode(model: PasswordModel, item: SavedPassword, ink: Color) {
 
 @Composable
 fun SavedPaneDialogs(model: PasswordModel, muted: Color, ink: Color) {
+    model.pendingPasskeyDelete?.let { (name, credentialId) ->
+        val item = model.saved.firstOrNull { it.name == name }
+        val passkey = item?.let { entry -> Passkeys.passkeysOf(entry.extras).firstOrNull { it.optString("credential_id") == credentialId } }
+        if (item == null || passkey == null) {
+            LaunchedEffect(name, credentialId) { model.cancelDeletePasskey() }
+        } else {
+            val removesLogin = item.password.isEmpty() && Passkeys.passkeysOf(item.extras).size == 1
+            AlertDialog(
+                onDismissRequest = { model.cancelDeletePasskey() },
+                title = { Text(stringResource(R.string.delete_this_passkey)) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(R.string.delete_passkey_explanation, passkeyAccount(passkey), passkey.optString("rp_id")))
+                        if (removesLogin) Text(stringResource(R.string.delete_passkey_removes_login, item.name))
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { model.confirmDeletePasskey() }, enabled = !model.busy) {
+                        Text(stringResource(R.string.delete_passkey), color = Danger)
+                    }
+                },
+                dismissButton = { TextButton(onClick = { model.cancelDeletePasskey() }) { Text(stringResource(R.string.cancel)) } }
+            )
+        }
+    }
     model.historyFor?.let { item ->
         var restoreIndex by remember(item) { mutableStateOf<Int?>(null) }
         if (restoreIndex != null) {
@@ -1179,6 +1249,7 @@ private fun EditEntryDialog(
     var totp by remember(item) { mutableStateOf(Totp.text(item)) }
     var showPassword by remember(item) { mutableStateOf(false) }
     val history = item.history
+    val passkeyCount = Passkeys.passkeysOf(item.extras).size
     AlertDialog(
         onDismissRequest = onCancel,
         title = { Text(stringResource(R.string.edit_saved_password)) },
@@ -1197,6 +1268,9 @@ private fun EditEntryDialog(
                     value = password,
                     onValueChange = { password = it },
                     label = { Text(stringResource(R.string.password)) },
+                    supportingText = passkeyCount.takeIf { it > 0 }?.let { count ->
+                        { Text(pluralStringResource(R.plurals.login_has_passkeys_hint, count, count)) }
+                    },
                     singleLine = true,
                     visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
                     modifier = Modifier.fillMaxWidth()
