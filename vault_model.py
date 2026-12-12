@@ -176,15 +176,20 @@ def _history_after_change(
 
 
 def with_changed_password(item: SavedPassword, new_password: str) -> SavedPassword:
-    """Swap the password and keep the old one in history."""
-    secret = _password_line(new_password)
+    """Swap the password and keep the old one in history.
+
+    The new password may be empty only when the login has a passkey; an empty
+    old password (a passkey-only login) is not added to history.
+    """
+    secret = stored_password(replace(item, password=new_password))
     if secret == item.password:
         return item
+    history = _history_after_change(item.password, item.history) if item.password else item.history
     return replace(
         item,
         password=secret,
         modified=utc_now(),
-        history=_history_after_change(item.password, item.history),
+        history=history,
     )
 
 

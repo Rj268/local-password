@@ -8,6 +8,7 @@ from dataclasses import replace
 from breach_check import BreachResults, breach_warning_for, check_breaches, fetch_hibp_range, password_sha1_hex
 from generation import strong_replacement_password
 from i18n import _, ngettext
+from passkeys import has_passkeys, is_passkey_only, passkeys_of, without_passkey
 from recovery_words import KIND_KEY, RECOVERY_WORDS, clean_words, is_recovery_words, numbered, password_entries, word_list
 from totp import MAX_TOTP_LENGTH, TOTP_KEY, clean_totp, entry_totp, grouped_code, totp_code
 from ui_common import PASSPHRASE_LOSS_WARNING, label_control, set_accessible_name
@@ -25,6 +26,8 @@ from vault_entries import (
     login_copy_text,
     open_entry_url,
     optional_copy_fields,
+    passkey_dates,
+    passkey_title,
     remove_entry,
     replace_entry_password,
     restore_entry_password,
@@ -445,7 +448,8 @@ class VaultPage:
         gtk = self.gtk
         menu = gtk.Menu()
         words = is_recovery_words(item)
-        login_text = "" if words else login_copy_text(item)
+        passkey_only = not words and is_passkey_only(item)
+        login_text = "" if words or passkey_only else login_copy_text(item)
         if login_text:
             self._menu_action(
                 menu,
@@ -454,6 +458,7 @@ class VaultPage:
                     entry, text
                 ),
             )
+        if (login_text or passkey_only) and item.username.strip():
             self._menu_action(
                 menu,
                 _("Copy username"),
@@ -471,7 +476,7 @@ class VaultPage:
                     _("Open URL"),
                     lambda *_args, entry=item: self.on_open_url(entry),
                 )
-        if not words:
+        if not words and not passkey_only:
             self._menu_action(
                 menu,
                 _("Check breach"),
@@ -493,11 +498,12 @@ class VaultPage:
             _("Unarchive") if item.archived else _("Archive"),
             lambda *_args, entry=item: self.on_toggle_archived(entry),
         )
-        self._menu_action(
-            menu,
-            _("Duplicate"),
-            lambda *_args, entry=item: self.on_duplicate_entry(entry),
-        )
+        if not passkey_only:
+            self._menu_action(
+                menu,
+                _("Duplicate"),
+                lambda *_args, entry=item: self.on_duplicate_entry(entry),
+            )
         self._menu_action(
             menu,
             _("Edit"),
@@ -619,8 +625,15 @@ class VaultPage:
             warn.set_halign(gtk.Align.START)
             warn.get_style_context().add_class("danger")
             text.pack_start(warn, False, False, 0)
-        shown = item.name in self.revealed_names
-        if words and shown:
+        passkey_only = not words and is_passkey_only(item)
+        shown = item.name in self.revealed_names and not passkey_only
+        if passkey_only:
+            no_password = gtk.Label(label=_("No password. This login signs in with a passkey."), xalign=0)
+            no_password.set_line_wrap(True)
+            no_password.set_halign(gtk.Align.START)
+            no_password.get_style_context().add_class("hint")
+            text.pack_start(no_password, False, False, 0)
+        elif words and shown:
             text.pack_start(self._numbered_words(item.password), False, False, 0)
         else:
             secret = gtk.Label(label=item.password if shown else "••••••••••••", xalign=0)
@@ -637,6 +650,9 @@ class VaultPage:
             notes.set_halign(gtk.Align.START)
             notes.get_style_context().add_class("hint")
             text.pack_start(notes, False, False, 0)
+        if not words:
+            for passkey in passkeys_of(item.extras):
+                text.pack_start(self._passkey_row(item, passkey), False, False, 0)
         otp = None if words else entry_totp(item.extras)
         if otp is None and not words and entry_totp_text(item):
             unreadable = gtk.Label(
@@ -687,8 +703,9 @@ class VaultPage:
             (more, _("Manage {name}").format(name=item.name)),
         ):
             set_accessible_name(button, spoken)
-        actions.pack_start(show, False, False, 0)
-        actions.pack_start(copy, False, False, 0)
+        if not passkey_only:
+            actions.pack_start(show, False, False, 0)
+            actions.pack_start(copy, False, False, 0)
         if otp is not None:
             code_label = gtk.Label(xalign=0)
             code_label.set_halign(gtk.Align.START)
@@ -704,13 +721,106 @@ class VaultPage:
             actions.pack_start(copy_code, False, False, 0)
             self._keep_code_current(code_label, otp)
         actions.pack_start(edit, False, False, 0)
-        if not words:
+        if not words and not passkey_only:
             actions.pack_start(replace_btn, False, False, 0)
         actions.pack_start(more, False, False, 0)
         row.pack_start(text, True, True, 0)
         row.pack_start(actions, False, False, 0)
         shell.pack_start(row, False, False, 0)
         return shell
+
+    def _passkey_row(self, item: SavedPassword, passkey: dict):
+        """One saved passkey in a login's details: its account, site, dates and a Delete button."""
+        gtk = self.gtk
+        row = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=8)
+        row.set_margin_top(4)
+        words = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=2)
+        title = gtk.Label(label=_("Passkey: {title}").format(title=passkey_title(passkey)), xalign=0)
+        title.set_line_wrap(True)
+        title.set_halign(gtk.Align.START)
+        words.pack_start(title, False, False, 0)
+        dates = gtk.Label(label=passkey_dates(passkey), xalign=0)
+        dates.set_halign(gtk.Align.START)
+        dates.get_style_context().add_class("hint")
+        words.pack_start(dates, False, False, 0)
+        row.pack_start(words, True, True, 0)
+        delete = gtk.Button(label=_("Delete passkey"))
+        delete.get_style_context().add_class("secondary")
+        delete.set_valign(gtk.Align.CENTER)
+        set_accessible_name(delete, _("Delete passkey: {title}").format(title=passkey_title(passkey)))
+        delete.connect(
+            "clicked",
+            lambda *_args, entry=item, credential=passkey["credential_id"]: self.on_delete_passkey(entry, credential),
+        )
+        row.pack_start(delete, False, False, 0)
+        return row
+
+    def on_delete_passkey(self, item: SavedPassword, credential_id: str) -> None:
+        """Delete one passkey, recording it so synced devices delete it too.
+
+        A login with no password and no other passkey would be empty, so deleting
+        its last passkey removes the whole login instead, with Undo as usual.
+        """
+        self._note_activity()
+        if self.vault_key is None:
+            self.status.set_text(_("The vault is locked."))
+            return
+        current = next((entry for entry in self.saved if entry.name == item.name), None)
+        passkey = None if current is None else next(
+            (key for key in passkeys_of(current.extras) if key["credential_id"] == credential_id), None
+        )
+        if current is None or passkey is None:
+            self.status.set_text(_("That passkey is gone."))
+            self._refresh_saved_rows()
+            return
+        last = not current.password and len(passkeys_of(current.extras)) == 1
+        if not self._confirm_delete_passkey(current, passkey, removes_login=last):
+            return
+        if last:
+            self._remove_login(current)
+            return
+        changed = replace(current, extras=without_passkey(current.extras, credential_id, utc_now()))
+        try:
+            updated = upsert_entry(self.saved, changed, previous_name=current.name)
+            self._commit_vault(updated)
+        except ValueError as exc:
+            self.status.set_text(str(exc))
+            return
+        except OSError:
+            self.status.set_text(_("Could not delete the passkey."))
+            return
+        self.saved = updated
+        self._refresh_saved_rows()
+        self._say(_("Deleted the passkey for {site} from {name}.").format(site=passkey["rp_id"], name=current.name))
+        if self.section == "dashboard":
+            self._refresh_dashboard()
+
+    def _confirm_delete_passkey(self, item: SavedPassword, passkey: dict, *, removes_login: bool) -> bool:
+        gtk = self.gtk
+        dialog = gtk.MessageDialog(
+            transient_for=self.window,
+            modal=True,
+            message_type=gtk.MessageType.WARNING,
+            buttons=gtk.ButtonsType.NONE,
+            text=_("Delete this passkey?"),
+        )
+        detail = _(
+            "{title}. You will no longer be able to sign in with it on any of your devices. "
+            "Also remove it in the website's account settings."
+        ).format(title=passkey_title(passkey))
+        if removes_login:
+            detail += " " + _(
+                "\"{name}\" has no password, so deleting its only passkey removes the login. You can Undo in Vault."
+            ).format(name=item.name)
+        dialog.format_secondary_text(detail)
+        dialog.add_button(_("Cancel"), gtk.ResponseType.CANCEL)
+        delete = dialog.add_button(_("Delete passkey"), gtk.ResponseType.OK)
+        delete.get_style_context().add_class("primary")
+        dialog.set_default_response(gtk.ResponseType.CANCEL)
+        self._match_dialog(dialog)
+        answer = dialog.run()
+        dialog.destroy()
+        return answer == gtk.ResponseType.OK
 
     def _numbered_words(self, stored: str):
         """The words in a grid of numbered columns, read down then across, selectable."""
@@ -1249,6 +1359,11 @@ class VaultPage:
             return
         if not self._confirm_remove(name):
             return
+        self._remove_login(current)
+
+    def _remove_login(self, current: SavedPassword) -> None:
+        """Remove a login the user confirmed, keeping it for Undo."""
+        name = current.name
         try:
             updated = remove_entry(self.saved, current)
             self._commit_vault(updated)
@@ -1479,6 +1594,19 @@ class VaultPage:
         reveal = gtk.CheckButton(label=_("Show password"))
         reveal.connect("toggled", lambda button: password_entry.set_visibility(button.get_active()))
         content.pack_start(reveal, False, False, 0)
+        if has_passkeys(item.extras):
+            count = len(passkeys_of(item.extras))
+            passkey_hint = gtk.Label(
+                label=ngettext(
+                    "Optional: this login has {count} passkey. Delete passkeys in its details.",
+                    "Optional: this login has {count} passkeys. Delete passkeys in its details.",
+                    count,
+                ).format(count=count),
+                xalign=0,
+            )
+            passkey_hint.set_line_wrap(True)
+            passkey_hint.get_style_context().add_class("hint")
+            content.pack_start(passkey_hint, False, False, 0)
         totp_entry = field(_("Two-factor key (TOTP)"), entry_totp_text(item), password=True)
         totp_entry.set_max_length(MAX_TOTP_LENGTH)
         totp_hint = gtk.Label(
@@ -1535,7 +1663,7 @@ class VaultPage:
                     extras.pop(TOTP_KEY, None)
                 edited = SavedPassword(
                     clean_name(name_entry.get_text()),
-                    _password_line(raw_password),
+                    raw_password if not raw_password and has_passkeys(extras) else _password_line(raw_password),
                     username=clean_username(username_entry.get_text()),
                     url=clean_url(url_entry.get_text()),
                     notes=clean_notes(notes),
