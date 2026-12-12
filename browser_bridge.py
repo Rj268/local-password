@@ -26,13 +26,15 @@ import secrets
 import sys
 import threading
 import time
+from dataclasses import dataclass
 from multiprocessing.connection import Client, Listener, answer_challenge, deliver_challenge
 from pathlib import Path
 from typing import Any, cast
 
 BROWSER_SESSION_SECONDS = 10 * 60
 REQUEST_SECONDS = 125
-MAX_REQUEST = 16 * 1024
+# A passkey request carries the site's options, with lists of credential IDs.
+MAX_REQUEST = 64 * 1024
 MAX_RESPONSE = 1024 * 1024
 # A client gets this long to prove it holds the key.
 HANDSHAKE_SECONDS = 5.0
@@ -46,6 +48,64 @@ SAFARI_EXTENSION = "LocalPasswordSafari.appex"
 APP_GROUP_KEY = "LocalPasswordAppGroup"
 APP_GROUP = re.compile(r"[A-Z0-9]{10}\.app\.localpassword")
 ERRORS = ("cancelled", "no_matching_login", "unlock_failed", "busy", "request_failed", "timed_out")
+# Version 2 of the message format adds passkeys (docs/PASSKEYS.md). Fill stays version 1.
+PASSKEY_ACTIONS = ("passkey-create", "passkey-get")
+PASSKEY_ERRORS = ("passkey_exists", "no_matching_passkey", "passkey_refused")
+
+
+@dataclass(frozen=True)
+class PasskeyRequest:
+    """A page asking to create a passkey or sign in with one.
+
+    [origin] is the page's origin as the browser reported it, never as the page claimed;
+    [options] are the WebAuthn options as JSON, which the app checks before using.
+    """
+
+    action: str
+    origin: str
+    options: dict
+
+
+def passkey_origin(value: object) -> str:
+    """[value] when it is a canonical origin that may use passkeys: https, or http on localhost."""
+    from passkey_sites import is_secure, parse_origin
+
+    if not isinstance(value, str) or len(value) > 300:
+        raise ValueError("Invalid origin")
+    parsed = parse_origin(value)
+    if parsed is None or not is_secure(parsed):
+        raise ValueError("Passkeys need a secure origin")
+    default = 443 if parsed.scheme == "https" else 80
+    if parsed.port == default:
+        raise ValueError("Expected a canonical origin")
+    return value
+
+
+def parse_message(message: object) -> str | PasskeyRequest:
+    """The origin a fill request asks for, or the passkey request. Raises ValueError otherwise."""
+    from browser_native import https_origin
+
+    if not isinstance(message, dict) or type(message.get("version")) is not int:
+        raise ValueError("Invalid message")
+    if message["version"] == 2 and message.get("action") in PASSKEY_ACTIONS:
+        if set(message) != {"version", "action", "origin", "options"} or not isinstance(message["options"], dict):
+            raise ValueError("Invalid message")
+        return PasskeyRequest(message["action"], passkey_origin(message["origin"]), message["options"])
+    if set(message) != {"version", "action", "origin"}:
+        raise ValueError("Invalid message")
+    if message["version"] != 1 or message["action"] != "fill":
+        raise ValueError("Unsupported request")
+    origin = https_origin(message["origin"])
+    if message["origin"] != origin:
+        raise ValueError("Expected a canonical origin")
+    return origin
+
+
+def message_for(request: str | PasskeyRequest) -> dict:
+    """The message that carries [request]: the inverse of parse_message."""
+    if isinstance(request, PasskeyRequest):
+        return {"version": 2, "action": request.action, "origin": request.origin, "options": request.options}
+    return {"version": 1, "action": "fill", "origin": request}
 
 
 class BrowserSession:
@@ -124,23 +184,31 @@ def _encode(message: dict, limit: int) -> bytes:
     return payload
 
 
-def parse_request(payload: bytes) -> str:
-    """The canonical HTTPS origin a request asks to fill. Raises ValueError otherwise."""
-    from browser_native import https_origin
-
-    message = json.loads(payload)
-    if not isinstance(message, dict) or set(message) != {"version", "action", "origin"}:
-        raise ValueError("Invalid message")
-    if type(message["version"]) is not int or message["version"] != 1 or message["action"] != "fill":
-        raise ValueError("Unsupported request")
-    origin = https_origin(message["origin"])
-    if message["origin"] != origin:
-        raise ValueError("Expected a canonical origin")
-    return origin
+def parse_request(payload: bytes) -> str | PasskeyRequest:
+    """The canonical HTTPS origin a fill request asks for, or a passkey request. Raises ValueError otherwise."""
+    return parse_message(json.loads(payload))
 
 
-def check_response(response: object, origin: str) -> dict:
+def _is_credential(value: object) -> bool:
+    """The rough shape of a PublicKeyCredential as JSON: what the extension hands to the page."""
+    if not isinstance(value, dict) or value.get("type") != "public-key":
+        return False
+    response = value.get("response")
+    return (isinstance(value.get("id"), str) and value.get("rawId") == value["id"] and isinstance(response, dict)
+            and isinstance(response.get("clientDataJSON"), str))
+
+
+def check_response(response: object, request: str | PasskeyRequest) -> dict:
     """A reply the extension can trust the shape of; anything else becomes request_failed."""
+    if isinstance(request, PasskeyRequest):
+        if isinstance(response, dict) and response.get("ok") is True:
+            if (set(response) == {"ok", "origin", "credential"} and response["origin"] == request.origin
+                    and _is_credential(response["credential"])):
+                return response
+        elif isinstance(response, dict) and response.get("ok") is False and response.get("error") in ERRORS + PASSKEY_ERRORS:
+            return {"ok": False, "error": response["error"]}
+        return {"ok": False, "error": "request_failed"}
+    origin = request
     if isinstance(response, dict) and response.get("ok") is True:
         if (
             set(response) == {"ok", "origin", "username", "password"}
@@ -186,7 +254,7 @@ def authenticate(connection, key: bytes, seconds: float = HANDSHAKE_SECONDS) -> 
 class BridgeServer:
     """Accepts fill requests from the browser host, one at a time, while the app runs.
 
-    [handle] receives the origin and returns the reply. It is called on the listener's
+    [handle] receives the origin to fill (a string) or a PasskeyRequest and returns the reply. It is called on the listener's
     thread, so the app passes a function that runs its dialogs on the GTK main loop.
     Servers that pass the same [busy] lock answer one request at a time between them.
     """
@@ -279,7 +347,7 @@ class BridgeServer:
             try:
                 if not connection.poll(10):
                     return
-                origin = parse_request(connection.recv_bytes(MAX_REQUEST))
+                request = parse_request(connection.recv_bytes(MAX_REQUEST))
             except Exception:
                 self._send(connection, {"ok": False, "error": "request_failed"})
                 return
@@ -288,7 +356,7 @@ class BridgeServer:
                 return
             try:
                 try:
-                    reply = check_response(self.handle(origin), origin)
+                    reply = check_response(self.handle(request), request)
                 except Exception:
                     reply = {"ok": False, "error": "request_failed"}
                 self._send(connection, reply)
@@ -305,6 +373,11 @@ class BridgeServer:
 
 def request_fill(folder: Path, origin: str, wait_seconds: int = REQUEST_SECONDS) -> dict | None:
     """Ask the running app to fill [origin]. None when no app is listening for this vault."""
+    return request_app(folder, origin, wait_seconds)
+
+
+def request_app(folder: Path, request: str | PasskeyRequest, wait_seconds: int = REQUEST_SECONDS) -> dict | None:
+    """Hand [request] to the running app. None when no app is listening for this vault."""
     target = address(folder)
     try:
         key = bytes.fromhex((folder / KEY_NAME).read_text(encoding="ascii").strip())
@@ -318,9 +391,9 @@ def request_fill(folder: Path, origin: str, wait_seconds: int = REQUEST_SECONDS)
         return None
     with connection:
         try:
-            connection.send_bytes(_encode({"version": 1, "action": "fill", "origin": origin}, MAX_REQUEST))
+            connection.send_bytes(_encode(message_for(request), MAX_REQUEST))
             if not connection.poll(wait_seconds):
                 return {"ok": False, "error": "timed_out"}
-            return check_response(json.loads(connection.recv_bytes(MAX_RESPONSE)), origin)
+            return check_response(json.loads(connection.recv_bytes(MAX_RESPONSE)), request)
         except (OSError, EOFError, ValueError):
             return {"ok": False, "error": "request_failed"}

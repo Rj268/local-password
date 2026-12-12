@@ -265,6 +265,31 @@ the AAGUID, "multi-device, backed up", a zero counter, and refusal for another
   public results: credential ID, client data, authenticator data, signature
   or attestation object.
 
+The desktop side is built in `passkey_requests.py` (the same request rules as
+Android's `PasskeyRequests.kt`), `browser_bridge.py` and `browser_native.py`:
+
+- Messages are `{"version": 2, "action": "passkey-create" | "passkey-get",
+  "origin", "options"}`, where `options` is the page's WebAuthn options as JSON.
+  Fill stays version 1. The origin must be canonical and secure (`https`, or
+  `http` on `localhost`); requests are up to 64 KiB.
+- Passkeys need the running desktop app: it holds the one copy of the vault that
+  is written to. With no app listening, the helper answers `app_not_running`
+  instead of opening its own unlock window.
+- The app checks the site before asking anything (`passkey_refused`), then
+  unlocks with the same ten-minute browser session as fill. A site that asks for
+  `userVerification: "required"` gets the passphrase asked again for that
+  request; only a request where the passphrase was entered sets the "user
+  verified" flag.
+- Creating shows the site, the account and where the passkey is saved (the
+  login for the same site and user name, or a new passkey-only login), and
+  saves the vault before the answer goes back. A passkey the site already lists
+  in `excludeCredentials` gives `passkey_exists`.
+- Signing in lists the site's passkeys (only those in `allowCredentials` when it
+  names some), signs with the one chosen and records its last use. No match gives
+  `no_matching_passkey`.
+- The client data is made by the app from the browser-reported origin and the
+  challenge; the page never supplies it.
+
 ## Checking the site
 
 Because the extension answers instead of the browser, it must make the

@@ -29,7 +29,7 @@ import folder_sync
 import random_password_generator as generator
 from theme import app_stylesheet, high_contrast_active
 import vault_sync
-from browser_bridge import BridgeServer, BrowserSession, running_app_safari_folder
+from browser_bridge import BridgeServer, BrowserSession, PasskeyRequest, running_app_safari_folder
 from totp import MAX_TOTP_LENGTH, TOTP_KEY, clean_totp, entry_totp, grouped_code, totp_code
 from i18n import _, ngettext
 
@@ -1631,7 +1631,7 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         self._browser_bridge = None
         self._safari_bridge = None
 
-    def _browser_request_from_thread(self, origin: str) -> dict:
+    def _browser_request_from_thread(self, request) -> dict:
         from gi.repository import GLib
 
         done = threading.Event()
@@ -1640,7 +1640,10 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         def run() -> bool:
             nonlocal reply
             try:
-                reply = self.answer_browser_request(origin)
+                if isinstance(request, PasskeyRequest):
+                    reply = self.answer_passkey_request(request)
+                else:
+                    reply = self.answer_browser_request(request)
             finally:
                 done.set()
             return False
@@ -1661,47 +1664,11 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         self.window.present()
         if not vault_path().exists():
             return {"ok": False, "error": "no_matching_login"}
-        session = self._browser_session
-        if self.vault_key is None or not session.active:
-            opened: dict = {}
-
-            def attempt(phrase: str) -> None:
-                blob = read_vault_blob()
-                opened["blob"] = blob
-                opened["material"], opened["items"] = open_vault_bytes(phrase, blob)
-
-            try:
-                phrase = self._prompt_passphrase(
-                    confirm=False,
-                    message=_("A browser asks for a saved login for {origin}. Enter the passphrase or the recovery key.").format(origin=origin),
-                    attempt=attempt,
-                )
-            except OSError:
-                self.status.set_text(_("The vault could not be unlocked for the browser. Check your passphrase or recovery key, then try again from the browser."))
-                return {"ok": False, "error": "unlock_failed"}
-            if phrase is None:
-                return {"ok": False, "error": "cancelled"}
-            try:
-                if "material" not in opened:  # a prompt that returned without trying it
-                    attempt(phrase)
-            except (ValueError, OSError):
-                self.status.set_text(_("The vault could not be unlocked for the browser. Check your passphrase or recovery key, then try again from the browser."))
-                return {"ok": False, "error": "unlock_failed"}
-            finally:
-                del phrase
-            blob, material, items = opened["blob"], opened["material"], opened["items"]
-            if self.vault_key is None:
-                self.vault_key = material
-                self._vault_fingerprint = hashlib.sha256(blob).hexdigest()
-                self.saved = items
-                self.locked = False
-                self.revealed_names.clear()
-                self._clear_stale_lock_status()
-                self._update_lock_button()
-                self._refresh_saved_rows()
-                if self.section == "dashboard":
-                    self._refresh_dashboard()
-            session.start()
+        failure, _verified = self._unlock_for_browser(
+            _("A browser asks for a saved login for {origin}. Enter the passphrase or the recovery key.").format(origin=origin)
+        )
+        if failure is not None:
+            return failure
         candidates = [item for item in self.saved if matches(item, origin)]
         if not candidates:
             self.status.set_text(_("No saved login matches {origin}. Add its full HTTPS URL to the entry.").format(origin=origin))
@@ -1710,6 +1677,200 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         if item is None:
             return {"ok": False, "error": "cancelled"}
         return {"ok": True, "origin": origin, "username": item.username, "password": item.password}
+
+    def _unlock_for_browser(self, message: str, *, force: bool = False) -> tuple[dict | None, bool]:
+        """Unlock for a browser request: (an error reply or None, whether the passphrase was entered now).
+
+        The passphrase is asked when the vault is locked, the browser session has run out,
+        or [force] is set (a site that requires the user to be verified for this request).
+        """
+        session = self._browser_session
+        if self.vault_key is not None and session.active and not force:
+            return None, False
+        opened: dict = {}
+
+        def attempt(phrase: str) -> None:
+            blob = read_vault_blob()
+            opened["blob"] = blob
+            opened["material"], opened["items"] = open_vault_bytes(phrase, blob)
+
+        failed = {"ok": False, "error": "unlock_failed"}
+        try:
+            phrase = self._prompt_passphrase(confirm=False, message=message, attempt=attempt)
+        except OSError:
+            self.status.set_text(_("The vault could not be unlocked for the browser. Check your passphrase or recovery key, then try again from the browser."))
+            return failed, False
+        if phrase is None:
+            return {"ok": False, "error": "cancelled"}, False
+        try:
+            if "material" not in opened:  # a prompt that returned without trying it
+                attempt(phrase)
+        except (ValueError, OSError):
+            self.status.set_text(_("The vault could not be unlocked for the browser. Check your passphrase or recovery key, then try again from the browser."))
+            return failed, False
+        finally:
+            del phrase
+        blob, material, items = opened["blob"], opened["material"], opened["items"]
+        if self.vault_key is None:
+            self.vault_key = material
+            self._vault_fingerprint = hashlib.sha256(blob).hexdigest()
+            self.saved = items
+            self.locked = False
+            self.revealed_names.clear()
+            self._clear_stale_lock_status()
+            self._update_lock_button()
+            self._refresh_saved_rows()
+            if self.section == "dashboard":
+                self._refresh_dashboard()
+        session.start()
+        return None, True
+
+    def answer_passkey_request(self, request: PasskeyRequest) -> dict:
+        """Create a passkey or sign in with one for a browser page. Runs on the GTK main loop.
+
+        The site is checked first: the page's origin (from the browser) must be allowed to
+        use the rp_id it names. Every request waits for the user's approval; a new passkey
+        is saved before the browser gets the answer.
+        """
+        import passkey_requests
+        from passkey_signing import PasskeyError
+
+        self._note_activity()
+        self.window.present()
+        try:
+            rules = passkey_requests.suffix_rules()
+            if request.action == "passkey-create":
+                create = passkey_requests.parse_create(request.options, request.origin, rules)
+                verification = create.user_verification
+            else:
+                get = passkey_requests.parse_get(request.options, request.origin, rules)
+                verification = get.user_verification
+        except (PasskeyError, OSError):
+            return {"ok": False, "error": "passkey_refused"}
+        if request.action == "passkey-get" and not vault_path().exists():
+            return {"ok": False, "error": "no_matching_passkey"}
+        failure, verified = self._unlock_for_browser(
+            _("A browser asks to use a passkey for {origin}. Enter the passphrase or the recovery key.").format(origin=request.origin),
+            force=verification == "required",
+        )
+        if failure is not None:
+            return failure
+        if request.action == "passkey-create":
+            return self._create_passkey_for_browser(request.origin, create, verified)
+        return self._sign_in_with_passkey_for_browser(request.origin, get, verified)
+
+    def _create_passkey_for_browser(self, origin: str, create, verified: bool) -> dict:
+        import passkey_requests
+        from passkey_signing import PasskeyError
+
+        if passkey_requests.already_saved(self.saved, create):
+            self.status.set_text(_("This vault already has a passkey for that account on {site}.").format(site=create.rp_id))
+            return {"ok": False, "error": "passkey_exists"}
+        account = create.user_name or create.user_display_name or _("no account name")
+        try:
+            passkey = passkey_requests.new_passkey(create)
+            target = passkey_requests.save_target(self.saved, passkey)
+        except PasskeyError:
+            return {"ok": False, "error": "passkey_refused"}
+        where = (_("It is saved with the login {name}.").format(name=target.name) if target is not None
+                 else _("It is saved as a new login with no password."))
+        if not self._approve_passkey(
+            _("Create a passkey"), origin, account, where, _("Create passkey"),
+        ):
+            return {"ok": False, "error": "cancelled"}
+        try:
+            items, name = passkey_requests.with_passkey(self.saved, passkey)
+            answer = passkey_requests.registration(passkey, create, origin, user_verified=verified)
+            self._commit_vault(items)
+        except (PasskeyError, VaultChangedError, ValueError, OSError):
+            self.status.set_text(_("The passkey could not be saved, so the website was told it failed."))
+            return {"ok": False, "error": "request_failed"}
+        self.saved = items
+        self._refresh_saved_rows()
+        self.status.set_text(_("Saved a passkey for {site} in {name}.").format(site=create.rp_id, name=name))
+        return {"ok": True, "origin": origin, "credential": answer}
+
+    def _sign_in_with_passkey_for_browser(self, origin: str, get, verified: bool) -> dict:
+        import passkey_requests
+        from passkey_signing import PasskeyError
+
+        found = passkey_requests.matches(self.saved, get)
+        if not found:
+            self.status.set_text(_("No saved passkey matches {site}.").format(site=get.rp_id))
+            return {"ok": False, "error": "no_matching_passkey"}
+        labels = [match.item_name + (" — " + match.passkey.get("user_name", "") if match.passkey.get("user_name") else "")
+                  for match in found]
+        index = self._approve_passkey(
+            _("Sign in with a passkey"), origin, "", _("Sign in to the site shown above with this passkey?"),
+            _("Sign in"), choices=labels,
+        )
+        if index is None:
+            return {"ok": False, "error": "cancelled"}
+        match = found[int(index)]
+        try:
+            answer = passkey_requests.sign_in(match.passkey, get, origin, user_verified=verified)
+        except PasskeyError:
+            return {"ok": False, "error": "passkey_refused"}
+        try:
+            items = passkey_requests.with_last_used(self.saved, match.item_name, match.passkey["credential_id"])
+            self._commit_vault(items)
+            self.saved = items
+        except (VaultChangedError, ValueError, OSError):
+            pass  # The sign-in still works; only the "last used" date is not saved.
+        return {"ok": True, "origin": origin, "credential": answer}
+
+    def _approve_passkey(self, title: str, origin: str, account: str, note: str, action: str, *,
+                         choices: list[str] | None = None):
+        """Ask the user to approve one passkey request. With [choices], the index chosen or None.
+
+        Without [choices], True when approved and False otherwise.
+        """
+        gtk = self.gtk
+        dialog = gtk.Dialog(title=_("Local Password"), transient_for=self.window, modal=True)
+        self._match_dialog(dialog)
+        dialog.add_button(_("Cancel"), gtk.ResponseType.CANCEL)
+        approve = dialog.add_button(action, gtk.ResponseType.OK)
+        approve.get_style_context().add_class("primary")
+        dialog.set_default_response(gtk.ResponseType.OK)
+        content = dialog.get_content_area()
+        for side in ("top", "bottom", "start", "end"):
+            getattr(content, f"set_margin_{side}")(16)
+        content.set_spacing(8)
+        heading = gtk.Label(label=title, xalign=0)
+        heading.get_style_context().add_class("section-title")
+        content.pack_start(heading, False, False, 0)
+        site = gtk.Label(label=origin, xalign=0)
+        site.set_line_wrap(True)
+        site.set_max_width_chars(48)
+        set_accessible_name(site, _("Site: {origin}").format(origin=origin))
+        content.pack_start(site, False, False, 0)
+        if account:
+            who = gtk.Label(label=_("Account: {account}").format(account=account), xalign=0)
+            who.set_line_wrap(True)
+            who.set_max_width_chars(48)
+            content.pack_start(who, False, False, 0)
+        selector = None
+        if choices:
+            selector = gtk.ComboBoxText()
+            for label in choices:
+                selector.append_text(label)
+            selector.set_active(0)
+            set_accessible_name(selector, _("Saved passkey"))
+            content.pack_start(selector, False, False, 0)
+        explanation = gtk.Label(label=note, xalign=0)
+        explanation.set_line_wrap(True)
+        explanation.set_max_width_chars(48)
+        content.pack_start(explanation, False, False, 0)
+        dialog.show_all()
+        (selector or approve).grab_focus()
+        response = dialog.run()
+        index = selector.get_active() if selector is not None else 0
+        dialog.destroy()
+        if selector is None:
+            return response == gtk.ResponseType.OK
+        if response != gtk.ResponseType.OK or not 0 <= index < len(choices or []):
+            return None
+        return index
 
     def _choose_browser_login(self, origin: str, candidates: list[SavedPassword]) -> SavedPassword | None:
         gtk = self.gtk
