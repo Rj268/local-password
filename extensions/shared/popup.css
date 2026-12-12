@@ -7,3 +7,6 @@ button:disabled { opacity: .6; }
 #cancel { margin-top: 10px; background: transparent; color: inherit; border: 1px solid #888; }
 [hidden] { display: none; }
 #status { line-height: 1.5; }
+#passkeys { margin-top: 16px; border-top: 1px solid #8884; padding-top: 12px; }
+#passkeys label { display: flex; gap: 8px; align-items: center; font-weight: 600; }
+.hint { font-size: 12px; line-height: 1.4; opacity: .8; margin: 6px 0 0; }

@@ -59,6 +59,26 @@ visible password field, and refuses ambiguous username fields. Embedded login
 frames, HTTP pages and multi-step sign-ins need manual copy/paste.
 Websites can read values entered into their own forms, just as when you type.
 
+## Passkeys
+
+From 1.38.0 the extension can also create passkeys and sign in with them, using
+the desktop app. It is off until you turn it on:
+
+1. Click the toolbar button and turn on **Passkeys**. The browser asks to let
+   the extension read and change data on all websites. That access is only for
+   passkeys: it lets a small script on each page notice when the site asks for
+   a passkey. Turn **Passkeys** off to take the access away again.
+2. Keep the Local Password desktop app open. When a site asks to create a
+   passkey or sign in with one, the app shows the site and the account and
+   waits for your approval. The private key stays in the vault; the site gets
+   only the public results.
+
+If the app is closed, you cancel, or no saved passkey matches, the request goes
+to the browser as usual, so security keys and passkeys saved elsewhere keep
+working. Embedded frames are left to the browser. Safari does not use Local
+Password passkeys yet. Browser fill for passwords works the same with or
+without this switch.
+
 ## Development installation
 
 1. Run `python extensions/build.py` to create the extension folders and ZIPs.

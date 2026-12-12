@@ -74,5 +74,21 @@
   "errorSafariUnreachable": {
     "message": "No se pudo contactar con la app Local Password. Comprueba que esté en Aplicaciones y abierta, y vuelve a intentarlo.",
     "description": "Safari only: Safari could not start the extension's part inside the Mac app, or it gave no usable answer."
+  },
+  "passkeysToggle": {
+    "message": "Usar Local Password para llaves de acceso",
+    "description": "Checkbox in the popup that turns passkeys on or off."
+  },
+  "passkeysHint": {
+    "message": "Las solicitudes de llaves de acceso de los sitios web van a la app Local Password, que debe estar abierta. Al activarlo se pide acceso a todos los sitios web.",
+    "description": "Explains the passkeys checkbox and the permission it asks for."
+  },
+  "passkeysOn": {
+    "message": "Las llaves de acceso están activadas. Vuelve a cargar las páginas abiertas para usarlas.",
+    "description": "Status after passkeys are turned on."
+  },
+  "passkeysOff": {
+    "message": "Las llaves de acceso están desactivadas. Los sitios web usan las del navegador.",
+    "description": "Status after passkeys are turned off."
   }
 }

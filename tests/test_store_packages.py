@@ -55,6 +55,7 @@ class ExtensionPackageTests(unittest.TestCase):
     def test_store_zips_hold_exactly_the_listed_files(self) -> None:
         expected = {
             "manifest.json", "LICENSE", "background.js", "popup.html", "popup.css", "popup.js",
+            "passkeys-page.js", "passkeys-relay.js",
             "_locales/en/messages.json", "_locales/es/messages.json",
             "icons/icon-16.png", "icons/icon-32.png", "icons/icon-48.png", "icons/icon-128.png",
         }
@@ -78,6 +79,8 @@ class ExtensionPackageTests(unittest.TestCase):
                 self.assertEqual(manifest["version"], self.build.VERSION)
                 self.assertEqual(manifest["permissions"], ["activeTab", "scripting", "nativeMessaging"])
                 self.assertNotIn("host_permissions", manifest)
+                # Access to all sites is only optional, asked for when the user turns on passkeys.
+                self.assertEqual(manifest["optional_host_permissions"], ["https://*/*", "http://localhost/*"])
                 self.assertNotIn("content_scripts", manifest)
                 self.assertEqual(manifest["default_locale"], "en")
         with self.store_zip("firefox") as archive:
@@ -108,7 +111,7 @@ class ExtensionPackageTests(unittest.TestCase):
 
     def test_no_remote_code_or_network_requests(self) -> None:
         with self.store_zip("chromium") as archive:
-            for name in ("background.js", "popup.js", "popup.html"):
+            for name in ("background.js", "popup.js", "popup.html", "passkeys-page.js", "passkeys-relay.js"):
                 source = archive.read(name).decode()
                 with self.subTest(name=name):
                     self.assertNotRegex(source, r"\beval\(|new Function|fetch\(|XMLHttpRequest|WebSocket|importScripts")

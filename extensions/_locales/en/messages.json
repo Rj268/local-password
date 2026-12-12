@@ -74,5 +74,21 @@
   "errorSafariUnreachable": {
     "message": "Could not reach the Local Password app. Check that it is in Applications and open, then try again.",
     "description": "Safari only: Safari could not start the extension's part inside the Mac app, or it gave no usable answer."
+  },
+  "passkeysToggle": {
+    "message": "Use Local Password for passkeys",
+    "description": "Checkbox in the popup that turns passkeys on or off."
+  },
+  "passkeysHint": {
+    "message": "Websites' passkey requests go to the Local Password app, which must be open. Turning this on asks for access to all websites.",
+    "description": "Explains the passkeys checkbox and the permission it asks for."
+  },
+  "passkeysOn": {
+    "message": "Passkeys are on. Reload open pages to use them.",
+    "description": "Status after passkeys are turned on."
+  },
+  "passkeysOff": {
+    "message": "Passkeys are off. Websites use the browser's own passkeys.",
+    "description": "Status after passkeys are turned off."
   }
 }
