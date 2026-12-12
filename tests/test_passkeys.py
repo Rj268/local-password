@@ -3,15 +3,20 @@
 from __future__ import annotations
 
 import json
+import os
+import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
+from unittest.mock import patch
 
 import browser_native
 import folder_sync as sync
 import passkeys
 import vault_store
 from vault_health import HealthIndex, password_health_summary, stale_password_names, weak_password_names
-from vault_model import SavedPassword
+from vault_entries import duplicate_entry, passkey_dates, passkey_title
+from vault_model import SavedPassword, with_changed_password
 
 RESOURCES = Path(__file__).resolve().parents[1] / "android" / "vault" / "src" / "test" / "resources"
 VECTORS = json.loads((RESOURCES / "passkey_format_vectors.json").read_text(encoding="utf-8"))
@@ -125,6 +130,182 @@ class LeftOutOfPasswordFeaturesTests(unittest.TestCase):
         self.assertFalse(browser_native.matches(self.items[0], "https://forum.example"))
         with_password = SavedPassword("Forum", "pw", url="https://forum.example", extras={"passkeys": [synthetic_key()]})
         self.assertTrue(browser_native.matches(with_password, "https://forum.example"))
+
+
+class PasskeyEditingTests(unittest.TestCase):
+    """Changing passwords, duplicating and syncing logins that have passkeys."""
+
+    def test_a_passkey_only_login_can_get_a_password_without_an_empty_history(self) -> None:
+        changed = with_changed_password(passkey_only(), "new-secret")
+        self.assertEqual(changed.password, "new-secret")
+        self.assertEqual(changed.history, ())
+
+    def test_a_login_with_a_passkey_may_drop_its_password(self) -> None:
+        item = replace(passkey_only(), password="old-secret")
+        changed = with_changed_password(item, "")
+        self.assertEqual(changed.password, "")
+        self.assertEqual([revision.password for revision in changed.history], ["old-secret"])
+
+    def test_a_login_without_a_passkey_still_needs_a_password(self) -> None:
+        with self.assertRaises(ValueError):
+            with_changed_password(SavedPassword("Mail", "secret"), "")
+
+    def test_duplicate_leaves_the_passkeys_on_the_original(self) -> None:
+        item = replace(passkey_only(), password="secret", extras={**passkey_only().extras, "passkeys_deleted": []})
+        copies = duplicate_entry([item], item, when="2026-12-12T00:00:00Z")
+        self.assertEqual(copies[0].password, "secret")
+        self.assertNotIn("passkeys", copies[0].extras)
+        self.assertNotIn("passkeys_deleted", copies[0].extras)
+        self.assertEqual(passkeys.passkeys_of(copies[1].extras), passkeys.passkeys_of(item.extras))
+
+    def test_a_passkey_only_login_is_not_duplicated(self) -> None:
+        with self.assertRaises(ValueError):
+            duplicate_entry([passkey_only()], passkey_only())
+
+    def test_sync_does_not_remember_an_empty_password(self) -> None:
+        winner = replace(passkey_only(), password="new-secret")
+        history = sync._merge_history(winner, [passkey_only()], "2026-12-12T00:00:00Z")
+        self.assertEqual(history, ())
+
+    def test_passkey_rows_name_the_account_site_and_dates(self) -> None:
+        key = {**synthetic_key(), "user_name": "sam", "last_used": "2026-12-05T08:00:00Z"}
+        self.assertEqual(passkey_title(key), "sam on forum.example")
+        self.assertEqual(passkey_dates(key), "Created 2026-12-01 · Last used 2026-12-05")
+        self.assertEqual(passkey_title(synthetic_key()), "no account name on forum.example")
+        self.assertEqual(passkey_dates(synthetic_key()), "Created 2026-12-01 · Not used yet")
+
+
+class PasskeyWindowTests(unittest.TestCase):
+    """The desktop Vault page lists passkeys on a login and deletes them."""
+
+    def setUp(self) -> None:
+        import gi
+
+        gi.require_version("Gtk", "3.0")
+        gi.require_version("Gdk", "3.0")
+        from gi.repository import Gdk, Gtk
+
+        import password_app
+
+        self.gtk = Gtk
+        password_app.install_styles(Gtk, Gdk)
+        self.directory = tempfile.TemporaryDirectory()
+        self.environment = patch.dict(os.environ, {"XDG_DATA_HOME": str(Path(self.directory.name))})
+        self.environment.start()
+        self.window = password_app.PasswordWindow(Gtk, Gdk)
+        self.window.vault_key = b"k"
+        self.written: list[list[SavedPassword]] = []
+        self.commit = patch.object(self.window, "_commit_vault", side_effect=self.written.append)
+        self.commit.start()
+
+    def tearDown(self) -> None:
+        self.commit.stop()
+        self.window.window.destroy()
+        self.environment.stop()
+        self.directory.cleanup()
+
+    def widgets(self, widget, kind) -> list:
+        found = []
+        pending = [widget]
+        while pending:
+            current = pending.pop()
+            if isinstance(current, kind):
+                found.append(current)
+            if isinstance(current, self.gtk.Container):
+                pending.extend(current.get_children())
+        return found
+
+    def texts(self, widget) -> list[str]:
+        return [label.get_text() for label in self.widgets(widget, self.gtk.Label)]
+
+    def buttons(self, widget) -> list[str]:
+        return [button.get_label() for button in self.widgets(widget, self.gtk.Button)]
+
+    def two_keys(self) -> SavedPassword:
+        first = {**synthetic_key("YQ"), "user_name": "sam"}
+        second = {**synthetic_key("Yg"), "user_name": "work", "created": "2026-12-02T10:00:00Z"}
+        return SavedPassword("Forum", "secret", url="https://forum.example", extras={"passkeys": [first, second]})
+
+    def test_details_list_each_passkey_with_a_delete_button(self) -> None:
+        item = self.two_keys()
+        self.window.saved = [item]
+        row = self.window._saved_detail_row(item)
+        self.assertIn("Passkey: sam on forum.example", self.texts(row))
+        self.assertIn("Passkey: work on forum.example", self.texts(row))
+        self.assertEqual(self.buttons(row).count("Delete passkey"), 2)
+        self.assertIn("Copy password", self.buttons(row))
+
+    def test_a_passkey_only_login_offers_no_password_actions(self) -> None:
+        item = replace(passkey_only(), modified="2020-01-01T00:00:00Z")
+        self.window.saved = [item]
+        row = self.window._saved_detail_row(item)
+        self.assertIn("No password. This login signs in with a passkey.", self.texts(row))
+        self.assertFalse([text for text in self.texts(row) if "weak" in text.lower() or "changed since" in text.lower()])
+        for gone in ("Show", "Copy password", "Replace"):
+            self.assertNotIn(gone, self.buttons(row))
+        self.assertIn("Edit", self.buttons(row))
+        labels: list[str] = []
+        with patch.object(self.window, "_menu_action", lambda _menu, label, _callback: labels.append(label)):
+            self.window._saved_row_more_menu(replace(item, username="sam"))
+        self.assertIn("Copy username", labels)
+        for gone in ("Copy login", "Check breach", "Duplicate"):
+            self.assertNotIn(gone, labels)
+
+    def test_deleting_a_passkey_keeps_the_login_and_records_the_deletion(self) -> None:
+        item = self.two_keys()
+        self.window.saved = [item]
+        with patch.object(self.window, "_confirm_delete_passkey", return_value=True) as confirm:
+            self.window.on_delete_passkey(item, "YQ")
+        self.assertFalse(confirm.call_args.kwargs["removes_login"])
+        saved = self.written[-1][0]
+        self.assertEqual(saved.password, "secret")
+        self.assertEqual([key["credential_id"] for key in passkeys.passkeys_of(saved.extras)], ["Yg"])
+        self.assertIn("YQ", passkeys.deletions_of(saved.extras))
+        self.assertEqual(self.window.saved, self.written[-1])
+
+    def test_cancel_deletes_nothing(self) -> None:
+        item = self.two_keys()
+        self.window.saved = [item]
+        with patch.object(self.window, "_confirm_delete_passkey", return_value=False):
+            self.window.on_delete_passkey(item, "YQ")
+        self.assertEqual(self.written, [])
+        self.assertEqual(self.window.saved, [item])
+
+    def test_deleting_the_only_passkey_of_a_passkey_only_login_removes_it_with_undo(self) -> None:
+        item = passkey_only()
+        self.window.saved = [item, SavedPassword("Mail", "secret")]
+        with patch.object(self.window, "_confirm_delete_passkey", return_value=True) as confirm:
+            self.window.on_delete_passkey(item, "Y3JlZC0x")
+        self.assertTrue(confirm.call_args.kwargs["removes_login"])
+        self.assertEqual([entry.name for entry in self.window.saved], ["Mail"])
+        self.assertEqual(self.window.removed_entry, item)
+        self.window.on_undo_remove()
+        self.assertEqual(sorted(entry.name for entry in self.window.saved), ["Forum", "Mail"])
+
+    def test_a_locked_vault_deletes_nothing(self) -> None:
+        item = self.two_keys()
+        self.window.saved = [item]
+        self.window.vault_key = None
+        with patch.object(self.window, "_confirm_delete_passkey") as confirm:
+            self.window.on_delete_passkey(item, "YQ")
+        confirm.assert_not_called()
+        self.assertEqual(self.written, [])
+
+    def test_edit_saves_a_passkey_only_login_with_no_password(self) -> None:
+        item = passkey_only()
+        self.window.saved = [item]
+
+        def rename(dialog):
+            entries = self.widgets(dialog, self.gtk.Entry)
+            next(entry for entry in entries if entry.get_text() == "Forum").set_text("Forum account")
+            self.assertTrue(any(text.startswith("Optional: this login has 1 passkey") for text in self.texts(dialog)))
+            return self.gtk.ResponseType.OK
+
+        with patch.object(self.gtk.Dialog, "run", rename):
+            self.window.on_edit_entry(item)
+        saved = self.written[-1][0]
+        self.assertEqual((saved.name, saved.password), ("Forum account", ""))
+        self.assertEqual(passkeys.passkeys_of(saved.extras), passkeys.passkeys_of(item.extras))
 
 
 class OfflineTests(unittest.TestCase):

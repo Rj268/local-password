@@ -3198,3 +3198,58 @@ msgstr "Escribe las palabras de recuperación que quieres guardar."
 #, python-brace-format
 msgid "That is more than {count} words. Save each set of recovery words as its own entry."
 msgstr "Son más de {count} palabras. Guarda cada conjunto de palabras de recuperación como una entrada distinta."
+
+msgid "no account name"
+msgstr "sin nombre de cuenta"
+
+#, python-brace-format
+msgid "{account} on {site}"
+msgstr "{account} en {site}"
+
+#, python-brace-format
+msgid "Last used {used}"
+msgstr "Último uso: {used}"
+
+msgid "This login has only a passkey, so there is no password to copy."
+msgstr "Este inicio de sesión solo tiene una llave de acceso, así que no hay contraseña que copiar."
+
+msgid "No password. This login signs in with a passkey."
+msgstr "Sin contraseña. Este inicio de sesión usa una llave de acceso."
+
+#, python-brace-format
+msgid "Passkey: {title}"
+msgstr "Llave de acceso: {title}"
+
+msgid "Delete passkey"
+msgstr "Eliminar llave de acceso"
+
+#, python-brace-format
+msgid "Delete passkey: {title}"
+msgstr "Eliminar llave de acceso: {title}"
+
+msgid "That passkey is gone."
+msgstr "Esa llave de acceso ya no está."
+
+msgid "Could not delete the passkey."
+msgstr "No se pudo eliminar la llave de acceso."
+
+#, python-brace-format
+msgid "Deleted the passkey for {site} from {name}."
+msgstr "Se eliminó la llave de acceso de {site} de {name}."
+
+msgid "Delete this passkey?"
+msgstr "¿Eliminar esta llave de acceso?"
+
+#, python-brace-format
+msgid "{title}. You will no longer be able to sign in with it on any of your devices. Also remove it in the website's account settings."
+msgstr "{title}. Ya no podrás iniciar sesión con ella en ninguno de tus dispositivos. Quítala también en los ajustes de la cuenta del sitio web."
+
+#, python-brace-format
+msgid "\"{name}\" has no password, so deleting its only passkey removes the login. You can Undo in Vault."
+msgstr "«{name}» no tiene contraseña, así que eliminar su única llave de acceso elimina el inicio de sesión. Puedes Deshacer en Bóveda."
+
+#, python-brace-format
+msgid "Optional: this login has {count} passkey. Delete passkeys in its details."
+msgid_plural "Optional: this login has {count} passkeys. Delete passkeys in its details."
+msgstr[0] "Opcional: este inicio de sesión tiene {count} llave de acceso. Elimina llaves de acceso en sus detalles."
+msgstr[1] "Opcional: este inicio de sesión tiene {count} llaves de acceso. Elimina llaves de acceso en sus detalles."

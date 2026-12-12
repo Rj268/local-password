@@ -105,7 +105,9 @@ def saved_entry_is_weak(item: SavedPassword) -> bool:
 
 
 def strength_warning_for(item: SavedPassword) -> str:
-    """Short note when this entry's password is under the strong line."""
+    """Short note when this entry's password is under the strong line; none without a password."""
+    if not holds_password(item):
+        return ""
     bits, patterned = _entry_strength(item)
     if bits >= generator.STRONG_ENTROPY_BITS:
         return ""
@@ -156,8 +158,8 @@ def stale_warning_for(
     days: int = STALE_PASSWORD_DAYS,
     today: date | None = None,
 ) -> str:
-    """Short note when this entry's password has not been changed recently."""
-    if not entry_is_stale(item, days=days, today=today):
+    """Short note when this entry's password has not been changed recently; none without a password."""
+    if not holds_password(item) or not entry_is_stale(item, days=days, today=today):
         return ""
     day = stamp_date(item.modified) or stamp_date(item.created)
     return _("Not changed since {day}.").format(day=day)

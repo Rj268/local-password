@@ -11,6 +11,7 @@ import webbrowser
 from dataclasses import replace
 
 from i18n import _
+from passkeys import DELETED_KEY, PASSKEYS_KEY, is_passkey_only
 from vault_health import HealthIndex
 from vault_model import (
     SavedPassword,
@@ -125,6 +126,23 @@ def entry_dates_label(item: SavedPassword) -> str:
     return " · ".join(bits)
 
 
+def passkey_title(passkey: dict) -> str:
+    """The account and website of one saved passkey, for its row in a login's details."""
+    account = passkey.get("user_name") or passkey.get("user_display_name") or _("no account name")
+    return _("{account} on {site}").format(account=account, site=passkey["rp_id"])
+
+
+def passkey_dates(passkey: dict) -> str:
+    """When one saved passkey was created and last used."""
+    bits: list[str] = []
+    created = stamp_date(passkey.get("created", ""))
+    used = stamp_date(passkey.get("last_used", ""))
+    if created:
+        bits.append(_("Created {created}").format(created=created))
+    bits.append(_("Last used {used}").format(used=used) if used else _("Not used yet"))
+    return " · ".join(bits)
+
+
 def recently_used_entries(items: list[SavedPassword], limit: int = 5) -> list[SavedPassword]:
     """Top entries for the Dashboard: last used first, else last changed."""
     items = active_saved_entries(items)
@@ -183,9 +201,15 @@ def duplicate_entry(
     *,
     when: str | None = None,
 ) -> list[SavedPassword]:
-    """Copy a saved entry under a new name. History and last-used stay on the original."""
+    """Copy a saved entry under a new name. History, last-used and passkeys stay on the original.
+
+    A passkey belongs to one account, so the copy has none; a login with only
+    passkeys has nothing left to copy.
+    """
     if not any(entry.name == item.name for entry in existing):
         raise ValueError(_("That login is gone."))
+    if is_passkey_only(item):
+        raise ValueError(_("This login has only a passkey, so there is no password to copy."))
     taken = {name_key(entry.name): index for index, entry in enumerate(existing)}
     stamp = when or utc_now()
     label = _unique_entry_name(item.name, taken, " (copy)")
@@ -202,7 +226,7 @@ def duplicate_entry(
         modified=stamp,
         last_used="",
         history=(),
-        extras=dict(item.extras),
+        extras={key: value for key, value in item.extras.items() if key not in (PASSKEYS_KEY, DELETED_KEY)},
     )
     return [fresh] + list(existing)
 

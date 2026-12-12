@@ -258,7 +258,8 @@ def _merge_history(winner: SavedPassword, losers: list[SavedPassword], replaced_
     seen = {winner.password}
 
     def keep(password: str, replaced_at: str) -> None:
-        if password in seen or len(revisions) >= MAX_HISTORY:
+        # A passkey-only version has no password to remember.
+        if not password or password in seen or len(revisions) >= MAX_HISTORY:
             return
         seen.add(password)
         revisions.append(PasswordRevision(password, replaced_at))
