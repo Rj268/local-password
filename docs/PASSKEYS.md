@@ -203,6 +203,15 @@ the AAGUID, "multi-device, backed up", a zero counter, and refusal for another
   has no vault yet or the request cannot be used; choosing it then says why
   (for example "Open Local Password and create a vault first") instead of Local
   Password missing from the list with no explanation.
+- **Not yet: sign-in suggestions (form autofill).** Some sites ask for a passkey only
+  from the username box's suggestions ("conditional" sign-in, such as Google's demo at
+  identity.chrome.dev). In a phone test on Android 17 with Chrome set to use another
+  service, no third-party passkey appeared there, even with Local Password offering an
+  action Android documents for that row, so the action was not kept. Those sites still
+  work with a saved password; a site with a passkey button, or Android's passkey sheet,
+  works with Local Password's passkeys. To retry when Chrome or Android change.
+- When a site's login has a passkey but no password, password autofill says so instead
+  of "No saved login matches".
 - Every answer carries "user verified", because every one follows an unlock.
 - Android does not yet record when a passkey was last used; the computer does.
 - Code: `PasskeyRequests.kt` (reading the requests and saving, tested in the
