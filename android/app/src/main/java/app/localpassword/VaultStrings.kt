@@ -56,6 +56,7 @@ internal val VAULT_TEXT: Map<String, Int> = mapOf(
     "Created %1\$s" to R.string.vault_created,
     "Changed %1\$s" to R.string.vault_changed,
     "That login is gone." to R.string.vault_that_saved_password_is_gone,
+    "This login has only a passkey, so there is no password to copy." to R.string.vault_this_login_has_only_a_passkey,
     "A login already uses that name. Choose a different name, or use Edit in Vault to update it. Nothing was replaced." to
         R.string.vault_a_saved_password_already_uses_that,
     "Another login already uses that name." to R.string.vault_another_saved_password_already_uses_that,

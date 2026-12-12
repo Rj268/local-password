@@ -329,3 +329,55 @@ fun PasswordModel.openUrl(url: String) {
 
 fun PasswordModel.categories(): List<String> =
     saved.map { it.category }.filter { it.isNotEmpty() }.distinct().sortedBy { it.lowercase(Locale.getDefault()) }
+
+fun PasswordModel.requestDeletePasskey(item: SavedPassword, credentialId: String) {
+    pendingPasskeyDelete = item.name to credentialId
+}
+
+fun PasswordModel.cancelDeletePasskey() {
+    pendingPasskeyDelete = null
+}
+
+/**
+ * Deletes one passkey, recording it so synced devices delete it too. A login with no password and
+ * no other passkey would be empty, so deleting its last passkey removes the login, with Undo.
+ */
+fun PasswordModel.confirmDeletePasskey() {
+    val (name, credentialId) = pendingPasskeyDelete ?: return
+    if (opened == null) return
+    pendingPasskeyDelete = null
+    viewModelScope.launch {
+        busy = true
+        error = ""
+        try {
+            var site = ""
+            var removed: SavedPassword? = null
+            writer.update { items ->
+                val latest = VaultWriter.entryNamed(items, name)
+                val keys = Passkeys.passkeysOf(latest.extras)
+                val passkey = keys.firstOrNull { it.optString("credential_id") == credentialId }
+                    ?: throw VaultException(text(R.string.that_passkey_is_gone))
+                site = passkey.optString("rp_id")
+                if (latest.password.isEmpty() && keys.size == 1) {
+                    removed = latest
+                    Vault.removeEntry(items, latest)
+                } else {
+                    val changed = latest.copy(extras = Passkeys.withoutPasskey(latest.extras, credentialId, Vault.utcNow()))
+                    listOf(changed) + items.filter { it.name != name }
+                }
+            } ?: return@launch
+            val gone = removed
+            if (gone != null) {
+                lastRemoved = gone
+                if (revealed == name) revealed = null
+                status = text(R.string.removed_undo_to_put_it_back, name)
+            } else {
+                status = text(R.string.deleted_the_passkey_for, site, name)
+            }
+        } catch (exc: VaultException) {
+            error = exc.message ?: text(R.string.could_not_delete_the_passkey)
+        } finally {
+            busy = false
+        }
+    }
+}

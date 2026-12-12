@@ -460,11 +460,12 @@ object FolderSync {
         return left.size - right.size
     }
 
-    private fun mergeHistory(winner: SavedPassword, losers: List<SavedPassword>, replacedAt: String): List<PasswordRevision> {
+    internal fun mergeHistory(winner: SavedPassword, losers: List<SavedPassword>, replacedAt: String): List<PasswordRevision> {
         val revisions = mutableListOf<PasswordRevision>()
         val seen = mutableSetOf(winner.password)
         fun keep(password: String, at: String) {
-            if (password in seen || revisions.size >= MAX_HISTORY) return
+            // A passkey-only version has no password to remember.
+            if (password.isEmpty() || password in seen || revisions.size >= MAX_HISTORY) return
             seen.add(password)
             revisions.add(PasswordRevision(password, at))
         }

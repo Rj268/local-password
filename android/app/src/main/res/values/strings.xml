@@ -705,4 +705,23 @@
     <string name="saving_passkey">Saving passkey…</string>
     <string name="local_password_could_not_save_this_passkey">Local Password could not save this passkey.</string>
     <string name="passkey_saved_in">Passkey saved in %1$s.</string>
+    <string name="vault_this_login_has_only_a_passkey">This login has only a passkey, so there is no password to copy.</string>
+    <string name="no_password_signs_in_with_a_passkey">No password. This login signs in with a passkey.</string>
+    <string name="passkey_account_on_site">Passkey: %1$s on %2$s</string>
+    <string name="passkey_no_account_name">no account name</string>
+    <string name="passkey_created">Created %1$s</string>
+    <string name="passkey_last_used">Last used %1$s</string>
+    <string name="passkey_not_used_yet">Not used yet</string>
+    <string name="delete_passkey">Delete passkey</string>
+    <string name="delete_passkey_for">Delete passkey: %1$s on %2$s</string>
+    <string name="delete_this_passkey">Delete this passkey?</string>
+    <string name="delete_passkey_explanation">%1$s on %2$s. You will no longer be able to sign in with it on any of your devices. Also remove it in the website\'s account settings.</string>
+    <string name="delete_passkey_removes_login">\"%1$s\" has no password, so deleting its only passkey removes the login. You can undo this in Vault.</string>
+    <string name="that_passkey_is_gone">That passkey is gone.</string>
+    <string name="could_not_delete_the_passkey">Could not delete the passkey.</string>
+    <string name="deleted_the_passkey_for">Deleted the passkey for %1$s from %2$s.</string>
+    <plurals name="login_has_passkeys_hint">
+        <item quantity="one">Optional: this login has %1$d passkey. Delete passkeys in its details.</item>
+        <item quantity="other">Optional: this login has %1$d passkeys. Delete passkeys in its details.</item>
+    </plurals>
 </resources>

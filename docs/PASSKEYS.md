@@ -133,7 +133,7 @@ A passkey-only login is left out of browser fill, Android autofill, the breach
 check and the weak, reused and old checks, which are about passwords. The
 dashboard counts passkeys. A login with both keeps its password checks.
 
-### Viewing and deleting passkeys (desktop)
+### Viewing and deleting passkeys
 
 - A login's **View details** lists each passkey as "Passkey: *account* on
   *site*", with the day it was created and last used, and a **Delete passkey**
@@ -153,8 +153,10 @@ dashboard counts passkeys. A login with both keeps its password checks.
 - **Duplicate** never copies passkeys: a passkey belongs to one account.
 - Sync never adds an empty password to **Previous** when one device has the
   login with only a passkey and another has given it a password.
-- Android shows passkey-only logins without these controls for now; listing
-  and deleting passkeys there comes in a later part.
+- Android does the same in a login's details (`LocalPasswordApp.kt`,
+  `confirmDeletePasskey` in `PasswordModelEntries.kt`), with the same rules in
+  `Vault.kt` and `FolderSync.kt`. `PasskeyDeleteDeviceTest` checks deleting on
+  the emulator.
 
 ## Signing
 

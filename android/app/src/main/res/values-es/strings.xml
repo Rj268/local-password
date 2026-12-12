@@ -720,4 +720,24 @@
     <string name="saving_passkey">Guardando la llave de acceso…</string>
     <string name="local_password_could_not_save_this_passkey">Local Password no pudo guardar esta llave de acceso.</string>
     <string name="passkey_saved_in">Llave de acceso guardada en %1$s.</string>
+    <string name="vault_this_login_has_only_a_passkey">Este inicio de sesión solo tiene una llave de acceso, así que no hay contraseña que copiar.</string>
+    <string name="no_password_signs_in_with_a_passkey">Sin contraseña. Este inicio de sesión usa una llave de acceso.</string>
+    <string name="passkey_account_on_site">Llave de acceso: %1$s en %2$s</string>
+    <string name="passkey_no_account_name">sin nombre de cuenta</string>
+    <string name="passkey_created">Creada el %1$s</string>
+    <string name="passkey_last_used">Último uso: %1$s</string>
+    <string name="passkey_not_used_yet">Aún sin usar</string>
+    <string name="delete_passkey">Eliminar llave de acceso</string>
+    <string name="delete_passkey_for">Eliminar llave de acceso: %1$s en %2$s</string>
+    <string name="delete_this_passkey">¿Eliminar esta llave de acceso?</string>
+    <string name="delete_passkey_explanation">%1$s en %2$s. Ya no podrás iniciar sesión con ella en ninguno de tus dispositivos. Quítala también en los ajustes de la cuenta del sitio web.</string>
+    <string name="delete_passkey_removes_login">«%1$s» no tiene contraseña, así que eliminar su única llave de acceso elimina el inicio de sesión. Puedes deshacerlo en Bóveda.</string>
+    <string name="that_passkey_is_gone">Esa llave de acceso ya no está.</string>
+    <string name="could_not_delete_the_passkey">No se pudo eliminar la llave de acceso.</string>
+    <string name="deleted_the_passkey_for">Se eliminó la llave de acceso de %1$s de %2$s.</string>
+    <plurals name="login_has_passkeys_hint">
+        <item quantity="one">Opcional: este inicio de sesión tiene %1$d llave de acceso. Elimina llaves de acceso en sus detalles.</item>
+        <item quantity="many">Opcional: este inicio de sesión tiene %1$d llaves de acceso. Elimina llaves de acceso en sus detalles.</item>
+        <item quantity="other">Opcional: este inicio de sesión tiene %1$d llaves de acceso. Elimina llaves de acceso en sus detalles.</item>
+    </plurals>
 </resources>
