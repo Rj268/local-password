@@ -367,8 +367,12 @@ class AutofillAuthenticationActivity : FragmentActivity() {
                     accounts = matches.ifEmpty { active }
                     showAccountFallback = matches.isNotEmpty() && active.size > matches.size
                 }
+                val passkeyOnly = siteName != null && accounts.isNullOrEmpty() &&
+                    vault.items.any { !it.archived && Passkeys.isPasskeyOnly(it) && AutofillTrust.matches(it, origin) }
                 status = if (accounts.isNullOrEmpty()) {
-                    if (active.isEmpty()) {
+                    if (passkeyOnly) {
+                        getString(R.string.login_has_only_a_passkey, siteName)
+                    } else if (active.isEmpty()) {
                         getString(R.string.no_saved_passwords_are_available_to)
                     } else {
                         getString(R.string.no_saved_login_matches, siteName)
