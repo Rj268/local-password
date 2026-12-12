@@ -203,14 +203,6 @@ the AAGUID, "multi-device, backed up", a zero counter, and refusal for another
   has no vault yet or the request cannot be used; choosing it then says why
   (for example "Open Local Password and create a vault first") instead of Local
   Password missing from the list with no explanation.
-- **Sign-in suggestions (form autofill):** many sites ask for a passkey only from the
-  username box's suggestions. On Android 15 and later those suggestions show the
-  preferred provider's actions while it is locked, but not its unlock entry, so Local
-  Password also offers "Use a passkey from Local Password" as an action. Choosing it
-  unlocks the vault and signs with the matching passkey, or lists them when there are
-  several. The unlocked passkeys are dropped as soon as the screen is left.
-- When a site's login has a passkey but no password, password autofill says so instead
-  of "No saved login matches".
 - Every answer carries "user verified", because every one follows an unlock.
 - Android does not yet record when a passkey was last used; the computer does.
 - Code: `PasskeyRequests.kt` (reading the requests and saving, tested in the
