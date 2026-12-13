@@ -70,6 +70,7 @@ final class AppModel {
 
     init() {
         let stored = UserDefaults.standard
+        VaultFile.moveIntoSharedContainer()
         screen = VaultFile.exists ? .locked : .welcome
         let lock = stored.object(forKey: "autoLockSeconds") as? Int
         storedAutoLock = lock.flatMap { Self.autoLockChoices.contains($0) ? $0 : nil } ?? Self.defaultAutoLockSeconds

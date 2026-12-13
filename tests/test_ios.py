@@ -51,7 +51,7 @@ class IosTests(unittest.TestCase):
         self.assertEqual(png[25], 2, "the App Store refuses icons with transparency: use RGB")
 
     def test_string_catalog_has_spanish_for_every_key(self) -> None:
-        catalog = json.loads((APP / "LocalPassword/Localizable.xcstrings").read_text(encoding="utf-8"))
+        catalog = json.loads((APP / "Shared/Localizable.xcstrings").read_text(encoding="utf-8"))
         self.assertEqual(catalog["sourceLanguage"], "en")
         specifier = re.compile(r"%(?:\d+\$)?(lld|@)")
         for key, entry in catalog["strings"].items():
@@ -70,7 +70,7 @@ class IosTests(unittest.TestCase):
 
     def test_every_vault_core_message_can_be_translated(self) -> None:
         # Messages thrown by LocalPasswordKit reach the screen through KitText.translate.
-        catalog = json.loads((APP / "LocalPassword/Localizable.xcstrings").read_text(encoding="utf-8"))["strings"]
+        catalog = json.loads((APP / "Shared/Localizable.xcstrings").read_text(encoding="utf-8"))["strings"]
         sources = "\n".join(
             path.read_text(encoding="utf-8") for path in (KIT / "Sources/LocalPasswordKit").glob("*.swift")
         )

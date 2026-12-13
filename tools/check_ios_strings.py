@@ -2,7 +2,7 @@
 
 Xcode writes the strings it finds in the Swift code to .stringsdata files during a build
 (SWIFT_EMIT_LOC_STRINGS). This reads them from the build folder and compares them with
-ios/App/LocalPassword/Localizable.xcstrings.
+ios/App/Shared/Localizable.xcstrings.
 
 Usage: python3 tools/check_ios_strings.py BUILD_FOLDER
 """
@@ -13,7 +13,7 @@ import json
 import sys
 from pathlib import Path
 
-CATALOG = Path(__file__).resolve().parent.parent / "ios/App/LocalPassword/Localizable.xcstrings"
+CATALOG = Path(__file__).resolve().parent.parent / "ios/App/Shared/Localizable.xcstrings"
 LANGUAGES = ("es",)
 
 

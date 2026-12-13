@@ -1,3 +1,4 @@
+import AuthenticationServices
 import LocalPasswordKit
 import SwiftUI
 
@@ -89,6 +90,15 @@ struct SettingsView: View {
                         Text("The exported file stays encrypted. Keep a copy somewhere safe: this app leaves the vault out of iCloud and computer backups.")
                         MessageText(text: message, isError: false)
                     }
+                }
+                Section {
+                    Button("Open AutoFill settings") {
+                        Task { try? await ASSettingsHelper.openCredentialProviderAppSettings() }
+                    }
+                } header: {
+                    Text("AutoFill")
+                } footer: {
+                    Text("Turn on Local Password in the iPhone's AutoFill settings to fill passwords and two-step codes in Safari and other apps. Then tap the key above the keyboard and choose Local Password.")
                 }
                 Section {
                     Button("Send vault") { sending = true }

@@ -33,13 +33,13 @@ enum BiometricKey {
         guard let access = SecAccessControlCreateWithFlags(
             nil, kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly, .biometryCurrentSet, &error
         ) else { throw Failure.notAvailable }
-        let query: [CFString: Any] = [
+        let query = shared([
             kSecClass: kSecClassGenericPassword,
             kSecAttrService: service,
             kSecAttrAccount: account,
             kSecAttrAccessControl: access,
             kSecValueData: Data(key),
-        ]
+        ])
         let status = SecItemAdd(query as CFDictionary, nil)
         guard status == errSecSuccess else { throw Failure.keychain(status) }
     }
@@ -49,14 +49,14 @@ enum BiometricKey {
         let context = LAContext()
         context.localizedFallbackTitle = ""
         _ = try await context.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, localizedReason: reason)
-        let query: [CFString: Any] = [
+        let query = shared([
             kSecClass: kSecClassGenericPassword,
             kSecAttrService: service,
             kSecAttrAccount: account,
             kSecReturnData: true,
             kSecMatchLimit: kSecMatchLimitOne,
             kSecUseAuthenticationContext: context,
-        ]
+        ])
         var result: CFTypeRef?
         let status = SecItemCopyMatching(query as CFDictionary, &result)
         if status == errSecItemNotFound { throw Failure.missing }
@@ -70,11 +70,35 @@ enum BiometricKey {
     }
 
     static func remove() {
-        let query: [CFString: Any] = [
+        let query = shared([
             kSecClass: kSecClassGenericPassword,
             kSecAttrService: service,
             kSecAttrAccount: account,
-        ]
+        ])
         SecItemDelete(query as CFDictionary)
+    }
+
+    /// Whether a key is stored, without asking for Face ID. The extension uses this, since it
+    /// cannot read the app's settings.
+    static var isStored: Bool {
+        let context = LAContext()
+        context.interactionNotAllowed = true
+        let query = shared([
+            kSecClass: kSecClassGenericPassword,
+            kSecAttrService: service,
+            kSecAttrAccount: account,
+            kSecUseAuthenticationContext: context,
+        ])
+        let status = SecItemCopyMatching(query as CFDictionary, nil)
+        return status == errSecSuccess || status == errSecInteractionNotAllowed
+    }
+
+    /// The key is kept in the App Group's keychain group, so the AutoFill extension can read it
+    /// after Face ID too. Without the App Group, in the app's own group.
+    private static func shared(_ query: [CFString: Any]) -> [CFString: Any] {
+        guard AppGroup.container != nil else { return query }
+        var copy = query
+        copy[kSecAttrAccessGroup] = AppGroup.identifier
+        return copy
     }
 }

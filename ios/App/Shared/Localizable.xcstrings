@@ -339,6 +339,16 @@
         }
       }
     },
+    "AutoFill" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autorrelleno"
+          }
+        }
+      }
+    },
     "Avoid look-alikes (0 O o 1 l I |)" : {
       "localizations" : {
         "es" : {
@@ -471,6 +481,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Elegir otra carpeta"
+          }
+        }
+      }
+    },
+    "Choose a login" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige un inicio de sesión"
+          }
+        }
+      }
+    },
+    "Choose a one-time code" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige un código de un solo uso"
           }
         }
       }
@@ -1083,6 +1113,16 @@
         }
       }
     },
+    "Logins for this site" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicios de sesión de este sitio"
+          }
+        }
+      }
+    },
     "Lowercase (a–z)" : {
       "localizations" : {
         "es" : {
@@ -1135,6 +1175,16 @@
         }
       }
     },
+    "No login has a two-factor key that matches." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ningún inicio de sesión tiene una clave de dos factores que coincida."
+          }
+        }
+      }
+    },
     "No logins yet" : {
       "localizations" : {
         "es" : {
@@ -1151,6 +1201,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sin contraseña. Este inicio de sesión usa una llave de acceso."
+          }
+        }
+      }
+    },
+    "No saved login matches." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ningún inicio de sesión guardado coincide."
           }
         }
       }
@@ -1277,6 +1337,16 @@
         }
       }
     },
+    "Open AutoFill settings" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir los ajustes de Autorrelleno"
+          }
+        }
+      }
+    },
     "Open vault file" : {
       "localizations" : {
         "es" : {
@@ -1303,6 +1373,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Frase de contraseña del otro dispositivo"
+          }
+        }
+      }
+    },
+    "Other logins" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otros inicios de sesión"
           }
         }
       }
@@ -2071,6 +2151,16 @@
         }
       }
     },
+    "There is no vault on this iPhone yet. Open Local Password to create one or bring one over." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todavía no hay una bóveda en este iPhone. Abre Local Password para crear una o traerla."
+          }
+        }
+      }
+    },
     "These exclusions leave no characters. Enable a character type or remove an exclusion." : {
       "comment" : "Message from LocalPasswordKit; see KitText.translate.",
       "extractionState" : "manual",
@@ -2229,6 +2319,16 @@
         }
       }
     },
+    "Turn on Local Password in the iPhone's AutoFill settings to fill passwords and two-step codes in Safari and other apps. Then tap the key above the keyboard and choose Local Password." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activa Local Password en los ajustes de Autorrelleno del iPhone para rellenar contraseñas y códigos de dos pasos en Safari y otras apps. Después toca la llave sobre el teclado y elige Local Password."
+          }
+        }
+      }
+    },
     "Two-factor key (TOTP)" : {
       "localizations" : {
         "es" : {
@@ -2297,6 +2397,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Desbloquea la bóveda para empezar a sincronizar."
+          }
+        }
+      }
+    },
+    "Unlock to choose a login. Nothing is saved or changed." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desbloquea para elegir un inicio de sesión. No se guarda ni se cambia nada."
           }
         }
       }
@@ -2551,6 +2661,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Palabras: %lld"
+          }
+        }
+      }
+    },
+    "Your logins" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tus inicios de sesión"
           }
         }
       }
