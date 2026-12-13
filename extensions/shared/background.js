@@ -1,4 +1,5 @@
-/* No persistent credentials, network calls, or website message listeners. */
+/* No persistent credentials or network calls. Websites reach this script only for passkeys,
+ * after the user turned them on, through passkeys-relay.js. */
 const api = typeof browser === "undefined" ? chrome : browser;
 const HOST = "app.localpassword.browser";
 // Safari has no helper program: it hands each native message to the extension inside the
@@ -31,8 +32,19 @@ function fillDocument(origin, username, password) {
 
 let activeRequest = null;
 const REQUEST_TIMEOUT_MS = 120000;
+// Passkeys need access to every site, which the user grants only when turning them on.
+const PASSKEY_ORIGINS = ["https://*/*", "http://localhost/*"];
+const PASSKEY_SCRIPTS = [
+  {id: "passkeys-page", js: ["passkeys-page.js"], world: "MAIN"},
+  {id: "passkeys-relay", js: ["passkeys-relay.js"]}
+].map(script => ({...script, matches: PASSKEY_ORIGINS, runAt: "document_start", allFrames: false}));
+let passkeyActive = false;
 
 function nativeLogin(request, origin) {
+  return nativeRequest(request, {version: 1, action: "fill", origin});
+}
+
+function nativeRequest(request, message) {
   return new Promise(resolve => {
     let port;
     let settled = false;
@@ -64,7 +76,7 @@ function nativeLogin(request, origin) {
     if (SAFARI) {
       // A reply that arrives after a cancel or the time limit finds the request settled and is dropped.
       Promise.resolve()
-        .then(() => api.runtime.sendNativeMessage(HOST, {version: 1, action: "fill", origin}))
+        .then(() => api.runtime.sendNativeMessage(HOST, message))
         .then(finish, () => finish({ok: false, error: "safari_unreachable"}));
       return;
     }
@@ -72,12 +84,80 @@ function nativeLogin(request, origin) {
       port = api.runtime.connectNative(HOST);
       port.onMessage.addListener(onMessage);
       port.onDisconnect.addListener(onDisconnect);
-      port.postMessage({version: 1, action: "fill", origin});
+      port.postMessage(message);
     } catch { finish({ok: false, error: "connection_failed"}); }
   });
 }
 
+async function passkeysEnabled() {
+  if (SAFARI || !api.permissions || !api.scripting?.registerContentScripts) return false;
+  try { return await api.permissions.contains({origins: PASSKEY_ORIGINS}); } catch { return false; }
+}
+
+/** Register the passkey scripts while the user allows them, and remove them otherwise. */
+async function syncPasskeyScripts() {
+  if (SAFARI || !api.scripting?.registerContentScripts) return;
+  const enabled = await passkeysEnabled();
+  let registered = [];
+  try { registered = await api.scripting.getRegisteredContentScripts({ids: PASSKEY_SCRIPTS.map(s => s.id)}); } catch {}
+  const have = new Set(registered.map(script => script.id));
+  if (enabled) {
+    const missing = PASSKEY_SCRIPTS.filter(script => !have.has(script.id));
+    if (missing.length) await api.scripting.registerContentScripts(missing).catch(() => {});
+  } else if (have.size) {
+    await api.scripting.unregisterContentScripts({ids: [...have]}).catch(() => {});
+  }
+}
+
+/** The page's origin as the browser reports it; never what the page says about itself. */
+function senderOrigin(sender) {
+  try {
+    const origin = sender.origin && sender.origin !== "null" ? sender.origin : new URL(sender.url).origin;
+    const url = new URL(origin);
+    if (url.protocol === "https:" || (url.protocol === "http:" && url.hostname === "localhost")) return url.origin;
+  } catch {}
+  return null;
+}
+
+function answerPasskey(message, sender, respond) {
+  const reply = result => { try { respond(result); } catch {} };
+  (async () => {
+    if (!["create", "get"].includes(message.kind) || typeof message.options !== "object" || message.options === null) {
+      return {ok: false, error: "request_failed"};
+    }
+    if (sender.frameId !== 0 || !(await passkeysEnabled())) return {ok: false, error: "request_failed"};
+    const origin = senderOrigin(sender);
+    if (!origin) return {ok: false, error: "passkey_refused"};
+    if (passkeyActive) return {ok: false, error: "busy"};
+    passkeyActive = true;
+    try {
+      const request = {cancelled: false, abort: null};
+      const action = message.kind === "create" ? "passkey-create" : "passkey-get";
+      const result = await nativeRequest(request, {version: 2, action, origin, options: message.options});
+      if (result?.ok) {
+        if (result.origin !== origin || typeof result.credential !== "object" || result.credential === null) {
+          return {ok: false, error: "request_failed"};
+        }
+        return {ok: true, credential: result.credential};
+      }
+      return {ok: false, error: result?.error || "request_failed"};
+    } finally {
+      passkeyActive = false;
+    }
+  })().then(reply, () => reply({ok: false, error: "connection_failed"}));
+  return true;
+}
+
+if (api.permissions?.onAdded) {
+  api.permissions.onAdded.addListener(() => { syncPasskeyScripts(); });
+  api.permissions.onRemoved.addListener(() => { syncPasskeyScripts(); });
+}
+syncPasskeyScripts();
+
 api.runtime.onMessage.addListener((message, sender, respond) => {
+  if (sender.id === api.runtime.id && sender.tab && message?.action === "passkey") {
+    return answerPasskey(message, sender, respond);
+  }
   if (sender.id !== api.runtime.id || sender.tab || sender.url !== api.runtime.getURL("popup.html")) return false;
   if (message?.action === "status") { respond({pending: activeRequest !== null}); return false; }
   if (message?.action === "cancel") {
@@ -126,4 +206,4 @@ api.runtime.onMessage.addListener((message, sender, respond) => {
   return true;
 });
 
-if (typeof module !== "undefined") module.exports = {fillDocument};
+if (typeof module !== "undefined") module.exports = {fillDocument, senderOrigin, PASSKEY_ORIGINS};

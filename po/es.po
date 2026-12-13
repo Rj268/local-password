@@ -3253,3 +3253,51 @@ msgid "Optional: this login has {count} passkey. Delete passkeys in its details.
 msgid_plural "Optional: this login has {count} passkeys. Delete passkeys in its details."
 msgstr[0] "Opcional: este inicio de sesión tiene {count} llave de acceso. Elimina llaves de acceso en sus detalles."
 msgstr[1] "Opcional: este inicio de sesión tiene {count} llaves de acceso. Elimina llaves de acceso en sus detalles."
+
+#, python-brace-format
+msgid "A browser asks to use a passkey for {origin}. Enter the passphrase or the recovery key."
+msgstr "Un navegador pide usar una llave de acceso para {origin}. Escribe la frase de contraseña o la clave de recuperación."
+
+#, python-brace-format
+msgid "Account: {account}"
+msgstr "Cuenta: {account}"
+
+msgid "Create a passkey"
+msgstr "Crear una llave de acceso"
+
+msgid "Create passkey"
+msgstr "Crear llave de acceso"
+
+msgid "It is saved as a new login with no password."
+msgstr "Se guarda como un nuevo inicio de sesión sin contraseña."
+
+#, python-brace-format
+msgid "It is saved with the login {name}."
+msgstr "Se guarda con el inicio de sesión «{name}»."
+
+#, python-brace-format
+msgid "No saved passkey matches {site}."
+msgstr "Ninguna llave de acceso guardada coincide con {site}."
+
+#, python-brace-format
+msgid "Saved a passkey for {site} in {name}."
+msgstr "Se guardó una llave de acceso para {site} en «{name}»."
+
+msgid "Saved passkey"
+msgstr "Llave de acceso guardada"
+
+msgid "Sign in"
+msgstr "Iniciar sesión"
+
+msgid "Sign in to the site shown above with this passkey?"
+msgstr "¿Iniciar sesión en el sitio de arriba con esta llave de acceso?"
+
+msgid "Sign in with a passkey"
+msgstr "Iniciar sesión con una llave de acceso"
+
+msgid "The passkey could not be saved, so the website was told it failed."
+msgstr "No se pudo guardar la llave de acceso, así que se avisó al sitio web de que falló."
+
+#, python-brace-format
+msgid "This vault already has a passkey for that account on {site}."
+msgstr "Esta bóveda ya tiene una llave de acceso para esa cuenta en {site}."

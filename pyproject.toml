@@ -49,6 +49,7 @@ files = [
     "passkeys.py",
     "passkey_signing.py",
     "passkey_sites.py",
+    "passkey_requests.py",
     "folder_sync.py",
     "vault_sync.py",
     "browser_bridge.py",

@@ -113,6 +113,22 @@ class BrowserBridgeTests(unittest.TestCase):
         result = self.host_response(lambda origin: {'ok': False, 'error': 'cancelled'})
         self.assertEqual(result, {'ok': False, 'error': 'cancelled'})
 
+    def test_a_passkey_request_without_the_app_says_so(self):
+        request = browser_bridge.PasskeyRequest('passkey-get', 'https://example.com', {})
+        with patch.object(browser_bridge, 'request_app', return_value=None) as asked, \
+             patch.object(bridge, 'choose_login', side_effect=AssertionError('the host asked itself')):
+            self.assertEqual(bridge.answer(request), {'ok': False, 'error': 'app_not_running'})
+        asked.assert_called_once()
+        reply = {'ok': False, 'error': 'no_matching_passkey'}
+        with patch.object(browser_bridge, 'request_app', return_value=reply):
+            self.assertEqual(bridge.answer(request), reply)
+
+    def test_the_host_reads_a_passkey_request(self):
+        message = {'version': 2, 'action': 'passkey-create', 'origin': 'https://example.com', 'options': {'a': 'x' * 30000}}
+        payload = json.dumps(message).encode()
+        request = bridge.read_message(io.BytesIO(struct.pack('=I', len(payload)) + payload))
+        self.assertEqual(request, browser_bridge.PasskeyRequest('passkey-create', 'https://example.com', message['options']))
+
     def test_internal_exception_details_are_not_returned_to_browser(self):
         def fail(origin):
             raise RuntimeError('synthetic-private-secret')

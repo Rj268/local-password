@@ -2742,3 +2742,141 @@ class BrowserFillWindowTests(unittest.TestCase):
         self.assertEqual(len(self.prompts), 1)
         self.window.stop_browser_bridge()
         self.assertFalse((password_app.vault_path().parent / ".browser-bridge.key").exists())
+
+
+@unittest.skipUnless(os.environ.get("DISPLAY"), "needs a graphical session")
+class BrowserPasskeyWindowTests(unittest.TestCase):
+    """The running app creates passkeys and signs in with them for the browser extension."""
+
+    ORIGIN = "https://example.com"
+    setUp = BrowserFillWindowTests.setUp
+    tearDown = BrowserFillWindowTests.tearDown
+
+    def create_options(self, **changes):
+        options = {
+            "rp": {"id": "example.com", "name": "Example"},
+            "user": {"id": "dXNlci0x", "name": "synthetic-user", "displayName": "Synthetic"},
+            "challenge": "Y2hhbGxlbmdl",
+            "pubKeyCredParams": [{"type": "public-key", "alg": -7}],
+        }
+        options.update(changes)
+        return options
+
+    def ask(self, action, options, *passphrases, origin=None, approve=True):
+        from browser_bridge import PasskeyRequest
+
+        self.answers = iter(passphrases)
+        self.approvals = []
+
+        def approve_passkey(title, site, account, note, action_label, *, choices=None):
+            self.approvals.append((title, site, account, choices))
+            if not approve:
+                return None if choices else False
+            return 0 if choices else True
+
+        self.window._approve_passkey = approve_passkey
+        return self.window.answer_passkey_request(PasskeyRequest(action, origin or self.ORIGIN, options))
+
+    def saved_passkeys(self):
+        import passkeys
+
+        _key, items = password_app.open_vault("browser-passphrase")
+        return {item.name: passkeys.passkeys_of(item.extras) for item in items if passkeys.has_passkeys(item.extras)}
+
+    def test_a_passkey_is_created_saved_and_then_used_to_sign_in(self):
+        import hashlib
+
+        import passkey_signing
+
+        created = self.ask("passkey-create", self.create_options(), "browser-passphrase")
+        self.assertTrue(created["ok"], created)
+        self.assertEqual(self.approvals[0][1:3], (self.ORIGIN, "synthetic-user"))
+        saved = self.saved_passkeys()
+        self.assertEqual(list(saved), ["Example"])
+        passkey = saved["Example"][0]
+        self.assertEqual(created["credential"]["id"], passkey["credential_id"])
+        client = json.loads(passkey_signing.from_b64url(created["credential"]["response"]["clientDataJSON"]))
+        self.assertEqual((client["type"], client["origin"]), ("webauthn.create", self.ORIGIN))
+        self.assertIn("Example", self.window.status.get_text())
+
+        signed = self.ask("passkey-get", {"rpId": "example.com", "challenge": "c2lnbi1pbg"})
+        self.assertTrue(signed["ok"], signed)
+        self.assertEqual(len(self.prompts), 1)  # The browser session covers the second request.
+        self.assertEqual(self.approvals[0][3], ["Example — synthetic-user"])
+        response = signed["credential"]["response"]
+        auth_data = passkey_signing.from_b64url(response["authenticatorData"])
+        public_key = passkey_signing.private_key_of(passkey).public_key()
+        digest = hashlib.sha256(passkey_signing.from_b64url(response["clientDataJSON"])).digest()
+        self.assertTrue(passkey_signing.verify(public_key, auth_data, digest, passkey_signing.from_b64url(response["signature"])))
+        self.assertEqual(auth_data[32] & 0x04, 0)  # No passphrase for this request: not "user verified".
+        self.assertTrue(self.saved_passkeys()["Example"][0]["last_used"])
+
+    def test_a_site_that_requires_verification_asks_for_the_passphrase_again(self):
+        import passkey_signing
+
+        self.assertTrue(self.ask("passkey-create", self.create_options(), "browser-passphrase")["ok"])
+        signed = self.ask("passkey-get", {"rpId": "example.com", "challenge": "AAEC", "userVerification": "required"},
+                          "browser-passphrase")
+        self.assertEqual(len(self.prompts), 2)
+        auth_data = passkey_signing.from_b64url(signed["credential"]["response"]["authenticatorData"])
+        self.assertEqual(auth_data[32] & 0x04, 0x04)
+
+    def test_without_a_login_the_passkey_gets_its_own(self):
+        options = self.create_options(user={"id": "dXNlci0y", "name": "someone-new"})
+        self.assertTrue(self.ask("passkey-create", options, "browser-passphrase")["ok"])
+        self.assertEqual(list(self.saved_passkeys()), ["example.com"])
+
+    def test_cancel_saves_nothing_and_signs_nothing(self):
+        self.assertEqual(self.ask("passkey-create", self.create_options(), "browser-passphrase", approve=False),
+                         {"ok": False, "error": "cancelled"})
+        self.assertEqual(self.saved_passkeys(), {})
+        self.assertTrue(self.ask("passkey-create", self.create_options())["ok"])
+        self.assertEqual(self.ask("passkey-get", {"rpId": "example.com", "challenge": "AAEC"}, approve=False),
+                         {"ok": False, "error": "cancelled"})
+
+    def test_a_known_passkey_is_not_created_twice(self):
+        first = self.ask("passkey-create", self.create_options(), "browser-passphrase")
+        known = [{"type": "public-key", "id": first["credential"]["id"]}]
+        self.assertEqual(self.ask("passkey-create", self.create_options(excludeCredentials=known)),
+                         {"ok": False, "error": "passkey_exists"})
+        self.assertEqual(len(self.saved_passkeys()["Example"]), 1)
+
+    def test_another_site_is_refused_before_anything_is_asked(self):
+        for origin, options in (("https://evil.example", self.create_options()),
+                                ("https://example.com", self.create_options(rp={"id": "com", "name": "x"})),
+                                ("https://example.com", {"challenge": "AAEC"})):
+            with self.subTest(origin=origin, options=options):
+                self.assertEqual(self.ask("passkey-create", options, origin=origin), {"ok": False, "error": "passkey_refused"})
+        self.assertEqual(self.prompts, [])
+
+    def test_no_saved_passkey_is_reported(self):
+        self.assertEqual(self.ask("passkey-get", {"rpId": "example.com", "challenge": "AAEC"}, "browser-passphrase"),
+                         {"ok": False, "error": "no_matching_passkey"})
+        self.assertEqual(self.approvals, [])
+
+    def test_the_approval_window_shows_the_site_and_account(self):
+        seen = {}
+
+        def run(dialog, response):
+            texts = []
+            stack = list(dialog.get_content_area().get_children())
+            while stack:
+                child = stack.pop()
+                if isinstance(child, self.gtk.Label):
+                    texts.append(child.get_text())
+                if isinstance(child, self.gtk.ComboBoxText):
+                    seen["active"] = child.get_active_text()
+                if isinstance(child, self.gtk.Container):
+                    stack.extend(child.get_children())
+            seen["texts"] = texts
+            return response
+
+        with patch.object(self.gtk.Dialog, "run", lambda dialog: run(dialog, self.gtk.ResponseType.OK)):
+            self.assertTrue(self.window._approve_passkey("Create a passkey", self.ORIGIN, "ana", "note", "Create passkey"))
+            self.assertIn("Account: ana", seen["texts"])
+            self.assertEqual(self.window._approve_passkey("Sign in", self.ORIGIN, "", "note", "Sign in", choices=["A", "B"]), 0)
+        self.assertEqual(seen["active"], "A")
+        self.assertIn(self.ORIGIN, seen["texts"])
+        with patch.object(self.gtk.Dialog, "run", lambda dialog: run(dialog, self.gtk.ResponseType.CANCEL)):
+            self.assertFalse(self.window._approve_passkey("Create a passkey", self.ORIGIN, "ana", "note", "Create passkey"))
+            self.assertIsNone(self.window._approve_passkey("Sign in", self.ORIGIN, "", "note", "Sign in", choices=["A"]))

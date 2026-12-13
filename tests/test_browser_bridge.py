@@ -61,6 +61,49 @@ class ProtocolTests(unittest.TestCase):
             with self.subTest(reply=reply):
                 self.assertEqual(bridge.check_response(reply, origin), {"ok": False, "error": "request_failed"})
 
+    def test_passkey_requests_are_version_two_with_a_secure_origin(self):
+        options = {"challenge": "AAEC", "rpId": "example.com"}
+        for action in bridge.PASSKEY_ACTIONS:
+            for origin in ("https://example.com", "https://login.example.com:8443", "http://localhost:8080"):
+                message = {"version": 2, "action": action, "origin": origin, "options": options}
+                request = bridge.parse_request(json.dumps(message).encode())
+                self.assertEqual(request, bridge.PasskeyRequest(action, origin, options))
+                self.assertEqual(bridge.message_for(request), message)
+        for message in (
+            {"version": 1, "action": "passkey-get", "origin": "https://example.com", "options": options},
+            {"version": 2, "action": "passkey-get", "origin": "http://example.com", "options": options},
+            {"version": 2, "action": "passkey-get", "origin": "https://example.com:443", "options": options},
+            {"version": 2, "action": "passkey-get", "origin": "https://Example.com", "options": options},
+            {"version": 2, "action": "passkey-get", "origin": "https://example.com/", "options": options},
+            {"version": 2, "action": "passkey-get", "origin": "https://example.com", "options": []},
+            {"version": 2, "action": "passkey-get", "origin": "https://example.com"},
+            {"version": 2, "action": "passkey-get", "origin": "https://example.com", "options": options, "extra": 1},
+            {"version": 2, "action": "passkey-export", "origin": "https://example.com", "options": options},
+        ):
+            with self.subTest(message=message), self.assertRaises(ValueError):
+                bridge.parse_request(json.dumps(message).encode())
+
+    def test_passkey_replies_carry_a_credential_for_the_same_origin(self):
+        request = bridge.PasskeyRequest("passkey-get", "https://example.com", {})
+        credential = {"id": "AQID", "rawId": "AQID", "type": "public-key", "response": {"clientDataJSON": "e30"}}
+        good = {"ok": True, "origin": "https://example.com", "credential": credential}
+        self.assertEqual(bridge.check_response(good, request), good)
+        for error in ("passkey_exists", "no_matching_passkey", "passkey_refused", "cancelled"):
+            self.assertEqual(bridge.check_response({"ok": False, "error": error}, request), {"ok": False, "error": error})
+        for reply in (
+            dict(good, origin="https://evil.example"),
+            dict(good, credential=dict(credential, type="password")),
+            dict(good, credential=dict(credential, rawId="BBBB")),
+            dict(good, credential={k: v for k, v in credential.items() if k != "response"}),
+            dict(good, username="ana", password="pw"),
+            {"ok": True, "origin": "https://example.com", "username": "ana", "password": "pw"},
+            {"ok": False, "error": "something else"},
+        ):
+            with self.subTest(reply=reply):
+                self.assertEqual(bridge.check_response(reply, request), {"ok": False, "error": "request_failed"})
+        # A fill never accepts a passkey reply.
+        self.assertEqual(bridge.check_response(good, "https://example.com"), {"ok": False, "error": "request_failed"})
+
     def test_a_long_folder_falls_back_to_the_runtime_directory(self):
         with tempfile.TemporaryDirectory() as runtime:
             folder = Path("/" + "x" * 120)
@@ -100,6 +143,19 @@ class BridgeRoundTripTests(unittest.TestCase):
         self.assertEqual(first["password"], "pw-1")
         self.assertEqual(second["password"], "pw-2")
         self.assertEqual(self.calls, ["https://example.com"] * 2)
+
+    def test_a_passkey_request_reaches_the_running_app(self):
+        credential = {"id": "AQID", "rawId": "AQID", "type": "public-key", "response": {"clientDataJSON": "e30"}}
+
+        def handle(request):
+            self.calls.append(request)
+            return {"ok": True, "origin": request.origin, "credential": credential}
+
+        self.serve(handle)
+        request = bridge.PasskeyRequest("passkey-create", "https://example.com", {"challenge": "AAEC"})
+        reply = bridge.request_app(self.folder, request)
+        self.assertEqual(reply, {"ok": True, "origin": "https://example.com", "credential": credential})
+        self.assertEqual(self.calls, [request])
 
     def test_a_client_without_the_key_is_refused(self):
         self.serve(lambda origin: self.calls.append(origin))

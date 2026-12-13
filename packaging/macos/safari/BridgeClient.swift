@@ -13,7 +13,7 @@ import Foundation
 struct BridgeClient {
     static let socketName = ".browser-bridge.sock"
     static let keyName = ".browser-bridge.key"
-    static let maxRequest = 16 * 1024
+    static let maxRequest = 64 * 1024
     static let maxResponse = 1024 * 1024
     static let handshakeSeconds = 5
     /// A little longer than the app's own two-minute limit, as for the other browsers.

@@ -88,6 +88,7 @@ MSYS2_ARG_CONV_EXCL='*' python -m PyInstaller --noconfirm --windowed --onedir --
   --hidden-import passkeys \
   --hidden-import passkey_signing \
   --hidden-import passkey_sites \
+  --hidden-import passkey_requests \
   --hidden-import browser_bridge \
   --hidden-import browser_native \
   --hidden-import browser_setup \

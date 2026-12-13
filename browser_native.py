@@ -16,7 +16,8 @@ from i18n import _
 from recovery_words import holds_password
 import theme
 
-MAX_MESSAGE = 16 * 1024
+# A passkey request carries the site's options, with lists of credential IDs.
+MAX_MESSAGE = 64 * 1024
 
 
 def https_origin(value: str) -> str:
@@ -68,15 +69,9 @@ def read_message(stream):
     payload = stream.read(length)
     if len(payload) != length:
         raise ValueError('Incomplete message')
-    message = json.loads(payload)
-    if not isinstance(message, dict) or set(message) != {'version', 'action', 'origin'}:
-        raise ValueError('Invalid message')
-    if type(message['version']) is not int or message['version'] != 1 or message['action'] != 'fill':
-        raise ValueError('Unsupported request')
-    origin = https_origin(message['origin'])
-    if message['origin'] != origin:
-        raise ValueError('Expected a canonical origin')
-    return origin
+    import browser_bridge
+
+    return browser_bridge.parse_message(json.loads(payload))
 
 
 def write_message(stream, message):
@@ -217,15 +212,22 @@ def choose_login(origin):
     return {'ok': True, 'origin': origin, 'username': item.username, 'password': item.password}
 
 
-def answer(origin):
-    """The running app's reply, or this host's own unlock window when no app is listening."""
+def answer(request):
+    """The running app's reply, or this host's own unlock window when no app is listening.
+
+    Passkeys need the app: a new passkey is saved in the vault, and the app keeps the one
+    copy of the vault it writes to. So without it a passkey request gets app_not_running.
+    """
     import browser_bridge
     from vault_store import vault_path
 
-    response = browser_bridge.request_fill(vault_path().parent, origin)
+    if isinstance(request, browser_bridge.PasskeyRequest):
+        response = browser_bridge.request_app(vault_path().parent, request)
+        return response if response is not None else {'ok': False, 'error': 'app_not_running'}
+    response = browser_bridge.request_fill(vault_path().parent, request)
     if response is not None:
         return response
-    return choose_login(origin)
+    return choose_login(request)
 
 
 def main():
@@ -237,9 +239,9 @@ def main():
         msvcrt.setmode(sys.stdout.fileno(), os.O_BINARY)
     output = sys.stdout.buffer
     try:
-        origin = read_message(sys.stdin.buffer)
+        request = read_message(sys.stdin.buffer)
         with redirect_stdout(sys.stderr):
-            response = answer(origin)
+            response = answer(request)
     except Exception:
         response = {'ok': False, 'error': 'request_failed'}
     write_message(output, response)

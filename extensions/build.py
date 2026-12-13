@@ -30,7 +30,9 @@ DEVELOPMENT_KEY = (
 BROWSERS = ('chromium', 'firefox')
 # Safari loads the extension from inside the Mac app (packaging/macos/safari), so it gets a folder, not a store ZIP.
 SAFARI = 'safari'
-SCRIPTS = ('background.js', 'popup.html', 'popup.css', 'popup.js')
+SCRIPTS = ('background.js', 'popup.html', 'popup.css', 'popup.js', 'passkeys-page.js', 'passkeys-relay.js')
+# Asked for only when the user turns on passkeys in the popup (see background.js).
+PASSKEY_ORIGINS = ['https://*/*', 'http://localhost/*']
 ICON_SIZES = (16, 32, 48, 128)
 LOCALES = ('en', 'es')
 ZIP_TIME = (2026, 1, 1, 0, 0, 0)
@@ -49,6 +51,8 @@ def manifest(browser: str, *, store: bool = False) -> dict:
         'background': ({'service_worker': 'background.js'} if browser == 'chromium' else
                        {'scripts': ['background.js']}),
     }
+    # Optional: the browser asks the user only when they turn on passkeys (Safari's popup hides the switch).
+    result['optional_host_permissions'] = list(PASSKEY_ORIGINS)
     if browser == 'chromium' and not store:
         result['key'] = DEVELOPMENT_KEY
     if browser == 'firefox':

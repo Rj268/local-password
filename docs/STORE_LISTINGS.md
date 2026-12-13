@@ -47,6 +47,13 @@ do not take the development ID.
   page after the user approves them. It does not submit the form.
 - **nativeMessaging:** talks to the Local Password desktop app on the same
   computer, which holds the encrypted vault and asks the user to approve.
+- **Optional host permissions** (`https://*/*`, `http://localhost/*`, from
+  1.38.0): requested only when the user turns on **Passkeys** in the popup, and
+  removed when they turn it off. While granted, a content script in each top
+  frame wraps `navigator.credentials.create` and `get`, so a site's passkey
+  request can be answered by the desktop app after the user approves it there.
+  Requests the app does not answer go to the browser's own WebAuthn. The
+  scripts read no page content and send nothing over the network.
 - **Remote code:** No. All code ships in the package; there is no `eval`,
   remote script or network request.
 - **Data usage:** tick **Authentication information** only. The extension
@@ -69,6 +76,12 @@ do not take the development ID.
 ### Firefox Add-ons
 
 - The manifest declares `data_collection_permissions: none`.
+- From 1.38.0 the manifest also has `optional_host_permissions`, asked for only
+  when the user turns on **Passkeys**. Reviewer note: "All-websites access is
+  optional and off by default. It is requested only when the user turns on
+  Passkeys, and lets a content script hand a page's WebAuthn passkey request to
+  the Local Password desktop app on the same computer through native messaging.
+  Nothing is sent over the network."
 - **Source code:** the ZIP is the source. Nothing is bundled, minified or
   generated except `manifest.json`, which `extensions/build.py` writes.
 - **Categories:** Privacy & Security.

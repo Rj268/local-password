@@ -55,3 +55,26 @@ button.addEventListener("click", async () => {
   const current = await api.runtime.sendMessage({action: "status"}).catch(() => null);
   showPending(current?.pending === true);
 });
+
+// Passkeys are off until the user turns them on here. Turning them on asks the browser for
+// access to all websites, which the background needs to answer pages' passkey requests.
+const PASSKEY_ORIGINS = ["https://*/*", "http://localhost/*"];
+const passkeys = document.getElementById("passkeys");
+const passkeysToggle = document.getElementById("passkeys-toggle");
+if (!SAFARI && api.permissions && api.scripting?.registerContentScripts) {
+  passkeys.hidden = false;
+  api.permissions.contains({origins: PASSKEY_ORIGINS})
+    .then(enabled => { passkeysToggle.checked = enabled; }).catch(() => {});
+  passkeysToggle.addEventListener("change", async () => {
+    const wanted = passkeysToggle.checked;
+    try {
+      // Must run straight from the click, so the browser shows its permission prompt.
+      const done = wanted ? await api.permissions.request({origins: PASSKEY_ORIGINS})
+        : await api.permissions.remove({origins: PASSKEY_ORIGINS});
+      if (!done) passkeysToggle.checked = !wanted;
+      status.textContent = t(passkeysToggle.checked ? "passkeysOn" : "passkeysOff");
+    } catch {
+      passkeysToggle.checked = !wanted;
+    }
+  });
+}

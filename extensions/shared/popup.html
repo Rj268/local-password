@@ -7,5 +7,9 @@
 <button id="fill" data-i18n="popupFill">Choose saved login</button>
 <button id="cancel" data-i18n="popupCancel" hidden>Cancel pending request</button>
 <p id="status" role="status" data-i18n="popupIntro">Unlock and choose a login in the Local Password window. Passwords stay on this computer.</p>
+<section id="passkeys" hidden>
+<label><input type="checkbox" id="passkeys-toggle"> <span data-i18n="passkeysToggle">Use Local Password for passkeys</span></label>
+<p class="hint" id="passkeys-hint" data-i18n="passkeysHint">Websites' passkey requests go to the Local Password app, which must be open. Turning this on asks for access to all websites.</p>
+</section>
 </main>
 <script src="popup.js"></script></body></html>

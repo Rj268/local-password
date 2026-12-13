@@ -57,6 +57,7 @@ install -m 0644 \
   "$ROOT/passkeys.py" \
   "$ROOT/passkey_signing.py" \
   "$ROOT/passkey_sites.py" \
+  "$ROOT/passkey_requests.py" \
   "$ROOT/browser_bridge.py" \
   "$ROOT/browser_native.py" \
   "$ROOT/browser_setup.py" \

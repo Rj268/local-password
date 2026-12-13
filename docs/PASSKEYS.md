@@ -32,8 +32,7 @@ typed password today.
 
 | Release | What ships | Platforms |
 | --- | --- | --- |
-| 1.38.0 | This vault format in both apps, with merge and the shared vectors. Android creates and uses passkeys through Credential Manager. The desktop app lists passkeys on their logins and can delete them. | Android 14 and later; desktop shows them |
-| 1.39.0 | The browser extension creates and uses passkeys through the desktop app, after the user turns passkeys on and grants the extension access to all websites. | Chrome, Edge, Brave and Firefox on Windows, macOS and Linux |
+| 1.38.0 | This vault format in both apps, with merge and the shared vectors. Android creates and uses passkeys through Credential Manager. Both apps list passkeys on their logins and can delete them. The browser extension creates and uses passkeys through the desktop app, after the user turns passkeys on and grants the extension access to all websites. | Android 14 and later; Chrome, Edge, Brave and Firefox on Windows, macOS and Linux |
 | Later | System-wide passkeys on Windows 11 through its plugin passkey manager API (needs the Microsoft Store package); on macOS through an AutoFill credential provider extension (needs a Swift app extension); Safari; moving passkeys to and from other managers with the FIDO Credential Exchange Format. Each is decided separately. | |
 
 ## In the vault
@@ -243,7 +242,7 @@ the AAGUID, "multi-device, backed up", a zero counter, and refusal for another
   vault module), `PasskeyProviderService.kt`, `PasskeyActivity.kt`,
   `PasskeySessions.kt` and `PasskeyProvider.kt` in the app.
 
-## Browser extension and desktop (1.39.0)
+## Browser extension and desktop (1.38.0)
 
 - **Access:** the extension installs with today's permissions. Passkeys are
   off until the user turns them on in the extension, which then asks the browser
@@ -264,6 +263,57 @@ the AAGUID, "multi-device, backed up", a zero counter, and refusal for another
 - **Private keys never leave the desktop app.** The extension gets only the
   public results: credential ID, client data, authenticator data, signature
   or attestation object.
+
+The desktop side is built in `passkey_requests.py` (the same request rules as
+Android's `PasskeyRequests.kt`), `browser_bridge.py` and `browser_native.py`:
+
+- Messages are `{"version": 2, "action": "passkey-create" | "passkey-get",
+  "origin", "options"}`, where `options` is the page's WebAuthn options as JSON.
+  Fill stays version 1. The origin must be canonical and secure (`https`, or
+  `http` on `localhost`); requests are up to 64 KiB.
+- Passkeys need the running desktop app: it holds the one copy of the vault that
+  is written to. With no app listening, the helper answers `app_not_running`
+  instead of opening its own unlock window.
+- The app checks the site before asking anything (`passkey_refused`), then
+  unlocks with the same ten-minute browser session as fill. A site that asks for
+  `userVerification: "required"` gets the passphrase asked again for that
+  request; only a request where the passphrase was entered sets the "user
+  verified" flag.
+- Creating shows the site, the account and where the passkey is saved (the
+  login for the same site and user name, or a new passkey-only login), and
+  saves the vault before the answer goes back. A passkey the site already lists
+  in `excludeCredentials` gives `passkey_exists`.
+- Signing in lists the site's passkeys (only those in `allowCredentials` when it
+  names some), signs with the one chosen and records its last use. No match gives
+  `no_matching_passkey`.
+- The client data is made by the app from the browser-reported origin and the
+  challenge; the page never supplies it.
+
+The extension side is in `extensions/shared/`:
+
+- `popup.html` and `popup.js` hold the **Passkeys** switch. Turning it on asks
+  the browser for `optional_host_permissions` (`https://*/*` and
+  `http://localhost/*`); turning it off removes them. Safari does not show the
+  switch.
+- `background.js` registers two content scripts only while that access is
+  granted, and unregisters them when it is taken away: `passkeys-page.js` in the
+  page's own JavaScript world, which wraps `navigator.credentials.create` and
+  `get`, and `passkeys-relay.js` in the extension's isolated world, which passes
+  requests on. Both run in the top frame only, at `document_start`.
+- The page script hands public-key requests to Local Password and leaves the
+  rest to the browser: password and federated requests, conditional
+  (`mediation: "conditional"`) requests, and creation that asks for a
+  `cross-platform` authenticator. If Local Password does not answer (the app is
+  closed, the user cancels, there is no matching passkey), the request goes on
+  to the browser's own WebAuthn, so security keys and the browser's own passkeys
+  keep working. Only `passkey_exists` is returned to the page, as the
+  `InvalidStateError` the WebAuthn standard asks for.
+- The background takes the origin from the message's sender (the tab), accepts
+  only the top frame and secure origins, allows one request at a time, and drops
+  an answer whose origin differs from the request's.
+- `extensions/test-passkeys.cjs` tests these pieces in Node, and
+  `extensions/e2e/passkeys.test.cjs` loads the extension in real Chromium,
+  creates a passkey on a test page, signs in and checks the signature.
 
 ## Checking the site
 
