@@ -169,6 +169,25 @@ class ListingTextTests(unittest.TestCase):
             with self.subTest(locale=locale):
                 self.assertLessEqual(len(text(LISTING / locale / "description.txt")), 16000)
 
+    def test_app_store_texts_fit_app_store_limits(self) -> None:
+        doc = text(ROOT / "docs/STORE_LISTINGS.md")
+        section = doc.split("## App Store (iPhone)", 1)[1].split("\n## ", 1)[0]
+        limits = {"Subtitle": 30, "Promotional text": 170, "Keywords": 100}
+        for row in section.splitlines():
+            cells = [cell.strip() for cell in row.strip().strip("|").split("|")]
+            label = re.sub(r"\s*\(\d+\)$", "", cells[0])
+            if label in limits and len(cells) == 3:
+                for language, value in zip(("en", "es"), cells[1:]):
+                    with self.subTest(field=label, language=language):
+                        self.assertLessEqual(len(value), limits[label])
+                        self.assertNotIn(" ,", value)
+        descriptions = re.findall(r"### App Store description \((English|Spanish)\)\n\n```\n(.*?)```", section, re.S)
+        self.assertEqual([language for language, _ in descriptions], ["English", "Spanish"])
+        for language, body in descriptions:
+            with self.subTest(description=language):
+                self.assertLessEqual(len(body.strip()), 4000)
+                self.assertNotRegex(body.lower(), r"\baudited\b|military.grade|unhackable|auditad[ao]")
+
     def test_spanish_listings_say_the_apps_are_in_spanish(self) -> None:
         self.assertIn("está en español e inglés", text(PLAY / "es-419/full_description.txt"))
         self.assertNotIn("interfaz de la extensión y de la app de escritorio está en inglés", text(LISTING / "es/description.txt"))

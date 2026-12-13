@@ -12,6 +12,7 @@ Search engines, directories and announcement posts are in
 | Firefox Add-ons (AMO) | `dist/extensions/store/local-password-firefox-VERSION.zip` | `extensions/store/listing/` |
 | Google Play | the signed release AAB from `docs/BUILDING.md` | `android/fastlane/metadata/android/` |
 | Microsoft Store | the `LocalPassword-microsoft-store` artifact of the Windows CI job ([packaging/windows/msix](../packaging/windows/msix/README.md)) | [below](#microsoft-store) |
+| App Store (iPhone) | uploaded to TestFlight by `.github/workflows/ios-testflight.yml` ([docs/IOS.md](IOS.md#testflight)) | [below](#app-store-iphone) |
 
 Build the extension packages with `python3 extensions/build.py`. The same
 sources always produce byte-identical ZIPs. `tests/test_store_packages.py`
@@ -216,6 +217,111 @@ Local Password genera contraseñas seguras y frases de contraseña, y guarda tus
 
 Local Password es gratis y de código abierto con licencia MIT. El código fuente, la política de privacidad y las notas de seguridad están en https://localpassword.org/es/.
 ```
+
+## App Store (iPhone)
+
+Not submitted yet. The texts below describe only what the iPhone app does today; recheck
+them against [docs/IOS.md](IOS.md) before each submission. `tests/test_store_packages.py`
+checks the App Store length limits.
+
+- **Name:** Local Password
+- **Category:** Productivity (secondary: Utilities)
+- **Price:** Free. No in-app purchases.
+- **Support URL:** https://localpassword.org/ **Marketing URL:** https://localpassword.org/
+- **Privacy policy URL:** https://github.com/Rj268/local-password/blob/main/PRIVACY.md
+- **Copyright:** 2026 Ronnie Samuel
+- **Age rating:** answer "None" to every content question; the app has no web browsing of its
+  own and no user-generated content shared with others.
+- **App Privacy:** **Data Not Collected.** The vault stays on the device. The breach check
+  the user starts sends a 5-character SHA-1 prefix that Have I Been Pwned answers at once;
+  nothing is kept for the developer, so under Apple's definition nothing is collected.
+  The privacy manifests say the same ([docs/IOS.md](IOS.md#privacy-manifest)).
+- **Sign-in for App Review:** none needed; the reviewer creates a vault on first launch.
+- **Review notes:** "Local Password is an offline password manager. Create a vault with any
+  passphrase of 12 or more characters on first launch; the app shows a recovery key once. To
+  try AutoFill, turn on Local Password in Settings → General → AutoFill & Passwords. The app
+  uses the network only for Wi-Fi transfer between the user's own devices and an optional
+  breach check the user starts."
+
+### Subtitle, promotional text and keywords
+
+| | English | Spanish |
+| --- | --- | --- |
+| Subtitle (30) | Offline vault. No account. | Bóveda sin conexión ni cuenta |
+| Promotional text (170) | Your logins in an encrypted vault on your iPhone. No account, no server, no ads. Fill passwords, two-step codes and passkeys with AutoFill. | Tus inicios de sesión en una bóveda cifrada en tu iPhone. Sin cuenta, sin servidor y sin anuncios. Rellena contraseñas, códigos y llaves de acceso con Autorrelleno. |
+| Keywords (100) | password manager,passkeys,offline,vault,generator,passphrase,2FA,autofill,open source,private | gestor de contraseñas,llaves de acceso,sin conexión,bóveda,generador,2FA,autorrelleno,privado |
+
+### App Store description (English)
+
+```
+Local Password keeps your logins in an encrypted vault on your iPhone. There is no account to create, no Local Password server, and no ads, analytics or tracking. The app is in English and Spanish and follows your iPhone's language.
+
+WHAT IT DOES
+• Generate strong passwords or word passphrases, with the length and characters you choose.
+• Save logins with a username, website, notes, category and an optional two-factor (TOTP) key, and see the current code.
+• AutoFill passwords, two-step codes and passkeys in Safari and other apps. You unlock with Face ID or your passphrase before anything is filled.
+• Save new passkeys and sign in with them, kept in your encrypted vault.
+• Save recovery words, such as a wallet seed phrase. They are never offered in AutoFill.
+• Search, favorites, categories, archived logins and password history.
+• Security checkup: weak, reused and older passwords, worked out on the iPhone.
+• Optional breach check: when you start it, the app asks Have I Been Pwned whether your passwords appear in known leaks. Only the first five characters of each password's SHA-1 hash are sent, never the password.
+• Copied passwords expire from the clipboard after a delay you choose.
+• Import a CSV export from another password manager, with a report of what was added, renamed or skipped, and export to CSV.
+• Automatic encrypted backups, daily and before each import, with Restore.
+
+USE IT ON MORE THAN ONE DEVICE
+• Sync folder: choose a folder in iCloud Drive or another Files location that your devices share. Each device writes its own encrypted file there and merges the others'. Your passphrase is never written to the folder.
+• Wi-Fi transfer: send the encrypted vault to another device on the same network, checked with a pairing code.
+• Works with the Local Password apps for Android, Windows, macOS and Linux, which open the same vault.
+
+YOUR RECOVERY KEY
+When you create the vault, you get a recovery key, shown once. Either the passphrase or the recovery key opens the vault. If you lose both, nobody can recover your passwords, including the developer.
+
+PRIVACY
+• Your passwords are not sent to the developer or anyone else.
+• The app uses the network only for Wi-Fi transfers between your own devices and for the breach check you start yourself.
+• Open source under the MIT License: https://github.com/Rj268/local-password
+• No independent security audit has been published yet.
+```
+
+### App Store description (Spanish)
+
+```
+Local Password guarda tus inicios de sesión en una bóveda cifrada en tu iPhone. No hay cuenta que crear, no hay servidor de Local Password y no hay anuncios, analíticas ni rastreo. La app está en inglés y en español y sigue el idioma de tu iPhone.
+
+QUÉ HACE
+• Genera contraseñas seguras o frases de contraseña con palabras, con la longitud y los caracteres que elijas.
+• Guarda inicios de sesión con usuario, sitio web, notas, categoría y una clave de dos pasos (TOTP) opcional, y muestra el código actual.
+• Rellena contraseñas, códigos de dos pasos y llaves de acceso con Autorrelleno en Safari y otras apps. Desbloqueas con Face ID o tu frase de contraseña antes de que se rellene nada.
+• Guarda nuevas llaves de acceso e inicia sesión con ellas, dentro de tu bóveda cifrada.
+• Guarda palabras de recuperación, como la frase semilla de una cartera. Nunca se ofrecen en Autorrelleno.
+• Búsqueda, favoritos, categorías, inicios de sesión archivados e historial de contraseñas.
+• Revisión de seguridad: contraseñas débiles, repetidas y antiguas, calculadas en el iPhone.
+• Comprobación de filtraciones opcional: cuando la inicias, la app pregunta a Have I Been Pwned si tus contraseñas aparecen en filtraciones conocidas. Solo se envían los cinco primeros caracteres del hash SHA-1 de cada contraseña, nunca la contraseña.
+• Las contraseñas copiadas caducan del portapapeles tras el tiempo que elijas.
+• Importa un CSV exportado de otro gestor de contraseñas, con un informe de lo añadido, renombrado u omitido, y exporta a CSV.
+• Copias de seguridad cifradas automáticas, a diario y antes de cada importación, con Restaurar.
+
+ÚSALA EN MÁS DE UN DISPOSITIVO
+• Carpeta de sincronización: elige una carpeta en iCloud Drive u otra ubicación de Archivos que compartan tus dispositivos. Cada dispositivo escribe ahí su propio archivo cifrado y combina los de los demás. Tu frase de contraseña nunca se escribe en la carpeta.
+• Transferencia por Wi-Fi: envía la bóveda cifrada a otro dispositivo de la misma red, comprobada con un código de emparejamiento.
+• Funciona con las apps de Local Password para Android, Windows, macOS y Linux, que abren la misma bóveda.
+
+TU CLAVE DE RECUPERACIÓN
+Al crear la bóveda recibes una clave de recuperación, que se muestra una sola vez. La frase de contraseña o la clave de recuperación abren la bóveda. Si pierdes las dos, nadie puede recuperar tus contraseñas, ni siquiera el desarrollador.
+
+PRIVACIDAD
+• Tus contraseñas no se envían al desarrollador ni a nadie más.
+• La app usa la red solo para transferencias por Wi-Fi entre tus propios dispositivos y para la comprobación de filtraciones que inicias tú.
+• Código abierto con licencia MIT: https://github.com/Rj268/local-password
+• Todavía no se ha publicado ninguna auditoría de seguridad independiente.
+```
+
+### Screenshots
+
+The iPhone CI job saves walkthrough screenshots in English and Spanish (`build/ios-screens`).
+App Store Connect needs 6.9-inch iPhone screenshots (1320 × 2868 or 1290 × 2796); take them
+from a TestFlight build or a 6.9-inch Simulator with a made-up vault.
 
 ## Google Play
 
