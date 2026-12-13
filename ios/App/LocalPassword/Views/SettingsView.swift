@@ -35,7 +35,7 @@ struct SettingsView: View {
                 Section {
                     Picker("Clear copied text after", selection: $model.clipboardSeconds) {
                         ForEach(Clipboard.choices, id: \.self) { seconds in
-                            Text(seconds == 0 ? "Never" : "\(seconds) seconds").tag(seconds)
+                            Text(clipboardLabel(seconds)).tag(seconds)
                         }
                     }
                 } header: {
@@ -57,8 +57,7 @@ struct SettingsView: View {
                     Text("Vault file")
                 } footer: {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("The exported file stays encrypted. Keep a copy somewhere safe: this app leaves the vault "
-                            + "out of iCloud and computer backups.")
+                        Text("The exported file stays encrypted. Keep a copy somewhere safe: this app leaves the vault out of iCloud and computer backups.")
                         MessageText(text: message, isError: false)
                     }
                 }
@@ -83,11 +82,11 @@ struct SettingsView: View {
                     Button("Done") { dismiss() }
                 }
             }
-            .fileExporter(isPresented: $exporting, document: document, contentType: .data,
+            .fileExporter(isPresented: $exporting, document: document, contentType: .localPasswordVault,
                           defaultFilename: "Local Password.vault") { result in
-                if case .success = result { message = "Exported the vault file." }
+                if case .success = result { message = String(localized: "Exported the vault file.") }
             }
-            .fileImporter(isPresented: $importing, allowedContentTypes: [.data]) { result in
+            .fileImporter(isPresented: $importing, allowedContentTypes: [.localPasswordVault, .data]) { result in
                 if case .success(let url) = result { fileToOpen = PickedFile(url: url) }
             }
             .sheet(item: $fileToOpen) { picked in
@@ -96,11 +95,15 @@ struct SettingsView: View {
         }
     }
 
+    private func clipboardLabel(_ seconds: Int) -> LocalizedStringKey {
+        seconds == 0 ? "Never" : "\(seconds) seconds"
+    }
+
     private var appVersion: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
     }
 
-    private func lockLabel(_ seconds: Int) -> String {
+    private func lockLabel(_ seconds: Int) -> LocalizedStringKey {
         switch seconds {
         case 0: return "Immediately"
         case 60: return "After 1 minute"

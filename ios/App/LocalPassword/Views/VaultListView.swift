@@ -26,8 +26,7 @@ struct VaultListView: View {
             List {
                 if model.isReadOnly {
                     Section {
-                        Text("This vault opens read only because it was made by an older version. Open it once in "
-                            + "the computer app to add a recovery key, then copy it here again.")
+                        Text("This vault opens read only because it was made by an older version. Open it once in the computer app to add a recovery key, then copy it here again.")
                             .font(.callout)
                     }
                 }
@@ -37,7 +36,11 @@ struct VaultListView: View {
                 }
                 let others = matching.filter { !$0.favorite && !$0.archived }
                 if !others.isEmpty {
-                    Section(favorites.isEmpty ? "" : "Logins") { rows(others) }
+                    Section {
+                        rows(others)
+                    } header: {
+                        if !favorites.isEmpty { Text("Logins") }
+                    }
                 }
                 let archived = matching.filter(\.archived)
                 if !archived.isEmpty {

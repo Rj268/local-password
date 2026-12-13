@@ -35,7 +35,7 @@ struct EntryDetailView: View {
         Form {
             if !item.username.isEmpty {
                 Section("Username") {
-                    copyRow(item.username, label: "username")
+                    copyRow(item.username, label: "Copy username")
                 }
             }
             Section("Password") {
@@ -56,17 +56,17 @@ struct EntryDetailView: View {
                         .buttonStyle(.borderless)
                         .accessibilityLabel(showPassword ? "Hide password" : "Show password")
                     }
-                    Button("Copy password") { copy(item.password, "password") }
+                    Button("Copy password") { copy(item.password) }
                         .accessibilityIdentifier("copyPassword")
                     let bits = Generator.passwordStrengthBits(item.password)
-                    Text("\(Generator.tier(bits).rawValue) password, about \(Int(bits.rounded())) bits")
+                    Text("Password strength: \(Generator.tier(bits).title), about \(Int(bits.rounded())) bits")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
             }
             if !item.url.isEmpty {
                 Section("Website") {
-                    copyRow(item.url, label: "website")
+                    copyRow(item.url, label: "Copy website")
                 }
             }
             let passkeys = Passkeys.passkeys(in: item.extras)
@@ -75,10 +75,9 @@ struct EntryDetailView: View {
                     ForEach(passkeys.indices, id: \.self) { index in
                         let passkey = passkeys[index]
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Passkey: \(passkey["user_name"]?.stringValue ?? "") on "
-                                + "\(passkey["rp_id"]?.stringValue ?? "")")
+                            Text("Passkey: \(passkey["user_name"]?.stringValue ?? "") on \(passkey["rp_id"]?.stringValue ?? "")")
                             if let created = passkey["created"]?.stringValue, !created.isEmpty {
-                                Text("Created " + String(created.prefix(10))).font(.footnote).foregroundStyle(.secondary)
+                                Text("Created \(String(created.prefix(10)))").font(.footnote).foregroundStyle(.secondary)
                             }
                         }
                     }
@@ -100,7 +99,7 @@ struct EntryDetailView: View {
                             Text(String(repeating: "•", count: 8)).font(.body.monospaced())
                             Spacer()
                             Text(String(revision.replacedAt.prefix(10))).font(.footnote).foregroundStyle(.secondary)
-                            Button("Copy") { copy(revision.password, "previous password") }
+                            Button("Copy") { copy(revision.password) }
                                 .buttonStyle(.borderless)
                         }
                     }
@@ -156,24 +155,25 @@ struct EntryDetailView: View {
         }
     }
 
-    private func copyRow(_ value: String, label: String) -> some View {
+    private func copyRow(_ value: String, label: LocalizedStringKey) -> some View {
         HStack {
             Text(value).textSelection(.enabled)
             Spacer()
             Button {
-                copy(value, label)
+                copy(value)
             } label: {
                 Image(systemName: "doc.on.doc")
             }
             .buttonStyle(.borderless)
-            .accessibilityLabel("Copy \(label)")
+            .accessibilityLabel(label)
         }
     }
 
-    private func copy(_ value: String, _ label: String) {
+    private func copy(_ value: String) {
         model.copy(value)
         let seconds = model.clipboardSeconds
-        copied = seconds > 0 ? "Copied the \(label). It is cleared from the clipboard after \(seconds) seconds."
-            : "Copied the \(label)."
+        copied = seconds > 0
+            ? String(localized: "Copied. It is cleared from the clipboard after \(seconds) seconds.")
+            : String(localized: "Copied.")
     }
 }

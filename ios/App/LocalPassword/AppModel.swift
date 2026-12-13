@@ -22,6 +22,8 @@ final class AppModel {
     private(set) var hidesContent = false
     /// A short message for the person, such as why Face ID was turned off.
     var notice: String?
+    /// A .vault file sent to the app by AirDrop or opened from Files, waiting for its secret.
+    var openedFile: PickedFile?
 
     private var vault: OpenVault?
     private var leftAt: Date?
@@ -92,16 +94,14 @@ final class AppModel {
     func unlockWithBiometrics() async {
         guard biometricsEnabled, screen == .locked else { return }
         do {
-            let key = try await BiometricKey.read(reason: "Unlock your vault")
+            let key = try await BiometricKey.read(reason: String(localized: "Unlock your vault"))
             show(try Vault.open(dataKey: key, file: try VaultFile.read()))
         } catch BiometricKey.Failure.missing {
             turnOffBiometrics()
-            notice = "Face ID unlock was turned off because the faces or fingers on this iPhone changed. "
-                + "Unlock with your passphrase, then turn it on again in Settings."
+            notice = String(localized: "Face ID unlock was turned off because the faces or fingers on this iPhone changed. Unlock with your passphrase, then turn it on again in Settings.")
         } catch VaultError.wrongSecret {
             turnOffBiometrics()
-            notice = "The vault's passphrase changed, so Face ID unlock was turned off. "
-                + "Unlock with your passphrase, then turn it on again in Settings."
+            notice = String(localized: "The vault's passphrase changed, so Face ID unlock was turned off. Unlock with your passphrase, then turn it on again in Settings.")
         } catch {
             // Cancelled, or Face ID did not match: the passphrase field is still there.
         }
@@ -164,8 +164,7 @@ final class AppModel {
         guard let vault else { throw VaultError.readOnly }
         if vault.isReadOnly {
             throw VaultError.invalid(
-                "This vault was made by an older version and opens read only. Open it once in the computer app "
-                    + "to add a recovery key, then copy it here again.")
+                String(localized: "This vault was made by an older version and opens read only. Open it once in the computer app to add a recovery key, then copy it here again."))
         }
         try VaultFile.write(try Vault.save(vault, items: next))
         items = next
@@ -189,11 +188,11 @@ final class AppModel {
         }
         guard let vault, !vault.isReadOnly else { return }
         do {
-            try await BiometricKey.confirm(reason: "Turn on Face ID unlock")
+            try await BiometricKey.confirm(reason: String(localized: "Turn on Face ID unlock"))
             try BiometricKey.store(vault.dataKey)
             biometricsEnabled = true
         } catch {
-            notice = "Face ID unlock could not be turned on."
+            notice = String(localized: "Face ID unlock could not be turned on.")
         }
     }
 

@@ -9,6 +9,13 @@ struct GeneratorView: View {
 
     private enum Kind: String, CaseIterable {
         case characters = "Characters", words = "Words"
+
+        var title: LocalizedStringKey {
+            switch self {
+            case .characters: "Characters"
+            case .words: "Words"
+            }
+        }
     }
 
     @AppStorage("generator.kind") private var kind = Kind.characters
@@ -30,7 +37,7 @@ struct GeneratorView: View {
         Form {
             Section {
                 Picker("Kind", selection: $kind) {
-                    ForEach(Kind.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                    ForEach(Kind.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented)
             }
@@ -44,7 +51,7 @@ struct GeneratorView: View {
                     .accessibilityValue(value)
                 ProgressView(value: Generator.meterFraction(bits))
                     .tint(bits >= Generator.strongBits ? .green : .orange)
-                Text("\(Generator.tier(bits).rawValue), about \(Int(bits.rounded())) bits")
+                Text("\(Generator.tier(bits).title), about \(Int(bits.rounded())) bits")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             } footer: {

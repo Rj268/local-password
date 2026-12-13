@@ -67,4 +67,98 @@ public enum Passkeys {
     public static func entryIsPasskeyOnly(_ entry: [String: JSONValue]) -> Bool {
         entry["password"] == .string("") && hasPasskeys(entry)
     }
+
+    // MARK: Merging, for sync
+
+    static let maxPasskeys = 50
+    static let maxDeleted = 100
+
+    /// credential_id to when it was deleted, from the entry's deletion records.
+    static func deletions(in extras: [String: JSONValue]) -> [String: String] {
+        var found: [String: String] = [:]
+        for row in extras[deletedKey]?.arrayValue ?? [] {
+            guard let object = row.objectValue else { continue }
+            let credential = object["credential_id"]
+            let deletedAt = object["deleted_at"] ?? .string("")
+            guard isBase64Url(credential, limit: maxIdLength), let id = credential?.stringValue,
+                  let when = deletedAt.stringValue else { continue }
+            found[id] = Ordering.later(found[id] ?? "", when)
+        }
+        return found
+    }
+
+    static func deletionRows(_ deleted: [String: String]) -> JSONValue {
+        let rows = deleted.sorted { left, right in
+            left.value != right.value ? Ordering.less(right.value, left.value) : Ordering.less(right.key, left.key)
+        }
+        .prefix(maxDeleted)
+        .map { JSONValue.object(["credential_id": .string($0.key), "deleted_at": .string($0.value)]) }
+        return .array(Array(rows))
+    }
+
+    /// The passkey parts of one login merged from several versions, best version first:
+    /// "passkeys" and "passkeys_deleted", each present only when its list is not empty.
+    /// Passkeys are the union by credential_id, taken from the first version that has them,
+    /// with the latest last_used; a deleted credential_id is left out. The list is ordered by
+    /// created, then credential_id, so every device writes the same one. As Passkeys.kt.
+    static func mergeExtras(_ versions: [[String: JSONValue]]) -> [String: JSONValue] {
+        var deleted: [String: String] = [:]
+        var order: [String] = []
+        var chosen: [String: [String: JSONValue]] = [:]
+        for version in versions {
+            for (credential, when) in deletions(in: version) {
+                deleted[credential] = Ordering.later(deleted[credential] ?? "", when)
+            }
+            for passkey in passkeys(in: version) {
+                guard let credential = passkey["credential_id"]?.stringValue else { continue }
+                if var kept = chosen[credential] {
+                    let used = passkey["last_used"]?.stringValue ?? ""
+                    if Ordering.less(kept["last_used"]?.stringValue ?? "", used) {
+                        kept["last_used"] = .string(used)
+                        chosen[credential] = kept
+                    }
+                } else {
+                    chosen[credential] = passkey
+                    order.append(credential)
+                }
+            }
+        }
+        let keys = order.filter { deleted[$0] == nil }.compactMap { chosen[$0] }
+            .enumerated()
+            .sorted { left, right in
+                let leftCreated = left.element["created"]?.stringValue ?? ""
+                let rightCreated = right.element["created"]?.stringValue ?? ""
+                if leftCreated != rightCreated { return Ordering.less(leftCreated, rightCreated) }
+                let leftId = left.element["credential_id"]?.stringValue ?? ""
+                let rightId = right.element["credential_id"]?.stringValue ?? ""
+                if leftId != rightId { return Ordering.less(leftId, rightId) }
+                return left.offset < right.offset
+            }
+            .prefix(maxPasskeys)
+            .map { JSONValue.object($0.element) }
+        var merged: [String: JSONValue] = [:]
+        if !keys.isEmpty { merged[passkeysKey] = .array(Array(keys)) }
+        if !deleted.isEmpty { merged[deletedKey] = deletionRows(deleted) }
+        return merged
+    }
+
+    /// extras with its passkey lists replaced by mergeExtras(versions).
+    static func withMerged(_ extras: [String: JSONValue], versions: [[String: JSONValue]]) -> [String: JSONValue] {
+        guard versions.contains(where: { $0[passkeysKey] != nil || $0[deletedKey] != nil }) else { return extras }
+        var result = extras.filter { $0.key != passkeysKey && $0.key != deletedKey }
+        for (key, value) in mergeExtras(versions) { result[key] = value }
+        return result
+    }
+}
+
+/// String order as Kotlin compares strings (UTF-16 code units), so sync picks the same
+/// winner on every device. Stamps are ASCII, where this is plain alphabetical order.
+enum Ordering {
+    static func less(_ left: String, _ right: String) -> Bool {
+        left.utf16.lexicographicallyPrecedes(right.utf16)
+    }
+
+    static func later(_ left: String, _ right: String) -> String {
+        less(left, right) ? right : left
+    }
 }

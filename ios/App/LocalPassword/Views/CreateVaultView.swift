@@ -31,12 +31,11 @@ struct CreateVaultView: View {
 
     // MARK: Passphrase
 
-    private var problem: String? { PassphrasePolicy.problem(passphrase) }
+    private var problem: String? { PassphrasePolicy.problem(passphrase).map(KitText.translate) }
 
     @ViewBuilder private var passphraseStep: some View {
         Section {
-            Text("The passphrase unlocks the vault. Nobody can reset it, so pick one you will remember. "
-                + "Four or more random words work well.")
+            Text("The passphrase unlocks the vault. Nobody can reset it, so pick one you will remember. Four or more random words work well.")
                 .foregroundStyle(.secondary)
         }
         Section {
@@ -64,12 +63,12 @@ struct CreateVaultView: View {
         } footer: {
             VStack(alignment: .leading, spacing: 4) {
                 if let rating = PassphrasePolicy.rating(passphrase) {
-                    Text("\(rating.rating.rawValue): about \(Int(rating.bits.rounded())) bits (estimate).")
+                    Text("\(rating.rating.title): about \(Int(rating.bits.rounded())) bits (estimate).")
                 }
                 if !passphrase.isEmpty, let problem {
                     MessageText(text: problem)
                 } else if !again.isEmpty && again != passphrase {
-                    MessageText(text: "The two passphrases are different.")
+                    MessageText(text: String(localized: "The two passphrases are different."))
                 }
             }
         }
@@ -91,8 +90,7 @@ struct CreateVaultView: View {
 
     @ViewBuilder private var recoveryStep: some View {
         Section {
-            Text("This is your recovery key. It opens the vault if you forget the passphrase. "
-                + "Write the eight words on paper and keep it somewhere safe. It is shown only once.")
+            Text("This is your recovery key. It opens the vault if you forget the passphrase. Write the eight words on paper and keep it somewhere safe. It is shown only once.")
         }
         Section("Recovery key") {
             Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 8) {
@@ -124,10 +122,12 @@ struct CreateVaultView: View {
 
     // MARK: Check
 
+    private var firstWord: Int { positions.first.map { $0 + 1 } ?? 1 }
+    private var secondWord: Int { positions.last.map { $0 + 1 } ?? 2 }
+
     @ViewBuilder private var checkStep: some View {
         Section {
-            Text("To check you have the recovery key, type word \(positions.first.map { $0 + 1 } ?? 1) and word "
-                + "\(positions.last.map { $0 + 1 } ?? 2) from what you wrote down.")
+            Text("To check you have the recovery key, type word \(firstWord) and word \(secondWord) from what you wrote down.")
                 .accessibilityIdentifier("checkPrompt")
                 .accessibilityValue(positions.map { String($0 + 1) }.joined(separator: " "))
         }
@@ -158,7 +158,7 @@ struct CreateVaultView: View {
 
     private func create() {
         guard RecoveryCheck.matches(recoveryKey: recoveryKey, positions: positions, answers: answers) else {
-            error = "Those words do not match the recovery key. Check what you wrote down."
+            error = String(localized: "Those words do not match the recovery key. Check what you wrote down.")
             return
         }
         working = true

@@ -86,6 +86,28 @@ public enum Vault {
         return prefix + (try seal(key: opened.dataKey, plaintext: plaintext, aad: prefix))
     }
 
+    /// Plaintext of an envelope sealed with this vault's key, such as a sync file; nil when
+    /// another key sealed it. Throws when the envelope is this key's but does not verify, as
+    /// with a file a sync app has not finished copying.
+    public static func sameKeyBytes(_ blob: [UInt8], _ opened: OpenVault) throws -> [UInt8]? {
+        guard !opened.isReadOnly, blob.starts(with: magicV2) else { return nil }
+        let prefix = sealedPrefix(opened)
+        guard blob.starts(with: prefix) else { return nil }
+        guard blob.count >= prefix.count + 12 + 16 else { throw VaultError.damaged }
+        guard let plaintext = try? open(key: opened.dataKey, sealed: Array(blob[prefix.count...]), aad: prefix) else {
+            throw VaultError.damaged
+        }
+        return plaintext
+    }
+
+    /// Unlocks an LPV2 envelope; the vault comes back with no items, the plaintext second.
+    public static func openSealed(secret: String, blob: [UInt8]) throws -> (vault: OpenVault, plaintext: [UInt8]) {
+        guard secret.unicodeScalars.count >= minPassphraseLength, blob.starts(with: magicV2) else {
+            throw VaultError.wrongSecret
+        }
+        return try openV2(secret: secret, file: blob)
+    }
+
     // MARK: Opening
 
     /// Opens a vault with its passphrase or recovery key.

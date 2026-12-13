@@ -234,6 +234,8 @@ jobs:
           xcodebuild -project ios/App/LocalPassword.xcodeproj -scheme LocalPassword -configuration Debug
           -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios
           CODE_SIGNING_ALLOWED=NO build
+      - name: Every text in the app has a Spanish translation
+        run: python3 tools/check_ios_strings.py build/ios
       - name: Start the app in a Simulator and take a screenshot
         run: |
           set -euo pipefail

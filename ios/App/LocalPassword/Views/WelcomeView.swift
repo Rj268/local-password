@@ -40,7 +40,7 @@ struct WelcomeView: View {
                     .foregroundStyle(.secondary)
             }
             .padding()
-            .fileImporter(isPresented: $importing, allowedContentTypes: [.data]) { result in
+            .fileImporter(isPresented: $importing, allowedContentTypes: [.localPasswordVault, .data]) { result in
                 if case .success(let url) = result { fileToOpen = PickedFile(url: url) }
             }
             .sheet(item: $fileToOpen) { picked in

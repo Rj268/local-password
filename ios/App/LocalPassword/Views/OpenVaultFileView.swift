@@ -47,6 +47,15 @@ struct OpenVaultFileView: View {
             }
             .interactiveDismissDisabled(working)
         }
+        .onDisappear(perform: removeInboxCopy)
+    }
+
+    /// iOS copies a file sent to the app into Documents/Inbox. That copy is not needed once
+    /// the vault is opened, or the sheet is closed.
+    private func removeInboxCopy() {
+        guard url.isFileURL, url.deletingLastPathComponent().lastPathComponent == "Inbox",
+              url.path.hasPrefix(URL.documentsDirectory.path) else { return }
+        try? FileManager.default.removeItem(at: url)
     }
 
     private func open() {
