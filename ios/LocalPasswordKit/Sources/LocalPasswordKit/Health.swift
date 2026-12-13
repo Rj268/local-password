@@ -249,7 +249,6 @@ public enum BreachCheck {
         var index = 0
         while index < order.count {
             let batch = order[index..<min(index + workers, order.count)]
-            // The group returns what it collected rather than writing to `bodies` from inside its closure.
             let fetched = await withTaskGroup(of: (String, Result<String, Error>).self,
                                               returning: [String: Result<String, Error>].self) { group in
                 for prefix in batch {
@@ -265,16 +264,21 @@ public enum BreachCheck {
             index += workers
         }
         for prefix in order {
-            switch bodies[prefix] {
-            case .success(let body):
-                for digest in byPrefix[prefix] ?? [] {
-                    results.counts[digest] = matchRange(body, suffix: String(digest.dropFirst(5)))
+            let digestsHere = byPrefix[prefix] ?? []
+            // Unwrap the optional before matching the Result. Built with Swift 6.3 (Xcode 26) in
+            // release mode, the earlier one-step match counted every range as failed.
+            guard let body = bodies[prefix] else {
+                results.failed += digestsHere.count
+                continue
+            }
+            switch body {
+            case .success(let text):
+                for digest in digestsHere {
+                    results.counts[digest] = matchRange(text, suffix: String(digest.dropFirst(5)))
                 }
             case .failure(let error):
-                results.failed += byPrefix[prefix]?.count ?? 0
+                results.failed += digestsHere.count
                 if results.problem == nil { results.problem = error }
-            case .none:
-                results.failed += byPrefix[prefix]?.count ?? 0
             }
         }
         return results
