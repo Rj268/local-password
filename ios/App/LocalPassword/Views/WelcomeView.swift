@@ -3,6 +3,7 @@ import SwiftUI
 struct WelcomeView: View {
     @State private var importing = false
     @State private var fileToOpen: PickedFile?
+    @State private var receiving = false
 
     var body: some View {
         NavigationStack {
@@ -34,7 +35,15 @@ struct WelcomeView: View {
                 .buttonStyle(.bordered)
                 .controlSize(.large)
                 .accessibilityIdentifier("openVaultFile")
-                Text("Open a vault from the computer or Android app, sent by AirDrop or saved in Files.")
+                Button {
+                    receiving = true
+                } label: {
+                    Text("Receive over Wi-Fi").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.large)
+                .accessibilityIdentifier("receiveVault")
+                Text("Open a vault from the computer or Android app, sent by AirDrop, saved in Files, or sent over Wi-Fi.")
                     .font(.footnote)
                     .multilineTextAlignment(.center)
                     .foregroundStyle(.secondary)
@@ -45,6 +54,9 @@ struct WelcomeView: View {
             }
             .sheet(item: $fileToOpen) { picked in
                 OpenVaultFileView(url: picked.url)
+            }
+            .sheet(isPresented: $receiving) {
+                ReceiveVaultView()
             }
         }
     }

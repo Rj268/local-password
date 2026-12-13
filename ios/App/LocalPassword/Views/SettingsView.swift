@@ -11,6 +11,8 @@ struct SettingsView: View {
     @State private var message: String?
     @State private var choosingFolder = false
     @State private var askingOtherPassphrase = false
+    @State private var sending = false
+    @State private var receiving = false
 
     var body: some View {
         @Bindable var model = model
@@ -88,6 +90,14 @@ struct SettingsView: View {
                         MessageText(text: message, isError: false)
                     }
                 }
+                Section {
+                    Button("Send vault") { sending = true }
+                    Button("Receive vault") { receiving = true }
+                } header: {
+                    Text("Wi-Fi transfer")
+                } footer: {
+                    Text("Copies the encrypted vault to or from another device on the same Wi-Fi, using a 6-digit pairing code. The passphrase is never sent.")
+                }
                 Section("About") {
                     LabeledContent("Version", value: appVersion)
                     Text("Local Password has no account and no server. It does not send your logins anywhere.")
@@ -121,6 +131,12 @@ struct SettingsView: View {
             }
             .sheet(isPresented: $askingOtherPassphrase) {
                 OtherDevicePassphraseView()
+            }
+            .sheet(isPresented: $sending) {
+                SendVaultView()
+            }
+            .sheet(isPresented: $receiving) {
+                ReceiveVaultView(replacing: true)
             }
         }
     }

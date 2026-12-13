@@ -61,8 +61,14 @@ All of these stay offline:
   AirDrop or opened from Files or Mail offers Local Password; the copy iOS puts in
   Documents/Inbox is deleted once the vault is opened or the sheet is closed.
 - **Wi-Fi transfer:** the same pairing code exchange (CPace on X25519) as the
-  other apps, checked against `transfer_vectors.json`. iOS asks the user to
-  allow local network access the first time.
+  other apps (`TransferPake.swift` and `VaultTransfer.swift`), checked against
+  `transfer_vectors.json` and by a send and receive between two offers on the
+  same Mac in the tests. iOS asks the user to allow local network access the
+  first time. The other apps find a sender by a broadcast on the network; an
+  iPhone app may only send or hear broadcasts with Apple's multicast
+  entitlement, which Apple grants on request. Until it has that, the iPhone
+  shows its address with the pairing code, and when receiving the person types
+  the address the other device shows.
 - **Sync folder:** a folder the user picks in the Files app, with the same
   `.lpsync` files and merge rules as the other apps (`FolderSync.swift`, a port
   of `FolderSync.kt`), checked against `sync_vectors.json` and a sync file the
@@ -80,7 +86,7 @@ All of these stay offline:
 | --- | --- | --- |
 | 1 | `LocalPasswordKit`: scrypt, LPV2 and LPV1, the entries and their rules, the name rule, passkey records (this pull request). | `swift test` on GitHub's macOS machines, against `format_vectors.json`, `name_vectors.json`, `passkey_format_vectors.json`, `computer.vault`, `android.vault` and `decomposed-passphrase.vault`. |
 | 2 | The app: create a vault (passphrase and recovery key), unlock, Face ID, auto-lock, list, search, add, edit, delete, generator, copy with clipboard expiry, open a vault file (also from AirDrop, Files and Mail), export. English and Spanish. | `swift test` for the shared rules (generator, passphrase rule, edits) against the shared vectors; CI builds the app and walks through it in a Simulator (create a vault, add a login, lock, unlock) with screenshots, and fails if a text has no Spanish translation; then a TestFlight build on the maintainer's iPhone. |
-| 3 | The sync folder (done), then Wi-Fi transfer. | Shared vectors, plus a sync and a transfer with the computer and Android apps. |
+| 3 | The sync folder and Wi-Fi transfer (both done). | Shared vectors, plus a sync and a transfer with the computer and Android apps. |
 | 4 | AutoFill for passwords and two-step codes in Safari and other apps. | TestFlight. |
 | 5 | Passkeys on iPhone and in Safari on the Mac, through the same extension: signing and the site check ported and checked against `passkey_signing_vectors.json` and `passkey_site_vectors.json`. | TestFlight, then webauthn.io and demo.yubico.com, as for Android. |
 

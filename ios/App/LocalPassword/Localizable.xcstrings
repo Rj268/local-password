@@ -277,6 +277,26 @@
         }
       }
     },
+    "Address" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dirección"
+          }
+        }
+      }
+    },
+    "Address, such as 192.168.1.20:51234" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dirección, como 192.168.1.20:51234"
+          }
+        }
+      }
+    },
     "After %lld minutes" : {
       "localizations" : {
         "es" : {
@@ -513,6 +533,16 @@
         }
       }
     },
+    "Copies the encrypted vault to or from another device on the same Wi-Fi, using a 6-digit pairing code. The passphrase is never sent." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copia la bóveda cifrada a otro dispositivo de la misma red Wi-Fi, o desde él, con un código de emparejamiento de 6 dígitos. La frase de contraseña nunca se envía."
+          }
+        }
+      }
+    },
     "Copy" : {
       "localizations" : {
         "es" : {
@@ -549,6 +579,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Copiar sitio web"
+          }
+        }
+      }
+    },
+    "Could not offer the vault on this network." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo ofrecer la bóveda en esta red."
+          }
+        }
+      }
+    },
+    "Could not reach the other device." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo contactar con el otro dispositivo."
           }
         }
       }
@@ -1077,12 +1131,42 @@
         }
       }
     },
+    "Nothing was received. The offer ended after two minutes; start a new one to try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se recibió nada. La oferta terminó después de dos minutos; inicia una nueva para volver a intentarlo."
+          }
+        }
+      }
+    },
     "OK" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aceptar"
+          }
+        }
+      }
+    },
+    "On the other device, choose Receive vault, then type this address and pairing code. Both devices need the same Wi-Fi. The passphrase stays on this iPhone." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En el otro dispositivo, elige Recibir bóveda y escribe esta dirección y el código de emparejamiento. Ambos dispositivos necesitan la misma red Wi-Fi. La frase de contraseña se queda en este iPhone."
+          }
+        }
+      }
+    },
+    "On the other device, choose Send vault. Type the address and the 6-digit code it shows. Both devices need the same Wi-Fi. The passphrase is not sent." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En el otro dispositivo, elige Enviar bóveda. Escribe la dirección y el código de 6 dígitos que muestra. Ambos dispositivos necesitan la misma red Wi-Fi. La frase de contraseña no se envía."
           }
         }
       }
@@ -1117,12 +1201,12 @@
         }
       }
     },
-    "Open a vault from the computer or Android app, sent by AirDrop or saved in Files." : {
+    "Open a vault from the computer or Android app, sent by AirDrop, saved in Files, or sent over Wi-Fi." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abre una bóveda de la app de computadora o de Android, enviada por AirDrop o guardada en Archivos."
+            "value" : "Abre una bóveda de la computadora o de la app de Android, enviada por AirDrop, guardada en Archivos o enviada por Wi-Fi."
           }
         }
       }
@@ -1143,6 +1227,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Frase de contraseña del otro dispositivo"
+          }
+        }
+      }
+    },
+    "Pairing code" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Código de emparejamiento"
           }
         }
       }
@@ -1249,6 +1343,36 @@
         }
       }
     },
+    "Receive" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recibir"
+          }
+        }
+      }
+    },
+    "Receive over Wi-Fi" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recibir por Wi-Fi"
+          }
+        }
+      }
+    },
+    "Receive vault" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recibir bóveda"
+          }
+        }
+      }
+    },
     "Recovery key" : {
       "localizations" : {
         "es" : {
@@ -1285,6 +1409,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Buscar inicios de sesión"
+          }
+        }
+      }
+    },
+    "Send vault" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar bóveda"
+          }
+        }
+      }
+    },
+    "Sent. The other device opens it with this vault's passphrase or recovery key." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviada. El otro dispositivo la abre con la frase de contraseña o la clave de recuperación de esta bóveda."
           }
         }
       }
@@ -1507,6 +1651,18 @@
         }
       }
     },
+    "That pairing code was refused." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se rechazó ese código de emparejamiento."
+          }
+        }
+      }
+    },
     "That passphrase did not unlock the vault." : {
       "comment" : "Message from LocalPasswordKit; see KitText.translate.",
       "extractionState" : "manual",
@@ -1629,6 +1785,66 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La contraseña anterior se guarda en Contraseñas anteriores."
+          }
+        }
+      }
+    },
+    "The other device closed the connection." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El otro dispositivo cerró la conexión."
+          }
+        }
+      }
+    },
+    "The other device refused the connection. If it has Local Password 1.32 or earlier, update it, then try again." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El otro dispositivo rechazó la conexión. Si tiene Local Password 1.32 o anterior, actualízalo y vuelve a intentarlo."
+          }
+        }
+      }
+    },
+    "The other device's address needs a port, such as 192.168.1.20:12345." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La dirección del otro dispositivo necesita un puerto, como 192.168.1.20:12345."
+          }
+        }
+      }
+    },
+    "The other device's vault is larger than 16 MB, too large to receive over the network. Export the vault file on that device and copy it here instead." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La bóveda del otro dispositivo ocupa más de 16 MB, demasiado para recibirla por la red. Exporta el archivo de la bóveda en ese dispositivo y cópialo aquí."
+          }
+        }
+      }
+    },
+    "The pairing code is 6 digits." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El código de emparejamiento tiene 6 dígitos."
           }
         }
       }
@@ -1789,6 +2005,18 @@
         }
       }
     },
+    "This vault is larger than 16 MB, too large to send over the network. Export the vault file and copy it to the other device instead." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta bóveda ocupa más de 16 MB, demasiado para enviarla por la red. Exporta el archivo de la bóveda y cópialo al otro dispositivo."
+          }
+        }
+      }
+    },
     "This vault now opens with the other device's passphrase and recovery key." : {
       "localizations" : {
         "es" : {
@@ -1847,6 +2075,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Para comprobar que tienes la clave de recuperación, escribe la palabra %1$lld y la palabra %2$lld de lo que anotaste."
+          }
+        }
+      }
+    },
+    "Too many wrong pairing codes, so the offer stopped. Nothing was sent. Start a new offer to try again." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demasiados códigos de emparejamiento incorrectos, así que se detuvo la oferta. No se envió nada. Inicia una nueva oferta para volver a intentarlo."
           }
         }
       }
@@ -2115,6 +2355,16 @@
         }
       }
     },
+    "Waiting for the other device…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esperando al otro dispositivo…"
+          }
+        }
+      }
+    },
     "Weak" : {
       "localizations" : {
         "es" : {
@@ -2131,6 +2381,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sitio web"
+          }
+        }
+      }
+    },
+    "Wi-Fi transfer" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transferencia por Wi-Fi"
           }
         }
       }

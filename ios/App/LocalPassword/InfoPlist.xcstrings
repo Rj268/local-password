@@ -1,0 +1,30 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "CFBundleDisplayName" : {
+      "comment" : "The app's name under its icon.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Local Password" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Local Password" } }
+      }
+    },
+    "NSFaceIDUsageDescription" : {
+      "comment" : "Why the app asks to use Face ID.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Face ID unlocks your vault without typing the passphrase." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Face ID desbloquea tu bóveda sin escribir la frase de contraseña." } }
+      }
+    },
+    "NSLocalNetworkUsageDescription" : {
+      "comment" : "Why the app asks to use the local network (Wi-Fi transfer).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Wi-Fi transfer connects to your other device on the same network to copy the encrypted vault." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "La transferencia por Wi-Fi se conecta a tu otro dispositivo en la misma red para copiar la bóveda cifrada." } }
+      }
+    }
+  },
+  "version" : "1.0"
+}
