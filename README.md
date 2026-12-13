@@ -6,11 +6,11 @@ Website: **https://localpassword.org/** (also [in Spanish](https://localpassword
 
 ## Downloads
 
-- **Desktop:** [Download v1.37.0](https://github.com/Rj268/local-password/releases/tag/v1.37.0). Choose your operating system and read that release's notes.
+- **Desktop:** [Download v1.38.0](https://github.com/Rj268/local-password/releases/tag/v1.38.0). Choose your operating system and read that release's notes.
 - **Android:** [Local Password on Zapstore](https://zapstore.dev/apps/app.localpassword).
 - **Browser extension:** [Chrome Web Store](https://chromewebstore.google.com/detail/local-password/dmadlnapjlnlelfkemhlpomgnifffjkl) for Chrome, Brave and Edge, and [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/local-password/) for Firefox. It needs the desktop app ([how it works](extensions/README.md)).
 
-Published release: **1.37.0** (Android version code **13114**). GitHub downloads include Windows, macOS, Linux (Debian package and AppImage), and the Android APK, plus SHA-256 checksums. Android **1.31.10** is also available on Zapstore.
+Published release: **1.38.0** (Android version code **13115**). GitHub downloads include Windows, macOS, Linux (Debian package and AppImage), and the Android APK, plus SHA-256 checksums. Android **1.31.10** is also available on Zapstore.
 
 Google Play and the GitHub or Zapstore APK are signed with different keys, so one cannot update the other. To switch, use **Export vault** first, then import the vault into the new install ([details](SECURITY.md#checking-a-download)).
 
@@ -33,14 +33,15 @@ On other distributions, make the AppImage executable and run it: `chmod +x Local
 - Search, categories, favorites, and archived logins.
 - Passphrase or recovery-key unlock, encrypted backups, and vault transfers between devices.
 - Local password-health estimates and optional breach checks.
+- Passkeys on Android 14 and later and, with the desktop app, in Chrome, Edge, Brave and Firefox. Every sign-in waits for your approval, and nothing goes online.
 - Light, dark, and system appearance, auto-lock, and clipboard-clearing preferences.
 - Measured with up to 10,000 logins, far more than most people keep: on the desktop such a vault saves in under a tenth of a second. [Size limits](docs/VAULT_FORMAT.md#size-limits) gives the measurements.
 
-Version 1.37.0 signs and notarizes the Mac apps and brings the browser extension to Safari, adds recovery words entries, strengthens key stretching for new vaults, and fixes scrolling and passphrase retry on the desktop. [RELEASE_NOTES.md](RELEASE_NOTES.md) lists every change. Check your installed package's version before relying on these changes.
+Version 1.38.0 adds passkeys, fully offline: on Android 14 and later, and in Chrome, Edge, Brave and Firefox on the computer through the browser extension and the desktop app. Both apps list and delete the passkeys saved with each login, and browser fill setup now says what it did. [RELEASE_NOTES.md](RELEASE_NOTES.md) lists every change. Check your installed package's version before relying on these changes.
 
 ## Not supported yet
 
-- **Passkeys (WebAuthn).** Passkeys replace a password with a key kept on your device, confirmed with your fingerprint, face or PIN. Local Password stores passwords and two-factor codes, not passkeys; sites that offer a passkey almost always still accept a password. Passkey support is planned, starting with Android in 1.38.0; the design is in [docs/PASSKEYS.md](docs/PASSKEYS.md) and keeps the app offline.
+- **Passkeys in Safari and outside the browser.** From 1.38.0, passkeys work on Android 14 and later and in Chrome, Edge, Brave and Firefox with the desktop app open ([docs/PASSKEYS.md](docs/PASSKEYS.md)). Safari, Android before 14, and system-wide passkeys on Windows and macOS (in apps other than the browser) are not supported yet.
 - **iPhone and iPad.** There is no iOS app, and none is planned for now. Vault files and the sync folder work on Windows, macOS, Linux, and Android only.
 - **Safari before 18.4.** The Mac app carries the browser extension for Safari 18.4 or later (macOS 13 Ventura or later). Older Safari versions accept extensions from outside the Mac App Store only with a developer setting that switches off each time Safari quits.
 

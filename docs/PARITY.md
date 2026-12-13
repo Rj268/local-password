@@ -2,7 +2,7 @@
 
 Both apps read and write the same vault format ([VAULT_FORMAT.md](VAULT_FORMAT.md)) and share test vectors, so a vault moves between them unchanged. This page lists the features side by side. Where they differ, it says whether the difference is on purpose or still open.
 
-Last checked for release 1.37.0.
+Last checked for release 1.38.0.
 
 ## Same on both
 
@@ -27,6 +27,7 @@ Last checked for release 1.37.0.
 | Area | Desktop | Android | Why |
 | --- | --- | --- | --- |
 | Filling logins | Browser extension, through the app; **Settings → Browser fill** sets it up | Android Autofill service; **Turn on Autofill** sets it up | Each platform's own fill mechanism |
+| Passkeys | Created and used in Chrome, Edge, Brave and Firefox through the extension, with the app open; turned on in the extension | Created and used in the browser through Android's Credential Manager (Android 14 and later); **Settings → Passkeys** | Each platform's own passkey mechanism; Safari and system-wide passkeys are later |
 | Get set up, third step | **Check for updates once a week** | **Turn on Autofill** | Android updates come from the store; desktop has no store |
 | Updates | **Check for updates** (opt-in, weekly) | None in the app | Google Play, Zapstore or the APK page handle updates |
 | Locking | Auto-lock after inactivity; **Ask to unlock when the app opens**; **Confirm before reveal** | Lock delay after leaving the app; **Lock the app** with biometric unlock | Phones leave the app constantly; desktops stay open in the background |

@@ -64,10 +64,10 @@ Websites can read values entered into their own forms, just as when you type.
 From 1.38.0 the extension can also create passkeys and sign in with them, using
 the desktop app. It is off until you turn it on:
 
-1. Click the toolbar button and turn on **Passkeys**. The browser asks to let
+1. Click the toolbar button and turn on **Use Local Password for passkeys**. The browser asks to let
    the extension read and change data on all websites. That access is only for
    passkeys: it lets a small script on each page notice when the site asks for
-   a passkey. Turn **Passkeys** off to take the access away again.
+   a passkey. Turn **Use Local Password for passkeys** off to take the access away again.
 2. Keep the Local Password desktop app open. When a site asks to create a
    passkey or sign in with one, the app shows the site and the account and
    waits for your approval. The private key stays in the vault; the site gets

@@ -10,15 +10,18 @@ HOW IT WORKS
 
 For the next 10 minutes, or until the vault locks, later fills ask only for your approval.
 
+PASSKEYS (OPTIONAL)
+From version 1.38.0 the extension can also create passkeys and sign in with them, kept in your vault. They are off until you turn on "Use Local Password for passkeys" in the extension's popup, which asks the browser for access to all websites; turning it off removes that access. With the desktop app open, each passkey request shows the site and account in the app and waits for your approval. If the app is closed or you cancel, the browser handles the request as usual.
+
 WHAT YOU NEED
-• The Local Password desktop app 1.36.0 or later for Windows, macOS or Linux. In the app, open Settings → Browser fill and select Set up browser fill. Details: https://github.com/Rj268/local-password/blob/main/extensions/README.md
+• The Local Password desktop app 1.36.0 or later for Windows, macOS or Linux (1.38.0 or later for passkeys). In the app, open Settings → Browser fill and select Set up browser fill. Details: https://github.com/Rj268/local-password/blob/main/extensions/README.md
 • Logins saved with the full HTTPS address of each site.
 
 PRIVACY
 • No account, cloud service, analytics or tracking. The extension collects no data.
 • The vault stays on your computer. The extension talks only to the desktop app, through the browser's native messaging, never over the network.
 • Logins are matched to the exact HTTPS origin. Subdomains, other ports and HTTP pages do not match.
-• The extension does not read pages in the background. It runs on a page only when you click its button.
+• The extension does not read pages in the background. Without passkeys turned on it runs on a page only when you click its button; with them on, a small script in each page only notices when the site asks for a passkey.
 
 LIMITS
 • The extension is in English and Spanish, following the browser's language.
