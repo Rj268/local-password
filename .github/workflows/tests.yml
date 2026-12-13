@@ -219,7 +219,7 @@ jobs:
   ios-vault:
     name: iPhone vault core and app (Swift)
     runs-on: macos-15
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -260,13 +260,25 @@ jobs:
             -destination "platform=iOS Simulator,id=$IOS_DEVICE" -derivedDataPath build/ios-test \
             -resultBundlePath build/ios-test/Walkthrough.xcresult CODE_SIGNING_ALLOWED=NO
           ls build/ios-screens/walkthrough
+      - name: Walk through the app again in Spanish
+        # The same test, already built, with the Simulator set to Spanish, to see the translated screens.
+        run: |
+          set -euo pipefail
+          xcrun simctl uninstall "$IOS_DEVICE" app.localpassword
+          TEST_RUNNER_SCREENSHOT_DIR="$PWD/build/ios-screens/walkthrough-es" xcodebuild test-without-building \
+            -project ios/App/LocalPassword.xcodeproj -scheme LocalPassword -configuration Release \
+            -destination "platform=iOS Simulator,id=$IOS_DEVICE" -derivedDataPath build/ios-test \
+            -testLanguage es -testRegion ES \
+            -resultBundlePath build/ios-test/Walkthrough-es.xcresult CODE_SIGNING_ALLOWED=NO
+          ls build/ios-screens/walkthrough-es
       - name: Show small copies of the walkthrough screenshots in the log
         if: always()
         run: |
           shopt -s nullglob
-          for f in build/ios-screens/walkthrough/*.png; do
-            sips -s format jpeg -s formatOptions 40 -Z 360 "$f" --out "/tmp/$(basename "$f" .png).jpg" >/dev/null
-            echo "SHOT $(basename "$f") $(base64 -i "/tmp/$(basename "$f" .png).jpg" | tr -d '\n')"
+          for f in build/ios-screens/walkthrough/*.png build/ios-screens/walkthrough-es/*.png; do
+            name="$(basename "$(dirname "$f")")-$(basename "$f" .png)"
+            sips -s format jpeg -s formatOptions 40 -Z 360 "$f" --out "/tmp/$name.jpg" >/dev/null
+            echo "SHOT $name $(base64 -i "/tmp/$name.jpg" | tr -d '\n')"
           done
       - name: Upload the Simulator screenshot
         if: always()
