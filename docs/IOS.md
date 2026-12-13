@@ -56,27 +56,44 @@ All of these stay offline:
 
 - **A file:** AirDrop, a cable (Finder on a Mac, or iTunes or the Apple Devices
   app on Windows), or any folder the Files app can open. The app opens the
-  `.vault` file with its passphrase or recovery key and keeps its own copy.
+  `.vault` file with its passphrase or recovery key and keeps its own copy. It
+  declares the `.vault` file type (`app.localpassword.vault`), so a file sent by
+  AirDrop or opened from Files or Mail offers Local Password; the copy iOS puts in
+  Documents/Inbox is deleted once the vault is opened or the sheet is closed.
 - **Wi-Fi transfer:** the same pairing code exchange (CPace on X25519) as the
   other apps, checked against `transfer_vectors.json`. iOS asks the user to
   allow local network access the first time.
 - **Sync folder:** a folder the user picks in the Files app, with the same
-  `.lpsync` files and merge rules as the other apps, checked against
-  `sync_vectors.json`. Which app keeps that folder in step between devices is
-  the user's choice, as on the computer.
+  `.lpsync` files and merge rules as the other apps (`FolderSync.swift`, a port
+  of `FolderSync.kt`), checked against `sync_vectors.json` and a sync file the
+  computer wrote. Which app keeps that folder in step between devices is the
+  user's choice, as on the computer: iCloud Drive, or another app that shares
+  a folder in Files. The app keeps a bookmark to the folder, reads and
+  writes through `NSFileCoordinator`, asks iCloud for files it has not
+  downloaded yet, and syncs after an unlock, after each change and every 45
+  seconds while unlocked, like Android. When another device uses a different
+  passphrase, Settings offers to switch this iPhone to it.
 
 ## Phases
 
 | Phase | What ships | Tested by |
 | --- | --- | --- |
 | 1 | `LocalPasswordKit`: scrypt, LPV2 and LPV1, the entries and their rules, the name rule, passkey records (this pull request). | `swift test` on GitHub's macOS machines, against `format_vectors.json`, `name_vectors.json`, `passkey_format_vectors.json`, `computer.vault`, `android.vault` and `decomposed-passphrase.vault`. |
-| 2 | The app: create a vault (passphrase and recovery key), unlock, Face ID, auto-lock, list, search, add, edit, delete, generator, copy with clipboard expiry, open a vault file, export. English first; Spanish follows before TestFlight. | `swift test` for the shared rules (generator, passphrase rule, edits) against the shared vectors; CI builds the app, starts it in a Simulator and keeps a screenshot; then a TestFlight build on the maintainer's iPhone. |
-| 3 | Wi-Fi transfer and the sync folder. | Shared vectors, plus a transfer with the computer and Android apps. |
+| 2 | The app: create a vault (passphrase and recovery key), unlock, Face ID, auto-lock, list, search, add, edit, delete, generator, copy with clipboard expiry, open a vault file (also from AirDrop, Files and Mail), export. English and Spanish. | `swift test` for the shared rules (generator, passphrase rule, edits) against the shared vectors; CI builds the app and walks through it in a Simulator (create a vault, add a login, lock, unlock) with screenshots, and fails if a text has no Spanish translation; then a TestFlight build on the maintainer's iPhone. |
+| 3 | The sync folder (done), then Wi-Fi transfer. | Shared vectors, plus a sync and a transfer with the computer and Android apps. |
 | 4 | AutoFill for passwords and two-step codes in Safari and other apps. | TestFlight. |
 | 5 | Passkeys on iPhone and in Safari on the Mac, through the same extension: signing and the site check ported and checked against `passkey_signing_vectors.json` and `passkey_site_vectors.json`. | TestFlight, then webauthn.io and demo.yubico.com, as for Android. |
 
 The first App Store release comes after phase 5, so the iPhone app and Safari
 passkeys ship together. TestFlight builds come earlier, for testing only.
+
+## Translations
+
+Every text is in `ios/App/LocalPassword/Localizable.xcstrings` (a String Catalog) with
+Spanish, worded as in the Android app. Messages from `LocalPasswordKit` are English in the
+package and translated by the app (`KitText.translate`); `tests/test_ios.py` checks each one
+has an entry. CI reads the texts Xcode found in the code (`tools/check_ios_strings.py`) and
+fails if one has no Spanish translation.
 
 ## Rules the Swift code keeps
 

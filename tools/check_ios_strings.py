@@ -41,8 +41,10 @@ def main(argv: list[str]) -> int:
     missing = []
     for key in sorted(keys):
         for language in LANGUAGES:
-            unit = strings.get(key, {}).get("localizations", {}).get(language, {}).get("stringUnit", {})
-            if unit.get("state") != "translated" or not unit.get("value"):
+            localization = strings.get(key, {}).get("localizations", {}).get(language, {})
+            plural = localization.get("variations", {}).get("plural", {})
+            units = [form.get("stringUnit", {}) for form in plural.values()] or [localization.get("stringUnit", {})]
+            if any(unit.get("state") != "translated" or not unit.get("value") for unit in units):
                 missing.append(f"{language}: {key!r}")
     print(f"{len(keys)} strings in the app code.")
     if missing:

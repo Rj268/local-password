@@ -9,6 +9,8 @@ struct SettingsView: View {
     @State private var importing = false
     @State private var fileToOpen: PickedFile?
     @State private var message: String?
+    @State private var choosingFolder = false
+    @State private var askingOtherPassphrase = false
 
     var body: some View {
         @Bindable var model = model
@@ -42,6 +44,31 @@ struct SettingsView: View {
                     Text("Clipboard")
                 } footer: {
                     Text("Copied passwords stay on this iPhone and are not shared with your other devices.")
+                }
+                Section {
+                    if model.syncOn {
+                        LabeledContent("Folder", value: model.syncFolderName)
+                        Button("Sync now") { model.syncNow() }
+                            .accessibilityIdentifier("syncNow")
+                        if model.syncOtherPassphrase {
+                            Button("Use the other device's passphrase") { askingOtherPassphrase = true }
+                        }
+                    }
+                    Button(chooseFolderLabel) { choosingFolder = true }
+                        .disabled(model.isReadOnly)
+                        .fileImporter(isPresented: $choosingFolder, allowedContentTypes: [.folder]) { result in
+                            if case .success(let url) = result { model.chooseSyncFolder(url) }
+                        }
+                    if model.syncOn {
+                        Button("Turn off sync", role: .destructive) { model.turnOffSync() }
+                    }
+                } header: {
+                    Text("Sync folder")
+                } footer: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Keeps your devices in step through a folder in Files that iCloud Drive, Syncthing or a similar app shares. Each device writes its own encrypted file there. The passphrase never leaves this iPhone.")
+                        MessageText(text: model.syncStatus, isError: false)
+                    }
                 }
                 Section {
                     Button("Export the vault file") {
@@ -92,11 +119,18 @@ struct SettingsView: View {
             .sheet(item: $fileToOpen) { picked in
                 OpenVaultFileView(url: picked.url, replacing: true)
             }
+            .sheet(isPresented: $askingOtherPassphrase) {
+                OtherDevicePassphraseView()
+            }
         }
     }
 
     private func clipboardLabel(_ seconds: Int) -> LocalizedStringKey {
         seconds == 0 ? "Never" : "\(seconds) seconds"
+    }
+
+    private var chooseFolderLabel: LocalizedStringKey {
+        model.syncOn ? "Choose a different folder" : "Choose sync folder"
     }
 
     private var appVersion: String {

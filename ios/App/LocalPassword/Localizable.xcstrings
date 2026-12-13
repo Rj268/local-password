@@ -21,6 +21,144 @@
         }
       }
     },
+    "%lld devices use a different passphrase, so their passwords were not read." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld device uses a different passphrase, so its passwords were not read."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld devices use a different passphrase, so their passwords were not read."
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld dispositivo usa otra frase de contraseña, así que no se leyeron sus contraseñas."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld dispositivos usan otra frase de contraseña, así que no se leyeron sus contraseñas."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld dispositivos usan otra frase de contraseña, así que no se leyeron sus contraseñas."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld files could not be read yet. The sync app may still be copying them." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld file could not be read yet. The sync app may still be copying it."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld files could not be read yet. The sync app may still be copying them."
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld archivo aún no se pudo leer. Puede que la app de sincronización todavía lo esté copiando."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld archivos aún no se pudieron leer. Puede que la app de sincronización todavía los esté copiando."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld archivos aún no se pudieron leer. Puede que la app de sincronización todavía los esté copiando."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld logins changed here were also changed or removed on another device. The newer changes were kept; passwords they replaced are under Previous." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld login changed here was also changed or removed on another device. The newer change was kept; a password it replaced is under Previous."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld logins changed here were also changed or removed on another device. The newer changes were kept; passwords they replaced are under Previous."
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld inicio de sesión cambiado aquí también se cambió o eliminó en otro dispositivo. Se conservó el cambio más reciente; la contraseña que reemplazó está en Anteriores."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld inicios de sesión cambiados aquí también se cambiaron o eliminaron en otro dispositivo. Se conservaron los cambios más recientes; las contraseñas que reemplazaron están en Anteriores."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld inicios de sesión cambiados aquí también se cambiaron o eliminaron en otro dispositivo. Se conservaron los cambios más recientes; las contraseñas que reemplazaron están en Anteriores."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld seconds" : {
       "localizations" : {
         "es" : {
@@ -37,6 +175,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld."
+          }
+        }
+      }
+    },
+    "A device's clock is ahead, so its changes were dated 10 minutes from now. Check the date and time on your devices." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El reloj de un dispositivo va adelantado, así que sus cambios se fecharon dentro de 10 minutos. Revisa la fecha y la hora de tus dispositivos."
           }
         }
       }
@@ -231,12 +379,32 @@
         }
       }
     },
+    "Changes here: added %lld, updated %lld, removed %lld." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambios aquí: %1$lld añadidas, %2$lld actualizadas, %3$lld eliminadas."
+          }
+        }
+      }
+    },
     "Characters" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Caracteres"
+          }
+        }
+      }
+    },
+    "Choose a different folder" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elegir otra carpeta"
           }
         }
       }
@@ -261,6 +429,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Elige al menos un tipo de carácter."
+          }
+        }
+      }
+    },
+    "Choose sync folder" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elegir carpeta de sincronización"
           }
         }
       }
@@ -485,6 +663,16 @@
         }
       }
     },
+    "Enter the passphrase or recovery key that the other device uses. It is checked here and not sent anywhere." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe la frase de contraseña o la clave de recuperación que usa el otro dispositivo. Se comprueba aquí y no se envía a ningún sitio."
+          }
+        }
+      }
+    },
     "Export the vault file" : {
       "localizations" : {
         "es" : {
@@ -551,6 +739,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Favoritos"
+          }
+        }
+      }
+    },
+    "Folder" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carpeta"
           }
         }
       }
@@ -655,12 +853,32 @@
         }
       }
     },
+    "Keeps your devices in step through a folder in Files that iCloud Drive, Syncthing or a similar app shares. Each device writes its own encrypted file there. The passphrase never leaves this iPhone." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantiene tus dispositivos al día a través de una carpeta de Archivos que comparte iCloud Drive, Syncthing o una app similar. Cada dispositivo escribe ahí su propio archivo cifrado. La frase de contraseña nunca sale de este iPhone."
+          }
+        }
+      }
+    },
     "Kind" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tipo"
+          }
+        }
+      }
+    },
+    "Last sync: %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Última sincronización: %@."
           }
         }
       }
@@ -681,6 +899,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Local Password"
+          }
+        }
+      }
+    },
+    "Local Password can no longer open the sync folder. Choose it again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Local Password ya no puede abrir la carpeta de sincronización. Vuelve a elegirla."
           }
         }
       }
@@ -905,6 +1133,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abrir archivo de bóveda"
+          }
+        }
+      }
+    },
+    "Other device's passphrase" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frase de contraseña del otro dispositivo"
           }
         }
       }
@@ -1151,6 +1389,102 @@
         }
       }
     },
+    "Sync folder" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carpeta de sincronización"
+          }
+        }
+      }
+    },
+    "Sync folder checked at %@. No other device has synced there yet." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carpeta de sincronización revisada a las %@. Ningún otro dispositivo ha sincronizado ahí todavía."
+          }
+        }
+      }
+    },
+    "Sync is off." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La sincronización está desactivada."
+          }
+        }
+      }
+    },
+    "Sync is off. This iPhone's file %@ stays in the folder so the other devices keep what it shared; delete it there if this iPhone should no longer take part." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La sincronización está desactivada. El archivo %@ de este iPhone se queda en la carpeta para que los demás dispositivos conserven lo que compartió; bórralo ahí si este iPhone ya no debe participar."
+          }
+        }
+      }
+    },
+    "Sync now" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sincronizar ahora"
+          }
+        }
+      }
+    },
+    "Synced with %lld other devices." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Synced with %lld other device."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Synced with %lld other devices."
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Sincronizado con %lld dispositivo más."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Sincronizado con %lld dispositivos más."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Sincronizado con %lld dispositivos más."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Tap + to add your first login." : {
       "localizations" : {
         "es" : {
@@ -1205,6 +1539,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Esa frase de contraseña es demasiado fácil de adivinar (unos %1$lld bits; se necesitan %2$lld). Prueba con cuatro o más palabras al azar."
+          }
+        }
+      }
+    },
+    "That passphrase or recovery key did not open any other device's file in the sync folder." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esa frase de contraseña o clave de recuperación no abrió el archivo de ningún otro dispositivo en la carpeta de sincronización."
           }
         }
       }
@@ -1445,6 +1789,16 @@
         }
       }
     },
+    "This vault now opens with the other device's passphrase and recovery key." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta bóveda ahora se abre con la frase de contraseña y la clave de recuperación del otro dispositivo."
+          }
+        }
+      }
+    },
     "This vault opens read only because it was made by an older version. Open it once in the computer app to add a recovery key, then copy it here again." : {
       "localizations" : {
         "es" : {
@@ -1503,6 +1857,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Demasiado débil"
+          }
+        }
+      }
+    },
+    "Turn off sync" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desactivar sincronización"
           }
         }
       }
@@ -1569,6 +1933,16 @@
         }
       }
     },
+    "Unlock the vault to start syncing." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desbloquea la bóveda para empezar a sincronizar."
+          }
+        }
+      }
+    },
     "Unlock with %@" : {
       "localizations" : {
         "es" : {
@@ -1617,6 +1991,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Usa al menos %lld caracteres para la frase de contraseña."
+          }
+        }
+      }
+    },
+    "Use it" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usarla"
+          }
+        }
+      }
+    },
+    "Use the other device's passphrase" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar la frase de contraseña del otro dispositivo"
+          }
+        }
+      }
+    },
+    "Use the other device's passphrase on this iPhone?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Usar la frase de contraseña del otro dispositivo en este iPhone?"
           }
         }
       }
@@ -1779,6 +2183,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tus inicios de sesión se quedan en una bóveda cifrada en este iPhone. Sin cuenta, sin servidor y sin rastreo."
+          }
+        }
+      }
+    },
+    "Your passwords here are kept and merged with that device's. Afterwards this vault opens only with the other device's passphrase or its recovery key, not the current ones. Face ID unlock turns off until you turn it on again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tus contraseñas de aquí se conservan y se combinan con las de ese dispositivo. Después, esta bóveda solo se abre con la frase de contraseña o la clave de recuperación del otro dispositivo, no con las actuales. El desbloqueo con Face ID se desactiva hasta que lo vuelvas a activar."
           }
         }
       }

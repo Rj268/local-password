@@ -25,6 +25,17 @@ final class AppModel {
     /// A .vault file sent to the app by AirDrop or opened from Files, waiting for its secret.
     var openedFile: PickedFile?
 
+    /// Whether a sync folder is chosen, its name, and what the last sync did.
+    private(set) var syncOn = SyncFolder.isChosen
+    private(set) var syncFolderName = SyncFolder.url()?.lastPathComponent ?? ""
+    private(set) var syncStatus: String?
+    /// Another device's file in the folder uses a different passphrase.
+    private(set) var syncOtherPassphrase = false
+    private var syncRunning = false
+    private var syncSoon: Task<Void, Never>?
+    private var syncLoop: Task<Void, Never>?
+    static let syncSeconds: UInt64 = 45
+
     private var vault: OpenVault?
     private var leftAt: Date?
     private let defaults = UserDefaults.standard
@@ -117,10 +128,13 @@ final class AppModel {
         }.value
         try VaultFile.write(file)
         turnOffBiometrics()
+        // Replaced on purpose: the next sync merges it instead of deleting what it lacks.
+        SyncFolder.settings = FolderSync.forgetBase(SyncFolder.settings)
         show(opened)
     }
 
     func lock() {
+        stopSync()
         vault = nil
         items = []
         isReadOnly = false
@@ -134,6 +148,7 @@ final class AppModel {
         isReadOnly = opened.isReadOnly
         notice = nil
         screen = .unlocked
+        scheduleSync()
     }
 
     // MARK: Logins
@@ -168,6 +183,7 @@ final class AppModel {
         }
         try VaultFile.write(try Vault.save(vault, items: next))
         items = next
+        scheduleSync()
     }
 
     func copy(_ text: String) {
@@ -201,6 +217,157 @@ final class AppModel {
         biometricsEnabled = false
     }
 
+    // MARK: Sync folder
+
+    /// Remembers the folder picked in Files and syncs with it.
+    func chooseSyncFolder(_ url: URL) {
+        do {
+            let same = try SyncFolder.remember(url)
+            if !same { SyncFolder.settings = SyncSettings(device: SyncFolder.settings.device) }
+        } catch {
+            syncStatus = String(localized: "Local Password can no longer open the sync folder. Choose it again.")
+            return
+        }
+        syncOn = true
+        syncFolderName = url.lastPathComponent
+        syncOtherPassphrase = false
+        syncNow()
+    }
+
+    func syncNow() {
+        guard syncOn else { return }
+        guard vault != nil else {
+            syncStatus = String(localized: "Unlock the vault to start syncing.")
+            return
+        }
+        syncSoon?.cancel()
+        Task { await syncFolder() }
+        scheduleSync()
+    }
+
+    func turnOffSync() {
+        stopSync()
+        SyncFolder.forget()
+        let device = SyncFolder.settings.device
+        SyncFolder.settings = SyncSettings(device: device)
+        syncOn = false
+        syncFolderName = ""
+        syncOtherPassphrase = false
+        syncStatus = device.isEmpty
+            ? String(localized: "Sync is off.")
+            : String(localized: "Sync is off. This iPhone's file \(FolderSync.fileName(device)) stays in the folder so the other devices keep what it shared; delete it there if this iPhone should no longer take part.")
+    }
+
+    /// Syncs shortly after an unlock or a save, then every 45 seconds while unlocked.
+    private func scheduleSync() {
+        guard syncOn, vault != nil else { return }
+        syncSoon?.cancel()
+        syncSoon = Task {
+            try? await Task.sleep(nanoseconds: 500_000_000)
+            guard !Task.isCancelled else { return }
+            await syncFolder()
+        }
+        if syncLoop == nil {
+            syncLoop = Task {
+                while !Task.isCancelled {
+                    try? await Task.sleep(nanoseconds: Self.syncSeconds * 1_000_000_000)
+                    guard !Task.isCancelled else { return }
+                    await syncFolder()
+                }
+            }
+        }
+    }
+
+    private func stopSync() {
+        syncSoon?.cancel()
+        syncSoon = nil
+        syncLoop?.cancel()
+        syncLoop = nil
+    }
+
+    /// Merges with the other devices' files. The new merge base is stored only after the
+    /// merged vault is written here, so a failed write makes the next sync read this iPhone's
+    /// file as another device's instead of counting what it lacks as deletions.
+    private func syncFolder() async {
+        guard syncOn, let opened = vault, !syncRunning else { return }
+        guard let folder = SyncFolder.url() else {
+            syncStatus = String(localized: "Local Password can no longer open the sync folder. Choose it again.")
+            return
+        }
+        syncRunning = true
+        defer { syncRunning = false }
+        let settings = SyncFolder.settings
+        let local = items
+        do {
+            let outcome = try await Task.detached(priority: .utility) {
+                let scoped = folder.startAccessingSecurityScopedResource()
+                defer { if scoped { folder.stopAccessingSecurityScopedResource() } }
+                return try FolderSync.sync(store: CoordinatedSyncStore(folder: folder), settings: settings,
+                                           opened: opened, local: local)
+            }.value
+            // Locked, turned off or edited while the sync ran: try again later with what is here now.
+            guard syncOn, let current = vault, items == local else { return }
+            if let merged = outcome.items {
+                try VaultFile.write(try Vault.save(current, items: merged))
+                items = merged
+            }
+            SyncFolder.settings = outcome.settings
+            syncOtherPassphrase = outcome.otherPassphrase > 0
+            syncStatus = summary(outcome)
+        } catch {
+            syncStatus = error.displayText
+        }
+    }
+
+    private func summary(_ outcome: SyncOutcome) -> String {
+        let time = Date().formatted(date: .omitted, time: .shortened)
+        var parts = outcome.devices > 0
+            ? [String(localized: "Synced with \(outcome.devices) other devices."), String(localized: "Last sync: \(time).")]
+            : [String(localized: "Sync folder checked at \(time). No other device has synced there yet.")]
+        if outcome.items != nil, outcome.added + outcome.updated + outcome.removed > 0 {
+            parts.append(String(localized: "Changes here: added \(outcome.added), updated \(outcome.updated), removed \(outcome.removed)."))
+        }
+        if outcome.conflicts > 0 {
+            parts.append(String(localized: "\(outcome.conflicts) logins changed here were also changed or removed on another device. The newer changes were kept; passwords they replaced are under Previous."))
+        }
+        if outcome.clamped > 0 {
+            parts.append(String(localized: "A device's clock is ahead, so its changes were dated 10 minutes from now. Check the date and time on your devices."))
+        }
+        if outcome.otherPassphrase > 0 {
+            parts.append(String(localized: "\(outcome.otherPassphrase) devices use a different passphrase, so their passwords were not read."))
+        }
+        if outcome.unreadable > 0 {
+            parts.append(String(localized: "\(outcome.unreadable) files could not be read yet. The sync app may still be copying them."))
+        }
+        return parts.joined(separator: " ")
+    }
+
+    /// The keys of another device's file that `secret` opens, or nil.
+    func otherDeviceVault(secret: String) async -> OpenVault? {
+        guard let opened = vault, let folder = SyncFolder.url() else { return nil }
+        let settings = SyncFolder.settings
+        return await Task.detached(priority: .userInitiated) {
+            let scoped = folder.startAccessingSecurityScopedResource()
+            defer { if scoped { folder.stopAccessingSecurityScopedResource() } }
+            return FolderSync.unlockOtherCopy(store: CoordinatedSyncStore(folder: folder), settings: settings,
+                                              opened: opened, secret: secret)
+        }.value
+    }
+
+    /// Reseals this iPhone's vault with the other device's keys, keeping the logins here,
+    /// then syncs so the two merge.
+    func useOtherDevicePassphrase(_ other: OpenVault) throws {
+        guard vault != nil else { return }
+        try VaultFile.write(try Vault.save(other, items: items))
+        // Face ID holds the old data key, which no longer opens the vault.
+        turnOffBiometrics()
+        vault = other
+        isReadOnly = other.isReadOnly
+        syncOtherPassphrase = false
+        syncStatus = String(localized: "This vault now opens with the other device's passphrase and recovery key.")
+        syncNow()
+    }
+
     // MARK: Leaving the app
 
     func scenePhaseChanged(_ phase: ScenePhase) {
@@ -209,6 +376,8 @@ final class AppModel {
             hidesContent = false
             if screen == .unlocked, let leftAt, Date().timeIntervalSince(leftAt) >= TimeInterval(autoLockSeconds) {
                 lock()
+            } else if screen == .unlocked {
+                scheduleSync()
             }
             leftAt = nil
         case .inactive:

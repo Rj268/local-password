@@ -78,19 +78,20 @@ final class FolderSyncTests: XCTestCase {
         var items: [SavedPassword]
         var settings: SyncSettings
         let opened: OpenVault
-        let store: DirectorySyncStore
+        let store: SyncStore
 
-        init(_ items: [SavedPassword], _ device: String, _ opened: OpenVault, _ folder: URL) {
+        init(_ items: [SavedPassword], _ device: String, _ opened: OpenVault, _ folder: URL,
+             coordinated: Bool = false) {
             self.items = items
             settings = SyncSettings(device: device)
             self.opened = opened
-            store = DirectorySyncStore(folder: folder)
+            store = coordinated ? CoordinatedSyncStore(folder: folder) : DirectorySyncStore(folder: folder)
         }
 
         @discardableResult
         func sync(_ second: Int) throws -> SyncOutcome {
             let outcome = try FolderSync.sync(store: store, settings: settings, opened: opened, local: items,
-                                              now: stamp(second))
+                                              now: FolderSyncTests.stamp(second))
             settings = outcome.settings
             if let changed = outcome.items { items = changed }
             return outcome
@@ -113,6 +114,23 @@ final class FolderSyncTests: XCTestCase {
     }
 
     private func id(_ letter: Character) -> String { String(repeating: letter, count: 16) }
+
+    func testDevicesSyncThroughCoordinatedFileAccess() throws {
+        // The store the iPhone app uses for folders in Files, against a plain folder here.
+        let key = try opened()
+        let a = Device([SavedPassword(name: "Email", password: "one", modified: stamp(1))], id("a"), key, folder,
+                       coordinated: true)
+        let b = Device([], id("b"), key, folder, coordinated: true)
+        XCTAssertTrue(a.store.available)
+        try a.sync(10)
+        XCTAssertEqual(try b.sync(11).added, 1)
+        XCTAssertEqual(b.entry("Email")?.password, "one")
+        XCTAssertEqual(Set(b.store.names()), [FolderSync.fileName(id("a")), FolderSync.fileName(id("b"))])
+        XCTAssertNil(b.store.read(FolderSync.fileName(id("a")), limit: 10), "larger than the limit")
+        try b.store.delete(FolderSync.fileName(id("b")))
+        XCTAssertEqual(b.store.names(), [FolderSync.fileName(id("a"))])
+        XCTAssertFalse(CoordinatedSyncStore(folder: folder.appendingPathComponent("gone")).available)
+    }
 
     func testTwoDevicesExchangeAddsEditsAndDeletions() throws {
         let key = try opened()
