@@ -249,14 +249,19 @@ public enum BreachCheck {
         var index = 0
         while index < order.count {
             let batch = order[index..<min(index + workers, order.count)]
-            await withTaskGroup(of: (String, Result<String, Error>).self) { group in
+            // The group returns what it collected rather than writing to `bodies` from inside its closure.
+            let fetched = await withTaskGroup(of: (String, Result<String, Error>).self,
+                                              returning: [String: Result<String, Error>].self) { group in
                 for prefix in batch {
                     group.addTask {
                         do { return (prefix, .success(try await fetch(prefix))) } catch { return (prefix, .failure(error)) }
                     }
                 }
-                for await (prefix, body) in group { bodies[prefix] = body }
+                var collected: [String: Result<String, Error>] = [:]
+                for await answer in group { collected[answer.0] = answer.1 }
+                return collected
             }
+            bodies.merge(fetched) { _, new in new }
             index += workers
         }
         for prefix in order {
