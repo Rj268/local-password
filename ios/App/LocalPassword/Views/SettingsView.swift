@@ -160,12 +160,20 @@ struct SettingsView: View {
                 } footer: {
                     Text("Copies the encrypted vault to or from another device on the same Wi-Fi, using a 6-digit pairing code. The passphrase is never sent.")
                 }
-                Section("About") {
+                Section {
                     LabeledContent("Version", value: appVersion)
                     Text("Local Password has no account and no server. It does not send your logins anywhere.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                     Link("Source code and help", destination: URL(string: "https://localpassword.org/")!)
+                    Link("Report a problem", destination: URL(string: "https://github.com/Rj268/local-password/issues/new/choose")!)
+                    ShareLink(item: websiteAddress) {
+                        Label("Tell a friend", systemImage: "square.and.arrow.up")
+                    }
+                } header: {
+                    Text("About")
+                } footer: {
+                    Text("Links open in your browser. Tell a friend shares the website address only. The app sends nothing.")
                 }
                 Section {
                     Button("Lock now") {
@@ -183,7 +191,10 @@ struct SettingsView: View {
             }
             .fileExporter(isPresented: $exporting, document: document, contentType: .localPasswordVault,
                           defaultFilename: "Local Password.vault") { result in
-                if case .success = result { message = String(localized: "Exported the vault file.") }
+                if case .success = result {
+                    model.recordCopy()
+                    message = String(localized: "Exported the vault file.")
+                }
             }
             .fileImporter(isPresented: $importing, allowedContentTypes: [.localPasswordVault, .data]) { result in
                 if case .success(let url) = result { fileToOpen = PickedFile(url: url) }
@@ -234,6 +245,12 @@ struct SettingsView: View {
 
     private var chooseFolderLabel: LocalizedStringKey {
         model.syncOn ? "Choose a different folder" : "Choose sync folder"
+    }
+
+    /// The website address in the app's language. No tracking parameters.
+    private var websiteAddress: URL {
+        let spanish = Locale.current.language.languageCode?.identifier == "es"
+        return URL(string: spanish ? "https://localpassword.org/es/" : "https://localpassword.org/")!
     }
 
     private var appVersion: String {

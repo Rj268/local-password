@@ -422,7 +422,7 @@ public enum PasskeyLogins {
         let userName = (passkey["user_name"]?.stringValue ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         let site = SiteMatch.siteHost(rpId)
         let existing = items.first { item in
-            !item.archived && site != nil && SiteMatch.siteHost(item.url) == site
+            !item.archived && !RecoveryWords.isRecoveryWords(item) && site != nil && SiteMatch.siteHost(item.url) == site
                 && item.username.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == userName.lowercased()
         }
         if let existing {

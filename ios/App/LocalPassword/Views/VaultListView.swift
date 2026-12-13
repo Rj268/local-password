@@ -5,6 +5,8 @@ struct VaultListView: View {
     @Environment(AppModel.self) private var model
     @State private var search = ""
     @State private var adding = false
+    @State private var addingWords = false
+    @State private var showingCheckup = false
     @State private var showingSettings = false
     @State private var showingGenerator = false
     @State private var toDelete: String?
@@ -21,7 +23,9 @@ struct VaultListView: View {
                     [item.name, item.username, item.url, item.category].contains { $0.lowercased().contains(word) }
                 }
         }
-        return VaultActions.sorted(found, by: model.sortMode)
+        guard model.sortMode == .attention else { return VaultActions.sorted(found, by: model.sortMode) }
+        let health = model.health
+        return VaultActions.sorted(found, by: .attention, needsAttention: health.needsAttention)
     }
 
     var body: some View {
@@ -76,7 +80,7 @@ struct VaultListView: View {
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     Menu {
                         Picker(selection: Binding(get: { model.sortMode }, set: { model.sortMode = $0 })) {
-                            Text("Favorites first").tag(SavedSort.attention)
+                            Text("Needs a look, then favorites").tag(SavedSort.attention)
                             Text("Recently used").tag(SavedSort.recent)
                             Text("Recently changed").tag(SavedSort.changed)
                         } label: {
@@ -94,6 +98,17 @@ struct VaultListView: View {
                             .pickerStyle(.menu)
                         }
                         Divider()
+                        Button {
+                            addingWords = true
+                        } label: {
+                            Label("Add recovery words", systemImage: "list.number")
+                        }
+                        .disabled(model.isReadOnly)
+                        Button {
+                            showingCheckup = true
+                        } label: {
+                            Label("Security checkup", systemImage: "checkmark.shield")
+                        }
                         Button {
                             showingGenerator = true
                         } label: {
@@ -117,6 +132,8 @@ struct VaultListView: View {
                 }
             }
             .sheet(isPresented: $adding) { EntryEditView(original: nil) }
+            .sheet(isPresented: $addingWords) { RecoveryWordsEditView(original: nil) }
+            .sheet(isPresented: $showingCheckup) { NavigationStack { CheckupView() } }
             .sheet(isPresented: $showingSettings) { SettingsView() }
             .sheet(isPresented: $showingGenerator) { NavigationStack { GeneratorView(onUse: nil) } }
             .confirmationDialog("Delete this login?", isPresented: Binding(
@@ -146,7 +163,7 @@ struct VaultListView: View {
             }
             .accessibilityIdentifier("login-\(item.name)")
             .swipeActions(edge: .leading) {
-                if !item.password.isEmpty {
+                if RecoveryWords.holdsPassword(item) {
                     Button {
                         model.copy(item.password)
                     } label: {
@@ -175,12 +192,17 @@ struct EntryRow: View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.name).font(.body)
-                let detail = item.username.isEmpty ? item.url : item.username
+                let detail = RecoveryWords.isRecoveryWords(item) ? "" : (item.username.isEmpty ? item.url : item.username)
                 if !detail.isEmpty {
                     Text(detail).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                 }
             }
             Spacer()
+            if RecoveryWords.isRecoveryWords(item) {
+                Image(systemName: "list.number")
+                    .foregroundStyle(.secondary)
+                    .accessibilityLabel("Recovery words")
+            }
             if Passkeys.hasPasskeys(item.extras) {
                 Image(systemName: "person.badge.key")
                     .foregroundStyle(.secondary)

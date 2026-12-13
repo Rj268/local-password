@@ -109,11 +109,12 @@ final class AutoFillModel {
         items = vault.items
     }
 
-    /// Logins that can fill this request: not archived, and with a password or a readable
+    /// Logins that can fill this request: not archived, not recovery words, and with a password or a readable
     /// two-step key, depending on what was asked for.
     private var candidates: [SavedPassword] {
         (items ?? []).filter { item in
-            guard !item.archived else { return false }
+            // Recovery words are never offered for filling.
+            guard !item.archived, !RecoveryWords.isRecoveryWords(item) else { return false }
             switch wants {
             case .password, .passkey: return !item.password.isEmpty
             case .oneTimeCode: return Totp.of(item) != nil
@@ -171,7 +172,7 @@ final class AutoFillModel {
         let site = SiteMatch.siteHost(create.rpId)
         let user = create.userName.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         return items.first { item in
-            !item.archived && site != nil && SiteMatch.siteHost(item.url) == site
+            !item.archived && !RecoveryWords.isRecoveryWords(item) && site != nil && SiteMatch.siteHost(item.url) == site
                 && item.username.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == user
         }?.name
     }

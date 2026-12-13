@@ -206,7 +206,7 @@ public enum VaultActions {
     /// then favourites, then by name. `needsAttention` comes from the security checkup.
     public static func sorted(_ items: [SavedPassword], by mode: SavedSort,
                               needsAttention: (SavedPassword) -> Bool = { _ in false }) -> [SavedPassword] {
-        let byName: (SavedPassword, SavedPassword) -> Bool = { lowered($0.name) < lowered($1.name) }
+        let byName: (SavedPassword, SavedPassword) -> Bool = { lowered($0.name).lexicographicallyPrecedes(lowered($1.name)) }
         switch mode {
         case .recent:
             return stampedFirst(items, \.lastUsed, byName)
@@ -214,12 +214,12 @@ public enum VaultActions {
             return stampedFirst(items, \.modified, byName)
         case .attention:
             let keyed = items.map { ($0, needsAttention($0)) }
-            return keyed.enumerated().sorted { left, right in
+            return keyed.enumerated().sorted { (left: (offset: Int, element: (SavedPassword, Bool)), right: (offset: Int, element: (SavedPassword, Bool))) -> Bool in
                 let (a, b) = (left.element, right.element)
                 if a.1 != b.1 { return a.1 }
                 if a.0.favorite != b.0.favorite { return a.0.favorite }
                 let (x, y) = (lowered(a.0.name), lowered(b.0.name))
-                if x != y { return x < y }
+                if x != y { return x.lexicographicallyPrecedes(y) }
                 return left.offset < right.offset
             }.map { $0.element.0 }
         }

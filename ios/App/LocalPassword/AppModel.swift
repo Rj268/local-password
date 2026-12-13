@@ -141,6 +141,8 @@ final class AppModel {
         stopSync()
         vault = nil
         items = []
+        breachCounts = [:]
+        breachMessage = nil
         isReadOnly = false
         Clipboard.clearIfOurs()
         screen = VaultFile.exists ? .locked : .welcome
@@ -207,6 +209,65 @@ final class AppModel {
 
     func deletePasskey(loginName: String, credentialId: String) throws {
         try save(VaultActions.deletePasskey(items, loginName: loginName, credentialId: credentialId))
+    }
+
+    // MARK: Security checkup
+
+    /// Breach counts by password SHA-1 from a check run since the last unlock.
+    private(set) var breachCounts: [String: Int] = [:]
+    private(set) var breachMessage: String?
+    private(set) var breachRunning = false
+
+    var health: Health {
+        Health(items: items, breached: Set(breachCounts.filter { $0.value > 0 }.keys))
+    }
+
+    /// The day (UTC, yyyy-MM-dd) the vault last left this iPhone: an export, or a sync that wrote.
+    var lastCopy: String { defaults.string(forKey: "lastCopy") ?? "" }
+
+    func recordCopy() {
+        let today = String(Edits.utcNow().prefix(10))
+        if lastCopy != today { defaults.set(today, forKey: "lastCopy") }
+    }
+
+    /// Days since the last copy, or nil when there has been none.
+    var copyAgeDays: Int? {
+        guard let day = Health.changedDay(SavedPassword(name: "", password: "", created: lastCopy)) else { return nil }
+        return max(0, Calendar(identifier: .gregorian).dateComponents([.day], from: day, to: Date()).day ?? 0)
+    }
+
+    /// Asks Have I Been Pwned about every password, sending only the first five characters of
+    /// each SHA-1. Opt-in: the person confirms first. Recovery words are never checked.
+    func checkBreaches() async {
+        guard !breachRunning else { return }
+        let passwords = RecoveryWords.passwordEntries(items.filter { !$0.archived }).map(\.password)
+        guard !passwords.isEmpty else { return }
+        breachRunning = true
+        defer { breachRunning = false }
+        let results = await BreachCheck.check(passwords) { prefix in
+            guard BreachCheck.validPrefix(prefix), let url = URL(string: BreachCheck.rangeUrl + prefix) else {
+                throw URLError(.badURL)
+            }
+            var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
+            request.setValue("true", forHTTPHeaderField: "Add-Padding")
+            // The same header as the computer and Android, as PRIVACY.md says. No cookies, no disk cache.
+            request.setValue("LocalPassword", forHTTPHeaderField: "User-Agent")
+            let (data, response) = try await URLSession(configuration: .ephemeral).data(for: request)
+            guard (response as? HTTPURLResponse)?.statusCode == 200, data.count <= BreachCheck.maxRangeBytes else {
+                throw URLError(.badServerResponse)
+            }
+            return String(decoding: data, as: UTF8.self)
+        }
+        guard vault != nil else { return }
+        breachCounts = results.counts
+        let found = health.summary.breached
+        var parts = [found == 0
+            ? String(localized: "No saved password was found in known breaches.")
+            : String(localized: "\(found) passwords were found in known breaches. Change them on those websites.")]
+        if results.failed > 0 {
+            parts.append(String(localized: "\(results.failed) passwords could not be checked. Check your connection and try again."))
+        }
+        breachMessage = parts.joined(separator: " ")
     }
 
     // MARK: Sorting
@@ -329,7 +390,7 @@ final class AppModel {
         Clipboard.copy(text, clearAfter: clipboardSeconds)
     }
 
-    /// The encrypted vault file, for Export.
+    /// The encrypted vault file, for Export. Saving it counts as a copy off this iPhone.
     func exportDocument() throws -> VaultDocument {
         VaultDocument(bytes: try VaultFile.read())
     }
@@ -452,6 +513,7 @@ final class AppModel {
                 items = merged
             }
             SyncFolder.settings = outcome.settings
+            if outcome.wrote { recordCopy() }
             syncOtherPassphrase = outcome.otherPassphrase > 0
             syncStatus = summary(outcome)
         } catch {

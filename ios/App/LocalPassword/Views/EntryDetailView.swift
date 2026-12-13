@@ -41,11 +41,15 @@ struct EntryDetailView: View {
 
     private func details(_ item: SavedPassword) -> some View {
         Form {
-            if !item.username.isEmpty {
+            if RecoveryWords.isRecoveryWords(item) {
+                RecoveryWordsSection(item: item, copy: copy)
+            }
+            if !item.username.isEmpty && !RecoveryWords.isRecoveryWords(item) {
                 Section("Username") {
                     copyRow(item.username, label: "Copy username")
                 }
             }
+            if !RecoveryWords.isRecoveryWords(item) {
             Section("Password") {
                 if item.password.isEmpty {
                     Text("No password. This login signs in with a passkey.").foregroundStyle(.secondary)
@@ -71,6 +75,7 @@ struct EntryDetailView: View {
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
+            }
             }
             if !Totp.text(item).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 Section("One-time code") {
@@ -186,7 +191,7 @@ struct EntryDetailView: View {
                     } label: {
                         Label("Edit", systemImage: "pencil")
                     }
-                    if !Passkeys.isPasskeyOnly(item) {
+                    if !Passkeys.isPasskeyOnly(item) && !RecoveryWords.isRecoveryWords(item) {
                         Button {
                             do { name = try model.duplicate(name: item.name) } catch { self.error = error.displayText }
                         } label: {
@@ -204,7 +209,13 @@ struct EntryDetailView: View {
                 .disabled(model.isReadOnly)
             }
         }
-        .sheet(isPresented: $editing) { EntryEditView(original: item) { name = $0 } }
+        .sheet(isPresented: $editing) {
+            if RecoveryWords.isRecoveryWords(item) {
+                RecoveryWordsEditView(original: item) { name = $0 }
+            } else {
+                EntryEditView(original: item) { name = $0 }
+            }
+        }
         .confirmationDialog("Delete this login?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete \(item.name)", role: .destructive) {
                 do {

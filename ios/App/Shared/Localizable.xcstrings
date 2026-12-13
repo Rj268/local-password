@@ -179,12 +179,196 @@
         }
       }
     },
+    "%lld passwords could not be checked. Check your connection and try again." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld password could not be checked. Check your connection and try again."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld passwords could not be checked. Check your connection and try again."
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "No se pudo comprobar %lld contraseña. Revisa tu conexión y vuelve a intentarlo."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "No se pudieron comprobar %lld contraseñas. Revisa tu conexión y vuelve a intentarlo."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "No se pudieron comprobar %lld contraseñas. Revisa tu conexión y vuelve a intentarlo."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld passwords were found in known breaches. Change them on those websites." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld password was found in known breaches. Change it on that website."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld passwords were found in known breaches. Change them on those websites."
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Se encontró %lld contraseña en filtraciones conocidas. Cámbiala en ese sitio web."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Se encontraron %lld contraseñas en filtraciones conocidas. Cámbialas en esos sitios web."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Se encontraron %lld contraseñas en filtraciones conocidas. Cámbialas en esos sitios web."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld seconds" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld segundos"
+          }
+        }
+      }
+    },
+    "%lld words" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld word"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld words"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld palabra"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld palabras"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld palabras"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld words, hidden" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld word, hidden"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld words, hidden"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld palabra, oculta"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld palabras, ocultas"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld palabras, ocultas"
+                }
+              }
+            }
           }
         }
       }
@@ -327,6 +511,16 @@
         }
       }
     },
+    "Add recovery words" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir palabras de recuperación"
+          }
+        }
+      }
+    },
     "Add to favorites" : {
       "localizations" : {
         "es" : {
@@ -405,6 +599,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Otro inicio de sesión ya usa ese nombre."
+          }
+        }
+      }
+    },
+    "Anyone with these words can take what they protect. Do not paste them into a website or send them to anyone." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quien tenga estas palabras puede quedarse con lo que protegen. No las pegues en un sitio web ni se las envíes a nadie."
           }
         }
       }
@@ -539,6 +743,16 @@
         }
       }
     },
+    "Breach check" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprobación de filtraciones"
+          }
+        }
+      }
+    },
     "Cancel" : {
       "localizations" : {
         "es" : {
@@ -661,6 +875,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Caracteres"
+          }
+        }
+      }
+    },
+    "Check breaches" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprobar filtraciones"
+          }
+        }
+      }
+    },
+    "Check your passwords against known breaches?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Comprobar tus contraseñas en filtraciones conocidas?"
+          }
+        }
+      }
+    },
+    "Checking…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprobando…"
           }
         }
       }
@@ -815,6 +1059,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Copiar"
+          }
+        }
+      }
+    },
+    "Copy all words" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar todas las palabras"
           }
         }
       }
@@ -1053,12 +1307,34 @@
         }
       }
     },
+    "Edit recovery words" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editar palabras de recuperación"
+          }
+        }
+      }
+    },
     "Enter the passphrase or recovery key that the other device uses. It is checked here and not sent anywhere." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Escribe la frase de contraseña o la clave de recuperación que usa el otro dispositivo. Se comprueba aquí y no se envía a ningún sitio."
+          }
+        }
+      }
+    },
+    "Enter the recovery words to save." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe las palabras de recuperación que quieres guardar."
           }
         }
       }
@@ -1193,12 +1469,32 @@
         }
       }
     },
+    "Fill passwords, two-step codes and passkeys in Safari and other apps." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rellena contraseñas, códigos de dos pasos y llaves de acceso en Safari y otras apps."
+          }
+        }
+      }
+    },
     "Folder" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Carpeta"
+          }
+        }
+      }
+    },
+    "Found in a known breach." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encontrada en una filtración conocida."
           }
         }
       }
@@ -1229,6 +1525,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Generada: %@"
+          }
+        }
+      }
+    },
+    "Get set up" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configuración inicial"
           }
         }
       }
@@ -1333,6 +1639,26 @@
         }
       }
     },
+    "Keep a copy off this iPhone" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guarda una copia fuera de este iPhone"
+          }
+        }
+      }
+    },
+    "Keep your recovery key safe" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guarda tu clave de recuperación en un lugar seguro"
+          }
+        }
+      }
+    },
     "Keeps your devices in step through a folder in Files that iCloud Drive, Syncthing or a similar app shares. Each device writes its own encrypted file there. The passphrase never leaves this iPhone." : {
       "localizations" : {
         "es" : {
@@ -1349,6 +1675,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tipo"
+          }
+        }
+      }
+    },
+    "Last copy: %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Última copia: %@."
           }
         }
       }
@@ -1379,6 +1715,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Longitud: %lld"
+          }
+        }
+      }
+    },
+    "Links open in your browser. Tell a friend shares the website address only. The app sends nothing." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los enlaces se abren en tu navegador. Recomendar a alguien solo comparte la dirección del sitio web. La app no envía nada."
           }
         }
       }
@@ -1525,6 +1871,26 @@
         }
       }
     },
+    "Name, such as the wallet or app" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombre, como la cartera o la app"
+          }
+        }
+      }
+    },
+    "Needs a look, then favorites" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para revisar, luego favoritos"
+          }
+        }
+      }
+    },
     "Never" : {
       "localizations" : {
         "es" : {
@@ -1607,6 +1973,26 @@
         }
       }
     },
+    "No saved password was found in known breaches." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se encontró ninguna contraseña guardada en filtraciones conocidas."
+          }
+        }
+      }
+    },
+    "Not changed since %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin cambiar desde %@."
+          }
+        }
+      }
+    },
     "Not saved" : {
       "localizations" : {
         "es" : {
@@ -1635,6 +2021,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Las notas deben tener 2000 caracteres o menos."
+          }
+        }
+      }
+    },
+    "Nothing to review" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada que revisar"
           }
         }
       }
@@ -1745,6 +2141,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abrir archivo de bóveda"
+          }
+        }
+      }
+    },
+    "Optional. Asks Have I Been Pwned whether your passwords appear in known leaks." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opcional. Pregunta a Have I Been Pwned si tus contraseñas aparecen en filtraciones conocidas."
           }
         }
       }
@@ -1879,6 +2285,16 @@
         }
       }
     },
+    "Password health" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estado de las contraseñas"
+          }
+        }
+      }
+    },
     "Password length must be between %lld and %lld." : {
       "comment" : "Message from LocalPasswordKit; see KitText.translate.",
       "extractionState" : "manual",
@@ -1981,6 +2397,26 @@
         }
       }
     },
+    "Recovery words" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Palabras de recuperación"
+          }
+        }
+      }
+    },
+    "Recovery words are never offered in AutoFill and never sent to the breach check." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las palabras de recuperación nunca se ofrecen en Autorrelleno ni se envían a la comprobación de filtraciones."
+          }
+        }
+      }
+    },
     "Remove from favorites" : {
       "localizations" : {
         "es" : {
@@ -1997,6 +2433,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Renombrados porque el nombre ya estaba en uso: %@."
+          }
+        }
+      }
+    },
+    "Report a problem" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Informar de un problema"
           }
         }
       }
@@ -2061,6 +2507,16 @@
         }
       }
     },
+    "Same password as %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La misma contraseña que %@."
+          }
+        }
+      }
+    },
     "Save" : {
       "localizations" : {
         "es" : {
@@ -2097,6 +2553,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Buscar inicios de sesión"
+          }
+        }
+      }
+    },
+    "Security checkup" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revisión de seguridad"
           }
         }
       }
@@ -2367,6 +2833,16 @@
         }
       }
     },
+    "Tell a friend" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recomendar a alguien"
+          }
+        }
+      }
+    },
     "That CSV file has no header row." : {
       "comment" : "Message from LocalPasswordKit; see KitText.translate.",
       "extractionState" : "manual",
@@ -2431,6 +2907,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Esa ya es la contraseña actual."
+          }
+        }
+      }
+    },
+    "That is more than %lld words. Save each set of recovery words as its own entry." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Son más de %lld palabras. Guarda cada conjunto de palabras de recuperación como una entrada distinta."
           }
         }
       }
@@ -2581,6 +3069,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La contraseña actual pasa a Contraseñas anteriores. Cámbiala también en el sitio web."
+          }
+        }
+      }
+    },
+    "The eight words you wrote down open the vault if you forget the passphrase. Keep them away from this iPhone." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las ocho palabras que anotaste abren la bóveda si olvidas la frase de contraseña. Guárdalas lejos de este iPhone."
           }
         }
       }
@@ -2755,6 +3253,16 @@
         }
       }
     },
+    "The sync folder keeps a copy on your other devices." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La carpeta de sincronización guarda una copia en tus otros dispositivos."
+          }
+        }
+      }
+    },
     "The two passphrases are different." : {
       "localizations" : {
         "es" : {
@@ -2877,12 +3385,32 @@
         }
       }
     },
+    "This asks Have I Been Pwned whether a password appears in known leaks. Only the first five characters of a SHA-1 hash leave this iPhone, never the password, the full hash, or your vault. Results stay until you lock or check again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esto pregunta a Have I Been Pwned si una contraseña aparece en filtraciones conocidas. Solo salen de este iPhone los cinco primeros caracteres de un hash SHA-1, nunca la contraseña, el hash completo ni tu bóveda. Los resultados se quedan hasta que bloquees o vuelvas a comprobar."
+          }
+        }
+      }
+    },
     "This backup was made with another passphrase" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Esta copia de seguridad se hizo con otra frase de contraseña"
+          }
+        }
+      }
+    },
+    "This iPhone leaves the vault out of iCloud backups. Export it, or choose a sync folder." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este iPhone deja la bóveda fuera de las copias de seguridad de iCloud. Expórtala o elige una carpeta de sincronización."
           }
         }
       }
@@ -3025,6 +3553,16 @@
         }
       }
     },
+    "To do" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pendiente"
+          }
+        }
+      }
+    },
     "Too many wrong pairing codes, so the offer stopped. Nothing was sent. Start a new offer to try again." : {
       "comment" : "Message from LocalPasswordKit; see KitText.translate.",
       "extractionState" : "manual",
@@ -3053,6 +3591,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Desactivar sincronización"
+          }
+        }
+      }
+    },
+    "Turn on AutoFill" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activa Autorrelleno"
           }
         }
       }
@@ -3103,6 +3651,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Escríbela otra vez"
+          }
+        }
+      }
+    },
+    "Type or paste the words in order. Numbering such as 1. or 2) is removed." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe o pega las palabras en orden. Se quita la numeración como 1. o 2)."
           }
         }
       }
@@ -3401,6 +3959,16 @@
         }
       }
     },
+    "Weak password." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contraseña débil."
+          }
+        }
+      }
+    },
     "Website" : {
       "localizations" : {
         "es" : {
@@ -3459,6 +4027,62 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Palabras: %lld"
+          }
+        }
+      }
+    },
+    "Worked out on this iPhone. Archived logins and recovery words are left out. Weak means easy to guess; it does not mean the password has leaked." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se calcula en este iPhone. No incluye los inicios de sesión archivados ni las palabras de recuperación. Débil significa fácil de adivinar; no significa que la contraseña se haya filtrado."
+          }
+        }
+      }
+    },
+    "Your last copy is %lld days old. Export the vault again so it has your recent changes." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Your last copy is %lld day old. Export the vault again so it has your recent changes."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Your last copy is %lld days old. Export the vault again so it has your recent changes."
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Tu última copia tiene %lld día. Vuelve a exportar la bóveda para que tenga tus cambios recientes."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Tu última copia tiene %lld días. Vuelve a exportar la bóveda para que tenga tus cambios recientes."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Tu última copia tiene %lld días. Vuelve a exportar la bóveda para que tenga tus cambios recientes."
+                }
+              }
+            }
           }
         }
       }

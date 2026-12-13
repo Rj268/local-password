@@ -24,6 +24,12 @@ enum KitText {
         if case let (low, high)? = numbers(in: message, matching: #"^Word count must be between (\d+) and (\d+)\.$"#) {
             return String(localized: "Word count must be between \(low) and \(high).")
         }
+        if case let (most, _)? = numbers(
+            in: message,
+            matching: #"^That is more than (\d+) words\. Save each set of recovery words as its own entry\.$"#
+        ) {
+            return String(localized: "That is more than \(most) words. Save each set of recovery words as its own entry.")
+        }
         return Bundle.main.localizedString(forKey: message, value: message, table: nil)
     }
 

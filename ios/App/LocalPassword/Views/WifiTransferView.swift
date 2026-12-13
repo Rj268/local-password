@@ -4,6 +4,7 @@ import SwiftUI
 /// Offers this iPhone's encrypted vault to another device on the same Wi-Fi for two minutes.
 /// The other device types the address and the pairing code shown here.
 struct SendVaultView: View {
+    @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var offer: VaultTransfer.Offer?
     @State private var status: String?
@@ -55,6 +56,7 @@ struct SendVaultView: View {
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 300_000_000)
                 if started.sent {
+                    model.recordCopy()
                     status = String(localized: "Sent. The other device opens it with this vault's passphrase or recovery key.")
                     return
                 }
