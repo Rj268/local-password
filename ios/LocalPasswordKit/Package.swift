@@ -11,7 +11,12 @@ let package = Package(
         .library(name: "LocalPasswordKit", targets: ["LocalPasswordKit"]),
     ],
     targets: [
-        .target(name: "LocalPasswordKit"),
+        // The word list is an unchanged copy of eff_large_wordlist.txt at the repository root;
+        // tests/test_ios.py checks the copies match.
+        .target(name: "LocalPasswordKit", resources: [
+            .copy("Resources/eff_large_wordlist.txt"),
+            .copy("Resources/eff_large_wordlist.LICENSE.txt"),
+        ]),
         .testTarget(name: "LocalPasswordKitTests", dependencies: ["LocalPasswordKit"]),
     ]
 )

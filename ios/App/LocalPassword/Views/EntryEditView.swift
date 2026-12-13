@@ -1,0 +1,122 @@
+import LocalPasswordKit
+import SwiftUI
+
+/// Adds a login, or edits one. Two-step keys and passkeys are kept as they are.
+struct EntryEditView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let original: SavedPassword?
+    /// Called with the saved name, which an edit may have changed.
+    var onSaved: (String) -> Void = { _ in }
+    @State private var draft: SavedPassword
+    @State private var showPassword = false
+    @State private var generating = false
+    @State private var error: String?
+
+    init(original: SavedPassword?, onSaved: @escaping (String) -> Void = { _ in }) {
+        self.original = original
+        self.onSaved = onSaved
+        _draft = State(initialValue: original ?? SavedPassword(name: "", password: ""))
+    }
+
+    private var needsPassword: Bool { !Passkeys.hasPasskeys(draft.extras) }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("Name", text: $draft.name)
+                        .textInputAutocapitalization(.words)
+                    TextField("Username or email", text: $draft.username)
+                        .textContentType(.username)
+                        .keyboardType(.emailAddress)
+                        .autocorrectionDisabled()
+                        .textInputAutocapitalization(.never)
+                }
+                Section {
+                    HStack {
+                        Group {
+                            if showPassword {
+                                TextField("Password", text: $draft.password)
+                            } else {
+                                SecureField("Password", text: $draft.password)
+                            }
+                        }
+                        .font(.body.monospaced())
+                        .autocorrectionDisabled()
+                        .textInputAutocapitalization(.never)
+                        Button {
+                            showPassword.toggle()
+                        } label: {
+                            Image(systemName: showPassword ? "eye.slash" : "eye")
+                        }
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel(showPassword ? "Hide password" : "Show password")
+                    }
+                    Button("Generate a password") { generating = true }
+                } footer: {
+                    if !needsPassword {
+                        Text("This login has a passkey, so the password can be left empty.")
+                    } else if original != nil && draft.password != original?.password {
+                        Text("The old password is kept under Previous passwords.")
+                    }
+                }
+                Section {
+                    TextField("Website", text: $draft.url)
+                        .keyboardType(.URL)
+                        .autocorrectionDisabled()
+                        .textInputAutocapitalization(.never)
+                    TextField("Category", text: $draft.category)
+                    Toggle("Favorite", isOn: $draft.favorite)
+                    if original != nil {
+                        Toggle("Archived", isOn: $draft.archived)
+                    }
+                }
+                Section("Notes") {
+                    TextEditor(text: $draft.notes).frame(minHeight: 100)
+                }
+                if let error {
+                    Section {
+                        MessageText(text: error)
+                    }
+                }
+            }
+            .navigationTitle(original == nil ? "Add login" : "Edit login")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save", action: save)
+                        .disabled(draft.name.trimmingCharacters(in: .whitespaces).isEmpty
+                            || (needsPassword && draft.password.isEmpty))
+                }
+            }
+            .sheet(isPresented: $generating) {
+                NavigationStack {
+                    GeneratorView { value in
+                        draft.password = value
+                        showPassword = true
+                        generating = false
+                    }
+                }
+            }
+        }
+    }
+
+    private func save() {
+        do {
+            if let original {
+                try model.update(previousName: original.name, with: draft)
+            } else {
+                try model.add(draft)
+            }
+            // A saved login goes first in the list, under its stored name.
+            onSaved(model.items.first?.name ?? draft.name)
+            dismiss()
+        } catch {
+            self.error = error.displayText
+        }
+    }
+}

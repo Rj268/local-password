@@ -96,6 +96,26 @@ public enum Vault {
         return result
     }
 
+    /// Opens an LPV2 vault with its data key, which Face ID unlock keeps in the Keychain so
+    /// unlocking needs no scrypt run. A key from before a passphrase change no longer fits.
+    public static func open(dataKey: [UInt8], file: [UInt8]) throws -> OpenVault {
+        guard file.starts(with: magicV2) else { throw VaultError.wrongSecret }
+        let fixed = 48 + wrapLength * 2 + 12
+        guard file.count >= fixed + 16, dataKey.count == 32 else { throw VaultError.damaged }
+        let n = readInt(file, 4), r = readInt(file, 8), p = readInt(file, 12)
+        try validate(n: n, r: r, p: p)
+        let prefix = Array(file[0..<(48 + 2 * wrapLength)])
+        guard let plaintext = try? open(key: dataKey, sealed: Array(file[(48 + 2 * wrapLength)...]), aad: prefix) else {
+            throw VaultError.wrongSecret
+        }
+        var opened = OpenVault(items: [], dataKey: dataKey, n: n, r: r, p: p,
+                               passphraseSalt: Array(file[16..<32]), recoverySalt: Array(file[32..<48]),
+                               passphraseWrap: Array(file[48..<(48 + wrapLength)]),
+                               recoveryWrap: Array(file[(48 + wrapLength)..<(48 + 2 * wrapLength)]))
+        opened.items = try Entries.parse(Data(plaintext))
+        return opened
+    }
+
     /// The vault keys and the decrypted plaintext, before the entries are read.
     public static func openRaw(secret: String, file: [UInt8]) throws -> (vault: OpenVault, plaintext: [UInt8]) {
         guard secret.unicodeScalars.count >= minPassphraseLength else { throw VaultError.wrongSecret }

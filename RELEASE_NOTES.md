@@ -7,6 +7,7 @@ All notable changes are listed here, newest first. Headings follow [Keep a Chang
 ### For developers
 
 - The iPhone app has started: `ios/LocalPasswordKit` is a Swift package with the vault format (scrypt, LPV2 and LPV1), the entry and name rules and the passkey records, tested on GitHub's macOS machines against the same vectors and vault files as the desktop and Android apps. The plan is in [docs/IOS.md](docs/IOS.md). Nothing ships to users yet.
+- iPhone app screens (`ios/App`): create a vault with a recovery key, unlock with the passphrase or Face ID, auto-lock, search, add, edit and delete logins, the password generator, copies that expire, and opening or exporting a vault file. The generator, the vault passphrase rule and the edit rules are in the Swift package and checked against the shared vectors. GitHub's macOS machines build the app and start it in a Simulator. Nothing ships to users yet.
 
 ## [1.38.0] - 2026-12-13
 

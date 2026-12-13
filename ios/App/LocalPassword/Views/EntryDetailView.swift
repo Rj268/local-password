@@ -1,0 +1,178 @@
+import LocalPasswordKit
+import SwiftUI
+
+struct EntryDetailView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var name: String
+    @State private var showPassword = false
+    @State private var editing = false
+    @State private var confirmDelete = false
+    @State private var copied: String?
+    @State private var error: String?
+
+    init(name: String) {
+        _name = State(initialValue: name)
+    }
+
+    var body: some View {
+        Group {
+            if let item = model.item(named: name) {
+                details(item)
+            } else {
+                ContentUnavailableView("Login gone", systemImage: "key.slash")
+            }
+        }
+        .navigationBarTitleDisplayMode(.inline)
+        .alert("Not saved", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(error ?? "")
+        }
+    }
+
+    private func details(_ item: SavedPassword) -> some View {
+        Form {
+            if !item.username.isEmpty {
+                Section("Username") {
+                    copyRow(item.username, label: "username")
+                }
+            }
+            Section("Password") {
+                if item.password.isEmpty {
+                    Text("No password. This login signs in with a passkey.").foregroundStyle(.secondary)
+                } else {
+                    HStack {
+                        Text(showPassword ? item.password : String(repeating: "•", count: 12))
+                            .font(.body.monospaced())
+                            .textSelection(.enabled)
+                            .lineLimit(showPassword ? nil : 1)
+                        Spacer()
+                        Button {
+                            showPassword.toggle()
+                        } label: {
+                            Image(systemName: showPassword ? "eye.slash" : "eye")
+                        }
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel(showPassword ? "Hide password" : "Show password")
+                    }
+                    Button("Copy password") { copy(item.password, "password") }
+                    let bits = Generator.passwordStrengthBits(item.password)
+                    Text("\(Generator.tier(bits).rawValue) password, about \(Int(bits.rounded())) bits")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            if !item.url.isEmpty {
+                Section("Website") {
+                    copyRow(item.url, label: "website")
+                }
+            }
+            let passkeys = Passkeys.passkeys(in: item.extras)
+            if !passkeys.isEmpty {
+                Section("Passkeys") {
+                    ForEach(passkeys.indices, id: \.self) { index in
+                        let passkey = passkeys[index]
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Passkey: \(passkey["user_name"]?.stringValue ?? "") on "
+                                + "\(passkey["rp_id"]?.stringValue ?? "")")
+                            if let created = passkey["created"]?.stringValue, !created.isEmpty {
+                                Text("Created " + String(created.prefix(10))).font(.footnote).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                    Text("Signing in with passkeys on iPhone comes in a later version.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            if !item.notes.isEmpty {
+                Section("Notes") {
+                    Text(item.notes).textSelection(.enabled)
+                }
+            }
+            if !item.history.isEmpty {
+                Section("Previous passwords") {
+                    ForEach(item.history.indices, id: \.self) { index in
+                        let revision = item.history[index]
+                        HStack {
+                            Text(String(repeating: "•", count: 8)).font(.body.monospaced())
+                            Spacer()
+                            Text(String(revision.replacedAt.prefix(10))).font(.footnote).foregroundStyle(.secondary)
+                            Button("Copy") { copy(revision.password, "previous password") }
+                                .buttonStyle(.borderless)
+                        }
+                    }
+                }
+            }
+            if let copied {
+                Section {
+                    Text(copied).font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .navigationTitle(item.name)
+        .toolbar {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Button {
+                    do { try model.toggleFavorite(name: item.name) } catch { self.error = error.displayText }
+                } label: {
+                    Label(item.favorite ? "Remove from favorites" : "Add to favorites",
+                          systemImage: item.favorite ? "star.fill" : "star")
+                }
+                .disabled(model.isReadOnly)
+                Menu {
+                    Button {
+                        editing = true
+                    } label: {
+                        Label("Edit", systemImage: "pencil")
+                    }
+                    Button(role: .destructive) {
+                        confirmDelete = true
+                    } label: {
+                        Label("Delete", systemImage: "trash")
+                    }
+                } label: {
+                    Label("More", systemImage: "ellipsis.circle")
+                }
+                .disabled(model.isReadOnly)
+            }
+        }
+        .sheet(isPresented: $editing) { EntryEditView(original: item) { name = $0 } }
+        .confirmationDialog("Delete this login?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Delete \(item.name)", role: .destructive) {
+                do {
+                    try model.delete(name: item.name)
+                    dismiss()
+                } catch {
+                    self.error = error.displayText
+                }
+            }
+        } message: {
+            Text(Passkeys.hasPasskeys(item.extras)
+                ? "Its passkey goes too. Remove the passkey in the website's account settings as well."
+                : "It is removed from this iPhone's vault. This cannot be undone.")
+        }
+    }
+
+    private func copyRow(_ value: String, label: String) -> some View {
+        HStack {
+            Text(value).textSelection(.enabled)
+            Spacer()
+            Button {
+                copy(value, label)
+            } label: {
+                Image(systemName: "doc.on.doc")
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel("Copy \(label)")
+        }
+    }
+
+    private func copy(_ value: String, _ label: String) {
+        model.copy(value)
+        let seconds = model.clipboardSeconds
+        copied = seconds > 0 ? "Copied the \(label). It is cleared from the clipboard after \(seconds) seconds."
+            : "Copied the \(label)."
+    }
+}
