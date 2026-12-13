@@ -593,6 +593,8 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         self.mode = "characters"
         self.current = ""
         self._browser_session = BrowserSession()
+        # Windows opened while a browser request is answered stay above the browser.
+        self._browser_requests = 0
         self._browser_bridge: BridgeServer | None = None
         self._safari_bridge: BridgeServer | None = None
         self.folder_settings = folder_sync.load_settings()
@@ -1036,6 +1038,11 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         if self.dark:
             context.add_class("dark")
         self._track_activity(dialog)
+        if getattr(self, "_browser_requests", 0):
+            # The browser has focus; keep the approval in front of it, and flash the
+            # taskbar or dock where the system will not hand over focus.
+            dialog.set_keep_above(True)
+            dialog.set_urgency_hint(True)
 
     def _card(self):
         outer = self.gtk.Box(orientation=self.gtk.Orientation.VERTICAL)
@@ -1639,12 +1646,14 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
 
         def run() -> bool:
             nonlocal reply
+            self._browser_requests += 1
             try:
                 if isinstance(request, PasskeyRequest):
                     reply = self.answer_passkey_request(request)
                 else:
                     reply = self.answer_browser_request(request)
             finally:
+                self._browser_requests -= 1
                 done.set()
             return False
 

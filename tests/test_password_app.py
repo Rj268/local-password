@@ -2880,3 +2880,89 @@ class BrowserPasskeyWindowTests(unittest.TestCase):
         with patch.object(self.gtk.Dialog, "run", lambda dialog: run(dialog, self.gtk.ResponseType.CANCEL)):
             self.assertFalse(self.window._approve_passkey("Create a passkey", self.ORIGIN, "ana", "note", "Create passkey"))
             self.assertIsNone(self.window._approve_passkey("Sign in", self.ORIGIN, "", "note", "Sign in", choices=["A"]))
+
+
+class BrowserWindowsInFrontTests(unittest.TestCase):
+    """Browser requests keep their windows above the browser; setup says what it did."""
+
+    setUp = BrowserFillWindowTests.setUp
+    tearDown = BrowserFillWindowTests.tearDown
+
+    def _new_dialog(self):
+        dialog = self.gtk.Dialog(title="test", transient_for=self.window.window)
+        self.window._match_dialog(dialog)
+        self.addCleanup(dialog.destroy)
+        return dialog
+
+    def test_only_browser_request_windows_stay_on_top(self):
+        with patch.object(self.gtk.Window, "set_keep_above") as above:
+            self._new_dialog()
+            above.assert_not_called()
+            self.window._browser_requests = 1
+            self._new_dialog()
+            above.assert_called_once_with(True)
+
+    def test_the_counter_covers_each_request_and_resets(self):
+        import threading
+
+        seen = []
+
+        def answer(origin):
+            seen.append(self.window._browser_requests)
+            return {"ok": False, "error": "cancelled"}
+
+        self.window.answer_browser_request = answer
+        replies = []
+        worker = threading.Thread(target=lambda: replies.append(self.window._browser_request_from_thread("https://example.com")))
+        worker.start()
+        deadline = time.monotonic() + 10
+        while worker.is_alive() and time.monotonic() < deadline:
+            self.gtk.main_iteration_do(False)
+        worker.join(1)
+        self.assertEqual(seen, [1])
+        self.assertEqual(self.window._browser_requests, 0)
+        self.assertEqual(replies, [{"ok": False, "error": "cancelled"}])
+
+    def _setup_result(self, outcomes):
+        import browser_setup
+
+        browsers = [browser_setup.Browser(name, name.title(), name == "firefox", "", "", "", "") for name in outcomes]
+
+        def register(browser, host):
+            if not outcomes[browser.key]:
+                raise OSError("denied")
+            return Path(host)
+
+        with patch.object(browser_setup, "bundled_host", return_value=Path("/synthetic/host")), \
+                patch.object(browser_setup, "installed", return_value=browsers), \
+                patch.object(browser_setup, "register", side_effect=register), \
+                patch.object(browser_setup, "registered", return_value=[]):
+            self.window.on_set_up_browser_fill()
+        windows = self.window._open_modal_windows()
+        self.assertEqual(len(windows), 1)
+        texts = []
+        stack = list(windows[0].get_content_area().get_children())
+        while stack:
+            child = stack.pop(0)
+            if isinstance(child, self.gtk.Label):
+                texts.append(child.get_text())
+            elif isinstance(child, self.gtk.Container):
+                stack.extend(child.get_children())
+        windows[0].response(self.gtk.ResponseType.OK)
+        return texts
+
+    def test_setup_shows_which_browsers_are_ready(self):
+        texts = self._setup_result({"chrome": True, "firefox": True})
+        self.assertEqual(texts[0], "Browser fill is set up")
+        self.assertIn("✓ Chrome", texts)
+        self.assertIn("✓ Firefox", texts)
+        self.assertTrue(any(text.startswith("Next: restart each browser") for text in texts))
+        self.assertEqual(self.window._open_modal_windows(), [])
+
+    def test_setup_names_the_browsers_that_failed(self):
+        texts = self._setup_result({"chrome": True, "firefox": False})
+        self.assertEqual(texts[0], "Browser fill is set up for some browsers")
+        self.assertIn("✗ Firefox: could not be set up", texts)
+        texts = self._setup_result({"chrome": False})
+        self.assertEqual(texts[0], "Browser fill is not set up")
+        self.assertFalse(any(text.startswith("Next:") for text in texts))
