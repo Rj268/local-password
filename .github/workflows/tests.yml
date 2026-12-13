@@ -218,14 +218,17 @@ jobs:
 
   ios-vault:
     name: iPhone vault core and app (Swift)
-    runs-on: macos-15
+    # Same image as the TestFlight upload: App Store Connect only accepts apps built with Xcode 26 or later.
+    runs-on: macos-26
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Swift version
-        run: swift --version
+      - name: Xcode and Swift versions
+        run: |
+          xcodebuild -version
+          swift --version
       - name: Vault core tests against the shared vectors
         # Release build: scrypt at N = 2^18 is too slow in a debug build.
         run: swift test -c release --package-path ios/LocalPasswordKit

@@ -203,6 +203,13 @@ public struct BreachResults {
 
 /// Have I Been Pwned range checks (k-anonymity), as BreachCheck.kt. Only the first five hex
 /// characters of a password's SHA-1 are passed to `fetch`; the rest is matched here.
+/// One range request's outcome: the response body, or the error that stopped it.
+struct RangeAnswer: @unchecked Sendable {
+    let prefix: String
+    let body: String?
+    let error: Error?
+}
+
 public enum BreachCheck {
     public static let rangeUrl = "https://api.pwnedpasswords.com/range/"
     public static let maxRangeBytes = 2 * 1024 * 1024
@@ -245,31 +252,40 @@ public enum BreachCheck {
             byPrefix[prefix, default: []].append(digest)
         }
         var results = BreachResults()
-        var bodies: [String: Result<String, Error>] = [:]
+        // Answers and errors are kept apart. Built with Swift 6.3 (Xcode 26) in release mode, a
+        // successful Result<String, Error> read back from a dictionary came out as nil.
+        var bodies: [String: String] = [:]
+        var errors: [String: Error] = [:]
         var index = 0
         while index < order.count {
             let batch = order[index..<min(index + workers, order.count)]
-            await withTaskGroup(of: (String, Result<String, Error>).self) { group in
+            let answers = await withTaskGroup(of: RangeAnswer.self, returning: [RangeAnswer].self) { group in
                 for prefix in batch {
                     group.addTask {
-                        do { return (prefix, .success(try await fetch(prefix))) } catch { return (prefix, .failure(error)) }
+                        do { return RangeAnswer(prefix: prefix, body: try await fetch(prefix), error: nil) } catch {
+                            return RangeAnswer(prefix: prefix, body: nil, error: error)
+                        }
                     }
                 }
-                for await (prefix, body) in group { bodies[prefix] = body }
+                var collected: [RangeAnswer] = []
+                for await answer in group { collected.append(answer) }
+                return collected
+            }
+            for answer in answers {
+                if let body = answer.body { bodies[answer.prefix] = body }
+                if let error = answer.error { errors[answer.prefix] = error }
             }
             index += workers
         }
         for prefix in order {
-            switch bodies[prefix] {
-            case .success(let body):
-                for digest in byPrefix[prefix] ?? [] {
+            let digestsHere = byPrefix[prefix] ?? []
+            if let body = bodies[prefix] {
+                for digest in digestsHere {
                     results.counts[digest] = matchRange(body, suffix: String(digest.dropFirst(5)))
                 }
-            case .failure(let error):
-                results.failed += byPrefix[prefix]?.count ?? 0
-                if results.problem == nil { results.problem = error }
-            case .none:
-                results.failed += byPrefix[prefix]?.count ?? 0
+            } else {
+                results.failed += digestsHere.count
+                if results.problem == nil, let error = errors[prefix] { results.problem = error }
             }
         }
         return results

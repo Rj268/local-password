@@ -88,10 +88,18 @@ final class HealthTests: XCTestCase {
             return "1E4C9B93F3F0682250B6CF8331B7EE68FD8:9545824\n"
         }
         let prefixes = await asked.prefixes
+        let seen = "counts \(results.counts), failed \(results.failed), problem \(String(describing: results.problem))"
         XCTAssertEqual(prefixes.sorted(), ["5BAA6", "ABF7A"])
-        XCTAssertEqual(results.counts, ["5BAA61E4C9B93F3F0682250B6CF8331B7EE68FD8": 9_545_824])
-        XCTAssertEqual(results.failed, 1)
-        XCTAssertNotNil(results.problem)
+        XCTAssertEqual(results.counts, ["5BAA61E4C9B93F3F0682250B6CF8331B7EE68FD8": 9_545_824], seen)
+        XCTAssertEqual(results.failed, 1, seen)
+        XCTAssertNotNil(results.problem, seen)
+    }
+
+    func testBreachCheckOneRangeThatAnswers() async {
+        let results = await BreachCheck.check(["password"]) { _ in "1E4C9B93F3F0682250B6CF8331B7EE68FD8:3\n" }
+        let seen = "counts \(results.counts), failed \(results.failed), problem \(String(describing: results.problem))"
+        XCTAssertEqual(results.counts, ["5BAA61E4C9B93F3F0682250B6CF8331B7EE68FD8": 3], seen)
+        XCTAssertEqual(results.failed, 0, seen)
     }
 }
 

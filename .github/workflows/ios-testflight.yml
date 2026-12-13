@@ -17,13 +17,16 @@ jobs:
   upload:
     name: Build and upload to TestFlight
     if: github.ref == 'refs/heads/main'
-    runs-on: macos-15
+    # App Store Connect only accepts apps built with Xcode 26 or later; macos-26 has it as the default.
+    runs-on: macos-26
     timeout-minutes: 60
     environment: ios-release
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Xcode version
+        run: xcodebuild -version
       - name: Vault core tests against the shared vectors
         run: swift test -c release --package-path ios/LocalPasswordKit
       - name: Write the App Store Connect key
