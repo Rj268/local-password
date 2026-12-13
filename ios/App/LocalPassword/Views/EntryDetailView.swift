@@ -64,6 +64,36 @@ struct EntryDetailView: View {
                         .foregroundStyle(.secondary)
                 }
             }
+            if !Totp.text(item).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                Section("One-time code") {
+                    if let config = Totp.of(item) {
+                        TimelineView(.periodic(from: .now, by: 1)) { context in
+                            let now = Totp.code(config, at: Int64(context.date.timeIntervalSince1970))
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(Totp.grouped(now.code))
+                                        .font(.title2.monospacedDigit().bold())
+                                        .accessibilityIdentifier("oneTimeCode")
+                                    Text("Changes in \(now.secondsLeft) seconds")
+                                        .font(.footnote)
+                                        .foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Button {
+                                    copy(Totp.code(config).code)
+                                } label: {
+                                    Image(systemName: "doc.on.doc")
+                                }
+                                .buttonStyle(.borderless)
+                                .accessibilityLabel("Copy one-time code")
+                            }
+                        }
+                    } else {
+                        Text("The two-factor key could not be read. Use Edit to fix or clear it.")
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
             if !item.url.isEmpty {
                 Section("Website") {
                     copyRow(item.url, label: "Copy website")

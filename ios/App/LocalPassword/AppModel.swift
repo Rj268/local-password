@@ -157,8 +157,8 @@ final class AppModel {
         try save(Edits.add(items, item))
     }
 
-    func update(previousName: String, with item: SavedPassword) throws {
-        try save(Edits.update(items, previousName: previousName, with: item))
+    func update(previousName: String, with item: SavedPassword, twoStepKey: String? = nil) throws {
+        try save(Edits.update(items, previousName: previousName, with: item, twoStepKey: twoStepKey))
     }
 
     func delete(name: String) throws {

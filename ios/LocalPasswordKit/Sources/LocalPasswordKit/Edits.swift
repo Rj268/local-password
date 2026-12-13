@@ -25,8 +25,9 @@ public enum Edits {
 
     /// Saves an edit of the login called `previousName`. Fields the editor does not show,
     /// such as two-step keys and passkeys, are kept from the saved login.
+    /// A `twoStepKey` replaces the login's two-step setup key ("" removes it); nil keeps it.
     public static func update(_ items: [SavedPassword], previousName: String, with updated: SavedPassword,
-                              now: String = utcNow()) throws -> [SavedPassword] {
+                              twoStepKey: String? = nil, now: String = utcNow()) throws -> [SavedPassword] {
         guard let latest = items.first(where: { $0.name == previousName }) else {
             throw VaultError.invalid("That login is gone.")
         }
@@ -38,6 +39,7 @@ public enum Edits {
         base.category = updated.category
         base.favorite = updated.favorite
         base.archived = updated.archived
+        if let twoStepKey { base = try Totp.withKey(base, setupKey: twoStepKey) }
         if base.created.isEmpty { base.created = now }
         let stamped: SavedPassword
         if updated.password != latest.password {

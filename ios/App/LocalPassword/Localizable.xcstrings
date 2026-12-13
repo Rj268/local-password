@@ -409,6 +409,52 @@
         }
       }
     },
+    "Changes in %lld seconds" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Changes in %lld second"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Changes in %lld seconds"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Cambia en %lld segundo"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Cambia en %lld segundos"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Cambia en %lld segundos"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Characters" : {
       "localizations" : {
         "es" : {
@@ -549,6 +595,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Copiar"
+          }
+        }
+      }
+    },
+    "Copy one-time code" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar código de un solo uso"
           }
         }
       }
@@ -1171,6 +1227,16 @@
         }
       }
     },
+    "One-time code" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Código de un solo uso"
+          }
+        }
+      }
+    },
     "Open" : {
       "localizations" : {
         "es" : {
@@ -1217,6 +1283,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abrir archivo de bóveda"
+          }
+        }
+      }
+    },
+    "Optional. Paste the setup key or otpauth:// link a site shows when you turn on an authenticator app." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opcional. Pega la clave de configuración o el enlace otpauth:// que muestra un sitio al activar una app de autenticación."
           }
         }
       }
@@ -1439,6 +1515,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ajustes"
+          }
+        }
+      }
+    },
+    "Setup key or otpauth:// link" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clave de configuración o enlace otpauth://"
           }
         }
       }
@@ -1721,6 +1807,18 @@
         }
       }
     },
+    "That two-factor key was not recognized. Paste the setup key or the otpauth:// link the site shows." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se reconoció esa clave de dos factores. Pega la clave de configuración o el enlace otpauth:// que muestra el sitio."
+          }
+        }
+      }
+    },
     "The category must be 40 characters or fewer." : {
       "comment" : "Message from LocalPasswordKit; see KitText.translate.",
       "extractionState" : "manual",
@@ -1901,6 +1999,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Las dos frases de contraseña son diferentes."
+          }
+        }
+      }
+    },
+    "The two-factor key could not be read. Use Edit to fix or clear it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo leer la clave de dos factores. Usa Editar para corregirla o borrarla."
           }
         }
       }
@@ -2117,6 +2225,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Activar el desbloqueo con Face ID"
+          }
+        }
+      }
+    },
+    "Two-factor key (TOTP)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clave de dos factores (TOTP)"
           }
         }
       }
