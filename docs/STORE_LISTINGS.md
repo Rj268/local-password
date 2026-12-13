@@ -224,7 +224,8 @@ Not submitted yet. The texts below describe only what the iPhone app does today;
 them against [docs/IOS.md](IOS.md) before each submission. `tests/test_store_packages.py`
 checks the App Store length limits.
 
-- **Name:** Local Password
+- **Name:** Local Password: Offline Vault ("Local Password" was taken). The Home Screen
+  name stays Local Password. **SKU:** localpassword-ios. **Bundle ID:** app.localpassword.
 - **Category:** Productivity (secondary: Utilities)
 - **Price:** Free. No in-app purchases.
 - **Support URL:** https://localpassword.org/ **Marketing URL:** https://localpassword.org/
