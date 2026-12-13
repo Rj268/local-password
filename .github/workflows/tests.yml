@@ -236,6 +236,16 @@ jobs:
           CODE_SIGNING_ALLOWED=NO build
       - name: Every text in the app has a Spanish translation
         run: python3 tools/check_ios_strings.py build/ios
+      - name: The AutoFill extension is inside the app
+        run: |
+          set -euo pipefail
+          ext=build/ios/Build/Products/Debug-iphonesimulator/LocalPassword.app/PlugIns/AutoFill.appex
+          plutil -extract NSExtension.NSExtensionPointIdentifier raw "$ext/Info.plist" \
+            | grep -qx com.apple.authentication-services-credential-provider-ui
+          plutil -extract CFBundleIdentifier raw "$ext/Info.plist" | grep -qx app.localpassword.autofill
+          plutil -extract NSExtension.NSExtensionAttributes.ASCredentialProviderExtensionCapabilities.ProvidesPasswords raw "$ext/Info.plist" | grep -qx true
+          plutil -extract NSFaceIDUsageDescription raw "$ext/Info.plist"
+          echo "AutoFill.appex is embedded with the credential provider extension point."
       - name: Start the app in a Simulator and take a screenshot
         run: |
           set -euo pipefail
