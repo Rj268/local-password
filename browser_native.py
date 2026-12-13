@@ -94,6 +94,9 @@ def choose_login(origin):
 
     app.set_windows_app_id()
     dialog = Gtk.Dialog(title=_('Local Password'))
+    # The browser has focus: keep this window in front of it.
+    dialog.set_keep_above(True)
+    dialog.set_urgency_hint(True)
     for icon in app._icon_candidates():
         if icon.is_file() and icon.suffix == '.png':
             dialog.set_icon_from_file(str(icon))
@@ -212,6 +215,22 @@ def choose_login(origin):
     return {'ok': True, 'origin': origin, 'username': item.username, 'password': item.password}
 
 
+def let_app_come_forward():
+    """On Windows, allow the app's approval window to take focus from the browser.
+
+    The browser started this helper for a click, so Windows may let it pass that right
+    on (ASFW_ANY). When it may not, the call fails quietly and the window still shows on
+    top of the browser, without focus.
+    """
+    if sys.platform != 'win32':
+        return
+    try:
+        import ctypes
+        ctypes.windll.user32.AllowSetForegroundWindow(-1)
+    except (AttributeError, OSError):
+        pass
+
+
 def answer(request):
     """The running app's reply, or this host's own unlock window when no app is listening.
 
@@ -221,6 +240,7 @@ def answer(request):
     import browser_bridge
     from vault_store import vault_path
 
+    let_app_come_forward()
     if isinstance(request, browser_bridge.PasskeyRequest):
         response = browser_bridge.request_app(vault_path().parent, request)
         return response if response is not None else {'ok': False, 'error': 'app_not_running'}

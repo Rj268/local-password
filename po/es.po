@@ -3301,3 +3301,26 @@ msgstr "No se pudo guardar la llave de acceso, así que se avisó al sitio web d
 #, python-brace-format
 msgid "This vault already has a passkey for that account on {site}."
 msgstr "Esta bóveda ya tiene una llave de acceso para esa cuenta en {site}."
+
+msgid "OK"
+msgstr "Aceptar"
+
+msgid "Browser fill is set up"
+msgstr "El relleno en el navegador está configurado"
+
+msgid "Browser fill is set up for some browsers"
+msgstr "El relleno en el navegador está configurado en algunos navegadores"
+
+msgid "Browser fill is not set up"
+msgstr "El relleno en el navegador no está configurado"
+
+#, python-brace-format
+msgid "✓ {browser}"
+msgstr "✓ {browser}"
+
+#, python-brace-format
+msgid "✗ {browser}: could not be set up"
+msgstr "✗ {browser}: no se pudo configurar"
+
+msgid "Next: restart each browser, then click the Local Password button in its toolbar. If you do not see it, install the extension first (Get the extension)."
+msgstr "Después: reinicia cada navegador y haz clic en el botón de Local Password en su barra de herramientas. Si no lo ves, instala primero la extensión (Obtener la extensión)."

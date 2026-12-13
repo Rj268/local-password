@@ -250,16 +250,18 @@ class SettingsPage:
             return
         browsers = browser_setup.installed()
         if not browsers:
-            self._refresh_browser_fill(
-                _("No Chrome, Chromium, Brave, Edge or Firefox profile was found. Open the browser once, then try again.")
-            )
+            message = _("No Chrome, Chromium, Brave, Edge or Firefox profile was found. Open the browser once, then try again.")
+            self._refresh_browser_fill(message)
+            self._show_browser_setup_result([], [], message)
             return
-        failed = []
+        done, failed = [], []
         for browser in browsers:
             try:
                 browser_setup.register(browser, host)
             except OSError:
                 failed.append(browser.label)
+            else:
+                done.append(browser.label)
         self._refresh_browser_fill()
         if failed:
             self.browser_status.set_text(
@@ -271,6 +273,44 @@ class SettingsPage:
             self.browser_status.set_text(
                 self.browser_status.get_text() + " " + _("Restart the browser, then use the extension's button.")
             )
+        self._show_browser_setup_result(done, failed)
+
+    def _show_browser_setup_result(self, done: list[str], failed: list[str], problem: str = "") -> None:
+        """Say plainly, in a window, which browsers are now set up and what to do next."""
+        gtk = self.gtk
+        dialog = gtk.Dialog(title=_("Local Password"), transient_for=self.window, modal=True)
+        self._match_dialog(dialog)
+        dialog.add_button(_("OK"), gtk.ResponseType.OK)
+        dialog.set_default_response(gtk.ResponseType.OK)
+        content = dialog.get_content_area()
+        for side in ("top", "bottom", "start", "end"):
+            getattr(content, f"set_margin_{side}")(16)
+        content.set_spacing(8)
+        if done and not failed:
+            title = _("Browser fill is set up")
+        elif done:
+            title = _("Browser fill is set up for some browsers")
+        else:
+            title = _("Browser fill is not set up")
+        heading = gtk.Label(label=title, xalign=0)
+        heading.get_style_context().add_class("section-title")
+        content.pack_start(heading, False, False, 0)
+        lines = [_("✓ {browser}").format(browser=name) for name in done]
+        lines += [_("✗ {browser}: could not be set up").format(browser=name) for name in failed]
+        if problem:
+            lines.append(problem)
+        if done:
+            lines.append(
+                _("Next: restart each browser, then click the Local Password button in its toolbar. "
+                  "If you do not see it, install the extension first (Get the extension).")
+            )
+        for line in lines:
+            label = gtk.Label(label=line, xalign=0)
+            label.set_line_wrap(True)
+            label.set_max_width_chars(60)
+            content.pack_start(label, False, False, 0)
+        dialog.connect("response", lambda window, _response: window.destroy())
+        dialog.show_all()
 
     def on_remove_browser_fill(self, *_args) -> None:
         self._note_activity()
