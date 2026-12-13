@@ -42,11 +42,11 @@ struct CreateVaultView: View {
         Section {
             Group {
                 if showPassphrase {
-                    TextField("Passphrase", text: $passphrase)
-                    TextField("Type it again", text: $again)
+                    TextField("Passphrase", text: $passphrase).accessibilityIdentifier("passphrase")
+                    TextField("Type it again", text: $again).accessibilityIdentifier("passphraseAgain")
                 } else {
-                    SecureField("Passphrase", text: $passphrase)
-                    SecureField("Type it again", text: $again)
+                    SecureField("Passphrase", text: $passphrase).accessibilityIdentifier("passphrase")
+                    SecureField("Type it again", text: $again).accessibilityIdentifier("passphraseAgain")
                 }
             }
             .textContentType(.newPassword)
@@ -60,6 +60,7 @@ struct CreateVaultView: View {
                     showPassphrase = true
                 }
             }
+            .accessibilityIdentifier("suggestPassphrase")
         } footer: {
             VStack(alignment: .leading, spacing: 4) {
                 if let rating = PassphrasePolicy.rating(passphrase) {
@@ -79,6 +80,7 @@ struct CreateVaultView: View {
                 answers = ["", ""]
                 step = .recovery
             }
+            .accessibilityIdentifier("continue")
             .disabled(problem != nil || passphrase != again || Generator.wordlist.isEmpty)
         }
     }
@@ -105,6 +107,7 @@ struct CreateVaultView: View {
         }
         Section {
             Button("I wrote it down") { step = .check }
+                .accessibilityIdentifier("wroteItDown")
             Button("Back", role: .cancel) { step = .passphrase }
         }
     }
@@ -115,6 +118,8 @@ struct CreateVaultView: View {
             Text(index < recoveryWords.count ? recoveryWords[index] : "").font(.body.monospaced())
         }
         .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("recoveryWord-\(index)")
+        .accessibilityValue(index < recoveryWords.count ? recoveryWords[index] : "")
     }
 
     // MARK: Check
@@ -123,10 +128,13 @@ struct CreateVaultView: View {
         Section {
             Text("To check you have the recovery key, type word \(positions.first.map { $0 + 1 } ?? 1) and word "
                 + "\(positions.last.map { $0 + 1 } ?? 2) from what you wrote down.")
+                .accessibilityIdentifier("checkPrompt")
+                .accessibilityValue(positions.map { String($0 + 1) }.joined(separator: " "))
         }
         Section {
             ForEach(positions.indices, id: \.self) { index in
                 TextField("Word \(positions[index] + 1)", text: $answers[index])
+                    .accessibilityIdentifier("answer-\(index)")
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
             }
@@ -141,6 +149,7 @@ struct CreateVaultView: View {
                 }
             } else {
                 Button("Create vault", action: create)
+                    .accessibilityIdentifier("createVaultButton")
                     .disabled(answers.contains { $0.trimmingCharacters(in: .whitespaces).isEmpty })
                 Button("Show the recovery key again") { step = .recovery }
             }

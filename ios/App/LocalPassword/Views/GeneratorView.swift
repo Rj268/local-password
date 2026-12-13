@@ -40,6 +40,8 @@ struct GeneratorView: View {
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityLabel("Generated: \(value)")
+                    .accessibilityIdentifier("generatedValue")
+                    .accessibilityValue(value)
                 ProgressView(value: Generator.meterFraction(bits))
                     .tint(bits >= Generator.strongBits ? .green : .orange)
                 Text("\(Generator.tier(bits).rawValue), about \(Int(bits.rounded())) bits")
@@ -57,6 +59,7 @@ struct GeneratorView: View {
                 .disabled(value.isEmpty)
                 if let onUse {
                     Button("Use this password") { onUse(value) }
+                        .accessibilityIdentifier("usePassword")
                         .disabled(value.isEmpty)
                 }
             }

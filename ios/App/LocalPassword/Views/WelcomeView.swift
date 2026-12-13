@@ -25,6 +25,7 @@ struct WelcomeView: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
+                .accessibilityIdentifier("createVault")
                 Button {
                     importing = true
                 } label: {
@@ -32,6 +33,7 @@ struct WelcomeView: View {
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.large)
+                .accessibilityIdentifier("openVaultFile")
                 Text("Open a vault from the computer or Android app, sent by AirDrop or saved in Files.")
                     .font(.footnote)
                     .multilineTextAlignment(.center)

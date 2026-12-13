@@ -57,6 +57,7 @@ struct EntryDetailView: View {
                         .accessibilityLabel(showPassword ? "Hide password" : "Show password")
                     }
                     Button("Copy password") { copy(item.password, "password") }
+                        .accessibilityIdentifier("copyPassword")
                     let bits = Generator.passwordStrengthBits(item.password)
                     Text("\(Generator.tier(bits).rawValue) password, about \(Int(bits.rounded())) bits")
                         .font(.footnote)

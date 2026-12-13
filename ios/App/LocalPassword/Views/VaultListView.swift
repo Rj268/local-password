@@ -65,6 +65,7 @@ struct VaultListView: View {
                     } label: {
                         Label("Lock", systemImage: "lock")
                     }
+                    .accessibilityIdentifier("lock")
                 }
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     Menu {
@@ -86,6 +87,7 @@ struct VaultListView: View {
                     } label: {
                         Label("Add login", systemImage: "plus")
                     }
+                    .accessibilityIdentifier("addLogin")
                     .disabled(model.isReadOnly)
                 }
             }
@@ -117,6 +119,7 @@ struct VaultListView: View {
             NavigationLink(value: item.name) {
                 EntryRow(item: item)
             }
+            .accessibilityIdentifier("login-\(item.name)")
             .swipeActions(edge: .leading) {
                 if !item.password.isEmpty {
                     Button {

@@ -27,8 +27,10 @@ struct EntryEditView: View {
                 Section {
                     TextField("Name", text: $draft.name)
                         .textInputAutocapitalization(.words)
+                        .accessibilityIdentifier("name")
                     TextField("Username or email", text: $draft.username)
                         .textContentType(.username)
+                        .accessibilityIdentifier("username")
                         .keyboardType(.emailAddress)
                         .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)
@@ -43,6 +45,7 @@ struct EntryEditView: View {
                             }
                         }
                         .font(.body.monospaced())
+                        .accessibilityIdentifier("password")
                         .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)
                         Button {
@@ -54,6 +57,7 @@ struct EntryEditView: View {
                         .accessibilityLabel(showPassword ? "Hide password" : "Show password")
                     }
                     Button("Generate a password") { generating = true }
+                        .accessibilityIdentifier("generatePassword")
                 } footer: {
                     if !needsPassword {
                         Text("This login has a passkey, so the password can be left empty.")
@@ -63,6 +67,7 @@ struct EntryEditView: View {
                 }
                 Section {
                     TextField("Website", text: $draft.url)
+                        .accessibilityIdentifier("website")
                         .keyboardType(.URL)
                         .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)
@@ -89,6 +94,7 @@ struct EntryEditView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save", action: save)
+                        .accessibilityIdentifier("save")
                         .disabled(draft.name.trimmingCharacters(in: .whitespaces).isEmpty
                             || (needsPassword && draft.password.isEmpty))
                 }
