@@ -10,15 +10,18 @@ CÓMO FUNCIONA
 
 Durante los 10 minutos siguientes, o hasta que la bóveda se bloquee, solo se te pide la aprobación.
 
+LLAVES DE ACCESO (OPCIONAL)
+Desde la versión 1.38.0, la extensión también puede crear llaves de acceso e iniciar sesión con ellas, guardadas en tu bóveda. Están desactivadas hasta que activas «Usar Local Password para llaves de acceso» en la ventana de la extensión, que pide al navegador acceso a todos los sitios web; al desactivarlas se retira ese acceso. Con la app de escritorio abierta, cada solicitud muestra el sitio y la cuenta en la app y espera tu aprobación. Si la app está cerrada o cancelas, el navegador atiende la solicitud como siempre.
+
 QUÉ NECESITAS
-• La app de escritorio Local Password 1.36.0 o posterior para Windows, macOS o Linux. En la app, abre Ajustes → Relleno en el navegador y selecciona Configurar el relleno en el navegador. Detalles (en inglés): https://github.com/Rj268/local-password/blob/main/extensions/README.md
+• La app de escritorio Local Password 1.36.0 o posterior para Windows, macOS o Linux (1.38.0 o posterior para las llaves de acceso). En la app, abre Ajustes → Relleno en el navegador y selecciona Configurar el relleno en el navegador. Detalles (en inglés): https://github.com/Rj268/local-password/blob/main/extensions/README.md
 • Inicios de sesión guardados con la dirección HTTPS completa de cada sitio.
 
 PRIVACIDAD
 • Sin cuenta, servicio en la nube, analíticas ni rastreo. La extensión no recopila datos.
 • La bóveda se queda en tu computadora. La extensión solo se comunica con la app de escritorio, mediante la mensajería nativa del navegador, nunca por la red.
 • Los inicios de sesión se buscan por el origen HTTPS exacto. Los subdominios, otros puertos y las páginas HTTP no coinciden.
-• La extensión no lee páginas en segundo plano. Solo actúa en una página cuando haces clic en su botón.
+• La extensión no lee páginas en segundo plano. Sin llaves de acceso, solo actúa en una página cuando haces clic en su botón; con ellas activadas, un pequeño script en cada página solo detecta cuándo el sitio pide una llave de acceso.
 
 LÍMITES
 • La extensión está en español e inglés, según el idioma del navegador.

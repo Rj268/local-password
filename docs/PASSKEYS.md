@@ -33,7 +33,8 @@ typed password today.
 | Release | What ships | Platforms |
 | --- | --- | --- |
 | 1.38.0 | This vault format in both apps, with merge and the shared vectors. Android creates and uses passkeys through Credential Manager. Both apps list passkeys on their logins and can delete them. The browser extension creates and uses passkeys through the desktop app, after the user turns passkeys on and grants the extension access to all websites. | Android 14 and later; Chrome, Edge, Brave and Firefox on Windows, macOS and Linux |
-| Later | System-wide passkeys on Windows 11 through its plugin passkey manager API (needs the Microsoft Store package); on macOS through an AutoFill credential provider extension (needs a Swift app extension); Safari; moving passkeys to and from other managers with the FIDO Credential Exchange Format. Each is decided separately. | |
+| With the iPhone app | Passkeys on iPhone and in Safari, through an AutoFill credential provider extension written in Swift (iOS 17 and macOS 14 and later). The same extension makes Local Password a passkey provider for other Mac apps too. Released together with the first iPhone release, because both need the same Swift code. | iPhone; Safari and other apps on macOS |
+| Later | System-wide passkeys on Windows 11 through its plugin passkey manager API (needs the Microsoft Store package); moving passkeys to and from other managers with the FIDO Credential Exchange Format. Each is decided separately. | |
 
 ## In the vault
 
@@ -291,10 +292,10 @@ Android's `PasskeyRequests.kt`), `browser_bridge.py` and `browser_native.py`:
 
 The extension side is in `extensions/shared/`:
 
-- `popup.html` and `popup.js` hold the **Passkeys** switch. Turning it on asks
+- `popup.html` and `popup.js` hold the **Use Local Password for passkeys** switch. Turning it on asks
   the browser for `optional_host_permissions` (`https://*/*` and
   `http://localhost/*`); turning it off removes them. Safari does not show the
-  switch.
+  switch; Safari gets passkeys with the iPhone app (see Phases).
 - `background.js` registers two content scripts only while that access is
   granted, and unregisters them when it is taken away: `passkeys-page.js` in the
   page's own JavaScript world, which wraps `navigator.credentials.create` and

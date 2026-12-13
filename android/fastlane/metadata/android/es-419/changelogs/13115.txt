@@ -1,0 +1,3 @@
+• Llaves de acceso: en Android 14 o posterior, guárdalas e inicia sesión con ellas en el navegador. Actívalo en Ajustes → Llaves de acceso. Se quedan en tu bóveda cifrada y funcionan sin conexión.
+• Ve y elimina las llaves de acceso de cada inicio de sesión.
+• Una bóveda con un inicio de sesión solo con llave de acceso abre en la 1.38.0 o posterior: actualiza antes tus otros dispositivos.

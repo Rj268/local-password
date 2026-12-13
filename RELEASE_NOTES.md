@@ -4,18 +4,43 @@ All notable changes are listed here, newest first. Headings follow [Keep a Chang
 
 ## [Unreleased]
 
+Nothing yet.
+
+## [1.38.0] - 2026-12-13
+
+Available on GitHub Releases for Windows, macOS, Linux (Debian package and AppImage) and Android. A vault that holds a login whose only sign-in is a passkey is saved as version 3, which opens in 1.38.0 and later only; 1.37.0 refuses it with "update this app" and leaves it unchanged. Other vaults open in 1.36.0 and later as before. Update every device that shares a vault first.
+
+### Highlights
+
+- Passkeys, fully offline: save passkeys and sign in with them on Android 14 and later, and in Chrome, Edge, Brave and Firefox on Windows, macOS and Linux through the browser extension and the desktop app. The private keys stay in your encrypted vault, and every sign-in waits for your approval.
+- Both apps list the passkeys saved with each login and delete them.
+- **Set up browser fill** now says which browsers it set up, and the approval windows open in front of the browser.
+
+### New
+
+- Passkeys on Android 14 and later ([docs/PASSKEYS.md](docs/PASSKEYS.md)): Local Password can save passkeys and sign in with them in the browser, after the vault is unlocked. **Settings → Passkeys** opens Android's passkey settings to turn it on. Only browsers on Google's published list of trusted browsers are offered passkeys; other apps are not. It uses `androidx.credentials` 1.6.0 (Apache 2.0, listed in the third-party notices) and needs no Google Play services.
+- Passkeys in Chrome, Edge, Brave and Firefox on the computer, through the browser extension: turn on **Use Local Password for passkeys** in the extension's popup, which then asks for access to all websites (only while it is on). Requests go to the desktop app, which must be open: each one shows the site and the account and waits for approval, a new passkey is saved in the vault before the site gets it, and a site that requires it gets the passphrase asked again. If the app is closed, the user cancels or no passkey matches, the browser handles the request as before. Safari is not included yet.
+- Both apps list the passkeys saved with a login in its details, with the account, site and dates, and delete one after asking. A deletion reaches the other devices through folder sync. Deleting the only passkey of a login with no password removes the login, with Undo.
+- Passkeys travel with the vault: folder sync merges them and their deletions, and an import or Wi-Fi transfer that meets the same login with the same password keeps them. Logins with only a passkey are left out of browser fill, autofill, the breach check and the weak, reused and old checks.
+- Desktop: **Settings → Browser fill → Set up browser fill** opens a window that lists each browser it set up, any it could not, and the next step (restart the browser, then use the extension's button). Before, the result was only a line of small text.
+
+### Fixes
+
+- Desktop: the passphrase and approval windows for a browser request stay in front of the browser instead of opening behind it, and flash in the taskbar or dock. On Windows the browser helper also lets the app take focus from the browser where Windows allows it.
+- Android: when autofill finds only a passkey for the site, it says so and points to the site's passkey sign-in, instead of "No saved login matches".
+- Logins with only a passkey no longer offer password actions or show a weak-password warning, **Duplicate** no longer copies passkeys, and sync no longer adds an empty previous password.
+
+### Security
+
+- Passkeys use ES256 keys, attestation "none", a zero signature counter and Local Password's own AAGUID, checked against shared test vectors and an independent WebAuthn server library. The app makes the client data itself from the origin the browser reports, never from the page.
+- Before anything is asked, both apps check that a page may use a passkey for the site it names, as browsers do, so `accounts.example.co.uk` may use `example.co.uk` but never `co.uk`, and one GitHub Pages site never another's. The check uses the Public Suffix List, shipped with the apps under the Mozilla Public License 2.0 and listed in the third-party notices; the apps never download it.
+- The extension's access to all websites is optional, off by default, and removed when **Use Local Password for passkeys** is turned off. Its page script runs only in the top frame, and the extension takes the page's origin from the browser, allows one request at a time, and drops an answer for a different origin.
+- Nothing goes online: a test fails if the passkey code imports networking modules.
+
 ### For developers
 
-
-- **Settings → Browser fill → Set up browser fill** now opens a window that lists each browser it set up, any it could not, and the next step (restart the browser, then use the extension's button). Before, the result was only a line of small text.
-- The passphrase and approval windows for a browser request now stay in front of the browser instead of opening behind it, and flash in the taskbar or dock. On Windows the helper also lets the app take focus from the browser where Windows allows it.
-- Passkey storage, the first part of passkey support ([docs/PASSKEYS.md](docs/PASSKEYS.md)). Both apps can store passkeys with a login, keep logins whose only sign-in is a passkey, and merge passkeys and their deletions through folder sync, and when an import or Wi-Fi transfer meets the same login with the same password. Logins with only a passkey are left out of browser fill, autofill, the breach check and the weak, reused and old checks. A vault holding such a login is saved as version 3 (a sync file as version 2), which 1.37.0 refuses with "update this app" and leaves unchanged; other vaults keep the current versions. Nothing creates passkeys yet.
-- Passkey signing, the second part ([docs/PASSKEYS.md](docs/PASSKEYS.md)): both apps can make a new passkey and answer a website's registration and sign-in requests in the WebAuthn format, with ES256 keys, attestation "none", a zero counter and Local Password's own AAGUID. Both are checked against shared test vectors and an independent WebAuthn server library. Nothing in the apps uses it yet, and nothing goes online.
-- The passkey site check ([docs/PASSKEYS.md](docs/PASSKEYS.md)): both apps decide whether a web page may create or use a passkey for a site, as browsers do, so `accounts.example.co.uk` may use `example.co.uk` but never `co.uk`, and one GitHub Pages site never another's. It uses the Public Suffix List, shipped with the apps under the Mozilla Public License 2.0 and listed in the third-party notices; the apps never download it.
-- The Android passkey provider, the third part ([docs/PASSKEYS.md](docs/PASSKEYS.md)), and the first one users see: on Android 14 and later, Local Password can save passkeys and sign in with them in the browser, after the vault is unlocked. Settings → Passkeys opens Android's passkey settings to turn it on. Passkeys stay in the encrypted vault and work offline. Only browsers on Google's published list of trusted browsers are offered passkeys; other apps are not. It uses `androidx.credentials` 1.6.0 (Apache 2.0, listed in the third-party notices) and needs no Google Play services. These notes get their highlights when 1.38.0 is prepared.
-- Both apps list the passkeys saved with a login in its details, with the account, site and dates, and delete one after asking ([docs/PASSKEYS.md](docs/PASSKEYS.md)). A deletion reaches the other devices through folder sync. Deleting the only passkey of a login with no password removes the login, with Undo. Logins with only a passkey no longer offer password actions or show a weak-password warning, **Duplicate** no longer copies passkeys, and sync no longer adds an empty previous password.
-- Passkeys in Chrome, Edge, Brave and Firefox on the computer, through the browser extension: turn on **Passkeys** in the extension, which then asks for access to all websites (only while it is on). Requests go to the desktop app; if it is closed, the user cancels or no passkey matches, the browser handles the request as before. Safari is not included yet.
-- The desktop app can create passkeys and sign in with them for the browser extension ([docs/PASSKEYS.md](docs/PASSKEYS.md)): each request shows the site and the account and waits for approval, a new passkey is saved in the vault before the site gets it, and a site that requires it gets the passphrase asked again. Passkeys need the desktop app running.
+- The vault format gains a `passkeys` array on each login and vault version 3 (sync file version 2) for vaults with a passkey-only login ([docs/VAULT_FORMAT.md](docs/VAULT_FORMAT.md), [docs/PASSKEYS.md](docs/PASSKEYS.md)). Native messaging gains version 2 with `passkey-create` and `passkey-get`, up to 64 KiB.
+- Pull requests build an installable Android test copy, **Local Password (test)**, that installs next to the real app with its own empty vault.
 
 ## [1.37.0] - 2026-12-10
 

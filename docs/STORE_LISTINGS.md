@@ -48,7 +48,7 @@ do not take the development ID.
 - **nativeMessaging:** talks to the Local Password desktop app on the same
   computer, which holds the encrypted vault and asks the user to approve.
 - **Optional host permissions** (`https://*/*`, `http://localhost/*`, from
-  1.38.0): requested only when the user turns on **Passkeys** in the popup, and
+  1.38.0): requested only when the user turns on **Use Local Password for passkeys** in the popup, and
   removed when they turn it off. While granted, a content script in each top
   frame wraps `navigator.credentials.create` and `get`, so a site's passkey
   request can be answered by the desktop app after the user approves it there.
@@ -77,9 +77,9 @@ do not take the development ID.
 
 - The manifest declares `data_collection_permissions: none`.
 - From 1.38.0 the manifest also has `optional_host_permissions`, asked for only
-  when the user turns on **Passkeys**. Reviewer note: "All-websites access is
+  when the user turns on **Use Local Password for passkeys**. Reviewer note: "All-websites access is
   optional and off by default. It is requested only when the user turns on
-  Passkeys, and lets a content script hand a page's WebAuthn passkey request to
+  "Use Local Password for passkeys", and lets a content script hand a page's WebAuthn passkey request to
   the Local Password desktop app on the same computer through native messaging.
   Nothing is sent over the network."
 - **Source code:** the ZIP is the source. Nothing is bundled, minified or
@@ -193,6 +193,7 @@ Local Password generates strong passwords and word passphrases and keeps your lo
 • Search, categories, favourites, two-factor codes and archived logins
 • Password health: weak and reused passwords, and an optional breach check that sends only five characters of a hash
 • Fill logins in Chrome, Edge, Brave and Firefox with the free browser extension, after you approve each one in the app
+• Passkeys in the same browsers, kept in your vault and approved in the app each time
 • Encrypted backups, a sync folder you choose, and vault transfer to the Android app over Wi-Fi
 • English and Spanish
 
@@ -209,6 +210,7 @@ Local Password genera contraseñas seguras y frases de contraseña, y guarda tus
 • Búsqueda, categorías, favoritos, códigos de dos pasos e inicios de sesión archivados
 • Salud de las contraseñas: débiles y repetidas, y una comprobación opcional de filtraciones que solo envía cinco caracteres de un hash
 • Rellena inicios de sesión en Chrome, Edge, Brave y Firefox con la extensión gratuita, después de aprobar cada uno en la app
+• Llaves de acceso en los mismos navegadores, guardadas en tu bóveda y aprobadas en la app cada vez
 • Copias de seguridad cifradas, una carpeta de sincronización que eliges y transferencia de la bóveda a la app de Android por Wi-Fi
 • Español e inglés
 
@@ -278,6 +280,9 @@ programs → App content → Data safety**), as submitted in December 2026 for
 - **Internet permission:** used for Wi-Fi transfer between the user's own
   devices and the breach check above. If either changes, or a new network
   request is added, update this form before the release ships.
+- **1.38.0 passkeys** add no network request and no new data type: they are
+  answered on the device through Android's Credential Manager, and the private
+  keys stay in the vault, so the answers above are unchanged.
 - **Autofill:** Android passes form details to the app on the device; the chosen
   login goes only to that form.
 - **Ads:** none. **Account required:** no, so reviewers need no login details.

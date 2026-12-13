@@ -1,0 +1,4 @@
+• Passkeys: on Android 14 and later, save passkeys and sign in with them in your browser. Turn it on in Settings → Passkeys. They stay in your encrypted vault and work offline.
+• See and delete the passkeys saved with each login.
+• Logins that use only a passkey say so in autofill.
+• A vault with a passkey-only login opens in 1.38.0 and later, so update your other devices first.
