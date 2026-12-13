@@ -8,26 +8,91 @@
 
 /* Begin PBXBuildFile section */
 		4C500000000000000000000E /* LocalPasswordKit in Frameworks */ = {isa = PBXBuildFile; productRef = 4C500000000000000000000D /* LocalPasswordKit */; };
+		4C500000000000000000002B /* LocalPasswordKit in Frameworks */ = {isa = PBXBuildFile; productRef = 4C500000000000000000002A /* LocalPasswordKit */; };
+		4C500000000000000000002D /* AutoFill.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 4C5000000000000000000020 /* AutoFill.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		4C500000000000000000001C /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 4C500000000000000000000A /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 4C5000000000000000000006;
+			remoteInfo = LocalPassword;
+		};
+		4C500000000000000000002E /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 4C500000000000000000000A /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 4C5000000000000000000023;
+			remoteInfo = AutoFill;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		4C500000000000000000002C /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				4C500000000000000000002D /* AutoFill.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
+		4C5000000000000000000013 /* LocalPasswordUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LocalPasswordUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		4C5000000000000000000001 /* LocalPassword.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = LocalPassword.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		4C5000000000000000000020 /* AutoFill.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = AutoFill.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
+		4C5000000000000000000014 /* LocalPasswordUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = LocalPasswordUITests;
+			sourceTree = "<group>";
+		};
 		4C5000000000000000000002 /* LocalPassword */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = LocalPassword;
 			sourceTree = "<group>";
 		};
+		4C5000000000000000000021 /* AutoFill */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = AutoFill;
+			sourceTree = "<group>";
+		};
+		4C5000000000000000000022 /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Shared;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		4C5000000000000000000015 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		4C5000000000000000000003 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 				4C500000000000000000000E /* LocalPasswordKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		4C5000000000000000000028 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4C500000000000000000002B /* LocalPasswordKit in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -38,6 +103,9 @@
 			isa = PBXGroup;
 			children = (
 				4C5000000000000000000002 /* LocalPassword */,
+				4C5000000000000000000021 /* AutoFill */,
+				4C5000000000000000000022 /* Shared */,
+				4C5000000000000000000014 /* LocalPasswordUITests */,
 				4C5000000000000000000005 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -46,6 +114,8 @@
 			isa = PBXGroup;
 			children = (
 				4C5000000000000000000001 /* LocalPassword.app */,
+				4C5000000000000000000013 /* LocalPasswordUITests.xctest */,
+				4C5000000000000000000020 /* AutoFill.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -60,13 +130,16 @@
 				4C5000000000000000000008 /* Sources */,
 				4C5000000000000000000003 /* Frameworks */,
 				4C5000000000000000000009 /* Resources */,
+				4C500000000000000000002C /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				4C500000000000000000002F /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				4C5000000000000000000002 /* LocalPassword */,
+				4C5000000000000000000022 /* Shared */,
 			);
 			name = LocalPassword;
 			packageProductDependencies = (
@@ -75,6 +148,51 @@
 			productName = LocalPassword;
 			productReference = 4C5000000000000000000001 /* LocalPassword.app */;
 			productType = "com.apple.product-type.application";
+		};
+		4C5000000000000000000018 /* LocalPasswordUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 4C5000000000000000000019 /* Build configuration list for PBXNativeTarget "LocalPasswordUITests" */;
+			buildPhases = (
+				4C5000000000000000000016 /* Sources */,
+				4C5000000000000000000015 /* Frameworks */,
+				4C5000000000000000000017 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				4C500000000000000000001D /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				4C5000000000000000000014 /* LocalPasswordUITests */,
+			);
+			name = LocalPasswordUITests;
+			productName = LocalPasswordUITests;
+			productReference = 4C5000000000000000000013 /* LocalPasswordUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		4C5000000000000000000023 /* AutoFill */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 4C5000000000000000000024 /* Build configuration list for PBXNativeTarget "AutoFill" */;
+			buildPhases = (
+				4C5000000000000000000027 /* Sources */,
+				4C5000000000000000000028 /* Frameworks */,
+				4C5000000000000000000029 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				4C5000000000000000000021 /* AutoFill */,
+				4C5000000000000000000022 /* Shared */,
+			);
+			name = AutoFill;
+			packageProductDependencies = (
+				4C500000000000000000002A /* LocalPasswordKit */,
+			);
+			productName = AutoFill;
+			productReference = 4C5000000000000000000020 /* AutoFill.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -89,6 +207,13 @@
 					4C5000000000000000000006 = {
 						CreatedOnToolsVersion = 16.4;
 					};
+					4C5000000000000000000023 = {
+						CreatedOnToolsVersion = 16.4;
+					};
+					4C5000000000000000000018 = {
+						CreatedOnToolsVersion = 16.4;
+						TestTargetID = 4C5000000000000000000006;
+					};
 				};
 			};
 			buildConfigurationList = 4C500000000000000000000B /* Build configuration list for PBXProject "LocalPassword" */;
@@ -96,6 +221,7 @@
 			hasScannedForEncodings = 0;
 			knownRegions = (
 				en,
+				es,
 				Base,
 			);
 			mainGroup = 4C5000000000000000000004;
@@ -109,12 +235,28 @@
 			projectRoot = "";
 			targets = (
 				4C5000000000000000000006 /* LocalPassword */,
+				4C5000000000000000000018 /* LocalPasswordUITests */,
+				4C5000000000000000000023 /* AutoFill */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		4C5000000000000000000017 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		4C5000000000000000000009 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		4C5000000000000000000029 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -124,7 +266,21 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		4C5000000000000000000016 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		4C5000000000000000000008 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		4C5000000000000000000027 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -133,7 +289,56 @@
 		};
 /* End PBXSourcesBuildPhase section */
 
+/* Begin PBXTargetDependency section */
+		4C500000000000000000001D /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 4C5000000000000000000006 /* LocalPassword */;
+			targetProxy = 4C500000000000000000001C /* PBXContainerItemProxy */;
+		};
+		4C500000000000000000002F /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 4C5000000000000000000023 /* AutoFill */;
+			targetProxy = 4C500000000000000000002E /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
 /* Begin XCBuildConfiguration section */
+		4C500000000000000000001A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.38.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.localpassword.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = LocalPassword;
+			};
+			name = Debug;
+		};
+		4C500000000000000000001B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.38.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.localpassword.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = LocalPassword;
+			};
+			name = Release;
+		};
 		4C500000000000000000000F /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -196,9 +401,12 @@
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				CODE_SIGN_ENTITLEMENTS = Entitlements/LocalPassword.entitlements;
+				INFOPLIST_FILE = Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Local Password";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "Face ID unlocks your vault without typing the passphrase.";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Wi-Fi transfer connects to your other device on the same network to copy the encrypted vault.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -229,9 +437,12 @@
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				CODE_SIGN_ENTITLEMENTS = Entitlements/LocalPassword.entitlements;
+				INFOPLIST_FILE = Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Local Password";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "Face ID unlocks your vault without typing the passphrase.";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Wi-Fi transfer connects to your other device on the same network to copy the encrypted vault.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -252,9 +463,74 @@
 			};
 			name = Release;
 		};
+		4C5000000000000000000025 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Entitlements/AutoFill.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "AutoFill-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "Local Password";
+				INFOPLIST_KEY_NSFaceIDUsageDescription = "Face ID unlocks your vault without typing the passphrase.";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.38.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.localpassword.autofill;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		4C5000000000000000000026 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Entitlements/AutoFill.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "AutoFill-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "Local Password";
+				INFOPLIST_KEY_NSFaceIDUsageDescription = "Face ID unlocks your vault without typing the passphrase.";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.38.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.localpassword.autofill;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		4C5000000000000000000019 /* Build configuration list for PBXNativeTarget "LocalPasswordUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4C500000000000000000001A /* Debug */,
+				4C500000000000000000001B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		4C500000000000000000000B /* Build configuration list for PBXProject "LocalPassword" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
@@ -273,6 +549,15 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		4C5000000000000000000024 /* Build configuration list for PBXNativeTarget "AutoFill" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4C5000000000000000000025 /* Debug */,
+				4C5000000000000000000026 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
@@ -284,6 +569,10 @@
 
 /* Begin XCSwiftPackageProductDependency section */
 		4C500000000000000000000D /* LocalPasswordKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = LocalPasswordKit;
+		};
+		4C500000000000000000002A /* LocalPasswordKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = LocalPasswordKit;
 		};

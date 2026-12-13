@@ -1,3 +1,4 @@
+import AuthenticationServices
 import LocalPasswordKit
 import SwiftUI
 
@@ -9,6 +10,18 @@ struct SettingsView: View {
     @State private var importing = false
     @State private var fileToOpen: PickedFile?
     @State private var message: String?
+    @State private var choosingFolder = false
+    @State private var askingOtherPassphrase = false
+    @State private var sending = false
+    @State private var receiving = false
+    @State private var changingPassphrase = false
+    @State private var choosingMergeFile = false
+    @State private var fileToMerge: PickedFile?
+    @State private var choosingCsv = false
+    @State private var confirmCsvExport = false
+    @State private var csvDocument: CsvDocument?
+    @State private var exportingCsv = false
+    @State private var importMessage: String?
 
     var body: some View {
         @Bindable var model = model
@@ -35,13 +48,82 @@ struct SettingsView: View {
                 Section {
                     Picker("Clear copied text after", selection: $model.clipboardSeconds) {
                         ForEach(Clipboard.choices, id: \.self) { seconds in
-                            Text(seconds == 0 ? "Never" : "\(seconds) seconds").tag(seconds)
+                            Text(clipboardLabel(seconds)).tag(seconds)
                         }
                     }
                 } header: {
                     Text("Clipboard")
                 } footer: {
                     Text("Copied passwords stay on this iPhone and are not shared with your other devices.")
+                }
+                Section {
+                    if model.syncOn {
+                        LabeledContent("Folder", value: model.syncFolderName)
+                        Button("Sync now") { model.syncNow() }
+                            .accessibilityIdentifier("syncNow")
+                        if model.syncOtherPassphrase {
+                            Button("Use the other device's passphrase") { askingOtherPassphrase = true }
+                        }
+                    }
+                    Button(chooseFolderLabel) { choosingFolder = true }
+                        .disabled(model.isReadOnly)
+                        .fileImporter(isPresented: $choosingFolder, allowedContentTypes: [.folder]) { result in
+                            if case .success(let url) = result { model.chooseSyncFolder(url) }
+                        }
+                    if model.syncOn {
+                        Button("Turn off sync", role: .destructive) { model.turnOffSync() }
+                    }
+                } header: {
+                    Text("Sync folder")
+                } footer: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Keeps your devices in step through a folder in Files that iCloud Drive, Syncthing or a similar app shares. Each device writes its own encrypted file there. The passphrase never leaves this iPhone.")
+                        MessageText(text: model.syncStatus, isError: false)
+                    }
+                }
+                Section {
+                    Button("Change passphrase") { changingPassphrase = true }
+                        .disabled(model.isReadOnly)
+                    NavigationLink("Backups") { BackupsView() }
+                } header: {
+                    Text("Passphrase and backups")
+                } footer: {
+                    Text("Changing the passphrase also gives you a new recovery key.")
+                }
+                Section {
+                    Button("Add logins from a vault file") { choosingMergeFile = true }
+                        .disabled(model.isReadOnly)
+                        .fileImporter(isPresented: $choosingMergeFile, allowedContentTypes: [.localPasswordVault, .data]) { result in
+                            if case .success(let url) = result { fileToMerge = PickedFile(url: url) }
+                        }
+                    Button("Import a CSV file") { choosingCsv = true }
+                        .disabled(model.isReadOnly)
+                        .fileImporter(isPresented: $choosingCsv, allowedContentTypes: [.commaSeparatedText, .plainText]) { result in
+                            guard case .success(let url) = result else { return }
+                            do {
+                                let (report, skipped) = try model.importCsv(from: url)
+                                importMessage = ImportSummary.text(report, skipped: skipped)
+                                    + " " + String(localized: "Delete the CSV file now: it is not encrypted.")
+                            } catch {
+                                importMessage = error.displayText
+                            }
+                        }
+                    Button("Export as CSV") { confirmCsvExport = true }
+                        .disabled(model.items.isEmpty)
+                        .fileExporter(isPresented: $exportingCsv, document: csvDocument, contentType: .commaSeparatedText,
+                                      defaultFilename: "Local Password.csv") { result in
+                            if case .success = result {
+                                importMessage = String(localized: "Exported as CSV. Delete the file when you no longer need it.")
+                            }
+                            csvDocument = nil
+                        }
+                } header: {
+                    Text("Import and export")
+                } footer: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("A CSV file from another password manager or browser adds its logins here. A CSV export is not encrypted: anyone with the file can read every password.")
+                        MessageText(text: importMessage, isError: false)
+                    }
                 }
                 Section {
                     Button("Export the vault file") {
@@ -57,17 +139,41 @@ struct SettingsView: View {
                     Text("Vault file")
                 } footer: {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("The exported file stays encrypted. Keep a copy somewhere safe: this app leaves the vault "
-                            + "out of iCloud and computer backups.")
+                        Text("The exported file stays encrypted. Keep a copy somewhere safe: this app leaves the vault out of iCloud and computer backups.")
                         MessageText(text: message, isError: false)
                     }
                 }
-                Section("About") {
+                Section {
+                    Button("Open AutoFill settings") {
+                        Task { try? await ASSettingsHelper.openCredentialProviderAppSettings() }
+                    }
+                } header: {
+                    Text("AutoFill")
+                } footer: {
+                    Text("Turn on Local Password in the iPhone's AutoFill settings to fill passwords and two-step codes in Safari and other apps. Then tap the key above the keyboard and choose Local Password.")
+                }
+                Section {
+                    Button("Send vault") { sending = true }
+                    Button("Receive vault") { receiving = true }
+                } header: {
+                    Text("Wi-Fi transfer")
+                } footer: {
+                    Text("Copies the encrypted vault to or from another device on the same Wi-Fi, using a 6-digit pairing code. The passphrase is never sent.")
+                }
+                Section {
                     LabeledContent("Version", value: appVersion)
                     Text("Local Password has no account and no server. It does not send your logins anywhere.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                     Link("Source code and help", destination: URL(string: "https://localpassword.org/")!)
+                    Link("Report a problem", destination: URL(string: "https://github.com/Rj268/local-password/issues/new/choose")!)
+                    ShareLink(item: websiteAddress) {
+                        Label("Tell a friend", systemImage: "square.and.arrow.up")
+                    }
+                } header: {
+                    Text("About")
+                } footer: {
+                    Text("Links open in your browser. Tell a friend shares the website address only. The app sends nothing.")
                 }
                 Section {
                     Button("Lock now") {
@@ -83,24 +189,75 @@ struct SettingsView: View {
                     Button("Done") { dismiss() }
                 }
             }
-            .fileExporter(isPresented: $exporting, document: document, contentType: .data,
+            .fileExporter(isPresented: $exporting, document: document, contentType: .localPasswordVault,
                           defaultFilename: "Local Password.vault") { result in
-                if case .success = result { message = "Exported the vault file." }
+                if case .success = result {
+                    model.recordCopy()
+                    message = String(localized: "Exported the vault file.")
+                }
             }
-            .fileImporter(isPresented: $importing, allowedContentTypes: [.data]) { result in
+            .fileImporter(isPresented: $importing, allowedContentTypes: [.localPasswordVault, .data]) { result in
                 if case .success(let url) = result { fileToOpen = PickedFile(url: url) }
             }
             .sheet(item: $fileToOpen) { picked in
                 OpenVaultFileView(url: picked.url, replacing: true)
             }
+            .sheet(isPresented: $askingOtherPassphrase) {
+                OtherDevicePassphraseView()
+            }
+            .sheet(isPresented: $sending) {
+                SendVaultView()
+            }
+            .sheet(isPresented: $receiving) {
+                ReceiveVaultView(replacing: true)
+            }
+            .sheet(isPresented: $changingPassphrase) {
+                NavigationStack { CreateVaultView(changing: true) }
+            }
+            .sheet(item: $fileToMerge) { picked in
+                OpenVaultFileView(url: picked.url, onMerged: { report in
+                    importMessage = ImportSummary.text(report)
+                })
+            }
+            .confirmationDialog("Export every password unencrypted?", isPresented: $confirmCsvExport,
+                                titleVisibility: .visible) {
+                Button("Export CSV") { exportCsv(safe: false) }
+                Button("Export CSV for a spreadsheet") { exportCsv(safe: true) }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("The CSV file is plain text. Anyone who opens it can read every password. The spreadsheet version stops formulas from running, but other password managers may keep the extra apostrophes.")
+            }
         }
+    }
+
+    private func exportCsv(safe: Bool) {
+        do {
+            csvDocument = try model.exportCsv(spreadsheetSafe: safe)
+            exportingCsv = true
+        } catch {
+            importMessage = error.displayText
+        }
+    }
+
+    private func clipboardLabel(_ seconds: Int) -> LocalizedStringKey {
+        seconds == 0 ? "Never" : "\(seconds) seconds"
+    }
+
+    private var chooseFolderLabel: LocalizedStringKey {
+        model.syncOn ? "Choose a different folder" : "Choose sync folder"
+    }
+
+    /// The website address in the app's language. No tracking parameters.
+    private var websiteAddress: URL {
+        let spanish = Locale.current.language.languageCode?.identifier == "es"
+        return URL(string: spanish ? "https://localpassword.org/es/" : "https://localpassword.org/")!
     }
 
     private var appVersion: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
     }
 
-    private func lockLabel(_ seconds: Int) -> String {
+    private func lockLabel(_ seconds: Int) -> LocalizedStringKey {
         switch seconds {
         case 0: return "Immediately"
         case 60: return "After 1 minute"

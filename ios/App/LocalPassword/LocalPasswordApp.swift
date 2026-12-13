@@ -10,6 +10,9 @@ struct LocalPasswordApp: App {
             RootView()
                 .environment(model)
                 .onChange(of: scenePhase) { _, phase in model.scenePhaseChanged(phase) }
+                .onOpenURL { url in
+                    if url.isFileURL { model.openedFile = PickedFile(url: url) }
+                }
         }
     }
 }

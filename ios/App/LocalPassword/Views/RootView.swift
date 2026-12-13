@@ -5,6 +5,7 @@ struct RootView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
+        @Bindable var model = model
         ZStack {
             switch model.screen {
             case .welcome:
@@ -17,6 +18,9 @@ struct RootView: View {
             if model.hidesContent {
                 PrivacyCover()
             }
+        }
+        .sheet(item: $model.openedFile) { picked in
+            OpenVaultFileView(url: picked.url, replacing: model.screen != .welcome)
         }
     }
 }
@@ -31,28 +35,5 @@ struct PrivacyCover: View {
                 .foregroundStyle(.secondary)
                 .accessibilityLabel("Local Password")
         }
-    }
-}
-
-/// A message under a form, in red for problems.
-struct MessageText: View {
-    let text: String?
-    var isError = true
-
-    var body: some View {
-        if let text, !text.isEmpty {
-            Text(text)
-                .font(.callout)
-                .foregroundStyle(isError ? Color.red : Color.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-}
-
-extension Error {
-    /// The text to show for an error: the vault's own wording where there is one.
-    var displayText: String {
-        if let vault = self as? LocalPasswordKit.VaultError { return vault.message }
-        return localizedDescription
     }
 }

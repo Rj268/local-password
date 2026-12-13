@@ -22,8 +22,23 @@ final class AppModel {
     private(set) var hidesContent = false
     /// A short message for the person, such as why Face ID was turned off.
     var notice: String?
+    /// A .vault file sent to the app by AirDrop or opened from Files, waiting for its secret.
+    var openedFile: PickedFile?
+
+    /// Whether a sync folder is chosen, its name, and what the last sync did.
+    private(set) var syncOn = SyncFolder.isChosen
+    private(set) var syncFolderName = SyncFolder.url()?.lastPathComponent ?? ""
+    private(set) var syncStatus: String?
+    /// Another device's file in the folder uses a different passphrase.
+    private(set) var syncOtherPassphrase = false
+    private var syncRunning = false
+    private var syncSoon: Task<Void, Never>?
+    private var syncLoop: Task<Void, Never>?
+    static let syncSeconds: UInt64 = 45
 
     private var vault: OpenVault?
+    /// The vault file as this app last read or wrote it (see reloadIfSavedElsewhere).
+    private var fileSeen: [UInt8]?
     private var leftAt: Date?
     private let defaults = UserDefaults.standard
 
@@ -57,6 +72,7 @@ final class AppModel {
 
     init() {
         let stored = UserDefaults.standard
+        VaultFile.moveIntoSharedContainer()
         screen = VaultFile.exists ? .locked : .welcome
         let lock = stored.object(forKey: "autoLockSeconds") as? Int
         storedAutoLock = lock.flatMap { Self.autoLockChoices.contains($0) ? $0 : nil } ?? Self.defaultAutoLockSeconds
@@ -92,16 +108,14 @@ final class AppModel {
     func unlockWithBiometrics() async {
         guard biometricsEnabled, screen == .locked else { return }
         do {
-            let key = try await BiometricKey.read(reason: "Unlock your vault")
+            let key = try await BiometricKey.read(reason: String(localized: "Unlock your vault"))
             show(try Vault.open(dataKey: key, file: try VaultFile.read()))
         } catch BiometricKey.Failure.missing {
             turnOffBiometrics()
-            notice = "Face ID unlock was turned off because the faces or fingers on this iPhone changed. "
-                + "Unlock with your passphrase, then turn it on again in Settings."
+            notice = String(localized: "Face ID unlock was turned off because the faces or fingers on this iPhone changed. Unlock with your passphrase, then turn it on again in Settings.")
         } catch VaultError.wrongSecret {
             turnOffBiometrics()
-            notice = "The vault's passphrase changed, so Face ID unlock was turned off. "
-                + "Unlock with your passphrase, then turn it on again in Settings."
+            notice = String(localized: "The vault's passphrase changed, so Face ID unlock was turned off. Unlock with your passphrase, then turn it on again in Settings.")
         } catch {
             // Cancelled, or Face ID did not match: the passphrase field is still there.
         }
@@ -115,14 +129,20 @@ final class AppModel {
         let opened = try await Task.detached(priority: .userInitiated) {
             try Vault.open(secret: secret, file: file)
         }.value
+        VaultBackups.make(.beforeImport)
         try VaultFile.write(file)
         turnOffBiometrics()
+        // Replaced on purpose: the next sync merges it instead of deleting what it lacks.
+        SyncFolder.settings = FolderSync.forgetBase(SyncFolder.settings)
         show(opened)
     }
 
     func lock() {
+        stopSync()
         vault = nil
         items = []
+        breachCounts = [:]
+        breachMessage = nil
         isReadOnly = false
         Clipboard.clearIfOurs()
         screen = VaultFile.exists ? .locked : .welcome
@@ -132,8 +152,10 @@ final class AppModel {
         vault = opened
         items = opened.items
         isReadOnly = opened.isReadOnly
+        fileSeen = VaultFile.fingerprint()
         notice = nil
         screen = .unlocked
+        scheduleSync()
     }
 
     // MARK: Logins
@@ -142,8 +164,8 @@ final class AppModel {
         try save(Edits.add(items, item))
     }
 
-    func update(previousName: String, with item: SavedPassword) throws {
-        try save(Edits.update(items, previousName: previousName, with: item))
+    func update(previousName: String, with item: SavedPassword, twoStepKey: String? = nil) throws {
+        try save(Edits.update(items, previousName: previousName, with: item, twoStepKey: twoStepKey))
     }
 
     func delete(name: String) throws {
@@ -164,18 +186,211 @@ final class AppModel {
         guard let vault else { throw VaultError.readOnly }
         if vault.isReadOnly {
             throw VaultError.invalid(
-                "This vault was made by an older version and opens read only. Open it once in the computer app "
-                    + "to add a recovery key, then copy it here again.")
+                String(localized: "This vault was made by an older version and opens read only. Open it once in the computer app to add a recovery key, then copy it here again."))
         }
+        VaultBackups.makeDailyIfDue()
         try VaultFile.write(try Vault.save(vault, items: next))
+        fileSeen = VaultFile.fingerprint()
         items = next
+        scheduleSync()
+    }
+
+    func duplicate(name: String) throws -> String {
+        guard let item = item(named: name) else { throw VaultError.invalid("That login is gone.") }
+        let next = try VaultActions.duplicate(items, item)
+        try save(next)
+        return next[0].name
+    }
+
+    func restorePassword(name: String, index: Int) throws {
+        guard let item = item(named: name) else { throw VaultError.invalid("That login is gone.") }
+        try save(VaultActions.restorePassword(items, item, index: index))
+    }
+
+    func deletePasskey(loginName: String, credentialId: String) throws {
+        try save(VaultActions.deletePasskey(items, loginName: loginName, credentialId: credentialId))
+    }
+
+    // MARK: Security checkup
+
+    /// Breach counts by password SHA-1 from a check run since the last unlock.
+    private(set) var breachCounts: [String: Int] = [:]
+    private(set) var breachMessage: String?
+    private(set) var breachRunning = false
+
+    var health: Health {
+        Health(items: items, breached: Set(breachCounts.filter { $0.value > 0 }.keys))
+    }
+
+    /// The day (UTC, yyyy-MM-dd) the vault last left this iPhone: an export, or a sync that wrote.
+    var lastCopy: String { defaults.string(forKey: "lastCopy") ?? "" }
+
+    func recordCopy() {
+        let today = String(Edits.utcNow().prefix(10))
+        if lastCopy != today { defaults.set(today, forKey: "lastCopy") }
+    }
+
+    /// Days since the last copy, or nil when there has been none.
+    var copyAgeDays: Int? {
+        guard let day = Health.changedDay(SavedPassword(name: "", password: "", created: lastCopy)) else { return nil }
+        return max(0, Calendar(identifier: .gregorian).dateComponents([.day], from: day, to: Date()).day ?? 0)
+    }
+
+    /// Asks Have I Been Pwned about every password, sending only the first five characters of
+    /// each SHA-1. Opt-in: the person confirms first. Recovery words are never checked.
+    func checkBreaches() async {
+        guard !breachRunning else { return }
+        let passwords = RecoveryWords.passwordEntries(items.filter { !$0.archived }).map(\.password)
+        guard !passwords.isEmpty else { return }
+        breachRunning = true
+        defer { breachRunning = false }
+        let results = await BreachCheck.check(passwords) { prefix in
+            guard BreachCheck.validPrefix(prefix), let url = URL(string: BreachCheck.rangeUrl + prefix) else {
+                throw URLError(.badURL)
+            }
+            var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
+            request.setValue("true", forHTTPHeaderField: "Add-Padding")
+            // The same header as the computer and Android, as PRIVACY.md says. No cookies, no disk cache.
+            request.setValue("LocalPassword", forHTTPHeaderField: "User-Agent")
+            let (data, response) = try await URLSession(configuration: .ephemeral).data(for: request)
+            guard (response as? HTTPURLResponse)?.statusCode == 200, data.count <= BreachCheck.maxRangeBytes else {
+                throw URLError(.badServerResponse)
+            }
+            return String(decoding: data, as: UTF8.self)
+        }
+        guard vault != nil else { return }
+        breachCounts = results.counts
+        let found = health.summary.breached
+        var parts = [found == 0
+            ? String(localized: "No saved password was found in known breaches.")
+            : String(localized: "\(found) passwords were found in known breaches. Change them on those websites.")]
+        if results.failed > 0 {
+            parts.append(String(localized: "\(results.failed) passwords could not be checked. Check your connection and try again."))
+        }
+        breachMessage = parts.joined(separator: " ")
+    }
+
+    // MARK: Sorting
+
+    var sortMode: SavedSort {
+        get { storedSort }
+        set {
+            storedSort = newValue
+            defaults.set(newValue.rawValue, forKey: "savedSort")
+        }
+    }
+
+    private var storedSort = SavedSort(rawValue: UserDefaults.standard.string(forKey: "savedSort") ?? "") ?? .attention
+
+    // MARK: Importing and exporting
+
+    /// Adds the logins of another vault file to this one. Logins with the same name and password
+    /// are combined; the same name with another password is added as "name (imported)".
+    func mergeVault(from url: URL, secret: String) async throws -> MergeReport {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        let file = Array(try Data(contentsOf: url))
+        let other = try await Task.detached(priority: .userInitiated) {
+            try Vault.open(secret: secret, file: file)
+        }.value
+        let (merged, report) = VaultActions.merge(items, other.items)
+        VaultBackups.make(.beforeMerge)
+        try save(merged)
+        return report
+    }
+
+    /// Adds the logins in a CSV file from another password manager or browser.
+    func importCsv(from url: URL) throws -> (MergeReport, [SkippedRow]) {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        let data = try Data(contentsOf: url)
+        guard data.count <= 20 * 1024 * 1024 else { throw VaultError.invalid(String(localized: "That CSV file is too large.")) }
+        guard let text = String(data: data, encoding: .utf8) else {
+            throw VaultError.invalid(String(localized: "That CSV file is not UTF-8 text. Export it again as UTF-8."))
+        }
+        let parsed = try VaultActions.readCsv(text)
+        let (merged, report) = VaultActions.merge(items, parsed.items)
+        VaultBackups.make(.beforeCsvImport)
+        try save(merged)
+        return (report, parsed.skipped)
+    }
+
+    /// The logins as plaintext CSV. Anyone who gets this file can read every password.
+    func exportCsv(spreadsheetSafe: Bool) throws -> CsvDocument {
+        CsvDocument(text: try VaultActions.formatCsv(items, spreadsheetSafe: spreadsheetSafe))
+    }
+
+    // MARK: Passphrase and backups
+
+    /// Checks `current` opens this vault, then seals the logins with a new passphrase, recovery
+    /// key and data key. Backups sealed like the old file are deleted, and Face ID is turned off
+    /// because it holds the old data key.
+    func changePassphrase(current: String, passphrase: String, recoveryKey: String) async throws {
+        guard let opened = vault else { throw VaultError.readOnly }
+        let old = try VaultFile.read()
+        let checked = try await Task.detached(priority: .userInitiated) {
+            try Vault.open(secret: current, file: old)
+        }.value
+        guard checked.dataKey == opened.dataKey else { throw VaultError.wrongSecret }
+        let keep = items
+        let created = try await Task.detached(priority: .userInitiated) {
+            try Vault.create(passphrase: passphrase, recoveryKey: recoveryKey, items: keep)
+        }.value
+        try VaultFile.write(created.file)
+        try? FileManager.default.removeItem(at: VaultFile.previousURL)
+        VaultBackups.removeSealedLike(old)
+        let hadBiometrics = biometricsEnabled
+        turnOffBiometrics()
+        show(created.vault)
+        var parts = [String(localized: "Passphrase changed. Use the new recovery key from now on.")]
+        if hadBiometrics { parts.append(String(localized: "Turn on Face ID unlock again below.")) }
+        if syncOn {
+            parts.append(String(localized: "Your other devices will ask for the new passphrase at their next sync."))
+        }
+        notice = parts.joined(separator: " ")
+    }
+
+    /// Whether `secret` opens the vault this iPhone has unlocked.
+    func opensThisVault(_ secret: String) async -> Bool {
+        guard let opened = vault, let file = try? VaultFile.read() else { return false }
+        let checked = try? await Task.detached(priority: .userInitiated) {
+            try Vault.open(secret: secret, file: file)
+        }.value
+        return checked?.dataKey == opened.dataKey
+    }
+
+    /// Puts a backup back. The current vault is copied first, so this can be undone. A copy made
+    /// with another passphrase needs that passphrase or its recovery key.
+    func restoreBackup(_ backup: VaultBackups.Backup, secret: String?) async throws {
+        guard let opened = vault else { throw VaultError.readOnly }
+        let file = Array(try Data(contentsOf: backup.url))
+        let restored: OpenVault
+        if let secret, !secret.isEmpty {
+            restored = try await Task.detached(priority: .userInitiated) {
+                try Vault.open(secret: secret, file: file)
+            }.value
+        } else {
+            restored = try Vault.open(dataKey: opened.dataKey, file: file)
+        }
+        VaultBackups.make(.beforeRestore)
+        try VaultFile.write(file)
+        if restored.dataKey != opened.dataKey { turnOffBiometrics() }
+        // Restored on purpose: the next sync merges it instead of deleting what it lacks.
+        SyncFolder.settings = FolderSync.forgetBase(SyncFolder.settings)
+        show(restored)
+    }
+
+    /// Whether a backup opens with the data key this vault is unlocked with.
+    func backupOpensNow(_ backup: VaultBackups.Backup) -> Bool {
+        guard let opened = vault, let data = try? Data(contentsOf: backup.url) else { return false }
+        return (try? Vault.open(dataKey: opened.dataKey, file: Array(data))) != nil
     }
 
     func copy(_ text: String) {
         Clipboard.copy(text, clearAfter: clipboardSeconds)
     }
 
-    /// The encrypted vault file, for Export.
+    /// The encrypted vault file, for Export. Saving it counts as a copy off this iPhone.
     func exportDocument() throws -> VaultDocument {
         VaultDocument(bytes: try VaultFile.read())
     }
@@ -189,17 +404,185 @@ final class AppModel {
         }
         guard let vault, !vault.isReadOnly else { return }
         do {
-            try await BiometricKey.confirm(reason: "Turn on Face ID unlock")
+            try await BiometricKey.confirm(reason: String(localized: "Turn on Face ID unlock"))
             try BiometricKey.store(vault.dataKey)
             biometricsEnabled = true
         } catch {
-            notice = "Face ID unlock could not be turned on."
+            notice = String(localized: "Face ID unlock could not be turned on.")
         }
     }
 
     private func turnOffBiometrics() {
         BiometricKey.remove()
         biometricsEnabled = false
+    }
+
+    // MARK: Sync folder
+
+    /// Remembers the folder picked in Files and syncs with it.
+    func chooseSyncFolder(_ url: URL) {
+        do {
+            let same = try SyncFolder.remember(url)
+            if !same { SyncFolder.settings = SyncSettings(device: SyncFolder.settings.device) }
+        } catch {
+            syncStatus = String(localized: "Local Password can no longer open the sync folder. Choose it again.")
+            return
+        }
+        syncOn = true
+        syncFolderName = url.lastPathComponent
+        syncOtherPassphrase = false
+        syncNow()
+    }
+
+    func syncNow() {
+        guard syncOn else { return }
+        guard vault != nil else {
+            syncStatus = String(localized: "Unlock the vault to start syncing.")
+            return
+        }
+        syncSoon?.cancel()
+        Task { await syncFolder() }
+        scheduleSync()
+    }
+
+    func turnOffSync() {
+        stopSync()
+        SyncFolder.forget()
+        let device = SyncFolder.settings.device
+        SyncFolder.settings = SyncSettings(device: device)
+        syncOn = false
+        syncFolderName = ""
+        syncOtherPassphrase = false
+        syncStatus = device.isEmpty
+            ? String(localized: "Sync is off.")
+            : String(localized: "Sync is off. This iPhone's file \(FolderSync.fileName(device)) stays in the folder so the other devices keep what it shared; delete it there if this iPhone should no longer take part.")
+    }
+
+    /// Syncs shortly after an unlock or a save, then every 45 seconds while unlocked.
+    private func scheduleSync() {
+        guard syncOn, vault != nil else { return }
+        syncSoon?.cancel()
+        syncSoon = Task {
+            try? await Task.sleep(nanoseconds: 500_000_000)
+            guard !Task.isCancelled else { return }
+            await syncFolder()
+        }
+        if syncLoop == nil {
+            syncLoop = Task {
+                while !Task.isCancelled {
+                    try? await Task.sleep(nanoseconds: Self.syncSeconds * 1_000_000_000)
+                    guard !Task.isCancelled else { return }
+                    await syncFolder()
+                }
+            }
+        }
+    }
+
+    private func stopSync() {
+        syncSoon?.cancel()
+        syncSoon = nil
+        syncLoop?.cancel()
+        syncLoop = nil
+    }
+
+    /// Merges with the other devices' files. The new merge base is stored only after the
+    /// merged vault is written here, so a failed write makes the next sync read this iPhone's
+    /// file as another device's instead of counting what it lacks as deletions.
+    private func syncFolder() async {
+        guard syncOn, let opened = vault, !syncRunning else { return }
+        guard let folder = SyncFolder.url() else {
+            syncStatus = String(localized: "Local Password can no longer open the sync folder. Choose it again.")
+            return
+        }
+        syncRunning = true
+        defer { syncRunning = false }
+        let settings = SyncFolder.settings
+        let local = items
+        do {
+            let outcome = try await Task.detached(priority: .utility) {
+                let scoped = folder.startAccessingSecurityScopedResource()
+                defer { if scoped { folder.stopAccessingSecurityScopedResource() } }
+                return try FolderSync.sync(store: CoordinatedSyncStore(folder: folder), settings: settings,
+                                           opened: opened, local: local)
+            }.value
+            // Locked, turned off or edited while the sync ran: try again later with what is here now.
+            guard syncOn, let current = vault, items == local else { return }
+            if let merged = outcome.items {
+                try VaultFile.write(try Vault.save(current, items: merged))
+                fileSeen = VaultFile.fingerprint()
+                items = merged
+            }
+            SyncFolder.settings = outcome.settings
+            if outcome.wrote { recordCopy() }
+            syncOtherPassphrase = outcome.otherPassphrase > 0
+            syncStatus = summary(outcome)
+        } catch {
+            syncStatus = error.displayText
+        }
+    }
+
+    private func summary(_ outcome: SyncOutcome) -> String {
+        let time = Date().formatted(date: .omitted, time: .shortened)
+        var parts = outcome.devices > 0
+            ? [String(localized: "Synced with \(outcome.devices) other devices."), String(localized: "Last sync: \(time).")]
+            : [String(localized: "Sync folder checked at \(time). No other device has synced there yet.")]
+        if outcome.items != nil, outcome.added + outcome.updated + outcome.removed > 0 {
+            parts.append(String(localized: "Changes here: added \(outcome.added), updated \(outcome.updated), removed \(outcome.removed)."))
+        }
+        if outcome.conflicts > 0 {
+            parts.append(String(localized: "\(outcome.conflicts) logins changed here were also changed or removed on another device. The newer changes were kept; passwords they replaced are under Previous."))
+        }
+        if outcome.clamped > 0 {
+            parts.append(String(localized: "A device's clock is ahead, so its changes were dated 10 minutes from now. Check the date and time on your devices."))
+        }
+        if outcome.otherPassphrase > 0 {
+            parts.append(String(localized: "\(outcome.otherPassphrase) devices use a different passphrase, so their passwords were not read."))
+        }
+        if outcome.unreadable > 0 {
+            parts.append(String(localized: "\(outcome.unreadable) files could not be read yet. The sync app may still be copying them."))
+        }
+        return parts.joined(separator: " ")
+    }
+
+    /// The keys of another device's file that `secret` opens, or nil.
+    func otherDeviceVault(secret: String) async -> OpenVault? {
+        guard let opened = vault, let folder = SyncFolder.url() else { return nil }
+        let settings = SyncFolder.settings
+        return await Task.detached(priority: .userInitiated) {
+            let scoped = folder.startAccessingSecurityScopedResource()
+            defer { if scoped { folder.stopAccessingSecurityScopedResource() } }
+            return FolderSync.unlockOtherCopy(store: CoordinatedSyncStore(folder: folder), settings: settings,
+                                              opened: opened, secret: secret)
+        }.value
+    }
+
+    /// Reseals this iPhone's vault with the other device's keys, keeping the logins here,
+    /// then syncs so the two merge.
+    func useOtherDevicePassphrase(_ other: OpenVault) throws {
+        guard vault != nil else { return }
+        try VaultFile.write(try Vault.save(other, items: items))
+        fileSeen = VaultFile.fingerprint()
+        // Face ID holds the old data key, which no longer opens the vault.
+        turnOffBiometrics()
+        vault = other
+        isReadOnly = other.isReadOnly
+        syncOtherPassphrase = false
+        syncStatus = String(localized: "This vault now opens with the other device's passphrase and recovery key.")
+        syncNow()
+    }
+
+    /// The AutoFill extension saves a new passkey into the vault file while the app is in the
+    /// background. Reading the file again before anything else is saved keeps that passkey: the
+    /// app would otherwise write its older copy over it.
+    private func reloadIfSavedElsewhere() {
+        guard let opened = vault, let now = VaultFile.fingerprint(), now != fileSeen else { return }
+        guard let file = try? VaultFile.read(), let fresh = try? Vault.open(dataKey: opened.dataKey, file: file) else {
+            return
+        }
+        vault = fresh
+        items = fresh.items
+        isReadOnly = fresh.isReadOnly
+        fileSeen = now
     }
 
     // MARK: Leaving the app
@@ -210,6 +593,9 @@ final class AppModel {
             hidesContent = false
             if screen == .unlocked, let leftAt, Date().timeIntervalSince(leftAt) >= TimeInterval(autoLockSeconds) {
                 lock()
+            } else if screen == .unlocked {
+                reloadIfSavedElsewhere()
+                scheduleSync()
             }
             leftAt = nil
         case .inactive:

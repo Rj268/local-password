@@ -1,0 +1,4192 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%@, about %lld bits" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, unos %2$lld bits"
+          }
+        }
+      }
+    },
+    "%@. It is deleted on your other devices too when they sync. Remove the passkey in the website's account settings as well." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@. También se elimina en tus otros dispositivos cuando se sincronicen. Quita también la llave de acceso en los ajustes de la cuenta del sitio web."
+          }
+        }
+      }
+    },
+    "%@. This login has no password, so the whole login is deleted. Remove the passkey in the website's account settings as well." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@. Este inicio de sesión no tiene contraseña, así que se elimina entero. Quita también la llave de acceso en los ajustes de la cuenta del sitio web."
+          }
+        }
+      }
+    },
+    "%@: about %lld bits (estimate)." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: unos %2$lld bits (estimación)."
+          }
+        }
+      }
+    },
+    "%lld devices use a different passphrase, so their passwords were not read." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld device uses a different passphrase, so its passwords were not read."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld devices use a different passphrase, so their passwords were not read."
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld dispositivo usa otra frase de contraseña, así que no se leyeron sus contraseñas."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld dispositivos usan otra frase de contraseña, así que no se leyeron sus contraseñas."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld dispositivos usan otra frase de contraseña, así que no se leyeron sus contraseñas."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld files could not be read yet. The sync app may still be copying them." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld file could not be read yet. The sync app may still be copying it."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld files could not be read yet. The sync app may still be copying them."
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld archivo aún no se pudo leer. Puede que la app de sincronización todavía lo esté copiando."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld archivos aún no se pudieron leer. Puede que la app de sincronización todavía los esté copiando."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld archivos aún no se pudieron leer. Puede que la app de sincronización todavía los esté copiando."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld logins changed here were also changed or removed on another device. The newer changes were kept; passwords they replaced are under Previous." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld login changed here was also changed or removed on another device. The newer change was kept; a password it replaced is under Previous."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld logins changed here were also changed or removed on another device. The newer changes were kept; passwords they replaced are under Previous."
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld inicio de sesión cambiado aquí también se cambió o eliminó en otro dispositivo. Se conservó el cambio más reciente; la contraseña que reemplazó está en Anteriores."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld inicios de sesión cambiados aquí también se cambiaron o eliminaron en otro dispositivo. Se conservaron los cambios más recientes; las contraseñas que reemplazaron están en Anteriores."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld inicios de sesión cambiados aquí también se cambiaron o eliminaron en otro dispositivo. Se conservaron los cambios más recientes; las contraseñas que reemplazaron están en Anteriores."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld passwords could not be checked. Check your connection and try again." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld password could not be checked. Check your connection and try again."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld passwords could not be checked. Check your connection and try again."
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "No se pudo comprobar %lld contraseña. Revisa tu conexión y vuelve a intentarlo."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "No se pudieron comprobar %lld contraseñas. Revisa tu conexión y vuelve a intentarlo."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "No se pudieron comprobar %lld contraseñas. Revisa tu conexión y vuelve a intentarlo."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld passwords were found in known breaches. Change them on those websites." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld password was found in known breaches. Change it on that website."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld passwords were found in known breaches. Change them on those websites."
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Se encontró %lld contraseña en filtraciones conocidas. Cámbiala en ese sitio web."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Se encontraron %lld contraseñas en filtraciones conocidas. Cámbialas en esos sitios web."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Se encontraron %lld contraseñas en filtraciones conocidas. Cámbialas en esos sitios web."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld seconds" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld segundos"
+          }
+        }
+      }
+    },
+    "%lld words" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld word"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld words"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld palabra"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld palabras"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld palabras"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld words, hidden" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld word, hidden"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld words, hidden"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld palabra, oculta"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld palabras, ocultas"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld palabras, ocultas"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld."
+          }
+        }
+      }
+    },
+    "A CSV file from another password manager or browser adds its logins here. A CSV export is not encrypted: anyone with the file can read every password." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un archivo CSV de otro gestor de contraseñas o navegador añade sus inicios de sesión aquí. Una exportación CSV no está cifrada: cualquiera con el archivo puede leer todas las contraseñas."
+          }
+        }
+      }
+    },
+    "A device's clock is ahead, so its changes were dated 10 minutes from now. Check the date and time on your devices." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El reloj de un dispositivo va adelantado, así que sus cambios se fecharon dentro de 10 minutos. Revisa la fecha y la hora de tus dispositivos."
+          }
+        }
+      }
+    },
+    "A login already uses that name. Choose a different name, or use Edit in Vault to update it. Nothing was replaced." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya hay un inicio de sesión con ese nombre. Elige otro nombre o usa Editar en la bóveda para actualizarlo. No se reemplazó nada."
+          }
+        }
+      }
+    },
+    "A password must be a single line." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La contraseña debe ocupar una sola línea."
+          }
+        }
+      }
+    },
+    "A synced copy is damaged." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una copia sincronizada está dañada."
+          }
+        }
+      }
+    },
+    "A synced copy was made by a newer version of Local Password. Update this device." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una copia sincronizada se hizo con una versión más reciente de Local Password. Actualiza este dispositivo."
+          }
+        }
+      }
+    },
+    "About" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acerca de"
+          }
+        }
+      }
+    },
+    "Acceptable" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aceptable"
+          }
+        }
+      }
+    },
+    "Account" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuenta"
+          }
+        }
+      }
+    },
+    "Add" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir"
+          }
+        }
+      }
+    },
+    "Add login" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir inicio de sesión"
+          }
+        }
+      }
+    },
+    "Add logins from a vault file" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir inicios de sesión desde un archivo de bóveda"
+          }
+        }
+      }
+    },
+    "Add recovery words" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir palabras de recuperación"
+          }
+        }
+      }
+    },
+    "Add to favorites" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir a favoritos"
+          }
+        }
+      }
+    },
+    "Added %lld. Combined %lld with logins already here." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadidos: %1$lld. Combinados con inicios de sesión que ya estaban: %2$lld."
+          }
+        }
+      }
+    },
+    "Address" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dirección"
+          }
+        }
+      }
+    },
+    "Address, such as 192.168.1.20:51234" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dirección, como 192.168.1.20:51234"
+          }
+        }
+      }
+    },
+    "After %lld minutes" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Después de %lld minutos"
+          }
+        }
+      }
+    },
+    "After 1 minute" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Después de 1 minuto"
+          }
+        }
+      }
+    },
+    "All categories" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todas las categorías"
+          }
+        }
+      }
+    },
+    "Another login already uses that name." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otro inicio de sesión ya usa ese nombre."
+          }
+        }
+      }
+    },
+    "Anyone with these words can take what they protect. Do not paste them into a website or send them to anyone." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quien tenga estas palabras puede quedarse con lo que protegen. No las pegues en un sitio web ni se las envíes a nadie."
+          }
+        }
+      }
+    },
+    "Archived" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archivados"
+          }
+        }
+      }
+    },
+    "AutoFill" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autorrelleno"
+          }
+        }
+      }
+    },
+    "Avoid look-alikes (0 O o 1 l I |)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Evitar caracteres parecidos (0 O o 1 l I |)"
+          }
+        }
+      }
+    },
+    "Back" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atrás"
+          }
+        }
+      }
+    },
+    "Backup" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copia de seguridad"
+          }
+        }
+      }
+    },
+    "Backup restored." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se restauró la copia de seguridad."
+          }
+        }
+      }
+    },
+    "Backups" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copias de seguridad"
+          }
+        }
+      }
+    },
+    "Backups stay encrypted on this iPhone. Ten daily copies and ten others are kept." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las copias de seguridad se quedan cifradas en este iPhone. Se guardan diez copias diarias y otras diez."
+          }
+        }
+      }
+    },
+    "Before a CSV import" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antes de una importación CSV"
+          }
+        }
+      }
+    },
+    "Before adding logins from a vault file" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antes de añadir inicios de sesión desde un archivo de bóveda"
+          }
+        }
+      }
+    },
+    "Before opening another vault file" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antes de abrir otro archivo de bóveda"
+          }
+        }
+      }
+    },
+    "Before restoring a backup" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antes de restaurar una copia de seguridad"
+          }
+        }
+      }
+    },
+    "Between words" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entre palabras"
+          }
+        }
+      }
+    },
+    "Breach check" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprobación de filtraciones"
+          }
+        }
+      }
+    },
+    "Cancel" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancelar"
+          }
+        }
+      }
+    },
+    "Capitalize words" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Palabras con mayúscula inicial"
+          }
+        }
+      }
+    },
+    "Category" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Categoría"
+          }
+        }
+      }
+    },
+    "Change passphrase" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar la frase de contraseña"
+          }
+        }
+      }
+    },
+    "Changes here: added %lld, updated %lld, removed %lld." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambios aquí: %1$lld añadidas, %2$lld actualizadas, %3$lld eliminadas."
+          }
+        }
+      }
+    },
+    "Changes in %lld seconds" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Changes in %lld second"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Changes in %lld seconds"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Cambia en %lld segundo"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Cambia en %lld segundos"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Cambia en %lld segundos"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Changing the passphrase also gives you a new recovery key." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Al cambiar la frase de contraseña también recibes una nueva clave de recuperación."
+          }
+        }
+      }
+    },
+    "Changing the passphrase…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiando la frase de contraseña…"
+          }
+        }
+      }
+    },
+    "Characters" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Caracteres"
+          }
+        }
+      }
+    },
+    "Check breaches" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprobar filtraciones"
+          }
+        }
+      }
+    },
+    "Check your passwords against known breaches?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Comprobar tus contraseñas en filtraciones conocidas?"
+          }
+        }
+      }
+    },
+    "Checking…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprobando…"
+          }
+        }
+      }
+    },
+    "Choose a different folder" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elegir otra carpeta"
+          }
+        }
+      }
+    },
+    "Choose a login" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige un inicio de sesión"
+          }
+        }
+      }
+    },
+    "Choose a one-time code" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige un código de un solo uso"
+          }
+        }
+      }
+    },
+    "Choose a word separator: space, hyphen, underscore, or period." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige un separador de palabras: espacio, guion, guion bajo o punto."
+          }
+        }
+      }
+    },
+    "Choose at least one character type." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige al menos un tipo de carácter."
+          }
+        }
+      }
+    },
+    "Choose sync folder" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elegir carpeta de sincronización"
+          }
+        }
+      }
+    },
+    "Clear copied text after" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Borrar el texto copiado después de"
+          }
+        }
+      }
+    },
+    "Clipboard" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Portapapeles"
+          }
+        }
+      }
+    },
+    "Continue" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continuar"
+          }
+        }
+      }
+    },
+    "Copied" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiado"
+          }
+        }
+      }
+    },
+    "Copied passwords stay on this iPhone and are not shared with your other devices." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las contraseñas copiadas se quedan en este iPhone y no se comparten con tus otros dispositivos."
+          }
+        }
+      }
+    },
+    "Copied." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiado."
+          }
+        }
+      }
+    },
+    "Copied. It is cleared from the clipboard after %lld seconds." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiado. Se borra del portapapeles después de %lld segundos."
+          }
+        }
+      }
+    },
+    "Copies the encrypted vault to or from another device on the same Wi-Fi, using a 6-digit pairing code. The passphrase is never sent." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copia la bóveda cifrada a otro dispositivo de la misma red Wi-Fi, o desde él, con un código de emparejamiento de 6 dígitos. La frase de contraseña nunca se envía."
+          }
+        }
+      }
+    },
+    "Copy" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar"
+          }
+        }
+      }
+    },
+    "Copy all words" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar todas las palabras"
+          }
+        }
+      }
+    },
+    "Copy one-time code" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar código de un solo uso"
+          }
+        }
+      }
+    },
+    "Copy password" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar contraseña"
+          }
+        }
+      }
+    },
+    "Copy username" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar nombre de usuario"
+          }
+        }
+      }
+    },
+    "Copy website" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar sitio web"
+          }
+        }
+      }
+    },
+    "Could not offer the vault on this network." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo ofrecer la bóveda en esta red."
+          }
+        }
+      }
+    },
+    "Could not reach the other device." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo contactar con el otro dispositivo."
+          }
+        }
+      }
+    },
+    "Create a vault" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crear una bóveda"
+          }
+        }
+      }
+    },
+    "Create vault" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crear bóveda"
+          }
+        }
+      }
+    },
+    "Created %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Creada el %@"
+          }
+        }
+      }
+    },
+    "Creating the vault…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Creando la bóveda…"
+          }
+        }
+      }
+    },
+    "Current passphrase or recovery key" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frase de contraseña actual o clave de recuperación"
+          }
+        }
+      }
+    },
+    "Daily copy" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copia diaria"
+          }
+        }
+      }
+    },
+    "Delete" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar"
+          }
+        }
+      }
+    },
+    "Delete %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar %@"
+          }
+        }
+      }
+    },
+    "Delete passkey" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar llave de acceso"
+          }
+        }
+      }
+    },
+    "Delete the CSV file now: it is not encrypted." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elimina ahora el archivo CSV: no está cifrado."
+          }
+        }
+      }
+    },
+    "Delete this login?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Eliminar este inicio de sesión?"
+          }
+        }
+      }
+    },
+    "Delete this passkey?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Eliminar esta llave de acceso?"
+          }
+        }
+      }
+    },
+    "Digits (0–9)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dígitos (0–9)"
+          }
+        }
+      }
+    },
+    "Done" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listo"
+          }
+        }
+      }
+    },
+    "Duplicate" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duplicar"
+          }
+        }
+      }
+    },
+    "Edit" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editar"
+          }
+        }
+      }
+    },
+    "Edit login" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editar inicio de sesión"
+          }
+        }
+      }
+    },
+    "Edit recovery words" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editar palabras de recuperación"
+          }
+        }
+      }
+    },
+    "Enter the passphrase or recovery key that the other device uses. It is checked here and not sent anywhere." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe la frase de contraseña o la clave de recuperación que usa el otro dispositivo. Se comprueba aquí y no se envía a ningún sitio."
+          }
+        }
+      }
+    },
+    "Enter the recovery words to save." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe las palabras de recuperación que quieres guardar."
+          }
+        }
+      }
+    },
+    "Export as CSV" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exportar como CSV"
+          }
+        }
+      }
+    },
+    "Export CSV" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exportar CSV"
+          }
+        }
+      }
+    },
+    "Export CSV for a spreadsheet" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exportar CSV para una hoja de cálculo"
+          }
+        }
+      }
+    },
+    "Export every password unencrypted?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Exportar todas las contraseñas sin cifrar?"
+          }
+        }
+      }
+    },
+    "Export the vault file" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exportar el archivo de la bóveda"
+          }
+        }
+      }
+    },
+    "Exported as CSV. Delete the file when you no longer need it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se exportó como CSV. Elimina el archivo cuando ya no lo necesites."
+          }
+        }
+      }
+    },
+    "Exported the vault file." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se exportó el archivo de la bóveda."
+          }
+        }
+      }
+    },
+    "Face ID unlock could not be turned on." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo activar el desbloqueo con Face ID."
+          }
+        }
+      }
+    },
+    "Face ID unlock was turned off because the faces or fingers on this iPhone changed. Unlock with your passphrase, then turn it on again in Settings." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El desbloqueo con Face ID se desactivó porque cambiaron los rostros o las huellas de este iPhone. Desbloquea con tu frase de contraseña y vuelve a activarlo en Ajustes."
+          }
+        }
+      }
+    },
+    "Fair" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aceptable"
+          }
+        }
+      }
+    },
+    "Favorite" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Favorito"
+          }
+        }
+      }
+    },
+    "Favorites" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Favoritos"
+          }
+        }
+      }
+    },
+    "Favorites first" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Favoritos primero"
+          }
+        }
+      }
+    },
+    "Fill passwords, two-step codes and passkeys in Safari and other apps." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rellena contraseñas, códigos de dos pasos y llaves de acceso en Safari y otras apps."
+          }
+        }
+      }
+    },
+    "Folder" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carpeta"
+          }
+        }
+      }
+    },
+    "Found in a known breach." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encontrada en una filtración conocida."
+          }
+        }
+      }
+    },
+    "Found in breaches" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encontradas en filtraciones"
+          }
+        }
+      }
+    },
+    "Generate a password" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Generar una contraseña"
+          }
+        }
+      }
+    },
+    "Generate again" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Generar de nuevo"
+          }
+        }
+      }
+    },
+    "Generated: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Generada: %@"
+          }
+        }
+      }
+    },
+    "Get set up" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configuración inicial"
+          }
+        }
+      }
+    },
+    "Has a passkey" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiene una llave de acceso"
+          }
+        }
+      }
+    },
+    "Hide password" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ocultar contraseña"
+          }
+        }
+      }
+    },
+    "Hide words" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ocultar palabras"
+          }
+        }
+      }
+    },
+    "Hyphen" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guion"
+          }
+        }
+      }
+    },
+    "I wrote it down" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya la anoté"
+          }
+        }
+      }
+    },
+    "Immediately" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De inmediato"
+          }
+        }
+      }
+    },
+    "Import a CSV file" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importar un archivo CSV"
+          }
+        }
+      }
+    },
+    "Import and export" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importar y exportar"
+          }
+        }
+      }
+    },
+    "It is removed from this iPhone's vault. This cannot be undone." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se quita de la bóveda de este iPhone. No se puede deshacer."
+          }
+        }
+      }
+    },
+    "Its logins are added to this vault. Logins with the same name and password are combined; nothing here is removed." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sus inicios de sesión se añaden a esta bóveda. Los que tienen el mismo nombre y contraseña se combinan; no se elimina nada de aquí."
+          }
+        }
+      }
+    },
+    "Its passkey goes too. Remove the passkey in the website's account settings as well." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "También se elimina su llave de acceso. Quita la llave de acceso también en los ajustes de la cuenta del sitio web."
+          }
+        }
+      }
+    },
+    "Keep a copy off this iPhone" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guarda una copia fuera de este iPhone"
+          }
+        }
+      }
+    },
+    "Keep your recovery key safe" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guarda tu clave de recuperación en un lugar seguro"
+          }
+        }
+      }
+    },
+    "Keeps your devices in step through a folder in Files that iCloud Drive, Syncthing or a similar app shares. Each device writes its own encrypted file there. The passphrase never leaves this iPhone." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantiene tus dispositivos al día a través de una carpeta de Archivos que comparte iCloud Drive, Syncthing o una app similar. Cada dispositivo escribe ahí su propio archivo cifrado. La frase de contraseña nunca sale de este iPhone."
+          }
+        }
+      }
+    },
+    "Kind" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tipo"
+          }
+        }
+      }
+    },
+    "Last copy: %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Última copia: %@."
+          }
+        }
+      }
+    },
+    "Last sync: %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Última sincronización: %@."
+          }
+        }
+      }
+    },
+    "Last used %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Último uso: %@"
+          }
+        }
+      }
+    },
+    "Length: %lld" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Longitud: %lld"
+          }
+        }
+      }
+    },
+    "Links open in your browser. Tell a friend shares the website address only. The app sends nothing." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los enlaces se abren en tu navegador. Recomendar a alguien solo comparte la dirección del sitio web. La app no envía nada."
+          }
+        }
+      }
+    },
+    "Local Password" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Local Password"
+          }
+        }
+      }
+    },
+    "Local Password can no longer open the sync folder. Choose it again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Local Password ya no puede abrir la carpeta de sincronización. Vuelve a elegirla."
+          }
+        }
+      }
+    },
+    "Local Password could not save this passkey. Nothing was changed." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Local Password no pudo guardar esta llave de acceso. No se cambió nada."
+          }
+        }
+      }
+    },
+    "Local Password has no account and no server. It does not send your logins anywhere." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Local Password no tiene cuenta ni servidor. No envía tus inicios de sesión a ningún lugar."
+          }
+        }
+      }
+    },
+    "Lock" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bloquear"
+          }
+        }
+      }
+    },
+    "Lock after leaving the app" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bloquear al salir de la app"
+          }
+        }
+      }
+    },
+    "Lock now" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bloquear ahora"
+          }
+        }
+      }
+    },
+    "Login gone" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El inicio de sesión ya no existe"
+          }
+        }
+      }
+    },
+    "Logins" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicios de sesión"
+          }
+        }
+      }
+    },
+    "Logins for this site" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicios de sesión de este sitio"
+          }
+        }
+      }
+    },
+    "Lowercase (a–z)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minúsculas (a–z)"
+          }
+        }
+      }
+    },
+    "More" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Más"
+          }
+        }
+      }
+    },
+    "Name" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombre"
+          }
+        }
+      }
+    },
+    "Name this password so you can recognize it later." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ponle un nombre a esta contraseña para reconocerla después."
+          }
+        }
+      }
+    },
+    "Name, such as the wallet or app" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombre, como la cartera o la app"
+          }
+        }
+      }
+    },
+    "Need a look" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para revisar"
+          }
+        }
+      }
+    },
+    "Needs a look, then favorites" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para revisar, luego favoritos"
+          }
+        }
+      }
+    },
+    "Never" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nunca"
+          }
+        }
+      }
+    },
+    "No backups yet. One is made each day before your first change, and before each import or restore." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún no hay copias de seguridad. Se hace una cada día antes de tu primer cambio, y antes de cada importación o restauración."
+          }
+        }
+      }
+    },
+    "No login has a two-factor key that matches." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ningún inicio de sesión tiene una clave de dos factores que coincida."
+          }
+        }
+      }
+    },
+    "No logins yet" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún no hay inicios de sesión"
+          }
+        }
+      }
+    },
+    "No passkey for this site is saved in Local Password." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay ninguna llave de acceso para este sitio guardada en Local Password."
+          }
+        }
+      }
+    },
+    "No password rows were found in that CSV file." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se encontraron filas con contraseña en ese archivo CSV."
+          }
+        }
+      }
+    },
+    "No password. This login signs in with a passkey." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin contraseña. Este inicio de sesión usa una llave de acceso."
+          }
+        }
+      }
+    },
+    "No saved login matches." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ningún inicio de sesión guardado coincide."
+          }
+        }
+      }
+    },
+    "No saved password was found in known breaches." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se encontró ninguna contraseña guardada en filtraciones conocidas."
+          }
+        }
+      }
+    },
+    "Not changed in 6 months" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin cambiar en 6 meses"
+          }
+        }
+      }
+    },
+    "Not changed since %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin cambiar desde %@."
+          }
+        }
+      }
+    },
+    "Not saved" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se guardó"
+          }
+        }
+      }
+    },
+    "Notes" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notas"
+          }
+        }
+      }
+    },
+    "Notes must be 2000 characters or fewer." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las notas deben tener 2000 caracteres o menos."
+          }
+        }
+      }
+    },
+    "Nothing to review" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada que revisar"
+          }
+        }
+      }
+    },
+    "Nothing was received. The offer ended after two minutes; start a new one to try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se recibió nada. La oferta terminó después de dos minutos; inicia una nueva para volver a intentarlo."
+          }
+        }
+      }
+    },
+    "OK" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aceptar"
+          }
+        }
+      }
+    },
+    "On the other device, choose Receive vault, then type this address and pairing code. Both devices need the same Wi-Fi. The passphrase stays on this iPhone." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En el otro dispositivo, elige Recibir bóveda y escribe esta dirección y el código de emparejamiento. Ambos dispositivos necesitan la misma red Wi-Fi. La frase de contraseña se queda en este iPhone."
+          }
+        }
+      }
+    },
+    "On the other device, choose Send vault. Type the address and the 6-digit code it shows. Both devices need the same Wi-Fi. The passphrase is not sent." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En el otro dispositivo, elige Enviar bóveda. Escribe la dirección y el código de 6 dígitos que muestra. Ambos dispositivos necesitan la misma red Wi-Fi. La frase de contraseña no se envía."
+          }
+        }
+      }
+    },
+    "One-time code" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Código de un solo uso"
+          }
+        }
+      }
+    },
+    "Open" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir"
+          }
+        }
+      }
+    },
+    "Open a different vault file" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir otro archivo de bóveda"
+          }
+        }
+      }
+    },
+    "Open a vault file" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir un archivo de bóveda"
+          }
+        }
+      }
+    },
+    "Open a vault from the computer or Android app, sent by AirDrop, saved in Files, or sent over Wi-Fi." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre una bóveda de la computadora o de la app de Android, enviada por AirDrop, guardada en Archivos o enviada por Wi-Fi."
+          }
+        }
+      }
+    },
+    "Open AutoFill settings" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir los ajustes de Autorrelleno"
+          }
+        }
+      }
+    },
+    "Open vault file" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir archivo de bóveda"
+          }
+        }
+      }
+    },
+    "Optional. Asks Have I Been Pwned whether your passwords appear in known leaks." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opcional. Pregunta a Have I Been Pwned si tus contraseñas aparecen en filtraciones conocidas."
+          }
+        }
+      }
+    },
+    "Optional. Paste the setup key or otpauth:// link a site shows when you turn on an authenticator app." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opcional. Pega la clave de configuración o el enlace otpauth:// que muestra un sitio al activar una app de autenticación."
+          }
+        }
+      }
+    },
+    "Other device's passphrase" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frase de contraseña del otro dispositivo"
+          }
+        }
+      }
+    },
+    "Other logins" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otros inicios de sesión"
+          }
+        }
+      }
+    },
+    "Pairing code" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Código de emparejamiento"
+          }
+        }
+      }
+    },
+    "Passkey: %@ on %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Llave de acceso: %1$@ en %2$@"
+          }
+        }
+      }
+    },
+    "Passkeys" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Llaves de acceso"
+          }
+        }
+      }
+    },
+    "Passkeys for this site" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Llaves de acceso para este sitio"
+          }
+        }
+      }
+    },
+    "Passphrase" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frase de contraseña"
+          }
+        }
+      }
+    },
+    "Passphrase and backups" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frase de contraseña y copias de seguridad"
+          }
+        }
+      }
+    },
+    "Passphrase changed. Use the new recovery key from now on." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se cambió la frase de contraseña. A partir de ahora usa la nueva clave de recuperación."
+          }
+        }
+      }
+    },
+    "Passphrase or recovery key" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frase de contraseña o clave de recuperación"
+          }
+        }
+      }
+    },
+    "Password" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contraseña"
+          }
+        }
+      }
+    },
+    "Password generator" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Generador de contraseñas"
+          }
+        }
+      }
+    },
+    "Password health" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estado de las contraseñas"
+          }
+        }
+      }
+    },
+    "Password length must be between %lld and %lld." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La longitud de la contraseña debe estar entre %1$lld y %2$lld."
+          }
+        }
+      }
+    },
+    "Password strength: %@, about %lld bits" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seguridad de la contraseña: %1$@, unos %2$lld bits"
+          }
+        }
+      }
+    },
+    "Period" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Punto"
+          }
+        }
+      }
+    },
+    "Previous passwords" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contraseñas anteriores"
+          }
+        }
+      }
+    },
+    "Receive" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recibir"
+          }
+        }
+      }
+    },
+    "Receive over Wi-Fi" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recibir por Wi-Fi"
+          }
+        }
+      }
+    },
+    "Receive vault" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recibir bóveda"
+          }
+        }
+      }
+    },
+    "Recently changed" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiados recientemente"
+          }
+        }
+      }
+    },
+    "Recently used" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usados recientemente"
+          }
+        }
+      }
+    },
+    "Recovery key" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clave de recuperación"
+          }
+        }
+      }
+    },
+    "Recovery words" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Palabras de recuperación"
+          }
+        }
+      }
+    },
+    "Recovery words are never offered in AutoFill and never sent to the breach check." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las palabras de recuperación nunca se ofrecen en Autorrelleno ni se envían a la comprobación de filtraciones."
+          }
+        }
+      }
+    },
+    "Remove from favorites" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar de favoritos"
+          }
+        }
+      }
+    },
+    "Renamed because the name was taken: %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renombrados porque el nombre ya estaba en uso: %@."
+          }
+        }
+      }
+    },
+    "Report a problem" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Informar de un problema"
+          }
+        }
+      }
+    },
+    "Restore" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaurar"
+          }
+        }
+      }
+    },
+    "Restore backup" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaurar copia de seguridad"
+          }
+        }
+      }
+    },
+    "Restore the backup from %@? The vault as it is now is backed up first, so you can go back." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Restaurar la copia de seguridad del %@? Antes se guarda una copia de la bóveda tal como está ahora, para que puedas volver atrás."
+          }
+        }
+      }
+    },
+    "Reused" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Repetidas"
+          }
+        }
+      }
+    },
+    "row %lld (%@)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "fila %1$lld (%2$@)"
+          }
+        }
+      }
+    },
+    "row %lld (no password)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "fila %lld (sin contraseña)"
+          }
+        }
+      }
+    },
+    "row %lld (password on more than one line)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "fila %lld (contraseña en más de una línea)"
+          }
+        }
+      }
+    },
+    "Same password as %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La misma contraseña que %@."
+          }
+        }
+      }
+    },
+    "Save" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardar"
+          }
+        }
+      }
+    },
+    "Save a passkey" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardar una llave de acceso"
+          }
+        }
+      }
+    },
+    "Save passkey" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardar llave de acceso"
+          }
+        }
+      }
+    },
+    "Search logins" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar inicios de sesión"
+          }
+        }
+      }
+    },
+    "Security checkup" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revisión de seguridad"
+          }
+        }
+      }
+    },
+    "Send vault" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar bóveda"
+          }
+        }
+      }
+    },
+    "Sent. The other device opens it with this vault's passphrase or recovery key." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviada. El otro dispositivo la abre con la frase de contraseña o la clave de recuperación de esta bóveda."
+          }
+        }
+      }
+    },
+    "Settings" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajustes"
+          }
+        }
+      }
+    },
+    "Setup key or otpauth:// link" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clave de configuración o enlace otpauth://"
+          }
+        }
+      }
+    },
+    "Show passphrase" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar la frase de contraseña"
+          }
+        }
+      }
+    },
+    "Show password" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar contraseña"
+          }
+        }
+      }
+    },
+    "Show the recovery key again" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volver a mostrar la clave de recuperación"
+          }
+        }
+      }
+    },
+    "Show words" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar palabras"
+          }
+        }
+      }
+    },
+    "Sign in" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iniciar sesión"
+          }
+        }
+      }
+    },
+    "Sign in with a passkey through AutoFill: choose Local Password when Safari or an app asks for a passkey." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicia sesión con una llave de acceso mediante el Autorrelleno: elige Local Password cuando Safari o una app pidan una llave de acceso."
+          }
+        }
+      }
+    },
+    "Skipped: %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Omitidas: %@."
+          }
+        }
+      }
+    },
+    "Sort by" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ordenar por"
+          }
+        }
+      }
+    },
+    "Source code and help" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Código fuente y ayuda"
+          }
+        }
+      }
+    },
+    "Space" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Espacio"
+          }
+        }
+      }
+    },
+    "Strong" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Segura"
+          }
+        }
+      }
+    },
+    "Suggest a passphrase" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sugerir una frase de contraseña"
+          }
+        }
+      }
+    },
+    "Symbols (!@#…)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Símbolos (!@#…)"
+          }
+        }
+      }
+    },
+    "Sync folder" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carpeta de sincronización"
+          }
+        }
+      }
+    },
+    "Sync folder checked at %@. No other device has synced there yet." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carpeta de sincronización revisada a las %@. Ningún otro dispositivo ha sincronizado ahí todavía."
+          }
+        }
+      }
+    },
+    "Sync is off." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La sincronización está desactivada."
+          }
+        }
+      }
+    },
+    "Sync is off. This iPhone's file %@ stays in the folder so the other devices keep what it shared; delete it there if this iPhone should no longer take part." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La sincronización está desactivada. El archivo %@ de este iPhone se queda en la carpeta para que los demás dispositivos conserven lo que compartió; bórralo ahí si este iPhone ya no debe participar."
+          }
+        }
+      }
+    },
+    "Sync now" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sincronizar ahora"
+          }
+        }
+      }
+    },
+    "Synced with %lld other devices." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Synced with %lld other device."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Synced with %lld other devices."
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Sincronizado con %lld dispositivo más."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Sincronizado con %lld dispositivos más."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Sincronizado con %lld dispositivos más."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Tap + to add your first login." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toca + para añadir tu primer inicio de sesión."
+          }
+        }
+      }
+    },
+    "Tell a friend" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recomendar a alguien"
+          }
+        }
+      }
+    },
+    "That CSV file has no header row." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ese archivo CSV no tiene fila de encabezado."
+          }
+        }
+      }
+    },
+    "That CSV file is empty." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ese archivo CSV está vacío."
+          }
+        }
+      }
+    },
+    "That CSV file is not UTF-8 text. Export it again as UTF-8." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ese archivo CSV no es texto UTF-8. Expórtalo de nuevo como UTF-8."
+          }
+        }
+      }
+    },
+    "That CSV file is too large." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ese archivo CSV es demasiado grande."
+          }
+        }
+      }
+    },
+    "That CSV file needs a password column." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ese archivo CSV necesita una columna de contraseña."
+          }
+        }
+      }
+    },
+    "That is already the current password." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esa ya es la contraseña actual."
+          }
+        }
+      }
+    },
+    "That is more than %lld words. Save each set of recovery words as its own entry." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Son más de %lld palabras. Guarda cada conjunto de palabras de recuperación como una entrada distinta."
+          }
+        }
+      }
+    },
+    "That login is gone." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ese inicio de sesión ya no existe."
+          }
+        }
+      }
+    },
+    "That pairing code was refused." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se rechazó ese código de emparejamiento."
+          }
+        }
+      }
+    },
+    "That passphrase did not unlock the vault." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esa frase de contraseña no desbloqueó la bóveda."
+          }
+        }
+      }
+    },
+    "That passphrase is on lists of common passwords. Choose something else." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esa frase de contraseña está en listas de contraseñas comunes. Elige otra."
+          }
+        }
+      }
+    },
+    "That passphrase is too easy to guess (about %lld bits; %lld needed). Try four or more random words." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esa frase de contraseña es demasiado fácil de adivinar (unos %1$lld bits; se necesitan %2$lld). Prueba con cuatro o más palabras al azar."
+          }
+        }
+      }
+    },
+    "That passphrase or recovery key did not open any other device's file in the sync folder." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esa frase de contraseña o clave de recuperación no abrió el archivo de ningún otro dispositivo en la carpeta de sincronización."
+          }
+        }
+      }
+    },
+    "That passphrase or recovery key did not unlock the vault." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esa frase de contraseña o clave de recuperación no desbloqueó la bóveda."
+          }
+        }
+      }
+    },
+    "That previous password is gone." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esa contraseña anterior ya no existe."
+          }
+        }
+      }
+    },
+    "That two-factor key was not recognized. Paste the setup key or the otpauth:// link the site shows." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se reconoció esa clave de dos factores. Pega la clave de configuración o el enlace otpauth:// que muestra el sitio."
+          }
+        }
+      }
+    },
+    "The category must be 40 characters or fewer." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La categoría debe tener 40 caracteres o menos."
+          }
+        }
+      }
+    },
+    "The clock time is not valid." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La hora del reloj no es válida."
+          }
+        }
+      }
+    },
+    "The CSV file is plain text. Anyone who opens it can read every password. The spreadsheet version stops formulas from running, but other password managers may keep the extra apostrophes." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El archivo CSV es texto sin cifrar. Cualquiera que lo abra puede leer todas las contraseñas. La versión para hoja de cálculo impide que se ejecuten fórmulas, pero otros gestores de contraseñas pueden conservar los apóstrofos añadidos."
+          }
+        }
+      }
+    },
+    "The current password moves to Previous passwords. Change it on the website too." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La contraseña actual pasa a Contraseñas anteriores. Cámbiala también en el sitio web."
+          }
+        }
+      }
+    },
+    "The eight words you wrote down open the vault if you forget the passphrase. Keep them away from this iPhone." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las ocho palabras que anotaste abren la bóveda si olvidas la frase de contraseña. Guárdalas lejos de este iPhone."
+          }
+        }
+      }
+    },
+    "The exported file stays encrypted. Keep a copy somewhere safe: this app leaves the vault out of iCloud and computer backups." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El archivo exportado sigue cifrado. Guarda una copia en un lugar seguro: esta app deja la bóveda fuera de iCloud y de las copias de seguridad de la computadora."
+          }
+        }
+      }
+    },
+    "The name must be 80 characters or fewer." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El nombre debe tener 80 caracteres o menos."
+          }
+        }
+      }
+    },
+    "The name must be a single line." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El nombre debe ocupar una sola línea."
+          }
+        }
+      }
+    },
+    "The old password is kept under Previous passwords." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La contraseña anterior se guarda en Contraseñas anteriores."
+          }
+        }
+      }
+    },
+    "The other device closed the connection." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El otro dispositivo cerró la conexión."
+          }
+        }
+      }
+    },
+    "The other device refused the connection. If it has Local Password 1.32 or earlier, update it, then try again." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El otro dispositivo rechazó la conexión. Si tiene Local Password 1.32 o anterior, actualízalo y vuelve a intentarlo."
+          }
+        }
+      }
+    },
+    "The other device's address needs a port, such as 192.168.1.20:12345." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La dirección del otro dispositivo necesita un puerto, como 192.168.1.20:12345."
+          }
+        }
+      }
+    },
+    "The other device's vault is larger than 16 MB, too large to receive over the network. Export the vault file on that device and copy it here instead." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La bóveda del otro dispositivo ocupa más de 16 MB, demasiado para recibirla por la red. Exporta el archivo de la bóveda en ese dispositivo y cópialo aquí."
+          }
+        }
+      }
+    },
+    "The pairing code is 6 digits." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El código de emparejamiento tiene 6 dígitos."
+          }
+        }
+      }
+    },
+    "The passkey is saved in a new login for this website." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La llave de acceso se guarda en un nuevo inicio de sesión para este sitio web."
+          }
+        }
+      }
+    },
+    "The passkey is saved with your login %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La llave de acceso se guarda con tu inicio de sesión %@."
+          }
+        }
+      }
+    },
+    "The passphrase unlocks the vault. Nobody can reset it, so pick one you will remember. Four or more random words work well." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La frase de contraseña desbloquea la bóveda. Nadie puede restablecerla, así que elige una que recuerdes. Cuatro o más palabras al azar funcionan bien."
+          }
+        }
+      }
+    },
+    "The passphrase word list is empty." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La lista de palabras para frases de contraseña está vacía."
+          }
+        }
+      }
+    },
+    "The recovery key is not complete." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La clave de recuperación no está completa."
+          }
+        }
+      }
+    },
+    "The sync folder is missing. Check that the sync app is running, or choose the folder again." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se encuentra la carpeta de sincronización. Comprueba que la app de sincronización esté en marcha o vuelve a elegir la carpeta."
+          }
+        }
+      }
+    },
+    "The sync folder keeps a copy on your other devices." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La carpeta de sincronización guarda una copia en tus otros dispositivos."
+          }
+        }
+      }
+    },
+    "The two passphrases are different." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las dos frases de contraseña son diferentes."
+          }
+        }
+      }
+    },
+    "The two-factor key could not be read. Use Edit to fix or clear it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo leer la clave de dos factores. Usa Editar para corregirla o borrarla."
+          }
+        }
+      }
+    },
+    "The URL must be 500 characters or fewer." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La URL debe tener 500 caracteres o menos."
+          }
+        }
+      }
+    },
+    "The username must be 200 characters or fewer." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El nombre de usuario debe tener 200 caracteres o menos."
+          }
+        }
+      }
+    },
+    "The vault file is damaged." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El archivo de la bóveda está dañado."
+          }
+        }
+      }
+    },
+    "The vault gets a new passphrase and a new recovery key. The old passphrase, the old recovery key and the backups made with them stop working." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La bóveda recibe una nueva frase de contraseña y una nueva clave de recuperación. La frase de contraseña anterior, la clave de recuperación anterior y las copias de seguridad hechas con ellas dejan de funcionar."
+          }
+        }
+      }
+    },
+    "The vault is locked. Unlock it and try again." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La bóveda está bloqueada. Desbloquéala e inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "The vault's passphrase changed, so Face ID unlock was turned off. Unlock with your passphrase, then turn it on again in Settings." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La frase de contraseña de la bóveda cambió, así que se desactivó el desbloqueo con Face ID. Desbloquea con tu frase de contraseña y vuelve a activarlo en Ajustes."
+          }
+        }
+      }
+    },
+    "There are no logins to export." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay inicios de sesión que exportar."
+          }
+        }
+      }
+    },
+    "There is no vault on this iPhone yet. Open Local Password to create one or bring one over." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todavía no hay una bóveda en este iPhone. Abre Local Password para crear una o traerla."
+          }
+        }
+      }
+    },
+    "These exclusions leave no characters. Enable a character type or remove an exclusion." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estas exclusiones no dejan caracteres. Activa un tipo de carácter o quita una exclusión."
+          }
+        }
+      }
+    },
+    "This asks Have I Been Pwned whether a password appears in known leaks. Only the first five characters of a SHA-1 hash leave this iPhone, never the password, the full hash, or your vault. Results stay until you lock or check again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esto pregunta a Have I Been Pwned si una contraseña aparece en filtraciones conocidas. Solo salen de este iPhone los cinco primeros caracteres de un hash SHA-1, nunca la contraseña, el hash completo ni tu bóveda. Los resultados se quedan hasta que bloquees o vuelvas a comprobar."
+          }
+        }
+      }
+    },
+    "This backup was made with another passphrase" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta copia de seguridad se hizo con otra frase de contraseña"
+          }
+        }
+      }
+    },
+    "This iPhone leaves the vault out of iCloud backups. Export it, or choose a sync folder." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este iPhone deja la bóveda fuera de las copias de seguridad de iCloud. Expórtala o elige una carpeta de sincronización."
+          }
+        }
+      }
+    },
+    "This is your recovery key. It opens the vault if you forget the passphrase. Write the eight words on paper and keep it somewhere safe. It is shown only once." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta es tu clave de recuperación. Abre la bóveda si olvidas la frase de contraseña. Anota las ocho palabras en papel y guárdalo en un lugar seguro. Solo se muestra una vez."
+          }
+        }
+      }
+    },
+    "This login already has the most passkeys it can keep." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este inicio de sesión ya tiene el máximo de llaves de acceso que puede guardar."
+          }
+        }
+      }
+    },
+    "This login has a passkey, so the password can be left empty." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este inicio de sesión tiene una llave de acceso, así que la contraseña puede quedar vacía."
+          }
+        }
+      }
+    },
+    "This login has only a passkey, so there is no password to copy." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este inicio de sesión solo tiene una llave de acceso, así que no hay contraseña que copiar."
+          }
+        }
+      }
+    },
+    "This passkey can't be used. Nothing was sent to the website." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta llave de acceso no se puede usar. No se envió nada al sitio web."
+          }
+        }
+      }
+    },
+    "This replaces the vault on this iPhone. Export it first if you want to keep a copy." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esto reemplaza la bóveda de este iPhone. Expórtala antes si quieres conservar una copia."
+          }
+        }
+      }
+    },
+    "This vault is larger than 16 MB, too large to send over the network. Export the vault file and copy it to the other device instead." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta bóveda ocupa más de 16 MB, demasiado para enviarla por la red. Exporta el archivo de la bóveda y cópialo al otro dispositivo."
+          }
+        }
+      }
+    },
+    "This vault now opens with the other device's passphrase and recovery key." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta bóveda ahora se abre con la frase de contraseña y la clave de recuperación del otro dispositivo."
+          }
+        }
+      }
+    },
+    "This vault opens read only because it was made by an older version. Open it once in the computer app to add a recovery key, then copy it here again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta bóveda se abre solo para lectura porque la creó una versión anterior. Ábrela una vez en la app de computadora para añadir una clave de recuperación y luego vuelve a copiarla aquí."
+          }
+        }
+      }
+    },
+    "This vault was made by an older version and opens read only. Open it once in the computer app to add a recovery key, then copy it here again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta bóveda la creó una versión anterior y se abre solo para lectura. Ábrela una vez en la app de computadora para añadir una clave de recuperación y luego vuelve a copiarla aquí."
+          }
+        }
+      }
+    },
+    "This vault was saved by a newer version of Local Password. Update this app to open it." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta bóveda se guardó con una versión más reciente de Local Password. Actualiza esta app para abrirla."
+          }
+        }
+      }
+    },
+    "Those words do not match the recovery key. Check what you wrote down." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esas palabras no coinciden con la clave de recuperación. Revisa lo que anotaste."
+          }
+        }
+      }
+    },
+    "To check you have the recovery key, type word %lld and word %lld from what you wrote down." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para comprobar que tienes la clave de recuperación, escribe la palabra %1$lld y la palabra %2$lld de lo que anotaste."
+          }
+        }
+      }
+    },
+    "To do" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pendiente"
+          }
+        }
+      }
+    },
+    "Too many wrong pairing codes, so the offer stopped. Nothing was sent. Start a new offer to try again." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demasiados códigos de emparejamiento incorrectos, así que se detuvo la oferta. No se envió nada. Inicia una nueva oferta para volver a intentarlo."
+          }
+        }
+      }
+    },
+    "Too weak" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demasiado débil"
+          }
+        }
+      }
+    },
+    "Turn off sync" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desactivar sincronización"
+          }
+        }
+      }
+    },
+    "Turn on AutoFill" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activa Autorrelleno"
+          }
+        }
+      }
+    },
+    "Turn on Face ID unlock" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activar el desbloqueo con Face ID"
+          }
+        }
+      }
+    },
+    "Turn on Face ID unlock again below." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vuelve a activar el desbloqueo con Face ID más abajo."
+          }
+        }
+      }
+    },
+    "Turn on Local Password in the iPhone's AutoFill settings to fill passwords and two-step codes in Safari and other apps. Then tap the key above the keyboard and choose Local Password." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activa Local Password en los ajustes de Autorrelleno del iPhone para rellenar contraseñas y códigos de dos pasos en Safari y otras apps. Después toca la llave sobre el teclado y elige Local Password."
+          }
+        }
+      }
+    },
+    "Two-factor key (TOTP)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clave de dos factores (TOTP)"
+          }
+        }
+      }
+    },
+    "Type it again" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escríbela otra vez"
+          }
+        }
+      }
+    },
+    "Type or paste the words in order. Numbering such as 1. or 2) is removed." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe o pega las palabras en orden. Se quita la numeración como 1. o 2)."
+          }
+        }
+      }
+    },
+    "Underscore" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guion bajo"
+          }
+        }
+      }
+    },
+    "Unlock" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desbloquear"
+          }
+        }
+      }
+    },
+    "Unlock and lock" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desbloqueo y bloqueo"
+          }
+        }
+      }
+    },
+    "Unlock the vault and add a recovery key before syncing it." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desbloquea la bóveda y añade una clave de recuperación antes de sincronizarla."
+          }
+        }
+      }
+    },
+    "Unlock the vault to start syncing." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desbloquea la bóveda para empezar a sincronizar."
+          }
+        }
+      }
+    },
+    "Unlock to choose a login. Nothing is saved or changed." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desbloquea para elegir un inicio de sesión. No se guarda ni se cambia nada."
+          }
+        }
+      }
+    },
+    "Unlock to save a passkey for this website in your vault." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desbloquea para guardar una llave de acceso para este sitio web en tu bóveda."
+          }
+        }
+      }
+    },
+    "Unlock to sign in with a passkey or choose a login. Nothing is saved or changed." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desbloquea para iniciar sesión con una llave de acceso o elegir un inicio de sesión. No se guarda ni se cambia nada."
+          }
+        }
+      }
+    },
+    "Unlock with %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desbloquear con %@"
+          }
+        }
+      }
+    },
+    "Unlock your vault" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desbloquea tu bóveda"
+          }
+        }
+      }
+    },
+    "Unlocking…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desbloqueando…"
+          }
+        }
+      }
+    },
+    "Uppercase (A–Z)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mayúsculas (A–Z)"
+          }
+        }
+      }
+    },
+    "Use again" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volver a usar"
+          }
+        }
+      }
+    },
+    "Use at least %lld characters for the passphrase." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa al menos %lld caracteres para la frase de contraseña."
+          }
+        }
+      }
+    },
+    "Use it" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usarla"
+          }
+        }
+      }
+    },
+    "Use the other device's passphrase" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar la frase de contraseña del otro dispositivo"
+          }
+        }
+      }
+    },
+    "Use the other device's passphrase on this iPhone?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Usar la frase de contraseña del otro dispositivo en este iPhone?"
+          }
+        }
+      }
+    },
+    "Use this password" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar esta contraseña"
+          }
+        }
+      }
+    },
+    "Use this previous password again?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Volver a usar esta contraseña anterior?"
+          }
+        }
+      }
+    },
+    "Username" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombre de usuario"
+          }
+        }
+      }
+    },
+    "Username or email" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombre de usuario o correo electrónico"
+          }
+        }
+      }
+    },
+    "Vault" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bóveda"
+          }
+        }
+      }
+    },
+    "Vault file" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archivo de la bóveda"
+          }
+        }
+      }
+    },
+    "Vault locked" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bóveda bloqueada"
+          }
+        }
+      }
+    },
+    "Version" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versión"
+          }
+        }
+      }
+    },
+    "Very strong" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muy segura"
+          }
+        }
+      }
+    },
+    "Very weak" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muy débil"
+          }
+        }
+      }
+    },
+    "Waiting for the other device…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esperando al otro dispositivo…"
+          }
+        }
+      }
+    },
+    "Weak" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Débil"
+          }
+        }
+      }
+    },
+    "Weak password." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contraseña débil."
+          }
+        }
+      }
+    },
+    "Website" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sitio web"
+          }
+        }
+      }
+    },
+    "Wi-Fi transfer" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transferencia por Wi-Fi"
+          }
+        }
+      }
+    },
+    "Word %lld" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Palabra %lld"
+          }
+        }
+      }
+    },
+    "Word count must be between %lld and %lld." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La cantidad de palabras debe estar entre %1$lld y %2$lld."
+          }
+        }
+      }
+    },
+    "Words" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Palabras"
+          }
+        }
+      }
+    },
+    "Words: %lld" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Palabras: %lld"
+          }
+        }
+      }
+    },
+    "Worked out on this iPhone. Archived logins and recovery words are left out. Weak means easy to guess; it does not mean the password has leaked." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se calcula en este iPhone. No incluye los inicios de sesión archivados ni las palabras de recuperación. Débil significa fácil de adivinar; no significa que la contraseña se haya filtrado."
+          }
+        }
+      }
+    },
+    "Your last copy is %lld days old. Export the vault again so it has your recent changes." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Your last copy is %lld day old. Export the vault again so it has your recent changes."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Your last copy is %lld days old. Export the vault again so it has your recent changes."
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Tu última copia tiene %lld día. Vuelve a exportar la bóveda para que tenga tus cambios recientes."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Tu última copia tiene %lld días. Vuelve a exportar la bóveda para que tenga tus cambios recientes."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Tu última copia tiene %lld días. Vuelve a exportar la bóveda para que tenga tus cambios recientes."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Your logins" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tus inicios de sesión"
+          }
+        }
+      }
+    },
+    "Your logins stay in an encrypted vault on this iPhone. No account, no server, no tracking." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tus inicios de sesión se quedan en una bóveda cifrada en este iPhone. Sin cuenta, sin servidor y sin rastreo."
+          }
+        }
+      }
+    },
+    "Your other devices will ask for the new passphrase at their next sync." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tus otros dispositivos pedirán la nueva frase de contraseña en su próxima sincronización."
+          }
+        }
+      }
+    },
+    "Your passwords here are kept and merged with that device's. Afterwards this vault opens only with the other device's passphrase or its recovery key, not the current ones. Face ID unlock turns off until you turn it on again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tus contraseñas de aquí se conservan y se combinan con las de ese dispositivo. Después, esta bóveda solo se abre con la frase de contraseña o la clave de recuperación del otro dispositivo, no con las actuales. El desbloqueo con Face ID se desactiva hasta que lo vuelvas a activar."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

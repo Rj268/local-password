@@ -29,6 +29,7 @@ struct UnlockView: View {
                         .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)
                         .focused($focused)
+                        .accessibilityIdentifier("unlockSecret")
                         .submitLabel(.go)
                         .onSubmit(unlock)
                         .disabled(working)
@@ -45,7 +46,9 @@ struct UnlockView: View {
                             Text("Unlocking…").padding(.leading, 8)
                         }
                     } else {
-                        Button("Unlock", action: unlock).disabled(secret.isEmpty)
+                        Button("Unlock", action: unlock)
+                            .disabled(secret.isEmpty)
+                            .accessibilityIdentifier("unlock")
                         if model.biometricsEnabled, let name = BiometricKey.name {
                             Button("Unlock with \(name)") {
                                 Task { await model.unlockWithBiometrics() }

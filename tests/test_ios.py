@@ -17,17 +17,22 @@ class IosTests(unittest.TestCase):
     def test_word_list_copy_matches_the_root(self) -> None:
         for name in ("eff_large_wordlist.txt", "eff_large_wordlist.LICENSE.txt"):
             with self.subTest(name=name):
-                self.assertEqual((ROOT / name).read_bytes(),
-                                 (KIT / "Sources/LocalPasswordKit/Resources" / name).read_bytes())
+                self.assertEqual(
+                    (ROOT / name).read_bytes(), (KIT / "Sources/LocalPasswordKit/Resources" / name).read_bytes()
+                )
 
     def test_no_third_party_packages(self) -> None:
         self.assertNotIn("XCRemoteSwiftPackageReference", PROJECT)
         self.assertNotIn(".package(", (KIT / "Package.swift").read_text(encoding="utf-8"))
-        self.assertFalse((APP / "LocalPassword.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved").exists())
+        self.assertFalse(
+            (APP / "LocalPassword.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved").exists()
+        )
 
     def test_project_settings(self) -> None:
         settings = dict(re.findall(r"^\t+(\w+) = (.+);$", PROJECT, flags=re.MULTILINE))
-        self.assertEqual(settings["PRODUCT_BUNDLE_IDENTIFIER"], "app.localpassword")
+        self.assertIn("PRODUCT_BUNDLE_IDENTIFIER = app.localpassword;", PROJECT)
+        self.assertIn("PRODUCT_BUNDLE_IDENTIFIER = app.localpassword.uitests;", PROJECT)
+        self.assertIn("\t\t\t\tes,\n", PROJECT, "Spanish must be in knownRegions")
         self.assertEqual(settings["IPHONEOS_DEPLOYMENT_TARGET"], "17.0")
         self.assertIn("Face ID", settings["INFOPLIST_KEY_NSFaceIDUsageDescription"])
         # Each object id is defined once and every reference points at a defined object.
@@ -44,6 +49,59 @@ class IosTests(unittest.TestCase):
         width, height = int.from_bytes(png[16:20], "big"), int.from_bytes(png[20:24], "big")
         self.assertEqual((width, height), (1024, 1024))
         self.assertEqual(png[25], 2, "the App Store refuses icons with transparency: use RGB")
+
+    def test_string_catalog_has_spanish_for_every_key(self) -> None:
+        catalog = json.loads((APP / "Shared/Localizable.xcstrings").read_text(encoding="utf-8"))
+        self.assertEqual(catalog["sourceLanguage"], "en")
+        specifier = re.compile(r"%(?:\d+\$)?(lld|@)")
+        for key, entry in catalog["strings"].items():
+            with self.subTest(key=key):
+                units = _units(entry["localizations"]["es"])
+                if len(units) > 1:
+                    # Plural forms: one number, and Spanish needs one, many and other.
+                    self.assertEqual(sorted(units), ["many", "one", "other"])
+                    self.assertEqual(specifier.findall(key), ["lld"])
+                for unit in units.values():
+                    self.assertEqual(unit["state"], "translated")
+                    # The same values, in any order: %lld for numbers, %@ for text.
+                    self.assertEqual(sorted(specifier.findall(key)), sorted(specifier.findall(unit["value"])))
+                    if len(specifier.findall(key)) > 1:
+                        self.assertNotRegex(unit["value"], r"%(lld|@)", "use %1$ and %2$ with two or more values")
+
+    def test_every_vault_core_message_can_be_translated(self) -> None:
+        # Messages thrown by LocalPasswordKit reach the screen through KitText.translate.
+        catalog = json.loads((APP / "Shared/Localizable.xcstrings").read_text(encoding="utf-8"))["strings"]
+        sources = "\n".join(
+            path.read_text(encoding="utf-8") for path in (KIT / "Sources/LocalPasswordKit").glob("*.swift")
+        )
+        joined = re.sub(r'"\s*\n\s*\+\s*"', "", sources)
+        messages = re.findall(r'(?:invalid\(\s*|return )"([A-Z][^"]*[.])"', joined)
+        self.assertGreater(len(messages), 20)
+        for message in messages:
+            key = _numbers_as_specifiers(message)
+            with self.subTest(message=message):
+                self.assertIn(key, catalog)
+
+
+def _units(localization: dict) -> dict:
+    """A translation's text, or its plural forms by category."""
+    if "stringUnit" in localization:
+        return {"": localization["stringUnit"]}
+    return {form: value["stringUnit"] for form, value in localization["variations"]["plural"].items()}
+
+
+def _numbers_as_specifiers(message: str) -> str:
+    """Swift interpolations, which are all whole numbers in these messages, as %lld."""
+    out, index = "", 0
+    while (start := message.find("\\(", index)) >= 0:
+        depth, end = 0, start + 1
+        for end in range(start + 1, len(message)):
+            depth += {"(": 1, ")": -1}.get(message[end], 0)
+            if depth == 0:
+                break
+        out += message[index:start] + "%lld"
+        index = end + 1
+    return out + message[index:]
 
 
 if __name__ == "__main__":

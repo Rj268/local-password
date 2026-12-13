@@ -218,7 +218,7 @@ public enum Entries {
         try parse(Data(text.utf8))
     }
 
-    static func entry(from object: [String: JSONValue]) throws -> SavedPassword {
+    public static func entry(from object: [String: JSONValue]) throws -> SavedPassword {
         guard let name = object["name"]?.stringValue, !name.isEmpty,
               let password = object["password"]?.stringValue else { throw VaultError.damaged }
         func text(_ key: String) -> String { object[key]?.stringValue ?? "" }
@@ -240,7 +240,7 @@ public enum Entries {
 
     // MARK: Writing
 
-    static func json(for item: SavedPassword) throws -> [String: JSONValue] {
+    public static func json(for item: SavedPassword) throws -> [String: JSONValue] {
         var object: [String: JSONValue] = [
             "name": .string(try cleanName(item.name)),
             "password": .string(try storedPassword(item)),

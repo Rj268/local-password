@@ -5,20 +5,27 @@ struct VaultListView: View {
     @Environment(AppModel.self) private var model
     @State private var search = ""
     @State private var adding = false
+    @State private var addingWords = false
+    @State private var showingCheckup = false
     @State private var showingSettings = false
     @State private var showingGenerator = false
     @State private var toDelete: String?
     @State private var error: String?
+    /// "" shows every category.
+    @State private var category = ""
 
     private var matching: [SavedPassword] {
         let words = search.lowercased().split(separator: " ").map(String.init)
-        return model.items
-            .filter { item in
-                words.allSatisfy { word in
+        let wanted = Entries.nameKey(category)
+        let found = model.items.filter { item in
+            (category.isEmpty || Entries.nameKey(item.category.trimmingCharacters(in: .whitespaces)) == wanted)
+                && words.allSatisfy { word in
                     [item.name, item.username, item.url, item.category].contains { $0.lowercased().contains(word) }
                 }
-            }
-            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        }
+        guard model.sortMode == .attention else { return VaultActions.sorted(found, by: model.sortMode) }
+        let health = model.health
+        return VaultActions.sorted(found, by: .attention, needsAttention: health.needsAttention)
     }
 
     var body: some View {
@@ -26,8 +33,7 @@ struct VaultListView: View {
             List {
                 if model.isReadOnly {
                     Section {
-                        Text("This vault opens read only because it was made by an older version. Open it once in "
-                            + "the computer app to add a recovery key, then copy it here again.")
+                        Text("This vault opens read only because it was made by an older version. Open it once in the computer app to add a recovery key, then copy it here again.")
                             .font(.callout)
                     }
                 }
@@ -37,7 +43,11 @@ struct VaultListView: View {
                 }
                 let others = matching.filter { !$0.favorite && !$0.archived }
                 if !others.isEmpty {
-                    Section(favorites.isEmpty ? "" : "Logins") { rows(others) }
+                    Section {
+                        rows(others)
+                    } header: {
+                        if !favorites.isEmpty { Text("Logins") }
+                    }
                 }
                 let archived = matching.filter(\.archived)
                 if !archived.isEmpty {
@@ -54,7 +64,7 @@ struct VaultListView: View {
                 }
             }
             .searchable(text: $search, prompt: "Search logins")
-            .navigationTitle("Vault")
+            .navigationTitle(category.isEmpty ? Text("Vault") : Text(verbatim: category))
             .navigationDestination(for: String.self) { name in
                 EntryDetailView(name: name)
             }
@@ -65,9 +75,40 @@ struct VaultListView: View {
                     } label: {
                         Label("Lock", systemImage: "lock")
                     }
+                    .accessibilityIdentifier("lock")
                 }
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     Menu {
+                        Picker(selection: Binding(get: { model.sortMode }, set: { model.sortMode = $0 })) {
+                            Text("Needs a look, then favorites").tag(SavedSort.attention)
+                            Text("Recently used").tag(SavedSort.recent)
+                            Text("Recently changed").tag(SavedSort.changed)
+                        } label: {
+                            Label("Sort by", systemImage: "arrow.up.arrow.down")
+                        }
+                        .pickerStyle(.menu)
+                        let categories = VaultActions.categories(model.items)
+                        if !categories.isEmpty || !category.isEmpty {
+                            Picker(selection: $category) {
+                                Text("All categories").tag("")
+                                ForEach(categories, id: \.self) { Text($0).tag($0) }
+                            } label: {
+                                Label("Category", systemImage: "folder")
+                            }
+                            .pickerStyle(.menu)
+                        }
+                        Divider()
+                        Button {
+                            addingWords = true
+                        } label: {
+                            Label("Add recovery words", systemImage: "list.number")
+                        }
+                        .disabled(model.isReadOnly)
+                        Button {
+                            showingCheckup = true
+                        } label: {
+                            Label("Security checkup", systemImage: "checkmark.shield")
+                        }
                         Button {
                             showingGenerator = true
                         } label: {
@@ -86,10 +127,13 @@ struct VaultListView: View {
                     } label: {
                         Label("Add login", systemImage: "plus")
                     }
+                    .accessibilityIdentifier("addLogin")
                     .disabled(model.isReadOnly)
                 }
             }
             .sheet(isPresented: $adding) { EntryEditView(original: nil) }
+            .sheet(isPresented: $addingWords) { RecoveryWordsEditView(original: nil) }
+            .sheet(isPresented: $showingCheckup) { NavigationStack { CheckupView() } }
             .sheet(isPresented: $showingSettings) { SettingsView() }
             .sheet(isPresented: $showingGenerator) { NavigationStack { GeneratorView(onUse: nil) } }
             .confirmationDialog("Delete this login?", isPresented: Binding(
@@ -117,8 +161,9 @@ struct VaultListView: View {
             NavigationLink(value: item.name) {
                 EntryRow(item: item)
             }
+            .accessibilityIdentifier("login-\(item.name)")
             .swipeActions(edge: .leading) {
-                if !item.password.isEmpty {
+                if RecoveryWords.holdsPassword(item) {
                     Button {
                         model.copy(item.password)
                     } label: {
@@ -147,12 +192,17 @@ struct EntryRow: View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.name).font(.body)
-                let detail = item.username.isEmpty ? item.url : item.username
+                let detail = RecoveryWords.isRecoveryWords(item) ? "" : (item.username.isEmpty ? item.url : item.username)
                 if !detail.isEmpty {
                     Text(detail).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                 }
             }
             Spacer()
+            if RecoveryWords.isRecoveryWords(item) {
+                Image(systemName: "list.number")
+                    .foregroundStyle(.secondary)
+                    .accessibilityLabel("Recovery words")
+            }
             if Passkeys.hasPasskeys(item.extras) {
                 Image(systemName: "person.badge.key")
                     .foregroundStyle(.secondary)

@@ -24,14 +24,22 @@ Password a passkey provider on the Mac (see [PASSKEYS.md](PASSKEYS.md)).
 
 | Path | What it holds |
 | --- | --- |
-| `ios/LocalPasswordKit` | Swift package with everything that is not screens: the vault format, entries and their edit rules, passkey records, the generator, the vault passphrase rule and the recovery-key check, and later sync, Wi-Fi transfer and passkey signing. Its tests read the same vectors as the desktop and Android tests, from `android/vault/src/test/resources`. It carries an unchanged copy of the EFF word list and its licence; `tests/test_ios.py` checks the copy matches. |
+| `ios/LocalPasswordKit` | Swift package with everything that is not screens: the vault format, entries and their edit rules, passkey records, the generator, the vault passphrase rule and the recovery-key check, sync, Wi-Fi transfer, two-step codes (TOTP) and the site match AutoFill uses, and passkey signing. Its tests read the same vectors as the desktop and Android tests, from `android/vault/src/test/resources`. It carries an unchanged copy of the EFF word list and its licence; `tests/test_ios.py` checks the copy matches. |
 | `ios/App` | The SwiftUI app: `LocalPassword.xcodeproj` and the `LocalPassword` folder, which Xcode reads as a whole, so a new Swift file needs no project change. Bundle ID `app.localpassword`. |
-| `ios/AutoFill` (phase 4) | The AutoFill credential provider extension: passwords, then passkeys. |
+| `ios/App/AutoFill` | The AutoFill credential provider extension (bundle ID `app.localpassword.autofill`): passwords, two-step codes and passkeys. |
+| `ios/App/Shared` | Code and texts both the app and the extension use: where the vault file lives, the Face ID key, the App Group, and the String Catalogs. |
 
-The app and its extension share the vault through an App Group container, so
-the extension can fill without the app open. The extension unlocks the vault
-itself, with the passphrase or Face ID, and keeps nothing unlocked after it
-closes.
+The app and its extension share the vault through an App Group container
+(`group.app.localpassword`), so the extension can fill without the app open; a
+vault kept in the app's own folder before is moved there once. The Face ID key
+is in the same group's keychain. The extension unlocks the vault itself, with
+Face ID or the passphrase, only reads it, and keeps nothing unlocked after it
+closes. It does not give iOS a list of usernames for the bar above the
+keyboard: that list would sit outside the encrypted vault. So the person taps
+the key above the keyboard and chooses Local Password; logins for the site come
+first. On iOS 18 it also fills two-step codes. A build without the App Group
+entitlement (the unsigned Simulator build in CI) keeps the vault in the app's
+own folder.
 
 ## How the app keeps the vault
 
@@ -49,6 +57,15 @@ closes.
   The app switcher shows a cover instead of the logins.
 - **Copies** stay on the iPhone (no Universal Clipboard) and expire after 30 seconds by
   default; locking clears a copy the app made.
+- **Backups** (Settings → Backups), as on Android: a copy of the vault file before the first
+  change each day, and one before opening another vault file, adding logins from one, a CSV
+  import or a restore. Ten daily copies and ten others are kept, encrypted and left out of
+  iCloud and computer backups. Restore backs up the current vault first. A copy made with
+  another passphrase asks for that passphrase or its recovery key.
+- **Change passphrase** (Settings) checks the current passphrase or recovery key, then seals
+  the logins with a new passphrase, a new recovery key and a new data key, as on the other
+  apps. Backups sealed like the old file are deleted so the old passphrase opens nothing, and
+  Face ID unlock is turned off because it held the old data key.
 
 ## Getting a vault onto the iPhone
 
@@ -56,27 +73,74 @@ All of these stay offline:
 
 - **A file:** AirDrop, a cable (Finder on a Mac, or iTunes or the Apple Devices
   app on Windows), or any folder the Files app can open. The app opens the
-  `.vault` file with its passphrase or recovery key and keeps its own copy.
+  `.vault` file with its passphrase or recovery key and keeps its own copy. It
+  declares the `.vault` file type (`app.localpassword.vault`), so a file sent by
+  AirDrop or opened from Files or Mail offers Local Password; the copy iOS puts in
+  Documents/Inbox is deleted once the vault is opened or the sheet is closed.
 - **Wi-Fi transfer:** the same pairing code exchange (CPace on X25519) as the
-  other apps, checked against `transfer_vectors.json`. iOS asks the user to
-  allow local network access the first time.
+  other apps (`TransferPake.swift` and `VaultTransfer.swift`), checked against
+  `transfer_vectors.json` and by a send and receive between two offers on the
+  same Mac in the tests. iOS asks the user to allow local network access the
+  first time. The other apps find a sender by a broadcast on the network; an
+  iPhone app may only send or hear broadcasts with Apple's multicast
+  entitlement, which Apple grants on request. Until it has that, the iPhone
+  shows its address with the pairing code, and when receiving the person types
+  the address the other device shows.
 - **Sync folder:** a folder the user picks in the Files app, with the same
-  `.lpsync` files and merge rules as the other apps, checked against
-  `sync_vectors.json`. Which app keeps that folder in step between devices is
-  the user's choice, as on the computer.
+  `.lpsync` files and merge rules as the other apps (`FolderSync.swift`, a port
+  of `FolderSync.kt`), checked against `sync_vectors.json` and a sync file the
+  computer wrote. Which app keeps that folder in step between devices is the
+  user's choice, as on the computer: iCloud Drive, or another app that shares
+  a folder in Files. The app keeps a bookmark to the folder, reads and
+  writes through `NSFileCoordinator`, asks iCloud for files it has not
+  downloaded yet, and syncs after an unlock, after each change and every 45
+  seconds while unlocked, like Android. When another device uses a different
+  passphrase, Settings offers to switch this iPhone to it.
 
 ## Phases
 
 | Phase | What ships | Tested by |
 | --- | --- | --- |
 | 1 | `LocalPasswordKit`: scrypt, LPV2 and LPV1, the entries and their rules, the name rule, passkey records (this pull request). | `swift test` on GitHub's macOS machines, against `format_vectors.json`, `name_vectors.json`, `passkey_format_vectors.json`, `computer.vault`, `android.vault` and `decomposed-passphrase.vault`. |
-| 2 | The app: create a vault (passphrase and recovery key), unlock, Face ID, auto-lock, list, search, add, edit, delete, generator, copy with clipboard expiry, open a vault file, export. English first; Spanish follows before TestFlight. | `swift test` for the shared rules (generator, passphrase rule, edits) against the shared vectors; CI builds the app, starts it in a Simulator and keeps a screenshot; then a TestFlight build on the maintainer's iPhone. |
-| 3 | Wi-Fi transfer and the sync folder. | Shared vectors, plus a transfer with the computer and Android apps. |
-| 4 | AutoFill for passwords and two-step codes in Safari and other apps. | TestFlight. |
-| 5 | Passkeys on iPhone and in Safari on the Mac, through the same extension: signing and the site check ported and checked against `passkey_signing_vectors.json` and `passkey_site_vectors.json`. | TestFlight, then webauthn.io and demo.yubico.com, as for Android. |
+| 2 | The app: create a vault (passphrase and recovery key), unlock, Face ID, auto-lock, list, search, add, edit, delete, generator, copy with clipboard expiry, open a vault file (also from AirDrop, Files and Mail), export. English and Spanish. | `swift test` for the shared rules (generator, passphrase rule, edits) against the shared vectors; CI builds the app and walks through it in a Simulator (create a vault, add a login, lock, unlock) with screenshots, and fails if a text has no Spanish translation; then a TestFlight build on the maintainer's iPhone. |
+| 3 | The sync folder and Wi-Fi transfer (both done). | Shared vectors, plus a sync and a transfer with the computer and Android apps. |
+| 4 | Two-step codes in the app (done), and AutoFill for passwords and two-step codes in Safari and other apps (written; needs a signed build). | `swift test` against `totp_vectors.json` and the site-match cases; CI builds the app with the extension; then TestFlight. |
+| 5 | Passkeys on iPhone (written; needs a signed build): signing ported and checked against `passkey_signing_vectors.json`; the extension saves new passkeys and signs in with them. Then Safari on the Mac, through the same kind of extension. | `swift test` against the shared signing vectors; CI builds the extension and checks it declares passkeys; then TestFlight, webauthn.io and demo.yubico.com, as for Android. |
+| 6 | Parity with the other apps: change passphrase, backups and restore, adding logins from a vault file, CSV import and export, duplicate, password history with Use again, sort and category filter, deleting a passkey, recovery words entries, the opt-in breach check, Get set up and Security checkup, and Report a problem and Tell a friend (done). | `swift test` against `import_vectors.json`, `csv_export_vectors.json`, `recovery_words_vectors.json`, the strength corpus and the breach vectors; the walkthrough in the Simulator. |
 
 The first App Store release comes after phase 5, so the iPhone app and Safari
 passkeys ship together. TestFlight builds come earlier, for testing only.
+
+## Passkeys on iPhone
+
+The AutoFill extension also answers passkey requests (iOS 17 and later):
+
+- **Saving a passkey:** when a website makes a passkey and Local Password is chosen, the
+  extension unlocks, shows the website and account, and saves the passkey in the login for
+  the same site and user name, or in a new login with only the passkey (the same rule as
+  Android, `PasskeyLogins.withPasskey`). It reads the vault file again just before saving, and
+  the app reads the file again when it comes back to the front, so neither overwrites the
+  other. A website that already has a passkey from this vault is told so.
+- **Signing in:** when Local Password is picked for a passkey request, the passkeys saved for
+  that website are listed above the logins; choosing one signs the request in the extension.
+- **Who checks the website:** iOS checks that the website may use the passkey's rp_id before
+  it asks the extension, so the iPhone does not need the Public Suffix List the computer and
+  Android use.
+- **No usernames given to iOS:** the extension does not save passkey or login names with iOS
+  (`ASCredentialIdentityStore`), because that list would sit outside the encrypted vault.
+  So iOS does not offer Local Password's passkeys by name in its own sheet; the person picks
+  Local Password, as on Android. Whether every website's sign-in button reaches the extension
+  this way is checked on a real iPhone with TestFlight.
+- The private key never leaves the vault: signing uses CryptoKit on the iPhone, the signature
+  counter stays 0, and backup eligible and backed up are set, as on the other devices.
+
+## Translations
+
+Every text is in `ios/App/Shared/Localizable.xcstrings` (a String Catalog) with
+Spanish, worded as in the Android app. Messages from `LocalPasswordKit` are English in the
+package and translated by the app (`KitText.translate`); `tests/test_ios.py` checks each one
+has an entry. CI reads the texts Xcode found in the code (`tools/check_ios_strings.py`) and
+fails if one has no Spanish translation.
 
 ## Rules the Swift code keeps
 
@@ -92,11 +156,50 @@ passkeys ship together. TestFlight builds come earlier, for testing only.
 - **Mac passkeys:** the Mac app is not sandboxed and keeps its vault in its own
   folder. An AutoFill extension is sandboxed, so it needs the vault in a place
   both can reach. This is decided in phase 5, after the iPhone extension works.
-- **App Store listing:** the name, the privacy details ("Data Not Collected")
-  and screenshots, written when phase 2 has screens to show.
+- **App Store listing:** the description, keywords and screenshots; the privacy answer is
+  in "Privacy manifest" below.
 - **AutoFill memory:** an AutoFill extension gets much less memory than the app, and
   scrypt at N = 2^17 needs 128 MiB. Unlocking with Face ID there uses the stored data key and
-  no scrypt, but unlocking with the passphrase inside the extension may need the app's help.
-  Measured in phase 4.
-- **TestFlight:** needs the App Store Connect app record and an App Store Connect API key in
-  a GitHub environment, both set up by the maintainer.
+  no scrypt, and the extension tries Face ID first. Unlocking with the passphrase inside the
+  extension runs scrypt; whether that fits is measured on a real iPhone with TestFlight.
+- **Export compliance:** App Store Connect asks about encryption on every upload. The app uses
+  Apple's CryptoKit (AES-GCM, HMAC, SHA-256, X25519, P-256) and its own scrypt and CPace built on
+  them, to protect the user's own vault. Whether that qualifies for an exemption is the
+  maintainer's answer to give; once decided, `ITSAppUsesNonExemptEncryption` can go in the
+  build settings so the question is not asked each time.
+
+## TestFlight
+
+`.github/workflows/ios-testflight.yml` builds the app from `main`, signs it with Apple's
+automatic signing and uploads it to App Store Connect. It runs only when started by hand
+(**Actions → iPhone TestFlight → Run workflow**). The build number is the workflow's run
+number, so each upload is higher than the last.
+
+Set up once, by the maintainer:
+
+1. **Identifiers** (developer.apple.com → Certificates, Identifiers & Profiles): the App Group
+   `group.app.localpassword`; the app ID `app.localpassword` and the extension's app ID
+   `app.localpassword.autofill`, each with **App Groups** (that group) and **AutoFill
+   Credential Provider** turned on. Automatic signing can create these, but making them by
+   hand avoids a failed first run.
+2. **App Store Connect → Apps → +**: an iOS app named Local Password with the bundle ID
+   `app.localpassword`.
+3. **App Store Connect → Users and Access → Integrations → App Store Connect API**: a team key
+   with the **Admin** role, so automatic signing can create the distribution certificate (App
+   Manager cannot). Download the `.p8` file once; Apple does not offer it again. Use a separate
+   key from the Mac notarization key, so each can be revoked on its own.
+4. **GitHub → Settings → Environments → New environment** `ios-release`, limited to the `main`
+   branch, with these secrets: `APPSTORE_KEY` (the whole text of the `.p8` file),
+   `APPSTORE_KEY_ID`, `APPSTORE_ISSUER_ID` and `APPLE_TEAM_ID`. Enter them there yourself;
+   never paste them into an issue, a chat or a commit.
+
+The key is written to the runner's temporary folder for the build and removed at the end.
+
+## Privacy manifest
+
+`ios/App/LocalPassword/PrivacyInfo.xcprivacy` and `ios/App/AutoFill/PrivacyInfo.xcprivacy`
+declare no tracking and no collected data. The app reads `UserDefaults` only for its own
+settings (reason `CA92.1`). The opt-in breach check sends a 5-character SHA-1 prefix that
+Have I Been Pwned answers at once; nothing is kept for the developer, so the App Store privacy
+answer is "Data Not Collected". If a network request is added, update both files and the
+App Store answers.

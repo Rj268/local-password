@@ -10,6 +10,14 @@ struct EntryDetailView: View {
     @State private var confirmDelete = false
     @State private var copied: String?
     @State private var error: String?
+    @State private var passkeyToDelete: PasskeyChoice?
+    @State private var restoreIndex: Int?
+
+    /// A passkey picked for Delete: its credential and how it is shown.
+    struct PasskeyChoice: Identifiable {
+        let id: String
+        let label: String
+    }
 
     init(name: String) {
         _name = State(initialValue: name)
@@ -33,11 +41,15 @@ struct EntryDetailView: View {
 
     private func details(_ item: SavedPassword) -> some View {
         Form {
-            if !item.username.isEmpty {
+            if RecoveryWords.isRecoveryWords(item) {
+                RecoveryWordsSection(item: item, copy: copy)
+            }
+            if !item.username.isEmpty && !RecoveryWords.isRecoveryWords(item) {
                 Section("Username") {
-                    copyRow(item.username, label: "username")
+                    copyRow(item.username, label: "Copy username")
                 }
             }
+            if !RecoveryWords.isRecoveryWords(item) {
             Section("Password") {
                 if item.password.isEmpty {
                     Text("No password. This login signs in with a passkey.").foregroundStyle(.secondary)
@@ -56,34 +68,82 @@ struct EntryDetailView: View {
                         .buttonStyle(.borderless)
                         .accessibilityLabel(showPassword ? "Hide password" : "Show password")
                     }
-                    Button("Copy password") { copy(item.password, "password") }
+                    Button("Copy password") { copy(item.password) }
+                        .accessibilityIdentifier("copyPassword")
                     let bits = Generator.passwordStrengthBits(item.password)
-                    Text("\(Generator.tier(bits).rawValue) password, about \(Int(bits.rounded())) bits")
+                    Text("Password strength: \(Generator.tier(bits).title), about \(Int(bits.rounded())) bits")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
+                }
+            }
+            }
+            if !Totp.text(item).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                Section("One-time code") {
+                    if let config = Totp.of(item) {
+                        TimelineView(.periodic(from: .now, by: 1)) { context in
+                            let now = Totp.code(config, at: Int64(context.date.timeIntervalSince1970))
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(Totp.grouped(now.code))
+                                        .font(.title2.monospacedDigit().bold())
+                                        .accessibilityIdentifier("oneTimeCode")
+                                    Text("Changes in \(now.secondsLeft) seconds")
+                                        .font(.footnote)
+                                        .foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Button {
+                                    copy(Totp.code(config).code)
+                                } label: {
+                                    Image(systemName: "doc.on.doc")
+                                }
+                                .buttonStyle(.borderless)
+                                .accessibilityLabel("Copy one-time code")
+                            }
+                        }
+                    } else {
+                        Text("The two-factor key could not be read. Use Edit to fix or clear it.")
+                            .foregroundStyle(.secondary)
+                    }
                 }
             }
             if !item.url.isEmpty {
                 Section("Website") {
-                    copyRow(item.url, label: "website")
+                    copyRow(item.url, label: "Copy website")
                 }
             }
             let passkeys = Passkeys.passkeys(in: item.extras)
             if !passkeys.isEmpty {
-                Section("Passkeys") {
+                Section {
                     ForEach(passkeys.indices, id: \.self) { index in
                         let passkey = passkeys[index]
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Passkey: \(passkey["user_name"]?.stringValue ?? "") on "
-                                + "\(passkey["rp_id"]?.stringValue ?? "")")
-                            if let created = passkey["created"]?.stringValue, !created.isEmpty {
-                                Text("Created " + String(created.prefix(10))).font(.footnote).foregroundStyle(.secondary)
+                        let label = String(localized: "Passkey: \(passkey["user_name"]?.stringValue ?? "") on \(passkey["rp_id"]?.stringValue ?? "")")
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(label)
+                                if let created = passkey["created"]?.stringValue, !created.isEmpty {
+                                    Text("Created \(String(created.prefix(10)))").font(.footnote).foregroundStyle(.secondary)
+                                }
+                                if let used = passkey["last_used"]?.stringValue, !used.isEmpty {
+                                    Text("Last used \(String(used.prefix(10)))").font(.footnote).foregroundStyle(.secondary)
+                                }
+                            }
+                            Spacer()
+                            if !model.isReadOnly, let credential = passkey["credential_id"]?.stringValue {
+                                Button(role: .destructive) {
+                                    passkeyToDelete = PasskeyChoice(id: credential, label: label)
+                                } label: {
+                                    Image(systemName: "trash")
+                                }
+                                .buttonStyle(.borderless)
+                                .accessibilityLabel("Delete passkey")
                             }
                         }
                     }
-                    Text("Signing in with passkeys on iPhone comes in a later version.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                } header: {
+                    Text("Passkeys")
+                } footer: {
+                    Text("Sign in with a passkey through AutoFill: choose Local Password when Safari or an app asks for a passkey.")
                 }
             }
             if !item.notes.isEmpty {
@@ -99,8 +159,12 @@ struct EntryDetailView: View {
                             Text(String(repeating: "•", count: 8)).font(.body.monospaced())
                             Spacer()
                             Text(String(revision.replacedAt.prefix(10))).font(.footnote).foregroundStyle(.secondary)
-                            Button("Copy") { copy(revision.password, "previous password") }
+                            Button("Copy") { copy(revision.password) }
                                 .buttonStyle(.borderless)
+                            if !model.isReadOnly {
+                                Button("Use again") { restoreIndex = index }
+                                    .buttonStyle(.borderless)
+                            }
                         }
                     }
                 }
@@ -127,6 +191,13 @@ struct EntryDetailView: View {
                     } label: {
                         Label("Edit", systemImage: "pencil")
                     }
+                    if !Passkeys.isPasskeyOnly(item) && !RecoveryWords.isRecoveryWords(item) {
+                        Button {
+                            do { name = try model.duplicate(name: item.name) } catch { self.error = error.displayText }
+                        } label: {
+                            Label("Duplicate", systemImage: "plus.square.on.square")
+                        }
+                    }
                     Button(role: .destructive) {
                         confirmDelete = true
                     } label: {
@@ -138,7 +209,13 @@ struct EntryDetailView: View {
                 .disabled(model.isReadOnly)
             }
         }
-        .sheet(isPresented: $editing) { EntryEditView(original: item) { name = $0 } }
+        .sheet(isPresented: $editing) {
+            if RecoveryWords.isRecoveryWords(item) {
+                RecoveryWordsEditView(original: item) { name = $0 }
+            } else {
+                EntryEditView(original: item) { name = $0 }
+            }
+        }
         .confirmationDialog("Delete this login?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete \(item.name)", role: .destructive) {
                 do {
@@ -153,26 +230,53 @@ struct EntryDetailView: View {
                 ? "Its passkey goes too. Remove the passkey in the website's account settings as well."
                 : "It is removed from this iPhone's vault. This cannot be undone.")
         }
+        .confirmationDialog("Delete this passkey?", isPresented: Binding(
+            get: { passkeyToDelete != nil }, set: { if !$0 { passkeyToDelete = nil } }
+        ), titleVisibility: .visible, presenting: passkeyToDelete) { choice in
+            Button("Delete passkey", role: .destructive) {
+                let removesLogin = item.password.isEmpty && Passkeys.passkeys(in: item.extras).count == 1
+                do {
+                    try model.deletePasskey(loginName: item.name, credentialId: choice.id)
+                    if removesLogin { dismiss() }
+                } catch {
+                    self.error = error.displayText
+                }
+            }
+        } message: { choice in
+            Text(item.password.isEmpty && Passkeys.passkeys(in: item.extras).count == 1
+                ? "\(choice.label). This login has no password, so the whole login is deleted. Remove the passkey in the website's account settings as well."
+                : "\(choice.label). It is deleted on your other devices too when they sync. Remove the passkey in the website's account settings as well.")
+        }
+        .confirmationDialog("Use this previous password again?", isPresented: Binding(
+            get: { restoreIndex != nil }, set: { if !$0 { restoreIndex = nil } }
+        ), titleVisibility: .visible, presenting: restoreIndex) { index in
+            Button("Use again") {
+                do { try model.restorePassword(name: item.name, index: index) } catch { self.error = error.displayText }
+            }
+        } message: { _ in
+            Text("The current password moves to Previous passwords. Change it on the website too.")
+        }
     }
 
-    private func copyRow(_ value: String, label: String) -> some View {
+    private func copyRow(_ value: String, label: LocalizedStringKey) -> some View {
         HStack {
             Text(value).textSelection(.enabled)
             Spacer()
             Button {
-                copy(value, label)
+                copy(value)
             } label: {
                 Image(systemName: "doc.on.doc")
             }
             .buttonStyle(.borderless)
-            .accessibilityLabel("Copy \(label)")
+            .accessibilityLabel(label)
         }
     }
 
-    private func copy(_ value: String, _ label: String) {
+    private func copy(_ value: String) {
         model.copy(value)
         let seconds = model.clipboardSeconds
-        copied = seconds > 0 ? "Copied the \(label). It is cleared from the clipboard after \(seconds) seconds."
-            : "Copied the \(label)."
+        copied = seconds > 0
+            ? String(localized: "Copied. It is cleared from the clipboard after \(seconds) seconds.")
+            : String(localized: "Copied.")
     }
 }
