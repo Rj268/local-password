@@ -37,6 +37,8 @@ final class AppModel {
     static let syncSeconds: UInt64 = 45
 
     private var vault: OpenVault?
+    /// The vault file as this app last read or wrote it (see reloadIfSavedElsewhere).
+    private var fileSeen: [UInt8]?
     private var leftAt: Date?
     private let defaults = UserDefaults.standard
 
@@ -147,6 +149,7 @@ final class AppModel {
         vault = opened
         items = opened.items
         isReadOnly = opened.isReadOnly
+        fileSeen = VaultFile.fingerprint()
         notice = nil
         screen = .unlocked
         scheduleSync()
@@ -183,6 +186,7 @@ final class AppModel {
                 String(localized: "This vault was made by an older version and opens read only. Open it once in the computer app to add a recovery key, then copy it here again."))
         }
         try VaultFile.write(try Vault.save(vault, items: next))
+        fileSeen = VaultFile.fingerprint()
         items = next
         scheduleSync()
     }
@@ -310,6 +314,7 @@ final class AppModel {
             guard syncOn, let current = vault, items == local else { return }
             if let merged = outcome.items {
                 try VaultFile.write(try Vault.save(current, items: merged))
+                fileSeen = VaultFile.fingerprint()
                 items = merged
             }
             SyncFolder.settings = outcome.settings
@@ -360,6 +365,7 @@ final class AppModel {
     func useOtherDevicePassphrase(_ other: OpenVault) throws {
         guard vault != nil else { return }
         try VaultFile.write(try Vault.save(other, items: items))
+        fileSeen = VaultFile.fingerprint()
         // Face ID holds the old data key, which no longer opens the vault.
         turnOffBiometrics()
         vault = other
@@ -367,6 +373,20 @@ final class AppModel {
         syncOtherPassphrase = false
         syncStatus = String(localized: "This vault now opens with the other device's passphrase and recovery key.")
         syncNow()
+    }
+
+    /// The AutoFill extension saves a new passkey into the vault file while the app is in the
+    /// background. Reading the file again before anything else is saved keeps that passkey: the
+    /// app would otherwise write its older copy over it.
+    private func reloadIfSavedElsewhere() {
+        guard let opened = vault, let now = VaultFile.fingerprint(), now != fileSeen else { return }
+        guard let file = try? VaultFile.read(), let fresh = try? Vault.open(dataKey: opened.dataKey, file: file) else {
+            return
+        }
+        vault = fresh
+        items = fresh.items
+        isReadOnly = fresh.isReadOnly
+        fileSeen = now
     }
 
     // MARK: Leaving the app
@@ -378,6 +398,7 @@ final class AppModel {
             if screen == .unlocked, let leftAt, Date().timeIntervalSince(leftAt) >= TimeInterval(autoLockSeconds) {
                 lock()
             } else if screen == .unlocked {
+                reloadIfSavedElsewhere()
                 scheduleSync()
             }
             leftAt = nil

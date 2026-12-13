@@ -257,6 +257,16 @@
         }
       }
     },
+    "Account" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuenta"
+          }
+        }
+      }
+    },
     "Add login" : {
       "localizations" : {
         "es" : {
@@ -1053,6 +1063,16 @@
         }
       }
     },
+    "Local Password could not save this passkey. Nothing was changed." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Local Password no pudo guardar esta llave de acceso. No se cambió nada."
+          }
+        }
+      }
+    },
     "Local Password has no account and no server. It does not send your logins anywhere." : {
       "localizations" : {
         "es" : {
@@ -1191,6 +1211,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aún no hay inicios de sesión"
+          }
+        }
+      }
+    },
+    "No passkey for this site is saved in Local Password." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay ninguna llave de acceso para este sitio guardada en Local Password."
           }
         }
       }
@@ -1417,6 +1447,16 @@
         }
       }
     },
+    "Passkeys for this site" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Llaves de acceso para este sitio"
+          }
+        }
+      }
+    },
     "Passphrase" : {
       "localizations" : {
         "es" : {
@@ -1559,6 +1599,26 @@
         }
       }
     },
+    "Save a passkey" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardar una llave de acceso"
+          }
+        }
+      }
+    },
+    "Save passkey" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardar llave de acceso"
+          }
+        }
+      }
+    },
     "Search logins" : {
       "localizations" : {
         "es" : {
@@ -1635,6 +1695,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Volver a mostrar la clave de recuperación"
+          }
+        }
+      }
+    },
+    "Sign in" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iniciar sesión"
           }
         }
       }
@@ -2027,6 +2097,26 @@
         }
       }
     },
+    "The passkey is saved in a new login for this website." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La llave de acceso se guarda en un nuevo inicio de sesión para este sitio web."
+          }
+        }
+      }
+    },
+    "The passkey is saved with your login %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La llave de acceso se guarda con tu inicio de sesión %@."
+          }
+        }
+      }
+    },
     "The passphrase unlocks the vault. Nobody can reset it, so pick one you will remember. Four or more random words work well." : {
       "localizations" : {
         "es" : {
@@ -2183,12 +2273,34 @@
         }
       }
     },
+    "This login already has the most passkeys it can keep." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este inicio de sesión ya tiene el máximo de llaves de acceso que puede guardar."
+          }
+        }
+      }
+    },
     "This login has a passkey, so the password can be left empty." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Este inicio de sesión tiene una llave de acceso, así que la contraseña puede quedar vacía."
+          }
+        }
+      }
+    },
+    "This passkey can't be used. Nothing was sent to the website." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta llave de acceso no se puede usar. No se envió nada al sitio web."
           }
         }
       }
@@ -2407,6 +2519,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Desbloquea para elegir un inicio de sesión. No se guarda ni se cambia nada."
+          }
+        }
+      }
+    },
+    "Unlock to save a passkey for this website in your vault." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desbloquea para guardar una llave de acceso para este sitio web en tu bóveda."
+          }
+        }
+      }
+    },
+    "Unlock to sign in with a passkey or choose a login. Nothing is saved or changed." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desbloquea para iniciar sesión con una llave de acceso o elegir un inicio de sesión. No se guarda ni se cambia nada."
           }
         }
       }

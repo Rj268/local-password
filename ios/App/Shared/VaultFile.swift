@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 /// Where the vault lives: one encrypted file in the App Group container the app shares with its
@@ -20,7 +21,7 @@ enum VaultFile {
     static var exists: Bool { FileManager.default.fileExists(atPath: url.path) }
 
     /// Moves a vault kept in the app's own folder into the shared container, once. Only the app
-    /// calls this; the extension only reads.
+    /// calls this.
     static func moveIntoSharedContainer() {
         guard AppGroup.container != nil else { return }
         let manager = FileManager.default
@@ -36,6 +37,13 @@ enum VaultFile {
 
     static func read() throws -> [UInt8] {
         Array(try Data(contentsOf: url))
+    }
+
+    /// The SHA-256 of the file as it is now, so the app can tell when the AutoFill extension
+    /// saved a passkey into it; nil when there is no file.
+    static func fingerprint() -> [UInt8]? {
+        guard let bytes = try? read() else { return nil }
+        return Array(SHA256.hash(data: bytes))
     }
 
     /// Replaces the vault in one step, keeping the copy it replaces. The file can only be

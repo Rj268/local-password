@@ -7,7 +7,9 @@ struct AutoFillView: View {
     var body: some View {
         NavigationStack {
             Group {
-                if model.isUnlocked {
+                if model.isUnlocked && model.wants == .newPasskey {
+                    SavePasskeyView()
+                } else if model.isUnlocked {
                     ChooseLoginView()
                 } else {
                     AutoFillUnlockView()
@@ -35,8 +37,7 @@ private struct AutoFillUnlockView: View {
                 if !model.siteNames.isEmpty {
                     Text(model.siteNames.joined(separator: ", ")).font(.headline)
                 }
-                Text("Unlock to choose a login. Nothing is saved or changed.")
-                    .foregroundStyle(.secondary)
+                Text(unlockHint).foregroundStyle(.secondary)
             }
             if model.hasVault {
                 Section {
@@ -74,6 +75,14 @@ private struct AutoFillUnlockView: View {
         }
     }
 
+    private var unlockHint: LocalizedStringKey {
+        switch model.wants {
+        case .newPasskey: "Unlock to save a passkey for this website in your vault."
+        case .passkey: "Unlock to sign in with a passkey or choose a login. Nothing is saved or changed."
+        default: "Unlock to choose a login. Nothing is saved or changed."
+        }
+    }
+
     private func unlock() {
         guard !secret.isEmpty, !working else { return }
         working = true
@@ -104,12 +113,40 @@ private struct AutoFillUnlockView: View {
 
 private struct ChooseLoginView: View {
     @Environment(AutoFillModel.self) private var model
+    @State private var error: String?
 
     var body: some View {
         @Bindable var model = model
         List {
+            let passkeys = model.passkeys
             let matching = model.forThisSite
             let others = model.others
+            if !passkeys.isEmpty {
+                Section {
+                    ForEach(passkeys) { match in
+                        Button {
+                            sign(match)
+                        } label: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(match.login).foregroundStyle(.primary)
+                                let user = match.passkey["user_name"]?.stringValue ?? ""
+                                if !user.isEmpty {
+                                    Text(user).font(.footnote).foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                        .accessibilityIdentifier("passkey")
+                    }
+                } header: {
+                    Text("Passkeys for this site")
+                } footer: {
+                    MessageText(text: error)
+                }
+            } else if model.wants == .passkey {
+                Section {
+                    Text("No passkey for this site is saved in Local Password.").foregroundStyle(.secondary)
+                }
+            }
             if !matching.isEmpty {
                 Section("Logins for this site") {
                     ForEach(matching, id: \.name) { row($0) }
@@ -120,7 +157,7 @@ private struct ChooseLoginView: View {
                     ForEach(others, id: \.name) { row($0) }
                 }
             }
-            if matching.isEmpty && others.isEmpty {
+            if matching.isEmpty && others.isEmpty && model.wants != .passkey {
                 Text(model.wants == .oneTimeCode
                     ? "No login has a two-factor key that matches."
                     : "No saved login matches.")
@@ -128,8 +165,24 @@ private struct ChooseLoginView: View {
             }
         }
         .searchable(text: $model.search, prompt: "Search logins")
-        .navigationTitle(model.wants == .oneTimeCode ? "Choose a one-time code" : "Choose a login")
+        .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var title: LocalizedStringKey {
+        switch model.wants {
+        case .oneTimeCode: "Choose a one-time code"
+        case .passkey: "Sign in"
+        default: "Choose a login"
+        }
+    }
+
+    private func sign(_ match: PasskeyLogins.Match) {
+        do {
+            try model.choose(match)
+        } catch {
+            self.error = String(localized: "This passkey can't be used. Nothing was sent to the website.")
+        }
     }
 
     private func row(_ item: SavedPassword) -> some View {
@@ -143,5 +196,56 @@ private struct ChooseLoginView: View {
                 }
             }
         }
+    }
+}
+
+/// Saves a new passkey for the website, in the login for the same site and user name, or in a
+/// new login that has only the passkey.
+private struct SavePasskeyView: View {
+    @Environment(AutoFillModel.self) private var model
+    @State private var working = false
+    @State private var error: String?
+
+    var body: some View {
+        Form {
+            if let create = model.create {
+                Section {
+                    LabeledContent("Website", value: create.rpId)
+                    if !create.userName.isEmpty {
+                        LabeledContent("Account", value: create.userName)
+                    }
+                } footer: {
+                    if let login = model.newPasskeyLogin {
+                        Text("The passkey is saved with your login \(login).")
+                    } else {
+                        Text("The passkey is saved in a new login for this website.")
+                    }
+                }
+                Section {
+                    if working {
+                        ProgressView()
+                    } else {
+                        Button("Save passkey", action: save).accessibilityIdentifier("savePasskey")
+                    }
+                } footer: {
+                    MessageText(text: error)
+                }
+            }
+        }
+        .navigationTitle("Save a passkey")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func save() {
+        working = true
+        error = nil
+        do {
+            try model.saveNewPasskey()
+        } catch let failure as LocalPasswordKit.VaultError {
+            error = failure.displayText
+        } catch {
+            self.error = String(localized: "Local Password could not save this passkey. Nothing was changed.")
+        }
+        working = false
     }
 }

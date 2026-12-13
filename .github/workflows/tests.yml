@@ -244,6 +244,7 @@ jobs:
             | grep -qx com.apple.authentication-services-credential-provider-ui
           plutil -extract CFBundleIdentifier raw "$ext/Info.plist" | grep -qx app.localpassword.autofill
           plutil -extract NSExtension.NSExtensionAttributes.ASCredentialProviderExtensionCapabilities.ProvidesPasswords raw "$ext/Info.plist" | grep -qx true
+          plutil -extract NSExtension.NSExtensionAttributes.ASCredentialProviderExtensionCapabilities.ProvidesPasskeys raw "$ext/Info.plist" | grep -qx true
           plutil -extract NSFaceIDUsageDescription raw "$ext/Info.plist"
           echo "AutoFill.appex is embedded with the credential provider extension point."
       - name: Start the app in a Simulator and take a screenshot
