@@ -1,0 +1,168 @@
+import LocalPasswordKit
+import SwiftUI
+
+struct VaultListView: View {
+    @Environment(AppModel.self) private var model
+    @State private var search = ""
+    @State private var adding = false
+    @State private var showingSettings = false
+    @State private var showingGenerator = false
+    @State private var toDelete: String?
+    @State private var error: String?
+
+    private var matching: [SavedPassword] {
+        let words = search.lowercased().split(separator: " ").map(String.init)
+        return model.items
+            .filter { item in
+                words.allSatisfy { word in
+                    [item.name, item.username, item.url, item.category].contains { $0.lowercased().contains(word) }
+                }
+            }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if model.isReadOnly {
+                    Section {
+                        Text("This vault opens read only because it was made by an older version. Open it once in "
+                            + "the computer app to add a recovery key, then copy it here again.")
+                            .font(.callout)
+                    }
+                }
+                let favorites = matching.filter { $0.favorite && !$0.archived }
+                if !favorites.isEmpty {
+                    Section("Favorites") { rows(favorites) }
+                }
+                let others = matching.filter { !$0.favorite && !$0.archived }
+                if !others.isEmpty {
+                    Section(favorites.isEmpty ? "" : "Logins") { rows(others) }
+                }
+                let archived = matching.filter(\.archived)
+                if !archived.isEmpty {
+                    Section("Archived") { rows(archived) }
+                }
+            }
+            .listStyle(.insetGrouped)
+            .overlay {
+                if model.items.isEmpty {
+                    ContentUnavailableView("No logins yet", systemImage: "key",
+                                           description: Text("Tap + to add your first login."))
+                } else if matching.isEmpty {
+                    ContentUnavailableView.search(text: search)
+                }
+            }
+            .searchable(text: $search, prompt: "Search logins")
+            .navigationTitle("Vault")
+            .navigationDestination(for: String.self) { name in
+                EntryDetailView(name: name)
+            }
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
+                        model.lock()
+                    } label: {
+                        Label("Lock", systemImage: "lock")
+                    }
+                }
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    Menu {
+                        Button {
+                            showingGenerator = true
+                        } label: {
+                            Label("Password generator", systemImage: "wand.and.stars")
+                        }
+                        Button {
+                            showingSettings = true
+                        } label: {
+                            Label("Settings", systemImage: "gear")
+                        }
+                    } label: {
+                        Label("More", systemImage: "ellipsis.circle")
+                    }
+                    Button {
+                        adding = true
+                    } label: {
+                        Label("Add login", systemImage: "plus")
+                    }
+                    .disabled(model.isReadOnly)
+                }
+            }
+            .sheet(isPresented: $adding) { EntryEditView(original: nil) }
+            .sheet(isPresented: $showingSettings) { SettingsView() }
+            .sheet(isPresented: $showingGenerator) { NavigationStack { GeneratorView(onUse: nil) } }
+            .confirmationDialog("Delete this login?", isPresented: Binding(
+                get: { toDelete != nil }, set: { if !$0 { toDelete = nil } }
+            ), titleVisibility: .visible) {
+                Button("Delete \(toDelete ?? "")", role: .destructive) {
+                    if let name = toDelete {
+                        do { try model.delete(name: name) } catch { self.error = error.displayText }
+                    }
+                    toDelete = nil
+                }
+            } message: {
+                Text("It is removed from this iPhone's vault. This cannot be undone.")
+            }
+            .alert("Not saved", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(error ?? "")
+            }
+        }
+    }
+
+    private func rows(_ items: [SavedPassword]) -> some View {
+        ForEach(items, id: \.name) { item in
+            NavigationLink(value: item.name) {
+                EntryRow(item: item)
+            }
+            .swipeActions(edge: .leading) {
+                if !item.password.isEmpty {
+                    Button {
+                        model.copy(item.password)
+                    } label: {
+                        Label("Copy password", systemImage: "doc.on.doc")
+                    }
+                    .tint(.accentColor)
+                }
+            }
+            .swipeActions(edge: .trailing) {
+                if !model.isReadOnly {
+                    Button(role: .destructive) {
+                        toDelete = item.name
+                    } label: {
+                        Label("Delete", systemImage: "trash")
+                    }
+                }
+            }
+        }
+    }
+}
+
+struct EntryRow: View {
+    let item: SavedPassword
+
+    var body: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(item.name).font(.body)
+                let detail = item.username.isEmpty ? item.url : item.username
+                if !detail.isEmpty {
+                    Text(detail).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                }
+            }
+            Spacer()
+            if Passkeys.hasPasskeys(item.extras) {
+                Image(systemName: "person.badge.key")
+                    .foregroundStyle(.secondary)
+                    .accessibilityLabel("Has a passkey")
+            }
+            if item.favorite {
+                Image(systemName: "star.fill")
+                    .foregroundStyle(.yellow)
+                    .accessibilityLabel("Favorite")
+            }
+        }
+    }
+}

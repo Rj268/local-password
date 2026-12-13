@@ -24,14 +24,31 @@ Password a passkey provider on the Mac (see [PASSKEYS.md](PASSKEYS.md)).
 
 | Path | What it holds |
 | --- | --- |
-| `ios/LocalPasswordKit` | Swift package with everything that is not screens: the vault format, entries, passkey records, and later sync, Wi-Fi transfer, the generator and passkey signing. Its tests read the same vectors as the desktop and Android tests, from `android/vault/src/test/resources`. |
-| `ios/App` (phase 2) | The SwiftUI app. |
+| `ios/LocalPasswordKit` | Swift package with everything that is not screens: the vault format, entries and their edit rules, passkey records, the generator, the vault passphrase rule and the recovery-key check, and later sync, Wi-Fi transfer and passkey signing. Its tests read the same vectors as the desktop and Android tests, from `android/vault/src/test/resources`. It carries an unchanged copy of the EFF word list and its licence; `tests/test_ios.py` checks the copy matches. |
+| `ios/App` | The SwiftUI app: `LocalPassword.xcodeproj` and the `LocalPassword` folder, which Xcode reads as a whole, so a new Swift file needs no project change. Bundle ID `app.localpassword`. |
 | `ios/AutoFill` (phase 4) | The AutoFill credential provider extension: passwords, then passkeys. |
 
 The app and its extension share the vault through an App Group container, so
 the extension can fill without the app open. The extension unlocks the vault
 itself, with the passphrase or Face ID, and keeps nothing unlocked after it
 closes.
+
+## How the app keeps the vault
+
+- **One encrypted file** in the app's Application Support folder, written in one step with
+  complete file protection (unreadable while the iPhone is locked). The copy before the last
+  save is kept next to it.
+- **Not in backups.** As on Android, the folder is left out of iCloud and computer backups.
+  Settings → Export the vault file saves the encrypted file to Files or sends it by AirDrop.
+- **Face ID unlock** keeps the vault's data key in the Keychain, readable only after Face ID
+  or Touch ID on this device and only while the iPhone has a passcode
+  (`biometryCurrentSet`, `WhenPasscodeSetThisDeviceOnly`). Unlocking this way needs no
+  scrypt run. A new face or finger removes the key, and so does a passphrase change; the app
+  then asks for the passphrase and says why.
+- **Auto-lock** after leaving the app: immediately, or after 1, 5 (default) or 15 minutes.
+  The app switcher shows a cover instead of the logins.
+- **Copies** stay on the iPhone (no Universal Clipboard) and expire after 30 seconds by
+  default; locking clears a copy the app made.
 
 ## Getting a vault onto the iPhone
 
@@ -53,7 +70,7 @@ All of these stay offline:
 | Phase | What ships | Tested by |
 | --- | --- | --- |
 | 1 | `LocalPasswordKit`: scrypt, LPV2 and LPV1, the entries and their rules, the name rule, passkey records (this pull request). | `swift test` on GitHub's macOS machines, against `format_vectors.json`, `name_vectors.json`, `passkey_format_vectors.json`, `computer.vault`, `android.vault` and `decomposed-passphrase.vault`. |
-| 2 | The app: create a vault (passphrase and recovery key), unlock, Face ID, auto-lock, list, search, add, edit, delete, generator, copy with clipboard expiry, open a vault file, export. | Unit tests, plus a TestFlight build on the maintainer's iPhone. |
+| 2 | The app: create a vault (passphrase and recovery key), unlock, Face ID, auto-lock, list, search, add, edit, delete, generator, copy with clipboard expiry, open a vault file, export. English first; Spanish follows before TestFlight. | `swift test` for the shared rules (generator, passphrase rule, edits) against the shared vectors; CI builds the app, starts it in a Simulator and keeps a screenshot; then a TestFlight build on the maintainer's iPhone. |
 | 3 | Wi-Fi transfer and the sync folder. | Shared vectors, plus a transfer with the computer and Android apps. |
 | 4 | AutoFill for passwords and two-step codes in Safari and other apps. | TestFlight. |
 | 5 | Passkeys on iPhone and in Safari on the Mac, through the same extension: signing and the site check ported and checked against `passkey_signing_vectors.json` and `passkey_site_vectors.json`. | TestFlight, then webauthn.io and demo.yubico.com, as for Android. |
@@ -77,3 +94,9 @@ passkeys ship together. TestFlight builds come earlier, for testing only.
   both can reach. This is decided in phase 5, after the iPhone extension works.
 - **App Store listing:** the name, the privacy details ("Data Not Collected")
   and screenshots, written when phase 2 has screens to show.
+- **AutoFill memory:** an AutoFill extension gets much less memory than the app, and
+  scrypt at N = 2^17 needs 128 MiB. Unlocking with Face ID there uses the stored data key and
+  no scrypt, but unlocking with the passphrase inside the extension may need the app's help.
+  Measured in phase 4.
+- **TestFlight:** needs the App Store Connect app record and an App Store Connect API key in
+  a GitHub environment, both set up by the maintainer.

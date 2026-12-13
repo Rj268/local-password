@@ -1,0 +1,55 @@
+import SwiftUI
+
+struct WelcomeView: View {
+    @State private var importing = false
+    @State private var fileToOpen: PickedFile?
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 24) {
+                Spacer()
+                Image(systemName: "lock.shield")
+                    .font(.system(size: 72))
+                    .foregroundStyle(.tint)
+                    .accessibilityHidden(true)
+                Text("Local Password")
+                    .font(.largeTitle.bold())
+                Text("Your logins stay in an encrypted vault on this iPhone. No account, no server, no tracking.")
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                NavigationLink {
+                    CreateVaultView()
+                } label: {
+                    Text("Create a vault").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                Button {
+                    importing = true
+                } label: {
+                    Text("Open a vault file").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.large)
+                Text("Open a vault from the computer or Android app, sent by AirDrop or saved in Files.")
+                    .font(.footnote)
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(.secondary)
+            }
+            .padding()
+            .fileImporter(isPresented: $importing, allowedContentTypes: [.data]) { result in
+                if case .success(let url) = result { fileToOpen = PickedFile(url: url) }
+            }
+            .sheet(item: $fileToOpen) { picked in
+                OpenVaultFileView(url: picked.url)
+            }
+        }
+    }
+}
+
+/// A file chosen in the Files picker, for the sheet that opens it.
+struct PickedFile: Identifiable {
+    let url: URL
+    var id: String { url.absoluteString }
+}

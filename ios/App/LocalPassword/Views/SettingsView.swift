@@ -1,0 +1,110 @@
+import LocalPasswordKit
+import SwiftUI
+
+struct SettingsView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var exporting = false
+    @State private var document: VaultDocument?
+    @State private var importing = false
+    @State private var fileToOpen: PickedFile?
+    @State private var message: String?
+
+    var body: some View {
+        @Bindable var model = model
+        NavigationStack {
+            Form {
+                Section {
+                    if let name = BiometricKey.name {
+                        Toggle("Unlock with \(name)", isOn: Binding(
+                            get: { model.biometricsEnabled },
+                            set: { on in Task { await model.setBiometrics(on) } }
+                        ))
+                        .disabled(model.isReadOnly)
+                    }
+                    Picker("Lock after leaving the app", selection: $model.autoLockSeconds) {
+                        ForEach(AppModel.autoLockChoices, id: \.self) { seconds in
+                            Text(lockLabel(seconds)).tag(seconds)
+                        }
+                    }
+                } header: {
+                    Text("Unlock and lock")
+                } footer: {
+                    MessageText(text: model.notice, isError: false)
+                }
+                Section {
+                    Picker("Clear copied text after", selection: $model.clipboardSeconds) {
+                        ForEach(Clipboard.choices, id: \.self) { seconds in
+                            Text(seconds == 0 ? "Never" : "\(seconds) seconds").tag(seconds)
+                        }
+                    }
+                } header: {
+                    Text("Clipboard")
+                } footer: {
+                    Text("Copied passwords stay on this iPhone and are not shared with your other devices.")
+                }
+                Section {
+                    Button("Export the vault file") {
+                        do {
+                            document = try model.exportDocument()
+                            exporting = true
+                        } catch {
+                            message = error.displayText
+                        }
+                    }
+                    Button("Open a different vault file") { importing = true }
+                } header: {
+                    Text("Vault file")
+                } footer: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("The exported file stays encrypted. Keep a copy somewhere safe: this app leaves the vault "
+                            + "out of iCloud and computer backups.")
+                        MessageText(text: message, isError: false)
+                    }
+                }
+                Section("About") {
+                    LabeledContent("Version", value: appVersion)
+                    Text("Local Password has no account and no server. It does not send your logins anywhere.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    Link("Source code and help", destination: URL(string: "https://localpassword.org/")!)
+                }
+                Section {
+                    Button("Lock now") {
+                        dismiss()
+                        model.lock()
+                    }
+                }
+            }
+            .navigationTitle("Settings")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+            .fileExporter(isPresented: $exporting, document: document, contentType: .data,
+                          defaultFilename: "Local Password.vault") { result in
+                if case .success = result { message = "Exported the vault file." }
+            }
+            .fileImporter(isPresented: $importing, allowedContentTypes: [.data]) { result in
+                if case .success(let url) = result { fileToOpen = PickedFile(url: url) }
+            }
+            .sheet(item: $fileToOpen) { picked in
+                OpenVaultFileView(url: picked.url, replacing: true)
+            }
+        }
+    }
+
+    private var appVersion: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+    }
+
+    private func lockLabel(_ seconds: Int) -> String {
+        switch seconds {
+        case 0: return "Immediately"
+        case 60: return "After 1 minute"
+        default: return "After \(seconds / 60) minutes"
+        }
+    }
+}

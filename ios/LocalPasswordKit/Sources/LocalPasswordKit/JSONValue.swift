@@ -81,4 +81,23 @@ public indirect enum JSONValue: Equatable {
         if case .array(let value) = self { return value }
         return nil
     }
+
+    public var intValue: Int64? {
+        if case .int(let value) = self { return value }
+        return nil
+    }
+
+    /// A number, whether JSON wrote it with a decimal point or not.
+    public var doubleValue: Double? {
+        switch self {
+        case .double(let value): return value
+        case .int(let value): return Double(value)
+        default: return nil
+        }
+    }
+
+    public var boolValue: Bool? {
+        if case .bool(let value) = self { return value }
+        return nil
+    }
 }
