@@ -216,6 +216,20 @@ jobs:
           mkdir -p "$HOME" "$XDG_DATA_HOME"
           "$RUNNER_TEMP/venv/bin/python" -m unittest discover -s tests -t . -v
 
+  ios-vault:
+    name: iPhone vault core (Swift)
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Swift version
+        run: swift --version
+      - name: Vault core tests against the shared vectors
+        # Release build: scrypt at N = 2^18 is too slow in a debug build.
+        run: swift test -c release --package-path ios/LocalPasswordKit
+
   desktop-windows:
     name: Desktop tests and build (Windows)
     runs-on: windows-2025

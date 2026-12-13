@@ -4,7 +4,9 @@ All notable changes are listed here, newest first. Headings follow [Keep a Chang
 
 ## [Unreleased]
 
-Nothing yet.
+### For developers
+
+- The iPhone app has started: `ios/LocalPasswordKit` is a Swift package with the vault format (scrypt, LPV2 and LPV1), the entry and name rules and the passkey records, tested on GitHub's macOS machines against the same vectors and vault files as the desktop and Android apps. The plan is in [docs/IOS.md](docs/IOS.md). Nothing ships to users yet.
 
 ## [1.38.0] - 2026-12-13
 
