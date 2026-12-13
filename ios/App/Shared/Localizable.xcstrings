@@ -1499,6 +1499,16 @@
         }
       }
     },
+    "Found in breaches" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encontradas en filtraciones"
+          }
+        }
+      }
+    },
     "Generate a password" : {
       "localizations" : {
         "es" : {
@@ -1555,6 +1565,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ocultar contraseña"
+          }
+        }
+      }
+    },
+    "Hide words" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ocultar palabras"
           }
         }
       }
@@ -1881,6 +1901,16 @@
         }
       }
     },
+    "Need a look" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para revisar"
+          }
+        }
+      }
+    },
     "Needs a look, then favorites" : {
       "localizations" : {
         "es" : {
@@ -1979,6 +2009,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No se encontró ninguna contraseña guardada en filtraciones conocidas."
+          }
+        }
+      }
+    },
+    "Not changed in 6 months" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin cambiar en 6 meses"
           }
         }
       }
@@ -2477,6 +2517,16 @@
         }
       }
     },
+    "Reused" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Repetidas"
+          }
+        }
+      }
+    },
     "row %lld (%@)" : {
       "localizations" : {
         "es" : {
@@ -2633,6 +2683,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Volver a mostrar la clave de recuperación"
+          }
+        }
+      }
+    },
+    "Show words" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar palabras"
           }
         }
       }

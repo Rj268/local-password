@@ -185,7 +185,9 @@ Set up once, by the maintainer:
 2. **App Store Connect → Apps → +**: an iOS app named Local Password with the bundle ID
    `app.localpassword`.
 3. **App Store Connect → Users and Access → Integrations → App Store Connect API**: a team key
-   with the **App Manager** role. Download the `.p8` file once; Apple does not offer it again.
+   with the **Admin** role, so automatic signing can create the distribution certificate (App
+   Manager cannot). Download the `.p8` file once; Apple does not offer it again. Use a separate
+   key from the Mac notarization key, so each can be revoked on its own.
 4. **GitHub → Settings → Environments → New environment** `ios-release`, limited to the `main`
    branch, with these secrets: `APPSTORE_KEY` (the whole text of the `.p8` file),
    `APPSTORE_KEY_ID`, `APPSTORE_ISSUER_ID` and `APPLE_TEAM_ID`. Enter them there yourself;
