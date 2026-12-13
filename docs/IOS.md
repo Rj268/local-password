@@ -15,8 +15,10 @@ Password a passkey provider on the Mac (see [PASSKEYS.md](PASSKEYS.md)).
 
 - iOS 17 or later, the first version that lets a password manager provide
   passkeys.
-- To build and sign: Xcode on GitHub's macOS machines, and the maintainer's
-  Apple Developer account, which already signs and notarizes the Mac app.
+- To build and sign: Xcode 26 or later on GitHub's macOS 26 machines (App Store
+  Connect refuses uploads built with an older SDK; from April 2027 it needs the
+  iOS 27 SDK), and the maintainer's Apple Developer account, which already signs
+  and notarizes the Mac app.
 - To test: an iPhone on iOS 17 or later, with builds installed through
   TestFlight.
 
