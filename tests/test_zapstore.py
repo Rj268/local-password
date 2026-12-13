@@ -33,12 +33,12 @@ class ZapstoreConfigTests(unittest.TestCase):
 
     def test_picks_only_the_android_apk_from_stable_tags(self):
         match = re.compile(self.config["match"])
-        names = ["LocalPassword-1.37.0-android.apk", "LocalPassword-1.37.0-x86_64.AppImage",
-                 "local-password_1.37.0_all.deb", "LocalPassword-windows.zip",
-                 "LocalPassword-1.37.0-macos15-arm64.dmg", "SHA256SUMS.txt"]
-        self.assertEqual([n for n in names if match.search(n)], ["LocalPassword-1.37.0-android.apk"])
+        names = ["LocalPassword-1.38.0-android.apk", "LocalPassword-1.38.0-x86_64.AppImage",
+                 "local-password_1.38.0_all.deb", "LocalPassword-windows.zip",
+                 "LocalPassword-1.38.0-macos15-arm64.dmg", "SHA256SUMS.txt"]
+        self.assertEqual([n for n in names if match.search(n)], ["LocalPassword-1.38.0-android.apk"])
         tags = re.compile(self.config["release_filter"])
-        self.assertTrue(tags.search("v1.37.0"))
+        self.assertTrue(tags.search("v1.38.0"))
         self.assertFalse(tags.search("v1.38.0-rc1"))
 
     def test_text_matches_the_play_listing(self):
