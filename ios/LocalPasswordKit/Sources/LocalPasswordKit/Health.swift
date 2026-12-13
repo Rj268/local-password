@@ -95,6 +95,14 @@ public struct PasswordHealth: Equatable {
     public var older = 0
     public var attention = 0
     public var breached = 0
+
+    public init(weak: Int = 0, reused: Int = 0, older: Int = 0, attention: Int = 0, breached: Int = 0) {
+        self.weak = weak
+        self.reused = reused
+        self.older = older
+        self.attention = attention
+        self.breached = breached
+    }
 }
 
 /// Review filters for the Security checkup, as HealthReview.kt.

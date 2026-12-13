@@ -156,11 +156,48 @@ fails if one has no Spanish translation.
 - **Mac passkeys:** the Mac app is not sandboxed and keeps its vault in its own
   folder. An AutoFill extension is sandboxed, so it needs the vault in a place
   both can reach. This is decided in phase 5, after the iPhone extension works.
-- **App Store listing:** the name, the privacy details ("Data Not Collected")
-  and screenshots, written when phase 2 has screens to show.
+- **App Store listing:** the description, keywords and screenshots; the privacy answer is
+  in "Privacy manifest" below.
 - **AutoFill memory:** an AutoFill extension gets much less memory than the app, and
   scrypt at N = 2^17 needs 128 MiB. Unlocking with Face ID there uses the stored data key and
   no scrypt, and the extension tries Face ID first. Unlocking with the passphrase inside the
   extension runs scrypt; whether that fits is measured on a real iPhone with TestFlight.
-- **TestFlight:** needs the App Store Connect app record and an App Store Connect API key in
-  a GitHub environment, both set up by the maintainer.
+- **Export compliance:** App Store Connect asks about encryption on every upload. The app uses
+  Apple's CryptoKit (AES-GCM, HMAC, SHA-256, X25519, P-256) and its own scrypt and CPace built on
+  them, to protect the user's own vault. Whether that qualifies for an exemption is the
+  maintainer's answer to give; once decided, `ITSAppUsesNonExemptEncryption` can go in the
+  build settings so the question is not asked each time.
+
+## TestFlight
+
+`.github/workflows/ios-testflight.yml` builds the app from `main`, signs it with Apple's
+automatic signing and uploads it to App Store Connect. It runs only when started by hand
+(**Actions → iPhone TestFlight → Run workflow**). The build number is the workflow's run
+number, so each upload is higher than the last.
+
+Set up once, by the maintainer:
+
+1. **Identifiers** (developer.apple.com → Certificates, Identifiers & Profiles): the App Group
+   `group.app.localpassword`; the app ID `app.localpassword` and the extension's app ID
+   `app.localpassword.autofill`, each with **App Groups** (that group) and **AutoFill
+   Credential Provider** turned on. Automatic signing can create these, but making them by
+   hand avoids a failed first run.
+2. **App Store Connect → Apps → +**: an iOS app named Local Password with the bundle ID
+   `app.localpassword`.
+3. **App Store Connect → Users and Access → Integrations → App Store Connect API**: a team key
+   with the **App Manager** role. Download the `.p8` file once; Apple does not offer it again.
+4. **GitHub → Settings → Environments → New environment** `ios-release`, limited to the `main`
+   branch, with these secrets: `APPSTORE_KEY` (the whole text of the `.p8` file),
+   `APPSTORE_KEY_ID`, `APPSTORE_ISSUER_ID` and `APPLE_TEAM_ID`. Enter them there yourself;
+   never paste them into an issue, a chat or a commit.
+
+The key is written to the runner's temporary folder for the build and removed at the end.
+
+## Privacy manifest
+
+`ios/App/LocalPassword/PrivacyInfo.xcprivacy` and `ios/App/AutoFill/PrivacyInfo.xcprivacy`
+declare no tracking and no collected data. The app reads `UserDefaults` only for its own
+settings (reason `CA92.1`). The opt-in breach check sends a 5-character SHA-1 prefix that
+Have I Been Pwned answers at once; nothing is kept for the developer, so the App Store privacy
+answer is "Data Not Collected". If a network request is added, update both files and the
+App Store answers.
