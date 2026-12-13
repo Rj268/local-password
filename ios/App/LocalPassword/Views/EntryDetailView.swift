@@ -10,6 +10,14 @@ struct EntryDetailView: View {
     @State private var confirmDelete = false
     @State private var copied: String?
     @State private var error: String?
+    @State private var passkeyToDelete: PasskeyChoice?
+    @State private var restoreIndex: Int?
+
+    /// A passkey picked for Delete: its credential and how it is shown.
+    struct PasskeyChoice: Identifiable {
+        let id: String
+        let label: String
+    }
 
     init(name: String) {
         _name = State(initialValue: name)
@@ -101,19 +109,36 @@ struct EntryDetailView: View {
             }
             let passkeys = Passkeys.passkeys(in: item.extras)
             if !passkeys.isEmpty {
-                Section("Passkeys") {
+                Section {
                     ForEach(passkeys.indices, id: \.self) { index in
                         let passkey = passkeys[index]
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Passkey: \(passkey["user_name"]?.stringValue ?? "") on \(passkey["rp_id"]?.stringValue ?? "")")
-                            if let created = passkey["created"]?.stringValue, !created.isEmpty {
-                                Text("Created \(String(created.prefix(10)))").font(.footnote).foregroundStyle(.secondary)
+                        let label = String(localized: "Passkey: \(passkey["user_name"]?.stringValue ?? "") on \(passkey["rp_id"]?.stringValue ?? "")")
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(label)
+                                if let created = passkey["created"]?.stringValue, !created.isEmpty {
+                                    Text("Created \(String(created.prefix(10)))").font(.footnote).foregroundStyle(.secondary)
+                                }
+                                if let used = passkey["last_used"]?.stringValue, !used.isEmpty {
+                                    Text("Last used \(String(used.prefix(10)))").font(.footnote).foregroundStyle(.secondary)
+                                }
+                            }
+                            Spacer()
+                            if !model.isReadOnly, let credential = passkey["credential_id"]?.stringValue {
+                                Button(role: .destructive) {
+                                    passkeyToDelete = PasskeyChoice(id: credential, label: label)
+                                } label: {
+                                    Image(systemName: "trash")
+                                }
+                                .buttonStyle(.borderless)
+                                .accessibilityLabel("Delete passkey")
                             }
                         }
                     }
-                    Text("Signing in with passkeys on iPhone comes in a later version.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                } header: {
+                    Text("Passkeys")
+                } footer: {
+                    Text("Sign in with a passkey through AutoFill: choose Local Password when Safari or an app asks for a passkey.")
                 }
             }
             if !item.notes.isEmpty {
@@ -131,6 +156,10 @@ struct EntryDetailView: View {
                             Text(String(revision.replacedAt.prefix(10))).font(.footnote).foregroundStyle(.secondary)
                             Button("Copy") { copy(revision.password) }
                                 .buttonStyle(.borderless)
+                            if !model.isReadOnly {
+                                Button("Use again") { restoreIndex = index }
+                                    .buttonStyle(.borderless)
+                            }
                         }
                     }
                 }
@@ -157,6 +186,13 @@ struct EntryDetailView: View {
                     } label: {
                         Label("Edit", systemImage: "pencil")
                     }
+                    if !Passkeys.isPasskeyOnly(item) {
+                        Button {
+                            do { name = try model.duplicate(name: item.name) } catch { self.error = error.displayText }
+                        } label: {
+                            Label("Duplicate", systemImage: "plus.square.on.square")
+                        }
+                    }
                     Button(role: .destructive) {
                         confirmDelete = true
                     } label: {
@@ -182,6 +218,32 @@ struct EntryDetailView: View {
             Text(Passkeys.hasPasskeys(item.extras)
                 ? "Its passkey goes too. Remove the passkey in the website's account settings as well."
                 : "It is removed from this iPhone's vault. This cannot be undone.")
+        }
+        .confirmationDialog("Delete this passkey?", isPresented: Binding(
+            get: { passkeyToDelete != nil }, set: { if !$0 { passkeyToDelete = nil } }
+        ), titleVisibility: .visible, presenting: passkeyToDelete) { choice in
+            Button("Delete passkey", role: .destructive) {
+                let removesLogin = item.password.isEmpty && Passkeys.passkeys(in: item.extras).count == 1
+                do {
+                    try model.deletePasskey(loginName: item.name, credentialId: choice.id)
+                    if removesLogin { dismiss() }
+                } catch {
+                    self.error = error.displayText
+                }
+            }
+        } message: { choice in
+            Text(item.password.isEmpty && Passkeys.passkeys(in: item.extras).count == 1
+                ? "\(choice.label). This login has no password, so the whole login is deleted. Remove the passkey in the website's account settings as well."
+                : "\(choice.label). It is deleted on your other devices too when they sync. Remove the passkey in the website's account settings as well.")
+        }
+        .confirmationDialog("Use this previous password again?", isPresented: Binding(
+            get: { restoreIndex != nil }, set: { if !$0 { restoreIndex = nil } }
+        ), titleVisibility: .visible, presenting: restoreIndex) { index in
+            Button("Use again") {
+                do { try model.restorePassword(name: item.name, index: index) } catch { self.error = error.displayText }
+            }
+        } message: { _ in
+            Text("The current password moves to Previous passwords. Change it on the website too.")
         }
     }
 

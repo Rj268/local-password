@@ -9,16 +9,19 @@ struct VaultListView: View {
     @State private var showingGenerator = false
     @State private var toDelete: String?
     @State private var error: String?
+    /// "" shows every category.
+    @State private var category = ""
 
     private var matching: [SavedPassword] {
         let words = search.lowercased().split(separator: " ").map(String.init)
-        return model.items
-            .filter { item in
-                words.allSatisfy { word in
+        let wanted = Entries.nameKey(category)
+        let found = model.items.filter { item in
+            (category.isEmpty || Entries.nameKey(item.category.trimmingCharacters(in: .whitespaces)) == wanted)
+                && words.allSatisfy { word in
                     [item.name, item.username, item.url, item.category].contains { $0.lowercased().contains(word) }
                 }
-            }
-            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        }
+        return VaultActions.sorted(found, by: model.sortMode)
     }
 
     var body: some View {
@@ -57,7 +60,7 @@ struct VaultListView: View {
                 }
             }
             .searchable(text: $search, prompt: "Search logins")
-            .navigationTitle("Vault")
+            .navigationTitle(category.isEmpty ? Text("Vault") : Text(verbatim: category))
             .navigationDestination(for: String.self) { name in
                 EntryDetailView(name: name)
             }
@@ -72,6 +75,25 @@ struct VaultListView: View {
                 }
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     Menu {
+                        Picker(selection: Binding(get: { model.sortMode }, set: { model.sortMode = $0 })) {
+                            Text("Favorites first").tag(SavedSort.attention)
+                            Text("Recently used").tag(SavedSort.recent)
+                            Text("Recently changed").tag(SavedSort.changed)
+                        } label: {
+                            Label("Sort by", systemImage: "arrow.up.arrow.down")
+                        }
+                        .pickerStyle(.menu)
+                        let categories = VaultActions.categories(model.items)
+                        if !categories.isEmpty || !category.isEmpty {
+                            Picker(selection: $category) {
+                                Text("All categories").tag("")
+                                ForEach(categories, id: \.self) { Text($0).tag($0) }
+                            } label: {
+                                Label("Category", systemImage: "folder")
+                            }
+                            .pickerStyle(.menu)
+                        }
+                        Divider()
                         Button {
                             showingGenerator = true
                         } label: {

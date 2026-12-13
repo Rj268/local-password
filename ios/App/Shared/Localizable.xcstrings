@@ -11,6 +11,26 @@
         }
       }
     },
+    "%@. It is deleted on your other devices too when they sync. Remove the passkey in the website's account settings as well." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@. También se elimina en tus otros dispositivos cuando se sincronicen. Quita también la llave de acceso en los ajustes de la cuenta del sitio web."
+          }
+        }
+      }
+    },
+    "%@. This login has no password, so the whole login is deleted. Remove the passkey in the website's account settings as well." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@. Este inicio de sesión no tiene contraseña, así que se elimina entero. Quita también la llave de acceso en los ajustes de la cuenta del sitio web."
+          }
+        }
+      }
+    },
     "%@: about %lld bits (estimate)." : {
       "localizations" : {
         "es" : {
@@ -179,6 +199,16 @@
         }
       }
     },
+    "A CSV file from another password manager or browser adds its logins here. A CSV export is not encrypted: anyone with the file can read every password." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un archivo CSV de otro gestor de contraseñas o navegador añade sus inicios de sesión aquí. Una exportación CSV no está cifrada: cualquiera con el archivo puede leer todas las contraseñas."
+          }
+        }
+      }
+    },
     "A device's clock is ahead, so its changes were dated 10 minutes from now. Check the date and time on your devices." : {
       "localizations" : {
         "es" : {
@@ -267,6 +297,16 @@
         }
       }
     },
+    "Add" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir"
+          }
+        }
+      }
+    },
     "Add login" : {
       "localizations" : {
         "es" : {
@@ -277,12 +317,32 @@
         }
       }
     },
+    "Add logins from a vault file" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir inicios de sesión desde un archivo de bóveda"
+          }
+        }
+      }
+    },
     "Add to favorites" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Añadir a favoritos"
+          }
+        }
+      }
+    },
+    "Added %lld. Combined %lld with logins already here." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadidos: %1$lld. Combinados con inicios de sesión que ya estaban: %2$lld."
           }
         }
       }
@@ -323,6 +383,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Después de 1 minuto"
+          }
+        }
+      }
+    },
+    "All categories" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todas las categorías"
           }
         }
       }
@@ -379,6 +449,86 @@
         }
       }
     },
+    "Backup" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copia de seguridad"
+          }
+        }
+      }
+    },
+    "Backup restored." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se restauró la copia de seguridad."
+          }
+        }
+      }
+    },
+    "Backups" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copias de seguridad"
+          }
+        }
+      }
+    },
+    "Backups stay encrypted on this iPhone. Ten daily copies and ten others are kept." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las copias de seguridad se quedan cifradas en este iPhone. Se guardan diez copias diarias y otras diez."
+          }
+        }
+      }
+    },
+    "Before a CSV import" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antes de una importación CSV"
+          }
+        }
+      }
+    },
+    "Before adding logins from a vault file" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antes de añadir inicios de sesión desde un archivo de bóveda"
+          }
+        }
+      }
+    },
+    "Before opening another vault file" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antes de abrir otro archivo de bóveda"
+          }
+        }
+      }
+    },
+    "Before restoring a backup" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antes de restaurar una copia de seguridad"
+          }
+        }
+      }
+    },
     "Between words" : {
       "localizations" : {
         "es" : {
@@ -415,6 +565,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Categoría"
+          }
+        }
+      }
+    },
+    "Change passphrase" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar la frase de contraseña"
           }
         }
       }
@@ -471,6 +631,26 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "Changing the passphrase also gives you a new recovery key." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Al cambiar la frase de contraseña también recibes una nueva clave de recuperación."
+          }
+        }
+      }
+    },
+    "Changing the passphrase…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiando la frase de contraseña…"
           }
         }
       }
@@ -743,6 +923,26 @@
         }
       }
     },
+    "Current passphrase or recovery key" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frase de contraseña actual o clave de recuperación"
+          }
+        }
+      }
+    },
+    "Daily copy" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copia diaria"
+          }
+        }
+      }
+    },
     "Delete" : {
       "localizations" : {
         "es" : {
@@ -763,12 +963,42 @@
         }
       }
     },
+    "Delete passkey" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar llave de acceso"
+          }
+        }
+      }
+    },
+    "Delete the CSV file now: it is not encrypted." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elimina ahora el archivo CSV: no está cifrado."
+          }
+        }
+      }
+    },
     "Delete this login?" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "¿Eliminar este inicio de sesión?"
+          }
+        }
+      }
+    },
+    "Delete this passkey?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Eliminar esta llave de acceso?"
           }
         }
       }
@@ -789,6 +1019,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Listo"
+          }
+        }
+      }
+    },
+    "Duplicate" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duplicar"
           }
         }
       }
@@ -823,12 +1063,62 @@
         }
       }
     },
+    "Export as CSV" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exportar como CSV"
+          }
+        }
+      }
+    },
+    "Export CSV" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exportar CSV"
+          }
+        }
+      }
+    },
+    "Export CSV for a spreadsheet" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exportar CSV para una hoja de cálculo"
+          }
+        }
+      }
+    },
+    "Export every password unencrypted?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Exportar todas las contraseñas sin cifrar?"
+          }
+        }
+      }
+    },
     "Export the vault file" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Exportar el archivo de la bóveda"
+          }
+        }
+      }
+    },
+    "Exported as CSV. Delete the file when you no longer need it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se exportó como CSV. Elimina el archivo cuando ya no lo necesites."
           }
         }
       }
@@ -889,6 +1179,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Favoritos"
+          }
+        }
+      }
+    },
+    "Favorites first" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Favoritos primero"
           }
         }
       }
@@ -983,12 +1283,42 @@
         }
       }
     },
+    "Import a CSV file" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importar un archivo CSV"
+          }
+        }
+      }
+    },
+    "Import and export" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importar y exportar"
+          }
+        }
+      }
+    },
     "It is removed from this iPhone's vault. This cannot be undone." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Se quita de la bóveda de este iPhone. No se puede deshacer."
+          }
+        }
+      }
+    },
+    "Its logins are added to this vault. Logins with the same name and password are combined; nothing here is removed." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sus inicios de sesión se añaden a esta bóveda. Los que tienen el mismo nombre y contraseña se combinan; no se elimina nada de aquí."
           }
         }
       }
@@ -1029,6 +1359,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Última sincronización: %@."
+          }
+        }
+      }
+    },
+    "Last used %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Último uso: %@"
           }
         }
       }
@@ -1195,6 +1535,16 @@
         }
       }
     },
+    "No backups yet. One is made each day before your first change, and before each import or restore." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún no hay copias de seguridad. Se hace una cada día antes de tu primer cambio, y antes de cada importación o restauración."
+          }
+        }
+      }
+    },
     "No login has a two-factor key that matches." : {
       "localizations" : {
         "es" : {
@@ -1221,6 +1571,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No hay ninguna llave de acceso para este sitio guardada en Local Password."
+          }
+        }
+      }
+    },
+    "No password rows were found in that CSV file." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se encontraron filas con contraseña en ese archivo CSV."
           }
         }
       }
@@ -1467,6 +1829,26 @@
         }
       }
     },
+    "Passphrase and backups" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frase de contraseña y copias de seguridad"
+          }
+        }
+      }
+    },
+    "Passphrase changed. Use the new recovery key from now on." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se cambió la frase de contraseña. A partir de ahora usa la nueva clave de recuperación."
+          }
+        }
+      }
+    },
     "Passphrase or recovery key" : {
       "localizations" : {
         "es" : {
@@ -1569,6 +1951,26 @@
         }
       }
     },
+    "Recently changed" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiados recientemente"
+          }
+        }
+      }
+    },
+    "Recently used" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usados recientemente"
+          }
+        }
+      }
+    },
     "Recovery key" : {
       "localizations" : {
         "es" : {
@@ -1585,6 +1987,76 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Quitar de favoritos"
+          }
+        }
+      }
+    },
+    "Renamed because the name was taken: %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renombrados porque el nombre ya estaba en uso: %@."
+          }
+        }
+      }
+    },
+    "Restore" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaurar"
+          }
+        }
+      }
+    },
+    "Restore backup" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaurar copia de seguridad"
+          }
+        }
+      }
+    },
+    "Restore the backup from %@? The vault as it is now is backed up first, so you can go back." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Restaurar la copia de seguridad del %@? Antes se guarda una copia de la bóveda tal como está ahora, para que puedas volver atrás."
+          }
+        }
+      }
+    },
+    "row %lld (%@)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "fila %1$lld (%2$@)"
+          }
+        }
+      }
+    },
+    "row %lld (no password)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "fila %lld (sin contraseña)"
+          }
+        }
+      }
+    },
+    "row %lld (password on more than one line)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "fila %lld (contraseña en más de una línea)"
           }
         }
       }
@@ -1709,12 +2181,32 @@
         }
       }
     },
-    "Signing in with passkeys on iPhone comes in a later version." : {
+    "Sign in with a passkey through AutoFill: choose Local Password when Safari or an app asks for a passkey." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Iniciar sesión con llaves de acceso en el iPhone llegará en una versión posterior."
+            "value" : "Inicia sesión con una llave de acceso mediante el Autorrelleno: elige Local Password cuando Safari o una app pidan una llave de acceso."
+          }
+        }
+      }
+    },
+    "Skipped: %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Omitidas: %@."
+          }
+        }
+      }
+    },
+    "Sort by" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ordenar por"
           }
         }
       }
@@ -1875,6 +2367,74 @@
         }
       }
     },
+    "That CSV file has no header row." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ese archivo CSV no tiene fila de encabezado."
+          }
+        }
+      }
+    },
+    "That CSV file is empty." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ese archivo CSV está vacío."
+          }
+        }
+      }
+    },
+    "That CSV file is not UTF-8 text. Export it again as UTF-8." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ese archivo CSV no es texto UTF-8. Expórtalo de nuevo como UTF-8."
+          }
+        }
+      }
+    },
+    "That CSV file is too large." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ese archivo CSV es demasiado grande."
+          }
+        }
+      }
+    },
+    "That CSV file needs a password column." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ese archivo CSV necesita una columna de contraseña."
+          }
+        }
+      }
+    },
+    "That is already the current password." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esa ya es la contraseña actual."
+          }
+        }
+      }
+    },
     "That login is gone." : {
       "comment" : "Message from LocalPasswordKit; see KitText.translate.",
       "extractionState" : "manual",
@@ -1957,6 +2517,18 @@
         }
       }
     },
+    "That previous password is gone." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esa contraseña anterior ya no existe."
+          }
+        }
+      }
+    },
     "That two-factor key was not recognized. Paste the setup key or the otpauth:// link the site shows." : {
       "comment" : "Message from LocalPasswordKit; see KitText.translate.",
       "extractionState" : "manual",
@@ -1989,6 +2561,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La hora del reloj no es válida."
+          }
+        }
+      }
+    },
+    "The CSV file is plain text. Anyone who opens it can read every password. The spreadsheet version stops formulas from running, but other password managers may keep the extra apostrophes." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El archivo CSV es texto sin cifrar. Cualquiera que lo abra puede leer todas las contraseñas. La versión para hoja de cálculo impide que se ejecuten fórmulas, pero otros gestores de contraseñas pueden conservar los apóstrofos añadidos."
+          }
+        }
+      }
+    },
+    "The current password moves to Previous passwords. Change it on the website too." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La contraseña actual pasa a Contraseñas anteriores. Cámbiala también en el sitio web."
           }
         }
       }
@@ -2219,6 +2811,16 @@
         }
       }
     },
+    "The vault gets a new passphrase and a new recovery key. The old passphrase, the old recovery key and the backups made with them stop working." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La bóveda recibe una nueva frase de contraseña y una nueva clave de recuperación. La frase de contraseña anterior, la clave de recuperación anterior y las copias de seguridad hechas con ellas dejan de funcionar."
+          }
+        }
+      }
+    },
     "The vault is locked. Unlock it and try again." : {
       "comment" : "Message from LocalPasswordKit; see KitText.translate.",
       "extractionState" : "manual",
@@ -2241,6 +2843,18 @@
         }
       }
     },
+    "There are no logins to export." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay inicios de sesión que exportar."
+          }
+        }
+      }
+    },
     "There is no vault on this iPhone yet. Open Local Password to create one or bring one over." : {
       "localizations" : {
         "es" : {
@@ -2259,6 +2873,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Estas exclusiones no dejan caracteres. Activa un tipo de carácter o quita una exclusión."
+          }
+        }
+      }
+    },
+    "This backup was made with another passphrase" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta copia de seguridad se hizo con otra frase de contraseña"
           }
         }
       }
@@ -2291,6 +2915,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Este inicio de sesión tiene una llave de acceso, así que la contraseña puede quedar vacía."
+          }
+        }
+      }
+    },
+    "This login has only a passkey, so there is no password to copy." : {
+      "comment" : "Message from LocalPasswordKit; see KitText.translate.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este inicio de sesión solo tiene una llave de acceso, así que no hay contraseña que copiar."
           }
         }
       }
@@ -2427,6 +3063,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Activar el desbloqueo con Face ID"
+          }
+        }
+      }
+    },
+    "Turn on Face ID unlock again below." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vuelve a activar el desbloqueo con Face ID más abajo."
           }
         }
       }
@@ -2583,6 +3229,16 @@
         }
       }
     },
+    "Use again" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volver a usar"
+          }
+        }
+      }
+    },
     "Use at least %lld characters for the passphrase." : {
       "comment" : "Message from LocalPasswordKit; see KitText.translate.",
       "extractionState" : "manual",
@@ -2631,6 +3287,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Usar esta contraseña"
+          }
+        }
+      }
+    },
+    "Use this previous password again?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Volver a usar esta contraseña anterior?"
           }
         }
       }
@@ -2813,6 +3479,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tus inicios de sesión se quedan en una bóveda cifrada en este iPhone. Sin cuenta, sin servidor y sin rastreo."
+          }
+        }
+      }
+    },
+    "Your other devices will ask for the new passphrase at their next sync." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tus otros dispositivos pedirán la nueva frase de contraseña en su próxima sincronización."
           }
         }
       }

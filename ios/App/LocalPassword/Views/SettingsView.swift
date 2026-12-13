@@ -14,6 +14,14 @@ struct SettingsView: View {
     @State private var askingOtherPassphrase = false
     @State private var sending = false
     @State private var receiving = false
+    @State private var changingPassphrase = false
+    @State private var choosingMergeFile = false
+    @State private var fileToMerge: PickedFile?
+    @State private var choosingCsv = false
+    @State private var confirmCsvExport = false
+    @State private var csvDocument: CsvDocument?
+    @State private var exportingCsv = false
+    @State private var importMessage: String?
 
     var body: some View {
         @Bindable var model = model
@@ -71,6 +79,50 @@ struct SettingsView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Keeps your devices in step through a folder in Files that iCloud Drive, Syncthing or a similar app shares. Each device writes its own encrypted file there. The passphrase never leaves this iPhone.")
                         MessageText(text: model.syncStatus, isError: false)
+                    }
+                }
+                Section {
+                    Button("Change passphrase") { changingPassphrase = true }
+                        .disabled(model.isReadOnly)
+                    NavigationLink("Backups") { BackupsView() }
+                } header: {
+                    Text("Passphrase and backups")
+                } footer: {
+                    Text("Changing the passphrase also gives you a new recovery key.")
+                }
+                Section {
+                    Button("Add logins from a vault file") { choosingMergeFile = true }
+                        .disabled(model.isReadOnly)
+                        .fileImporter(isPresented: $choosingMergeFile, allowedContentTypes: [.localPasswordVault, .data]) { result in
+                            if case .success(let url) = result { fileToMerge = PickedFile(url: url) }
+                        }
+                    Button("Import a CSV file") { choosingCsv = true }
+                        .disabled(model.isReadOnly)
+                        .fileImporter(isPresented: $choosingCsv, allowedContentTypes: [.commaSeparatedText, .plainText]) { result in
+                            guard case .success(let url) = result else { return }
+                            do {
+                                let (report, skipped) = try model.importCsv(from: url)
+                                importMessage = ImportSummary.text(report, skipped: skipped)
+                                    + " " + String(localized: "Delete the CSV file now: it is not encrypted.")
+                            } catch {
+                                importMessage = error.displayText
+                            }
+                        }
+                    Button("Export as CSV") { confirmCsvExport = true }
+                        .disabled(model.items.isEmpty)
+                        .fileExporter(isPresented: $exportingCsv, document: csvDocument, contentType: .commaSeparatedText,
+                                      defaultFilename: "Local Password.csv") { result in
+                            if case .success = result {
+                                importMessage = String(localized: "Exported as CSV. Delete the file when you no longer need it.")
+                            }
+                            csvDocument = nil
+                        }
+                } header: {
+                    Text("Import and export")
+                } footer: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("A CSV file from another password manager or browser adds its logins here. A CSV export is not encrypted: anyone with the file can read every password.")
+                        MessageText(text: importMessage, isError: false)
                     }
                 }
                 Section {
@@ -148,6 +200,31 @@ struct SettingsView: View {
             .sheet(isPresented: $receiving) {
                 ReceiveVaultView(replacing: true)
             }
+            .sheet(isPresented: $changingPassphrase) {
+                NavigationStack { CreateVaultView(changing: true) }
+            }
+            .sheet(item: $fileToMerge) { picked in
+                OpenVaultFileView(url: picked.url, onMerged: { report in
+                    importMessage = ImportSummary.text(report)
+                })
+            }
+            .confirmationDialog("Export every password unencrypted?", isPresented: $confirmCsvExport,
+                                titleVisibility: .visible) {
+                Button("Export CSV") { exportCsv(safe: false) }
+                Button("Export CSV for a spreadsheet") { exportCsv(safe: true) }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("The CSV file is plain text. Anyone who opens it can read every password. The spreadsheet version stops formulas from running, but other password managers may keep the extra apostrophes.")
+            }
+        }
+    }
+
+    private func exportCsv(safe: Bool) {
+        do {
+            csvDocument = try model.exportCsv(spreadsheetSafe: safe)
+            exportingCsv = true
+        } catch {
+            importMessage = error.displayText
         }
     }
 

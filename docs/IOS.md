@@ -57,6 +57,15 @@ own folder.
   The app switcher shows a cover instead of the logins.
 - **Copies** stay on the iPhone (no Universal Clipboard) and expire after 30 seconds by
   default; locking clears a copy the app made.
+- **Backups** (Settings → Backups), as on Android: a copy of the vault file before the first
+  change each day, and one before opening another vault file, adding logins from one, a CSV
+  import or a restore. Ten daily copies and ten others are kept, encrypted and left out of
+  iCloud and computer backups. Restore backs up the current vault first. A copy made with
+  another passphrase asks for that passphrase or its recovery key.
+- **Change passphrase** (Settings) checks the current passphrase or recovery key, then seals
+  the logins with a new passphrase, a new recovery key and a new data key, as on the other
+  apps. Backups sealed like the old file are deleted so the old passphrase opens nothing, and
+  Face ID unlock is turned off because it held the old data key.
 
 ## Getting a vault onto the iPhone
 
@@ -97,6 +106,7 @@ All of these stay offline:
 | 3 | The sync folder and Wi-Fi transfer (both done). | Shared vectors, plus a sync and a transfer with the computer and Android apps. |
 | 4 | Two-step codes in the app (done), and AutoFill for passwords and two-step codes in Safari and other apps (written; needs a signed build). | `swift test` against `totp_vectors.json` and the site-match cases; CI builds the app with the extension; then TestFlight. |
 | 5 | Passkeys on iPhone (written; needs a signed build): signing ported and checked against `passkey_signing_vectors.json`; the extension saves new passkeys and signs in with them. Then Safari on the Mac, through the same kind of extension. | `swift test` against the shared signing vectors; CI builds the extension and checks it declares passkeys; then TestFlight, webauthn.io and demo.yubico.com, as for Android. |
+| 6 | Parity with the other apps: change passphrase, backups and restore, adding logins from a vault file, CSV import and export, duplicate, password history with Use again, sort and category filter, and deleting a passkey (done); then recovery words entries, the breach check, Get set up and Security checkup, and About, Report a problem and Tell a friend. | `swift test` against `import_vectors.json` and `csv_export_vectors.json`; the walkthrough in the Simulator. |
 
 The first App Store release comes after phase 5, so the iPhone app and Safari
 passkeys ship together. TestFlight builds come earlier, for testing only.

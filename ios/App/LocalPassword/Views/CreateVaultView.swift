@@ -1,12 +1,16 @@
 import LocalPasswordKit
 import SwiftUI
 
-/// Choose a passphrase, write down the recovery key, then type two of its words back.
+/// Choose a passphrase, write down the recovery key, then type two of its words back. With
+/// `changing`, it first asks for the current passphrase and gives the open vault new keys.
 struct CreateVaultView: View {
     @Environment(AppModel.self) private var model
-    private enum Step { case passphrase, recovery, check }
+    @Environment(\.dismiss) private var dismiss
+    private enum Step { case current, passphrase, recovery, check }
 
-    @State private var step = Step.passphrase
+    let changing: Bool
+    @State private var step: Step
+    @State private var current = ""
     @State private var passphrase = ""
     @State private var again = ""
     @State private var showPassphrase = false
@@ -16,17 +20,61 @@ struct CreateVaultView: View {
     @State private var working = false
     @State private var error: String?
 
+    init(changing: Bool = false) {
+        self.changing = changing
+        _step = State(initialValue: changing ? .current : .passphrase)
+    }
+
     var body: some View {
         Form {
             switch step {
+            case .current: currentStep
             case .passphrase: passphraseStep
             case .recovery: recoveryStep
             case .check: checkStep
             }
         }
-        .navigationTitle("Create a vault")
+        .navigationTitle(changing ? "Change passphrase" : "Create a vault")
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(working)
+        .interactiveDismissDisabled(working)
+    }
+
+    // MARK: Current passphrase
+
+    @ViewBuilder private var currentStep: some View {
+        Section {
+            Text("The vault gets a new passphrase and a new recovery key. The old passphrase, the old recovery key and the backups made with them stop working.")
+                .foregroundStyle(.secondary)
+        }
+        Section {
+            SecureField("Current passphrase or recovery key", text: $current)
+                .textContentType(.password)
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+                .accessibilityIdentifier("currentPassphrase")
+        } footer: {
+            MessageText(text: error)
+        }
+        Section {
+            if working {
+                ProgressView()
+            } else {
+                Button("Continue") {
+                    working = true
+                    error = nil
+                    Task {
+                        if await model.opensThisVault(current) {
+                            step = .passphrase
+                        } else {
+                            error = KitText.translate(VaultError.wrongSecret.message)
+                        }
+                        working = false
+                    }
+                }
+                .disabled(current.isEmpty)
+            }
+        }
     }
 
     // MARK: Passphrase
@@ -145,10 +193,10 @@ struct CreateVaultView: View {
             if working {
                 HStack {
                     ProgressView()
-                    Text("Creating the vault…").padding(.leading, 8)
+                    Text(changing ? "Changing the passphrase…" : "Creating the vault…").padding(.leading, 8)
                 }
             } else {
-                Button("Create vault", action: create)
+                Button(changing ? "Change passphrase" : "Create vault", action: create)
                     .accessibilityIdentifier("createVaultButton")
                     .disabled(answers.contains { $0.trimmingCharacters(in: .whitespaces).isEmpty })
                 Button("Show the recovery key again") { step = .recovery }
@@ -165,7 +213,12 @@ struct CreateVaultView: View {
         error = nil
         Task {
             do {
-                try await model.create(passphrase: passphrase, recoveryKey: recoveryKey)
+                if changing {
+                    try await model.changePassphrase(current: current, passphrase: passphrase, recoveryKey: recoveryKey)
+                    dismiss()
+                } else {
+                    try await model.create(passphrase: passphrase, recoveryKey: recoveryKey)
+                }
             } catch {
                 self.error = error.displayText
             }

@@ -1,11 +1,14 @@
+import LocalPasswordKit
 import SwiftUI
 
-/// Asks for the passphrase or recovery key of a vault file, then makes it this iPhone's vault.
+/// Asks for the passphrase or recovery key of a vault file, then makes it this iPhone's vault,
+/// or with `onMerged` adds its logins to this one.
 struct OpenVaultFileView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     let url: URL
     var replacing = false
+    var onMerged: ((MergeReport) -> Void)?
     @State private var secret = ""
     @State private var working = false
     @State private var error: String?
@@ -15,7 +18,10 @@ struct OpenVaultFileView: View {
             Form {
                 Section {
                     Text(url.lastPathComponent).font(.headline)
-                    if replacing {
+                    if onMerged != nil {
+                        Text("Its logins are added to this vault. Logins with the same name and password are combined; nothing here is removed.")
+                            .foregroundStyle(.secondary)
+                    } else if replacing {
                         Text("This replaces the vault on this iPhone. Export it first if you want to keep a copy.")
                             .foregroundStyle(.secondary)
                     }
@@ -31,7 +37,7 @@ struct OpenVaultFileView: View {
                     MessageText(text: error)
                 }
             }
-            .navigationTitle("Open vault file")
+            .navigationTitle(onMerged != nil ? "Add logins from a vault file" : "Open vault file")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -41,7 +47,7 @@ struct OpenVaultFileView: View {
                     if working {
                         ProgressView()
                     } else {
-                        Button("Open", action: open).disabled(secret.isEmpty)
+                        Button(onMerged != nil ? "Add" : "Open", action: open).disabled(secret.isEmpty)
                     }
                 }
             }
@@ -64,7 +70,11 @@ struct OpenVaultFileView: View {
         error = nil
         Task {
             do {
-                try await model.importVault(from: url, secret: secret)
+                if let onMerged {
+                    onMerged(try await model.mergeVault(from: url, secret: secret))
+                } else {
+                    try await model.importVault(from: url, secret: secret)
+                }
                 dismiss()
             } catch {
                 self.error = error.displayText

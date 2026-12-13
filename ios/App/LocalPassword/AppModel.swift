@@ -129,6 +129,7 @@ final class AppModel {
         let opened = try await Task.detached(priority: .userInitiated) {
             try Vault.open(secret: secret, file: file)
         }.value
+        VaultBackups.make(.beforeImport)
         try VaultFile.write(file)
         turnOffBiometrics()
         // Replaced on purpose: the next sync merges it instead of deleting what it lacks.
@@ -185,10 +186,143 @@ final class AppModel {
             throw VaultError.invalid(
                 String(localized: "This vault was made by an older version and opens read only. Open it once in the computer app to add a recovery key, then copy it here again."))
         }
+        VaultBackups.makeDailyIfDue()
         try VaultFile.write(try Vault.save(vault, items: next))
         fileSeen = VaultFile.fingerprint()
         items = next
         scheduleSync()
+    }
+
+    func duplicate(name: String) throws -> String {
+        guard let item = item(named: name) else { throw VaultError.invalid("That login is gone.") }
+        let next = try VaultActions.duplicate(items, item)
+        try save(next)
+        return next[0].name
+    }
+
+    func restorePassword(name: String, index: Int) throws {
+        guard let item = item(named: name) else { throw VaultError.invalid("That login is gone.") }
+        try save(VaultActions.restorePassword(items, item, index: index))
+    }
+
+    func deletePasskey(loginName: String, credentialId: String) throws {
+        try save(VaultActions.deletePasskey(items, loginName: loginName, credentialId: credentialId))
+    }
+
+    // MARK: Sorting
+
+    var sortMode: SavedSort {
+        get { storedSort }
+        set {
+            storedSort = newValue
+            defaults.set(newValue.rawValue, forKey: "savedSort")
+        }
+    }
+
+    private var storedSort = SavedSort(rawValue: UserDefaults.standard.string(forKey: "savedSort") ?? "") ?? .attention
+
+    // MARK: Importing and exporting
+
+    /// Adds the logins of another vault file to this one. Logins with the same name and password
+    /// are combined; the same name with another password is added as "name (imported)".
+    func mergeVault(from url: URL, secret: String) async throws -> MergeReport {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        let file = Array(try Data(contentsOf: url))
+        let other = try await Task.detached(priority: .userInitiated) {
+            try Vault.open(secret: secret, file: file)
+        }.value
+        let (merged, report) = VaultActions.merge(items, other.items)
+        VaultBackups.make(.beforeMerge)
+        try save(merged)
+        return report
+    }
+
+    /// Adds the logins in a CSV file from another password manager or browser.
+    func importCsv(from url: URL) throws -> (MergeReport, [SkippedRow]) {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        let data = try Data(contentsOf: url)
+        guard data.count <= 20 * 1024 * 1024 else { throw VaultError.invalid(String(localized: "That CSV file is too large.")) }
+        guard let text = String(data: data, encoding: .utf8) else {
+            throw VaultError.invalid(String(localized: "That CSV file is not UTF-8 text. Export it again as UTF-8."))
+        }
+        let parsed = try VaultActions.readCsv(text)
+        let (merged, report) = VaultActions.merge(items, parsed.items)
+        VaultBackups.make(.beforeCsvImport)
+        try save(merged)
+        return (report, parsed.skipped)
+    }
+
+    /// The logins as plaintext CSV. Anyone who gets this file can read every password.
+    func exportCsv(spreadsheetSafe: Bool) throws -> CsvDocument {
+        CsvDocument(text: try VaultActions.formatCsv(items, spreadsheetSafe: spreadsheetSafe))
+    }
+
+    // MARK: Passphrase and backups
+
+    /// Checks `current` opens this vault, then seals the logins with a new passphrase, recovery
+    /// key and data key. Backups sealed like the old file are deleted, and Face ID is turned off
+    /// because it holds the old data key.
+    func changePassphrase(current: String, passphrase: String, recoveryKey: String) async throws {
+        guard let opened = vault else { throw VaultError.readOnly }
+        let old = try VaultFile.read()
+        let checked = try await Task.detached(priority: .userInitiated) {
+            try Vault.open(secret: current, file: old)
+        }.value
+        guard checked.dataKey == opened.dataKey else { throw VaultError.wrongSecret }
+        let keep = items
+        let created = try await Task.detached(priority: .userInitiated) {
+            try Vault.create(passphrase: passphrase, recoveryKey: recoveryKey, items: keep)
+        }.value
+        try VaultFile.write(created.file)
+        try? FileManager.default.removeItem(at: VaultFile.previousURL)
+        VaultBackups.removeSealedLike(old)
+        let hadBiometrics = biometricsEnabled
+        turnOffBiometrics()
+        show(created.vault)
+        var parts = [String(localized: "Passphrase changed. Use the new recovery key from now on.")]
+        if hadBiometrics { parts.append(String(localized: "Turn on Face ID unlock again below.")) }
+        if syncOn {
+            parts.append(String(localized: "Your other devices will ask for the new passphrase at their next sync."))
+        }
+        notice = parts.joined(separator: " ")
+    }
+
+    /// Whether `secret` opens the vault this iPhone has unlocked.
+    func opensThisVault(_ secret: String) async -> Bool {
+        guard let opened = vault, let file = try? VaultFile.read() else { return false }
+        let checked = try? await Task.detached(priority: .userInitiated) {
+            try Vault.open(secret: secret, file: file)
+        }.value
+        return checked?.dataKey == opened.dataKey
+    }
+
+    /// Puts a backup back. The current vault is copied first, so this can be undone. A copy made
+    /// with another passphrase needs that passphrase or its recovery key.
+    func restoreBackup(_ backup: VaultBackups.Backup, secret: String?) async throws {
+        guard let opened = vault else { throw VaultError.readOnly }
+        let file = Array(try Data(contentsOf: backup.url))
+        let restored: OpenVault
+        if let secret, !secret.isEmpty {
+            restored = try await Task.detached(priority: .userInitiated) {
+                try Vault.open(secret: secret, file: file)
+            }.value
+        } else {
+            restored = try Vault.open(dataKey: opened.dataKey, file: file)
+        }
+        VaultBackups.make(.beforeRestore)
+        try VaultFile.write(file)
+        if restored.dataKey != opened.dataKey { turnOffBiometrics() }
+        // Restored on purpose: the next sync merges it instead of deleting what it lacks.
+        SyncFolder.settings = FolderSync.forgetBase(SyncFolder.settings)
+        show(restored)
+    }
+
+    /// Whether a backup opens with the data key this vault is unlocked with.
+    func backupOpensNow(_ backup: VaultBackups.Backup) -> Bool {
+        guard let opened = vault, let data = try? Data(contentsOf: backup.url) else { return false }
+        return (try? Vault.open(dataKey: opened.dataKey, file: Array(data))) != nil
     }
 
     func copy(_ text: String) {
