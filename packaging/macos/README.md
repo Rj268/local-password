@@ -24,6 +24,22 @@ Build each architecture on a Mac of that architecture. GitHub Actions uses separ
 
 The workflow tests the shared desktop code, creates an `.app`, checks native-library architecture and portability, verifies bundle integrity, creates and mounts the DMG read-only, and runs a synthetic save/unlock and UI smoke test from the mounted application. It then records a signed GitHub attestation of where the DMG was built (see [Checking a download](../../SECURITY.md#checking-a-download)). Build artifacts include the DMG, checksum, and verification reports. It does not publish a GitHub release automatically.
 
+### AutoFill extension (Safari passkeys)
+
+`packaging/macos/autofill/build.sh` builds `LocalPasswordAutoFill.appex`, an
+AutoFill credential provider for macOS 14 and later, into `Contents/PlugIns`.
+It lets Safari and other Mac apps use the vault's passkeys and logins by asking
+the running app over the app group socket; it never reads the vault
+([PASSKEYS.md](../../docs/PASSKEYS.md#safari-and-other-mac-apps)). The build
+compiles a small check program from the same Swift files, runs
+`tools/check_autofill_bridge.py` against the real Python listener, and checks
+the extension with `pluginkit`. Release signing needs a Developer ID
+provisioning profile for `app.localpassword.desktop.autofill`
+([CODE_SIGNING.md](../../docs/CODE_SIGNING.md#6-the-autofill-provisioning-profile));
+without it the signed app leaves the extension out. The extension's own
+minimum (14.0) is checked separately from the app's, so the Monterey build can
+carry it.
+
 ### Intel Monterey candidate
 
 The separate **Build Intel Mac Monterey DMG** workflow uses conda-forge's native

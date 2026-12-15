@@ -68,6 +68,9 @@ jobs:
           NOTARY_KEY: ${{ secrets.NOTARY_KEY }}
           NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
           NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
+          # The AutoFill extension's Developer ID provisioning profile (packaging/macos/README.md).
+          MACOS_AUTOFILL_PROFILE: ${{ secrets.MACOS_AUTOFILL_PROFILE }}
+          LOCALPASSWORD_REQUIRE_AUTOFILL: ${{ startsWith(github.ref, 'refs/tags/v') && '1' || '' }}
         run: |
           # ctypes and PyInstaller must resolve the conda libraries while building.
           # The mounted-app test clears this variable and still checks portability.

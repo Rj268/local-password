@@ -1190,6 +1190,18 @@ class SettingsPage:
         browser_hint.set_line_wrap(True)
         browser_hint.get_style_context().add_class("hint")
         browser.pack_start(browser_hint, False, False, 0)
+        if sys.platform == "darwin":
+            system_hint = gtk.Label(
+                label=_(
+                    "On a Mac, Safari and other apps can use your passkeys and logins too: turn on "
+                    "Local Password in System Settings, General, AutoFill & Passwords (macOS 14 or later). "
+                    "Keep this app open; you approve each request here."
+                ),
+                xalign=0,
+            )
+            system_hint.set_line_wrap(True)
+            system_hint.get_style_context().add_class("hint")
+            browser.pack_start(system_hint, False, False, 0)
         browser_row = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=8)
         self.browser_setup_button = gtk.Button(label=_("Set up browser fill"))
         self.browser_remove_button = gtk.Button(label=_("Remove"))

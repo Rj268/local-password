@@ -33,7 +33,7 @@ typed password today.
 | Release | What ships | Platforms |
 | --- | --- | --- |
 | 1.38.0 | This vault format in both apps, with merge and the shared vectors. Android creates and uses passkeys through Credential Manager. Both apps list passkeys on their logins and can delete them. The browser extension creates and uses passkeys through the desktop app, after the user turns passkeys on and grants the extension access to all websites. | Android 14 and later; Chrome, Edge, Brave and Firefox on Windows, macOS and Linux |
-| With the iPhone app | Passkeys on iPhone (the extension is written; see [IOS.md](IOS.md#passkeys-on-iphone)) and in Safari, through an AutoFill credential provider extension written in Swift (iOS 17 and macOS 14 and later). The same extension makes Local Password a passkey provider for other Mac apps too. Released together with the first iPhone release, because both need the same Swift code (see [IOS.md](IOS.md)). | iPhone; Safari and other apps on macOS |
+| With the iPhone app | Passkeys on iPhone (see [IOS.md](IOS.md#passkeys-on-iphone)) and in Safari and other Mac apps, through AutoFill credential provider extensions written in Swift (iOS 17 and macOS 14 and later; see [Safari and other Mac apps](#safari-and-other-mac-apps)). Released together with the first iPhone release. | iPhone; Safari and other apps on macOS 14 and later |
 | Later | System-wide passkeys on Windows 11 through its plugin passkey manager API (needs the Microsoft Store package); moving passkeys to and from other managers with the FIDO Credential Exchange Format. Each is decided separately. | |
 
 ## In the vault
@@ -295,7 +295,8 @@ The extension side is in `extensions/shared/`:
 - `popup.html` and `popup.js` hold the **Use Local Password for passkeys** switch. Turning it on asks
   the browser for `optional_host_permissions` (`https://*/*` and
   `http://localhost/*`); turning it off removes them. Safari does not show the
-  switch; Safari gets passkeys with the iPhone app (see Phases).
+  switch; in Safari, passkeys come from the Mac AutoFill extension (see
+  [Safari and other Mac apps](#safari-and-other-mac-apps)).
 - `background.js` registers two content scripts only while that access is
   granted, and unregisters them when it is taken away: `passkeys-page.js` in the
   page's own JavaScript world, which wraps `navigator.credentials.create` and
@@ -315,6 +316,46 @@ The extension side is in `extensions/shared/`:
 - `extensions/test-passkeys.cjs` tests these pieces in Node, and
   `extensions/e2e/passkeys.test.cjs` loads the extension in real Chromium,
   creates a passkey on a test page, signs in and checks the signature.
+
+## Safari and other Mac apps
+
+The Mac app carries a second extension, `LocalPasswordAutoFill.appex`
+(`app.localpassword.desktop.autofill`, macOS 14 and later), in
+`Contents/PlugIns`. It is an AutoFill credential provider: once the user turns
+on **Local Password** in **System Settings → General → AutoFill & Passwords**,
+macOS offers it in Safari's passkey and password sheet, in Chrome on the Mac,
+and in other apps' sign-in forms. Its code is in `packaging/macos/autofill/`.
+
+- **It never reads the vault.** The extension is sandboxed and the vault stays
+  in the app's own folder. It sends each request to the running desktop app
+  over the same local socket as the Safari web extension, in the app group
+  folder `<Team ID>.app.localpassword`. The app shows the site and account,
+  asks for the passphrase or recovery key when locked, and waits for approval,
+  exactly as for the browser extension. If the app is not open, the extension
+  says so and the request goes back to macOS.
+- **Only that socket accepts these requests.** They are protocol version 3:
+  `system-passkey-get` and `system-passkey-create`. The listener for the
+  browser helper refuses them.
+- **macOS makes the client data.** It passes the SHA-256 of the client data,
+  and the app signs that hash with the site's relying-party ID. The app never
+  builds client data from an extension message. The relying-party ID must be a
+  lowercase host that is not a public suffix.
+- **Replies are checked on both sides.** The app answers with the credential
+  ID, user handle, authenticator data and signature (or the attestation object
+  for a new passkey), all base64url; the extension drops any reply for another
+  site or with missing or extra fields.
+- **Passwords too.** For a password fill, the extension asks with the
+  browser-fill message (`fill`) and the site's `https` origin. Plain `http`
+  pages get nothing.
+- **Signing.** The AutoFill entitlement is restricted: release builds embed a
+  Developer ID provisioning profile for `app.localpassword.desktop.autofill`
+  (the `MACOS_AUTOFILL_PROFILE` secret; see
+  [CODE_SIGNING.md](CODE_SIGNING.md#6-the-autofill-provisioning-profile)).
+  Without it, `sign.sh` leaves the extension out, and tag builds fail instead.
+- **Tests.** `tests/test_macos_autofill.py` checks the message keys, texts,
+  plist and signing wiring; the macOS workflows compile the extension, check it
+  with `pluginkit`, and run `tools/check_autofill_bridge.py`, which sends real
+  requests from the Swift code to the Python listener.
 
 ## Checking the site
 

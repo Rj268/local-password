@@ -100,6 +100,31 @@ Apple does not accept the disk image. A downloaded DMG then opens without the
 steps, and `packaging/macos/load_certificate.sh` puts the certificate in a
 throwaway keychain that the job deletes when it ends.
 
+### 6. The AutoFill provisioning profile
+
+The Mac app's AutoFill extension (passkeys and logins in Safari and other Mac
+apps) uses a restricted entitlement, so Apple requires a provisioning profile
+for it. Once:
+
+1. At [Identifiers](https://developer.apple.com/account/resources/identifiers/list),
+   click **+**, choose **App IDs → App**, platform **macOS**, an explicit Bundle
+   ID `app.localpassword.desktop.autofill`, and tick **AutoFill Credential
+   Provider**. Save.
+2. At [Profiles](https://developer.apple.com/account/resources/profiles/list),
+   click **+**, choose **Distribution → Developer ID**, pick that App ID and
+   your Developer ID Application certificate, name it, and download the
+   `.provisionprofile` file.
+3. Copy it as text: on a Mac `base64 -i file.provisionprofile | pbcopy`; on
+   Windows PowerShell
+   `[Convert]::ToBase64String([IO.File]::ReadAllBytes("file.provisionprofile")) | Set-Clipboard`.
+4. Add it to the `macos-release` environment as `MACOS_AUTOFILL_PROFILE`.
+
+The profile is not secret, but it goes in the environment with the rest so
+only release builds use it. `sign.sh` checks that it is for
+`<Team ID>.app.localpassword.desktop.autofill` and allows AutoFill. Without it,
+release builds from `main` leave the extension out with a warning, and tag
+builds fail. A profile expires after some years; renew it the same way.
+
 The README, the website's download cards, the user guide,
 `packaging/macos/README.md` and the release text in `tools/draft_release.py`
 say the Mac builds are signed. If signing ever stops, change them back.

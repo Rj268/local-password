@@ -2,8 +2,9 @@ import CryptoKit
 import Darwin
 import Foundation
 
-/// Asks the running Local Password app for one login, over the Unix socket the app keeps in
-/// the app group folder it shares with this extension.
+/// Asks the running Local Password app for one login (Safari extension) or one passkey
+/// (AutoFill extension), over the Unix socket the app keeps in the app group folder it shares
+/// with both extensions.
 ///
 /// It speaks what browser_bridge.py speaks, which is Python's multiprocessing.connection:
 /// every message is a frame with a 4-byte big-endian length, and both sides first prove they
@@ -25,6 +26,11 @@ struct BridgeClient {
     let folder: URL
 
     func fill(origin: String) -> [String: Any] {
+        ask(["version": 1, "action": "fill", "origin": origin]) { Self.check($0, origin: origin) }
+    }
+
+    /// Send [message] to the app and return what [check] makes of its reply, or an error.
+    func ask(_ message: [String: Any], check: (Data) -> [String: Any]) -> [String: Any] {
         guard let key = readKey() else { return Self.failure("app_not_running") }
         let connection: Connection
         do {
@@ -37,8 +43,7 @@ struct BridgeClient {
             try connection.setTimeout(seconds: Self.handshakeSeconds)
             try Handshake.answer(connection, key: key)
             try Handshake.deliver(connection, key: key)
-            let request = try JSONSerialization.data(
-                withJSONObject: ["version": 1, "action": "fill", "origin": origin], options: [.sortedKeys])
+            let request = try JSONSerialization.data(withJSONObject: message, options: [.sortedKeys])
             guard request.count <= Self.maxRequest else { return Self.failure("request_failed") }
             try connection.send(request)
         } catch {
@@ -46,7 +51,7 @@ struct BridgeClient {
         }
         do {
             try connection.setTimeout(seconds: Self.replySeconds)
-            return Self.check(try connection.receive(limit: Self.maxResponse), origin: origin)
+            return check(try connection.receive(limit: Self.maxResponse))
         } catch BridgeError.timedOut {
             return Self.failure("timed_out")
         } catch {

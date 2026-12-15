@@ -107,7 +107,7 @@ All of these stay offline:
 | 2 | The app: create a vault (passphrase and recovery key), unlock, Face ID, auto-lock, list, search, add, edit, delete, generator, copy with clipboard expiry, open a vault file (also from AirDrop, Files and Mail), export. English and Spanish. | `swift test` for the shared rules (generator, passphrase rule, edits) against the shared vectors; CI builds the app and walks through it in a Simulator (create a vault, add a login, lock, unlock) with screenshots, and fails if a text has no Spanish translation; then a TestFlight build on the maintainer's iPhone. |
 | 3 | The sync folder and Wi-Fi transfer (both done). | Shared vectors, plus a sync and a transfer with the computer and Android apps. |
 | 4 | Two-step codes in the app (done), and AutoFill for passwords and two-step codes in Safari and other apps (written; needs a signed build). | `swift test` against `totp_vectors.json` and the site-match cases; CI builds the app with the extension; then TestFlight. |
-| 5 | Passkeys on iPhone (written; needs a signed build): signing ported and checked against `passkey_signing_vectors.json`; the extension saves new passkeys and signs in with them. Then Safari on the Mac, through the same kind of extension. | `swift test` against the shared signing vectors; CI builds the extension and checks it declares passkeys; then TestFlight, webauthn.io and demo.yubico.com, as for Android. |
+| 5 | Passkeys on iPhone: signing ported and checked against `passkey_signing_vectors.json`; the extension saves new passkeys and signs in with them. Then Safari on the Mac, through the same kind of extension in the Mac app ([PASSKEYS.md](PASSKEYS.md#safari-and-other-mac-apps)). | `swift test` against the shared signing vectors; CI builds the extension and checks it declares passkeys; then TestFlight, webauthn.io and demo.yubico.com, as for Android. |
 | 6 | Parity with the other apps: change passphrase, backups and restore, adding logins from a vault file, CSV import and export, duplicate, password history with Use again, sort and category filter, deleting a passkey, recovery words entries, the opt-in breach check, Get set up and Security checkup, and Report a problem and Tell a friend (done). | `swift test` against `import_vectors.json`, `csv_export_vectors.json`, `recovery_words_vectors.json`, the strength corpus and the breach vectors; the walkthrough in the Simulator. |
 
 The first App Store release comes after phase 5, so the iPhone app and Safari
@@ -155,9 +155,9 @@ fails if one has no Spanish translation.
 
 ## Open questions
 
-- **Mac passkeys:** the Mac app is not sandboxed and keeps its vault in its own
-  folder. An AutoFill extension is sandboxed, so it needs the vault in a place
-  both can reach. This is decided in phase 5, after the iPhone extension works.
+- **Mac passkeys (decided):** the Mac AutoFill extension does not read the
+  vault. It asks the running desktop app over the app group socket, and the app
+  unlocks, asks for approval and signs ([PASSKEYS.md](PASSKEYS.md#safari-and-other-mac-apps)).
 - **App Store listing:** the description, keywords and screenshots; the privacy answer is
   in "Privacy manifest" below.
 - **AutoFill memory:** an AutoFill extension gets much less memory than the app, and

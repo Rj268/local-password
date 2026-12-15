@@ -34,8 +34,10 @@ fi
 test -s "$BUILD/THIRD_PARTY_NOTICES.txt"
 $PYTHON -m PyInstaller --noconfirm --clean --distpath "$OUT" --workpath "$BUILD/pyinstaller" packaging/macos/LocalPassword.spec
 APP="$OUT/Local Password.app"
-# The Safari extension goes inside the app (see packaging/macos/safari/build.sh).
+# The Safari extension goes inside the app (see packaging/macos/safari/build.sh), and so does
+# the AutoFill extension for passkeys in Safari and other apps (packaging/macos/autofill/build.sh).
 PYTHON="$PYTHON" bash packaging/macos/safari/build.sh "$APP"
+PYTHON="$PYTHON" bash packaging/macos/autofill/build.sh "$APP"
 $PYTHON packaging/macos/verify_bundle.py "$APP" "$ARCH" "$OUT/bundle-verification.json"
 # Release builds with the Developer ID certificate loaded (load_certificate.sh) are signed here.
 if [ -n "${MACOS_SIGN_IDENTITY:-}" ]; then
