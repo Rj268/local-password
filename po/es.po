@@ -3255,6 +3255,13 @@ msgstr[0] "Opcional: este inicio de sesión tiene {count} llave de acceso. Elimi
 msgstr[1] "Opcional: este inicio de sesión tiene {count} llaves de acceso. Elimina llaves de acceso en sus detalles."
 
 #, python-brace-format
+msgid "Safari or another app on this Mac asks to use a passkey for {origin}. Enter the passphrase or the recovery key."
+msgstr "Safari u otra app de este Mac pide usar una llave de acceso para {origin}. Escribe la frase de contraseña o la clave de recuperación."
+
+msgid "On a Mac, Safari and other apps can use your passkeys and logins too: turn on Local Password in System Settings, General, AutoFill & Passwords (macOS 14 or later). Keep this app open; you approve each request here."
+msgstr "En un Mac, Safari y otras apps también pueden usar tus llaves de acceso e inicios de sesión: activa Local Password en Ajustes del Sistema, General, Autorrelleno y contraseñas (macOS 14 o posterior). Mantén esta app abierta; apruebas cada solicitud aquí."
+
+#, python-brace-format
 msgid "A browser asks to use a passkey for {origin}. Enter the passphrase or the recovery key."
 msgstr "Un navegador pide usar una llave de acceso para {origin}. Escribe la frase de contraseña o la clave de recuperación."
 

@@ -38,6 +38,21 @@ def minimum_macos(load_commands):
     return max(targets)
 
 
+def declared_minimum_for(path, bundle, app_minimum):
+    """The minimum macOS a binary must meet: its app extension's own, or the app's.
+
+    The AutoFill extension needs macOS 14 and says so in its Info.plist, so a build for older
+    Macs carries it and those Macs simply ignore it.
+    """
+    for parent in path.parents:
+        if parent == bundle:
+            break
+        if parent.suffix == '.appex':
+            with (parent / 'Contents/Info.plist').open('rb') as handle:
+                return version_tuple(plistlib.load(handle)['LSMinimumSystemVersion'])
+    return app_minimum
+
+
 def verify_bundle(bundle, architecture):
     bundle = bundle.resolve()
     with (bundle / 'Contents/Info.plist').open('rb') as handle:
@@ -64,9 +79,11 @@ def verify_bundle(bundle, architecture):
             raise RuntimeError(f'Wrong architecture: {path.relative_to(bundle)}')
         commands = subprocess.check_output(['/usr/bin/otool', '-arch', architecture, '-l', str(path)], text=True)
         target = minimum_macos(commands)
-        highest_target = max(highest_target, target)
-        if target > declared_minimum:
-            raise RuntimeError(f'{path.relative_to(bundle)} requires macOS {target}, above declared {declared_minimum}')
+        allowed = declared_minimum_for(path, bundle, declared_minimum)
+        if allowed == declared_minimum:
+            highest_target = max(highest_target, target)
+        if target > allowed:
+            raise RuntimeError(f'{path.relative_to(bundle)} requires macOS {target}, above declared {allowed}')
         libraries = subprocess.check_output(['/usr/bin/otool', '-L', str(path)], text=True)
         for line in libraries.splitlines()[1:]:
             dependency = line.strip().split(' (', 1)[0]
@@ -81,6 +98,7 @@ def verify_bundle(bundle, architecture):
             'deployment_target_audit': 'passed', 'runtime_test_macos': platform.mac_ver()[0],
             'bundle_signature_integrity': 'passed (ad-hoc; release builds are then signed by sign.sh)',
             'safari_extension': (bundle / 'Contents/PlugIns/LocalPasswordSafari.appex').is_dir(),
+            'autofill_extension': (bundle / 'Contents/PlugIns/LocalPasswordAutoFill.appex').is_dir(),
             'external_build_machine_dependencies': 'none', 'private_file_scan': 'passed'}
 
 

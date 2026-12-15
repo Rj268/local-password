@@ -264,6 +264,28 @@ def sign_in(passkey: dict, request: Get, origin: str, *, user_verified: bool) ->
     return passkey_signing.authentication_response(passkey, client_data, user_verified=user_verified)
 
 
+def system_registration(passkey: dict, *, user_verified: bool) -> dict:
+    """The answer to a create request from macOS: the new credential's ID and attestation object.
+
+    macOS made the client data itself, so a create needs no signature here: it builds the
+    browser's answer from these.
+    """
+    key = passkey_signing.private_key_of(passkey)
+    auth_data = passkey_signing.authenticator_data(
+        passkey["rp_id"], user_verified=user_verified,
+        credential_id=passkey_signing.from_b64url(passkey["credential_id"]), public_key=key.public_key())
+    return {"rp_id": passkey["rp_id"], "credential_id": passkey["credential_id"],
+            "attestation_object": passkey_signing.b64url(passkey_signing.attestation_object(auth_data))}
+
+
+def system_sign_in(passkey: dict, client_data_hash: bytes, *, user_verified: bool) -> dict:
+    """The answer to a sign-in from macOS: the signature over its [client_data_hash]."""
+    auth_data, signature = passkey_signing.assertion(passkey, client_data_hash, user_verified=user_verified)
+    return {"rp_id": passkey["rp_id"], "credential_id": passkey["credential_id"],
+            "user_handle": passkey.get("user_handle", ""),
+            "authenticator_data": passkey_signing.b64url(auth_data), "signature": passkey_signing.b64url(signature)}
+
+
 def client_data_hash(response: dict) -> bytes:
     """SHA-256 of the client data in an answer (for tests and checks)."""
     return hashlib.sha256(passkey_signing.from_b64url(response["response"]["clientDataJSON"])).digest()

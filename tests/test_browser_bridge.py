@@ -104,6 +104,75 @@ class ProtocolTests(unittest.TestCase):
         # A fill never accepts a passkey reply.
         self.assertEqual(bridge.check_response(good, "https://example.com"), {"ok": False, "error": "request_failed"})
 
+    def test_requests_from_macos_are_accepted_only_by_the_app_group_listener(self):
+        hash_ = bridge.b64url(bytes(range(32)))
+        get = {"version": 3, "action": "system-passkey-get", "rp_id": "example.com", "client_data_hash": hash_,
+               "allow": ["AQID"], "user_verification": "preferred"}
+        create = {"version": 3, "action": "system-passkey-create", "rp_id": "login.example.co.uk",
+                  "client_data_hash": hash_, "exclude": [], "user_verification": "required",
+                  "user_name": "ana@example.com", "user_handle": "dXNlci0x"}
+        for message in (get, create):
+            with self.subTest(action=message["action"]):
+                with self.assertRaises(ValueError):
+                    bridge.parse_request(json.dumps(message).encode())
+                request = bridge.parse_request(json.dumps(message).encode(), system=True)
+                self.assertIsInstance(request, bridge.SystemPasskeyRequest)
+                self.assertEqual(request.client_data_hash, bytes(range(32)))
+                self.assertEqual(request.origin, f"https://{message['rp_id']}")
+                self.assertEqual(bridge.message_for(request), message)
+        request = bridge.parse_request(json.dumps(create).encode(), system=True)
+        self.assertEqual((request.user_name, request.user_handle), ("ana@example.com", b"user-1"))
+        # The extension sends unpadded base64url, the form saved passkeys use.
+        for listed in (["AQID="], ["AQ/D"]):
+            with self.subTest(listed=listed), self.assertRaises(ValueError):
+                bridge.parse_request(json.dumps(dict(get, allow=listed)).encode(), system=True)
+
+    def test_malformed_requests_from_macos_are_refused(self):
+        hash_ = bridge.b64url(bytes(32))
+        get = {"version": 3, "action": "system-passkey-get", "rp_id": "example.com", "client_data_hash": hash_,
+               "allow": [], "user_verification": "preferred"}
+        for change in (
+            {"rp_id": "com"}, {"rp_id": "co.uk"}, {"rp_id": "Example.com"}, {"rp_id": "192.168.1.1"},
+            {"rp_id": ""}, {"rp_id": "example.com."}, {"rp_id": 7},
+            {"client_data_hash": bridge.b64url(bytes(31))}, {"client_data_hash": "not base64!"},
+            {"allow": "AQID"}, {"allow": [""]}, {"allow": ["AQID"] * 101},
+            {"user_verification": "always"}, {"version": 2}, {"extra": 1},
+        ):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                bridge.parse_request(json.dumps(dict(get, **change)).encode(), system=True)
+        create = dict(get, action="system-passkey-create", exclude=[], user_name="ana", user_handle="dXNlci0x")
+        del create["allow"]
+        bridge.parse_request(json.dumps(create).encode(), system=True)
+        for change in ({"user_handle": ""}, {"user_handle": bridge.b64url(bytes(65))}, {"user_name": "x" * 257},
+                       {"user_name": None}, {"allow": []}):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                bridge.parse_request(json.dumps(dict(create, **change)).encode(), system=True)
+
+    def test_replies_to_macos_carry_the_parts_for_the_same_site(self):
+        get = bridge.SystemPasskeyRequest("system-passkey-get", "example.com", bytes(32), "preferred", frozenset())
+        good = {"ok": True, "rp_id": "example.com", "credential_id": "AQID", "user_handle": "",
+                "authenticator_data": "AAAA", "signature": "MEUC"}
+        self.assertEqual(bridge.check_response(good, get), good)
+        create = bridge.SystemPasskeyRequest("system-passkey-create", "example.com", bytes(32), "preferred",
+                                             frozenset(), "ana", b"user-1")
+        made = {"ok": True, "rp_id": "example.com", "credential_id": "AQID", "attestation_object": "o2Nm"}
+        self.assertEqual(bridge.check_response(made, create), made)
+        for error in ("passkey_exists", "no_matching_passkey", "cancelled", "unlock_failed"):
+            self.assertEqual(bridge.check_response({"ok": False, "error": error}, get), {"ok": False, "error": error})
+        for reply, request in (
+            (dict(good, rp_id="evil.example"), get),
+            (dict(good, signature=""), get),
+            (dict(good, signature="not base64!"), get),
+            (dict(good, extra=1), get),
+            (made, get),
+            (good, create),
+            (dict(made, credential_id=""), create),
+            ({"ok": True, "origin": "https://example.com", "credential": {}}, get),
+            ({"ok": False, "error": "something else"}, get),
+        ):
+            with self.subTest(reply=reply):
+                self.assertEqual(bridge.check_response(reply, request), {"ok": False, "error": "request_failed"})
+
     def test_a_long_folder_falls_back_to_the_runtime_directory(self):
         with tempfile.TemporaryDirectory() as runtime:
             folder = Path("/" + "x" * 120)
@@ -155,6 +224,26 @@ class BridgeRoundTripTests(unittest.TestCase):
         request = bridge.PasskeyRequest("passkey-create", "https://example.com", {"challenge": "AAEC"})
         reply = bridge.request_app(self.folder, request)
         self.assertEqual(reply, {"ok": True, "origin": "https://example.com", "credential": credential})
+        self.assertEqual(self.calls, [request])
+
+    def test_a_request_from_macos_reaches_the_app_only_through_the_app_group_listener(self):
+        answer = {"ok": True, "rp_id": "example.com", "credential_id": "AQID", "user_handle": "dXNlci0x",
+                  "authenticator_data": "AAAA", "signature": "MEUC"}
+
+        def handle(request):
+            self.calls.append(request)
+            return answer
+
+        request = bridge.SystemPasskeyRequest("system-passkey-get", "example.com", bytes(32), "preferred",
+                                              frozenset({"AQID"}))
+        server = self.serve(handle)
+        self.assertEqual(bridge.request_app(self.folder, request), {"ok": False, "error": "request_failed"})
+        self.assertEqual(self.calls, [])
+        server.stop()
+        system = bridge.BridgeServer(self.folder, handle, system=True)
+        self.assertTrue(system.start())
+        self.addCleanup(system.stop)
+        self.assertEqual(bridge.request_app(self.folder, request), answer)
         self.assertEqual(self.calls, [request])
 
     def test_a_client_without_the_key_is_refused(self):
@@ -290,6 +379,14 @@ class SafariFolderTests(unittest.TestCase):
 
     def test_the_folder_is_the_app_group_named_in_the_bundle(self):
         (self.contents / "PlugIns" / bridge.SAFARI_EXTENSION).mkdir(parents=True)
+        self.write_info({bridge.APP_GROUP_KEY: "ABCDE12345.app.localpassword"})
+        self.assertEqual(
+            bridge.safari_folder(self.contents, self.home),
+            self.home / "Library/Group Containers/ABCDE12345.app.localpassword",
+        )
+
+    def test_the_autofill_extension_alone_also_means_the_app_group_folder(self):
+        (self.contents / "PlugIns" / bridge.AUTOFILL_EXTENSION).mkdir(parents=True)
         self.write_info({bridge.APP_GROUP_KEY: "ABCDE12345.app.localpassword"})
         self.assertEqual(
             bridge.safari_folder(self.contents, self.home),

@@ -29,7 +29,13 @@ import folder_sync
 import random_password_generator as generator
 from theme import app_stylesheet, high_contrast_active
 import vault_sync
-from browser_bridge import BridgeServer, BrowserSession, PasskeyRequest, running_app_safari_folder
+from browser_bridge import (
+    BridgeServer,
+    BrowserSession,
+    PasskeyRequest,
+    SystemPasskeyRequest,
+    running_app_safari_folder,
+)
 from totp import MAX_TOTP_LENGTH, TOTP_KEY, clean_totp, entry_totp, grouped_code, totp_code
 from i18n import _, ngettext
 
@@ -1623,10 +1629,11 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         busy = threading.Lock()
         self._browser_bridge = BridgeServer(vault_path().parent, self._browser_request_from_thread, busy)
         started = self._browser_bridge.start()
-        # The Mac app's Safari extension can only reach its app group folder.
+        # The Mac app's Safari and AutoFill extensions can only reach their app group folder.
+        # Passkey requests from macOS (Safari and other apps) arrive only there.
         safari = running_app_safari_folder()
         if safari is not None:
-            self._safari_bridge = BridgeServer(safari, self._browser_request_from_thread, busy)
+            self._safari_bridge = BridgeServer(safari, self._browser_request_from_thread, busy, system=True)
             if not self._safari_bridge.start():
                 self._safari_bridge = None
         return started
@@ -1648,7 +1655,7 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
             nonlocal reply
             self._browser_requests += 1
             try:
-                if isinstance(request, PasskeyRequest):
+                if isinstance(request, (PasskeyRequest, SystemPasskeyRequest)):
                     reply = self.answer_passkey_request(request)
                 else:
                     reply = self.answer_browser_request(request)
@@ -1734,41 +1741,59 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         session.start()
         return None, True
 
-    def answer_passkey_request(self, request: PasskeyRequest) -> dict:
+    def answer_passkey_request(self, request: PasskeyRequest | SystemPasskeyRequest) -> dict:
         """Create a passkey or sign in with one for a browser page. Runs on the GTK main loop.
 
         The site is checked first: the page's origin (from the browser) must be allowed to
-        use the rp_id it names. Every request waits for the user's approval; a new passkey
-        is saved before the browser gets the answer.
+        use the rp_id it names. A request from macOS (Safari or another app) arrives already
+        checked by macOS, with the hash of the client data it made. Every request waits for
+        the user's approval; a new passkey is saved before the browser gets the answer.
         """
         import passkey_requests
         from passkey_signing import PasskeyError
 
         self._note_activity()
         self.window.present()
+        system = request if isinstance(request, SystemPasskeyRequest) else None
+        creating = request.action in ("passkey-create", "system-passkey-create")
         try:
-            rules = passkey_requests.suffix_rules()
-            if request.action == "passkey-create":
-                create = passkey_requests.parse_create(request.options, request.origin, rules)
-                verification = create.user_verification
+            if system is not None:
+                if creating:
+                    create = passkey_requests.Create(
+                        rp_id=system.rp_id, rp_name=system.rp_id, user_handle=system.user_handle,
+                        user_name=system.user_name, user_display_name=system.user_name, challenge=b"",
+                        excluded=system.credential_ids, user_verification=system.user_verification)
+                else:
+                    get = passkey_requests.Get(system.rp_id, b"", system.credential_ids, system.user_verification)
+                verification = system.user_verification
             else:
-                get = passkey_requests.parse_get(request.options, request.origin, rules)
-                verification = get.user_verification
+                rules = passkey_requests.suffix_rules()
+                if creating:
+                    create = passkey_requests.parse_create(request.options, request.origin, rules)
+                    verification = create.user_verification
+                else:
+                    get = passkey_requests.parse_get(request.options, request.origin, rules)
+                    verification = get.user_verification
         except (PasskeyError, OSError):
             return {"ok": False, "error": "passkey_refused"}
-        if request.action == "passkey-get" and not vault_path().exists():
+        if not creating and not vault_path().exists():
             return {"ok": False, "error": "no_matching_passkey"}
-        failure, verified = self._unlock_for_browser(
-            _("A browser asks to use a passkey for {origin}. Enter the passphrase or the recovery key.").format(origin=request.origin),
-            force=verification == "required",
-        )
+        if system is not None:
+            message = _("Safari or another app on this Mac asks to use a passkey for {origin}. "
+                        "Enter the passphrase or the recovery key.").format(origin=request.origin)
+        else:
+            message = _("A browser asks to use a passkey for {origin}. "
+                        "Enter the passphrase or the recovery key.").format(origin=request.origin)
+        failure, verified = self._unlock_for_browser(message,
+                                                     force=verification == "required")
         if failure is not None:
             return failure
-        if request.action == "passkey-create":
-            return self._create_passkey_for_browser(request.origin, create, verified)
-        return self._sign_in_with_passkey_for_browser(request.origin, get, verified)
+        if creating:
+            return self._create_passkey_for_browser(request.origin, create, verified, system)
+        return self._sign_in_with_passkey_for_browser(request.origin, get, verified, system)
 
-    def _create_passkey_for_browser(self, origin: str, create, verified: bool) -> dict:
+    def _create_passkey_for_browser(self, origin: str, create, verified: bool,
+                                    system: SystemPasskeyRequest | None = None) -> dict:
         import passkey_requests
         from passkey_signing import PasskeyError
 
@@ -1789,7 +1814,10 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
             return {"ok": False, "error": "cancelled"}
         try:
             items, name = passkey_requests.with_passkey(self.saved, passkey)
-            answer = passkey_requests.registration(passkey, create, origin, user_verified=verified)
+            if system is not None:
+                answer = passkey_requests.system_registration(passkey, user_verified=verified)
+            else:
+                answer = passkey_requests.registration(passkey, create, origin, user_verified=verified)
             self._commit_vault(items)
         except (PasskeyError, VaultChangedError, ValueError, OSError):
             self.status.set_text(_("The passkey could not be saved, so the website was told it failed."))
@@ -1797,9 +1825,12 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         self.saved = items
         self._refresh_saved_rows()
         self.status.set_text(_("Saved a passkey for {site} in {name}.").format(site=create.rp_id, name=name))
+        if system is not None:
+            return {"ok": True, **answer}
         return {"ok": True, "origin": origin, "credential": answer}
 
-    def _sign_in_with_passkey_for_browser(self, origin: str, get, verified: bool) -> dict:
+    def _sign_in_with_passkey_for_browser(self, origin: str, get, verified: bool,
+                                          system: SystemPasskeyRequest | None = None) -> dict:
         import passkey_requests
         from passkey_signing import PasskeyError
 
@@ -1817,7 +1848,10 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
             return {"ok": False, "error": "cancelled"}
         match = found[int(index)]
         try:
-            answer = passkey_requests.sign_in(match.passkey, get, origin, user_verified=verified)
+            if system is not None:
+                answer = passkey_requests.system_sign_in(match.passkey, system.client_data_hash, user_verified=verified)
+            else:
+                answer = passkey_requests.sign_in(match.passkey, get, origin, user_verified=verified)
         except PasskeyError:
             return {"ok": False, "error": "passkey_refused"}
         try:
@@ -1826,6 +1860,8 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
             self.saved = items
         except (VaultChangedError, ValueError, OSError):
             pass  # The sign-in still works; only the "last used" date is not saved.
+        if system is not None:
+            return {"ok": True, **answer}
         return {"ok": True, "origin": origin, "credential": answer}
 
     def _approve_passkey(self, title: str, origin: str, account: str, note: str, action: str, *,

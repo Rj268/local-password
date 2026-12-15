@@ -185,6 +185,34 @@ class SignInTests(unittest.TestCase):
             self.assertEqual(answer["response"]["userHandle"], passkey_signing.b64url(b"user-1"))
             self.assertEqual(auth_data[:32], hashlib.sha256(b"example.com").digest())
 
+    def test_answers_to_macos_sign_its_client_data_hash(self):
+        passkey = new_passkey()
+        public_key = passkey_signing.private_key_of(passkey).public_key()
+        client_data_hash = hashlib.sha256(b"client data made by macOS").digest()
+        for verified, flags in ((True, 0x1D), (False, 0x19)):
+            answer = requests.system_sign_in(passkey, client_data_hash, user_verified=verified)
+            self.assertEqual(set(answer), {"rp_id", "credential_id", "user_handle", "authenticator_data", "signature"})
+            auth_data = passkey_signing.from_b64url(answer["authenticator_data"])
+            self.assertEqual(auth_data[32], flags)
+            self.assertEqual(auth_data[:32], hashlib.sha256(b"example.com").digest())
+            self.assertTrue(passkey_signing.verify(public_key, auth_data, client_data_hash,
+                                                   passkey_signing.from_b64url(answer["signature"])))
+            self.assertEqual((answer["credential_id"], answer["user_handle"]),
+                             (passkey["credential_id"], passkey_signing.b64url(b"user-1")))
+        with self.assertRaises(PasskeyError):
+            requests.system_sign_in(passkey, bytes(31), user_verified=True)
+
+    def test_a_create_from_macos_returns_the_attestation_object(self):
+        passkey = new_passkey()
+        answer = requests.system_registration(passkey, user_verified=True)
+        self.assertEqual(set(answer), {"rp_id", "credential_id", "attestation_object"})
+        attestation = passkey_signing.from_b64url(answer["attestation_object"])
+        auth_data = passkey_signing.authenticator_data(
+            "example.com", user_verified=True, credential_id=passkey_signing.from_b64url(passkey["credential_id"]),
+            public_key=passkey_signing.private_key_of(passkey).public_key())
+        self.assertEqual(attestation, passkey_signing.attestation_object(auth_data))
+        self.assertEqual(auth_data[32] & 0x40, 0x40)
+
     def test_another_site_may_not_ask_for_the_passkey(self):
         with self.assertRaises(PasskeyError):
             requests.parse_get({"rpId": "example.com", "challenge": "AA"}, "https://evil.example.net", RULES)
