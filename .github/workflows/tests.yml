@@ -225,6 +225,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Use the newest released Xcode
+        # Picks the highest Xcode_<version>.app on the machine and skips betas, so builds move to
+        # Xcode 27 (the iOS 27 SDK App Store Connect requires from April 2027) as soon as GitHub
+        # installs it, without editing this file.
+        run: |
+          set -euo pipefail
+          xcode=$(ls -d /Applications/Xcode_*.app | grep -E '/Xcode_[0-9]+(\.[0-9]+)*\.app$' | sort -V | tail -1)
+          sudo xcode-select -s "$xcode"
+          echo "Using $xcode"
       - name: Xcode and Swift versions
         run: |
           xcodebuild -version

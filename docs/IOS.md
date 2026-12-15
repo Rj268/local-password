@@ -166,9 +166,15 @@ fails if one has no Spanish translation.
   extension runs scrypt; whether that fits is measured on a real iPhone with TestFlight.
 - **Export compliance:** App Store Connect asks about encryption on every upload. The app uses
   Apple's CryptoKit (AES-GCM, HMAC, SHA-256, X25519, P-256) and its own scrypt and CPace built on
-  them, to protect the user's own vault. Whether that qualifies for an exemption is the
-  maintainer's answer to give; once decided, `ITSAppUsesNonExemptEncryption` can go in the
-  build settings so the question is not asked each time.
+  them, to protect the user's own vault. For build 2 (1.38.0) the maintainer answered
+  "Standard encryption algorithms instead of, or in addition to, the encryption in Apple's
+  operating system" and "not available in France", so France stays out of the App Store
+  countries until a French (ANSSI) declaration is filed. The same answers are given for each new
+  build.
+- **iOS 27 SDK:** from April 2027 App Store Connect accepts only apps built with the iOS 27 SDK
+  (Xcode 27); build 2 got that warning (ITMS-90725). Both iPhone workflows pick the newest
+  released Xcode on GitHub's macOS 26 machines, so they switch as soon as GitHub installs
+  Xcode 27. If it is not there by March 2027, move `runs-on` to the image that has it.
 
 ## TestFlight
 
