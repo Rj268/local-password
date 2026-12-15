@@ -125,7 +125,7 @@ class SigningTests(unittest.TestCase):
         # The extension keeps its sandbox; the app's entitlements never reach it.
         self.assertIn('--entitlements "$extension_entitlements" "$appex"', sign)
         self.assertIn('"$appex"/*|', sign)
-        self.assertLess(sign.index('"$appex"\n'), sign.index('--entitlements "$entitlements" "$app"\n'))
+        self.assertLess(sign.index('"$appex"\n'), sign.index('--entitlements "$app_entitlements" "$app"\n'))
 
     def test_a_signed_build_must_be_notarized(self) -> None:
         sign = read("packaging/macos/sign.sh")

@@ -348,10 +348,14 @@ and in other apps' sign-in forms. Its code is in `packaging/macos/autofill/`.
   browser-fill message (`fill`) and the site's `https` origin. Plain `http`
   pages get nothing.
 - **Signing.** The AutoFill entitlement is restricted: release builds embed a
-  Developer ID provisioning profile for `app.localpassword.desktop.autofill`
-  (the `MACOS_AUTOFILL_PROFILE` secret; see
-  [CODE_SIGNING.md](CODE_SIGNING.md#6-the-autofill-provisioning-profile)).
-  Without it, `sign.sh` leaves the extension out, and tag builds fail instead.
+  Developer ID provisioning profile in the extension
+  (`app.localpassword.desktop.autofill`, secret `MACOS_AUTOFILL_PROFILE`) and
+  another in the app (`app.localpassword.desktop`, secret `MACOS_APP_PROFILE`),
+  and both carry the entitlement: System Settings lists the extension only when
+  its app has it too (see
+  [CODE_SIGNING.md](CODE_SIGNING.md#6-the-autofill-provisioning-profiles)).
+  The browser helper is signed without it. Without both profiles, `sign.sh`
+  leaves the extension out, and tag builds fail instead.
 - **Tests.** `tests/test_macos_autofill.py` checks the message keys, texts,
   plist and signing wiring; the macOS workflows compile the extension, check it
   with `pluginkit`, and run `tools/check_autofill_bridge.py`, which sends real

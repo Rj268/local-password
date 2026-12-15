@@ -100,30 +100,39 @@ Apple does not accept the disk image. A downloaded DMG then opens without the
 steps, and `packaging/macos/load_certificate.sh` puts the certificate in a
 throwaway keychain that the job deletes when it ends.
 
-### 6. The AutoFill provisioning profile
+### 6. The AutoFill provisioning profiles
 
 The Mac app's AutoFill extension (passkeys and logins in Safari and other Mac
 apps) uses a restricted entitlement, so Apple requires a provisioning profile
-for it. Once:
+for it. System Settings lists the extension only when the app that holds it
+has the same entitlement, so the app needs one too (on iPhone, Xcode does the
+same for both). Once, for each of these two bundle IDs:
+
+| Bundle ID | Secret |
+| --- | --- |
+| `app.localpassword.desktop.autofill` (the extension) | `MACOS_AUTOFILL_PROFILE` |
+| `app.localpassword.desktop` (the app) | `MACOS_APP_PROFILE` |
 
 1. At [Identifiers](https://developer.apple.com/account/resources/identifiers/list),
-   click **+**, choose **App IDs → App**, platform **macOS**, an explicit Bundle
-   ID `app.localpassword.desktop.autofill`, and tick **AutoFill Credential
-   Provider**. Save.
+   click **+**, choose **App IDs → App**, an explicit Bundle ID from the table,
+   and tick **AutoFill Credential Provider**. Save. (If the App ID already
+   exists, open it, tick the capability and save.)
 2. At [Profiles](https://developer.apple.com/account/resources/profiles/list),
    click **+**, choose **Distribution → Developer ID**, pick that App ID and
    your Developer ID Application certificate, name it, and download the
-   `.provisionprofile` file.
+   `.provisionprofile` file. There is no need to install it on your Mac.
 3. Copy it as text: on a Mac `base64 -i file.provisionprofile | pbcopy`; on
    Windows PowerShell
    `[Convert]::ToBase64String([IO.File]::ReadAllBytes("file.provisionprofile")) | Set-Clipboard`.
-4. Add it to the `macos-release` environment as `MACOS_AUTOFILL_PROFILE`.
+4. Add it to the `macos-release` environment under the secret name from the table.
 
-The profile is not secret, but it goes in the environment with the rest so
-only release builds use it. `sign.sh` checks that it is for
-`<Team ID>.app.localpassword.desktop.autofill` and allows AutoFill. Without it,
-release builds from `main` leave the extension out with a warning, and tag
-builds fail. A profile expires after some years; renew it the same way.
+The profiles are not secret, but they go in the environment with the rest so
+only release builds use them. `sign.sh` checks that each is for
+`<Team ID>.<bundle ID>` and allows AutoFill. Without both, release builds from
+`main` leave the extension out with a warning, and tag builds fail. The
+profiles last until 2044; the Developer ID certificate they name expires
+first (January 2028), and then both profiles are made again with the new
+certificate.
 
 The README, the website's download cards, the user guide,
 `packaging/macos/README.md` and the release text in `tools/draft_release.py`

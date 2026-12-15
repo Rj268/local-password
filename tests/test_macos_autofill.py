@@ -82,11 +82,21 @@ class AutoFillExtensionTests(unittest.TestCase):
         self.assertIn('--entitlements "$autofill_entitlements" "$autofill"', sign)
         self.assertIn('rm -rf "$autofill"', sign)
         self.assertIn('LOCALPASSWORD_REQUIRE_AUTOFILL:-}" = 1', sign)
-        self.assertLess(sign.index('"$autofill"\n'), sign.index('--entitlements "$entitlements" "$app"\n'))
+        # The app that holds the extension needs the AutoFill entitlement and its own profile too
+        # (System Settings does not list the extension otherwise); the browser helper does not.
+        self.assertIn('embed_profile MACOS_AUTOFILL_PROFILE "$autofill"', sign)
+        self.assertIn('embed_profile MACOS_APP_PROFILE "$app"', sign)
+        self.assertIn("Add :com.apple.developer.authentication-services.autofill-credential-provider bool true", sign)
+        self.assertIn('--entitlements "$entitlements" "$app/Contents/MacOS/LocalPasswordBrowser"', sign)
+        self.assertIn('--entitlements "$app_entitlements" "$app/Contents/MacOS/LocalPassword"', sign)
+        self.assertIn('--entitlements "$app_entitlements" "$app"\n', sign)
+        self.assertLess(sign.index('"$autofill"\n'), sign.index('--entitlements "$app_entitlements" "$app"\n'))
         for workflow in ("macos-dmg.yml", "macos-intel-monterey.yml"):
             text = read(f".github/workflows/{workflow}")
             with self.subTest(workflow=workflow):
                 self.assertIn("MACOS_AUTOFILL_PROFILE: ${{ secrets.MACOS_AUTOFILL_PROFILE }}", text)
+                self.assertEqual(text.count("MACOS_APP_PROFILE: ${{ secrets.MACOS_APP_PROFILE }}"),
+                                 text.count("MACOS_AUTOFILL_PROFILE: ${{ secrets.MACOS_AUTOFILL_PROFILE }}"))
                 self.assertIn("LOCALPASSWORD_REQUIRE_AUTOFILL: ${{ startsWith(github.ref, 'refs/tags/v') && '1' || '' }}", text)
 
     def test_the_extension_never_reads_the_vault(self) -> None:
