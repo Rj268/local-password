@@ -33,10 +33,12 @@ the running app over the app group socket; it never reads the vault
 ([PASSKEYS.md](../../docs/PASSKEYS.md#safari-and-other-mac-apps)). The build
 compiles a small check program from the same Swift files, runs
 `tools/check_autofill_bridge.py` against the real Python listener, and checks
-the extension with `pluginkit`. Release signing needs a Developer ID
-provisioning profile for `app.localpassword.desktop.autofill`
-([CODE_SIGNING.md](../../docs/CODE_SIGNING.md#6-the-autofill-provisioning-profile));
-without it the signed app leaves the extension out. The extension's own
+the extension with `pluginkit`. Release signing needs two Developer ID
+provisioning profiles, for `app.localpassword.desktop.autofill` and for the app
+`app.localpassword.desktop`, because System Settings lists the extension only
+when the app holding it carries the AutoFill entitlement too
+([CODE_SIGNING.md](../../docs/CODE_SIGNING.md#6-the-autofill-provisioning-profiles));
+without both the signed app leaves the extension out. The extension's own
 minimum (14.0) is checked separately from the app's, so the Monterey build can
 carry it.
 

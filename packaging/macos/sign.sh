@@ -8,10 +8,12 @@
 # release builds. Notarizing needs the App Store Connect API key in NOTARY_KEY (the .p8 text),
 # NOTARY_KEY_ID and NOTARY_ISSUER_ID. See docs/CODE_SIGNING.md for where each comes from.
 #
-# The AutoFill extension also needs its Developer ID provisioning profile, base64 in
-# MACOS_AUTOFILL_PROFILE: macOS accepts its AutoFill entitlement only with that profile. Without
-# it the extension is taken out of the app, and with LOCALPASSWORD_REQUIRE_AUTOFILL=1 (tag
-# builds) the build stops instead.
+# The AutoFill extension needs two Developer ID provisioning profiles, base64 in
+# MACOS_AUTOFILL_PROFILE (for the extension) and MACOS_APP_PROFILE (for the app that holds it):
+# macOS accepts the AutoFill entitlement only with a profile, and System Settings lists the
+# extension only when the containing app has that entitlement too, as on iPhone. Without both
+# the extension is taken out of the app, and with LOCALPASSWORD_REQUIRE_AUTOFILL=1 (tag builds)
+# the build stops instead.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 MODE=$1
@@ -28,19 +30,20 @@ is_macho() {
   esac
 }
 
-# Put the provisioning profile into the AutoFill extension at $1 and check that it is for this
-# extension and team ($2, $3) and allows AutoFill. Returns non-zero when there is no profile.
-embed_autofill_profile() {
-  local autofill=$1 app_id=$2 team=$3 profile decoded
-  [ -n "${MACOS_AUTOFILL_PROFILE:-}" ] || return 1
-  profile="$autofill/Contents/embedded.provisionprofile"
-  printf '%s' "$MACOS_AUTOFILL_PROFILE" | /usr/bin/base64 --decode > "$profile"
+# Write the provisioning profile held, base64, in the variable named $1 into bundle $2, and check
+# that it is for bundle ID $3 of team $4 and allows AutoFill. Returns non-zero when the variable
+# is empty; stops the build when the profile is for something else.
+embed_profile() {
+  local variable=$1 bundle=$2 app_id=$3 team=$4 profile decoded
+  [ -n "${!variable:-}" ] || return 1
+  profile="$bundle/Contents/embedded.provisionprofile"
+  printf '%s' "${!variable}" | /usr/bin/base64 --decode > "$profile"
   decoded=$(mktemp)
   /usr/bin/security cms -D -i "$profile" > "$decoded"
   if [ "$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:com.apple.application-identifier' "$decoded")" != "$team.$app_id" ] ||
      [ "$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:com.apple.developer.authentication-services.autofill-credential-provider' "$decoded")" != "true" ]; then
-    rm -f "$decoded"
-    echo "MACOS_AUTOFILL_PROFILE is not a Developer ID profile for $team.$app_id with AutoFill Credential Provider." >&2
+    rm -f "$decoded" "$profile"
+    echo "$variable is not a Developer ID profile for $team.$app_id with AutoFill Credential Provider." >&2
     exit 1
   fi
   rm -f "$decoded"
@@ -76,11 +79,23 @@ sign_app() {
     "${SIGN[@]}" --entitlements "$extension_entitlements" "$appex"
     rm -f "$extension_entitlements"
   fi
+  # The app keeps its plain entitlements for the browser helper; the app itself gets the AutoFill
+  # ones below when it carries the extension.
+  local app_entitlements
+  app_entitlements=$(mktemp)
+  cp "$entitlements" "$app_entitlements"
   if [ -d "$autofill" ]; then
-    local team app_id autofill_entitlements
+    local team app_id main_id autofill_entitlements
     team=${group%%.*}
     app_id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$autofill/Contents/Info.plist")
-    if embed_autofill_profile "$autofill" "$app_id" "$team"; then
+    main_id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Contents/Info.plist")
+    if embed_profile MACOS_AUTOFILL_PROFILE "$autofill" "$app_id" "$team" &&
+       embed_profile MACOS_APP_PROFILE "$app" "$main_id" "$team"; then
+      /usr/libexec/PlistBuddy \
+        -c "Add :com.apple.developer.authentication-services.autofill-credential-provider bool true" \
+        -c "Add :com.apple.application-identifier string $team.$main_id" \
+        -c "Add :com.apple.developer.team-identifier string $team" "$app_entitlements"
+      /usr/bin/plutil -lint "$app_entitlements"
       autofill_entitlements=$(mktemp)
       sed -e "s/@GROUP@/$group/g" -e "s/@TEAM@/$team/g" -e "s/@APP_ID@\.autofill/$app_id/g" \
         "$ROOT/packaging/macos/autofill/AutoFill.entitlements" > "$autofill_entitlements"
@@ -88,18 +103,18 @@ sign_app() {
       "${SIGN[@]}" --entitlements "$autofill_entitlements" "$autofill"
       rm -f "$autofill_entitlements"
     elif [ "${LOCALPASSWORD_REQUIRE_AUTOFILL:-}" = 1 ]; then
-      echo "MACOS_AUTOFILL_PROFILE is not set, so this release would have no passkeys in Safari." >&2
-      echo "See packaging/macos/README.md, AutoFill extension." >&2
+      echo "MACOS_AUTOFILL_PROFILE and MACOS_APP_PROFILE must both be set, or this release would" >&2
+      echo "have no passkeys in Safari. See docs/CODE_SIGNING.md, the AutoFill provisioning profiles." >&2
       exit 1
     else
-      echo "warning: MACOS_AUTOFILL_PROFILE is not set; leaving the AutoFill extension out of this build." >&2
-      rm -rf "$autofill"
+      echo "warning: MACOS_AUTOFILL_PROFILE or MACOS_APP_PROFILE is not set; leaving the AutoFill extension out of this build." >&2
+      rm -rf "$autofill" "$app/Contents/embedded.provisionprofile"
     fi
   fi
   "${SIGN[@]}" --entitlements "$entitlements" "$app/Contents/MacOS/LocalPasswordBrowser"
-  "${SIGN[@]}" --entitlements "$entitlements" "$app/Contents/MacOS/LocalPassword"
-  "${SIGN[@]}" --entitlements "$entitlements" "$app"
-  rm -f "$entitlements"
+  "${SIGN[@]}" --entitlements "$app_entitlements" "$app/Contents/MacOS/LocalPassword"
+  "${SIGN[@]}" --entitlements "$app_entitlements" "$app"
+  rm -f "$entitlements" "$app_entitlements"
   /usr/bin/codesign --verify --deep --strict --verbose=2 "$app"
 }
 
