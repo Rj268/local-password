@@ -1138,11 +1138,14 @@ class SettingsPage:
                 security, _("Unlock with {name}").format(name=bio.name), bio.has_item()
             )
             self.biometric_button.connect("notify::active", lambda button, _: self._on_biometric_toggled(button))
-            hint = gtk.Label(
-                label=_("Your Mac keeps the passphrase in its keychain, released only after a {name} "
-                        "match. Adding a new fingerprint turns it off.").format(name=bio.name),
-                xalign=0,
-            )
+            if sys.platform == "win32":
+                hint_text = _("The passphrase is saved on this computer, locked with a key that only "
+                              "{name} can use: your face, fingerprint or {name} PIN. Resetting {name} "
+                              "turns it off.").format(name=bio.name)
+            else:
+                hint_text = _("Your Mac keeps the passphrase in its keychain, released only after a {name} "
+                              "match. Adding a new fingerprint turns it off.").format(name=bio.name)
+            hint = gtk.Label(label=hint_text, xalign=0)
             hint.set_line_wrap(True)
             hint.get_style_context().add_class("hint")
             security.pack_start(hint, False, False, 0)

@@ -296,7 +296,7 @@ from preferences import (
 
 # "Last used" stamps from copying are saved at most this long after the copy.
 LAST_USED_FLUSH_SECONDS = 300
-# Typed unlocks, with Touch ID set up but off, before the one-time offer to turn it on.
+# Typed unlocks, with Touch ID or Windows Hello set up but off, before the one-time offer to turn it on.
 BIOMETRIC_REMINDER_UNLOCKS = 5
 # How often the app checks whether the computer slept or its screen locked.
 SYSTEM_LOCK_POLL_SECONDS = 5
@@ -1249,10 +1249,10 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         self.header_lock_button.hide()
         self.vault_status.set_text(_("No vault yet"))
 
-    # Touch ID (desktop_biometrics). Biometric unlock is on while the keychain item exists.
+    # Touch ID and Windows Hello (desktop_biometrics). Biometric unlock is on while the saved item exists.
 
     def _run_blocking(self, work: Callable[[], str | None]) -> str | None:
-        """Run [work] on a thread while the window keeps drawing; for the Touch ID sheet."""
+        """Run [work] on a thread while the window keeps drawing; for Touch ID and Windows Hello."""
         from gi.repository import GLib
 
         gtk = self.gtk
@@ -1276,7 +1276,7 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         return result.get("value")
 
     def _biometric_unlock(self, attempt: Callable[[str], None]) -> str | None:
-        """The passphrase from Touch ID, already tried with [attempt], or None to ask for it."""
+        """The passphrase from Touch ID or Windows Hello, already tried with [attempt], or None to ask."""
         bio = desktop_biometrics.store()
         if bio is None or not bio.has_item():
             return None
@@ -1296,7 +1296,7 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         return secret
 
     def _offer_biometrics(self, phrase: str) -> None:
-        """Ask once whether to unlock with Touch ID from now on."""
+        """Ask once whether to unlock with Touch ID or Windows Hello from now on."""
         bio = desktop_biometrics.store()
         if bio is None or bio.has_item():
             return
@@ -1326,7 +1326,8 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         bio = desktop_biometrics.store()
         if bio is None:
             return False
-        if bio.save(phrase):
+        # Windows Hello shows its own window while the key is made, so save off the main loop.
+        if self._run_blocking(lambda: "on" if bio.save(phrase) else None):
             self.status.set_text(_("{name} unlock is on.").format(name=bio.name))
             ok = True
         else:

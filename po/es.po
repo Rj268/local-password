@@ -3390,3 +3390,6 @@ msgid "Passkeys: {passkeys} saved, on {logins} login."
 msgid_plural "Passkeys: {passkeys} saved, on {logins} logins."
 msgstr[0] "Llaves de acceso: {passkeys} guardadas, en {logins} inicio de sesión."
 msgstr[1] "Llaves de acceso: {passkeys} guardadas, en {logins} inicios de sesión."
+
+msgid "The passphrase is saved on this computer, locked with a key that only {name} can use: your face, fingerprint or {name} PIN. Resetting {name} turns it off."
+msgstr "La frase de contraseña se guarda en este equipo, cerrada con una llave que solo {name} puede usar: tu cara, tu huella o tu PIN de {name}. Restablecer {name} lo desactiva."
