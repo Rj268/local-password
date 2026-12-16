@@ -10,6 +10,11 @@ public enum SystemLogins {
         public let host: String
         public let user: String
 
+        public init(host: String, user: String) {
+            self.host = host
+            self.user = user
+        }
+
         public static func < (lhs: Password, rhs: Password) -> Bool {
             (lhs.host, lhs.user) < (rhs.host, rhs.user)
         }
@@ -20,6 +25,13 @@ public enum SystemLogins {
         public let userName: String
         public let credentialId: [UInt8]
         public let userHandle: [UInt8]
+
+        public init(rpId: String, userName: String, credentialId: [UInt8], userHandle: [UInt8]) {
+            self.rpId = rpId
+            self.userName = userName
+            self.credentialId = credentialId
+            self.userHandle = userHandle
+        }
     }
 
     public struct List: Equatable, Sendable {
