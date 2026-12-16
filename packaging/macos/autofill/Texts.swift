@@ -4,7 +4,7 @@ import Foundation
 /// The check program fails the build if a text has no Spanish.
 enum Texts {
     static let english: [String: String] = [
-        "waiting": "Approve this request in the Local Password app.",
+        "waiting": "Confirm with Touch ID, or in the Local Password app.",
         "cancel": "Cancel",
         "close": "Close",
         "done": "Done",
@@ -21,7 +21,7 @@ enum Texts {
     ]
 
     static let spanish: [String: String] = [
-        "waiting": "Aprueba esta solicitud en la app Local Password.",
+        "waiting": "Confirma con Touch ID o en la app Local Password.",
         "cancel": "Cancelar",
         "close": "Cerrar",
         "done": "Listo",

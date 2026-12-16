@@ -1903,6 +1903,11 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         use the rp_id it names. A request from macOS (Safari or another app) arrives already
         checked by macOS, with the hash of the client data it made. Every request waits for
         the user's approval; a new passkey is saved before the browser gets the answer.
+
+        macOS shows the site and the account itself and the user chooses Continue there, so for
+        its requests Touch ID is the approval: the unlock that just happened, or a Touch ID check
+        when the vault was already open. The app's own window asks only without Touch ID, or to
+        choose between several passkeys.
         """
         import passkey_requests
         from passkey_signing import PasskeyError
@@ -1963,7 +1968,11 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
             return {"ok": False, "error": "passkey_refused"}
         where = (_("It is saved with the login {name}.").format(name=target.name) if target is not None
                  else _("It is saved as a new login with no password."))
-        if not self._approve_passkey(
+        confirmed = system is not None and self._confirmed_for_system(
+            verified, _("save a passkey for {site}").format(site=create.rp_id))
+        if confirmed:
+            verified = True
+        elif not self._approve_passkey(
             _("Create a passkey"), origin, account, where, _("Create passkey"),
         ):
             return {"ok": False, "error": "cancelled"}
@@ -1995,10 +2004,16 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
             return {"ok": False, "error": "no_matching_passkey"}
         labels = [match.item_name + (" — " + match.passkey.get("user_name", "") if match.passkey.get("user_name") else "")
                   for match in found]
-        index = self._approve_passkey(
-            _("Sign in with a passkey"), origin, "", _("Sign in to the site shown above with this passkey?"),
-            _("Sign in"), choices=labels,
-        )
+        if len(found) == 1 and system is not None and self._confirmed_for_system(
+            verified, _("sign in to {site} with a passkey").format(site=get.rp_id)
+        ):
+            index: int | None = 0
+            verified = True
+        else:
+            index = self._approve_passkey(
+                _("Sign in with a passkey"), origin, "", _("Sign in to the site shown above with this passkey?"),
+                _("Sign in"), choices=labels,
+            )
         if index is None:
             return {"ok": False, "error": "cancelled"}
         match = found[int(index)]
@@ -2018,6 +2033,20 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         if system is not None:
             return {"ok": True, **answer}
         return {"ok": True, "origin": origin, "credential": answer}
+
+    def _confirmed_for_system(self, unlocked_now: bool, reason: str) -> bool:
+        """Whether a request from macOS is approved without the app's own window.
+
+        macOS has shown the site and the account, and the user chose Continue. Approved when the
+        vault was unlocked for this request a moment ago, or when Touch ID confirms now. False
+        sends the request to the app's window: Touch ID off, cancelled, or no longer matching.
+        """
+        if unlocked_now:
+            return True
+        bio = desktop_biometrics.store()
+        if bio is None or not bio.has_item():
+            return False
+        return self._run_blocking(lambda: "yes" if bio.read(reason) is not None else None) == "yes"
 
     def _approve_passkey(self, title: str, origin: str, account: str, note: str, action: str, *,
                          choices: list[str] | None = None):

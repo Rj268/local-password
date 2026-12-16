@@ -61,7 +61,7 @@ def main(binary: Path) -> None:
 
     texts = run(binary, "-", "texts")
     expect("every text has Spanish", texts["missing"], [])
-    expect("Spanish for a Spanish Mac", texts["es"], "Aprueba esta solicitud en la app Local Password.")
+    expect("Spanish for a Spanish Mac", texts["es"], "Confirma con Touch ID o en la app Local Password.")
 
     for kind, identifier, origin in (
         ("url", "https://Login.Example.com/sign-in?next=1", "https://login.example.com"),
