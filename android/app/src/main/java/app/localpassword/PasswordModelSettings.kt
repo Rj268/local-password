@@ -194,9 +194,65 @@ fun PasswordModel.confirmEnableBiometric(secret: String) {
     }
 }
 
+/**
+ * Turning biometric unlock off asks who is there first: the fingerprint or face, or the
+ * passphrase if that is cancelled. Someone holding an unlocked phone cannot quietly switch it off.
+ */
+fun PasswordModel.requestDisableBiometric() {
+    error = ""
+    val cipher = try {
+        biometricStore.decryptionCipher()
+    } catch (_: Exception) {
+        null
+    }
+    if (cipher == null) {
+        askDisableBiometric = true
+    } else {
+        biometricDisableCipher = cipher
+    }
+}
+
+fun PasswordModel.completeBiometricDisable(cipher: Cipher?) {
+    val expected = biometricDisableCipher
+    biometricDisableCipher = null
+    val confirmed = cipher != null && cipher === expected && runCatching { biometricStore.decrypt(cipher) }.isSuccess
+    if (confirmed) disableBiometric() else askDisableBiometric = true
+}
+
+/** The fingerprint or face was cancelled: ask for the passphrase instead. */
+fun PasswordModel.cancelBiometricDisable() {
+    biometricDisableCipher = null
+    askDisableBiometric = true
+}
+
+fun PasswordModel.keepBiometric() {
+    biometricDisableCipher = null
+    askDisableBiometric = false
+    error = ""
+    status = text(R.string.biometric_unlock_is_still_on)
+}
+
+fun PasswordModel.confirmDisableBiometric(secret: String) {
+    val attempt = unlocker.begin()
+    viewModelScope.launch {
+        busy = true
+        error = ""
+        try {
+            (unlocker.open(secret, attempt) ?: return@launch).dek.fill(0)
+            askDisableBiometric = false
+            disableBiometric()
+        } catch (exc: VaultException) {
+            error = exc.message ?: text(R.string.that_passphrase_or_recovery_key_did)
+        } finally {
+            busy = false
+        }
+    }
+}
+
 fun PasswordModel.disableBiometric(announce: Boolean = true) {
     cancelBiometricEnrollment()
     biometricUnlockCipher = null
+    biometricDisableCipher = null
     clearStoredUnlockSecret()
     biometricEnabled = false
     prefs().edit().putBoolean(PREF_BIOMETRIC, false).apply()

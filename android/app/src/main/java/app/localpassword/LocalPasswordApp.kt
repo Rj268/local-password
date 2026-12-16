@@ -144,6 +144,42 @@ private fun LocalPasswordContent(model: PasswordModel) {
         }
         onDispose { prompt?.cancelAuthentication() }
     }
+    val disableCipher = model.biometricDisableCipher
+    DisposableEffect(disableCipher, activity) {
+        val host = activity as? FragmentActivity
+        val prompt = if (disableCipher != null && host != null) {
+            BiometricPrompt(
+                host,
+                ContextCompat.getMainExecutor(host),
+                object : BiometricPrompt.AuthenticationCallback() {
+                    override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                        model.completeBiometricDisable(result.cryptoObject?.cipher)
+                    }
+                    override fun onAuthenticationError(code: Int, message: CharSequence) {
+                        if (model.biometricDisableCipher !== disableCipher) return
+                        model.cancelBiometricDisable()
+                    }
+                }
+            ).also {
+                try {
+                    it.authenticate(
+                        BiometricPrompt.PromptInfo.Builder()
+                            .setTitle(resources.getString(R.string.turn_off_biometric_unlock))
+                            .setSubtitle(resources.getString(R.string.confirm_fingerprint_or_face))
+                            .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+                            .setNegativeButtonText(resources.getString(R.string.use_passphrase))
+                            .build(),
+                        BiometricPrompt.CryptoObject(disableCipher)
+                    )
+                } catch (_: Exception) {
+                    model.cancelBiometricDisable()
+                }
+            }
+        } else {
+            null
+        }
+        onDispose { prompt?.cancelAuthentication() }
+    }
     val importVault = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
         try {
@@ -579,6 +615,16 @@ private fun LocalPasswordContent(model: PasswordModel) {
             error = model.error,
             onDismiss = { model.askEnableBiometric = false }
         ) { phrase, _ -> model.confirmEnableBiometric(phrase) }
+    }
+    if (model.askDisableBiometric) {
+        PassphraseDialog(
+            title = stringResource(R.string.turn_off_biometric_unlock),
+            body = stringResource(R.string.enter_your_passphrase_to_turn_off),
+            confirm = false,
+            busy = model.busy,
+            error = model.error,
+            onDismiss = { model.keepBiometric() }
+        ) { phrase, _ -> model.confirmDisableBiometric(phrase) }
     }
     if (model.askEnableAppLock) {
         PassphraseDialog(
@@ -1519,7 +1565,7 @@ private fun SettingsPane(
                         checked = model.biometricEnabled,
                         enabled = !model.busy
                     ) { enabled ->
-                        if (enabled) model.requestEnableBiometric() else model.disableBiometric()
+                        if (enabled) model.requestEnableBiometric() else model.requestDisableBiometric()
                     }
                 } else if (model.appLockEnabled && !canBiometric) {
                     Text(

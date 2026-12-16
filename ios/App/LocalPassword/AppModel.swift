@@ -452,9 +452,20 @@ final class AppModel {
 
     // MARK: Face ID
 
+    /// Set when Face ID was cancelled while turning it off: Settings then asks for the passphrase.
+    var askPassphraseToTurnOffBiometrics = false
+
     func setBiometrics(_ on: Bool) async {
         guard on else {
-            turnOffBiometrics()
+            // Turning it off asks who is there first: Face ID, or the passphrase if that is
+            // cancelled. Someone holding an unlocked iPhone cannot quietly switch it off.
+            do {
+                try await BiometricKey.confirm(reason: String(localized: "Turn off Face ID unlock"))
+                turnOffBiometrics()
+                notice = String(localized: "Face ID unlock is off.")
+            } catch {
+                askPassphraseToTurnOffBiometrics = true
+            }
             return
         }
         guard let vault, !vault.isReadOnly else { return }
@@ -465,6 +476,20 @@ final class AppModel {
         } catch {
             notice = String(localized: "Face ID unlock could not be turned on.")
         }
+    }
+
+    /// Turns Face ID unlock off once `secret` opens this vault; otherwise it stays on.
+    func turnOffBiometrics(secret: String) async {
+        if await opensThisVault(secret) {
+            turnOffBiometrics()
+            notice = String(localized: "Face ID unlock is off.")
+        } else {
+            notice = String(localized: "That passphrase or recovery key did not open this vault. Face ID unlock is still on.")
+        }
+    }
+
+    func keepBiometrics() {
+        notice = String(localized: "Face ID unlock is still on.")
     }
 
     private func turnOffBiometrics() {

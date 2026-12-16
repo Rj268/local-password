@@ -1349,6 +1349,16 @@
         }
       }
     },
+    "Enter your passphrase or recovery key to turn off Face ID unlock." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe tu frase de contraseña o clave de recuperación para desactivar el desbloqueo con Face ID."
+          }
+        }
+      }
+    },
     "Export as CSV" : {
       "localizations" : {
         "es" : {
@@ -1425,6 +1435,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No se pudo activar el desbloqueo con Face ID."
+          }
+        }
+      }
+    },
+    "Face ID unlock is off." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El desbloqueo con Face ID está desactivado."
+          }
+        }
+      }
+    },
+    "Face ID unlock is still on." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El desbloqueo con Face ID sigue activado."
           }
         }
       }
@@ -3103,6 +3133,16 @@
         }
       }
     },
+    "That passphrase or recovery key did not open this vault. Face ID unlock is still on." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esa frase de contraseña o clave de recuperación no abrió esta bóveda. El desbloqueo con Face ID sigue activado."
+          }
+        }
+      }
+    },
     "That passphrase or recovery key did not unlock the vault." : {
       "comment" : "Message from LocalPasswordKit; see KitText.translate.",
       "extractionState" : "manual",
@@ -3691,6 +3731,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Demasiado débil"
+          }
+        }
+      }
+    },
+    "Turn off" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desactivar"
+          }
+        }
+      }
+    },
+    "Turn off Face ID unlock" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desactivar el desbloqueo con Face ID"
           }
         }
       }

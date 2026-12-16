@@ -137,6 +137,9 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     var autofillEnabled by mutableStateOf(false)
         internal set
     var askEnableBiometric by mutableStateOf(false)
+    var askDisableBiometric by mutableStateOf(false)
+    var biometricDisableCipher by mutableStateOf<Cipher?>(null)
+        internal set
     var biometricEnrollmentCipher by mutableStateOf<Cipher?>(null)
         internal set
     internal var biometricEnrollmentSecret: String? = null
