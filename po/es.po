@@ -3331,3 +3331,6 @@ msgstr "✗ {browser}: no se pudo configurar"
 
 msgid "Next: restart each browser, then click the Local Password button in its toolbar. If you do not see it, install the extension first (Get the extension)."
 msgstr "Después: reinicia cada navegador y haz clic en el botón de Local Password en su barra de herramientas. Si no lo ves, instala primero la extensión (Obtener la extensión)."
+
+msgid "Safari and other Mac apps cannot reach this app ({reason}). Quit and reopen it; if this stays, use Report a problem."
+msgstr "Safari y otras apps del Mac no pueden conectar con esta app ({reason}). Ciérrala y vuelve a abrirla; si sigue igual, usa Informar de un problema."

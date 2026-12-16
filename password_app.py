@@ -603,6 +603,8 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         self._browser_requests = 0
         self._browser_bridge: BridgeServer | None = None
         self._safari_bridge: BridgeServer | None = None
+        # Why Safari and other Mac apps cannot reach this app, or "" (Settings shows it on a Mac).
+        self.system_bridge_problem = ""
         self.folder_settings = folder_sync.load_settings()
         self.folder_outcome: folder_sync.SyncOutcome | None = None
         self._folder_syncing = False
@@ -1632,10 +1634,16 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         # The Mac app's Safari and AutoFill extensions can only reach their app group folder.
         # Passkey requests from macOS (Safari and other apps) arrive only there.
         safari = running_app_safari_folder()
+        self.system_bridge_problem = ""
         if safari is not None:
             self._safari_bridge = BridgeServer(safari, self._browser_request_from_thread, busy, system=True)
             if not self._safari_bridge.start():
+                self.system_bridge_problem = self._safari_bridge.problem or "not started"
                 self._safari_bridge = None
+        elif sys.platform == "darwin" and getattr(sys, "frozen", False):
+            self.system_bridge_problem = "no app group in this app"
+        if hasattr(self, "show_system_bridge_problem"):
+            self.show_system_bridge_problem()
         return started
 
     def stop_browser_bridge(self) -> None:
