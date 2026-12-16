@@ -242,6 +242,22 @@ class SettingsPage:
         self.browser_setup_button.set_sensitive(host is not None)
         self.browser_remove_button.set_sensitive(bool(registered))
 
+    def show_system_bridge_problem(self) -> None:
+        """On a Mac, say when Safari and other apps cannot reach this app, and the system's reason."""
+        label = getattr(self, "system_bridge_status", None)
+        if label is None:
+            return
+        problem = getattr(self, "system_bridge_problem", "")
+        if problem:
+            label.set_text(
+                _("Safari and other Mac apps cannot reach this app ({reason}). Quit and reopen it; "
+                  "if this stays, use Report a problem.").format(reason=problem)
+            )
+            label.show()
+        else:
+            label.set_text("")
+            label.hide()
+
     def on_set_up_browser_fill(self, *_args) -> None:
         self._note_activity()
         host = browser_setup.bundled_host()
@@ -1202,6 +1218,10 @@ class SettingsPage:
             system_hint.set_line_wrap(True)
             system_hint.get_style_context().add_class("hint")
             browser.pack_start(system_hint, False, False, 0)
+            self.system_bridge_status = gtk.Label(label="", xalign=0, selectable=True)
+            self.system_bridge_status.set_line_wrap(True)
+            self.system_bridge_status.set_no_show_all(True)
+            browser.pack_start(self.system_bridge_status, False, False, 0)
         browser_row = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=8)
         self.browser_setup_button = gtk.Button(label=_("Set up browser fill"))
         self.browser_remove_button = gtk.Button(label=_("Remove"))

@@ -410,6 +410,14 @@ class SafariFolderTests(unittest.TestCase):
         if sys.platform != "win32":
             self.assertEqual(bridge.address(folder), str(folder / bridge.SOCKET_NAME))
 
+    def test_a_listener_that_cannot_start_says_why(self):
+        with tempfile.TemporaryDirectory() as folder:
+            blocker = Path(folder) / "blocked"
+            blocker.write_text("not a folder", encoding="utf-8")
+            server = bridge.BridgeServer(blocker / "inner", lambda request: {})
+            self.assertFalse(server.start())
+        self.assertTrue(server.problem.startswith("folder: "), server.problem)
+
     def test_source_runs_have_no_safari_folder(self):
         self.assertIsNone(bridge.running_app_safari_folder())
 

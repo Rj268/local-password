@@ -406,6 +406,8 @@ class BridgeServer:
         self._busy = busy or threading.Lock()
         self._stopping = False
         self._key = b""
+        # Why start() failed, for Settings (never a secret): the step and the system's reason.
+        self.problem = ""
 
     @property
     def key_path(self) -> Path:
@@ -413,10 +415,13 @@ class BridgeServer:
 
     def start(self) -> bool:
         if self.address is None:
+            self.problem = "socket path too long"
             return False
         key = secrets.token_bytes(32)
+        step = "folder"
         try:
             self.folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+            step = "socket"
             if _family() == "AF_UNIX":
                 try:
                     os.unlink(self.address)
@@ -432,14 +437,17 @@ class BridgeServer:
             finally:
                 os.umask(previous)
             self._key = key
+            step = "key"
             descriptor = os.open(self.key_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
             with os.fdopen(descriptor, "w", encoding="ascii") as stream:
                 stream.write(key.hex())
             if sys.platform != "win32":
                 os.chmod(self.key_path, 0o600)
-        except OSError:
+        except OSError as exc:
+            self.problem = f"{step}: {exc.strerror or type(exc).__name__}"
             self.stop()
             return False
+        self.problem = ""
         self._thread = threading.Thread(target=self._serve, name="browser-bridge", daemon=True)
         self._thread.start()
         return True
