@@ -633,6 +633,11 @@
     <string name="checkup_sync_on">Sync folder: on. Each change is copied there, encrypted.</string>
     <string name="checkup_sync_off">Sync folder: off.</string>
     <string name="checkup_passwords_below">Password health, below, lists weak and reused passwords.</string>
+    <string name="checkup_no_passkeys">Passkeys: none saved yet.</string>
+    <plurals name="checkup_passkeys">
+        <item quantity="one">Passkeys: %1$d saved, on %2$d login.</item>
+        <item quantity="other">Passkeys: %1$d saved, on %2$d logins.</item>
+    </plurals>
     <plurals name="checkup_copy_days">
         <item quantity="one">The vault last left this device %1$d day ago.</item>
         <item quantity="other">The vault last left this device %1$d days ago.</item>

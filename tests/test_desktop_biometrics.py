@@ -60,3 +60,47 @@ class StoreTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WindowsHelloSealTests(unittest.TestCase):
+    def test_the_same_signature_opens_the_sealed_secret(self):
+        sealed = desktop_biometrics.seal("correct horse ✓", b"c" * 32, b"signature")
+        self.assertEqual(desktop_biometrics.sealed_challenge(sealed), b"c" * 32)
+        self.assertEqual(desktop_biometrics.unseal(sealed, b"signature"), "correct horse ✓")
+        self.assertNotIn("correct", str(sealed))
+
+    def test_another_signature_or_a_changed_copy_does_not_open_it(self):
+        sealed = desktop_biometrics.seal("secret", b"c" * 32, b"signature")
+        self.assertIsNone(desktop_biometrics.unseal(sealed, b"other"))
+        changed = dict(sealed, data=sealed["nonce"])
+        self.assertIsNone(desktop_biometrics.unseal(changed, b"signature"))
+        with self.assertRaises(ValueError):
+            desktop_biometrics.sealed_challenge(dict(sealed, version=2))
+
+    def test_the_saved_copy_is_only_a_file(self):
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as folder:
+            hello = desktop_biometrics.WindowsHello(Path(folder) / "local-password" / "windows-hello.json")
+            self.assertFalse(hello.has_item())
+            self.assertIsNone(hello.read("unlock"))
+            hello._write(desktop_biometrics.seal("secret", b"c" * 32, b"s"))
+            self.assertTrue(hello.has_item())
+            hello.remove_file()
+            self.assertFalse(hello.has_item())
+
+    def test_windows_hello_is_offered_only_on_windows(self):
+        self.assertFalse(desktop_biometrics.WindowsHello().available() and sys.platform != "win32")
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows only")
+    def test_the_windows_interfaces_answer(self):
+        # Activates KeyCredentialManager and asks IsSupportedAsync, which shows nothing. CI
+        # machines have no Windows Hello, so the answer is usually False, but a wrong
+        # interface ID, method slot or wait would raise here.
+        self.assertIsInstance(desktop_biometrics.WindowsHello().is_supported(), bool)
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows only")
+    def test_bytes_survive_a_windows_buffer(self):
+        data = bytes(range(256))
+        self.assertEqual(desktop_biometrics.WindowsHello.round_trip(data), data)

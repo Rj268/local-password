@@ -38,9 +38,12 @@ class CheckupLogicTests(unittest.TestCase):
             has_recovery_key=True, last_copy="2026-01-01", sync_on=False, updates_on=False))["copy"])
 
     def test_checkup_flags_an_old_copy_and_weak_passwords(self) -> None:
-        never, sync, passwords = vault_checkup.checkup_lines(
+        never, sync, passwords, passkey_line = vault_checkup.checkup_lines(
             last_copy="", sync_on=False, weak=2, reused=1, today=TODAY
         )
+        self.assertFalse(passkey_line.needs_attention)
+        self.assertIn("none saved", passkey_line.text)
+        self.assertIn("3 saved, on 2 logins", vault_checkup.passkey_line(3, 2).text)
         self.assertTrue(never.needs_attention)
         self.assertFalse(sync.needs_attention)
         self.assertTrue(passwords.needs_attention)
@@ -65,6 +68,9 @@ class CheckupLogicTests(unittest.TestCase):
                 preferences.Preferences(passphrase_unlocks=3, biometric_reminder_shown=True), path)
             loaded = preferences.load_preferences(path)
             self.assertEqual((loaded.passphrase_unlocks, loaded.biometric_reminder_shown), (3, True))
+            self.assertTrue(loaded.lock_on_sleep)
+            preferences.store_preferences(preferences.Preferences(lock_on_sleep=False), path)
+            self.assertFalse(preferences.load_preferences(path).lock_on_sleep)
             path.write_text("last_copy=yesterday\n", encoding="utf-8")
             self.assertEqual(preferences.load_preferences(path).last_copy, "")
 

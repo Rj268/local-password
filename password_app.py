@@ -25,6 +25,7 @@ from pathlib import Path
 
 import crash_log
 import desktop_biometrics
+import system_lock
 import store_package
 import folder_sync
 import system_logins
@@ -295,8 +296,10 @@ from preferences import (
 
 # "Last used" stamps from copying are saved at most this long after the copy.
 LAST_USED_FLUSH_SECONDS = 300
-# Typed unlocks, with Touch ID set up but off, before the one-time offer to turn it on.
+# Typed unlocks, with Touch ID or Windows Hello set up but off, before the one-time offer to turn it on.
 BIOMETRIC_REMINDER_UNLOCKS = 5
+# How often the app checks whether the computer slept or its screen locked.
+SYSTEM_LOCK_POLL_SECONDS = 5
 APP_VERSION = "1.38.0"
 HIBP_USER_AGENT = f"LocalPassword/{APP_VERSION}"
 
@@ -656,6 +659,9 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         self._clipboard_clear_source = 0
         self._last_activity = time.monotonic()
         self._auto_lock_source = 0
+        self._sleep_detector = system_lock.SleepDetector()
+        self._screen_lock_watch = system_lock.ScreenLockWatch()
+        self._pending_lock_message = ""
         self._search_source = 0
         self._saved_view_key: tuple | None = None
         self._saved_row_limit = SAVED_PAGE_SIZE
@@ -765,6 +771,7 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         self._build_manager(self._scroll_page(saved_inner))
         self._track_activity(self.window)
         self._arm_auto_lock_timer()
+        self._arm_system_lock_timer()
         self.window.connect("destroy", lambda *_args: self._on_window_destroyed())
         self._arm_folder_timer()
         self._show_folder_settings()
@@ -942,6 +949,27 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
             self._idle_lock_source = GLib.timeout_add(200, self._finish_idle_lock)
         return True
 
+    def _arm_system_lock_timer(self) -> None:
+        from gi.repository import GLib
+
+        GLib.timeout_add_seconds(SYSTEM_LOCK_POLL_SECONDS, self._check_system_lock)
+
+    def _check_system_lock(self) -> bool:
+        """Lock when the computer slept or its screen is locked (Settings: Lock when the computer sleeps)."""
+        from gi.repository import GLib
+
+        # Both are read on every tick, so a lock that started while the vault was closed
+        # does not count once it opens.
+        slept = self._sleep_detector.slept()
+        screen_locked = self._screen_lock_watch.just_locked(system_lock.screen_locked())
+        if not self.preferences.lock_on_sleep or self.vault_key is None or self._idle_lock_source:
+            return True
+        if slept or screen_locked:
+            self._pending_lock_message = _("The vault locked when the computer slept or its screen locked.")
+            if self._finish_idle_lock():
+                self._idle_lock_source = GLib.timeout_add(200, self._finish_idle_lock)
+        return True
+
     def _finish_idle_lock(self) -> bool:
         """Lock once no dialog still depends on the unlocked vault.
 
@@ -967,7 +995,8 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
             return True
         self._idle_lock_source = 0
         self._lock_saved()
-        self.status.set_text(_("The vault locked after sitting idle."))
+        message, self._pending_lock_message = self._pending_lock_message, ""
+        self.status.set_text(message or _("The vault locked after sitting idle."))
         return False
 
     def _schedule_clipboard_clear(self, text: str) -> None:
@@ -1224,10 +1253,10 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         self.header_lock_button.hide()
         self.vault_status.set_text(_("No vault yet"))
 
-    # Touch ID (desktop_biometrics). Biometric unlock is on while the keychain item exists.
+    # Touch ID and Windows Hello (desktop_biometrics). Biometric unlock is on while the saved item exists.
 
     def _run_blocking(self, work: Callable[[], str | None]) -> str | None:
-        """Run [work] on a thread while the window keeps drawing; for the Touch ID sheet."""
+        """Run [work] on a thread while the window keeps drawing; for Touch ID and Windows Hello."""
         from gi.repository import GLib
 
         gtk = self.gtk
@@ -1251,7 +1280,7 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         return result.get("value")
 
     def _biometric_unlock(self, attempt: Callable[[str], None]) -> str | None:
-        """The passphrase from Touch ID, already tried with [attempt], or None to ask for it."""
+        """The passphrase from Touch ID or Windows Hello, already tried with [attempt], or None to ask."""
         bio = desktop_biometrics.store()
         if bio is None or not bio.has_item():
             return None
@@ -1271,7 +1300,7 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         return secret
 
     def _offer_biometrics(self, phrase: str) -> None:
-        """Ask once whether to unlock with Touch ID from now on."""
+        """Ask once whether to unlock with Touch ID or Windows Hello from now on."""
         bio = desktop_biometrics.store()
         if bio is None or bio.has_item():
             return
@@ -1301,7 +1330,8 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         bio = desktop_biometrics.store()
         if bio is None:
             return False
-        if bio.save(phrase):
+        # Windows Hello shows its own window while the key is made, so save off the main loop.
+        if self._run_blocking(lambda: "on" if bio.save(phrase) else None):
             self.status.set_text(_("{name} unlock is on.").format(name=bio.name))
             ok = True
         else:

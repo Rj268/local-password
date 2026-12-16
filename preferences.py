@@ -184,6 +184,8 @@ class Preferences:
     # whether it was shown. Whether biometric unlock is on is the stored item itself.
     passphrase_unlocks: int = 0
     biometric_reminder_shown: bool = False
+    # Lock the vault when the computer sleeps or its screen locks.
+    lock_on_sleep: bool = True
 
 
 def preferences_path() -> Path:
@@ -226,6 +228,7 @@ def load_preferences(path: Path | None = None) -> Preferences:
     list_in_system = True
     passphrase_unlocks = 0
     reminder_shown = False
+    lock_on_sleep = True
     for raw in path.read_text(encoding="utf-8").splitlines():
         line = raw.strip()
         if not line or line.startswith("#") or "=" not in line:
@@ -256,6 +259,9 @@ def load_preferences(path: Path | None = None) -> Preferences:
             continue
         if key == "biometric_reminder_shown":
             reminder_shown = _preference_flag(text)
+            continue
+        if key == "lock_on_sleep":
+            lock_on_sleep = _preference_flag(text)
             continue
         if key in ("last_update_check", "last_copy"):
             try:
@@ -295,6 +301,7 @@ def load_preferences(path: Path | None = None) -> Preferences:
         list_in_system=list_in_system,
         passphrase_unlocks=passphrase_unlocks,
         biometric_reminder_shown=reminder_shown,
+        lock_on_sleep=lock_on_sleep,
     )
 
 
@@ -315,5 +322,6 @@ def store_preferences(prefs: Preferences, path: Path | None = None) -> None:
         f"list_in_system={'1' if prefs.list_in_system else '0'}\n"
         f"passphrase_unlocks={prefs.passphrase_unlocks}\n"
         f"biometric_reminder_shown={'1' if prefs.biometric_reminder_shown else '0'}\n"
+        f"lock_on_sleep={'1' if prefs.lock_on_sleep else '0'}\n"
     ).encode()
     write_private_setting(path, payload, _("The preferences file is a link."))

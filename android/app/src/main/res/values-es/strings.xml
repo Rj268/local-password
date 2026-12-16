@@ -641,6 +641,12 @@
     <string name="checkup_sync_on">Carpeta de sincronización: activada. Cada cambio se copia ahí, cifrado.</string>
     <string name="checkup_sync_off">Carpeta de sincronización: desactivada.</string>
     <string name="checkup_passwords_below">Salud de las contraseñas, abajo, muestra las contraseñas débiles y reutilizadas.</string>
+    <string name="checkup_no_passkeys">Llaves de acceso: aún no hay ninguna guardada.</string>
+    <plurals name="checkup_passkeys">
+        <item quantity="one">Llaves de acceso: %1$d guardadas, en %2$d inicio de sesión.</item>
+        <item quantity="many">Llaves de acceso: %1$d guardadas, en %2$d inicios de sesión.</item>
+        <item quantity="other">Llaves de acceso: %1$d guardadas, en %2$d inicios de sesión.</item>
+    </plurals>
     <plurals name="checkup_copy_days">
         <item quantity="one">La bóveda salió de este dispositivo por última vez hace %1$d día.</item>
         <item quantity="many">La bóveda salió de este dispositivo por última vez hace %1$d días.</item>

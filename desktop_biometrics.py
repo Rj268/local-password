@@ -1,4 +1,4 @@
-"""Unlock the vault with the computer's fingerprint or face: Touch ID on a Mac.
+"""Unlock the vault with the computer's fingerprint, face or PIN: Touch ID and Windows Hello.
 
 The passphrase is kept by the operating system, readable only after a fingerprint or face
 match on this computer, as the phone apps do with Face ID and Android's biometric unlock:
@@ -7,19 +7,41 @@ match on this computer, as the phone apps do with Face ID and Android's biometri
   Touch ID from the fingers enrolled when it was saved (biometryCurrentSet). Enrolling a new
   finger deletes it, and the app falls back to the passphrase. It needs the app's
   application identifier entitlement, so only the signed Mac app has it.
+- Windows: a Windows Hello key (KeyCredentialManager), kept by Windows and usually in the
+  computer's TPM. Turning it on signs a random challenge with that key; the passphrase is
+  encrypted (AES-GCM) with a key made from the signature and saved in this user's Local
+  AppData. Unlocking asks Windows Hello to sign the challenge again. The signature (RSA,
+  PKCS #1 v1.5) is the same each time, and nothing can make it without Windows Hello's
+  face, fingerprint or PIN check. Resetting Windows Hello deletes the key, and the app falls
+  back to the passphrase. Windows Hello is called through its WinRT interfaces with ctypes,
+  so no extra library is needed.
 
-Local Password never sees the fingerprint or face, only whether macOS released the item.
+Local Password never sees the fingerprint, face or PIN, only whether the system said yes.
 There is no Linux version: Linux has no store that releases a secret only after a
 fingerprint match, so any program running as the user could read one kept there.
 """
 
 from __future__ import annotations
 
+import base64
 import ctypes
+import hashlib
+import json
+import os
+import secrets
 import sys
-from typing import Protocol
+import threading
+import time
+import uuid
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any, Protocol, TypeVar
+
+from cryptography.exceptions import InvalidTag
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 import macos_objc
+from vault_store import data_directory
 
 SERVICE = "app.localpassword.desktop.unlock"
 ACCOUNT = "vault passphrase"
@@ -179,6 +201,415 @@ class MacTouchID:
             security.SecItemDelete(self._query(objc))
 
 
+# Windows Hello (Windows.Security.Credentials). Interface IDs and method slots are those of
+# the Windows SDK metadata; slots 0-5 are IUnknown and IInspectable.
+_IID_KEY_CREDENTIAL_MANAGER_STATICS = "6aac468b-0ef1-4ce0-8290-4106da6a63b5"
+_IID_CRYPTOGRAPHIC_BUFFER_STATICS = "320b7e22-3cb0-4cdf-8663-1d28910065eb"
+_IID_ASYNC_INFO = "00000036-0000-0000-c000-000000000046"
+_SLOT_QUERY_INTERFACE, _SLOT_RELEASE = 0, 2
+_SLOT_IS_SUPPORTED, _SLOT_REQUEST_CREATE, _SLOT_OPEN, _SLOT_DELETE = 6, 8, 9, 10
+_SLOT_RESULT_CREDENTIAL, _SLOT_RESULT_STATUS = 6, 7  # Retrieval and operation results alike.
+_SLOT_REQUEST_SIGN = 9
+_SLOT_DECODE_HEX, _SLOT_ENCODE_HEX = 11, 12
+_SLOT_ASYNC_STATUS, _SLOT_ASYNC_CANCEL = 7, 9
+_SLOT_GET_RESULTS = 8
+_ASYNC_STARTED, _ASYNC_COMPLETED = 0, 1
+_KEY_STATUS_SUCCESS, _KEY_STATUS_NOT_FOUND = 0, 2
+_CREATE_REPLACE_EXISTING = 0
+_RO_INIT_MULTITHREADED = 1
+_HELLO_PROMPT_SECONDS = 300
+_HELLO_WINDOW_CLASS = "Credential Dialog Xaml Host"
+
+HELLO_KEY_NAME = "app.localpassword.desktop.unlock"
+_SEALED_VERSION = 1
+_SEAL_LABEL = b"Local Password Windows Hello unlock v1"
+
+T = TypeVar("T")
+
+
+def _seal_key(signature: bytes) -> bytes:
+    return hashlib.sha256(_SEAL_LABEL + signature).digest()
+
+
+def seal(secret: str, challenge: bytes, signature: bytes) -> dict[str, Any]:
+    """The saved form of [secret]: encrypted with a key made from the Windows Hello signature."""
+    nonce = secrets.token_bytes(12)
+    data = AESGCM(_seal_key(signature)).encrypt(nonce, secret.encode("utf-8"), _SEAL_LABEL)
+    encode = base64.b64encode
+    return {"version": _SEALED_VERSION, "challenge": encode(challenge).decode("ascii"),
+            "nonce": encode(nonce).decode("ascii"), "data": encode(data).decode("ascii")}
+
+
+def sealed_challenge(sealed: dict[str, Any]) -> bytes:
+    if sealed.get("version") != _SEALED_VERSION:
+        raise ValueError("unknown version")
+    return base64.b64decode(str(sealed["challenge"]), validate=True)
+
+
+def unseal(sealed: dict[str, Any], signature: bytes) -> str | None:
+    """The secret, or None when [signature] does not open it."""
+    try:
+        nonce = base64.b64decode(str(sealed["nonce"]), validate=True)
+        data = base64.b64decode(str(sealed["data"]), validate=True)
+        return AESGCM(_seal_key(signature)).decrypt(nonce, data, _SEAL_LABEL).decode("utf-8") or None
+    except (KeyError, ValueError, InvalidTag, UnicodeDecodeError):
+        return None
+
+
+class _GUID(ctypes.Structure):
+    _fields_ = [("Data1", ctypes.c_uint32), ("Data2", ctypes.c_uint16), ("Data3", ctypes.c_uint16),
+                ("Data4", ctypes.c_ubyte * 8)]
+
+    @classmethod
+    def of(cls, text: str) -> _GUID:
+        return cls.from_buffer_copy(uuid.UUID(text).bytes_le)
+
+
+class WinRTError(OSError):
+    pass
+
+
+class _WinRT:
+    """The few WinRT calls Windows Hello needs, made through each interface's method table."""
+
+    def __init__(self) -> None:
+        loader: Any = getattr(ctypes, "WinDLL")  # noqa: B009 - Windows only; typed as Any elsewhere.
+        self.combase = loader("combase")
+        self.user32 = loader("user32")
+        self.ole32 = loader("ole32")
+        pointer = ctypes.c_void_p
+        c = self.combase
+        c.RoInitialize.argtypes = [ctypes.c_int]
+        c.RoInitialize.restype = ctypes.c_long
+        c.RoUninitialize.argtypes = []
+        c.RoUninitialize.restype = None
+        c.WindowsCreateString.argtypes = [ctypes.c_wchar_p, ctypes.c_uint32, ctypes.POINTER(pointer)]
+        c.WindowsCreateString.restype = ctypes.c_long
+        c.WindowsDeleteString.argtypes = [pointer]
+        c.WindowsDeleteString.restype = ctypes.c_long
+        c.WindowsGetStringRawBuffer.argtypes = [pointer, ctypes.POINTER(ctypes.c_uint32)]
+        c.WindowsGetStringRawBuffer.restype = pointer
+        c.RoGetActivationFactory.argtypes = [pointer, ctypes.POINTER(_GUID), ctypes.POINTER(pointer)]
+        c.RoGetActivationFactory.restype = ctypes.c_long
+        self.user32.FindWindowW.argtypes = [ctypes.c_wchar_p, ctypes.c_wchar_p]
+        self.user32.FindWindowW.restype = pointer
+        self.user32.SetForegroundWindow.argtypes = [pointer]
+        self.user32.SetForegroundWindow.restype = ctypes.c_int
+
+    @staticmethod
+    def check(result: int, what: str) -> None:
+        if result < 0:
+            raise WinRTError(f"{what} failed: 0x{result & 0xFFFFFFFF:08X}")
+
+    def call(self, this: int, slot: int, argtypes: list, *args: Any) -> int:
+        table = ctypes.cast(ctypes.c_void_p(this), ctypes.POINTER(ctypes.POINTER(ctypes.c_void_p)))
+        prototype = getattr(ctypes, "WINFUNCTYPE")(ctypes.c_long, ctypes.c_void_p, *argtypes)  # noqa: B009
+        return int(prototype(table[0][slot])(this, *args))
+
+    def release(self, this: int | None) -> None:
+        if this:
+            self.call(this, _SLOT_RELEASE, [])
+
+    def string(self, text: str) -> int:
+        handle = ctypes.c_void_p()
+        self.check(self.combase.WindowsCreateString(text, len(text.encode("utf-16-le")) // 2,
+                                                    ctypes.byref(handle)), "WindowsCreateString")
+        return handle.value or 0
+
+    def text(self, handle: int) -> str:
+        length = ctypes.c_uint32()
+        raw = self.combase.WindowsGetStringRawBuffer(handle, ctypes.byref(length))
+        return ctypes.wstring_at(raw, length.value) if raw and length.value else ""
+
+    def factory(self, class_name: str, iid: str) -> int:
+        name = self.string(class_name)
+        out = ctypes.c_void_p()
+        try:
+            self.check(self.combase.RoGetActivationFactory(name, ctypes.byref(_GUID.of(iid)), ctypes.byref(out)),
+                       f"RoGetActivationFactory({class_name})")
+        finally:
+            self.combase.WindowsDeleteString(name)
+        return out.value or 0
+
+    def out_pointer(self, this: int, slot: int, *before: tuple[Any, Any]) -> int:
+        """Call a method whose last parameter receives an interface pointer."""
+        out = ctypes.c_void_p()
+        argtypes = [kind for kind, _value in before] + [ctypes.POINTER(ctypes.c_void_p)]
+        values = [value for _kind, value in before] + [ctypes.byref(out)]
+        self.check(self.call(this, slot, argtypes, *values), f"method {slot}")
+        return out.value or 0
+
+    def out_int(self, this: int, slot: int) -> int:
+        out = ctypes.c_int32()
+        self.check(self.call(this, slot, [ctypes.POINTER(ctypes.c_int32)], ctypes.byref(out)), f"method {slot}")
+        return out.value
+
+    def wait(self, operation: int, seconds: float, bring_forward: bool = False) -> None:
+        """Wait for an IAsyncOperation or IAsyncAction to finish; raise unless it completed."""
+        info = self.out_pointer(operation, _SLOT_QUERY_INTERFACE,
+                                (ctypes.POINTER(_GUID), ctypes.byref(_GUID.of(_IID_ASYNC_INFO))))
+        try:
+            deadline = time.monotonic() + seconds
+            raised = False
+            while True:
+                status = self.out_int(info, _SLOT_ASYNC_STATUS)
+                if status != _ASYNC_STARTED:
+                    if status != _ASYNC_COMPLETED:
+                        raise WinRTError(f"the operation ended with status {status}")
+                    return
+                if time.monotonic() > deadline:
+                    self.call(info, _SLOT_ASYNC_CANCEL, [])
+                    raise WinRTError("the operation took too long")
+                if bring_forward and not raised:
+                    # The Windows Hello window can open behind the app; bring it forward once.
+                    window = self.user32.FindWindowW(_HELLO_WINDOW_CLASS, None)
+                    if window:
+                        self.user32.SetForegroundWindow(window)
+                        raised = True
+                time.sleep(0.05)
+        finally:
+            self.release(info)
+
+    def result_pointer(self, operation: int) -> int:
+        return self.out_pointer(operation, _SLOT_GET_RESULTS)
+
+    def result_bool(self, operation: int) -> bool:
+        out = ctypes.c_ubyte()
+        self.check(self.call(operation, _SLOT_GET_RESULTS, [ctypes.POINTER(ctypes.c_ubyte)], ctypes.byref(out)),
+                   "GetResults")
+        return bool(out.value)
+
+
+def _in_mta(work: Callable[[_WinRT], T]) -> T:
+    """Run [work] on a fresh thread in the multithreaded apartment; WinRT objects stay there."""
+    result: dict[str, Any] = {}
+
+    def run() -> None:
+        try:
+            winrt = _WinRT()
+            initialized = winrt.combase.RoInitialize(_RO_INIT_MULTITHREADED) >= 0
+            try:
+                result["value"] = work(winrt)
+            finally:
+                if initialized:
+                    winrt.combase.RoUninitialize()
+        except BaseException as error:  # Re-raised on the calling thread.
+            result["error"] = error
+
+    thread = threading.Thread(target=run, daemon=True)
+    thread.start()
+    thread.join()
+    if "error" in result:
+        raise result["error"]
+    return result["value"]
+
+
+class WindowsHello:
+    """The passphrase encrypted with a key that only a Windows Hello check can recreate."""
+
+    name = "Windows Hello"
+
+    def __init__(self, path: Path | None = None) -> None:
+        self.path = path or data_directory() / "local-password" / "windows-hello.json"
+
+    @staticmethod
+    def _manager(winrt: _WinRT) -> int:
+        return winrt.factory("Windows.Security.Credentials.KeyCredentialManager",
+                             _IID_KEY_CREDENTIAL_MANAGER_STATICS)
+
+    def is_supported(self) -> bool:
+        """Whether Windows Hello is set up for this user. Raises WinRTError if WinRT fails."""
+
+        def work(winrt: _WinRT) -> bool:
+            manager = self._manager(winrt)
+            try:
+                operation = winrt.out_pointer(manager, _SLOT_IS_SUPPORTED)
+                try:
+                    winrt.wait(operation, 30)
+                    return winrt.result_bool(operation)
+                finally:
+                    winrt.release(operation)
+            finally:
+                winrt.release(manager)
+
+        return _in_mta(work)
+
+    def available(self) -> bool:
+        if sys.platform != "win32":
+            return False
+        try:
+            return self.is_supported()
+        except (OSError, AttributeError):
+            return False
+
+    @staticmethod
+    def round_trip(data: bytes) -> bytes:
+        """Copy [data] into a WinRT buffer and back; a self-check of the buffer calls."""
+        return _in_mta(lambda winrt: WindowsHello._from_buffer(winrt, WindowsHello._to_buffer(winrt, data)))
+
+    @staticmethod
+    def _buffers(winrt: _WinRT) -> int:
+        return winrt.factory("Windows.Security.Cryptography.CryptographicBuffer", _IID_CRYPTOGRAPHIC_BUFFER_STATICS)
+
+    @staticmethod
+    def _to_buffer(winrt: _WinRT, data: bytes) -> int:
+        statics = WindowsHello._buffers(winrt)
+        text = winrt.string(data.hex())
+        try:
+            return winrt.out_pointer(statics, _SLOT_DECODE_HEX, (ctypes.c_void_p, text))
+        finally:
+            winrt.combase.WindowsDeleteString(text)
+            winrt.release(statics)
+
+    @staticmethod
+    def _from_buffer(winrt: _WinRT, buffer: int) -> bytes:
+        statics = WindowsHello._buffers(winrt)
+        try:
+            text = winrt.out_pointer(statics, _SLOT_ENCODE_HEX, (ctypes.c_void_p, buffer))
+            try:
+                return bytes.fromhex(winrt.text(text))
+            finally:
+                winrt.combase.WindowsDeleteString(text)
+        finally:
+            winrt.release(buffer)
+            winrt.release(statics)
+
+    def _credential(self, winrt: _WinRT, create: bool) -> tuple[int, int]:
+        """(credential or 0, KeyCredentialStatus). Creating shows Windows Hello; opening does not."""
+        manager = self._manager(winrt)
+        name = winrt.string(HELLO_KEY_NAME)
+        try:
+            if create:
+                operation = winrt.out_pointer(manager, _SLOT_REQUEST_CREATE, (ctypes.c_void_p, name),
+                                              (ctypes.c_int32, _CREATE_REPLACE_EXISTING))
+            else:
+                operation = winrt.out_pointer(manager, _SLOT_OPEN, (ctypes.c_void_p, name))
+            try:
+                winrt.wait(operation, _HELLO_PROMPT_SECONDS, bring_forward=create)
+                result = winrt.result_pointer(operation)
+            finally:
+                winrt.release(operation)
+            try:
+                status = winrt.out_int(result, _SLOT_RESULT_STATUS)
+                if status != _KEY_STATUS_SUCCESS:
+                    return 0, status
+                return winrt.out_pointer(result, _SLOT_RESULT_CREDENTIAL), status
+            finally:
+                winrt.release(result)
+        finally:
+            winrt.combase.WindowsDeleteString(name)
+            winrt.release(manager)
+
+    def _sign(self, winrt: _WinRT, credential: int, challenge: bytes) -> bytes | None:
+        """The signature of [challenge] after a Windows Hello check, or None (cancelled)."""
+        buffer = self._to_buffer(winrt, challenge)
+        try:
+            operation = winrt.out_pointer(credential, _SLOT_REQUEST_SIGN, (ctypes.c_void_p, buffer))
+        finally:
+            winrt.release(buffer)
+        try:
+            winrt.wait(operation, _HELLO_PROMPT_SECONDS, bring_forward=True)
+            result = winrt.result_pointer(operation)
+        finally:
+            winrt.release(operation)
+        try:
+            if winrt.out_int(result, _SLOT_RESULT_STATUS) != _KEY_STATUS_SUCCESS:
+                return None
+            return self._from_buffer(winrt, winrt.out_pointer(result, _SLOT_RESULT_CREDENTIAL))
+        finally:
+            winrt.release(result)
+
+    def save(self, secret: str) -> bool:
+        """Create the Windows Hello key and keep [secret] sealed with it. Shows Windows Hello."""
+
+        def work(winrt: _WinRT) -> bool:
+            credential, _status = self._credential(winrt, create=True)
+            if not credential:
+                return False
+            try:
+                challenge = secrets.token_bytes(32)
+                signature = self._sign(winrt, credential, challenge)
+            finally:
+                winrt.release(credential)
+            if not signature:
+                return False
+            self._write(seal(secret, challenge, signature))
+            return True
+
+        try:
+            return _in_mta(work)
+        except OSError:
+            return False
+
+    def _write(self, sealed: dict[str, Any]) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = self.path.with_suffix(".tmp")
+        temporary.write_text(json.dumps(sealed), encoding="utf-8")
+        os.replace(temporary, self.path)
+
+    def read(self, reason: str) -> str | None:
+        """The kept secret after a Windows Hello check, or None. Blocks: call it off the GTK loop.
+
+        Windows Hello shows its own wording, so [reason] is not used here.
+        """
+        try:
+            sealed = json.loads(self.path.read_text(encoding="utf-8"))
+            challenge = sealed_challenge(sealed)
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            return None
+
+        def work(winrt: _WinRT) -> bytes | None:
+            credential, status = self._credential(winrt, create=False)
+            if not credential:
+                if status == _KEY_STATUS_NOT_FOUND:
+                    self.remove_file()  # Windows Hello was reset: the saved copy can never open.
+                return None
+            try:
+                return self._sign(winrt, credential, challenge)
+            finally:
+                winrt.release(credential)
+
+        try:
+            signature = _in_mta(work)
+        except OSError:
+            return None
+        return unseal(sealed, signature) if signature else None
+
+    def has_item(self) -> bool:
+        return self.path.is_file()
+
+    def remove_file(self) -> None:
+        try:
+            self.path.unlink()
+        except FileNotFoundError:
+            pass
+
+    def remove(self) -> None:
+        """Delete the saved copy and the Windows Hello key. Deleting the key asks nothing."""
+        self.remove_file()
+
+        def work(winrt: _WinRT) -> None:
+            manager = self._manager(winrt)
+            name = winrt.string(HELLO_KEY_NAME)
+            try:
+                operation = winrt.out_pointer(manager, _SLOT_DELETE, (ctypes.c_void_p, name))
+                try:
+                    winrt.wait(operation, 30)
+                except OSError:
+                    pass  # Already gone.
+                finally:
+                    winrt.release(operation)
+            finally:
+                winrt.combase.WindowsDeleteString(name)
+                winrt.release(manager)
+
+        if sys.platform == "win32":
+            try:
+                _in_mta(work)
+            except OSError:
+                pass
+
+
 _store: BiometricStore | None = None
 _checked = False
 
@@ -188,6 +619,10 @@ def store() -> BiometricStore | None:
     global _store, _checked
     if not _checked:
         _checked = True
-        candidate: BiometricStore | None = MacTouchID() if sys.platform == "darwin" else None
+        candidate: BiometricStore | None = None
+        if sys.platform == "darwin":
+            candidate = MacTouchID()
+        elif sys.platform == "win32":
+            candidate = WindowsHello()
         _store = candidate if candidate is not None and candidate.available() else None
     return _store

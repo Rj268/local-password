@@ -1,8 +1,8 @@
 """Get set up and Security checkup: what the dashboard suggests next, worked out on this computer.
 
-Nothing here goes online. The checkup reads three things the app already knows: the day the
+Nothing here goes online. The checkup reads four things the app already knows: the day the
 vault last left this computer (an export, or a sync that reached the folder), whether a sync
-folder is chosen, and the local password-health counts. The Android app shows the same steps
+folder is chosen, the local password-health counts, and how many passkeys are saved. The Android app shows the same steps
 and lines (Checkup.kt).
 """
 
@@ -96,5 +96,34 @@ def password_line(weak: int, reused: int) -> CheckupLine:
     )
 
 
-def checkup_lines(*, last_copy: str, sync_on: bool, weak: int, reused: int, today: date) -> list[CheckupLine]:
-    return [copy_line(last_copy, today), sync_line(sync_on), password_line(weak, reused)]
+def passkey_counts(items) -> tuple[int, int]:
+    """(passkeys, logins holding them) among logins that are not archived."""
+    from passkeys import passkeys_of
+
+    passkeys = logins = 0
+    for item in items:
+        if item.archived:
+            continue
+        found = len(passkeys_of(item.extras))
+        passkeys += found
+        logins += found > 0
+    return passkeys, logins
+
+
+def passkey_line(passkeys: int, logins: int) -> CheckupLine:
+    if not passkeys:
+        return CheckupLine(_("Passkeys: none saved yet."), False)
+    return CheckupLine(
+        ngettext(
+            "Passkeys: {passkeys} saved, on {logins} login.",
+            "Passkeys: {passkeys} saved, on {logins} logins.",
+            logins,
+        ).format(passkeys=passkeys, logins=logins),
+        False,
+    )
+
+
+def checkup_lines(
+    *, last_copy: str, sync_on: bool, weak: int, reused: int, today: date, passkeys: tuple[int, int] = (0, 0)
+) -> list[CheckupLine]:
+    return [copy_line(last_copy, today), sync_line(sync_on), password_line(weak, reused), passkey_line(*passkeys)]

@@ -76,6 +76,15 @@ fun SetupAndCheckupCards(model: PasswordModel) {
             color = if (Checkup.copyNeedsAttention(days)) colors.error else colors.onSurface
         )
         Text(stringResource(if (syncOn) R.string.checkup_sync_on else R.string.checkup_sync_off))
+        val withPasskeys = model.saved.filter { !it.archived }.map { Passkeys.passkeysOf(it.extras).size }.filter { it > 0 }
+        val passkeys = withPasskeys.sum()
+        Text(
+            if (passkeys == 0) {
+                stringResource(R.string.checkup_no_passkeys)
+            } else {
+                pluralStringResource(R.plurals.checkup_passkeys, withPasskeys.size, passkeys, withPasskeys.size)
+            }
+        )
         Text(
             stringResource(R.string.checkup_passwords_below),
             style = MaterialTheme.typography.bodySmall,
