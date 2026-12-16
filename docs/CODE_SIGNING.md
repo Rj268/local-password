@@ -115,12 +115,17 @@ same for both). Once, for each of these two bundle IDs:
 
 1. At [Identifiers](https://developer.apple.com/account/resources/identifiers/list),
    click **+**, choose **App IDs → App**, an explicit Bundle ID from the table,
-   and tick **AutoFill Credential Provider**. Save. (If the App ID already
-   exists, open it, tick the capability and save.)
+   and tick **AutoFill Credential Provider** and **App Groups**. Save. (If the
+   App ID already exists, open it, tick both and save.) App Groups matters on
+   macOS 15 and later: without it in the profile, macOS keeps the app out of the
+   `<Team ID>.app.localpassword` group folder (Settings, Browser fill, then says
+   `socket: Operation not permitted`) and Safari cannot reach the app.
 2. At [Profiles](https://developer.apple.com/account/resources/profiles/list),
    click **+**, choose **Distribution → Developer ID**, pick that App ID and
    your Developer ID Application certificate, name it, and download the
-   `.provisionprofile` file. There is no need to install it on your Mac.
+   `.provisionprofile` file. There is no need to install it on your Mac. A
+   profile made before App Groups was ticked does not change by itself: edit
+   it, save, and download it again.
 3. Copy it as text: on a Mac `base64 -i file.provisionprofile | pbcopy`; on
    Windows PowerShell
    `[Convert]::ToBase64String([IO.File]::ReadAllBytes("file.provisionprofile")) | Set-Clipboard`.
@@ -128,7 +133,8 @@ same for both). Once, for each of these two bundle IDs:
 
 The profiles are not secret, but they go in the environment with the rest so
 only release builds use them. `sign.sh` checks that each is for
-`<Team ID>.<bundle ID>` and allows AutoFill. Without both, release builds from
+`<Team ID>.<bundle ID>`, allows AutoFill, and allows the app group (it prints
+the profile's app groups in the build log). Without both, release builds from
 `main` leave the extension out with a warning, and tag builds fail. The
 profiles last until 2044; the Developer ID certificate they name expires
 first (January 2028), and then both profiles are made again with the new
