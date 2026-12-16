@@ -53,6 +53,40 @@ class PrivacyPolicyTests(unittest.TestCase):
         self.assertIn("api.pwnedpasswords.com", text("android/app/src/main/assets/privacy-android.txt"))
         self.assertIn("Check breaches", text("docs/STORE_LISTINGS.md"))
 
+    def test_only_the_known_desktop_modules_use_the_network(self) -> None:
+        # The app is offline. The opt-in breach check and update check go online, and Wi-Fi
+        # transfer talks to the user's other device on the local network. Anything else that
+        # opens a connection must be added here on purpose, with the privacy policy.
+        import re
+
+        network = re.compile(r"urllib\.request|http\.client|^import (socket|ssl)|^from (socket|ssl) import"
+                             r"|^(import|from) (requests|httpx|aiohttp|websockets)\b", re.MULTILINE)
+        users = {path.name for path in ROOT.glob("*.py") if network.search(path.read_text(encoding="utf-8"))}
+        self.assertEqual(users, {"breach_check.py", "update_check.py", "vault_sync.py"})
+
+    def test_only_the_known_iphone_files_use_the_network(self) -> None:
+        import re
+
+        network = re.compile(r"URLSession|URLRequest|NWConnection|NWListener|NWBrowser|socket\(|CloudKit"
+                             r"|NSUbiquitous|kSecAttrSynchronizable")
+        users = {
+            str(path.relative_to(ROOT))
+            for path in (ROOT / "ios").rglob("*.swift")
+            if "Tests" not in path.parts and network.search(path.read_text(encoding="utf-8"))
+        }
+        # The opt-in breach check, and Wi-Fi transfer on the local network.
+        self.assertEqual(users, {"ios/App/LocalPassword/AppModel.swift",
+                                 "ios/LocalPasswordKit/Sources/LocalPasswordKit/VaultTransfer.swift"})
+
+    def test_biometric_unlock_stays_on_this_device(self) -> None:
+        source = text("desktop_biometrics.py")
+        # Mac: the keychain item never syncs. Windows: no attestation, the one Windows Hello
+        # call that can ask Microsoft's servers.
+        self.assertIn("kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly", source)
+        self.assertNotIn("kSecAttrSynchronizable", source)
+        self.assertNotIn("_SLOT_RENEW", source)
+        self.assertNotRegex(source, r"_SLOT_\w*ATTESTATION")
+
     def test_privacy_policy_is_dated(self) -> None:
         self.assertRegex(text("PRIVACY.md"), r"Last updated: \d{1,2} [A-Z][a-z]+ \d{4}\.")
 
