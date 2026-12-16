@@ -427,8 +427,11 @@ class SafariFolderTests(unittest.TestCase):
         if sys.platform != "darwin":
             self.assertIsNone(folder)
             return
-        # macOS answers with the usual path even for a process without the entitlement.
-        self.assertEqual(folder, Path.home() / "Library/Group Containers" / group)
+        # macOS answers with the usual path even for a process without the entitlement. It uses
+        # the account's real home folder, not $HOME (which the test run points elsewhere).
+        self.assertIsNotNone(folder)
+        assert folder is not None
+        self.assertEqual((folder.parent.parent.name, folder.parent.name, folder.name), ("Library", "Group Containers", group))
 
     def test_the_app_group_is_read_from_the_bundle(self):
         self.assertIsNone(bridge.safari_group(self.contents))
