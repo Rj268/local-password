@@ -181,6 +181,20 @@ class SettingsPage:
         if bio is None:
             return
         if not button.get_active():
+            # Turning it off asks who is there first: {name}, or the passphrase if that is
+            # cancelled. Someone at an unlocked computer cannot quietly switch it off.
+            def check(secret: str) -> None:
+                open_vault_bytes(secret, read_vault_blob())
+
+            confirmed = vault_path().is_file() and self._prompt_passphrase(
+                confirm=False,
+                message=_("Enter the passphrase to turn off {name} unlock.").format(name=bio.name),
+                attempt=check,
+            ) is not None
+            if not confirmed and vault_path().is_file():
+                self.status.set_text(_("{name} unlock is still on.").format(name=bio.name))
+                self._show_biometric_state()
+                return
             bio.remove()
             self.status.set_text(_("{name} unlock is off.").format(name=bio.name))
             return
