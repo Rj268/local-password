@@ -421,6 +421,24 @@ class SafariFolderTests(unittest.TestCase):
     def test_source_runs_have_no_safari_folder(self):
         self.assertIsNone(bridge.running_app_safari_folder())
 
+    def test_macos_gives_the_app_group_folder_through_foundation(self):
+        group = "ABCDE12345.app.localpassword"
+        folder = bridge.foundation_group_folder(group)
+        if sys.platform != "darwin":
+            self.assertIsNone(folder)
+            return
+        # macOS answers with the usual path even for a process without the entitlement. It uses
+        # the account's real home folder, not $HOME (which the test run points elsewhere).
+        self.assertIsNotNone(folder)
+        assert folder is not None
+        self.assertEqual((folder.parent.parent.name, folder.parent.name, folder.name), ("Library", "Group Containers", group))
+
+    def test_the_app_group_is_read_from_the_bundle(self):
+        self.assertIsNone(bridge.safari_group(self.contents))
+        (self.contents / "PlugIns" / bridge.AUTOFILL_EXTENSION).mkdir(parents=True)
+        self.write_info({bridge.APP_GROUP_KEY: "ABCDE12345.app.localpassword"})
+        self.assertEqual(bridge.safari_group(self.contents), "ABCDE12345.app.localpassword")
+
 
 if __name__ == "__main__":
     unittest.main()

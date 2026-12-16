@@ -272,7 +272,10 @@ jobs:
           mkdir -p build/ios-screens
           xcrun simctl io "$device" screenshot build/ios-screens/welcome.png
           # The app must still be running: a crash at start would leave the home screen.
-          xcrun simctl spawn "$device" launchctl list | grep -q "app.localpassword"
+          # Read the whole list first: with pipefail, `| grep -q` can stop reading early and
+          # fail the step with SIGPIPE (exit 141) even when the app is running.
+          running=$(xcrun simctl spawn "$device" launchctl list)
+          grep -q "app.localpassword" <<<"$running"
       - name: Walk through the app (UI test with screenshots)
         # Release build: creating and unlocking a vault runs scrypt at 128 MiB.
         run: |

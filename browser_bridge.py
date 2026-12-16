@@ -22,6 +22,7 @@ an origin and WebAuthn options. Only the app group listener accepts them (system
 """
 from __future__ import annotations
 
+import ctypes
 import hashlib
 import json
 import os
@@ -275,6 +276,12 @@ def safari_folder(contents: Path, home: Path | None = None) -> Path | None:
 
     [contents] is the app bundle's Contents folder.
     """
+    group = safari_group(contents)
+    return None if group is None else (home or Path.home()) / "Library" / "Group Containers" / group
+
+
+def safari_group(contents: Path) -> str | None:
+    """The app group the Safari and AutoFill extensions share with the app, or None when it carries neither."""
     if not any((contents / "PlugIns" / name).is_dir() for name in (SAFARI_EXTENSION, AUTOFILL_EXTENSION)):
         return None
     try:
@@ -284,14 +291,70 @@ def safari_folder(contents: Path, home: Path | None = None) -> Path | None:
         return None
     if not isinstance(group, str) or not APP_GROUP.fullmatch(group):
         return None
-    return (home or Path.home()) / "Library" / "Group Containers" / group
+    return group
+
+
+def foundation_group_folder(group: str) -> Path | None:
+    """Ask macOS (NSFileManager) for the app group folder; None when it cannot be asked.
+
+    From macOS 15 an app may use its app group folder only if it gets the path from
+    FileManager's containerURL(forSecurityApplicationGroupIdentifier:): a path built by
+    hand is refused with "Operation not permitted". Python has no Foundation binding in
+    this app, so this calls the Objective-C runtime directly, with one exact function
+    type per message (objc_msgSend must not be called as a variadic function on arm64).
+    """
+    if sys.platform != "darwin":
+        return None
+    try:
+        objc = ctypes.CDLL("/usr/lib/libobjc.A.dylib")
+        ctypes.CDLL("/System/Library/Frameworks/Foundation.framework/Foundation")
+    except OSError:
+        return None
+    pointer = ctypes.c_void_p
+    objc.objc_getClass.restype = pointer
+    objc.objc_getClass.argtypes = [ctypes.c_char_p]
+    objc.sel_registerName.restype = pointer
+    objc.sel_registerName.argtypes = [ctypes.c_char_p]
+    objc.objc_autoreleasePoolPush.restype = pointer
+    objc.objc_autoreleasePoolPop.argtypes = [pointer]
+    send = ctypes.cast(objc.objc_msgSend, pointer).value
+    to_object = ctypes.CFUNCTYPE(pointer, pointer, pointer)(send)
+    with_object = ctypes.CFUNCTYPE(pointer, pointer, pointer, pointer)(send)
+    with_text = ctypes.CFUNCTYPE(pointer, pointer, pointer, ctypes.c_char_p)(send)
+    to_text = ctypes.CFUNCTYPE(ctypes.c_char_p, pointer, pointer)(send)
+
+    def selector(name: str) -> int | None:
+        return cast("int | None", objc.sel_registerName(name.encode("ascii")))
+
+    pool = objc.objc_autoreleasePoolPush()
+    try:
+        manager = to_object(objc.objc_getClass(b"NSFileManager"), selector("defaultManager"))
+        name = with_text(objc.objc_getClass(b"NSString"), selector("stringWithUTF8String:"), group.encode("utf-8"))
+        if not manager or not name:
+            return None
+        url = with_object(manager, selector("containerURLForSecurityApplicationGroupIdentifier:"), name)
+        if not url:
+            return None
+        path = to_object(url, selector("path"))
+        text = to_text(path, selector("UTF8String")) if path else None
+        return Path(os.fsdecode(text)) if text else None
+    finally:
+        objc.objc_autoreleasePoolPop(pool)
 
 
 def running_app_safari_folder() -> Path | None:
-    """safari_folder for this process, when it runs from a Mac app bundle."""
+    """The app group folder for this process, when it runs from a Mac app bundle with an extension.
+
+    Asks macOS for it first (the only way macOS 15 lets the app write there); the path
+    built by hand is only a fallback for when the runtime cannot be reached.
+    """
     if sys.platform != "darwin" or not getattr(sys, "frozen", False):
         return None
-    return safari_folder(Path(sys.executable).resolve().parents[1])
+    contents = Path(sys.executable).resolve().parents[1]
+    group = safari_group(contents)
+    if group is None:
+        return None
+    return foundation_group_folder(group) or safari_folder(contents)
 
 
 def _encode(message: dict, limit: int) -> bytes:
@@ -421,12 +484,13 @@ class BridgeServer:
         step = "folder"
         try:
             self.folder.mkdir(mode=0o700, parents=True, exist_ok=True)
-            step = "socket"
             if _family() == "AF_UNIX":
+                step = "old socket"
                 try:
                     os.unlink(self.address)
                 except FileNotFoundError:
                     pass
+            step = "socket"
             previous = os.umask(0o077)
             try:
                 # No authkey here: Listener.accept() would run the key check on the
