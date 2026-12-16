@@ -2854,6 +2854,56 @@ class BrowserPasskeyWindowTests(unittest.TestCase):
                          {"ok": False, "error": "no_matching_passkey"})
         self.assertEqual(self.approvals, [])
 
+    def ask_from_macos(self, action, *passphrases, touch_id=None):
+        """A request from Safari through the AutoFill extension. [touch_id]: None for off, else its answer."""
+        from browser_bridge import SystemPasskeyRequest
+
+        self.answers = iter(passphrases)
+        self.approvals = []
+        self.touch_id_asked = []
+
+        def approve_passkey(title, site, account, note, action_label, *, choices=None):
+            self.approvals.append((title, site, account, choices))
+            return 0 if choices else True
+
+        class TouchID:
+            name = "Touch ID"
+
+            def has_item(inner):
+                return True
+
+            def read(inner, reason):
+                self.touch_id_asked.append(reason)
+                return "browser-passphrase" if touch_id else None
+
+        self.window._approve_passkey = approve_passkey
+        self.window._run_blocking = lambda work: work()
+        request = SystemPasskeyRequest(action, "example.com", bytes(32), "preferred", frozenset(),
+                                       user_name="synthetic-user", user_handle=b"user-1")
+        with patch("desktop_biometrics.store", return_value=TouchID() if touch_id is not None else None):
+            return self.window.answer_passkey_request(request)
+
+    def test_safari_needs_no_second_approval_after_unlocking(self):
+        created = self.ask_from_macos("system-passkey-create", "browser-passphrase", touch_id=True)
+        self.assertTrue(created["ok"], created)
+        self.assertEqual(len(self.prompts), 1)  # The unlock itself is the approval.
+        self.assertEqual((self.approvals, self.touch_id_asked), ([], []))
+        self.assertEqual(len(self.saved_passkeys()), 1)
+
+    def test_safari_asks_touch_id_when_the_vault_is_already_open(self):
+        self.assertTrue(self.ask_from_macos("system-passkey-create", "browser-passphrase")["ok"])
+        signed = self.ask_from_macos("system-passkey-get", touch_id=True)
+        self.assertTrue(signed["ok"], signed)
+        self.assertEqual(self.approvals, [])
+        self.assertEqual(self.touch_id_asked, ["sign in to example.com with a passkey"])
+
+    def test_safari_falls_back_to_the_window_without_touch_id(self):
+        self.assertTrue(self.ask_from_macos("system-passkey-create", "browser-passphrase")["ok"])
+        for touch_id in (None, False):  # Off, or cancelled.
+            with self.subTest(touch_id=touch_id):
+                self.assertTrue(self.ask_from_macos("system-passkey-get", touch_id=touch_id)["ok"])
+                self.assertEqual([title for title, *_rest in self.approvals], ["Sign in with a passkey"])
+
     def test_the_approval_window_shows_the_site_and_account(self):
         seen = {}
 

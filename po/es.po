@@ -3399,3 +3399,9 @@ msgstr "Escribe la frase de contraseña para desactivar el desbloqueo con {name}
 
 msgid "{name} unlock is still on."
 msgstr "El desbloqueo con {name} sigue activado."
+
+msgid "save a passkey for {site}"
+msgstr "guardar una llave de acceso para {site}"
+
+msgid "sign in to {site} with a passkey"
+msgstr "iniciar sesión en {site} con una llave de acceso"
