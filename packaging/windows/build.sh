@@ -92,6 +92,7 @@ MSYS2_ARG_CONV_EXCL='*' python -m PyInstaller --noconfirm --windowed --onedir --
   --hidden-import browser_bridge \
   --hidden-import macos_objc \
   --hidden-import system_logins \
+  --hidden-import desktop_biometrics \
   --hidden-import browser_native \
   --hidden-import browser_setup \
   --hidden-import i18n \
