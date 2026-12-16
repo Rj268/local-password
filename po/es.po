@@ -3334,3 +3334,9 @@ msgstr "Después: reinicia cada navegador y haz clic en el botón de Local Passw
 
 msgid "Safari and other Mac apps cannot reach this app ({reason}). Quit and reopen it; if this stays, use Report a problem."
 msgstr "Safari y otras apps del Mac no pueden conectar con esta app ({reason}). Ciérrala y vuelve a abrirla; si sigue igual, usa Informar de un problema."
+
+msgid "List my logins in Safari and other apps"
+msgstr "Mostrar mis inicios de sesión en Safari y otras apps"
+
+msgid "macOS keeps each login's site and username, and each passkey's account name, so Safari can offer them by name. Passwords and passkey keys stay in your vault, and you still approve each one here."
+msgstr "macOS guarda el sitio y el usuario de cada inicio de sesión, y el nombre de cuenta de cada llave de acceso, para que Safari pueda ofrecerlos por su nombre. Las contraseñas y las claves de las llaves de acceso se quedan en tu bóveda, y sigues aprobando cada uno aquí."

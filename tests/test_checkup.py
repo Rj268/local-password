@@ -59,6 +59,8 @@ class CheckupLogicTests(unittest.TestCase):
             preferences.store_preferences(preferences.Preferences(last_copy="2026-12-01", setup_hidden=True), path)
             loaded = preferences.load_preferences(path)
             self.assertEqual((loaded.last_copy, loaded.setup_hidden), ("2026-12-01", True))
+            preferences.store_preferences(preferences.Preferences(list_in_system=False), path)
+            self.assertFalse(preferences.load_preferences(path).list_in_system)
             path.write_text("last_copy=yesterday\n", encoding="utf-8")
             self.assertEqual(preferences.load_preferences(path).last_copy, "")
 

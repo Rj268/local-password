@@ -59,6 +59,8 @@ install -m 0644 \
   "$ROOT/passkey_sites.py" \
   "$ROOT/passkey_requests.py" \
   "$ROOT/browser_bridge.py" \
+  "$ROOT/macos_objc.py" \
+  "$ROOT/system_logins.py" \
   "$ROOT/browser_native.py" \
   "$ROOT/browser_setup.py" \
   "$ROOT/i18n.py" \

@@ -142,6 +142,8 @@ class PreferenceTests(unittest.TestCase):
         self.assertTrue(loaded.lock_on_open)
         self.assertFalse(loaded.check_updates_weekly)
         self.assertFalse(loaded.crash_diagnostics)
+        # The Mac's list of logins in Safari is on unless someone turned it off.
+        self.assertTrue(loaded.list_in_system)
 
 
 @unittest.skipUnless(os.environ.get("DISPLAY"), "needs a graphical session")

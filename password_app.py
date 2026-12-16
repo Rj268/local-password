@@ -26,6 +26,7 @@ from pathlib import Path
 import crash_log
 import store_package
 import folder_sync
+import system_logins
 import random_password_generator as generator
 from theme import app_stylesheet, high_contrast_active
 import vault_sync
@@ -638,6 +639,9 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         self.theme_mode = load_appearance_mode()
         self.dark = resolve_dark_mode(self.theme_mode)
         self.preferences = load_preferences()
+        # The Mac app keeps macOS's AutoFill list of logins in step with the vault (system_logins).
+        self._system_logins = system_logins.MacStore() if system_logins.available() else None
+        self._system_logins_sent = ""
         self.revealed_names: set[str] = set()
         self.breach_counts: dict[str, int] = {}
         self._breach_check_running = False
