@@ -488,6 +488,27 @@ private fun LocalPasswordContent(model: PasswordModel) {
     }
     val recovery = model.recoveryKey
     val checkPositions = model.recoveryCheckPositions
+    if (model.offerBiometrics && recovery == null) {
+        val canOfferBiometric = remember(context) {
+            BiometricManager.from(context).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) ==
+                BiometricManager.BIOMETRIC_SUCCESS
+        }
+        if (canOfferBiometric) {
+            AlertDialog(
+                onDismissRequest = model::declineBiometricOffer,
+                title = { Text(stringResource(R.string.unlock_with_fingerprint_or_face)) },
+                text = { Text(stringResource(R.string.unlock_with_fingerprint_or_face_detail)) },
+                confirmButton = {
+                    TextButton(onClick = model::acceptBiometricOffer) { Text(stringResource(R.string.turn_on)) }
+                },
+                dismissButton = {
+                    TextButton(onClick = model::declineBiometricOffer) { Text(stringResource(R.string.not_now)) }
+                }
+            )
+        } else {
+            LaunchedEffect(Unit) { model.declineBiometricOffer() }
+        }
+    }
     if (recovery != null && checkPositions == null) {
         AlertDialog(
             onDismissRequest = {},

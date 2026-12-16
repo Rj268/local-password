@@ -632,6 +632,9 @@
     <string name="setup_step_autofill_hint">Elige Local Password como servicio de autocompletar para que pueda ofrecer tus inicios de sesión en apps y navegadores.</string>
     <string name="open_settings">Abrir Ajustes</string>
     <string name="turn_on">Activar</string>
+    <string name="not_now">Ahora no</string>
+    <string name="unlock_with_fingerprint_or_face">¿Desbloquear con huella o rostro?</string>
+    <string name="unlock_with_fingerprint_or_face_detail">El bloqueo de la app bloquea la bóveda al salir de la app. Tu huella o tu rostro la abren de nuevo, y tu frase de contraseña siempre funciona también. Puedes cambiarlo en Ajustes.</string>
     <string name="security_checkup">Revisión de seguridad</string>
     <string name="checkup_no_copy">Todavía no hay ninguna copia de la bóveda fuera de este dispositivo. Expórtala o elige una carpeta de sincronización.</string>
     <string name="checkup_copy_today">La bóveda salió de este dispositivo por última vez hoy.</string>

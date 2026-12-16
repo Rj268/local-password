@@ -624,6 +624,9 @@
     <string name="setup_step_autofill_hint">Choose Local Password as the Autofill service, so it can offer your logins in apps and browsers.</string>
     <string name="open_settings">Open Settings</string>
     <string name="turn_on">Turn on</string>
+    <string name="not_now">Not now</string>
+    <string name="unlock_with_fingerprint_or_face">Unlock with fingerprint or face?</string>
+    <string name="unlock_with_fingerprint_or_face_detail">App lock locks the vault when you leave the app. Your fingerprint or face opens it again, and your passphrase always works too. You can change this in Settings.</string>
     <string name="security_checkup">Security checkup</string>
     <string name="checkup_no_copy">No copy of the vault is off this device yet. Export it or choose a sync folder.</string>
     <string name="checkup_copy_today">The vault last left this device today.</string>

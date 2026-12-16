@@ -24,6 +24,15 @@ final class AppModel {
     private(set) var hidesContent = false
     /// A short message for the person, such as why Face ID was turned off.
     var notice: String?
+    /// Face ID offered right after the vault is made, or once later as a reminder.
+    enum BiometricOffer: Identifiable {
+        case afterCreate, reminder
+        var id: Self { self }
+    }
+
+    var biometricOffer: BiometricOffer?
+    /// Passphrase unlocks before the one-time reminder, for someone who said Not now.
+    static let reminderUnlocks = 5
     /// A .vault file sent to the app by AirDrop or opened from Files, waiting for its secret.
     var openedFile: PickedFile?
 
@@ -92,6 +101,7 @@ final class AppModel {
         try VaultFile.write(created.file)
         turnOffBiometrics()
         show(created.vault)
+        if BiometricKey.name != nil { biometricOffer = .afterCreate }
     }
 
     /// Unlocks with the passphrase or the recovery key.
@@ -105,6 +115,19 @@ final class AppModel {
             try? BiometricKey.store(opened.dataKey)
         }
         show(opened)
+        remindAboutBiometrics()
+    }
+
+    /// After a few passphrase unlocks with Face ID off, offers it once more. Never again after that.
+    private func remindAboutBiometrics() {
+        guard !biometricsEnabled, !isReadOnly, BiometricKey.name != nil,
+              !defaults.bool(forKey: "biometricReminderShown") else { return }
+        let unlocks = defaults.integer(forKey: "passphraseUnlocks") + 1
+        defaults.set(unlocks, forKey: "passphraseUnlocks")
+        if unlocks >= Self.reminderUnlocks {
+            defaults.set(true, forKey: "biometricReminderShown")
+            biometricOffer = .reminder
+        }
     }
 
     func unlockWithBiometrics() async {

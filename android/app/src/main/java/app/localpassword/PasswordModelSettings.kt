@@ -2,10 +2,13 @@ package app.localpassword
 
 import androidx.core.content.edit
 import androidx.lifecycle.viewModelScope
+import app.localpassword.PasswordModel.Companion.BIOMETRIC_REMINDER_UNLOCKS
 import app.localpassword.PasswordModel.Companion.PREF_APP_LOCK
 import app.localpassword.PasswordModel.Companion.PREF_AUTO_LOCK_SECONDS
 import app.localpassword.PasswordModel.Companion.PREF_BIOMETRIC
+import app.localpassword.PasswordModel.Companion.PREF_BIOMETRIC_REMINDER_SHOWN
 import app.localpassword.PasswordModel.Companion.PREF_CLIPBOARD_CLEAR_SECONDS
+import app.localpassword.PasswordModel.Companion.PREF_PASSPHRASE_UNLOCKS
 import javax.crypto.Cipher
 import kotlinx.coroutines.launch
 
@@ -317,4 +320,32 @@ fun PasswordModel.restoreBackup(backup: VaultBackups.Backup) {
     }
     beginVaultImport(bytes, offerMerge = false)
     bytes.fill(0)
+}
+
+/**
+ * The person said yes to unlocking with fingerprint or face. Biometric unlock needs App lock,
+ * so that is turned on too; both happen at once because the vault is open with its passphrase.
+ */
+fun PasswordModel.acceptBiometricOffer() {
+    offerBiometrics = false
+    prefs().edit().putBoolean(PREF_BIOMETRIC_REMINDER_SHOWN, true).apply()
+    if (!appLockEnabled) requestEnableAppLock()
+    if (appLockEnabled) requestEnableBiometric()
+}
+
+fun PasswordModel.declineBiometricOffer() {
+    offerBiometrics = false
+}
+
+/** After a few passphrase unlocks with biometric unlock off, offers it once more. Never again after that. */
+internal fun PasswordModel.remindAboutBiometrics() {
+    val prefs = prefs()
+    if (biometricEnabled || !appLockEnabled || prefs.getBoolean(PREF_BIOMETRIC_REMINDER_SHOWN, false)) return
+    val unlocks = prefs.getInt(PREF_PASSPHRASE_UNLOCKS, 0) + 1
+    val editor = prefs.edit().putInt(PREF_PASSPHRASE_UNLOCKS, unlocks)
+    if (unlocks >= BIOMETRIC_REMINDER_UNLOCKS) {
+        editor.putBoolean(PREF_BIOMETRIC_REMINDER_SHOWN, true)
+        offerBiometrics = true
+    }
+    editor.apply()
 }

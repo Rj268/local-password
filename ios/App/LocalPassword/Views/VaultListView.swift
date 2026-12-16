@@ -14,6 +14,13 @@ struct VaultListView: View {
     /// "" shows every category.
     @State private var category = ""
 
+    private var biometricName: String { BiometricKey.name ?? "Face ID" }
+    private var offerTitle: String { String(localized: "Use \(biometricName) to unlock?") }
+    private var offerButton: String { String(localized: "Turn on \(biometricName)") }
+    private var offerMessage: String {
+        String(localized: "\(biometricName) unlocks your vault without typing the passphrase. You can turn it off in Settings.")
+    }
+
     private var matching: [SavedPassword] {
         let words = search.lowercased().split(separator: " ").map(String.init)
         let wanted = Entries.nameKey(category)
@@ -147,6 +154,15 @@ struct VaultListView: View {
                 }
             } message: {
                 Text("It is removed from this iPhone's vault. This cannot be undone.")
+            }
+            .alert(offerTitle, isPresented: Binding(
+                get: { model.biometricOffer != nil },
+                set: { if !$0 { model.biometricOffer = nil } }
+            )) {
+                Button(offerButton) { Task { await model.setBiometrics(true) } }
+                Button("Not now", role: .cancel) {}
+            } message: {
+                Text(offerMessage)
             }
             .alert("Not saved", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
                 Button("OK", role: .cancel) {}

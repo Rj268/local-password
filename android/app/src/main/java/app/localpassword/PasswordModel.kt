@@ -117,6 +117,9 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     var clipboardClearSeconds by mutableIntStateOf(ClipboardGuard.DEFAULT_SECONDS)
         internal set
     var biometricEnabled by mutableStateOf(false)
+
+    /** Ask whether to unlock with fingerprint or face: right after a new vault, or once as a reminder. */
+    var offerBiometrics by mutableStateOf(false)
     var crashDiagnosticsEnabled by mutableStateOf(false)
         internal set
     var diagnosticsCount by mutableIntStateOf(0)
@@ -505,6 +508,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                 if (created.published) {
                     appLocked = false
                     rememberUnlockSecret(passphrase)
+                    offerBiometrics = !biometricEnabled
                 } else {
                     created.vault.dek.fill(0)
                 }
@@ -529,6 +533,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                 appLocked = false
                 askUnlock = false
                 rememberUnlockSecret(secret)
+                remindAboutBiometrics()
                 val waiting = incomingBlob
                 if (waiting != null) {
                     status = text(R.string.unlocked)
@@ -860,6 +865,11 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         internal const val PREF_APP_LOCK = "app_lock"
         internal const val PREF_AUTO_LOCK_SECONDS = "auto_lock_seconds"
         internal const val PREF_BIOMETRIC = "biometric_unlock"
+        internal const val PREF_PASSPHRASE_UNLOCKS = "passphrase_unlocks"
+        internal const val PREF_BIOMETRIC_REMINDER_SHOWN = "biometric_reminder_shown"
+
+        /** Passphrase unlocks before the one-time reminder, for someone who said Not now. */
+        internal const val BIOMETRIC_REMINDER_UNLOCKS = 5
         internal const val PREF_SYNC_FOLDER = "sync_folder"
         internal const val PREF_SYNC_DEVICE = "sync_device"
         internal const val PREF_SYNC_WRITTEN = "sync_written"

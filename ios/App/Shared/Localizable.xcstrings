@@ -1,6 +1,16 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ unlocks your vault without typing the passphrase. You can turn it off in Settings." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ desbloquea tu bóveda sin escribir la frase de contraseña. Puedes desactivarlo en Ajustes."
+          }
+        }
+      }
+    },
     "%@, about %lld bits" : {
       "localizations" : {
         "es" : {
@@ -2043,6 +2053,16 @@
         }
       }
     },
+    "Not now" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ahora no"
+          }
+        }
+      }
+    },
     "Not saved" : {
       "localizations" : {
         "es" : {
@@ -3665,6 +3685,16 @@
         }
       }
     },
+    "Turn on %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activar %@"
+          }
+        }
+      }
+    },
     "Turn on AutoFill" : {
       "localizations" : {
         "es" : {
@@ -3853,6 +3883,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mayúsculas (A–Z)"
+          }
+        }
+      }
+    },
+    "Use %@ to unlock?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Usar %@ para desbloquear?"
           }
         }
       }
