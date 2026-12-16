@@ -33,6 +33,18 @@ is_macho() {
 # Write the provisioning profile held, base64, in the variable named $1 into bundle $2, and check
 # that it is for bundle ID $3 of team $4 and allows AutoFill. Returns non-zero when the variable
 # is empty; stops the build when the profile is for something else.
+# Since macOS 15 a signed app's app group claim must be allowed by its provisioning profile
+# (App Groups on the App ID): otherwise macOS keeps the app out of the group folder, and the
+# AutoFill extension cannot reach the app. Prints what the profile allows; true when it
+# allows [group] itself or the team's wildcard.
+profile_allows_group() {
+  local decoded=$1 group=$2 team=$3 allowed
+  allowed=$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:com.apple.security.application-groups' "$decoded" 2>/dev/null |
+    sed -e '1d' -e '$d' -e 's/^[[:space:]]*//' || true)
+  echo "  App groups in this profile: ${allowed:-none}" >&2
+  printf '%s\n' "$allowed" | grep -Fxq -e "$group" -e "$team.*"
+}
+
 embed_profile() {
   local variable=$1 bundle=$2 app_id=$3 team=$4 profile decoded
   [ -n "${!variable:-}" ] || return 1
@@ -45,6 +57,17 @@ embed_profile() {
     rm -f "$decoded" "$profile"
     echo "$variable is not a Developer ID profile for $team.$app_id with AutoFill Credential Provider." >&2
     exit 1
+  fi
+  echo "$variable: Developer ID profile for $team.$app_id." >&2
+  if ! profile_allows_group "$decoded" "$group" "$team"; then
+    if [ "${LOCALPASSWORD_REQUIRE_AUTOFILL:-}" = 1 ]; then
+      rm -f "$decoded" "$profile"
+      echo "$variable does not allow the app group $group: tick App Groups on the App ID" >&2
+      echo "$team.$app_id and make the profile again (docs/CODE_SIGNING.md, step 6)." >&2
+      exit 1
+    fi
+    echo "warning: $variable does not allow the app group $group; Safari and other apps" >&2
+    echo "will not reach the app (see docs/CODE_SIGNING.md, step 6)." >&2
   fi
   rm -f "$decoded"
 }

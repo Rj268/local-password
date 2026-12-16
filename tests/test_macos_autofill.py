@@ -86,6 +86,9 @@ class AutoFillExtensionTests(unittest.TestCase):
         # (System Settings does not list the extension otherwise); the browser helper does not.
         self.assertIn('embed_profile MACOS_AUTOFILL_PROFILE "$autofill"', sign)
         self.assertIn('embed_profile MACOS_APP_PROFILE "$app"', sign)
+        # macOS 15 keeps an app out of its group folder unless the profile allows the group.
+        self.assertIn('profile_allows_group "$decoded" "$group" "$team"', sign)
+        self.assertIn("com.apple.security.application-groups", sign)
         self.assertIn("Add :com.apple.developer.authentication-services.autofill-credential-provider bool true", sign)
         self.assertIn('--entitlements "$entitlements" "$app/Contents/MacOS/LocalPasswordBrowser"', sign)
         self.assertIn('--entitlements "$app_entitlements" "$app/Contents/MacOS/LocalPassword"', sign)
