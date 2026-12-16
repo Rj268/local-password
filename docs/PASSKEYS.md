@@ -347,6 +347,18 @@ and in other apps' sign-in forms. Its code is in `packaging/macos/autofill/`.
 - **Passwords too.** For a password fill, the extension asks with the
   browser-fill message (`fill`) and the site's `https` origin. Plain `http`
   pages get nothing.
+- **Listed by name.** While the vault is unlocked, the app keeps macOS's
+  list of its logins (`ASCredentialIdentityStore`) in step with the vault
+  (`system_logins.py`): each login's domain and username, and each passkey's
+  relying-party ID, account name, credential ID and user handle. No passwords
+  or private keys. Safari then shows "mactest" under Local Password straight
+  away; picking it lands in `prepareInterfaceToProvideCredential`, which sends
+  the usual request (a `system-passkey-get` allowing only that credential, or a
+  `fill`). The list stays while the vault is locked, so the app asks for the
+  passphrase then. Settings → Browser fill → **List my logins in Safari and
+  other apps** (on by default) empties it when turned off. The app calls macOS
+  through `ctypes` (`macos_objc.py`); the replace call takes no completion
+  handler, so no Objective-C block is needed.
 - **Signing.** The AutoFill entitlement is restricted: release builds embed a
   Developer ID provisioning profile in the extension
   (`app.localpassword.desktop.autofill`, secret `MACOS_AUTOFILL_PROFILE`) and

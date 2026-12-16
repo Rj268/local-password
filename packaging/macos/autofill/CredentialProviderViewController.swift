@@ -5,8 +5,9 @@ import AuthenticationServices
 /// (or another app's) passkey sheet, or from AutoFill's list of password managers. It cannot
 /// read the vault: it hands the request to the running Local Password app over the app group
 /// folder, the app asks for approval (and the passphrase when the vault is locked), and the
-/// extension passes the answer back to macOS. It gives macOS no list of usernames: that list
-/// would sit outside the encrypted vault.
+/// extension passes the answer back to macOS. The app (system_logins.py) gives macOS the list
+/// of logins it shows by name, sites and usernames only, unless the person turns that off; picking
+/// one lands in prepareInterfaceToProvideCredential, which asks the app like any other request.
 @objc(CredentialProviderViewController)
 final class CredentialProviderViewController: ASCredentialProviderViewController {
     private let label = NSTextField(wrappingLabelWithString: Texts.text("waiting"))
@@ -57,11 +58,15 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
     /// A website asks for a passkey, and the person picked Local Password.
     override func prepareCredentialList(for serviceIdentifiers: [ASCredentialServiceIdentifier],
                                         requestParameters: ASPasskeyCredentialRequestParameters) {
-        let rpId = requestParameters.relyingPartyIdentifier
-        let clientDataHash = requestParameters.clientDataHash
+        signIn(rpId: requestParameters.relyingPartyIdentifier, clientDataHash: requestParameters.clientDataHash,
+               allowed: requestParameters.allowedCredentials,
+               userVerification: requestParameters.userVerificationPreference.rawValue)
+    }
+
+    /// Ask the app to sign in to [rpId] with one of the [allowed] passkeys (any, when empty).
+    private func signIn(rpId: String, clientDataHash: Data, allowed: [Data], userVerification: String) {
         let message = SystemRequests.signIn(
-            rpId: rpId, clientDataHash: clientDataHash, allowed: requestParameters.allowedCredentials,
-            userVerification: requestParameters.userVerificationPreference.rawValue)
+            rpId: rpId, clientDataHash: clientDataHash, allowed: allowed, userVerification: userVerification)
         ask(message, check: { SystemRequests.checkSignIn($0, rpId: rpId) }) { [weak self] reply in
             guard let credentialId = Self.bytes(reply["credential_id"]),
                   let authenticatorData = Self.bytes(reply["authenticator_data"]),
@@ -107,13 +112,25 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
         }
     }
 
-    /// Only called for credentials saved with macOS, and Local Password saves none.
+    /// macOS first asks for a listed login without showing anything; Local Password always
+    /// asks the person (in the app), so it says it needs them.
     override func provideCredentialWithoutUserInteraction(for credentialRequest: any ASCredentialRequest) {
         cancel(.userInteractionRequired)
     }
 
+    /// The person picked one of the logins macOS lists by name.
     override func prepareInterfaceToProvideCredential(for credentialRequest: any ASCredentialRequest) {
-        cancel(.credentialIdentityNotFound)
+        if let request = credentialRequest as? ASPasskeyCredentialRequest,
+           let identity = request.credentialIdentity as? ASPasskeyCredentialIdentity {
+            signIn(rpId: identity.relyingPartyIdentifier, clientDataHash: request.clientDataHash,
+                   allowed: [identity.credentialID], userVerification: request.userVerificationPreference.rawValue)
+        } else if let identity = credentialRequest.credentialIdentity as? ASPasswordCredentialIdentity,
+                  let origin = SystemRequests.origin(forServiceIdentifier: identity.serviceIdentifier.identifier,
+                                                     isURL: identity.serviceIdentifier.type == .URL) {
+            ask(fill: origin)
+        } else {
+            cancel(.credentialIdentityNotFound)
+        }
     }
 
     /// Shown once, when the person turns Local Password on in System Settings.

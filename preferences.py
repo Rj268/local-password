@@ -178,6 +178,12 @@ class Preferences:
     last_copy: str = ""
     # The dashboard's Get set up card was hidden by the user.
     setup_hidden: bool = False
+    # Mac: let macOS list each login's site and username (and each passkey's) in Safari's AutoFill.
+    list_in_system: bool = True
+    # Touch ID or Windows Hello: passphrase unlocks counted for the one-time reminder, and
+    # whether it was shown. Whether biometric unlock is on is the stored item itself.
+    passphrase_unlocks: int = 0
+    biometric_reminder_shown: bool = False
 
 
 def preferences_path() -> Path:
@@ -217,6 +223,9 @@ def load_preferences(path: Path | None = None) -> Preferences:
     diagnostics = False
     last_copy = ""
     setup_hidden = False
+    list_in_system = True
+    passphrase_unlocks = 0
+    reminder_shown = False
     for raw in path.read_text(encoding="utf-8").splitlines():
         line = raw.strip()
         if not line or line.startswith("#") or "=" not in line:
@@ -242,6 +251,12 @@ def load_preferences(path: Path | None = None) -> Preferences:
         if key == "setup_hidden":
             setup_hidden = _preference_flag(text)
             continue
+        if key == "list_in_system":
+            list_in_system = _preference_flag(text)
+            continue
+        if key == "biometric_reminder_shown":
+            reminder_shown = _preference_flag(text)
+            continue
         if key in ("last_update_check", "last_copy"):
             try:
                 day = date.fromisoformat(text).isoformat()
@@ -260,6 +275,8 @@ def load_preferences(path: Path | None = None) -> Preferences:
             clipboard = number
         elif key == "auto_lock_seconds":
             auto_lock = number
+        elif key == "passphrase_unlocks":
+            passphrase_unlocks = max(0, min(number, 1000))
     return Preferences(
         clipboard_clear_seconds=_normalize_choice(
             clipboard, CLIPBOARD_CLEAR_OPTIONS, DEFAULT_CLIPBOARD_CLEAR_SECONDS
@@ -275,6 +292,9 @@ def load_preferences(path: Path | None = None) -> Preferences:
         activity_log=activity,
         last_copy=last_copy,
         setup_hidden=setup_hidden,
+        list_in_system=list_in_system,
+        passphrase_unlocks=passphrase_unlocks,
+        biometric_reminder_shown=reminder_shown,
     )
 
 
@@ -292,5 +312,8 @@ def store_preferences(prefs: Preferences, path: Path | None = None) -> None:
         f"activity_log={'1' if prefs.activity_log else '0'}\n"
         f"last_copy={prefs.last_copy}\n"
         f"setup_hidden={'1' if prefs.setup_hidden else '0'}\n"
+        f"list_in_system={'1' if prefs.list_in_system else '0'}\n"
+        f"passphrase_unlocks={prefs.passphrase_unlocks}\n"
+        f"biometric_reminder_shown={'1' if prefs.biometric_reminder_shown else '0'}\n"
     ).encode()
     write_private_setting(path, payload, _("The preferences file is a link."))

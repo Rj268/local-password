@@ -22,7 +22,6 @@ an origin and WebAuthn options. Only the app group listener accepts them (system
 """
 from __future__ import annotations
 
-import ctypes
 import hashlib
 import json
 import os
@@ -36,6 +35,8 @@ from dataclasses import dataclass
 from multiprocessing.connection import Client, Listener, answer_challenge, deliver_challenge
 from pathlib import Path
 from typing import Any, cast
+
+import macos_objc
 
 BROWSER_SESSION_SECONDS = 10 * 60
 REQUEST_SECONDS = 125
@@ -299,47 +300,19 @@ def foundation_group_folder(group: str) -> Path | None:
 
     From macOS 15 an app may use its app group folder only if it gets the path from
     FileManager's containerURL(forSecurityApplicationGroupIdentifier:): a path built by
-    hand is refused with "Operation not permitted". Python has no Foundation binding in
-    this app, so this calls the Objective-C runtime directly, with one exact function
-    type per message (objc_msgSend must not be called as a variadic function on arm64).
+    hand is refused with "Operation not permitted".
     """
-    if sys.platform != "darwin":
+    objc = macos_objc.load()
+    if objc is None:
         return None
-    try:
-        objc = ctypes.CDLL("/usr/lib/libobjc.A.dylib")
-        ctypes.CDLL("/System/Library/Frameworks/Foundation.framework/Foundation")
-    except OSError:
-        return None
-    pointer = ctypes.c_void_p
-    objc.objc_getClass.restype = pointer
-    objc.objc_getClass.argtypes = [ctypes.c_char_p]
-    objc.sel_registerName.restype = pointer
-    objc.sel_registerName.argtypes = [ctypes.c_char_p]
-    objc.objc_autoreleasePoolPush.restype = pointer
-    objc.objc_autoreleasePoolPop.argtypes = [pointer]
-    send = ctypes.cast(objc.objc_msgSend, pointer).value
-    to_object = ctypes.CFUNCTYPE(pointer, pointer, pointer)(send)
-    with_object = ctypes.CFUNCTYPE(pointer, pointer, pointer, pointer)(send)
-    with_text = ctypes.CFUNCTYPE(pointer, pointer, pointer, ctypes.c_char_p)(send)
-    to_text = ctypes.CFUNCTYPE(ctypes.c_char_p, pointer, pointer)(send)
-
-    def selector(name: str) -> int | None:
-        return cast("int | None", objc.sel_registerName(name.encode("ascii")))
-
-    pool = objc.objc_autoreleasePoolPush()
-    try:
-        manager = to_object(objc.objc_getClass(b"NSFileManager"), selector("defaultManager"))
-        name = with_text(objc.objc_getClass(b"NSString"), selector("stringWithUTF8String:"), group.encode("utf-8"))
-        if not manager or not name:
+    with objc.pool():
+        manager = objc.send(objc.cls("NSFileManager"), "defaultManager")
+        name = objc.string(group)
+        if not name:
             return None
-        url = with_object(manager, selector("containerURLForSecurityApplicationGroupIdentifier:"), name)
-        if not url:
-            return None
-        path = to_object(url, selector("path"))
-        text = to_text(path, selector("UTF8String")) if path else None
-        return Path(os.fsdecode(text)) if text else None
-    finally:
-        objc.objc_autoreleasePoolPop(pool)
+        url = objc.send(manager, "containerURLForSecurityApplicationGroupIdentifier:", name, argtypes=[macos_objc.pointer])
+        text = objc.text(objc.send(url, "path"))
+        return Path(text) if text else None
 
 
 def running_app_safari_folder() -> Path | None:

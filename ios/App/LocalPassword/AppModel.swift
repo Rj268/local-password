@@ -16,12 +16,23 @@ final class AppModel {
     static let defaultAutoLockSeconds = 300
 
     private(set) var screen: Screen
-    private(set) var items: [SavedPassword] = []
+    private(set) var items: [SavedPassword] = [] {
+        didSet { updateSystemList() }
+    }
     private(set) var isReadOnly = false
     /// Covers the screen while the app is in the app switcher.
     private(set) var hidesContent = false
     /// A short message for the person, such as why Face ID was turned off.
     var notice: String?
+    /// Face ID offered right after the vault is made, or once later as a reminder.
+    enum BiometricOffer: Identifiable {
+        case afterCreate, reminder
+        var id: Self { self }
+    }
+
+    var biometricOffer: BiometricOffer?
+    /// Passphrase unlocks before the one-time reminder, for someone who said Not now.
+    static let reminderUnlocks = 5
     /// A .vault file sent to the app by AirDrop or opened from Files, waiting for its secret.
     var openedFile: PickedFile?
 
@@ -90,6 +101,7 @@ final class AppModel {
         try VaultFile.write(created.file)
         turnOffBiometrics()
         show(created.vault)
+        if BiometricKey.name != nil { biometricOffer = .afterCreate }
     }
 
     /// Unlocks with the passphrase or the recovery key.
@@ -103,6 +115,19 @@ final class AppModel {
             try? BiometricKey.store(opened.dataKey)
         }
         show(opened)
+        remindAboutBiometrics()
+    }
+
+    /// After a few passphrase unlocks with Face ID off, offers it once more. Never again after that.
+    private func remindAboutBiometrics() {
+        guard !biometricsEnabled, !isReadOnly, BiometricKey.name != nil,
+              !defaults.bool(forKey: "biometricReminderShown") else { return }
+        let unlocks = defaults.integer(forKey: "passphraseUnlocks") + 1
+        defaults.set(unlocks, forKey: "passphraseUnlocks")
+        if unlocks >= Self.reminderUnlocks {
+            defaults.set(true, forKey: "biometricReminderShown")
+            biometricOffer = .reminder
+        }
     }
 
     func unlockWithBiometrics() async {
@@ -393,6 +418,36 @@ final class AppModel {
     /// The encrypted vault file, for Export. Saving it counts as a copy off this iPhone.
     func exportDocument() throws -> VaultDocument {
         VaultDocument(bytes: try VaultFile.read())
+    }
+
+    // MARK: Listed in iOS
+
+    /// Whether iOS keeps the logins' sites and usernames so Safari can offer them by name.
+    var listInSystem: Bool {
+        get { storedListInSystem }
+        set {
+            storedListInSystem = newValue
+            SystemLoginStore.isOn = newValue
+            systemListSent = nil
+            if newValue {
+                updateSystemList()
+            } else {
+                Task { await SystemLoginStore.clear() }
+            }
+        }
+    }
+
+    private var storedListInSystem = SystemLoginStore.isOn
+    /// What iOS was last given, so an unchanged list is not sent again.
+    private var systemListSent: SystemLogins.List?
+
+    /// Gives iOS the vault's sites and usernames. Only while unlocked; the list stays while locked.
+    private func updateSystemList() {
+        guard vault != nil, storedListInSystem else { return }
+        let list = SystemLogins.list(items)
+        guard list != systemListSent else { return }
+        systemListSent = list
+        Task { await SystemLoginStore.replace(list) }
     }
 
     // MARK: Face ID

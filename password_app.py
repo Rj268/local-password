@@ -24,8 +24,10 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 
 import crash_log
+import desktop_biometrics
 import store_package
 import folder_sync
+import system_logins
 import random_password_generator as generator
 from theme import app_stylesheet, high_contrast_active
 import vault_sync
@@ -293,6 +295,8 @@ from preferences import (
 
 # "Last used" stamps from copying are saved at most this long after the copy.
 LAST_USED_FLUSH_SECONDS = 300
+# Typed unlocks, with Touch ID set up but off, before the one-time offer to turn it on.
+BIOMETRIC_REMINDER_UNLOCKS = 5
 APP_VERSION = "1.38.0"
 HIBP_USER_AGENT = f"LocalPassword/{APP_VERSION}"
 
@@ -638,6 +642,9 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         self.theme_mode = load_appearance_mode()
         self.dark = resolve_dark_mode(self.theme_mode)
         self.preferences = load_preferences()
+        # The Mac app keeps macOS's AutoFill list of logins in step with the vault (system_logins).
+        self._system_logins = system_logins.MacStore() if system_logins.available() else None
+        self._system_logins_sent = ""
         self.revealed_names: set[str] = set()
         self.breach_counts: dict[str, int] = {}
         self._breach_check_running = False
@@ -1217,6 +1224,109 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         self.header_lock_button.hide()
         self.vault_status.set_text(_("No vault yet"))
 
+    # Touch ID (desktop_biometrics). Biometric unlock is on while the keychain item exists.
+
+    def _run_blocking(self, work: Callable[[], str | None]) -> str | None:
+        """Run [work] on a thread while the window keeps drawing; for the Touch ID sheet."""
+        from gi.repository import GLib
+
+        gtk = self.gtk
+        result: dict = {}
+        done = threading.Event()
+
+        def run() -> None:
+            try:
+                result["value"] = work()
+            finally:
+                done.set()
+                GLib.idle_add(lambda: False)  # Wake the loop below.
+
+        self.window.set_sensitive(False)
+        try:
+            threading.Thread(target=run, daemon=True).start()
+            while not done.is_set():
+                gtk.main_iteration_do(True)
+        finally:
+            self.window.set_sensitive(True)
+        return result.get("value")
+
+    def _biometric_unlock(self, attempt: Callable[[str], None]) -> str | None:
+        """The passphrase from Touch ID, already tried with [attempt], or None to ask for it."""
+        bio = desktop_biometrics.store()
+        if bio is None or not bio.has_item():
+            return None
+        secret = self._run_blocking(lambda: bio.read(_("unlock your vault")))
+        if secret is None:
+            return None  # Cancelled, or no match: the passphrase window opens.
+        try:
+            attempt(secret)
+        except ValueError:
+            # The passphrase was changed on another device or by sync.
+            bio.remove()
+            self.status.set_text(
+                _("{name} unlock was turned off because the passphrase changed. Unlock with the "
+                  "passphrase, then turn it on again in Settings.").format(name=bio.name)
+            )
+            return None
+        return secret
+
+    def _offer_biometrics(self, phrase: str) -> None:
+        """Ask once whether to unlock with Touch ID from now on."""
+        bio = desktop_biometrics.store()
+        if bio is None or bio.has_item():
+            return
+        gtk = self.gtk
+        dialog = gtk.MessageDialog(
+            transient_for=self.window,
+            modal=True,
+            message_type=gtk.MessageType.QUESTION,
+            buttons=gtk.ButtonsType.NONE,
+            text=_("Unlock with {name}?").format(name=bio.name),
+        )
+        dialog.format_secondary_text(
+            _("{name} unlocks your vault without typing the passphrase. The passphrase always works "
+              "too. You can turn it off in Settings.").format(name=bio.name)
+        )
+        dialog.add_button(_("Not now"), gtk.ResponseType.CANCEL)
+        dialog.add_button(_("Turn on"), gtk.ResponseType.OK)
+        dialog.set_default_response(gtk.ResponseType.OK)
+        dialog.set_title(_("Local Password"))
+        self._match_dialog(dialog)
+        response = dialog.run()
+        dialog.destroy()
+        if response == gtk.ResponseType.OK:
+            self._turn_on_biometrics(phrase)
+
+    def _turn_on_biometrics(self, phrase: str) -> bool:
+        bio = desktop_biometrics.store()
+        if bio is None:
+            return False
+        if bio.save(phrase):
+            self.status.set_text(_("{name} unlock is on.").format(name=bio.name))
+            ok = True
+        else:
+            self.status.set_text(_("{name} unlock could not be turned on.").format(name=bio.name))
+            ok = False
+        if hasattr(self, "biometric_button"):
+            self._show_biometric_state()
+        return ok
+
+    def _count_passphrase_unlock(self, phrase: str) -> None:
+        """After a few typed unlocks with Touch ID off, offer it once more. Never again after that."""
+        prefs = self.preferences
+        bio = desktop_biometrics.store()
+        if bio is None or prefs.biometric_reminder_shown or bio.has_item():
+            return
+        unlocks = prefs.passphrase_unlocks + 1
+        due = unlocks >= BIOMETRIC_REMINDER_UNLOCKS
+        self.preferences = replace(prefs, passphrase_unlocks=unlocks, biometric_reminder_shown=due)
+        try:
+            store_preferences(self.preferences)
+        except OSError:
+            return
+        if due:
+            self._offer_biometrics(phrase)
+
     def _prompt_passphrase(
         self, *, confirm: bool, message: str | None = None, attempt: Callable[[str], None] | None = None
     ) -> str | None:
@@ -1226,6 +1336,10 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         wrong; the reason shows in the window, which stays open for another try. Cancel
         still closes it and returns None.
         """
+        if not confirm and attempt is not None:
+            from_biometrics = self._biometric_unlock(attempt)
+            if from_biometrics is not None:
+                return from_biometrics
         gtk = self.gtk
         dialog = gtk.Dialog(title=_("Local Password"), transient_for=self.window, modal=True)
         self._match_dialog(dialog)
@@ -1330,6 +1444,8 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
                     dialog.destroy()
                     raise
             dialog.destroy()
+            if attempt is not None and not confirm:
+                self._count_passphrase_unlock(first)
             return first
 
     def _confirm_recovery_key(self, recovery_key: str) -> bool:
@@ -1618,6 +1734,7 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
             self.vault_key = material
             self.saved = items
             self.locked = False
+            self._offer_biometrics(phrase)
             return True
         except ValueError as exc:
             self.status.set_text(str(exc))

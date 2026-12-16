@@ -7,8 +7,9 @@ import SwiftUI
 /// unlocks the vault itself (Face ID or the passphrase), shows the logins saved for the site
 /// first, and hands back the chosen username and password, the one-time code, or a passkey
 /// signature. Only saving a new passkey changes the vault. Nothing stays unlocked after it
-/// closes, and it gives iOS no list of usernames: that list would sit outside the encrypted
-/// vault.
+/// closes. When "List my logins in Safari and other apps" is on, the app gives iOS each login's
+/// site and username and each passkey's account name (SystemLoginStore), never a password or
+/// a key, and picking one of those opens this extension too.
 final class CredentialProviderViewController: ASCredentialProviderViewController {
     private let model = AutoFillModel()
 
@@ -90,9 +91,26 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
             clientDataHash: Array(request.clientDataHash), excluded: excluded))
     }
 
-    /// Only called for usernames saved with iOS, and Local Password saves none.
+    /// iOS asks to fill a listed login without showing anything. The vault is locked, so the
+    /// answer is always that the person must unlock first; iOS then calls the method below.
     override func provideCredentialWithoutUserInteraction(for credentialRequest: any ASCredentialRequest) {
         cancel(.userInteractionRequired)
+    }
+
+    /// The person picked a login or passkey from iOS's list: unlock, then fill that one.
+    override func prepareInterfaceToProvideCredential(for credentialRequest: any ASCredentialRequest) {
+        if let request = credentialRequest as? ASPasskeyCredentialRequest,
+           let identity = request.credentialIdentity as? ASPasskeyCredentialIdentity {
+            model.startSignIn(
+                sites: [identity.relyingPartyIdentifier],
+                request: .init(rpId: identity.relyingPartyIdentifier, clientDataHash: Array(request.clientDataHash),
+                               allowed: [PasskeySigning.b64url(Array(identity.credentialID))]),
+                picked: true)
+        } else if let identity = credentialRequest.credentialIdentity as? ASPasswordCredentialIdentity {
+            model.start(sites: [identity.serviceIdentifier.identifier], wants: .password, pickedUser: identity.user)
+        } else {
+            cancel(.credentialIdentityNotFound)
+        }
     }
 
     private func completeOneTimeCode(_ code: String) {

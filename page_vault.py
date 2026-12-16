@@ -295,6 +295,7 @@ class VaultPage:
             self._suppress_category_change = False
 
     def _refresh_saved_rows(self) -> None:
+        self._sync_system_logins()
         self._cancel_pending_search()
         for child in list(self.saved_box.get_children()):
             self.saved_box.remove(child)

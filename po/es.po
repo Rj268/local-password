@@ -3334,3 +3334,45 @@ msgstr "Después: reinicia cada navegador y haz clic en el botón de Local Passw
 
 msgid "Safari and other Mac apps cannot reach this app ({reason}). Quit and reopen it; if this stays, use Report a problem."
 msgstr "Safari y otras apps del Mac no pueden conectar con esta app ({reason}). Ciérrala y vuelve a abrirla; si sigue igual, usa Informar de un problema."
+
+msgid "List my logins in Safari and other apps"
+msgstr "Mostrar mis inicios de sesión en Safari y otras apps"
+
+msgid "macOS keeps each login's site and username, and each passkey's account name, so Safari can offer them by name. Passwords and passkey keys stay in your vault, and you still approve each one here."
+msgstr "macOS guarda el sitio y el usuario de cada inicio de sesión, y el nombre de cuenta de cada llave de acceso, para que Safari pueda ofrecerlos por su nombre. Las contraseñas y las claves de las llaves de acceso se quedan en tu bóveda, y sigues aprobando cada uno aquí."
+
+msgid "unlock your vault"
+msgstr "desbloquear tu bóveda"
+
+msgid "{name} unlock was turned off because the passphrase changed. Unlock with the passphrase, then turn it on again in Settings."
+msgstr "El desbloqueo con {name} se desactivó porque la frase de contraseña cambió. Desbloquea con la frase de contraseña y vuelve a activarlo en Ajustes."
+
+msgid "Unlock with {name}?"
+msgstr "¿Desbloquear con {name}?"
+
+msgid "{name} unlocks your vault without typing the passphrase. The passphrase always works too. You can turn it off in Settings."
+msgstr "{name} desbloquea tu bóveda sin escribir la frase de contraseña. La frase de contraseña siempre funciona también. Puedes desactivarlo en Ajustes."
+
+msgid "Not now"
+msgstr "Ahora no"
+
+msgid "{name} unlock is on."
+msgstr "El desbloqueo con {name} está activado."
+
+msgid "{name} unlock could not be turned on."
+msgstr "No se pudo activar el desbloqueo con {name}."
+
+msgid "{name} unlock is off."
+msgstr "El desbloqueo con {name} está desactivado."
+
+msgid "Save a password first. There is no vault to unlock yet."
+msgstr "Primero guarda una contraseña. Todavía no hay una bóveda que desbloquear."
+
+msgid "Enter the passphrase to turn on {name} unlock."
+msgstr "Escribe la frase de contraseña para activar el desbloqueo con {name}."
+
+msgid "Unlock with {name}"
+msgstr "Desbloquear con {name}"
+
+msgid "Your Mac keeps the passphrase in its keychain, released only after a {name} match. Adding a new fingerprint turns it off."
+msgstr "Tu Mac guarda la frase de contraseña en su llavero y solo la entrega tras reconocerte con {name}. Añadir una huella nueva lo desactiva."

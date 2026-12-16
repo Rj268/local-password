@@ -144,13 +144,14 @@ struct SettingsView: View {
                     }
                 }
                 Section {
+                    Toggle("List my logins in Safari and other apps", isOn: $model.listInSystem)
                     Button("Open AutoFill settings") {
                         Task { try? await ASSettingsHelper.openCredentialProviderAppSettings() }
                     }
                 } header: {
                     Text("AutoFill")
                 } footer: {
-                    Text("Turn on Local Password in the iPhone's AutoFill settings to fill passwords and two-step codes in Safari and other apps. Then tap the key above the keyboard and choose Local Password.")
+                    Text("Turn on Local Password in the iPhone's AutoFill settings to fill passwords, two-step codes and passkeys in Safari and other apps. With the list on, iOS keeps each login's site and username, and each passkey's account name, so Safari can offer them by name. Passwords and passkey keys stay in your vault.")
                 }
                 Section {
                     Button("Send vault") { sending = true }

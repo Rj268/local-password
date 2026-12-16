@@ -13,7 +13,9 @@ from pathlib import Path
 import activity_log
 import browser_setup
 import crash_log
+import desktop_biometrics
 import store_package
+import system_logins
 from i18n import _, ngettext
 from preferences import (
     AUTO_LOCK_OPTIONS,
@@ -157,6 +159,72 @@ class SettingsPage:
             self.preferences, lock_on_open=bool(button.get_active())
         )
         self._persist_preferences()
+
+    def _show_biometric_state(self) -> None:
+        """Set the switch from the keychain item, without running the toggle handler."""
+        bio = desktop_biometrics.store()
+        button = self.biometric_button
+        on = bio is not None and bio.has_item()
+        if button.get_active() != on:
+            self._biometric_switch_busy = True
+            button.set_active(on)
+            self._biometric_switch_busy = False
+
+    def _on_biometric_toggled(self, button) -> None:
+        if getattr(self, "_biometric_switch_busy", False):
+            return
+        bio = desktop_biometrics.store()
+        if bio is None:
+            return
+        if not button.get_active():
+            bio.remove()
+            self.status.set_text(_("{name} unlock is off.").format(name=bio.name))
+            return
+        if not vault_path().is_file():
+            self.status.set_text(_("Save a password first. There is no vault to unlock yet."))
+            self._show_biometric_state()
+            return
+
+        def attempt(secret: str) -> None:
+            open_vault_bytes(secret, read_vault_blob())
+
+        phrase = self._prompt_passphrase(
+            confirm=False,
+            message=_("Enter the passphrase to turn on {name} unlock.").format(name=bio.name),
+            attempt=attempt,
+        )
+        if phrase is not None:
+            self._turn_on_biometrics(phrase)
+        self._show_biometric_state()
+
+    def _on_list_in_system_toggled(self, button) -> None:
+        self.preferences = replace(self.preferences, list_in_system=bool(button.get_active()))
+        self._persist_preferences()
+        self._system_logins_sent = ""
+        self._sync_system_logins()
+
+    def _sync_system_logins(self) -> None:
+        """Mac: keep macOS's AutoFill list of logins in step with the vault (see system_logins).
+
+        Turned off, the list is emptied. While the vault is locked the list stays, so Safari
+        can still offer the logins; picking one asks this app, which asks for the passphrase.
+        """
+        store = getattr(self, "_system_logins", None)
+        if store is None:
+            return
+        try:
+            if not self.preferences.list_in_system:
+                if self._system_logins_sent != "cleared" and store.clear():
+                    self._system_logins_sent = "cleared"
+                return
+            if self.vault_key is None:
+                return
+            found = system_logins.identities(self.saved)
+            mark = found.fingerprint()
+            if mark != self._system_logins_sent and store.replace(found):
+                self._system_logins_sent = mark
+        except Exception:  # noqa: BLE001 - macOS's list is a convenience; the vault must keep working.
+            self._system_logins_sent = ""
 
     def _on_weekly_updates_toggled(self, button) -> None:
         self.preferences = replace(self.preferences, check_updates_weekly=bool(button.get_active()))
@@ -502,6 +570,9 @@ class SettingsPage:
         self.vault_key = material
         self.saved = items
         self.locked = False
+        bio = desktop_biometrics.store()
+        if bio is not None and bio.has_item() and not bio.save(new_phrase):
+            bio.remove()
         self.revealed_names.clear()
         self._update_lock_button()
         self._refresh_saved_rows()
@@ -1057,6 +1128,21 @@ class SettingsPage:
         )
         self.lock_on_open_button.connect("notify::active", lambda button, _: self._on_lock_on_open_toggled(button))
 
+        bio = desktop_biometrics.store()
+        if bio is not None:
+            self.biometric_button = self._switch_row(
+                security, _("Unlock with {name}").format(name=bio.name), bio.has_item()
+            )
+            self.biometric_button.connect("notify::active", lambda button, _: self._on_biometric_toggled(button))
+            hint = gtk.Label(
+                label=_("Your Mac keeps the passphrase in its keychain, released only after a {name} "
+                        "match. Adding a new fingerprint turns it off.").format(name=bio.name),
+                xalign=0,
+            )
+            hint.set_line_wrap(True)
+            hint.get_style_context().add_class("hint")
+            security.pack_start(hint, False, False, 0)
+
         self.lock_now_button = gtk.Button(label=_("Lock vault now"))
         self.lock_now_button.get_style_context().add_class("secondary")
         self.lock_now_button.set_halign(gtk.Align.START)
@@ -1218,6 +1304,23 @@ class SettingsPage:
             system_hint.set_line_wrap(True)
             system_hint.get_style_context().add_class("hint")
             browser.pack_start(system_hint, False, False, 0)
+            self.list_in_system_switch = self._switch_row(
+                browser, _("List my logins in Safari and other apps"), self.preferences.list_in_system
+            )
+            self.list_in_system_switch.connect(
+                "notify::active", lambda button, _: self._on_list_in_system_toggled(button)
+            )
+            list_hint = gtk.Label(
+                label=_(
+                    "macOS keeps each login's site and username, and each passkey's account name, so "
+                    "Safari can offer them by name. Passwords and passkey keys stay in your vault, and "
+                    "you still approve each one here."
+                ),
+                xalign=0,
+            )
+            list_hint.set_line_wrap(True)
+            list_hint.get_style_context().add_class("hint")
+            browser.pack_start(list_hint, False, False, 0)
             self.system_bridge_status = gtk.Label(label="", xalign=0, selectable=True)
             self.system_bridge_status.set_line_wrap(True)
             self.system_bridge_status.set_no_show_all(True)
