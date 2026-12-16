@@ -44,6 +44,9 @@
     <string name="biometric_unlock_is_on">El desbloqueo biométrico está activado.</string>
     <string name="could_not_save_biometric_protection_your">No se pudo guardar la protección biométrica. Tu frase de contraseña sigue funcionando.</string>
     <string name="turn_on_app_lock_first">Primero activa el bloqueo de la app.</string>
+    <string name="turn_off_biometric_unlock">Desactivar el desbloqueo biométrico</string>
+    <string name="enter_your_passphrase_to_turn_off">Escribe tu frase de contraseña o clave de recuperación para desactivar el desbloqueo con huella o rostro.</string>
+    <string name="biometric_unlock_is_still_on">El desbloqueo biométrico sigue activado.</string>
     <string name="biometric_unlock_is_off">El desbloqueo biométrico está desactivado.</string>
     <string name="save_a_password_first_there_is">Guarda primero una contraseña. Aún no hay bóveda que volver a bloquear.</string>
     <string name="unlock_the_vault_before_changing_the">Desbloquea la bóveda antes de cambiar la frase de contraseña.</string>

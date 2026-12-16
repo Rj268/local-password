@@ -22,6 +22,7 @@ struct SettingsView: View {
     @State private var csvDocument: CsvDocument?
     @State private var exportingCsv = false
     @State private var importMessage: String?
+    @State private var turnOffSecret = ""
 
     var body: some View {
         @Bindable var model = model
@@ -184,6 +185,20 @@ struct SettingsView: View {
                 }
             }
             .navigationTitle("Settings")
+            .alert("Turn off Face ID unlock", isPresented: $model.askPassphraseToTurnOffBiometrics) {
+                SecureField("Passphrase or recovery key", text: $turnOffSecret)
+                Button("Turn off", role: .destructive) {
+                    let secret = turnOffSecret
+                    turnOffSecret = ""
+                    Task { await model.turnOffBiometrics(secret: secret) }
+                }
+                Button("Cancel", role: .cancel) {
+                    turnOffSecret = ""
+                    model.keepBiometrics()
+                }
+            } message: {
+                Text("Enter your passphrase or recovery key to turn off Face ID unlock.")
+            }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {

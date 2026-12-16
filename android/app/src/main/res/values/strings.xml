@@ -43,6 +43,9 @@
     <string name="biometric_unlock_is_on">Biometric unlock is on.</string>
     <string name="could_not_save_biometric_protection_your">Could not save biometric protection. Your passphrase still works.</string>
     <string name="turn_on_app_lock_first">Turn on App lock first.</string>
+    <string name="turn_off_biometric_unlock">Turn off biometric unlock</string>
+    <string name="enter_your_passphrase_to_turn_off">Enter your passphrase or recovery key to turn off fingerprint or face unlock.</string>
+    <string name="biometric_unlock_is_still_on">Biometric unlock is still on.</string>
     <string name="biometric_unlock_is_off">Biometric unlock is off.</string>
     <string name="save_a_password_first_there_is">Save a password first. There is no vault to re-lock yet.</string>
     <string name="unlock_the_vault_before_changing_the">Unlock the vault before changing the passphrase.</string>

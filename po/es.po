@@ -3393,3 +3393,9 @@ msgstr[1] "Llaves de acceso: {passkeys} guardadas, en {logins} inicios de sesió
 
 msgid "The passphrase is saved on this computer, locked with a key that only {name} can use: your face, fingerprint or {name} PIN. Resetting {name} turns it off."
 msgstr "La frase de contraseña se guarda en este equipo, cerrada con una llave que solo {name} puede usar: tu cara, tu huella o tu PIN de {name}. Restablecer {name} lo desactiva."
+
+msgid "Enter the passphrase to turn off {name} unlock."
+msgstr "Escribe la frase de contraseña para desactivar el desbloqueo con {name}."
+
+msgid "{name} unlock is still on."
+msgstr "El desbloqueo con {name} sigue activado."

@@ -2966,3 +2966,77 @@ class BrowserWindowsInFrontTests(unittest.TestCase):
         texts = self._setup_result({"chrome": False})
         self.assertEqual(texts[0], "Browser fill is not set up")
         self.assertFalse(any(text.startswith("Next:") for text in texts))
+
+
+class BiometricSwitchTests(unittest.TestCase):
+    """Settings → Unlock with Windows Hello / Touch ID."""
+
+    class Store:
+        name = "Windows Hello"
+
+        def __init__(self) -> None:
+            self.kept = True
+
+        def available(self) -> bool:
+            return True
+
+        def save(self, secret: str) -> bool:
+            self.kept = True
+            return True
+
+        def read(self, reason: str):
+            return None
+
+        def has_item(self) -> bool:
+            return self.kept
+
+        def remove(self) -> None:
+            self.kept = False
+
+    def setUp(self):
+        import gi
+        gi.require_version("Gtk", "3.0")
+        gi.require_version("Gdk", "3.0")
+        from gi.repository import Gdk, Gtk
+        self.gtk = Gtk
+        self.directory = tempfile.TemporaryDirectory()
+        self.environment = patch.dict(os.environ, {"XDG_DATA_HOME": self.directory.name})
+        self.environment.start()
+        self.store = self.Store()
+        self.store_patch = patch("desktop_biometrics.store", return_value=self.store)
+        self.store_patch.start()
+        vault = os.path.join(self.directory.name, "saved.vault")
+        with open(vault, "wb") as stream:
+            stream.write(b"vault")
+        self.path_patch = patch("page_settings.vault_path", return_value=password_app.Path(vault))
+        self.path_patch.start()
+        password_app.install_styles(Gtk, Gdk)
+        self.window = password_app.PasswordWindow(Gtk, Gdk)
+
+    def tearDown(self):
+        self.window.window.destroy()
+        while self.gtk.events_pending():
+            self.gtk.main_iteration_do(False)
+        self.path_patch.stop()
+        self.store_patch.stop()
+        self.environment.stop()
+        self.directory.cleanup()
+
+    def test_turning_it_off_asks_first_and_cancel_keeps_it_on(self):
+        w = self.window
+        self.assertTrue(w.biometric_button.get_active())
+        with patch.object(w, "_prompt_passphrase", return_value=None) as asked:
+            w.biometric_button.set_active(False)
+        self.assertTrue(asked.called)
+        self.assertIsNotNone(asked.call_args.kwargs["attempt"])  # Tries Windows Hello before the passphrase.
+        self.assertTrue(self.store.kept)
+        self.assertTrue(w.biometric_button.get_active())
+        self.assertIn("still on", w.status.get_text())
+
+    def test_turning_it_off_after_the_check_removes_it(self):
+        w = self.window
+        with patch.object(w, "_prompt_passphrase", return_value="passphrase"):
+            w.biometric_button.set_active(False)
+        self.assertFalse(self.store.kept)
+        self.assertFalse(w.biometric_button.get_active())
+        self.assertIn("is off", w.status.get_text())
