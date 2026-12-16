@@ -660,6 +660,7 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         self._last_activity = time.monotonic()
         self._auto_lock_source = 0
         self._sleep_detector = system_lock.SleepDetector()
+        self._screen_lock_watch = system_lock.ScreenLockWatch()
         self._pending_lock_message = ""
         self._search_source = 0
         self._saved_view_key: tuple | None = None
@@ -957,10 +958,13 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         """Lock when the computer slept or its screen is locked (Settings: Lock when the computer sleeps)."""
         from gi.repository import GLib
 
+        # Both are read on every tick, so a lock that started while the vault was closed
+        # does not count once it opens.
         slept = self._sleep_detector.slept()
+        screen_locked = self._screen_lock_watch.just_locked(system_lock.screen_locked())
         if not self.preferences.lock_on_sleep or self.vault_key is None or self._idle_lock_source:
             return True
-        if slept or system_lock.screen_locked():
+        if slept or screen_locked:
             self._pending_lock_message = _("The vault locked when the computer slept or its screen locked.")
             if self._finish_idle_lock():
                 self._idle_lock_source = GLib.timeout_add(200, self._finish_idle_lock)

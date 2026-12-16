@@ -2,8 +2,10 @@
 
 Polled every few seconds by the app; nothing here runs in the background on its own.
 
-- Sleep: the app's timer stops while the computer sleeps, so a tick that comes much later
-  (by the wall clock) than the one before means it slept. This works on every system.
+- Sleep: between two ticks, the wall clock keeps running while the computer sleeps but its
+  "awake time" clock does not (time.monotonic on macOS and Linux; the unbiased interrupt
+  time on Windows). When the wall clock moved much further than the awake clock, it slept.
+  A busy app that simply missed its ticks does not count: both clocks moved together.
 - Screen lock: macOS reports it in the login session's dictionary (CGSessionCopyCurrentDictionary);
   Windows reports it for the session (WTSQuerySessionInformation); on Linux the
   desktop's screen saver service says whether it is active.
@@ -16,21 +18,51 @@ import sys
 import time
 from typing import Any
 
-# A tick this much later than the poll interval means the computer was asleep.
+# Asleep for at least this long between two ticks counts as sleep.
 SLEEP_GAP_SECONDS = 30.0
 
 
+def awake_seconds() -> float:
+    """A clock that stops while the computer sleeps."""
+    if sys.platform == "win32":
+        try:
+            kernel32 = ctypes.WinDLL("kernel32")  # type: ignore[attr-defined]
+            ticks = ctypes.c_uint64()
+            if kernel32.QueryUnbiasedInterruptTime(ctypes.byref(ticks)):
+                return ticks.value / 10_000_000  # 100-nanosecond units
+        except (AttributeError, OSError):
+            pass
+    return time.monotonic()  # mach_absolute_time on macOS, CLOCK_MONOTONIC on Linux
+
+
 class SleepDetector:
-    """Report a gap between ticks that only sleep (or a suspended process) explains."""
+    """Report when the computer slept between two ticks."""
 
     def __init__(self, gap: float = SLEEP_GAP_SECONDS) -> None:
         self._gap = gap
-        self._last: float | None = None
+        self._last: tuple[float, float] | None = None
 
-    def slept(self, now: float | None = None) -> bool:
-        now = time.time() if now is None else now
+    def slept(self, wall: float | None = None, awake: float | None = None) -> bool:
+        now = (time.time() if wall is None else wall, awake_seconds() if awake is None else awake)
         last, self._last = self._last, now
-        return last is not None and now - last > self._gap
+        if last is None:
+            return False
+        return (now[0] - last[0]) - (now[1] - last[1]) > self._gap
+
+
+class ScreenLockWatch:
+    """Report the moment the screen goes from unlocked to locked, once.
+
+    Acting only on the change means a session that reads as locked from the start (some
+    remote or service sessions do) never locks the vault over and over.
+    """
+
+    def __init__(self) -> None:
+        self._was_locked: bool | None = None
+
+    def just_locked(self, locked: bool) -> bool:
+        before, self._was_locked = self._was_locked, locked
+        return locked and before is False
 
 
 def _mac_screen_locked() -> bool:

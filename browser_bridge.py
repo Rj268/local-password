@@ -470,7 +470,7 @@ class BridgeServer:
                 # accepting thread with no time limit, so one client that never
                 # answers would stall every later fill. Each connection's own
                 # thread runs it instead, with a deadline.
-                self._listener = Listener(self.address, family=_family())
+                self._listener = self._listen(self.address)
             finally:
                 os.umask(previous)
             self._key = key
@@ -488,6 +488,20 @@ class BridgeServer:
         self._thread = threading.Thread(target=self._serve, name="browser-bridge", daemon=True)
         self._thread.start()
         return True
+
+    @staticmethod
+    def _listen(address: str) -> Listener:
+        # On Windows the pipe of a listener that was just stopped can take a moment to go,
+        # and making a new one with its name fails until then (restarting browser fill).
+        attempts = 20 if _family() == "AF_PIPE" else 1
+        for attempt in range(attempts):
+            try:
+                return Listener(address, family=_family())
+            except OSError:
+                if attempt == attempts - 1:
+                    raise
+                time.sleep(0.05)
+        raise AssertionError("unreachable")
 
     def stop(self) -> None:
         self._stopping = True
