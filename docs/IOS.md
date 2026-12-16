@@ -36,10 +36,14 @@ The app and its extension share the vault through an App Group container
 vault kept in the app's own folder before is moved there once. The Face ID key
 is in the same group's keychain. The extension unlocks the vault itself, with
 Face ID or the passphrase, only reads it, and keeps nothing unlocked after it
-closes. It does not give iOS a list of usernames for the bar above the
-keyboard: that list would sit outside the encrypted vault. So the person taps
-the key above the keyboard and chooses Local Password; logins for the site come
-first. On iOS 18 it also fills two-step codes. A build without the App Group
+closes. While the vault is unlocked, the app gives iOS a list of each login's
+domain and username and each passkey's account name and IDs
+(`SystemLogins` in the kit, `SystemLoginStore` in the app), never a password or
+key, so Safari offers them by name above the keyboard and in the passkey sheet.
+Picking one opens the extension, which unlocks and fills that login. Settings →
+AutoFill → **List my logins in Safari and other apps** (on by default) empties
+the list. The person can also tap the key above the keyboard and choose Local
+Password; logins for the site come first. On iOS 18 it also fills two-step codes. A build without the App Group
 entitlement (the unsigned Simulator build in CI) keeps the vault in the app's
 own folder.
 
@@ -128,11 +132,12 @@ The AutoFill extension also answers passkey requests (iOS 17 and later):
 - **Who checks the website:** iOS checks that the website may use the passkey's rp_id before
   it asks the extension, so the iPhone does not need the Public Suffix List the computer and
   Android use.
-- **No usernames given to iOS:** the extension does not save passkey or login names with iOS
-  (`ASCredentialIdentityStore`), because that list would sit outside the encrypted vault.
-  So iOS does not offer Local Password's passkeys by name in its own sheet; the person picks
-  Local Password, as on Android. Whether every website's sign-in button reaches the extension
-  this way is checked on a real iPhone with TestFlight.
+- **Listed by name:** the app keeps iOS's list (`ASCredentialIdentityStore`) in step with the
+  vault: each passkey's relying-party ID, account name, credential ID and user handle, no
+  private keys. iOS then offers the passkey by name in its own sheet; picking it lands in
+  `prepareInterfaceToProvideCredential`, which unlocks and signs with that passkey only. A
+  passkey saved by the extension joins the list before the extension closes. Turned off in
+  Settings, the list is emptied and the person picks Local Password instead, as on Android.
 - The private key never leaves the vault: signing uses CryptoKit on the iPhone, the signature
   counter stays 0, and backup eligible and backed up are set, as on the other devices.
 

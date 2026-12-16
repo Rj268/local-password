@@ -49,6 +49,9 @@ final class AutoFillModel {
     private(set) var signIn: SignIn?
     private(set) var create: Create?
     private var opened: OpenVault?
+    /// The person picked this login or passkey from iOS's list, so it is filled right after unlocking.
+    private var picked = false
+    private var pickedUser = ""
     var search = ""
 
     var fillPassword: (SavedPassword) -> Void = { _ in }
@@ -70,13 +73,16 @@ final class AutoFillModel {
         return sites.compactMap(SiteMatch.siteHost).filter { seen.insert($0).inserted }
     }
 
-    func start(sites: [String], wants: Wants) {
+    func start(sites: [String], wants: Wants, pickedUser: String? = nil) {
         self.sites = sites
         self.wants = wants
+        self.picked = pickedUser != nil
+        self.pickedUser = pickedUser ?? ""
     }
 
-    func startSignIn(sites: [String], request: SignIn) {
+    func startSignIn(sites: [String], request: SignIn, picked: Bool = false) {
         self.sites = sites
+        self.picked = picked
         self.signIn = request
         self.wants = .passkey
     }
@@ -107,6 +113,21 @@ final class AutoFillModel {
         }
         opened = vault
         items = vault.items
+        if picked { fillPicked() }
+    }
+
+    /// Fills the login or passkey picked from iOS's list, when exactly one in the vault matches.
+    /// Otherwise the list stays on screen to choose from.
+    private func fillPicked() {
+        switch wants {
+        case .passkey:
+            if passkeys.count == 1, let only = passkeys.first { try? choose(only) }
+        case .password:
+            let found = forThisSite.filter { $0.username == pickedUser }
+            if found.count == 1 { choose(found[0]) }
+        case .oneTimeCode, .newPasskey:
+            return
+        }
     }
 
     /// Logins that can fill this request: not archived, not recovery words, and with a password or a readable
@@ -196,9 +217,15 @@ final class AutoFillModel {
         let saved = try PasskeyLogins.withPasskey(current.items, passkey)
         try VaultFile.write(try Vault.save(current, items: saved.items))
         let made = try PasskeySigning.registration(passkey, userVerified: true)
+        let list = SystemLoginStore.isOn ? SystemLogins.list(saved.items) : nil
         forget()
-        finishRegistration(Registration(rpId: create.rpId, credentialId: made.credentialId,
-                                        attestationObject: made.attestationObject, clientDataHash: create.clientDataHash))
+        let answer = Registration(rpId: create.rpId, credentialId: made.credentialId,
+                                  attestationObject: made.attestationObject, clientDataHash: create.clientDataHash)
+        Task {
+            // The new passkey joins iOS's list before the extension closes.
+            if let list { await SystemLoginStore.replace(list) }
+            finishRegistration(answer)
+        }
     }
 
     /// Nothing stays unlocked once the extension has answered.

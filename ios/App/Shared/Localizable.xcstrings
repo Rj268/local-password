@@ -1749,6 +1749,16 @@
         }
       }
     },
+    "List my logins in Safari and other apps" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar mis inicios de sesión en Safari y otras apps"
+          }
+        }
+      }
+    },
     "Local Password" : {
       "localizations" : {
         "es" : {
@@ -3685,12 +3695,12 @@
         }
       }
     },
-    "Turn on Local Password in the iPhone's AutoFill settings to fill passwords and two-step codes in Safari and other apps. Then tap the key above the keyboard and choose Local Password." : {
+    "Turn on Local Password in the iPhone's AutoFill settings to fill passwords, two-step codes and passkeys in Safari and other apps. With the list on, iOS keeps each login's site and username, and each passkey's account name, so Safari can offer them by name. Passwords and passkey keys stay in your vault." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Activa Local Password en los ajustes de Autorrelleno del iPhone para rellenar contraseñas y códigos de dos pasos en Safari y otras apps. Después toca la llave sobre el teclado y elige Local Password."
+            "value" : "Activa Local Password en los ajustes de Autorrelleno del iPhone para rellenar contraseñas, códigos de dos pasos y llaves de acceso en Safari y otras apps. Con la lista activada, iOS guarda el sitio y el usuario de cada inicio de sesión, y el nombre de cuenta de cada llave de acceso, para que Safari pueda ofrecerlos por su nombre. Las contraseñas y las claves de las llaves de acceso se quedan en tu bóveda."
           }
         }
       }
