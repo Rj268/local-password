@@ -57,6 +57,17 @@ struct CheckupView: View {
                 Text("Worked out on this iPhone. Archived logins and recovery words are left out. Weak means easy to guess; it does not mean the password has leaked.")
             }
             Section {
+                let counts = passkeyCounts
+                LabeledContent("Saved passkeys") {
+                    Text(verbatim: "\(counts.passkeys)").monospacedDigit()
+                }
+                LabeledContent("Logins with a passkey") {
+                    Text(verbatim: "\(counts.logins)").monospacedDigit()
+                }
+            } header: {
+                Text("Passkeys")
+            }
+            Section {
                 if model.breachRunning {
                     HStack {
                         ProgressView()
@@ -124,6 +135,12 @@ struct CheckupView: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityValue(done ? Text("Done") : Text("To do"))
+    }
+
+    /// Passkeys and the logins holding them, leaving archived logins out.
+    private var passkeyCounts: (passkeys: Int, logins: Int) {
+        let found = model.items.filter { !$0.archived }.map { Passkeys.passkeys(in: $0.extras).count }.filter { $0 > 0 }
+        return (found.reduce(0, +), found.count)
     }
 
     private func review(_ kind: HealthReview, _ title: LocalizedStringKey, _ count: Int) -> some View {

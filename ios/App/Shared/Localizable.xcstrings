@@ -1869,6 +1869,16 @@
         }
       }
     },
+    "Logins with a passkey" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicios de sesión con llave de acceso"
+          }
+        }
+      }
+    },
     "Lowercase (a–z)" : {
       "localizations" : {
         "es" : {
@@ -2623,6 +2633,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Guardar llave de acceso"
+          }
+        }
+      }
+    },
+    "Saved passkeys" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Llaves de acceso guardadas"
           }
         }
       }

@@ -3376,3 +3376,17 @@ msgstr "Desbloquear con {name}"
 
 msgid "Your Mac keeps the passphrase in its keychain, released only after a {name} match. Adding a new fingerprint turns it off."
 msgstr "Tu Mac guarda la frase de contraseña en su llavero y solo la entrega tras reconocerte con {name}. Añadir una huella nueva lo desactiva."
+
+msgid "The vault locked when the computer slept or its screen locked."
+msgstr "La bóveda se bloqueó cuando el equipo entró en reposo o se bloqueó su pantalla."
+
+msgid "Lock when the computer sleeps or the screen locks"
+msgstr "Bloquear cuando el equipo entre en reposo o se bloquee la pantalla"
+
+msgid "Passkeys: none saved yet."
+msgstr "Llaves de acceso: aún no hay ninguna guardada."
+
+msgid "Passkeys: {passkeys} saved, on {logins} login."
+msgid_plural "Passkeys: {passkeys} saved, on {logins} logins."
+msgstr[0] "Llaves de acceso: {passkeys} guardadas, en {logins} inicio de sesión."
+msgstr[1] "Llaves de acceso: {passkeys} guardadas, en {logins} inicios de sesión."

@@ -178,7 +178,7 @@ class DashboardPage:
         """Security checkup: worked out on this computer from what the app already knows."""
         self.checkup_card, inner = self._dashboard_card(page, _("Security checkup"))
         self.checkup_labels = []
-        for _index in range(3):
+        for _index in range(4):
             label = self.gtk.Label(label="", xalign=0)
             label.set_line_wrap(True)
             inner.pack_start(label, False, False, 0)
@@ -231,7 +231,8 @@ class DashboardPage:
                     button.set_visible(not finished)
             self.setup_card.show()
         lines = vault_checkup.checkup_lines(
-            last_copy=self.preferences.last_copy, sync_on=sync_on, weak=weak, reused=reused, today=date.today()
+            last_copy=self.preferences.last_copy, sync_on=sync_on, weak=weak, reused=reused, today=date.today(),
+            passkeys=vault_checkup.passkey_counts(self.saved),
         )
         for label, line in zip(self.checkup_labels, lines, strict=True):
             label.set_text(line.text)

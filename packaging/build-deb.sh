@@ -62,6 +62,7 @@ install -m 0644 \
   "$ROOT/macos_objc.py" \
   "$ROOT/system_logins.py" \
   "$ROOT/desktop_biometrics.py" \
+  "$ROOT/system_lock.py" \
   "$ROOT/browser_native.py" \
   "$ROOT/browser_setup.py" \
   "$ROOT/i18n.py" \

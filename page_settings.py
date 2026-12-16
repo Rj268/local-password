@@ -154,6 +154,10 @@ class SettingsPage:
         )
         self._persist_preferences()
 
+    def _on_lock_on_sleep_toggled(self, button) -> None:
+        self.preferences = replace(self.preferences, lock_on_sleep=bool(button.get_active()))
+        self._persist_preferences()
+
     def _on_lock_on_open_toggled(self, button) -> None:
         self.preferences = replace(
             self.preferences, lock_on_open=bool(button.get_active())
@@ -1142,6 +1146,11 @@ class SettingsPage:
             hint.set_line_wrap(True)
             hint.get_style_context().add_class("hint")
             security.pack_start(hint, False, False, 0)
+
+        self.lock_on_sleep_button = self._switch_row(
+            security, _("Lock when the computer sleeps or the screen locks"), self.preferences.lock_on_sleep
+        )
+        self.lock_on_sleep_button.connect("notify::active", lambda button, _: self._on_lock_on_sleep_toggled(button))
 
         self.lock_now_button = gtk.Button(label=_("Lock vault now"))
         self.lock_now_button.get_style_context().add_class("secondary")
