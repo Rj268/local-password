@@ -62,8 +62,10 @@ class PrivacyPolicyTests(unittest.TestCase):
         network = re.compile(r"urllib\.request|http\.client|^import (socket|ssl)|^from (socket|ssl) import"
                              r"|^(import|from) (requests|httpx|aiohttp|websockets)\b", re.MULTILINE)
         users = {path.name for path in ROOT.glob("*.py") if network.search(path.read_text(encoding="utf-8"))}
-        # Sync over Wi-Fi (wifi_sync.py) talks to the user's own devices on the local network.
-        self.assertEqual(users, {"breach_check.py", "update_check.py", "vault_sync.py", "wifi_sync.py"})
+        # Sync over Wi-Fi (wifi_sync.py, with discovery in wifi_discovery.py) talks to the
+        # user's own devices on the local network.
+        self.assertEqual(users, {"breach_check.py", "update_check.py", "vault_sync.py", "wifi_sync.py",
+                                 "wifi_discovery.py"})
 
     def test_wifi_sync_stays_on_the_local_network(self) -> None:
         # Wi-Fi sync names no host, URL or internet address, and refuses every address

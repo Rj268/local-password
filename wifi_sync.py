@@ -372,7 +372,9 @@ class WifiSync:
                 sock, address = server.accept()
             except OSError:
                 return
-            if not is_local_address(address[0], allow_loopback=self.loopback) or not self._sessions.acquire(blocking=False):
+            if not is_local_address(address[0], allow_loopback=self.loopback) or not self._sessions.acquire(
+                blocking=False
+            ):
                 sock.close()
                 continue
             threading.Thread(target=self._serve, args=(sock, address[0]), name="wifi-sync-serve", daemon=True).start()
@@ -404,7 +406,9 @@ class WifiSync:
                 return
             self._busy.add(name)
         try:
-            sock = socket.create_connection((peer.host, peer.port), timeout=READ_SECONDS, source_address=(self.host or "", 0))
+            sock = socket.create_connection(
+                (peer.host, peer.port), timeout=READ_SECONDS, source_address=(self.host or "", 0)
+            )
         except OSError:
             with self._lock:
                 self._busy.discard(name)

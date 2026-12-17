@@ -1259,6 +1259,30 @@ class SettingsPage:
         transfer.pack_start(self.sync_status, False, False, 0)
         page.pack_start(transfer, False, False, 0)
 
+        wifi = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=10)
+        wifi.get_style_context().add_class("settings-block")
+        wifi_label = gtk.Label(label=_("SYNC OVER WI-FI"), xalign=0)
+        wifi_label.get_style_context().add_class("eyebrow")
+        wifi.pack_start(wifi_label, False, False, 0)
+        wifi_hint = gtk.Label(
+            label=_(
+                "Keeps this vault in step with your other devices on the same Wi-Fi while Local Password "
+                "is open and unlocked. Only devices with this vault can connect. Nothing goes through "
+                "the internet. Turn it on on each device."
+            ),
+            xalign=0,
+        )
+        wifi_hint.set_line_wrap(True)
+        wifi_hint.get_style_context().add_class("hint")
+        wifi.pack_start(wifi_hint, False, False, 0)
+        self.wifi_sync_button = self._switch_row(wifi, _("Sync over Wi-Fi"), self._wifi_sync_on())
+        self.wifi_sync_button.connect("notify::active", lambda button, _: self.on_wifi_sync_toggled(button))
+        self.wifi_status = gtk.Label(label="", xalign=0)
+        self.wifi_status.set_line_wrap(True)
+        self.wifi_status.get_style_context().add_class("hint")
+        wifi.pack_start(self.wifi_status, False, False, 0)
+        page.pack_start(wifi, False, False, 0)
+
         folder = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=10)
         folder.get_style_context().add_class("settings-block")
         folder_label = gtk.Label(label=_("SYNC FOLDER"), xalign=0)

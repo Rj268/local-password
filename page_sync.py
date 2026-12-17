@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import threading
 import time
+from dataclasses import replace
 from pathlib import Path
 
 import folder_sync
 import vault_sync
+import wifi_sync
 from i18n import _, ngettext
 from ui_common import set_accessible_name
 from vault_model import SavedPassword
@@ -79,6 +81,123 @@ class SyncPage:
                 GLib.source_remove(source)
                 setattr(self, name, 0)
 
+    # Sync over Wi-Fi. It merges through the sync machinery below, with a private
+    # folder in place of a shared one: it is on when that folder is the sync folder.
+
+    def _wifi_sync_on(self) -> bool:
+        folder = self.folder_settings.folder
+        return bool(folder) and Path(folder) == wifi_sync.wifi_folder()
+
+    def _start_wifi_sync(self) -> None:
+        service = getattr(self, "_wifi_service", None)
+        if service is not None or not self._wifi_sync_on() or self.vault_key is None:
+            return
+        if not self.vault_key.recovery_wrap:
+            return
+        import wifi_discovery
+        from gi.repository import GLib
+
+        settings = self.folder_settings
+        try:
+            service = wifi_sync.WifiSync(
+                Path(settings.folder),
+                self.vault_key,
+                settings.device or folder_sync.new_device_id(),
+                wifi_discovery.system_discovery(),
+                received=lambda _count: GLib.idle_add(self._schedule_folder_sync),
+                host=getattr(self, "_wifi_host", None),
+            )
+            if not settings.device:
+                self._store_folder_settings(replace(settings, device=service.store.device))
+            service.start()
+        except (OSError, ValueError):
+            self._wifi_note(_("Sync over Wi-Fi could not start on this network."))
+            return
+        self._wifi_service = service
+        if not self._wifi_status_source:
+            self._wifi_status_source = GLib.timeout_add_seconds(5, self._wifi_status_tick)
+        self._wifi_status_tick()
+
+    def _stop_wifi_sync(self) -> None:
+        service = getattr(self, "_wifi_service", None)
+        self._wifi_service = None
+        if service is not None:
+            service.stop()
+        source = getattr(self, "_wifi_status_source", 0)
+        if source:
+            from gi.repository import GLib
+
+            GLib.source_remove(source)
+            self._wifi_status_source = 0
+
+    def _wifi_note(self, text: str) -> None:
+        label = getattr(self, "wifi_status", None)
+        if label is not None:
+            label.set_text(text)
+
+    def _wifi_status_tick(self) -> bool:
+        service = getattr(self, "_wifi_service", None)
+        if service is None:
+            self._wifi_status_source = 0
+            if self._wifi_sync_on():
+                self._wifi_note(_("Sync over Wi-Fi is on. It runs while the vault is unlocked."))
+            return False
+        status = service.status()
+        if status.problem == "no-network":
+            text = _("Not connected to a local network. Sync over Wi-Fi starts again when you unlock on a network.")
+        elif status.problem == "no-discovery":
+            text = _(
+                "This computer's Bonjour service is not available, so other devices cannot be found. "
+                "On Linux, install and start Avahi (avahi-daemon)."
+            )
+        elif status.devices:
+            text = ngettext(
+                "Sync over Wi-Fi is on. In step with {count} device on this network, last at {time}.",
+                "Sync over Wi-Fi is on. In step with {count} devices on this network, last at {time}.",
+                status.devices,
+            ).format(count=status.devices, time=time.strftime("%H:%M", time.localtime(status.last_sync)))
+        else:
+            text = _("Sync over Wi-Fi is on. No other device with this vault found on this Wi-Fi yet.")
+        self._wifi_note(text)
+        return True
+
+    def on_wifi_sync_toggled(self, button) -> None:
+        self._note_activity()
+        wanted = bool(button.get_active())
+        if wanted == self._wifi_sync_on():
+            return
+        settings = self.folder_settings
+        if not wanted:
+            self._stop_wifi_sync()
+            self._store_folder_settings(folder_sync.SyncSettings("", settings.device, ""))
+            self.folder_outcome = None
+            self._stop_folder_sync()
+            self._show_folder_settings()
+            self._wifi_note(_("Sync over Wi-Fi is off."))
+            return
+        if not self._unlock_for_folder(_("Unlock the vault to sync it over Wi-Fi.")):
+            button.set_active(False)
+            self._wifi_note(_("Unlock the vault to turn on Sync over Wi-Fi."))
+            return
+        if not self.vault_key.recovery_wrap:
+            button.set_active(False)
+            self._wifi_note(_("Add a recovery key in Settings before syncing this vault."))
+            return
+        folder = wifi_sync.wifi_folder()
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            button.set_active(False)
+            self._wifi_note(_("Could not make the Wi-Fi sync folder on this computer."))
+            return
+        # One way at a time for now: Wi-Fi sync takes the place of a sync folder.
+        self._store_folder_settings(folder_sync.SyncSettings(str(folder), settings.device, ""))
+        self.folder_outcome = None
+        self._show_folder_settings()
+        self._arm_folder_timer()
+        self.run_folder_sync(manual=True)
+        self._start_wifi_sync()
+
     def _store_folder_settings(self, settings: folder_sync.SyncSettings) -> None:
         self.folder_settings = settings
         try:
@@ -96,6 +215,20 @@ class SyncPage:
 
     def _show_folder_settings(self) -> None:
         folder = self.folder_settings.folder
+        wifi_on = self._wifi_sync_on()
+        button = getattr(self, "wifi_sync_button", None)
+        if button is not None and button.get_active() != wifi_on:
+            button.set_active(wifi_on)
+        if wifi_on:
+            self.folder_path_label.set_text(
+                _("Sync over Wi-Fi is on. Choosing a sync folder turns it off: use one or the other.")
+            )
+            self.sync_now_button.set_sensitive(True)
+            self.stop_folder_button.set_sensitive(True)
+            self.join_device_button.set_visible(False)
+            if getattr(self, "_wifi_service", None) is None:
+                self._wifi_note(_("Sync over Wi-Fi is on. It runs while the vault is unlocked."))
+            return
         if folder:
             self.folder_path_label.set_text(_("Syncing through {folder}").format(folder=folder))
         elif not vault_path().is_file():
@@ -120,6 +253,8 @@ class SyncPage:
                     outcome.devices,
                 ).format(count=outcome.devices, time=when)
             ]
+        elif self._wifi_sync_on():
+            parts = [_("Checked at {time}. No other device's copy has arrived over Wi-Fi yet.").format(time=when)]
         else:
             parts = [_("Sync folder checked at {time}. No other device has synced there yet.").format(time=when)]
         changes = outcome.added + outcome.updated + outcome.removed if outcome.items is not None else 0
@@ -274,6 +409,9 @@ class SyncPage:
             return
         self._store_folder_settings(outcome.settings)
         self.folder_outcome = outcome
+        service = getattr(self, "_wifi_service", None)
+        if service is not None and plan.blob is not None:
+            service.poke()  # Send this device's new copy to the others now.
         if outcome.settings.written:
             # This computer's encrypted copy is in the sync folder.
             self._note_copy_left_computer()
@@ -421,6 +559,9 @@ class SyncPage:
             return
         current = self.folder_settings
         same = current.folder and Path(current.folder) == folder
+        if self._wifi_sync_on():
+            self._stop_wifi_sync()
+            self._wifi_note(_("Sync over Wi-Fi is off: this computer now syncs through the folder."))
         self._store_folder_settings(
             folder_sync.SyncSettings(str(folder), current.device, current.written if same else "")
         )
@@ -451,10 +592,16 @@ class SyncPage:
         settings = self.folder_settings
         if not settings.folder:
             return
+        wifi_on = self._wifi_sync_on()
+        self._stop_wifi_sync()
         self._store_folder_settings(folder_sync.SyncSettings("", settings.device, ""))
         self.folder_outcome = None
         self._stop_folder_sync()
         self._show_folder_settings()
+        if wifi_on:
+            self._wifi_note(_("Sync over Wi-Fi is off."))
+            self._folder_note("")
+            return
         if not settings.device:
             self._folder_note(_("Sync is off."))
             return

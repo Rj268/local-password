@@ -556,7 +556,9 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         # reads or writes the file, so the fingerprint is taken here.
         if material is None:
             self._browser_session.end()
+            self._stop_wifi_sync()
         unlocking = material is not None and getattr(self, "_vault_key", None) is None
+        rekeyed = material is not None and getattr(self, "_vault_key", None) not in (None, material)
         self._vault_key = material
         self._vault_fingerprint: str | None = None
         if material is not None:
@@ -564,6 +566,10 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
                 self._vault_fingerprint = vault_fingerprint()
             except OSError:
                 pass
+        if unlocking or rekeyed:
+            # A new key (a passphrase change) means a new sync key: start again with it.
+            self._stop_wifi_sync()
+            self._start_wifi_sync()
         if unlocking:
             self._schedule_folder_sync()
 
@@ -622,6 +628,10 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         self._folder_sync_inline = False
         self._folder_sync_source = 0
         self._folder_timer_source = 0
+        self._wifi_service = None
+        self._wifi_status_source = 0
+        # Tests listen on localhost; the app uses this computer's local network address.
+        self._wifi_host: str | None = None
 
         self.window = gtk.Window(title=_("Local Password"))
         self.window.set_default_size(1040, 720)
@@ -1019,6 +1029,7 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         self.flush_last_used()
         self.clear_pending_clipboard()
         self._stop_folder_sync()
+        self._stop_wifi_sync()
 
     def clear_pending_clipboard(self) -> None:
         """Clear a copied value now instead of when its timer fires (quit and lock).

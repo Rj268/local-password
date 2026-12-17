@@ -209,7 +209,9 @@ class AcceptCopyTests(unittest.TestCase):
         blob = self._blob(device, "2026-12-01T10:00:00Z")
         self.assertEqual(w.accept_copy(blob, self.material, device, None).written, "2026-12-01T10:00:00Z")
         self.assertIsNone(w.accept_copy(blob, self.material, "c" * 16, None))
-        self.assertIsNone(w.accept_copy(self._blob(device, "2026-12-01T10:00:00Z", self.other), self.material, device, None))
+        self.assertIsNone(
+            w.accept_copy(self._blob(device, "2026-12-01T10:00:00Z", self.other), self.material, device, None)
+        )
         held = w.Held(device, "2026-12-01T10:00:00Z", w.sha256_hex(blob))
         self.assertIsNone(w.accept_copy(blob, self.material, device, held))
         newer = self._blob(device, "2026-12-01T10:00:01Z")

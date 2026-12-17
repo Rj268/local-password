@@ -65,8 +65,9 @@ class Device:
         self.received = threading.Event()
 
     def merge(self, second: int) -> folder_sync.SyncOutcome:
-        plan = folder_sync.plan_sync(self.folder, self.settings, self.material, self.items,
-                                     now=f"2026-12-01T01:00:{second:02d}Z")
+        plan = folder_sync.plan_sync(
+            self.folder, self.settings, self.material, self.items, now=f"2026-12-01T01:00:{second:02d}Z"
+        )
         outcome = folder_sync.publish_sync(plan)
         if outcome.items is not None:
             self.items = outcome.items
@@ -74,8 +75,14 @@ class Device:
         return outcome
 
     def service(self, discovery) -> wifi_sync.WifiSync:
-        return wifi_sync.WifiSync(self.folder, self.material, self.settings.device, discovery,
-                                  received=lambda _count: self.received.set(), host="127.0.0.1")
+        return wifi_sync.WifiSync(
+            self.folder,
+            self.material,
+            self.settings.device,
+            discovery,
+            received=lambda _count: self.received.set(),
+            host="127.0.0.1",
+        )
 
 
 def _wait(condition, seconds: float = 10) -> bool:
