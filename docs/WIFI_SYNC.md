@@ -81,10 +81,11 @@ network the announcement is random bytes that change every time, so it does
 not tell them which vault it is, or let them follow the device from one
 network to another.
 
-**How the announcement travels is decision 1 below.** The Wi-Fi transfer
-broadcast (UDP port 39221) works on the computer and on Android, but iOS lets
-an app send and hear broadcasts only with an entitlement Apple must approve.
-Bonjour (DNS-SD) works on iOS without it.
+The announcement travels by Bonjour (DNS-SD), service type
+`_localpassword._tcp`, with a random instance name and the tag in its TXT
+record. Each system's own Bonjour service sends and reads it (decision 1
+below). The Wi-Fi transfer broadcast is not used: iOS lets an app send and
+hear broadcasts only with an entitlement Apple must approve.
 
 ### 3. Connecting: proving the same vault
 
@@ -193,17 +194,25 @@ It is a larger feature than Join: new network code in every app. It would fit
 
 ## Decisions for the maintainer
 
-1. **How devices find each other.**
-   - *Bonjour everywhere (recommended).* Works on iPhone without asking Apple.
-     Android has it built in. The computer app needs one of:
-     - the `zeroconf` Python package (pure Python, LGPL-2.1): a new
-       dependency, so it needs your approval; or
-     - the system's own service on each OS through ctypes (`dns_sd` on Mac,
-       `DnsServiceRegister` on Windows, Avahi on Linux): no dependency, but
-       three pieces of platform code to keep working.
-   - *UDP broadcast, as Wi-Fi transfer uses.* No new code for finding
-     devices, but the iPhone takes part only if Apple grants the multicast
-     entitlement, which it may refuse.
+1. **How devices find each other: decided, Bonjour through each system's own
+   service.** The maintainer chose the most secure option:
+   - Android uses `NsdManager` and the iPhone uses Network.framework, both
+     built in.
+   - The computer app asks the system's own Bonjour service through ctypes
+     and D-Bus: `dns_sd` (mDNSResponder) on Mac, `DnsServiceRegister` and
+     `DnsServiceBrowse` on Windows 10 and later, Avahi on Linux through Gio's
+     D-Bus support, which the app already has with GTK.
+   - Why it is the more secure choice: no new third-party code in the app; the
+     network packets that announce devices are read by a service the system
+     already runs and updates, not by Local Password; and the app opens no
+     multicast socket of its own.
+   - Cost: three small pieces of platform code, each tested on its own CI
+     runner. Where the service is missing (Linux without Avahi), the status
+     line says so and Wi-Fi sync cannot find devices; the sync folder and
+     Wi-Fi transfer still work.
+   - Not chosen: the `zeroconf` Python package (a new dependency that would
+     read raw network packets inside the app) and UDP broadcast (the iPhone
+     would need Apple's multicast entitlement).
 2. **Off by default (recommended)**, or on for devices that already sync with
    a folder.
 3. **Pass on other devices' copies (recommended)**, or exchange only each
