@@ -142,6 +142,11 @@ public enum FolderSync {
         "local-password-\(device).lpsync"
     }
 
+    /// True when another device has written its file to the folder, so a new iPhone can join it.
+    public static func hasDeviceFiles(store: SyncStore) -> Bool {
+        store.available && store.names().contains { isDeviceFile($0) }
+    }
+
     public static func isDeviceFile(_ name: String) -> Bool {
         name.range(of: #"^local-password-[0-9a-f]{16}[^/\\]*\.lpsync$"#, options: .regularExpression) != nil
     }

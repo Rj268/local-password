@@ -214,6 +214,9 @@ class FolderSyncTest {
         File(folder, FolderSync.fileName("e".repeat(16))).writeBytes("LPV2".toByteArray() + ByteArray(40))
 
         val empty = File(folder, "empty").apply { mkdir() }
+        assertFalse(FolderSync.hasDeviceFiles(DirectorySyncStore(empty)))
+        assertFalse(FolderSync.hasDeviceFiles(DirectorySyncStore(File(folder, "missing"))))
+        assertTrue(FolderSync.hasDeviceFiles(DirectorySyncStore(folder)))
         val none = assertThrows<VaultException> { FolderSync.join(DirectorySyncStore(empty), "tree", "shared passphrase") }
         assertTrue(none.message!!.contains("No other device has synced"))
         val wrong = assertThrows<VaultException> { FolderSync.join(DirectorySyncStore(folder), "tree", "wrong passphrase") }
