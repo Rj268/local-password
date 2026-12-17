@@ -130,6 +130,9 @@ object FolderSync {
 
     fun isDeviceFile(name: String): Boolean = FILE_PATTERN.matches(name)
 
+    /** True when another device has written its file to the folder, so a new phone can join it. */
+    fun hasDeviceFiles(store: SyncStore): Boolean = store.available && store.names().any { isDeviceFile(it) }
+
     fun newDeviceId(): String = ByteArray(8).also { random.nextBytes(it) }.joinToString("") { "%02x".format(it) }
 
     /** After the vault is replaced on purpose, merge without treating missing names as deleted. */

@@ -209,6 +209,10 @@ final class FolderSyncTests: XCTestCase {
 
         let empty = folder.appendingPathComponent("empty")
         try FileManager.default.createDirectory(at: empty, withIntermediateDirectories: true)
+        XCTAssertFalse(FolderSync.hasDeviceFiles(store: DirectorySyncStore(folder: empty)))
+        XCTAssertFalse(FolderSync.hasDeviceFiles(
+            store: DirectorySyncStore(folder: folder.appendingPathComponent("missing"))))
+        XCTAssertTrue(FolderSync.hasDeviceFiles(store: store))
         XCTAssertThrowsError(try FolderSync.join(store: DirectorySyncStore(folder: empty), secret: "shared passphrase")) {
             XCTAssertEqual(($0 as? VaultError)?.message, "No other device has synced to this folder yet.")
         }

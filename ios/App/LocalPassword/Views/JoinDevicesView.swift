@@ -10,6 +10,7 @@ struct JoinDevicesView: View {
     @State private var choosingFolder = false
     @State private var secret = ""
     @State private var working = false
+    @State private var checking = false
     @State private var error: String?
 
     var body: some View {
@@ -25,8 +26,11 @@ struct JoinDevicesView: View {
                     } label: {
                         Text(folder == nil ? "Choose sync folder" : "Choose a different folder")
                     }
+                    .disabled(checking || working)
                     .accessibilityIdentifier("chooseJoinFolder")
-                    if let folder {
+                    if checking {
+                        ProgressView()
+                    } else if let folder {
                         Text(folder.lastPathComponent).font(.headline)
                     }
                 } header: {
@@ -47,10 +51,7 @@ struct JoinDevicesView: View {
                 }
             }
             .fileImporter(isPresented: $choosingFolder, allowedContentTypes: [.folder]) { result in
-                if case .success(let url) = result {
-                    folder = url
-                    error = nil
-                }
+                if case .success(let url) = result { check(url) }
             }
             .navigationTitle("Join my other devices")
             .navigationBarTitleDisplayMode(.inline)
@@ -67,6 +68,31 @@ struct JoinDevicesView: View {
                 }
             }
             .interactiveDismissDisabled(working)
+        }
+    }
+
+    /// Looks for another device's file before the passphrase is typed, so an empty or wrong folder
+    /// is reported straight away.
+    private func check(_ url: URL) {
+        folder = nil
+        error = nil
+        checking = true
+        Task {
+            let (available, found) = await Task.detached(priority: .userInitiated) {
+                let scoped = url.startAccessingSecurityScopedResource()
+                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                let store = CoordinatedSyncStore(folder: url)
+                return (store.available, FolderSync.hasDeviceFiles(store: store))
+            }.value
+            if found {
+                folder = url
+            } else {
+                error = VaultError.invalid(available
+                    ? "No other device has synced to this folder yet."
+                    : "The sync folder is missing. Check that the sync app is running, or choose the folder again."
+                ).displayText
+            }
+            checking = false
         }
     }
 

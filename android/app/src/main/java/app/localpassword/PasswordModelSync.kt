@@ -480,7 +480,10 @@ fun PasswordModel.confirmJoin() {
     }
 }
 
-/** A phone with no vault picked the sync folder its other devices use: ask for their passphrase next. */
+/**
+ * A phone with no vault picked the sync folder its other devices use. When another device's file is
+ * there, ask for their passphrase next; otherwise say so now, before anything is typed.
+ */
 fun PasswordModel.chooseJoinFolder(tree: android.net.Uri) {
     if (hasVault()) {
         status = text(R.string.this_phone_already_has_a_vault)
@@ -495,7 +498,25 @@ fun PasswordModel.chooseJoinFolder(tree: android.net.Uri) {
         return
     }
     error = ""
-    joiningFolder = tree.toString()
+    val folder = tree.toString()
+    viewModelScope.launch {
+        busy = true
+        try {
+            val store = folderStore(SyncSettings(folder))
+            val (available, found) = withContext(Dispatchers.IO) { store.available to FolderSync.hasDeviceFiles(store) }
+            if (found) {
+                joiningFolder = folder
+                return@launch
+            }
+            // Nothing to join here: say so now rather than after the passphrase is typed.
+            error = text(if (available) R.string.vault_no_other_device_has_synced else R.string.vault_the_sync_folder_is_missing)
+            if (folder != folderSettings.folder) releaseFolder(SyncSettings(folder))
+        } catch (_: SecurityException) {
+            error = text(R.string.sync_folder_access_lost)
+        } finally {
+            busy = false
+        }
+    }
 }
 
 fun PasswordModel.cancelJoinFolder() {
