@@ -88,12 +88,15 @@ _K_ADD = 0x2
 _PROTOCOL_IPV4 = 0x1
 # macOS 15 and later answer this when the app may not use the local network (Privacy & Security).
 POLICY_DENIED = -65570
+# Announcements only this computer sees; used by the tests, which no one can answer the permission prompt for.
+LOCAL_ONLY = 0xFFFFFFFF
 
 
 class MacDiscovery(Discovery):
     """mDNSResponder through dns_sd, with its answers delivered on a serial dispatch queue (as in the iPhone app)."""
 
-    def __init__(self) -> None:
+    def __init__(self, interface: int = 0) -> None:
+        self.interface = interface
         lib = ctypes.CDLL("/usr/lib/libSystem.B.dylib")
         self.lib = lib
         vp, u32, i32, cp = ctypes.c_void_p, ctypes.c_uint32, ctypes.c_int32, ctypes.c_char_p
@@ -180,7 +183,7 @@ class MacDiscovery(Discovery):
         error = self.lib.DNSServiceRegister(
             ctypes.byref(ref),
             0,
-            0,
+            self.interface,
             self.own.encode(),
             SERVICE_TYPE.encode(),
             None,
@@ -195,7 +198,9 @@ class MacDiscovery(Discovery):
             self.stop()
             raise OSError(f"DNSServiceRegister failed ({error})")
         browser = ctypes.c_void_p()
-        error = self.lib.DNSServiceBrowse(ctypes.byref(browser), 0, 0, SERVICE_TYPE.encode(), None, browsed, None)
+        error = self.lib.DNSServiceBrowse(
+            ctypes.byref(browser), 0, self.interface, SERVICE_TYPE.encode(), None, browsed, None
+        )
         if error or not self._attach(browser):
             self.stop()
             raise OSError(f"DNSServiceBrowse failed ({error})")
@@ -238,6 +243,12 @@ class MacDiscovery(Discovery):
             return
         values = decode_txt(ctypes.string_at(txt, size) if size else b"")
         port_number = socket.ntohs(port)
+        if self.interface == LOCAL_ONLY:  # on this computer, so no address to look up
+            peer = peer_from("127.0.0.1", port_number, values)
+            if peer is not None:
+                self.names[name] = peer.nonce.hex()
+                self.found(peer)
+            return
 
         def addressed(lookup, _flags, _interface, error, _host, address, _ttl, _context) -> None:
             self._free(lookup or 0)

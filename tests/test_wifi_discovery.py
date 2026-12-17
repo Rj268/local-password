@@ -35,8 +35,17 @@ class TxtTests(unittest.TestCase):
 class SystemServiceTests(unittest.TestCase):
     """Two announcements in one process find each other through the system's service."""
 
+    @unittest.skipUnless(sys.platform == "darwin", "macOS only")
+    def test_local_only_announcements_find_each_other_on_mac(self) -> None:
+        """The whole dns_sd path (register, browse, resolve) without the network, so no permission prompt holds it."""
+        first = wifi_discovery.MacDiscovery(wifi_discovery.LOCAL_ONLY)
+        second = wifi_discovery.MacDiscovery(wifi_discovery.LOCAL_ONLY)
+        self._find_each_other(first, second, strict=True)
+
     def test_two_announcements_find_each_other(self) -> None:
-        first, second = wifi_discovery.system_discovery(), wifi_discovery.system_discovery()
+        self._find_each_other(wifi_discovery.system_discovery(), wifi_discovery.system_discovery(), strict=False)
+
+    def _find_each_other(self, first, second, strict: bool) -> None:
         if not first.available:
             self.skipTest(f"No Bonjour service here: {getattr(first, 'reason', '')}")
         heard: list[wifi_sync.Peer] = []
@@ -84,8 +93,13 @@ class SystemServiceTests(unittest.TestCase):
             seen = sorted(getattr(first, "seen", set()) | getattr(second, "seen", set()))
             if getattr(first, "denied", False) or getattr(second, "denied", False):
                 self.skipTest(f"macOS refused this process local network access (Privacy & Security): {errors}")
-            if sys.platform == "darwin":
-                registered = [getattr(first, "registered", None), getattr(second, "registered", None)]
+            registered = [getattr(first, "registered", None), getattr(second, "registered", None)]
+            if not strict and sys.platform == "darwin" and not errors and registered == [False, False]:
+                self.skipTest(
+                    "mDNSResponder held every network request: macOS waits for someone to answer this process's "
+                    "Local Network prompt, which no one can on CI. The local-only test covers the code path."
+                )
+            if strict or sys.platform == "darwin":
                 self.fail(
                     f"mDNSResponder did not report both announcements: {nonces}; errors {errors}; "
                     f"seen {seen}; registered {registered}"
