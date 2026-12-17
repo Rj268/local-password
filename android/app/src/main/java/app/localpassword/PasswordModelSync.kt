@@ -302,6 +302,8 @@ private suspend fun PasswordModel.syncFolder() {
         } ?: return
         if (folderSettings.folder != settings.folder) return
         storeFolderSettings(outcome.settings)
+        // The first sync makes this phone's device ID, which Sync over Wi-Fi needs to start.
+        startWifiSyncIfOn()
         if (outcome.wrote) pokeWifiSync()
         // This device's encrypted copy is in the sync folder.
         if (outcome.settings.written.isNotEmpty()) noteCopyLeftDevice()

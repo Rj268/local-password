@@ -74,11 +74,25 @@ class PrivacyPolicyTests(unittest.TestCase):
 
         import wifi_sync
 
-        for name in ("wifi_sync.py", "wifi_sync_protocol.py", "wifi_discovery.py"):
+        kotlin = "android/vault/src/main/kotlin/app/localpassword/"
+        swift = "ios/LocalPasswordKit/Sources/LocalPasswordKit/"
+        for name in (
+            "wifi_sync.py",
+            "wifi_sync_protocol.py",
+            "wifi_discovery.py",
+            kotlin + "WifiSync.kt",
+            kotlin + "WifiSyncProtocol.kt",
+            "android/app/src/main/java/app/localpassword/NsdDiscovery.kt",
+            "android/app/src/main/java/app/localpassword/PasswordModelWifi.kt",
+            swift + "WifiSync.swift",
+            swift + "WifiSyncProtocol.swift",
+            swift + "BonjourDiscovery.swift",
+        ):
             path = ROOT / name
-            if not path.exists():
-                continue
-            source = path.read_text(encoding="utf-8")
+            self.assertTrue(path.exists(), name)
+            # Import lines name packages (java.io), not hosts.
+            lines = path.read_text(encoding="utf-8").splitlines()
+            source = "\n".join(line for line in lines if not line.startswith("import "))
             self.assertNotRegex(source, r"https?://|\.(com|org|net|io)\b", name)
             for address in re.findall(r"\b\d{1,3}(?:\.\d{1,3}){3}\b", source):
                 self.assertTrue(address.startswith(("10.", "172.16.", "192.168.", "169.254.", "127.", "192.0.2.")), address)
@@ -90,15 +104,17 @@ class PrivacyPolicyTests(unittest.TestCase):
         import re
 
         network = re.compile(r"URLSession|URLRequest|NWConnection|NWListener|NWBrowser|socket\(|CloudKit"
-                             r"|NSUbiquitous|kSecAttrSynchronizable")
+                             r"|NSUbiquitous|kSecAttrSynchronizable|DNSService|Connection\.connect\(|Listener\(host:")
         users = {
             str(path.relative_to(ROOT))
             for path in (ROOT / "ios").rglob("*.swift")
             if "Tests" not in path.parts and network.search(path.read_text(encoding="utf-8"))
         }
-        # The opt-in breach check, and Wi-Fi transfer on the local network.
+        # The opt-in breach check, Wi-Fi transfer and Sync over Wi-Fi on the local network.
         self.assertEqual(users, {"ios/App/LocalPassword/AppModel.swift",
-                                 "ios/LocalPasswordKit/Sources/LocalPasswordKit/VaultTransfer.swift"})
+                                 "ios/LocalPasswordKit/Sources/LocalPasswordKit/VaultTransfer.swift",
+                                 "ios/LocalPasswordKit/Sources/LocalPasswordKit/WifiSync.swift",
+                                 "ios/LocalPasswordKit/Sources/LocalPasswordKit/BonjourDiscovery.swift"})
 
     def test_biometric_unlock_stays_on_this_device(self) -> None:
         source = text("desktop_biometrics.py")

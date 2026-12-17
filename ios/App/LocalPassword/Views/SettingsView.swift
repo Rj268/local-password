@@ -58,6 +58,25 @@ struct SettingsView: View {
                     Text("Copied passwords stay on this iPhone and are not shared with your other devices.")
                 }
                 Section {
+                    Toggle("Sync over Wi-Fi", isOn: Binding(
+                        get: { model.wifiSyncOn },
+                        set: { on in model.setWifiSync(on) }
+                    ))
+                    .disabled(model.isReadOnly)
+                    .accessibilityIdentifier("wifiSync")
+                } header: {
+                    Text("Sync over Wi-Fi")
+                } footer: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Keeps this vault in step with your other devices on the same Wi-Fi while Local Password is open and unlocked. Only devices with this vault can connect. Nothing goes through the internet. Turn it on on each device.")
+                        MessageText(text: model.wifiStatus, isError: false)
+                    }
+                }
+                Section {
+                    if model.wifiSyncOn {
+                        Text("Sync over Wi-Fi is on. Choosing a sync folder turns it off: use one or the other.")
+                            .font(.footnote)
+                    }
                     if model.syncOn {
                         LabeledContent("Folder", value: model.syncFolderName)
                         Button("Sync now") { model.syncNow() }
