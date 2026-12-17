@@ -30,7 +30,7 @@ class NsdDiscovery(context: Context) : WifiDiscovery {
     private var lost: (String) -> Unit = {}
 
     override fun start(port: Int, txt: Map<String, String>, found: (WifiPeer) -> Unit, lost: (String) -> Unit) {
-        val manager = nsd ?: throw IOException("Network service discovery is not available.")
+        val manager = nsd ?: throw IOException()
         this.found = found
         this.lost = lost
         val info = NsdServiceInfo().apply {
@@ -74,7 +74,7 @@ class NsdDiscovery(context: Context) : WifiDiscovery {
             browsing = browser
         } catch (exc: RuntimeException) {
             stop()
-            throw IOException("Network service discovery did not start.", exc)
+            throw IOException(exc)
         }
     }
 
