@@ -24,7 +24,7 @@ class PrivacyPolicyTests(unittest.TestCase):
         # Play links to PRIVACY.md; the app shows privacy-android.txt. Each Android feature that
         # touches user data must appear in both.
         policies = {"PRIVACY.md": text("PRIVACY.md"), "privacy-android.txt": text("android/app/src/main/assets/privacy-android.txt")}
-        for topic in ("crash diagnostics", "biometric", "autofill", "sync folder", "clipboard", "uninstall", CONTACT):
+        for topic in ("crash diagnostics", "biometric", "autofill", "sync folder", "sync over wi-fi", "clipboard", "uninstall", CONTACT):
             for name, policy in policies.items():
                 with self.subTest(topic=topic, policy=name):
                     self.assertIn(topic, policy.lower())

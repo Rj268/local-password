@@ -223,7 +223,14 @@ private fun PasswordModel.finishMerge(incoming: List<SavedPassword>) {
     section = "saved"
 }
 
-private fun PasswordModel.folderStore(settings: SyncSettings = folderSettings) = TreeSyncStore(getApplication(), settings.folder.toUri())
+private fun PasswordModel.folderStore(settings: SyncSettings = folderSettings): SyncStore = if (settings.folder == WIFI_SYNC_FOLDER) {
+    DirectorySyncStore(wifiFolder())
+} else {
+    TreeSyncStore(getApplication(), settings.folder.toUri())
+}
+
+private fun PasswordModel.folderName(): String =
+    if (wifiSyncEnabled) "" else TreeSyncStore(getApplication(), folderSettings.folder.toUri()).displayName()
 
 internal fun PasswordModel.loadFolderSettings(): SyncSettings {
     val prefs = prefs()
@@ -235,8 +242,9 @@ internal fun PasswordModel.loadFolderSettings(): SyncSettings {
     )
 }
 
-private fun PasswordModel.storeFolderSettings(settings: SyncSettings) {
+internal fun PasswordModel.storeFolderSettings(settings: SyncSettings) {
     folderSettings = settings
+    wifiSyncEnabled = settings.folder == WIFI_SYNC_FOLDER
     prefs().edit {
         putString(PREF_SYNC_FOLDER, settings.folder)
         putString(PREF_SYNC_DEVICE, settings.device)
@@ -252,6 +260,7 @@ internal fun PasswordModel.forgetFolderBase() {
 /** Syncs shortly after an unlock or a save, then every [FOLDER_SYNC_SECONDS] while the app is open. */
 internal fun PasswordModel.scheduleFolderSync() {
     if (!syncing || opened == null) return
+    startWifiSyncIfOn()
     folderSoonJob?.cancel()
     folderSoonJob = viewModelScope.launch {
         delay(500)
@@ -268,6 +277,7 @@ internal fun PasswordModel.scheduleFolderSync() {
 }
 
 internal fun PasswordModel.stopFolderSync() {
+    stopWifiSync()
     folderSoonJob?.cancel()
     folderSoonJob = null
     folderLoopJob?.cancel()
@@ -292,6 +302,7 @@ private suspend fun PasswordModel.syncFolder() {
         } ?: return
         if (folderSettings.folder != settings.folder) return
         storeFolderSettings(outcome.settings)
+        if (outcome.wrote) pokeWifiSync()
         // This device's encrypted copy is in the sync folder.
         if (outcome.settings.written.isNotEmpty()) noteCopyLeftDevice()
         val counts = listOf(outcome.added, outcome.updated, outcome.removed, outcome.conflicts, outcome.otherPassphrase, outcome.unreadable)
@@ -333,7 +344,7 @@ private fun PasswordModel.folderSummary(outcome: SyncOutcome): String {
         if (outcome.devices > 0) {
             plural(R.plurals.synced_with_devices, outcome.devices, time)
         } else {
-            text(R.string.sync_folder_checked_no_other, time)
+            text(if (wifiSyncEnabled) R.string.sync_wifi_checked_no_other else R.string.sync_folder_checked_no_other, time)
         }
     )
     if (outcome.items != null && outcome.added + outcome.updated + outcome.removed > 0) {
@@ -359,10 +370,14 @@ fun PasswordModel.chooseSyncFolder(tree: android.net.Uri) {
     val current = folderSettings
     val same = current.folder == tree.toString()
     if (!same) releaseFolder(current)
+    if (current.folder == WIFI_SYNC_FOLDER) {
+        stopFolderSync()
+        wifiSyncStatus = text(R.string.wifi_sync_off_using_folder)
+    }
     storeFolderSettings(SyncSettings(tree.toString(), current.device, if (same) current.written else ""))
     syncOtherPassphrase = false
     viewModelScope.launch {
-        syncFolderName = withContext(Dispatchers.IO) { folderStore().displayName() }
+        syncFolderName = withContext(Dispatchers.IO) { folderName() }
     }
     if (opened == null) {
         syncStatus = text(R.string.unlock_to_start_syncing)
@@ -387,6 +402,10 @@ fun PasswordModel.syncNow() {
 fun PasswordModel.turnOffSync() {
     val settings = folderSettings
     if (settings.folder.isEmpty()) return
+    if (wifiSyncEnabled) {
+        setWifiSync(false)
+        return
+    }
     stopFolderSync()
     releaseFolder(settings)
     storeFolderSettings(SyncSettings("", settings.device, ""))
@@ -399,8 +418,8 @@ fun PasswordModel.turnOffSync() {
     }
 }
 
-private fun PasswordModel.releaseFolder(settings: SyncSettings) {
-    if (settings.folder.isEmpty()) return
+internal fun PasswordModel.releaseFolder(settings: SyncSettings) {
+    if (settings.folder.isEmpty() || settings.folder == WIFI_SYNC_FOLDER) return
     try {
         getApplication<Application>().contentResolver.releasePersistableUriPermission(
             settings.folder.toUri(),
@@ -412,9 +431,9 @@ private fun PasswordModel.releaseFolder(settings: SyncSettings) {
 
 /** Called when Settings shows the folder, so its name survives a restart. */
 fun PasswordModel.loadSyncFolderName() {
-    if (!syncing || syncFolderName.isNotEmpty()) return
+    if (!syncing || wifiSyncEnabled || syncFolderName.isNotEmpty()) return
     viewModelScope.launch {
-        syncFolderName = withContext(Dispatchers.IO) { folderStore().displayName() }
+        syncFolderName = withContext(Dispatchers.IO) { folderName() }
     }
 }
 
@@ -566,7 +585,7 @@ fun PasswordModel.joinFolder(secret: String) {
             section = "saved"
             status = plural(R.plurals.joined_other_devices, joined.items.size)
             syncStatus = status
-            syncFolderName = withContext(Dispatchers.IO) { folderStore().displayName() }
+            syncFolderName = withContext(Dispatchers.IO) { folderName() }
         } catch (exc: VaultException) {
             error = exc.message ?: text(R.string.that_passphrase_or_recovery_key_did)
         } catch (_: SecurityException) {

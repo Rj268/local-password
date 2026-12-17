@@ -1629,12 +1629,34 @@ private fun SettingsPane(
         }
 
         SettingsCard(
+            title = stringResource(R.string.sync_over_wifi),
+            description = stringResource(R.string.sync_over_wifi_description)
+        ) {
+            SettingsSwitchRow(
+                label = stringResource(R.string.sync_over_wifi),
+                supportingText = stringResource(if (model.wifiSyncEnabled) R.string.wifi_sync_running else R.string.wifi_sync_off),
+                checked = model.wifiSyncEnabled,
+                enabled = !model.busy && model.hasVault(),
+                onCheckedChange = { model.setWifiSync(it) }
+            )
+            if (model.wifiSyncStatus.isNotEmpty()) {
+                Text(
+                    model.wifiSyncStatus,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = muted,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                )
+            }
+        }
+
+        SettingsCard(
             title = stringResource(R.string.sync_folder),
             description = stringResource(R.string.sync_folder_description)
         ) {
             LaunchedEffect(model.syncing) { model.loadSyncFolderName() }
             Text(
                 when {
+                    model.wifiSyncEnabled -> stringResource(R.string.wifi_sync_on_folder_note)
                     !model.syncing -> stringResource(R.string.sync_is_off)
                     model.syncFolderName.isNotEmpty() -> stringResource(R.string.syncing_through, model.syncFolderName)
                     else -> stringResource(R.string.syncing_through_chosen_folder)
@@ -1654,8 +1676,9 @@ private fun SettingsPane(
                         onJoinDevices()
                     }
                 }
-                PrimaryActionButton(stringResource(R.string.sync_now), enabled = !model.busy && model.syncing) { model.syncNow() }
-                PrimaryActionButton(stringResource(R.string.turn_off_sync), enabled = !model.busy && model.syncing) { model.turnOffSync() }
+                val folderSyncing = model.syncing && !model.wifiSyncEnabled
+                PrimaryActionButton(stringResource(R.string.sync_now), enabled = !model.busy && folderSyncing) { model.syncNow() }
+                PrimaryActionButton(stringResource(R.string.turn_off_sync), enabled = !model.busy && folderSyncing) { model.turnOffSync() }
             }
             if (model.syncing && model.syncOtherPassphrase && model.unlocked) {
                 PrimaryActionButton(stringResource(R.string.use_other_device_passphrase), enabled = !model.busy, fillMaxWidth = true) {
