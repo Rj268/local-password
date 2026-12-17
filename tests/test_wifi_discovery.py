@@ -36,6 +36,37 @@ class SystemServiceTests(unittest.TestCase):
     """Two announcements in one process find each other through the system's service."""
 
     @unittest.skipUnless(sys.platform == "darwin", "macOS only")
+    def test_dns_sd_answers_reach_python_on_mac(self) -> None:
+        """An ordinary lookup of localhost through the same queue and callbacks; no privacy rule holds it."""
+        import ctypes
+
+        discovery = wifi_discovery.MacDiscovery()
+        discovery.queue = discovery.lib.dispatch_queue_create(b"test", None)
+        answers: list[str] = []
+        done = threading.Event()
+
+        def addressed(lookup, flags, _interface, error, _host, address, _ttl, _context) -> None:
+            discovery._free(lookup or 0)
+            if not error and address:
+                raw = ctypes.string_at(address, 8)
+                if raw[1] == 2:
+                    answers.append(".".join(str(b) for b in raw[4:8]))
+            else:
+                answers.append(f"error {error}")
+            done.set()
+
+        callback = discovery.AddrReply(addressed)
+        lookup = ctypes.c_void_p()
+        error = discovery.lib.DNSServiceGetAddrInfo(ctypes.byref(lookup), 0, 0, 1, b"localhost", callback, None)
+        self.assertEqual(error, 0)
+        self.assertTrue(discovery._attach(lookup))
+        try:
+            self.assertTrue(done.wait(10), "no dns_sd answer reached Python")
+        finally:
+            discovery.stop()
+        self.assertIn("127.0.0.1", answers)
+
+    @unittest.skipUnless(sys.platform == "darwin", "macOS only")
     def test_local_only_announcements_find_each_other_on_mac(self) -> None:
         """The whole dns_sd path (register, browse, resolve) without the network, so no permission prompt holds it."""
         first = wifi_discovery.MacDiscovery(wifi_discovery.LOCAL_ONLY)
@@ -94,10 +125,10 @@ class SystemServiceTests(unittest.TestCase):
             if getattr(first, "denied", False) or getattr(second, "denied", False):
                 self.skipTest(f"macOS refused this process local network access (Privacy & Security): {errors}")
             registered = [getattr(first, "registered", None), getattr(second, "registered", None)]
-            if not strict and sys.platform == "darwin" and not errors and registered == [False, False]:
+            if sys.platform == "darwin" and not errors and registered == [False, False]:
                 self.skipTest(
                     "mDNSResponder held every network request: macOS waits for someone to answer this process's "
-                    "Local Network prompt, which no one can on CI. The local-only test covers the code path."
+                    "Local Network prompt, which no one can on CI. The localhost test covers the callbacks."
                 )
             if strict or sys.platform == "darwin":
                 self.fail(
