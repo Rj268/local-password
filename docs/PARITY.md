@@ -15,6 +15,7 @@ Last checked for release 1.38.0.
 | Import and export | **Import vault** (Merge by default, or Replace), **Export vault**, **Import CSV** with a report, **Export CSV** (with a spreadsheet-safe option) |
 | Automatic backups | A daily copy the first time the vault changes each day, and one before each import, merge or CSV import; the last 10 of each; **Restore backup**; changing the passphrase removes this vault's backups |
 | Sync folder | The same folder format and merge rules; **Use the other device's passphrase**; **Join my other devices** on a device with no vault (`folder_sync.join_folder`, `FolderSync.join` in Kotlin and Swift) |
+| Sync over Wi-Fi | **Settings → Sync over Wi-Fi**: devices with the same vault find each other by Bonjour (DNS-SD) on the local network, prove the vault with a Noise NNpsk0 handshake keyed from the vault key, and swap device copies with the sync-folder merge; local addresses only, one or the other with a sync folder (`wifi_sync.py`, `WifiSync.kt`, `WifiSync.swift`, shared `wifi_sync_vectors.json`) |
 | Send / Receive vault | Wi-Fi transfer with a pairing code, through a CPace key exchange; version 1 (for 1.32 and earlier) removed in 1.37.0 |
 | Get set up and Security checkup | Same rules and the 30-day reminder for a copy off the device (`vault_checkup.py`, `Checkup.kt`) |
 | Clipboard | Clears after a chosen delay, and when the vault locks |

@@ -1,7 +1,7 @@
 # Sync over Wi-Fi (design)
 
-Status: being built for 1.39.0. Phase 1 (the protocol, in all three code bases)
-is done; the network parts follow. This document says how devices that share one
+Status: built for 1.39.0 on the desktop (Windows, macOS, Linux), Android
+and iPhone. This document says how devices that share one
 vault keep it in step over the home network, with no sync folder, no sync app and
 no internet.
 
