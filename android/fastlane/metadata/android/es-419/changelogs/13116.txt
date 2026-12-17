@@ -1,0 +1,3 @@
+• Unirme a mis otros dispositivos: en un teléfono nuevo, elige la carpeta de sincronización de tus otros dispositivos y escribe su frase de contraseña o clave de recuperación para tener la misma bóveda.
+• El desbloqueo con huella o rostro se ofrece al crear la bóveda y pide confirmación antes de desactivarlo.
+• La revisión de seguridad cuenta tus llaves de acceso.

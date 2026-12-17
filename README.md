@@ -6,11 +6,11 @@ Website: **https://localpassword.org/** (also [in Spanish](https://localpassword
 
 ## Downloads
 
-- **Desktop:** [Download v1.38.0](https://github.com/Rj268/local-password/releases/tag/v1.38.0). Choose your operating system and read that release's notes.
+- **Desktop:** [Download v1.39.0](https://github.com/Rj268/local-password/releases/tag/v1.39.0). Choose your operating system and read that release's notes.
 - **Android:** [Local Password on Zapstore](https://zapstore.dev/apps/app.localpassword).
 - **Browser extension:** [Chrome Web Store](https://chromewebstore.google.com/detail/local-password/dmadlnapjlnlelfkemhlpomgnifffjkl) for Chrome, Brave and Edge, and [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/local-password/) for Firefox. It needs the desktop app ([how it works](extensions/README.md)).
 
-Published release: **1.38.0** (Android version code **13115**). GitHub downloads include Windows, macOS, Linux (Debian package and AppImage), and the Android APK, plus SHA-256 checksums. Android **1.31.10** is also available on Zapstore.
+Published release: **1.39.0** (Android version code **13116**). GitHub downloads include Windows, macOS, Linux (Debian package and AppImage), and the Android APK, plus SHA-256 checksums. Android **1.31.10** is also available on Zapstore.
 
 Google Play and the GitHub or Zapstore APK are signed with different keys, so one cannot update the other. To switch, use **Export vault** first, then import the vault into the new install ([details](SECURITY.md#checking-a-download)).
 
@@ -31,17 +31,18 @@ On other distributions, make the AppImage executable and run it: `chmod +x Local
 
 - Character passwords and word passphrases with configurable length and exclusions.
 - Search, categories, favorites, and archived logins.
-- Passphrase or recovery-key unlock, encrypted backups, and vault transfers between devices.
+- Passphrase or recovery-key unlock, with optional Touch ID on a Mac, Windows Hello on Windows, and fingerprint or face on Android.
+- Encrypted backups, a sync folder that a new device can join with your passphrase, and vault transfers between devices.
 - Local password-health estimates and optional breach checks.
-- Passkeys on Android 14 and later and, with the desktop app, in Chrome, Edge, Brave and Firefox. Every sign-in waits for your approval, and nothing goes online.
+- Passkeys on Android 14 and later, in Chrome, Edge, Brave and Firefox with the desktop app, and in Safari and other Mac apps on macOS 14 and later. Every sign-in waits for your approval, and nothing goes online.
 - Light, dark, and system appearance, auto-lock, and clipboard-clearing preferences.
 - Measured with up to 10,000 logins, far more than most people keep: on the desktop such a vault saves in under a tenth of a second. [Size limits](docs/VAULT_FORMAT.md#size-limits) gives the measurements.
 
-Version 1.38.0 adds passkeys, fully offline: on Android 14 and later, and in Chrome, Edge, Brave and Firefox on the computer through the browser extension and the desktop app. Both apps list and delete the passkeys saved with each login, and browser fill setup now says what it did. [RELEASE_NOTES.md](RELEASE_NOTES.md) lists every change. Check your installed package's version before relying on these changes.
+Version 1.39.0 adds passkeys and logins in Safari and other Mac apps, unlocking with Touch ID on a Mac and Windows Hello on Windows, **Join my other devices**, which gives a new device the vault your other devices already sync, and locking the vault when the computer sleeps or its screen locks. [RELEASE_NOTES.md](RELEASE_NOTES.md) lists every change. Check your installed package's version before relying on these changes.
 
 ## Not supported yet
 
-- **Passkeys in Safari and outside the browser.** From 1.38.0, passkeys work on Android 14 and later and in Chrome, Edge, Brave and Firefox with the desktop app open ([docs/PASSKEYS.md](docs/PASSKEYS.md)). Safari, Android before 14, and system-wide passkeys on Windows and macOS (in apps other than the browser) are not supported yet.
+- **Passkeys on Windows outside the browser, and on Android before 14.** Passkeys work on Android 14 and later, in Chrome, Edge, Brave and Firefox with the desktop app open, and from 1.39.0 in Safari and other apps on macOS 14 and later ([docs/PASSKEYS.md](docs/PASSKEYS.md)). Windows apps other than the browser, and Android before 14, are not supported yet.
 - **iPhone in the App Store.** The iPhone app ([docs/IOS.md](docs/IOS.md)) is being tested through TestFlight and is not in the App Store yet. It opens the same vault files and sync folder as the other apps.
 - **Safari before 18.4.** The Mac app carries the browser extension for Safari 18.4 or later (macOS 13 Ventura or later). Older Safari versions accept extensions from outside the Mac App Store only with a developer setting that switches off each time Safari quits.
 

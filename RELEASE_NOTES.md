@@ -4,15 +4,48 @@ All notable changes are listed here, newest first. Headings follow [Keep a Chang
 
 ## [Unreleased]
 
+Nothing yet.
+
+## [1.39.0] - 2026-12-17
+
+Available on GitHub Releases for Windows, macOS, Linux (Debian package and AppImage) and Android. Vaults and sync files keep the 1.38.0 format, so 1.38.0 still opens everything 1.39.0 saves.
+
+### Highlights
+
+- Passkeys and logins in Safari and other Mac apps (macOS 14 and later): turn on **Local Password** in **System Settings → General → AutoFill & Passwords**, and Safari offers your passkeys and logins by name.
+- Unlock with **Touch ID** on a Mac and **Windows Hello** on Windows, offered right after a new vault is made. Your passphrase still works, and nothing leaves the computer.
+- **Join my other devices**: a new computer or Android phone with no vault picks the sync folder your other devices use, types their passphrase or recovery key, and gets the same vault.
+- The vault locks when the computer sleeps or its screen locks.
+
+### New
+
+- Safari and other Mac apps (macOS 14 and later): the Mac app carries an AutoFill extension. With the app open, Safari's passkey and password sheet offers your passkeys and logins, and macOS's own sheet is the approval: the unlock, or Touch ID when the vault is already open, confirms it without a second window. Without Touch ID, or with several passkeys to choose from, the app still asks. The extension never reads the vault.
+- So that Safari can list them by name, the Mac app gives macOS each login's website and username and each passkey's website, account name and IDs, never a password, two-step key or private key. **Settings → Browser fill → List my logins in Safari and other apps** is on by default; turning it off empties the list.
+- Touch ID on a Mac (**Settings → Security → Unlock with Touch ID**): the passphrase is kept in this Mac's keychain, never synced, and released only after a Touch ID match by a finger enrolled when it was saved. Every unlock window (the app, browser fill, passkeys and Safari) tries Touch ID first and falls back to the passphrase.
+- Windows Hello on Windows (**Settings → Security → Unlock with Windows Hello**): face, fingerprint or PIN. Windows keeps a key for Local Password that only Windows Hello can use, and the passphrase is saved encrypted with it.
+- Biometric unlock is offered right after a new vault is made, on the Mac, Windows and Android, and once more after five unlocks with the passphrase. Turning it off asks for Touch ID, Windows Hello, the fingerprint or face, or the passphrase, so someone at an unlocked device cannot switch it off quietly.
+- **Join my other devices** on the desktop's first screen and on Android's welcome screen: pick the sync folder, type the passphrase or recovery key your other devices use, and the device gets their vault, passphrase and recovery key and keeps syncing with them. It is checked on the device against the encrypted files in the folder, and nothing is sent anywhere. An empty or missing folder is reported before you type anything.
+- Desktop: **Lock when the computer sleeps or the screen locks**, on by default, on Mac, Windows and Linux.
+- The Security checkup says how many passkeys are saved and on how many logins.
+
+### Fixes
+
+- Mac: on macOS 12 and 13, a sync folder in iCloud Drive could miss another device's file that iCloud had not downloaded yet. The app now asks iCloud Drive to download it, says so, and reads it on the next sync.
+- Mac: on macOS 15 the app now asks macOS for its shared folder with Safari's extensions, instead of building the path itself, which macOS refused. If Safari still cannot reach the app, **Settings → Browser fill** says why.
+- Windows: restarting browser fill right after stopping it waits for the old connection to close instead of failing.
+
+### Security
+
+- Biometric unlock stays on the device: the Mac keychain item never syncs, and Windows Hello is used without attestation, so no Apple or Microsoft service is asked. Biometric unlock is off until you turn it on.
+- Tests now fail if new desktop or iPhone code opens a network connection, as on Android: only the opt-in breach check, the opt-in update check and Wi-Fi transfer on the local network may.
+- Join reads only the files in the folder you pick, opens them with the passphrase or recovery key on the device, and adopts that vault's keys. It never replaces a vault that is already there.
+
 ### For developers
 
-- **Join my other devices**: a new computer, Android phone or iPhone with no vault can get the vault your other devices already share through a sync folder. Pick that folder and type their passphrase or recovery key; it is checked on the device against the encrypted files there, and nothing is sent anywhere. The new device then has the same vault, passphrase and recovery key as the others and keeps syncing with them.
-- On a Mac with macOS 12 or 13, a sync folder in iCloud Drive could miss another device's file that iCloud had not downloaded yet. The app now asks iCloud Drive to download it and reads it on the next sync, and says so.
-- Passkeys and logins in Safari and other Mac apps (macOS 14 and later): the Mac app carries an AutoFill extension. Turn on **Local Password** in **System Settings → General → AutoFill & Passwords**; with the app open, Safari's passkey and password sheet offers your passkeys and logins, and each request waits for your approval in the app. The extension never reads the vault. The extension code is in `packaging/macos/autofill/` ([docs/PASSKEYS.md](docs/PASSKEYS.md#safari-and-other-mac-apps)); release signing needs the `MACOS_AUTOFILL_PROFILE` and `MACOS_APP_PROFILE` provisioning profiles (the app carries the AutoFill entitlement too, or System Settings does not list the extension).
-- The iPhone app has started: `ios/LocalPasswordKit` is a Swift package with the vault format (scrypt, LPV2 and LPV1), the entry and name rules and the passkey records, tested on GitHub's macOS machines against the same vectors and vault files as the desktop and Android apps. The plan is in [docs/IOS.md](docs/IOS.md). Nothing ships to users yet.
-- iPhone app screens (`ios/App`): create a vault with a recovery key, unlock with the passphrase or Face ID, auto-lock, search, add, edit and delete logins, the password generator, copies that expire, and opening or exporting a vault file. The generator, the vault passphrase rule and the edit rules are in the Swift package and checked against the shared vectors. GitHub's macOS machines build the app and start it in a Simulator. Nothing ships to users yet.
-- iPhone app, continued: Spanish for every text, opening `.vault` files sent by AirDrop or opened from Files or Mail, the sync folder (iCloud Drive or another folder in Files), with the same files and merge rules as the computer and Android, checked against the shared sync vectors, Wi-Fi transfer with a pairing code, checked against the shared transfer vectors, two-step codes (a login's two-factor key shows its one-time code, checked against the shared TOTP vectors), and an AutoFill extension that fills passwords and two-step codes in Safari and other apps, saves new passkeys and signs in with them (passkey signing checked against the shared signing vectors). GitHub's macOS machines walk through the app in a Simulator with screenshots. Nothing ships to users yet.
-- iPhone app, catching up with the other apps: change passphrase, automatic backups with Restore, adding logins from another vault file, CSV import and export (checked against the shared import and export vectors), duplicate, password history with Use again, sort by favorites, recently used or recently changed, a category filter, deleting a passkey, recovery words entries (never offered in AutoFill), a Security checkup (weak, reused, older and breached passwords, with Get set up), the opt-in breach check (only the first five characters of a password's SHA-1 leave the phone), and Report a problem and Tell a friend. Nothing ships to users yet.
+- Mac release signing needs the `MACOS_AUTOFILL_PROFILE` and `MACOS_APP_PROFILE` provisioning profiles: the app carries the AutoFill entitlement too, or System Settings does not list the extension. The extension code is in `packaging/macos/autofill/` ([docs/PASSKEYS.md](docs/PASSKEYS.md#safari-and-other-mac-apps)).
+- `macos_objc.py` is a small ctypes bridge to Objective-C, used for the app group folder, the AutoFill list, Touch ID and iCloud downloads. Windows Hello is reached through WinRT with ctypes. No new library is bundled.
+- The iPhone app (`ios/`), in TestFlight testing and not in the App Store yet ([docs/IOS.md](docs/IOS.md)): the vault format, sync folder, Wi-Fi transfer, two-step codes, passkeys and an AutoFill extension, checked against the same shared vectors as the other apps, with Spanish throughout, Face ID, Join, and the same Security checkup, backups, import and export.
+- [docs/WIFI_SYNC.md](docs/WIFI_SYNC.md) designs Sync over Wi-Fi for a later release. Nothing in it is built.
 
 ## [1.38.0] - 2026-12-13
 

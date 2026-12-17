@@ -300,7 +300,7 @@ LAST_USED_FLUSH_SECONDS = 300
 BIOMETRIC_REMINDER_UNLOCKS = 5
 # How often the app checks whether the computer slept or its screen locked.
 SYSTEM_LOCK_POLL_SECONDS = 5
-APP_VERSION = "1.38.0"
+APP_VERSION = "1.39.0"
 HIBP_USER_AGENT = f"LocalPassword/{APP_VERSION}"
 
 STYLES = app_stylesheet()

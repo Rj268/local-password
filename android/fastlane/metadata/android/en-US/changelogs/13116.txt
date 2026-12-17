@@ -1,0 +1,3 @@
+• Join my other devices: on a new phone, pick the sync folder your other devices use and type their passphrase or recovery key to get the same vault.
+• Fingerprint or face unlock is offered right after you make a vault, and asks before it is turned off.
+• The Security checkup counts your passkeys.
