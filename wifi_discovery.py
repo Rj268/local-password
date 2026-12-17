@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import ctypes
 import secrets
-import select
 import socket
 import sys
 import threading
@@ -92,7 +91,7 @@ POLICY_DENIED = -65570
 
 
 class MacDiscovery(Discovery):
-    """mDNSResponder through dns_sd; one thread waits on its sockets."""
+    """mDNSResponder through dns_sd, with its answers delivered on a serial dispatch queue (as in the iPhone app)."""
 
     def __init__(self) -> None:
         lib = ctypes.CDLL("/usr/lib/libSystem.B.dylib")
@@ -104,6 +103,7 @@ class MacDiscovery(Discovery):
             None, vp, u32, u32, i32, cp, cp, ctypes.c_uint16, ctypes.c_uint16, ctypes.POINTER(ctypes.c_ubyte), vp
         )
         self.AddrReply = ctypes.CFUNCTYPE(None, vp, u32, u32, i32, cp, vp, u32, vp)
+        self.Work = ctypes.CFUNCTYPE(None, vp)
         lib.DNSServiceRegister.argtypes = [
             ctypes.POINTER(vp),
             u32,
@@ -121,40 +121,59 @@ class MacDiscovery(Discovery):
         lib.DNSServiceBrowse.argtypes = [ctypes.POINTER(vp), u32, u32, cp, cp, self.BrowseReply, vp]
         lib.DNSServiceResolve.argtypes = [ctypes.POINTER(vp), u32, u32, cp, cp, cp, self.ResolveReply, vp]
         lib.DNSServiceGetAddrInfo.argtypes = [ctypes.POINTER(vp), u32, u32, u32, cp, self.AddrReply, vp]
+        lib.DNSServiceSetDispatchQueue.argtypes = [vp, vp]
         for name in (
             "DNSServiceRegister",
             "DNSServiceBrowse",
             "DNSServiceResolve",
             "DNSServiceGetAddrInfo",
-            "DNSServiceProcessResult",
+            "DNSServiceSetDispatchQueue",
         ):
             getattr(lib, name).restype = i32
-        lib.DNSServiceProcessResult.argtypes = [vp]
-        lib.DNSServiceRefSockFD.argtypes = [vp]
-        lib.DNSServiceRefSockFD.restype = ctypes.c_int
         lib.DNSServiceRefDeallocate.argtypes = [vp]
         lib.DNSServiceRefDeallocate.restype = None
-        self.refs: dict[int, object] = {}  # sockfd -> ref
-        self.done: list[ctypes.c_void_p] = []
+        lib.dispatch_queue_create.argtypes = [cp, vp]
+        lib.dispatch_queue_create.restype = vp
+        lib.dispatch_sync_f.argtypes = [vp, vp, self.Work]
+        lib.dispatch_sync_f.restype = None
+        lib.dispatch_release.argtypes = [vp]
+        lib.dispatch_release.restype = None
+        self.queue: int | None = None
+        self.refs: list[int] = []  # every live DNSServiceRef; touched only on the queue
         self.keep: list[object] = []  # callbacks and buffers that must outlive their calls
         self.names: dict[str, str] = {}  # instance name -> nonce hex
         self.errors: list[str] = []  # what mDNSResponder refused, for the status line and tests
         self.seen: set[str] = set()
+        self.registered = False
         self.own = ""
         self.found: Found = lambda _peer: None
         self.lost: Lost = lambda _nonce: None
-        self.stopping = threading.Event()
-        self.thread: threading.Thread | None = None
+        self.stopped = False
 
-    def _add(self, ref: ctypes.c_void_p) -> None:
-        self.refs[self.lib.DNSServiceRefSockFD(ref)] = ref
+    def _attach(self, ref: ctypes.c_void_p) -> bool:
+        """Hand a new ref to the queue; False (and the ref freed) when that fails."""
+        if self.lib.DNSServiceSetDispatchQueue(ref, self.queue) != 0:
+            self.lib.DNSServiceRefDeallocate(ref)
+            return False
+        self.refs.append(ref.value or 0)
+        return True
+
+    def _free(self, ref: int) -> None:
+        """Called on the queue, or under stop()'s dispatch_sync."""
+        if ref in self.refs:
+            self.refs.remove(ref)
+            self.lib.DNSServiceRefDeallocate(ref)
 
     def start(self, port, txt, found, lost) -> None:
         self.found, self.lost = found, lost
         self.own = instance_name()
+        self.stopped = False
+        self.queue = self.lib.dispatch_queue_create(b"app.localpassword.wifi-bonjour", None)
+        if not self.queue:
+            raise OSError("No dispatch queue for Bonjour")
         record = encode_txt(txt)
         buffer = ctypes.create_string_buffer(record, len(record))
-        registered = self.RegisterReply(lambda _ref, _flags, error, *_rest: self._note("register", error))
+        registered = self.RegisterReply(self._registered)
         browsed = self.BrowseReply(self._browsed)
         self.keep += [buffer, registered, browsed]
         ref = ctypes.c_void_p()
@@ -172,17 +191,14 @@ class MacDiscovery(Discovery):
             registered,
             None,
         )
-        if error:
+        if error or not self._attach(ref):
+            self.stop()
             raise OSError(f"DNSServiceRegister failed ({error})")
-        self._add(ref)
         browser = ctypes.c_void_p()
         error = self.lib.DNSServiceBrowse(ctypes.byref(browser), 0, 0, SERVICE_TYPE.encode(), None, browsed, None)
-        if error:
+        if error or not self._attach(browser):
             self.stop()
             raise OSError(f"DNSServiceBrowse failed ({error})")
-        self._add(browser)
-        self.thread = threading.Thread(target=self._run, name="wifi-sync-bonjour", daemon=True)
-        self.thread.start()
 
     def _note(self, step: str, error: int) -> None:
         if error:
@@ -192,9 +208,13 @@ class MacDiscovery(Discovery):
     def denied(self) -> bool:
         return any(entry.endswith(f" {POLICY_DENIED}") for entry in self.errors)
 
+    def _registered(self, _ref, _flags, error, *_rest) -> None:
+        self._note("register", error)
+        self.registered = self.registered or not error
+
     def _browsed(self, _ref, flags, interface, error, name, regtype, domain, _context) -> None:
         self._note("browse", error)
-        if error or not name:
+        if error or not name or self.stopped:
             return
         text = name.decode("utf-8", "replace")
         self.seen.add(text)
@@ -209,22 +229,22 @@ class MacDiscovery(Discovery):
         self.keep.append(resolved)
         ref = ctypes.c_void_p()
         if self.lib.DNSServiceResolve(ctypes.byref(ref), 0, interface, name, regtype, domain, resolved, None) == 0:
-            self._add(ref)
+            self._attach(ref)
 
     def _resolved(self, name, ref, _flags, interface, error, _full, host, port, size, txt, _context) -> None:
-        self.done.append(ctypes.c_void_p(ref))
+        self._free(ref or 0)  # one answer is enough
         self._note("resolve", error)
-        if error or not host:
+        if error or not host or self.stopped:
             return
         values = decode_txt(ctypes.string_at(txt, size) if size else b"")
         port_number = socket.ntohs(port)
 
-        def addressed(_ref, _flags, _interface, error, _host, address, _ttl, _context) -> None:
-            self.done.append(ctypes.c_void_p(_ref))
+        def addressed(lookup, _flags, _interface, error, _host, address, _ttl, _context) -> None:
+            self._free(lookup or 0)
             self._note("address", error)
-            if error or not address:
+            if error or not address or self.stopped:
                 return
-            raw = ctypes.string_at(address, 8)
+            raw = ctypes.string_at(address, 8)  # sockaddr_in: length, family, port, address
             if raw[1] != socket.AF_INET:
                 return
             peer = peer_from(socket.inet_ntoa(raw[4:8]), port_number, values)
@@ -239,38 +259,21 @@ class MacDiscovery(Discovery):
             self.lib.DNSServiceGetAddrInfo(ctypes.byref(lookup), 0, interface, _PROTOCOL_IPV4, host, callback, None)
             == 0
         ):
-            self._add(lookup)
-
-    def _run(self) -> None:
-        while not self.stopping.is_set():
-            fds = list(self.refs)
-            if not fds:
-                return
-            try:
-                readable, _w, _x = select.select(fds, [], [], 0.5)
-            except (OSError, ValueError):
-                return
-            for fd in readable:
-                ref = self.refs.get(fd)
-                if ref is not None and self.lib.DNSServiceProcessResult(ref) != 0:
-                    self._drop(ref)
-            while self.done:
-                self._drop(self.done.pop())
-
-    def _drop(self, ref) -> None:
-        value = getattr(ref, "value", ref)
-        for fd, held in list(self.refs.items()):
-            if getattr(held, "value", held) == value:
-                del self.refs[fd]
-                self.lib.DNSServiceRefDeallocate(held)
+            self._attach(lookup)
 
     def stop(self) -> None:
-        self.stopping.set()
-        if self.thread is not None and self.thread is not threading.current_thread():
-            self.thread.join(2)
-        for ref in list(self.refs.values()):
-            self.lib.DNSServiceRefDeallocate(ref)
-        self.refs.clear()
+        if self.queue is None:
+            return
+        self.stopped = True
+
+        def close(_context) -> None:
+            for ref in list(self.refs):
+                self._free(ref)
+
+        work = self.Work(close)
+        self.lib.dispatch_sync_f(self.queue, None, work)  # waits for any answer being handled
+        self.lib.dispatch_release(self.queue)
+        self.queue = None
 
 
 # Windows: dnsapi.dll ---------------------------------------------------------------------

@@ -84,7 +84,11 @@ object WifiSyncProtocol {
 
     /** The sync key of an unlocked vault. */
     fun syncKey(opened: OpenVault): ByteArray {
-        if (opened.recoveryWrap.isEmpty()) throw VaultException(VaultText.text("Unlock the vault and add a recovery key before syncing it."))
+        if (opened.recoveryWrap.isEmpty()) {
+            throw VaultException(
+                VaultText.text("Unlock the vault and add a recovery key before syncing it.")
+            )
+        }
         return syncKey(opened.dek, Vault.sealedPrefix(opened))
     }
 
