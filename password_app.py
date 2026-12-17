@@ -1358,15 +1358,17 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
             self._offer_biometrics(phrase)
 
     def _prompt_passphrase(
-        self, *, confirm: bool, message: str | None = None, attempt: Callable[[str], None] | None = None
+        self, *, confirm: bool, message: str | None = None, attempt: Callable[[str], None] | None = None,
+        biometrics: bool = True,
     ) -> str | None:
         """Ask for a passphrase. With [attempt], the window stays open until it accepts one.
 
         [attempt] gets each passphrase and raises ValueError with the reason when it is
         wrong; the reason shows in the window, which stays open for another try. Cancel
-        still closes it and returns None.
+        still closes it and returns None. Touch ID or Windows Hello is tried first when
+        it is on, unless [biometrics] is False.
         """
-        if not confirm and attempt is not None:
+        if not confirm and attempt is not None and biometrics:
             from_biometrics = self._biometric_unlock(attempt)
             if from_biometrics is not None:
                 return from_biometrics

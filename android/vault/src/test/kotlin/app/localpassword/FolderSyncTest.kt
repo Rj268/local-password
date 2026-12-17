@@ -203,6 +203,44 @@ class FolderSyncTest {
     }
 
     @Test
+    fun aPhoneWithNoVaultJoinsTheOtherDevices() {
+        val key = opened()
+        val a = Device(listOf(SavedPassword(name = "Email", password = "e", modified = stamp(1))), "a".repeat(16), key)
+        val b = Device(listOf(SavedPassword(name = "Bank", password = "b", modified = stamp(2))), "b".repeat(16), key)
+        a.sync(1)
+        b.sync(2)
+        a.sync(3)
+        Device(listOf(SavedPassword(name = "Secret", password = "x")), "d".repeat(16), opened("another passphrase")).sync(4)
+        File(folder, FolderSync.fileName("e".repeat(16))).writeBytes("LPV2".toByteArray() + ByteArray(40))
+
+        val empty = File(folder, "empty").apply { mkdir() }
+        val none = assertThrows<VaultException> { FolderSync.join(DirectorySyncStore(empty), "tree", "shared passphrase") }
+        assertTrue(none.message!!.contains("No other device has synced"))
+        val wrong = assertThrows<VaultException> { FolderSync.join(DirectorySyncStore(folder), "tree", "wrong passphrase") }
+        assertTrue(wrong.message!!.contains("did not open the files"))
+
+        for (secret in listOf("shared passphrase", "  ONE two three four five six seven EIGHT ")) {
+            val joined = FolderSync.join(DirectorySyncStore(folder), "tree", secret, stamp(10))
+            assertTrue(joined.opened.dek.contentEquals(key.dek))
+            assertTrue(joined.opened.passphraseWrap.contentEquals(key.passphraseWrap))
+            assertEquals(listOf("Bank", "Email"), joined.items.map { it.name }.sorted())
+            assertEquals(2, joined.devices)
+            // The other passphrase's file, and the damaged one, whose header matches no key here (as in sync).
+            assertEquals(2, joined.otherPassphrase)
+            assertEquals("tree", joined.settings.folder)
+            assertEquals("", joined.settings.written)
+            assertTrue(Regex("[0-9a-f]{16}").matches(joined.settings.device))
+        }
+
+        val joined = FolderSync.join(DirectorySyncStore(folder), "tree", "shared passphrase", stamp(10))
+        val shop = SavedPassword(name = "Shop", password = "s", modified = stamp(11))
+        val c = Device(joined.items + shop, joined.settings.device, joined.opened)
+        assertEquals(0, c.sync(11).removed)
+        a.sync(12)
+        assertEquals(listOf("Bank", "Email", "Shop"), a.items.map { it.name }.sorted())
+    }
+
+    @Test
     fun refusesWithoutARecoveryKeyOrFolderAndRejectsNewerCopies() {
         val missing = DirectorySyncStore(File(folder, "gone"))
         assertThrows<VaultException> { FolderSync.sync(missing, SyncSettings(), opened(), emptyList()) }

@@ -47,6 +47,15 @@ data class SyncOutcome(
     val clamped: Int = 0
 )
 
+/** A new device's vault, made from the device copies in a sync folder. */
+data class JoinResult(
+    val opened: OpenVault,
+    val items: List<SavedPassword>,
+    val settings: SyncSettings,
+    val devices: Int,
+    val otherPassphrase: Int = 0
+)
+
 /** The shared folder: a plain directory in tests, a Storage Access Framework tree on Android. */
 interface SyncStore {
     val available: Boolean
@@ -387,6 +396,74 @@ object FolderSync {
             wrote = publish,
             conflicts = result.conflicts,
             clamped = result.clamped
+        )
+    }
+
+    /**
+     * Opens the vault the other devices share in [store] with its passphrase or recovery key,
+     * for a device that has no vault yet. The first device copy that [secret] opens gives the
+     * key, so this device uses the same passphrase and recovery key as the others; every copy
+     * sealed with that key is merged into the items returned. Writes nothing: the caller saves
+     * the vault and stores the settings, and the next sync publishes this device's copy.
+     * Throws [VaultException] when no copy opens. folder_sync.join_folder does the same.
+     */
+    fun join(store: SyncStore, folder: String, secret: String, now: String = Vault.utcNow()): JoinResult {
+        if (!store.available) {
+            throw VaultException(
+                VaultText.text("The sync folder is missing. Check that the sync app is running, or choose the folder again.")
+            )
+        }
+        val names = store.names().sorted().filter { isDeviceFile(it) }
+        var opened: OpenVault? = null
+        for (name in names) {
+            val blob = store.read(name, MAX_SYNC_FILE) ?: continue
+            try {
+                val (found, raw) = Vault.openSealed(secret, blob)
+                decode(raw)
+                opened = found
+                break
+            } catch (_: VaultException) {
+                continue
+            }
+        }
+        if (opened == null) {
+            throw VaultException(
+                VaultText.text(
+                    if (names.isEmpty()) {
+                        "No other device has synced to this folder yet."
+                    } else {
+                        "That passphrase or recovery key did not open the files in this folder."
+                    }
+                )
+            )
+        }
+        val peers = mutableListOf<DeviceCopy>()
+        var otherPassphrase = 0
+        for (name in names) {
+            val blob = store.read(name, MAX_SYNC_FILE) ?: continue
+            val raw = try {
+                Vault.sameKeyBytes(blob, opened)
+            } catch (_: VaultException) {
+                continue
+            }
+            if (raw == null) {
+                otherPassphrase++
+                continue
+            }
+            try {
+                peers.add(decode(raw))
+            } catch (_: VaultException) {
+                continue
+            }
+        }
+        val device = newDeviceId()
+        val result = merge(emptyList(), null, peers, device, now)
+        return JoinResult(
+            opened.copy(items = result.items),
+            result.items,
+            SyncSettings(folder, device, ""),
+            peers.size,
+            otherPassphrase
         )
     }
 

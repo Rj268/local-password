@@ -273,6 +273,18 @@
     <string name="sync_is_off">La sincronización está desactivada.</string>
     <string name="syncing_through">Sincronizando a través de %1$s</string>
     <string name="syncing_through_chosen_folder">Sincronizando a través de la carpeta elegida</string>
+    <string name="join_my_other_devices">Unirme a mis otros dispositivos</string>
+    <string name="join_other_devices_hint">¿Ya usas Local Password en otro dispositivo que sincroniza con una carpeta? Ten aquí la misma bóveda.</string>
+    <string name="join_devices_passphrase_title">Frase de contraseña de tus otros dispositivos</string>
+    <string name="join_devices_passphrase_body">Escribe la frase de contraseña o la clave de recuperación que usan tus otros dispositivos. Se comprueba en este teléfono y no se envía a ningún sitio.</string>
+    <string name="this_phone_already_has_a_vault">Este teléfono ya tiene una bóveda. Usa Elegir carpeta de sincronización para sincronizarla con tus otros dispositivos.</string>
+    <plurals name="joined_other_devices">
+        <item quantity="one">Te uniste a tus otros dispositivos. Llegó %1$d inicio de sesión de ellos.</item>
+        <item quantity="many">Te uniste a tus otros dispositivos. Llegaron %1$d inicios de sesión de ellos.</item>
+        <item quantity="other">Te uniste a tus otros dispositivos. Llegaron %1$d inicios de sesión de ellos.</item>
+    </plurals>
+    <string name="vault_no_other_device_has_synced">Ningún otro dispositivo ha sincronizado todavía con esta carpeta.</string>
+    <string name="vault_passphrase_did_not_open_folder">Esa frase de contraseña o clave de recuperación no abrió los archivos de esta carpeta.</string>
     <string name="use_other_device_passphrase">Usar la frase de contraseña del otro dispositivo</string>
     <string name="sync_folder_checked_no_other">Carpeta de sincronización revisada a las %1$s. Ningún otro dispositivo ha sincronizado ahí todavía.</string>
     <string name="sync_changes_here">Cambios aquí: %1$d añadidas, %2$d actualizadas, %3$d eliminadas.</string>

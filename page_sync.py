@@ -14,6 +14,7 @@ from vault_model import SavedPassword
 from vault_store import (
     VaultChangedError,
     backup_vault_file,
+    require_recovery_key,
     items_from_same_vault,
     merge_saved,
     open_vault_bytes,
@@ -97,6 +98,11 @@ class SyncPage:
         folder = self.folder_settings.folder
         if folder:
             self.folder_path_label.set_text(_("Syncing through {folder}").format(folder=folder))
+        elif not vault_path().is_file():
+            self.folder_path_label.set_text(
+                _("Sync is off. Already use Local Password on another device? Choose the sync folder "
+                  "it uses to get the same vault here.")
+            )
         else:
             self.folder_path_label.set_text(_("Sync is off."))
         self.sync_now_button.set_sensitive(bool(folder))
@@ -137,6 +143,14 @@ class SyncPage:
             parts.append(
                 _("A device's clock is ahead, so its changes were dated 10 minutes from now. "
                   "Check the date and time on your devices.")
+            )
+        if outcome.waiting:
+            parts.append(
+                ngettext(
+                    "{count} device's file is still downloading from iCloud Drive. It is read on the next sync.",
+                    "{count} devices' files are still downloading from iCloud Drive. They are read on the next sync.",
+                    outcome.waiting,
+                ).format(count=outcome.waiting)
             )
         if outcome.other_passphrase:
             parts.append(
@@ -275,13 +289,19 @@ class SyncPage:
         self._show_folder_settings()
 
     def on_choose_sync_folder(self, *_args) -> None:
-        gtk = self.gtk
         self._note_activity()
         if not vault_path().is_file():
-            self._folder_note(_("Save a password first. There is no vault to sync yet."))
+            # No vault here yet: join the one the other devices share in that folder.
+            self.on_join_devices()
             return
+        chosen = self._choose_folder(_("Choose sync folder"))
+        if chosen is not None:
+            self.use_sync_folder(chosen)
+
+    def _choose_folder(self, title: str) -> Path | None:
+        gtk = self.gtk
         dialog = gtk.FileChooserDialog(
-            title=_("Choose sync folder"),
+            title=title,
             transient_for=self.window,
             action=gtk.FileChooserAction.SELECT_FOLDER,
         )
@@ -293,8 +313,102 @@ class SyncPage:
         chosen = dialog.get_filename()
         dialog.destroy()
         if response != gtk.ResponseType.OK or not chosen:
+            return None
+        return Path(chosen)
+
+    def on_join_devices(self, *_args) -> None:
+        """Set up this computer with the vault your other devices share in a sync folder."""
+        self._note_activity()
+        if vault_path().is_file():
+            self._folder_note(_("This computer already has a vault. Choose sync folder to sync it with your other devices."))
             return
-        self.use_sync_folder(Path(chosen))
+        chosen = self._choose_folder(_("Choose the sync folder your other devices use"))
+        if chosen is not None:
+            self.join_sync_folder(chosen)
+
+    def join_sync_folder(self, folder: Path) -> bool:
+        """Make this computer's vault from the device files in [folder], with their passphrase.
+
+        The passphrase or recovery key is checked here against the files; nothing is
+        sent anywhere. This computer then uses the same passphrase and recovery key as
+        the other devices, and syncs with them.
+        """
+        folder = folder.resolve()
+        if vault_path().is_file():
+            self._folder_note(_("This computer already has a vault. Choose sync folder to sync it with your other devices."))
+            return False
+        if folder == vault_path().parent.resolve():
+            self._folder_note(_("Choose a folder that your sync app shares, not the folder that holds the vault."))
+            return False
+        if not folder.is_dir():
+            self._folder_note(_("The sync folder is missing. Check that the sync app is running, or choose the folder again."))
+            return False
+        if not folder_sync.peer_files(folder, "") and not folder_sync.request_cloud_downloads(folder):
+            self._folder_note(
+                _("No other device has synced to this folder yet. On a device that has your vault, "
+                  "turn on sync with this folder first.")
+            )
+            return False
+        joined: dict = {}
+
+        def attempt(secret: str) -> None:
+            joined["result"] = folder_sync.join_folder(folder, secret)
+
+        secret = self._prompt_passphrase(
+            confirm=False,
+            biometrics=False,
+            message=_("Enter the passphrase or recovery key your other devices use. "
+                      "It is checked on this computer and not sent anywhere."),
+            attempt=attempt,
+        )
+        result: folder_sync.JoinResult | None = joined.get("result")
+        if secret is None or result is None:
+            self._folder_note(_("Nothing was changed."))
+            return False
+        try:
+            write_vault(result.material, result.items, expect_fingerprint=None)
+        except VaultChangedError:
+            self._folder_note(
+                _("Another Local Password window or another app created a vault here meanwhile, so this "
+                  "computer did not join. Unlock the existing vault to continue.")
+            )
+            return False
+        except (OSError, ValueError):
+            self._folder_note(_("Could not save the vault on this computer."))
+            return False
+        # Store the folder before the key: setting the key schedules the first sync,
+        # which publishes this computer's copy.
+        self._store_folder_settings(result.settings)
+        self.folder_outcome = None
+        self.vault_key = result.material
+        self.saved = result.items
+        self.locked = False
+        self.revealed_names.clear()
+        self._clear_stale_lock_status()
+        self._update_lock_button()
+        self._refresh_saved_rows()
+        if self.section == "dashboard":
+            self._refresh_dashboard()
+        self._show_folder_settings()
+        self._arm_folder_timer()
+        self._log_activity("sync", added=len(result.items), updated=0, removed=0, conflicts=0,
+                           devices=result.devices, other_passphrase=result.other_passphrase, unreadable=0)
+        note = ngettext(
+            "Joined your other devices. {count} login came from them.",
+            "Joined your other devices. {count} logins came from them.",
+            len(result.items),
+        ).format(count=len(result.items))
+        if result.other_passphrase:
+            note += " " + ngettext(
+                "{count} device uses a different passphrase, so its passwords were not read.",
+                "{count} devices use a different passphrase, so their passwords were not read.",
+                result.other_passphrase,
+            ).format(count=result.other_passphrase)
+        self._folder_note(note)
+        self.status.set_text(note)
+        if not _looks_like_recovery_key(secret):
+            self._offer_biometrics(secret)
+        return True
 
     def use_sync_folder(self, folder: Path) -> None:
         """Start syncing through [folder], keeping this device's name."""
@@ -735,3 +849,12 @@ class SyncPage:
         else:
             extra = ""
         self._sync_note(_("Passwords arrived. The passphrase was not sent.") + extra)
+
+
+def _looks_like_recovery_key(secret: str) -> bool:
+    """True for eight words, the shape of a recovery key. Touch ID and Windows Hello keep passphrases."""
+    try:
+        require_recovery_key(secret)
+    except ValueError:
+        return False
+    return True

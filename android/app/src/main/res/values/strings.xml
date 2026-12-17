@@ -271,6 +271,17 @@
     <string name="sync_is_off">Sync is off.</string>
     <string name="syncing_through">Syncing through %1$s</string>
     <string name="syncing_through_chosen_folder">Syncing through the chosen folder</string>
+    <string name="join_my_other_devices">Join my other devices</string>
+    <string name="join_other_devices_hint">Already use Local Password on another device that syncs through a folder? Get the same vault here.</string>
+    <string name="join_devices_passphrase_title">Your other devices\' passphrase</string>
+    <string name="join_devices_passphrase_body">Enter the passphrase or recovery key your other devices use. It is checked on this phone and not sent anywhere.</string>
+    <string name="this_phone_already_has_a_vault">This phone already has a vault. Choose sync folder to sync it with your other devices.</string>
+    <plurals name="joined_other_devices">
+        <item quantity="one">Joined your other devices. %1$d login came from them.</item>
+        <item quantity="other">Joined your other devices. %1$d logins came from them.</item>
+    </plurals>
+    <string name="vault_no_other_device_has_synced">No other device has synced to this folder yet.</string>
+    <string name="vault_passphrase_did_not_open_folder">That passphrase or recovery key did not open the files in this folder.</string>
     <string name="use_other_device_passphrase">Use the other device\'s passphrase</string>
     <string name="sync_folder_checked_no_other">Sync folder checked at %1$s. No other device has synced there yet.</string>
     <string name="sync_changes_here">Changes here: added %1$d, updated %2$d, removed %3$d.</string>

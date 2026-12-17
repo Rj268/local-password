@@ -42,7 +42,7 @@ Version 1.38.0 adds passkeys, fully offline: on Android 14 and later, and in Chr
 ## Not supported yet
 
 - **Passkeys in Safari and outside the browser.** From 1.38.0, passkeys work on Android 14 and later and in Chrome, Edge, Brave and Firefox with the desktop app open ([docs/PASSKEYS.md](docs/PASSKEYS.md)). Safari, Android before 14, and system-wide passkeys on Windows and macOS (in apps other than the browser) are not supported yet.
-- **iPhone and iPad.** There is no iOS app, and none is planned for now. Vault files and the sync folder work on Windows, macOS, Linux, and Android only.
+- **iPhone in the App Store.** The iPhone app ([docs/IOS.md](docs/IOS.md)) is being tested through TestFlight and is not in the App Store yet. It opens the same vault files and sync folder as the other apps.
 - **Safari before 18.4.** The Mac app carries the browser extension for Safari 18.4 or later (macOS 13 Ventura or later). Older Safari versions accept extensions from outside the Mac App Store only with a developer setting that switches off each time Safari quits.
 
 ## Browser integration

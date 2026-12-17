@@ -361,6 +361,123 @@ class FolderSyncTests(unittest.TestCase):
                 self.assertFalse(device.sync(second + 10).wrote, f"trial {trial} keeps rewriting")
 
 
+
+class JoinFolderTests(unittest.TestCase):
+    """A device with no vault joins the vault its other devices share in a sync folder."""
+
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.folder = Path(self.directory.name) / "Sync"
+        self.folder.mkdir()
+        self.recovery = password_app.new_recovery_key()
+        self.material = password_app.new_vault_key("shared-passphrase", self.recovery, n=2**14)
+        self.a = Device(self.folder, self.material, [_login("Email", "email-one")], "a" * 16)
+        self.b = Device(self.folder, self.material, [_login("Bank", "bank-one")], "b" * 16)
+        self.a.sync(1)
+        self.b.sync(2)
+        self.a.sync(3)
+
+    def tearDown(self):
+        self.directory.cleanup()
+
+    def test_joins_with_the_passphrase_and_merges_every_device(self):
+        joined = sync.join_folder(self.folder, "shared-passphrase", now=_stamp(10))
+        self.assertEqual(sorted(item.name for item in joined.items), ["Bank", "Email"])
+        self.assertEqual(joined.devices, 2)
+        self.assertEqual(joined.settings.folder, str(self.folder))
+        self.assertRegex(joined.settings.device, r"^[0-9a-f]{16}$")
+        self.assertNotIn(joined.settings.device, ("a" * 16, "b" * 16))
+        self.assertEqual(joined.settings.written, "")
+        # Same key as the others: same passphrase and recovery key, and their files open with it.
+        self.assertEqual(joined.material.key, self.material.key)
+        self.assertEqual(joined.material.passphrase_wrap, self.material.passphrase_wrap)
+        self.assertEqual(joined.material.recovery_wrap, self.material.recovery_wrap)
+        self.assertEqual(sorted(path.name for path in self.folder.iterdir()),
+                         [sync.file_name("a" * 16), sync.file_name("b" * 16)])
+
+    def test_the_recovery_key_also_joins(self):
+        joined = sync.join_folder(self.folder, "  " + self.recovery.upper() + " ", now=_stamp(10))
+        self.assertEqual(joined.material.key, self.material.key)
+        self.assertEqual(sorted(item.name for item in joined.items), ["Bank", "Email"])
+
+    def test_the_joined_device_then_syncs_like_the_others(self):
+        joined = sync.join_folder(self.folder, "shared-passphrase", now=_stamp(10))
+        c = Device(self.folder, joined.material, joined.items, joined.settings.device)
+        c.put(_login("Shop", "shop-one", 11))
+        c.sync(11)
+        self.assertFalse(c.last.removed)
+        for device in (self.a, self.b):
+            device.sync(12)
+            self.assertEqual(device.names(), ["Bank", "Email", "Shop"])
+
+    def test_a_wrong_passphrase_opens_nothing(self):
+        with self.assertRaisesRegex(ValueError, "did not open the files in this folder"):
+            sync.join_folder(self.folder, "not-the-passphrase")
+
+    def test_an_empty_folder_says_no_device_synced(self):
+        empty = Path(self.directory.name) / "Empty"
+        empty.mkdir()
+        (empty / "notes.txt").write_text("not a device file")
+        with self.assertRaisesRegex(ValueError, "No other device has synced"):
+            sync.join_folder(empty, "shared-passphrase")
+
+    def test_a_missing_folder_is_refused(self):
+        with self.assertRaisesRegex(ValueError, "sync folder is missing"):
+            sync.join_folder(Path(self.directory.name) / "Gone", "shared-passphrase")
+
+    def test_copies_under_another_passphrase_are_counted_not_read(self):
+        other = Device(self.folder, _material("another-passphrase"), [_login("Secret", "s")], "c" * 16)
+        other.sync(4)
+        joined = sync.join_folder(self.folder, "shared-passphrase", now=_stamp(10))
+        self.assertEqual(sorted(item.name for item in joined.items), ["Bank", "Email"])
+        self.assertEqual(joined.other_passphrase, 1)
+
+    def test_a_damaged_copy_is_skipped(self):
+        (self.folder / sync.file_name("d" * 16)).write_bytes(b"LPV2" + b"\0" * 40)
+        joined = sync.join_folder(self.folder, "shared-passphrase", now=_stamp(10))
+        self.assertEqual(sorted(item.name for item in joined.items), ["Bank", "Email"])
+
+
+class CloudPlaceholderTests(unittest.TestCase):
+    """macOS 12 and 13 list iCloud Drive files that are not downloaded as .<name>.icloud."""
+
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.folder = Path(self.directory.name)
+
+    def tearDown(self):
+        self.directory.cleanup()
+
+    def test_placeholders_name_the_file_they_stand_for(self):
+        name = sync.file_name("e" * 16)
+        (self.folder / f".{name}.icloud").write_bytes(b"plist")
+        (self.folder / ".other.txt.icloud").write_bytes(b"plist")
+        (self.folder / sync.file_name("f" * 16)).write_bytes(b"x")
+        self.assertEqual(sync.cloud_placeholders(self.folder), [self.folder / name])
+        # Once downloaded, the real file is there and nothing is waiting.
+        (self.folder / name).write_bytes(b"x")
+        self.assertEqual(sync.cloud_placeholders(self.folder), [])
+
+    def test_downloads_are_asked_for_only_on_macos(self):
+        (self.folder / f".{sync.file_name('e' * 16)}.icloud").write_bytes(b"plist")
+        with patch.object(sync, "_start_cloud_downloads") as start, patch.object(sync.sys, "platform", "linux"):
+            self.assertEqual(sync.request_cloud_downloads(self.folder), 1)
+        start.assert_not_called()
+        with patch.object(sync, "_start_cloud_downloads") as start, patch.object(sync.sys, "platform", "darwin"):
+            self.assertEqual(sync.request_cloud_downloads(self.folder), 1)
+        start.assert_called_once_with([self.folder / sync.file_name("e" * 16)])
+
+    def test_sync_and_join_report_files_still_downloading(self):
+        (self.folder / f".{sync.file_name('e' * 16)}.icloud").write_bytes(b"plist")
+        device = Device(self.folder, _material(), [_login("Email", "e")], "a" * 16)
+        with patch.object(sync, "_start_cloud_downloads"):
+            self.assertEqual(device.sync(1).waiting, 1)
+            only = self.folder / "Only"
+            only.mkdir()
+            (only / f".{sync.file_name('e' * 16)}.icloud").write_bytes(b"plist")
+            with self.assertRaisesRegex(ValueError, "still downloading from iCloud Drive"):
+                sync.join_folder(only, "shared-passphrase")
+
 class SharedVectorTests(unittest.TestCase):
     """The same cases FolderSyncTest.kt checks on Android."""
 

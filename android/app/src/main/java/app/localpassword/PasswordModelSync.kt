@@ -480,6 +480,87 @@ fun PasswordModel.confirmJoin() {
     }
 }
 
+/** A phone with no vault picked the sync folder its other devices use: ask for their passphrase next. */
+fun PasswordModel.chooseJoinFolder(tree: android.net.Uri) {
+    if (hasVault()) {
+        status = text(R.string.this_phone_already_has_a_vault)
+        return
+    }
+    val resolver = getApplication<Application>().contentResolver
+    val flags = android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+    try {
+        resolver.takePersistableUriPermission(tree, flags)
+    } catch (_: SecurityException) {
+        status = text(R.string.sync_folder_access_lost)
+        return
+    }
+    error = ""
+    joiningFolder = tree.toString()
+}
+
+fun PasswordModel.cancelJoinFolder() {
+    val folder = joiningFolder
+    joiningFolder = ""
+    error = ""
+    if (folder.isNotEmpty() && folder != folderSettings.folder) releaseFolder(SyncSettings(folder))
+}
+
+/**
+ * Makes this phone's vault from the device files in the chosen folder, with the passphrase or
+ * recovery key the other devices use. It is checked here and not sent anywhere; the phone then
+ * has the same passphrase and recovery key as the others and syncs with them.
+ */
+fun PasswordModel.joinFolder(secret: String) {
+    val folder = joiningFolder
+    if (folder.isEmpty()) return
+    viewModelScope.launch {
+        busy = true
+        error = ""
+        try {
+            if (hasVault()) {
+                error = text(R.string.this_phone_already_has_a_vault)
+                return@launch
+            }
+            val joined = withContext(Dispatchers.IO) {
+                FolderSync.join(folderStore(SyncSettings(folder)), folder, secret)
+            }
+            if (hasVault()) {
+                joined.opened.dek.fill(0)
+                error = text(R.string.this_phone_already_has_a_vault)
+                return@launch
+            }
+            val made = writer.rekey { Vault.seal(joined.opened, joined.items) to joined.opened }
+            joiningFolder = ""
+            storeFolderSettings(joined.settings)
+            syncOtherPassphrase = joined.otherPassphrase > 0
+            if (!made.published) {
+                made.vault.dek.fill(0)
+                return@launch
+            }
+            // The first sync writes this phone's copy to the folder.
+            syncNow()
+            appLocked = false
+            rememberUnlockSecret(secret)
+            offerBiometrics = !biometricEnabled && !looksLikeRecoveryKey(secret)
+            section = "saved"
+            status = plural(R.plurals.joined_other_devices, joined.items.size)
+            syncStatus = status
+            syncFolderName = withContext(Dispatchers.IO) { folderStore().displayName() }
+        } catch (exc: VaultException) {
+            error = exc.message ?: text(R.string.that_passphrase_or_recovery_key_did)
+        } catch (_: SecurityException) {
+            error = text(R.string.sync_folder_access_lost)
+        } catch (_: java.io.IOException) {
+            error = text(R.string.not_saved)
+        } finally {
+            busy = false
+        }
+    }
+}
+
+/** Eight words, the shape of a recovery key: biometric unlock keeps passphrases only. */
+private fun looksLikeRecoveryKey(secret: String): Boolean = secret.trim().split(Regex("\\s+")).size == 8
+
 /** Lets the phone hear other devices offering a vault on the network while [block] runs. */
 private inline fun <T> PasswordModel.withMulticastLock(block: () -> T): T {
     val lock = try {

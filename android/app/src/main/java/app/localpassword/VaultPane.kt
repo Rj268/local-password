@@ -17,7 +17,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 @Composable
-fun SavedPane(model: PasswordModel, onImportCsv: () -> Unit) {
+fun SavedPane(model: PasswordModel, onImportCsv: () -> Unit, onJoinDevices: () -> Unit = {}) {
     val colors = MaterialTheme.colorScheme
     // Resolve by name against live ViewModel data; never retain a snapshot of a password in navigation.
     val selected = if (model.unlocked) model.saved.firstOrNull { it.name == model.selectedEntryName } else null
@@ -39,6 +39,7 @@ fun SavedPane(model: PasswordModel, onImportCsv: () -> Unit) {
                     Button(onClick = { model.section = "create" }) { Text(stringResource(R.string.create_a_password)) }
                     Text(stringResource(R.string.moving_from_another_password_manager_import))
                     ImportFromAnotherApp(enabled = !model.busy, onImportCsv = onImportCsv)
+                    JoinOtherDevices(enabled = !model.busy, onJoinDevices = onJoinDevices)
                 }
 
                 !model.unlocked -> {

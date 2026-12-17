@@ -178,6 +178,67 @@ class FolderSyncWindowTests(unittest.TestCase):
         phone.sync(30)
         self.assertEqual(phone.names(), ["Bank", "Mail", "Router"])
 
+    def test_a_computer_with_no_vault_joins_the_other_devices(self) -> None:
+        self.start_syncing("laptop", "desktop")
+        tablet_home = Path(self.directory.name) / "tablet"
+        with patch.dict(os.environ, {"XDG_DATA_HOME": str(tablet_home)}):
+            tablet = password_app.PasswordWindow(self.gtk, self.gdk)
+            tablet._folder_sync_inline = True
+            self.windows["tablet"] = tablet
+            tablet.show_section("dashboard")
+            self.assertTrue(tablet.dashboard_join.get_visible())
+
+            def typed(secret: str):
+                def prompt(*, attempt, **_kwargs):
+                    try:
+                        attempt(secret)
+                    except ValueError as exc:
+                        tablet.status.set_text(str(exc))
+                        return None
+                    return secret
+                return prompt
+
+            with patch.object(tablet, "_prompt_passphrase", side_effect=typed("wrong horse battery staple")):
+                self.assertFalse(tablet.join_sync_folder(self.folder))
+            self.assertFalse(password_app.vault_path().exists())
+            self.assertIn("Nothing was changed", tablet.folder_status.get_text())
+
+            with patch.object(tablet, "_prompt_passphrase", side_effect=typed(PASSPHRASE)), \
+                    patch.object(tablet, "_offer_biometrics") as offer:
+                self.assertTrue(tablet.join_sync_folder(self.folder))
+            offer.assert_called_once_with(PASSPHRASE)
+            self.assertEqual(tablet.vault_key.key, self.material.key)
+            self.assertEqual(sorted(item.name for item in tablet.saved), ["Bank", "Mail"])
+            self.assertIn("2 logins came from them", tablet.folder_status.get_text())
+            _material, items = password_app.open_vault(PASSPHRASE)
+            self.assertEqual(sorted(item.name for item in items), ["Bank", "Mail"])
+            self.assertFalse(tablet.dashboard_join.get_visible())
+            self.assertTrue(tablet.run_folder_sync(manual=True))
+        self.assertEqual(len(list(self.folder.glob("*.lpsync"))), 3)
+        with self.on("laptop"):
+            self.windows["laptop"].saved = self.windows["laptop"].saved + [
+                SavedPassword("Shop", "Synthetic-Shop-Value-42!")]
+            self.windows["laptop"]._commit_vault(self.windows["laptop"].saved)
+        self.sync("laptop")
+        with patch.dict(os.environ, {"XDG_DATA_HOME": str(tablet_home)}):
+            self.assertTrue(tablet.run_folder_sync(manual=True))
+        self.assertEqual(sorted(item.name for item in tablet.saved), ["Bank", "Mail", "Shop"])
+
+    def test_join_needs_a_folder_another_device_synced_to(self) -> None:
+        empty = Path(self.directory.name) / "Empty"
+        empty.mkdir()
+        with patch.dict(os.environ, {"XDG_DATA_HOME": str(Path(self.directory.name) / "tablet")}):
+            tablet = password_app.PasswordWindow(self.gtk, self.gdk)
+            self.windows["tablet"] = tablet
+            with patch.object(tablet, "_prompt_passphrase") as prompt:
+                self.assertFalse(tablet.join_sync_folder(empty))
+            prompt.assert_not_called()
+            self.assertIn("No other device has synced", tablet.folder_status.get_text())
+        # A computer that already has a vault syncs it instead of joining.
+        with self.on("laptop"):
+            self.assertFalse(self.windows["laptop"].join_sync_folder(self.folder))
+        self.assertIn("already has a vault", self.windows["laptop"].folder_status.get_text())
+
     def test_automatic_sync_waits_for_an_open_dialog(self) -> None:
         self.start_syncing("laptop")
         laptop = self.windows["laptop"]

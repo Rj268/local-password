@@ -514,6 +514,37 @@ final class AppModel {
         syncNow()
     }
 
+    /// Makes this iPhone's vault from the device files in `url`, a sync folder the other devices
+    /// use, with their passphrase or recovery key. It is checked here and sent nowhere; this
+    /// iPhone then has the same passphrase and recovery key as the others and syncs with them.
+    func joinDevices(folder url: URL, secret: String) async throws {
+        guard !VaultFile.exists else {
+            throw VaultError.invalid(
+                "This iPhone already has a vault. Choose sync folder in Settings to sync it with your other devices.")
+        }
+        let joined = try await Task.detached(priority: .userInitiated) {
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            return try FolderSync.join(store: CoordinatedSyncStore(folder: url), secret: secret)
+        }.value
+        guard !VaultFile.exists else {
+            throw VaultError.invalid(
+                "This iPhone already has a vault. Choose sync folder in Settings to sync it with your other devices.")
+        }
+        try VaultFile.write(try Vault.save(joined.vault, items: joined.vault.items))
+        turnOffBiometrics()
+        try? SyncFolder.remember(url)
+        SyncFolder.settings = joined.settings
+        syncOn = SyncFolder.isChosen
+        syncFolderName = url.lastPathComponent
+        syncOtherPassphrase = joined.otherPassphrase > 0
+        show(joined.vault)
+        let count = joined.vault.items.count
+        notice = String(localized: "Joined your other devices. \(count) logins came from them.")
+        syncStatus = notice ?? ""
+        if BiometricKey.name != nil { biometricOffer = .afterCreate }
+    }
+
     func syncNow() {
         guard syncOn else { return }
         guard vault != nil else {

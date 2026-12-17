@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -51,4 +52,11 @@ fun ImportFromAnotherApp(enabled: Boolean, onImportCsv: () -> Unit) {
             )
         }
     }
+}
+
+/** For a phone with no vault: get the vault the user's other devices share through a sync folder. */
+@Composable
+fun JoinOtherDevices(enabled: Boolean, onJoinDevices: () -> Unit) {
+    Text(stringResource(R.string.join_other_devices_hint))
+    OutlinedButton(onClick = onJoinDevices, enabled = enabled) { Text(stringResource(R.string.join_my_other_devices)) }
 }

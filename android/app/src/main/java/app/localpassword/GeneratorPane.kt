@@ -22,7 +22,7 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
 @Composable
-fun CreatePane(model: PasswordModel) {
+fun CreatePane(model: PasswordModel, onJoinDevices: () -> Unit = {}) {
     val resources = LocalResources.current
     val options = CharacterOptions(
         model.uppercase,
@@ -185,6 +185,11 @@ fun CreatePane(model: PasswordModel) {
             style = MaterialTheme.typography.bodySmall,
             color = colors.onSurfaceVariant
         )
+    }
+    if (!model.hasVault()) {
+        ScreenSurface {
+            JoinOtherDevices(enabled = !model.busy, onJoinDevices = onJoinDevices)
+        }
     }
     if (model.askSaveName) {
         AlertDialog(

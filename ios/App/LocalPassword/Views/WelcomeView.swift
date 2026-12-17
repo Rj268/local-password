@@ -4,6 +4,7 @@ struct WelcomeView: View {
     @State private var importing = false
     @State private var fileToOpen: PickedFile?
     @State private var receiving = false
+    @State private var joining = false
 
     var body: some View {
         NavigationStack {
@@ -43,7 +44,15 @@ struct WelcomeView: View {
                 .buttonStyle(.bordered)
                 .controlSize(.large)
                 .accessibilityIdentifier("receiveVault")
-                Text("Open a vault from the computer or Android app, sent by AirDrop, saved in Files, or sent over Wi-Fi.")
+                Button {
+                    joining = true
+                } label: {
+                    Text("Join my other devices").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.large)
+                .accessibilityIdentifier("joinDevices")
+                Text("Open a vault from the computer or Android app, sent by AirDrop, saved in Files, or sent over Wi-Fi. Or join the vault your other devices share through a sync folder.")
                     .font(.footnote)
                     .multilineTextAlignment(.center)
                     .foregroundStyle(.secondary)
@@ -57,6 +66,9 @@ struct WelcomeView: View {
             }
             .sheet(isPresented: $receiving) {
                 ReceiveVaultView()
+            }
+            .sheet(isPresented: $joining) {
+                JoinDevicesView()
             }
         }
     }
