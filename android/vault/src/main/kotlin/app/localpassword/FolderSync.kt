@@ -428,13 +428,11 @@ object FolderSync {
         }
         if (opened == null) {
             throw VaultException(
-                VaultText.text(
-                    if (names.isEmpty()) {
-                        "No other device has synced to this folder yet."
-                    } else {
-                        "That passphrase or recovery key did not open the files in this folder."
-                    }
-                )
+                if (names.isEmpty()) {
+                    VaultText.text("No other device has synced to this folder yet.")
+                } else {
+                    VaultText.text("That passphrase or recovery key did not open the files in this folder.")
+                }
             )
         }
         val peers = mutableListOf<DeviceCopy>()
