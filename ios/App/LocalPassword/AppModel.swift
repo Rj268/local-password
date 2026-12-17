@@ -43,6 +43,14 @@ final class AppModel {
     /// Another device's file in the folder uses a different passphrase.
     private(set) var syncOtherPassphrase = false
     private var syncRunning = false
+    /// Sync over Wi-Fi: on, what it last found, and the running exchange.
+    private(set) var wifiSyncOn = SyncFolder.wifiOn
+    private(set) var wifiStatus: String?
+    private var wifi: WifiSync?
+    private var wifiStatusTask: Task<Void, Never>?
+    /// A sync folder or Sync over Wi-Fi.
+    private var syncing: Bool { syncOn || wifiSyncOn }
+    private var syncFolderURL: URL? { wifiSyncOn ? SyncFolder.wifiFolder : SyncFolder.url() }
     private var syncSoon: Task<Void, Never>?
     private var syncLoop: Task<Void, Never>?
     static let syncSeconds: UInt64 = 45
@@ -508,10 +516,105 @@ final class AppModel {
             syncStatus = String(localized: "Local Password can no longer open the sync folder. Choose it again.")
             return
         }
+        if wifiSyncOn {
+            stopWifi()
+            SyncFolder.wifiOn = false
+            wifiSyncOn = false
+            wifiStatus = String(localized: "Sync over Wi-Fi is off: this iPhone now syncs through the folder.")
+        }
         syncOn = true
         syncFolderName = url.lastPathComponent
         syncOtherPassphrase = false
         syncNow()
+    }
+
+    // MARK: Sync over Wi-Fi
+
+    func setWifiSync(_ on: Bool) {
+        guard on else {
+            guard wifiSyncOn else { return }
+            stopWifi()
+            SyncFolder.wifiOn = false
+            wifiSyncOn = false
+            wifiStatus = String(localized: "Sync over Wi-Fi is off.")
+            return
+        }
+        guard let opened = vault else {
+            wifiStatus = String(localized: "Unlock the vault to turn on Sync over Wi-Fi.")
+            return
+        }
+        guard !opened.isReadOnly else {
+            wifiStatus = String(localized: "Add a recovery key in Settings before syncing this vault.")
+            return
+        }
+        stopSync()
+        if syncOn {
+            SyncFolder.forget()
+            syncOn = false
+            syncFolderName = ""
+            syncStatus = nil
+        }
+        let settings = SyncFolder.settings
+        if !SyncFolder.wifiOn { SyncFolder.settings = SyncSettings(device: settings.device) }
+        SyncFolder.wifiOn = true
+        wifiSyncOn = true
+        syncOtherPassphrase = false
+        wifiStatus = String(localized: "Sync over Wi-Fi is on. It runs while the app is open and the vault is unlocked.")
+        syncNow()
+    }
+
+    /// Starts the network side when it should run, or restarts it after a passphrase change.
+    private func startWifiIfOn() {
+        guard wifiSyncOn, let opened = vault, !opened.isReadOnly else { return }
+        if let wifi {
+            if (try? WifiSyncProtocol.syncKey(opened)) == wifi.key { return }
+            stopWifi()
+        }
+        let device = SyncFolder.settings.device
+        // The first sync makes this iPhone's device ID; it starts after that.
+        guard device.range(of: "^[0-9a-f]{16}$", options: .regularExpression) != nil,
+              let sync = try? WifiSync(folder: SyncFolder.wifiFolder, opened: opened, device: device,
+                                       discovery: BonjourDiscovery(),
+                                       received: { [weak self] _ in Task { @MainActor in self?.syncNow() } })
+        else { return }
+        wifi = sync
+        Task.detached(priority: .utility) { sync.start() }
+        wifiStatusTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+                guard let self, self.wifi === sync else { return }
+                let status = await Task.detached { sync.status() }.value
+                self.showWifiStatus(status)
+                try? await Task.sleep(nanoseconds: 4_000_000_000)
+            }
+        }
+    }
+
+    private func stopWifi() {
+        wifiStatusTask?.cancel()
+        wifiStatusTask = nil
+        guard let sync = wifi else { return }
+        wifi = nil
+        Task.detached(priority: .utility) { sync.stop() }
+    }
+
+    private func showWifiStatus(_ status: WifiSyncStatus) {
+        switch status.problem {
+        case .noNetwork:
+            wifiStatus = String(localized: "Not connected to Wi-Fi. Sync over Wi-Fi tries again when you come back to the app on Wi-Fi.")
+        case .noDiscovery:
+            wifiStatus = String(localized: "This iPhone could not look for other devices on the network. Open the app again to retry.")
+        case .denied:
+            wifiStatus = String(localized: "Local Password may not use the local network. Turn it on in Settings > Privacy & Security > Local Network.")
+        case .none:
+            if status.devices > 0, let last = status.lastSync {
+                let time = last.formatted(date: .omitted, time: .shortened)
+                wifiStatus = String(localized: "Sync over Wi-Fi is on. In step with \(status.devices) devices on this network.")
+                    + " " + String(localized: "Last sync: \(time).")
+            } else {
+                wifiStatus = String(localized: "Sync over Wi-Fi is on. No other device with this vault found on this Wi-Fi yet.")
+            }
+        }
     }
 
     /// Makes this iPhone's vault from the device files in `url`, a sync folder the other devices
@@ -546,7 +649,7 @@ final class AppModel {
     }
 
     func syncNow() {
-        guard syncOn else { return }
+        guard syncing else { return }
         guard vault != nil else {
             syncStatus = String(localized: "Unlock the vault to start syncing.")
             return
@@ -571,7 +674,8 @@ final class AppModel {
 
     /// Syncs shortly after an unlock or a save, then every 45 seconds while unlocked.
     private func scheduleSync() {
-        guard syncOn, vault != nil else { return }
+        guard syncing, vault != nil else { return }
+        startWifiIfOn()
         syncSoon?.cancel()
         syncSoon = Task {
             try? await Task.sleep(nanoseconds: 500_000_000)
@@ -590,6 +694,7 @@ final class AppModel {
     }
 
     private func stopSync() {
+        stopWifi()
         syncSoon?.cancel()
         syncSoon = nil
         syncLoop?.cancel()
@@ -600,8 +705,8 @@ final class AppModel {
     /// merged vault is written here, so a failed write makes the next sync read this iPhone's
     /// file as another device's instead of counting what it lacks as deletions.
     private func syncFolder() async {
-        guard syncOn, let opened = vault, !syncRunning else { return }
-        guard let folder = SyncFolder.url() else {
+        guard syncing, let opened = vault, !syncRunning else { return }
+        guard let folder = syncFolderURL else {
             syncStatus = String(localized: "Local Password can no longer open the sync folder. Choose it again.")
             return
         }
@@ -617,7 +722,7 @@ final class AppModel {
                                            opened: opened, local: local)
             }.value
             // Locked, turned off or edited while the sync ran: try again later with what is here now.
-            guard syncOn, let current = vault, items == local else { return }
+            guard syncing, syncFolderURL == folder, let current = vault, items == local else { return }
             if let merged = outcome.items {
                 try VaultFile.write(try Vault.save(current, items: merged))
                 fileSeen = VaultFile.fingerprint()
@@ -625,6 +730,10 @@ final class AppModel {
             }
             SyncFolder.settings = outcome.settings
             if outcome.wrote { recordCopy() }
+            if wifiSyncOn {
+                startWifiIfOn()
+                if outcome.wrote { wifi?.poke() }
+            }
             syncOtherPassphrase = outcome.otherPassphrase > 0
             syncStatus = summary(outcome)
         } catch {
@@ -636,7 +745,9 @@ final class AppModel {
         let time = Date().formatted(date: .omitted, time: .shortened)
         var parts = outcome.devices > 0
             ? [String(localized: "Synced with \(outcome.devices) other devices."), String(localized: "Last sync: \(time).")]
-            : [String(localized: "Sync folder checked at \(time). No other device has synced there yet.")]
+            : [wifiSyncOn
+                ? String(localized: "Checked at \(time). No other device's copy has arrived over Wi-Fi yet.")
+                : String(localized: "Sync folder checked at \(time). No other device has synced there yet.")]
         if outcome.items != nil, outcome.added + outcome.updated + outcome.removed > 0 {
             parts.append(String(localized: "Changes here: added \(outcome.added), updated \(outcome.updated), removed \(outcome.removed)."))
         }
@@ -714,6 +825,8 @@ final class AppModel {
         case .background:
             hidesContent = true
             if leftAt == nil { leftAt = Date() }
+            // Sync over Wi-Fi runs only while the app is open: iOS stops it in the background anyway.
+            stopWifi()
             if autoLockSeconds == 0 { lock() }
         @unknown default:
             break

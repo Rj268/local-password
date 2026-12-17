@@ -12,6 +12,27 @@ enum SyncFolder {
 
     static var isChosen: Bool { defaults.data(forKey: bookmarkKey) != nil }
 
+    private static let wifiKey = "syncOverWifi"
+
+    /// Sync over Wi-Fi: the copies from the other devices are kept in a private folder,
+    /// merged like a sync folder. One or the other is on, never both.
+    static var wifiOn: Bool {
+        get { defaults.bool(forKey: wifiKey) }
+        set { defaults.set(newValue, forKey: wifiKey) }
+    }
+
+    /// The private folder, made on first use and left out of device backups (it holds
+    /// copies the other devices send again).
+    static var wifiFolder: URL {
+        var url = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("wifi-sync", isDirectory: true)
+        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? url.setResourceValues(values)
+        return url
+    }
+
     /// Remembers a folder from the folder picker. Returns whether it is the folder already chosen.
     @discardableResult
     static func remember(_ url: URL) throws -> Bool {

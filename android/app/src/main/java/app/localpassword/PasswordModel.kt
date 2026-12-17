@@ -780,6 +780,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         biometricUnlockCipher = null
         lastUnlockSecret = null
         offer?.stop()
+        wifiService?.stop()
     }
 
     var syncFolderName by mutableStateOf("")
@@ -795,6 +796,14 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     var joiningFolder by mutableStateOf("")
         internal set
     internal var folderSettings = loadFolderSettings()
+
+    /** Sync over Wi-Fi is on: the private Wi-Fi folder is the sync folder. */
+    var wifiSyncEnabled by mutableStateOf(folderSettings.folder == WIFI_SYNC_FOLDER)
+        internal set
+    var wifiSyncStatus by mutableStateOf("")
+        internal set
+    internal var wifiService: WifiSync? = null
+    internal var wifiStatusJob: kotlinx.coroutines.Job? = null
     internal var folderSyncing = false
     internal var folderSoonJob: kotlinx.coroutines.Job? = null
     internal var folderLoopJob: kotlinx.coroutines.Job? = null

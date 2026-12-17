@@ -402,6 +402,30 @@ final class Listener {
         return fd >= 0 ? Connection(accepted: fd) : nil
     }
 
+    /// A connection and the numeric address it came from, for callers that check it first.
+    func acceptPeer(timeoutMs: Int32) -> (Connection, String)? {
+        var poller = pollfd(fd: socket, events: Int16(POLLIN), revents: 0)
+        guard socket >= 0, poll(&poller, 1, timeoutMs) == 1 else { return nil }
+        var storage = sockaddr_storage()
+        var size = socklen_t(MemoryLayout<sockaddr_storage>.size)
+        let fd = withUnsafeMutablePointer(to: &storage) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { Darwin.accept(socket, $0, &size) }
+        }
+        guard fd >= 0 else { return nil }
+        var host = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+        let named = withUnsafePointer(to: &storage) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                getnameinfo($0, size, &host, socklen_t(host.count), nil, 0, NI_NUMERICHOST)
+            }
+        }
+        let connection = Connection(accepted: fd)
+        guard named == 0 else {
+            connection.close()
+            return nil
+        }
+        return (connection, String(cString: host))
+    }
+
     func close() {
         if socket >= 0 {
             Darwin.close(socket)

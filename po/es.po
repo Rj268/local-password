@@ -3449,3 +3449,61 @@ msgid "{count} device's file is still downloading from iCloud Drive. It is read 
 msgid_plural "{count} devices' files are still downloading from iCloud Drive. They are read on the next sync."
 msgstr[0] "El archivo de {count} dispositivo todavía se está descargando de iCloud Drive. Se leerá en la próxima sincronización."
 msgstr[1] "Los archivos de {count} dispositivos todavía se están descargando de iCloud Drive. Se leerán en la próxima sincronización."
+
+msgid "SYNC OVER WI-FI"
+msgstr "SINCRONIZAR POR WI-FI"
+
+msgid "Keeps this vault in step with your other devices on the same Wi-Fi while Local Password is open and unlocked. Only devices with this vault can connect. Nothing goes through the internet. Turn it on on each device."
+msgstr "Mantiene esta bóveda al día con tus otros dispositivos en la misma Wi-Fi mientras Local Password está abierto y desbloqueado. Solo pueden conectarse los dispositivos que tienen esta bóveda. Nada pasa por internet. Actívalo en cada dispositivo."
+
+msgid "Sync over Wi-Fi"
+msgstr "Sincronizar por Wi-Fi"
+
+msgid "Sync over Wi-Fi could not start on this network."
+msgstr "No se pudo iniciar la sincronización por Wi-Fi en esta red."
+
+msgid "Sync over Wi-Fi is on. It runs while the vault is unlocked."
+msgstr "La sincronización por Wi-Fi está activada. Funciona mientras la bóveda está desbloqueada."
+
+msgid "Not connected to a local network. Sync over Wi-Fi starts again when you unlock on a network."
+msgstr "No hay conexión a una red local. La sincronización por Wi-Fi vuelve a empezar cuando desbloqueas estando en una red."
+
+msgid "This computer's Bonjour service is not available, so other devices cannot be found. On Linux, install and start Avahi (avahi-daemon)."
+msgstr "El servicio Bonjour de este equipo no está disponible, así que no se pueden encontrar otros dispositivos. En Linux, instala e inicia Avahi (avahi-daemon)."
+
+#, python-brace-format
+msgid "Sync over Wi-Fi is on. In step with {count} device on this network, last at {time}."
+msgid_plural "Sync over Wi-Fi is on. In step with {count} devices on this network, last at {time}."
+msgstr[0] "La sincronización por Wi-Fi está activada. Al día con {count} dispositivo en esta red, la última vez a las {time}."
+msgstr[1] "La sincronización por Wi-Fi está activada. Al día con {count} dispositivos en esta red, la última vez a las {time}."
+
+msgid "Sync over Wi-Fi is on. No other device with this vault found on this Wi-Fi yet."
+msgstr "La sincronización por Wi-Fi está activada. Todavía no se encontró otro dispositivo con esta bóveda en esta Wi-Fi."
+
+msgid "Sync over Wi-Fi is off."
+msgstr "La sincronización por Wi-Fi está desactivada."
+
+msgid "Unlock the vault to sync it over Wi-Fi."
+msgstr "Desbloquea la bóveda para sincronizarla por Wi-Fi."
+
+msgid "Unlock the vault to turn on Sync over Wi-Fi."
+msgstr "Desbloquea la bóveda para activar Sincronizar por Wi-Fi."
+
+msgid "Add a recovery key in Settings before syncing this vault."
+msgstr "Agrega una clave de recuperación en Ajustes antes de sincronizar esta bóveda."
+
+msgid "Could not make the Wi-Fi sync folder on this computer."
+msgstr "No se pudo crear la carpeta de sincronización por Wi-Fi en este equipo."
+
+msgid "Sync over Wi-Fi is on. Choosing a sync folder turns it off: use one or the other."
+msgstr "La sincronización por Wi-Fi está activada. Elegir una carpeta de sincronización la desactiva: usa una u otra."
+
+#, python-brace-format
+msgid "Checked at {time}. No other device's copy has arrived over Wi-Fi yet."
+msgstr "Comprobado a las {time}. Todavía no ha llegado por Wi-Fi la copia de ningún otro dispositivo."
+
+msgid "Sync over Wi-Fi is off: this computer now syncs through the folder."
+msgstr "La sincronización por Wi-Fi está desactivada: este equipo ahora se sincroniza mediante la carpeta."
+
+msgid "macOS is not letting Local Password use the local network. Turn on Local Password in System Settings > Privacy & Security > Local Network."
+msgstr "macOS no deja que Local Password use la red local. Activa Local Password en Ajustes del Sistema > Privacidad y seguridad > Red local."

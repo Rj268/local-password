@@ -4442,6 +4442,174 @@
           }
         }
       }
+    },
+    "Sync over Wi-Fi" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sincronizar por Wi-Fi"
+          }
+        }
+      }
+    },
+    "Keeps this vault in step with your other devices on the same Wi-Fi while Local Password is open and unlocked. Only devices with this vault can connect. Nothing goes through the internet. Turn it on on each device." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantiene esta bóveda al día con tus otros dispositivos en la misma Wi-Fi mientras Local Password está abierto y desbloqueado. Solo pueden conectarse los dispositivos que tienen esta bóveda. Nada pasa por internet. Actívalo en cada dispositivo."
+          }
+        }
+      }
+    },
+    "Sync over Wi-Fi is on. Choosing a sync folder turns it off: use one or the other." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La sincronización por Wi-Fi está activada. Elegir una carpeta de sincronización la desactiva: usa una u otra."
+          }
+        }
+      }
+    },
+    "Sync over Wi-Fi is off: this iPhone now syncs through the folder." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La sincronización por Wi-Fi está desactivada: este iPhone ahora se sincroniza mediante la carpeta."
+          }
+        }
+      }
+    },
+    "Sync over Wi-Fi is off." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La sincronización por Wi-Fi está desactivada."
+          }
+        }
+      }
+    },
+    "Unlock the vault to turn on Sync over Wi-Fi." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desbloquea la bóveda para activar Sincronizar por Wi-Fi."
+          }
+        }
+      }
+    },
+    "Add a recovery key in Settings before syncing this vault." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agrega una clave de recuperación en Ajustes antes de sincronizar esta bóveda."
+          }
+        }
+      }
+    },
+    "Sync over Wi-Fi is on. It runs while the app is open and the vault is unlocked." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La sincronización por Wi-Fi está activada. Funciona mientras la app está abierta y la bóveda desbloqueada."
+          }
+        }
+      }
+    },
+    "Not connected to Wi-Fi. Sync over Wi-Fi tries again when you come back to the app on Wi-Fi." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay conexión Wi-Fi. La sincronización por Wi-Fi vuelve a intentarlo cuando regresas a la app con Wi-Fi."
+          }
+        }
+      }
+    },
+    "This iPhone could not look for other devices on the network. Open the app again to retry." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este iPhone no pudo buscar otros dispositivos en la red. Vuelve a abrir la app para reintentarlo."
+          }
+        }
+      }
+    },
+    "Local Password may not use the local network. Turn it on in Settings > Privacy & Security > Local Network." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Local Password no puede usar la red local. Actívalo en Ajustes > Privacidad y seguridad > Red local."
+          }
+        }
+      }
+    },
+    "Sync over Wi-Fi is on. In step with %lld devices on this network." : {
+      "localizations" : {
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "La sincronización por Wi-Fi está activada. Al día con %lld dispositivo en esta red."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "La sincronización por Wi-Fi está activada. Al día con %lld dispositivos en esta red."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "La sincronización por Wi-Fi está activada. Al día con %lld dispositivos en esta red."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Sync over Wi-Fi is on. No other device with this vault found on this Wi-Fi yet." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La sincronización por Wi-Fi está activada. Todavía no se encontró otro dispositivo con esta bóveda en esta Wi-Fi."
+          }
+        }
+      }
+    },
+    "Checked at %@. No other device's copy has arrived over Wi-Fi yet." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprobado a las %@. Todavía no ha llegado por Wi-Fi la copia de ningún otro dispositivo."
+          }
+        }
+      }
+    },
+    "Bonjour did not start." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bonjour no se inició."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

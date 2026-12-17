@@ -746,4 +746,21 @@
         <item quantity="one">Optional: this login has %1$d passkey. Delete passkeys in its details.</item>
         <item quantity="other">Optional: this login has %1$d passkeys. Delete passkeys in its details.</item>
     </plurals>
+    <string name="sync_over_wifi">Sync over Wi-Fi</string>
+    <string name="sync_over_wifi_description">Keeps this vault in step with your other devices on the same Wi-Fi while Local Password is open and unlocked. Only devices with this vault can connect. Nothing goes through the internet. Turn it on on each device.</string>
+    <string name="wifi_sync_off">Sync over Wi-Fi is off.</string>
+    <string name="wifi_sync_running">Sync over Wi-Fi is on. It runs while the app is open and the vault is unlocked.</string>
+    <string name="wifi_sync_searching">Sync over Wi-Fi is on. No other device with this vault found on this Wi-Fi yet.</string>
+    <plurals name="wifi_sync_in_step">
+        <item quantity="one">Sync over Wi-Fi is on. In step with %1$d device on this network, last at %2$s.</item>
+        <item quantity="other">Sync over Wi-Fi is on. In step with %1$d devices on this network, last at %2$s.</item>
+    </plurals>
+    <string name="wifi_sync_no_network">Not connected to a local network. Sync over Wi-Fi tries again when you come back to the app on Wi-Fi.</string>
+    <string name="wifi_sync_no_discovery">This phone could not look for other devices on the network. Turn Wi-Fi off and on, then open the app again.</string>
+    <string name="wifi_sync_unlock_first">Unlock the vault to turn on Sync over Wi-Fi.</string>
+    <string name="wifi_sync_needs_recovery">Add a recovery key in Settings before syncing this vault.</string>
+    <string name="wifi_sync_folder_failed">Could not make the Wi-Fi sync folder on this phone.</string>
+    <string name="wifi_sync_on_folder_note">Sync over Wi-Fi is on. Choosing a sync folder turns it off: use one or the other.</string>
+    <string name="wifi_sync_off_using_folder">Sync over Wi-Fi is off: this phone now syncs through the folder.</string>
+    <string name="sync_wifi_checked_no_other">Checked at %1$s. No other device\'s copy has arrived over Wi-Fi yet.</string>
 </resources>

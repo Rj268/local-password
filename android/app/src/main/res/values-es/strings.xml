@@ -764,4 +764,22 @@
         <item quantity="many">Opcional: este inicio de sesión tiene %1$d llaves de acceso. Elimina llaves de acceso en sus detalles.</item>
         <item quantity="other">Opcional: este inicio de sesión tiene %1$d llaves de acceso. Elimina llaves de acceso en sus detalles.</item>
     </plurals>
+    <string name="sync_over_wifi">Sincronizar por Wi-Fi</string>
+    <string name="sync_over_wifi_description">Mantiene esta bóveda al día con tus otros dispositivos en la misma Wi-Fi mientras Local Password está abierto y desbloqueado. Solo pueden conectarse los dispositivos que tienen esta bóveda. Nada pasa por internet. Actívalo en cada dispositivo.</string>
+    <string name="wifi_sync_off">La sincronización por Wi-Fi está desactivada.</string>
+    <string name="wifi_sync_running">La sincronización por Wi-Fi está activada. Funciona mientras la app está abierta y la bóveda desbloqueada.</string>
+    <string name="wifi_sync_searching">La sincronización por Wi-Fi está activada. Todavía no se encontró otro dispositivo con esta bóveda en esta Wi-Fi.</string>
+    <plurals name="wifi_sync_in_step">
+        <item quantity="one">La sincronización por Wi-Fi está activada. Al día con %1$d dispositivo en esta red, la última vez a las %2$s.</item>
+        <item quantity="many">La sincronización por Wi-Fi está activada. Al día con %1$d dispositivos en esta red, la última vez a las %2$s.</item>
+        <item quantity="other">La sincronización por Wi-Fi está activada. Al día con %1$d dispositivos en esta red, la última vez a las %2$s.</item>
+    </plurals>
+    <string name="wifi_sync_no_network">No hay conexión a una red local. La sincronización por Wi-Fi vuelve a intentarlo cuando regresas a la app con Wi-Fi.</string>
+    <string name="wifi_sync_no_discovery">Este teléfono no pudo buscar otros dispositivos en la red. Apaga y enciende la Wi-Fi y vuelve a abrir la app.</string>
+    <string name="wifi_sync_unlock_first">Desbloquea la bóveda para activar Sincronizar por Wi-Fi.</string>
+    <string name="wifi_sync_needs_recovery">Agrega una clave de recuperación en Ajustes antes de sincronizar esta bóveda.</string>
+    <string name="wifi_sync_folder_failed">No se pudo crear la carpeta de sincronización por Wi-Fi en este teléfono.</string>
+    <string name="wifi_sync_on_folder_note">La sincronización por Wi-Fi está activada. Elegir una carpeta de sincronización la desactiva: usa una u otra.</string>
+    <string name="wifi_sync_off_using_folder">La sincronización por Wi-Fi está desactivada: este teléfono ahora se sincroniza mediante la carpeta.</string>
+    <string name="sync_wifi_checked_no_other">Comprobado a las %1$s. Todavía no ha llegado por Wi-Fi la copia de ningún otro dispositivo.</string>
 </resources>
