@@ -3504,3 +3504,6 @@ msgstr "Comprobado a las {time}. Todavía no ha llegado por Wi-Fi la copia de ni
 
 msgid "Sync over Wi-Fi is off: this computer now syncs through the folder."
 msgstr "La sincronización por Wi-Fi está desactivada: este equipo ahora se sincroniza mediante la carpeta."
+
+msgid "macOS is not letting Local Password use the local network. Turn on Local Password in System Settings > Privacy & Security > Local Network."
+msgstr "macOS no deja que Local Password use la red local. Activa Local Password en Ajustes del Sistema > Privacidad y seguridad > Red local."

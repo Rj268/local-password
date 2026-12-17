@@ -80,8 +80,12 @@ class SystemServiceTests(unittest.TestCase):
             first.stop()
             second.stop()
         if not wanted <= set(nonces):
+            errors = getattr(first, "errors", []) + getattr(second, "errors", [])
+            seen = sorted(getattr(first, "seen", set()) | getattr(second, "seen", set()))
+            if getattr(first, "denied", False) or getattr(second, "denied", False):
+                self.skipTest(f"macOS refused this process local network access (Privacy & Security): {errors}")
             if sys.platform == "darwin":
-                self.fail(f"mDNSResponder did not report both announcements: {nonces}")
+                self.fail(f"mDNSResponder did not report both announcements: {nonces}; errors {errors}; seen {seen}")
             self.skipTest(f"The system's Bonjour service did not report both announcements here: {nonces}")
         self.assertEqual({nonces[nonce].port for nonce in wanted}, {41001, 41002})
         for peer in nonces.values():

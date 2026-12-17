@@ -343,7 +343,7 @@ class WifiSync:
             running=self._server is not None and not self._stop.is_set(),
             devices=len(recent),
             last_sync=max(self.synced_with.values(), default=0.0),
-            problem=self.problem,
+            problem="denied" if getattr(self.discovery, "denied", False) else self.problem,
         )
 
     # Discovery

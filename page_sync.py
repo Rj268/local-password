@@ -145,6 +145,11 @@ class SyncPage:
         status = service.status()
         if status.problem == "no-network":
             text = _("Not connected to a local network. Sync over Wi-Fi starts again when you unlock on a network.")
+        elif status.problem == "denied":
+            text = _(
+                "macOS is not letting Local Password use the local network. Turn on Local Password in "
+                "System Settings > Privacy & Security > Local Network."
+            )
         elif status.problem == "no-discovery":
             text = _(
                 "This computer's Bonjour service is not available, so other devices cannot be found. "

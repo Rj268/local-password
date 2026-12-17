@@ -87,6 +87,8 @@ class Unavailable(Discovery):
 
 _K_ADD = 0x2
 _PROTOCOL_IPV4 = 0x1
+# macOS 15 and later answer this when the app may not use the local network (Privacy & Security).
+POLICY_DENIED = -65570
 
 
 class MacDiscovery(Discovery):
@@ -136,6 +138,8 @@ class MacDiscovery(Discovery):
         self.done: list[ctypes.c_void_p] = []
         self.keep: list[object] = []  # callbacks and buffers that must outlive their calls
         self.names: dict[str, str] = {}  # instance name -> nonce hex
+        self.errors: list[str] = []  # what mDNSResponder refused, for the status line and tests
+        self.seen: set[str] = set()
         self.own = ""
         self.found: Found = lambda _peer: None
         self.lost: Lost = lambda _nonce: None
@@ -150,7 +154,7 @@ class MacDiscovery(Discovery):
         self.own = instance_name()
         record = encode_txt(txt)
         buffer = ctypes.create_string_buffer(record, len(record))
-        registered = self.RegisterReply(lambda *_args: None)
+        registered = self.RegisterReply(lambda _ref, _flags, error, *_rest: self._note("register", error))
         browsed = self.BrowseReply(self._browsed)
         self.keep += [buffer, registered, browsed]
         ref = ctypes.c_void_p()
@@ -180,10 +184,20 @@ class MacDiscovery(Discovery):
         self.thread = threading.Thread(target=self._run, name="wifi-sync-bonjour", daemon=True)
         self.thread.start()
 
+    def _note(self, step: str, error: int) -> None:
+        if error:
+            self.errors.append(f"{step} {error}")
+
+    @property
+    def denied(self) -> bool:
+        return any(entry.endswith(f" {POLICY_DENIED}") for entry in self.errors)
+
     def _browsed(self, _ref, flags, interface, error, name, regtype, domain, _context) -> None:
+        self._note("browse", error)
         if error or not name:
             return
         text = name.decode("utf-8", "replace")
+        self.seen.add(text)
         if text == self.own:
             return
         if not flags & _K_ADD:
@@ -199,6 +213,7 @@ class MacDiscovery(Discovery):
 
     def _resolved(self, name, ref, _flags, interface, error, _full, host, port, size, txt, _context) -> None:
         self.done.append(ctypes.c_void_p(ref))
+        self._note("resolve", error)
         if error or not host:
             return
         values = decode_txt(ctypes.string_at(txt, size) if size else b"")
@@ -206,6 +221,7 @@ class MacDiscovery(Discovery):
 
         def addressed(_ref, _flags, _interface, error, _host, address, _ttl, _context) -> None:
             self.done.append(ctypes.c_void_p(_ref))
+            self._note("address", error)
             if error or not address:
                 return
             raw = ctypes.string_at(address, 8)
