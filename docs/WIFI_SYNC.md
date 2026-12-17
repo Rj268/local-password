@@ -1,8 +1,9 @@
 # Sync over Wi-Fi (design)
 
-Status: design agreed, not built. This document is for review before any code is
-written. It says how devices that share one vault could keep it in step over
-the home network, with no sync folder, no sync app and no internet.
+Status: being built for 1.39.0. Phase 1 (the protocol, in all three code bases)
+is done; the network parts follow. This document says how devices that share one
+vault keep it in step over the home network, with no sync folder, no sync app and
+no internet.
 
 ## The problem
 
@@ -89,8 +90,8 @@ hear broadcasts only with an entitlement Apple must approve.
 
 ### 3. Connecting: proving the same vault
 
-When two devices find each other, the one with the lower device ID connects
-over TCP. The handshake follows the Noise pattern `NNpsk0` with X25519,
+When two devices find each other, the one whose announced random value sorts
+first connects over TCP (device IDs are not announced, so they cannot be used). The handshake follows the Noise pattern `NNpsk0` with X25519,
 AES-GCM and SHA-256, using the sync key as the pre-shared key:
 
 1. Each side sends a fresh X25519 public key.
@@ -104,9 +105,24 @@ A failed handshake closes the connection without sending anything else. The
 fresh X25519 keys mean a recording of the traffic cannot be read later, even
 by someone who gets the vault key afterwards.
 
-The Python, Kotlin and Swift code are each checked against the same test
-vectors file (`tests/data/wifi_sync_vectors.json`), the way the CPace pairing
-in Wi-Fi transfer is today.
+The Python, Kotlin and Swift code (`wifi_sync_protocol.py`,
+`WifiSyncProtocol.kt`, `WifiSyncProtocol.swift`) are each checked against the
+same test vectors file (`android/vault/src/test/resources/wifi_sync_vectors.json`,
+made by `tools/make_wifi_sync_vectors.py`), the way the CPace pairing in Wi-Fi
+transfer is today. The file also holds the public `Noise_NNpsk0_25519_AESGCM_SHA256`
+vector from the cacophony project, so the handshake is checked against an
+implementation that is not ours.
+
+Handshake details: protocol name `Noise_NNpsk0_25519_AESGCM_SHA256`, prologue
+`LocalPassword Wi-Fi sync v1`, empty handshake payloads. After the handshake,
+data travels in records: one type byte (1 list of copies, 2 copies wanted,
+3 one copy, 4 done), a 4-byte big-endian length and the body, cut into Noise
+transport messages of at most 65535 bytes, each sent after a 2-byte length.
+A list is at most 256 KB and 256 devices; a copy at most 16 MB.
+
+The responder sends nothing after the handshake until the initiator's first
+record has arrived and opened, so a recorded first message played back by
+someone else gets no answer worth having.
 
 ### 4. What the devices exchange: device copies
 
@@ -123,8 +139,11 @@ storage that holds:
 Once connected, the two devices:
 
 1. send a list of the copies they hold: device ID, when it was written, and
-   its SHA-256;
-2. ask for every copy that the other side has newer;
+   its SHA-256 (the initiator first, then the responder);
+2. ask for every copy that the other side has newer (the responder asks first,
+   and the initiator answers with the copies, its own request, and then the
+   responder sends what was asked of it). A device never takes its own copy
+   from another device: it is the only one that writes it;
 3. check each copy they receive: it must open with this vault's key (as
    `same_key_bytes` does today), have the right device ID and be no larger
    than 16 MB. A copy that fails is dropped;
@@ -189,8 +208,7 @@ Phase 1 ships Wi-Fi sync on its own; using both together is phase 2.
 5. **Docs and policies**, then release. Then using it together with a sync
    folder.
 
-It is a larger feature than Join: new network code in every app. It would fit
-1.40.0, after 1.39.0 ships.
+It is a larger feature than Join: new network code in every app.
 
 ## Decisions
 
@@ -216,4 +234,5 @@ It is a larger feature than Join: new network code in every app. It would fit
 2. **Decided: off by default.** Each device turns it on in Settings.
 3. **Decided: devices pass on other devices' copies**, so changes reach
    devices that are never on the network at the same time.
-4. **Decided: 1.40.0**, after 1.39.0 ships.
+4. **Decided: in 1.39.0**, released together with Touch ID, Windows Hello,
+   Join and Safari passkeys as one release.

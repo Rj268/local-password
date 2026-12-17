@@ -218,7 +218,7 @@ object Vault {
         return openV2Raw(secret, blob)
     }
 
-    private fun sealedPrefix(opened: OpenVault): ByteArray =
+    internal fun sealedPrefix(opened: OpenVault): ByteArray =
         headerV2(opened.n, opened.r, opened.p, opened.passphraseSalt, opened.recoverySalt) +
             opened.passphraseWrap + opened.recoveryWrap
 
