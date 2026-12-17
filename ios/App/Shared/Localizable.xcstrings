@@ -601,6 +601,16 @@
         }
       }
     },
+    "Already use Local Password on another device that syncs through a folder in iCloud Drive, Syncthing or a similar app? Get the same vault here, with the same passphrase and recovery key." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Ya usas Local Password en otro dispositivo que sincroniza con una carpeta de iCloud Drive, Syncthing o una app parecida? Ten aquí la misma bóveda, con la misma frase de contraseña y clave de recuperación."
+          }
+        }
+      }
+    },
     "Another login already uses that name." : {
       "comment" : "Message from LocalPasswordKit; see KitText.translate.",
       "extractionState" : "manual",
@@ -1337,6 +1347,16 @@
         }
       }
     },
+    "Enter the passphrase or recovery key your other devices use. It is checked on this iPhone and not sent anywhere." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe la frase de contraseña o la clave de recuperación que usan tus otros dispositivos. Se comprueba en este iPhone y no se envía a ningún sitio."
+          }
+        }
+      }
+    },
     "Enter the recovery words to save." : {
       "comment" : "Message from LocalPasswordKit; see KitText.translate.",
       "extractionState" : "manual",
@@ -1699,6 +1719,72 @@
         }
       }
     },
+    "Join" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unirme"
+          }
+        }
+      }
+    },
+    "Join my other devices" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unirme a mis otros dispositivos"
+          }
+        }
+      }
+    },
+    "Joined your other devices. %lld logins came from them." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Joined your other devices. %lld login came from them."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Joined your other devices. %lld logins came from them."
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Te uniste a tus otros dispositivos. Llegó %lld inicio de sesión de ellos."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Te uniste a tus otros dispositivos. Llegaron %lld inicios de sesión de ellos."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Te uniste a tus otros dispositivos. Llegaron %lld inicios de sesión de ellos."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Keep a copy off this iPhone" : {
       "localizations" : {
         "es" : {
@@ -2021,6 +2107,16 @@
         }
       }
     },
+    "No other device has synced to this folder yet." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ningún otro dispositivo ha sincronizado todavía con esta carpeta."
+          }
+        }
+      }
+    },
     "No passkey for this site is saved in Local Password." : {
       "localizations" : {
         "es" : {
@@ -2225,12 +2321,12 @@
         }
       }
     },
-    "Open a vault from the computer or Android app, sent by AirDrop, saved in Files, or sent over Wi-Fi." : {
+    "Open a vault from the computer or Android app, sent by AirDrop, saved in Files, or sent over Wi-Fi. Or join the vault your other devices share through a sync folder." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abre una bóveda de la computadora o de la app de Android, enviada por AirDrop, guardada en Archivos o enviada por Wi-Fi."
+            "value" : "Abre una bóveda de la computadora o de la app de Android, enviada por AirDrop, guardada en Archivos o enviada por Wi-Fi. O únete a la bóveda que tus otros dispositivos comparten con una carpeta de sincronización."
           }
         }
       }
@@ -2807,6 +2903,16 @@
         }
       }
     },
+    "Some files are still downloading from iCloud Drive. Try again in a minute." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Algunos archivos todavía se están descargando de iCloud Drive. Vuelve a intentarlo en un minuto."
+          }
+        }
+      }
+    },
     "Sort by" : {
       "localizations" : {
         "es" : {
@@ -3129,6 +3235,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Esa frase de contraseña o clave de recuperación no abrió el archivo de ningún otro dispositivo en la carpeta de sincronización."
+          }
+        }
+      }
+    },
+    "That passphrase or recovery key did not open the files in this folder." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esa frase de contraseña o clave de recuperación no abrió los archivos de esta carpeta."
           }
         }
       }
@@ -3551,6 +3667,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Esta copia de seguridad se hizo con otra frase de contraseña"
+          }
+        }
+      }
+    },
+    "This iPhone already has a vault. Choose sync folder in Settings to sync it with your other devices." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este iPhone ya tiene una bóveda. Usa Elegir carpeta de sincronización en Ajustes para sincronizarla con tus otros dispositivos."
           }
         }
       }

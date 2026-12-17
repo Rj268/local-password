@@ -66,6 +66,15 @@ public struct SyncOutcome {
     public var clamped = 0
 }
 
+/// A new device's vault, made from the device copies in a sync folder.
+public struct JoinResult {
+    /// The other devices' keys, with every copy sealed with them merged into its items.
+    public var vault: OpenVault
+    public var settings: SyncSettings
+    public var devices = 0
+    public var otherPassphrase = 0
+}
+
 /// The shared folder. A plain folder in tests; on iPhone, a folder chosen in Files.
 public protocol SyncStore {
     var available: Bool { get }
@@ -466,6 +475,60 @@ public enum FolderSync {
         outcome.conflicts = result.conflicts
         outcome.clamped = result.clamped
         return outcome
+    }
+
+    /// Opens the vault the other devices share in `store` with its passphrase or recovery key,
+    /// for a device that has no vault yet. The first device copy that `secret` opens gives the
+    /// key, so this device uses the same passphrase and recovery key as the others; every copy
+    /// sealed with that key is merged. Writes nothing: the caller saves the vault and the
+    /// settings, and the next sync publishes this device's copy. folder_sync.join_folder and
+    /// FolderSync.join on Android do the same.
+    public static func join(store: SyncStore, secret: String, now: String = Edits.utcNow()) throws -> JoinResult {
+        guard store.available else {
+            throw VaultError.invalid(
+                "The sync folder is missing. Check that the sync app is running, or choose the folder again.")
+        }
+        let names = store.names().sorted(by: Ordering.less).filter { isDeviceFile($0) }
+        var found: OpenVault?
+        var waiting = false
+        for name in names {
+            guard let blob = store.read(name, limit: maxSyncFile) else {
+                // iCloud Drive may not have downloaded it yet; CoordinatedSyncStore asked for it.
+                waiting = true
+                continue
+            }
+            guard let opened = try? Vault.openSealed(secret: secret, blob: blob),
+                  (try? decode(opened.plaintext)) != nil else { continue }
+            found = opened.vault
+            break
+        }
+        guard var vault = found else {
+            if names.isEmpty { throw VaultError.invalid("No other device has synced to this folder yet.") }
+            if waiting {
+                throw VaultError.invalid("Some files are still downloading from iCloud Drive. Try again in a minute.")
+            }
+            throw VaultError.invalid("That passphrase or recovery key did not open the files in this folder.")
+        }
+        var peers: [DeviceCopy] = []
+        var otherPassphrase = 0
+        for name in names {
+            guard let blob = store.read(name, limit: maxSyncFile) else { continue }
+            let raw: [UInt8]?
+            do {
+                raw = try Vault.sameKeyBytes(blob, vault)
+            } catch {
+                continue
+            }
+            guard let raw else {
+                otherPassphrase += 1
+                continue
+            }
+            if let copy = try? decode(raw) { peers.append(copy) }
+        }
+        let device = newDeviceId()
+        vault.items = try merge(local: [], base: nil, peers: peers, device: device, now: now).items
+        return JoinResult(vault: vault, settings: SyncSettings(device: device), devices: peers.count,
+                          otherPassphrase: otherPassphrase)
     }
 
     /// After the vault is replaced on purpose, merge without treating missing names as deleted.

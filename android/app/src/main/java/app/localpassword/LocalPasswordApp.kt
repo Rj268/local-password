@@ -206,6 +206,10 @@ private fun LocalPasswordContent(model: PasswordModel) {
     val chooseSyncFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
         if (uri != null) model.chooseSyncFolder(uri)
     }
+    val joinSyncFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
+        if (uri != null) model.chooseJoinFolder(uri)
+    }
+    val launchJoin = { joinSyncFolder.launch(null) }
     val exportVault = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
         val bytes = model.exportBytes() ?: return@rememberLauncherForActivityResult
@@ -294,9 +298,9 @@ private fun LocalPasswordContent(model: PasswordModel) {
                 model.section = it
             }, detailKey = model.selectedEntryName) {
                 if (model.section == "create") {
-                    CreatePane(model)
+                    CreatePane(model, onJoinDevices = launchJoin)
                 } else if (model.section == "saved") {
-                    SavedPane(model, onImportCsv = launchCsvImport)
+                    SavedPane(model, onImportCsv = launchCsvImport, onJoinDevices = launchJoin)
                 } else {
                     SettingsPane(
                         model,
@@ -309,6 +313,7 @@ private fun LocalPasswordContent(model: PasswordModel) {
                         },
                         onExport = { exportVault.launch("saved.vault") },
                         onChooseSyncFolder = { chooseSyncFolder.launch(null) },
+                        onJoinDevices = launchJoin,
                         onExportDiagnostics = { exportDiagnostics.launch("local-password-diagnostics.json") }
                     )
                 }
@@ -451,6 +456,16 @@ private fun LocalPasswordContent(model: PasswordModel) {
             error = model.error,
             onDismiss = { if (!model.busy) model.cancelVaultImport() }
         ) { phrase, _ -> model.unlockImportedVault(phrase) }
+    }
+    if (model.joiningFolder.isNotEmpty()) {
+        PassphraseDialog(
+            title = stringResource(R.string.join_devices_passphrase_title),
+            body = stringResource(R.string.join_devices_passphrase_body),
+            confirm = false,
+            busy = model.busy,
+            error = model.error,
+            onDismiss = { if (!model.busy) model.cancelJoinFolder() }
+        ) { phrase, _ -> model.joinFolder(phrase) }
     }
     if (model.askJoinPassphrase) {
         PassphraseDialog(
@@ -1421,6 +1436,7 @@ private fun SettingsPane(
     onExportCsv: () -> Unit,
     onExport: () -> Unit,
     onChooseSyncFolder: () -> Unit,
+    onJoinDevices: () -> Unit,
     onExportDiagnostics: () -> Unit
 ) {
     val resources = LocalResources.current
@@ -1629,8 +1645,14 @@ private fun SettingsPane(
                 horizontalArrangement = Arrangement.spacedBy(AppSpacing.small),
                 verticalArrangement = Arrangement.spacedBy(AppSpacing.small)
             ) {
-                PrimaryActionButton(stringResource(R.string.choose_sync_folder), enabled = !model.busy && model.hasVault()) {
-                    onChooseSyncFolder()
+                if (model.hasVault()) {
+                    PrimaryActionButton(stringResource(R.string.choose_sync_folder), enabled = !model.busy) {
+                        onChooseSyncFolder()
+                    }
+                } else {
+                    PrimaryActionButton(stringResource(R.string.join_my_other_devices), enabled = !model.busy) {
+                        onJoinDevices()
+                    }
                 }
                 PrimaryActionButton(stringResource(R.string.sync_now), enabled = !model.busy && model.syncing) { model.syncNow() }
                 PrimaryActionButton(stringResource(R.string.turn_off_sync), enabled = !model.busy && model.syncing) { model.turnOffSync() }

@@ -25,6 +25,7 @@ import json
 import os
 import re
 import secrets
+import sys
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -53,6 +54,9 @@ FILE_SUFFIX = ".lpsync"
 # "local-password-0123456789abcdef (conflicted copy).lpsync" or Syncthing's
 # ".sync-conflict-<date>-<id>" part; they are read like any other device's file.
 FILE_PATTERN = re.compile(r"^local-password-([0-9a-f]{16})[^/\\]*\.lpsync$")
+# macOS 12 and 13 show an iCloud Drive file that is not downloaded yet as a hidden
+# ".<name>.icloud" placeholder; the file itself appears once it is downloaded.
+CLOUD_PLACEHOLDER = re.compile(r"^\.(local-password-[0-9a-f]{16}[^/\\]*\.lpsync)\.icloud$")
 MAX_SYNC_FILE = 32 * 1024 * 1024
 DELETION_DAYS = 180
 MAX_DELETIONS = 5000
@@ -109,6 +113,8 @@ class SyncOutcome:
     wrote: bool = False
     conflicts: int = 0
     clamped: int = 0
+    # Device files iCloud Drive has not downloaded yet (asked to download; read next time).
+    waiting: int = 0
 
 
 @dataclass
@@ -468,6 +474,45 @@ def peer_files(folder: Path, device: str) -> list[Path]:
     return [folder / name for name in names if FILE_PATTERN.match(name) and name != own]
 
 
+def cloud_placeholders(folder: Path) -> list[Path]:
+    """Device files in [folder] that iCloud Drive lists but has not downloaded, by their real path."""
+    try:
+        names = sorted(entry.name for entry in os.scandir(folder))
+    except OSError:
+        return []
+    found = (CLOUD_PLACEHOLDER.match(name) for name in names)
+    return [folder / match.group(1) for match in found if match and match.group(1) not in names]
+
+
+def _start_cloud_downloads(paths: list[Path]) -> None:
+    """Ask macOS to download [paths] from iCloud Drive. Local only: iCloud Drive itself fetches them."""
+    import ctypes
+
+    import macos_objc
+
+    objc = macos_objc.load()
+    if objc is None:
+        return
+    pointer = ctypes.c_void_p
+    with objc.pool():
+        manager = objc.send(objc.cls("NSFileManager"), "defaultManager")
+        for path in paths:
+            url = objc.send(objc.cls("NSURL"), "fileURLWithPath:", objc.string(str(path)), argtypes=[pointer])
+            objc.send(manager, "startDownloadingUbiquitousItemAtURL:error:", url, None,
+                      restype=ctypes.c_bool, argtypes=[pointer, pointer])
+
+
+def request_cloud_downloads(folder: Path) -> int:
+    """Start downloading device files that are still iCloud placeholders. Returns how many there are."""
+    waiting = cloud_placeholders(folder)
+    if waiting and sys.platform == "darwin":
+        try:
+            _start_cloud_downloads(waiting)
+        except (OSError, AttributeError, TypeError):
+            pass
+    return len(waiting)
+
+
 def sync_folder(
     folder: Path,
     settings: SyncSettings,
@@ -506,6 +551,7 @@ def plan_sync(
     if folder.is_symlink() or not folder.is_dir():
         raise ValueError(_("The sync folder is missing. Check that the sync app is running, or choose the folder again."))
     now = now or utc_now()
+    waiting = request_cloud_downloads(folder)
     device = settings.device or new_device_id()
     own_path = folder / file_name(device)
     own_blob = _read(own_path)
@@ -594,6 +640,7 @@ def plan_sync(
         wrote=publish,
         conflicts=result.conflicts,
         clamped=result.clamped,
+        waiting=waiting,
     )
     blob = seal_bytes(material, encode_copy(result.copy)) if publish else None
     return SyncPlan(outcome, own_path, blob, stale if stale is not None and stale_merged else None)
@@ -635,3 +682,59 @@ def unlock_other_copy(folder: Path, settings: SyncSettings, material, secret: st
             continue
         return other
     return None
+
+
+@dataclass(frozen=True)
+class JoinResult:
+    """A new device's vault, made from the device copies in a sync folder."""
+
+    material: object
+    items: list[SavedPassword]
+    settings: SyncSettings
+    devices: int
+    other_passphrase: int = 0
+    waiting: int = 0
+
+
+def join_folder(folder: Path, secret: str, *, now: str | None = None) -> JoinResult:
+    """Open the vault the other devices share in [folder] with its passphrase or recovery key.
+
+    For a device that has no vault yet. The first device copy that [secret] opens
+    gives the key, so this device uses the same passphrase and recovery key as the
+    others; every copy sealed with that key is merged into the list returned. Writes
+    nothing: the caller saves the vault, stores the settings, and the next sync
+    publishes this device's copy. Raises ValueError when no copy opens.
+    """
+    if folder.is_symlink() or not folder.is_dir():
+        raise ValueError(_("The sync folder is missing. Check that the sync app is running, or choose the folder again."))
+    waiting = request_cloud_downloads(folder)
+    candidates = peer_files(folder, "")
+    material = None
+    for path in candidates:
+        blob = _read(path)
+        if blob is None:
+            continue
+        try:
+            found, raw = open_sealed_bytes(secret, blob)
+            decode_copy(raw)
+        except ValueError:
+            continue
+        material = found
+        break
+    if material is None:
+        still_coming = (
+            " " + _("Some files are still downloading from iCloud Drive. Try again in a minute.") if waiting else ""
+        )
+        if not candidates:
+            raise ValueError(_("No other device has synced to this folder yet.") + still_coming)
+        raise ValueError(_("That passphrase or recovery key did not open the files in this folder.") + still_coming)
+    plan = plan_sync(folder, SyncSettings(str(folder), new_device_id(), ""), material, [], now=now)
+    outcome = plan.outcome
+    return JoinResult(
+        material,
+        outcome.items or [],
+        SyncSettings(str(folder), outcome.settings.device, ""),
+        outcome.devices,
+        outcome.other_passphrase,
+        outcome.waiting,
+    )

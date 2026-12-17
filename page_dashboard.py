@@ -96,6 +96,15 @@ class DashboardPage:
         self.dashboard_import.set_no_show_all(True)
         self.dashboard_import.connect("clicked", self.on_import_csv)
         actions.pack_start(self.dashboard_import, False, False, 0)
+        self.dashboard_join = gtk.Button(label=_("Join my other devices"))
+        self.dashboard_join.get_style_context().add_class("secondary")
+        self.dashboard_join.set_no_show_all(True)
+        self.dashboard_join.set_tooltip_text(
+            _("Already use Local Password on another device that syncs through a folder? "
+              "Get the same vault here.")
+        )
+        self.dashboard_join.connect("clicked", self.on_join_devices)
+        actions.pack_start(self.dashboard_join, False, False, 0)
         page.pack_start(actions, False, False, 0)
 
         self._build_setup_card(page)
@@ -257,6 +266,7 @@ class DashboardPage:
             self.dashboard_stats.hide()
             self.dashboard_open_saved.hide()
             self.dashboard_import.hide()
+            self.dashboard_join.hide()
             self.dashboard_recent_label.hide()
             self.dashboard_empty.hide()
             self.dashboard_recent.hide()
@@ -284,12 +294,14 @@ class DashboardPage:
             )
             self.dashboard_empty.show()
             self.dashboard_import.show()
+            self.dashboard_join.set_visible(not vault_path().is_file())
             self.dashboard_recent_label.hide()
             self.dashboard_recent.hide()
             self.setup_card.hide()
             self.checkup_card.hide()
             return
         self.dashboard_import.hide()
+        self.dashboard_join.hide()
         weak_count, reuse_count, stale_count, breached_count, attention_count = (
             password_health_summary(self.saved, breach_counts=self.breach_counts)
         )

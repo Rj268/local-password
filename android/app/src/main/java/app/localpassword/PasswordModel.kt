@@ -790,6 +790,9 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         internal set
     var askJoinPassphrase by mutableStateOf(false)
     var pendingJoin by mutableStateOf<OpenVault?>(null)
+
+    /** The sync folder a phone with no vault is joining, while its passphrase is asked. */
+    var joiningFolder by mutableStateOf("")
         internal set
     internal var folderSettings = loadFolderSettings()
     internal var folderSyncing = false

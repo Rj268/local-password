@@ -108,7 +108,9 @@ internal val VAULT_TEXT: Map<String, Int> = mapOf(
     "A synced copy was made by a newer version of Local Password. Update this device." to R.string.vault_a_synced_copy_was_made_by_a_newer,
     "Unlock the vault and add a recovery key before syncing it." to R.string.vault_unlock_the_vault_and_add_a_recovery_key,
     "The sync folder is missing. Check that the sync app is running, or choose the folder again." to
-        R.string.vault_the_sync_folder_is_missing
+        R.string.vault_the_sync_folder_is_missing,
+    "No other device has synced to this folder yet." to R.string.vault_no_other_device_has_synced,
+    "That passphrase or recovery key did not open the files in this folder." to R.string.vault_passphrase_did_not_open_folder
 )
 
 // Keyed by the singular English text.

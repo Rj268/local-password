@@ -196,6 +196,46 @@ final class FolderSyncTests: XCTestCase {
                                                 secret: "wrong passphrase"))
     }
 
+    func testAPhoneWithNoVaultJoinsTheOtherDevices() throws {
+        let key = try opened()
+        let a = Device([SavedPassword(name: "Email", password: "e", modified: stamp(1))], id("a"), key, folder)
+        let b = Device([SavedPassword(name: "Bank", password: "b", modified: stamp(2))], id("b"), key, folder)
+        try a.sync(1)
+        try b.sync(2)
+        try a.sync(3)
+        try Device([SavedPassword(name: "Secret", password: "x")], id("d"), try opened("another passphrase"), folder)
+            .sync(4)
+        let store = DirectorySyncStore(folder: folder)
+
+        let empty = folder.appendingPathComponent("empty")
+        try FileManager.default.createDirectory(at: empty, withIntermediateDirectories: true)
+        XCTAssertThrowsError(try FolderSync.join(store: DirectorySyncStore(folder: empty), secret: "shared passphrase")) {
+            XCTAssertEqual(($0 as? VaultError)?.message, "No other device has synced to this folder yet.")
+        }
+        XCTAssertThrowsError(try FolderSync.join(store: store, secret: "wrong passphrase")) {
+            XCTAssertEqual(($0 as? VaultError)?.message,
+                           "That passphrase or recovery key did not open the files in this folder.")
+        }
+
+        for secret in ["shared passphrase", "  ONE two three four five six seven EIGHT "] {
+            let joined = try FolderSync.join(store: store, secret: secret, now: stamp(10))
+            XCTAssertEqual(joined.vault.dataKey, key.dataKey)
+            XCTAssertEqual(joined.vault.passphraseWrap, key.passphraseWrap)
+            XCTAssertEqual(joined.vault.items.map(\.name).sorted(), ["Bank", "Email"])
+            XCTAssertEqual(joined.devices, 2)
+            XCTAssertEqual(joined.otherPassphrase, 1)
+            XCTAssertEqual(joined.settings.written, "")
+            XCTAssertNotNil(joined.settings.device.range(of: "^[0-9a-f]{16}$", options: .regularExpression))
+        }
+
+        let joined = try FolderSync.join(store: store, secret: "shared passphrase", now: stamp(10))
+        let shop = SavedPassword(name: "Shop", password: "s", modified: stamp(11))
+        let c = Device(joined.vault.items + [shop], joined.settings.device, joined.vault, folder)
+        XCTAssertEqual(try c.sync(11).removed, 0)
+        try a.sync(12)
+        XCTAssertEqual(a.items.map(\.name).sorted(), ["Bank", "Email", "Shop"])
+    }
+
     func testAReplacedVaultMergesAndASharedDeviceNameSplits() throws {
         let key = try opened()
         let start = [SavedPassword(name: "Email", password: "one"), SavedPassword(name: "Bank", password: "b")]
