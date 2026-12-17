@@ -52,6 +52,7 @@ files = [
     "passkey_requests.py",
     "folder_sync.py",
     "wifi_sync_protocol.py",
+    "wifi_sync.py",
     "vault_sync.py",
     "browser_bridge.py",
     "i18n.py",

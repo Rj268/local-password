@@ -62,7 +62,27 @@ class PrivacyPolicyTests(unittest.TestCase):
         network = re.compile(r"urllib\.request|http\.client|^import (socket|ssl)|^from (socket|ssl) import"
                              r"|^(import|from) (requests|httpx|aiohttp|websockets)\b", re.MULTILINE)
         users = {path.name for path in ROOT.glob("*.py") if network.search(path.read_text(encoding="utf-8"))}
-        self.assertEqual(users, {"breach_check.py", "update_check.py", "vault_sync.py"})
+        # Sync over Wi-Fi (wifi_sync.py) talks to the user's own devices on the local network.
+        self.assertEqual(users, {"breach_check.py", "update_check.py", "vault_sync.py", "wifi_sync.py"})
+
+    def test_wifi_sync_stays_on_the_local_network(self) -> None:
+        # Wi-Fi sync names no host, URL or internet address, and refuses every address
+        # outside the local network ranges.
+        import re
+
+        import wifi_sync
+
+        for name in ("wifi_sync.py", "wifi_sync_protocol.py", "wifi_discovery.py"):
+            path = ROOT / name
+            if not path.exists():
+                continue
+            source = path.read_text(encoding="utf-8")
+            self.assertNotRegex(source, r"https?://|\.(com|org|net|io)\b", name)
+            for address in re.findall(r"\b\d{1,3}(?:\.\d{1,3}){3}\b", source):
+                self.assertTrue(address.startswith(("10.", "172.16.", "192.168.", "169.254.", "127.", "192.0.2.")), address)
+        for address in ("8.8.8.8", "1.1.1.1", "100.64.0.1", "2001:4860::1"):
+            self.assertFalse(wifi_sync.is_local_address(address, allow_loopback=True), address)
+        self.assertIn("Sync over Wi-Fi", text("PRIVACY.md"))
 
     def test_only_the_known_iphone_files_use_the_network(self) -> None:
         import re

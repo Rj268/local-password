@@ -6,7 +6,7 @@ the vectors that the Android and iPhone apps share
 (android/vault/src/test/resources/wifi_sync_vectors.json). See docs/WIFI_SYNC.md.
 
 Handshake: Noise NNpsk0 with X25519, AES-GCM and SHA-256
-(https://noiseprotocol.org/noise.html, revision 34), the sync key as the
+(the Noise Protocol Framework, revision 34), the sync key as the
 pre-shared key. Transport: records of one type byte, a 4-byte big-endian body
 length and the body, cut into Noise transport messages of at most 65535 bytes,
 each sent after a 2-byte big-endian length.
@@ -41,7 +41,7 @@ MAX_MESSAGE = 65535
 MAX_CHUNK = MAX_MESSAGE - TAG_OVERHEAD
 HEADER_BYTES = 5
 
-# Record types, in the order a sync sends them. See exchange_plan().
+# Record types. wifi_sync.run_session sends them in this order.
 RECORD_INVENTORY = 1
 RECORD_WANT = 2
 RECORD_COPY = 3
