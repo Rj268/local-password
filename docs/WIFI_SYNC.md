@@ -1,6 +1,6 @@
 # Sync over Wi-Fi (design)
 
-Status: proposal, not built. This document is for review before any code is
+Status: design agreed, not built. This document is for review before any code is
 written. It says how devices that share one vault could keep it in step over
 the home network, with no sync folder, no sync app and no internet.
 
@@ -192,7 +192,7 @@ Phase 1 ships Wi-Fi sync on its own; using both together is phase 2.
 It is a larger feature than Join: new network code in every app. It would fit
 1.40.0, after 1.39.0 ships.
 
-## Decisions for the maintainer
+## Decisions
 
 1. **How devices find each other: decided, Bonjour through each system's own
    service.** The maintainer chose the most secure option:
@@ -213,9 +213,7 @@ It is a larger feature than Join: new network code in every app. It would fit
    - Not chosen: the `zeroconf` Python package (a new dependency that would
      read raw network packets inside the app) and UDP broadcast (the iPhone
      would need Apple's multicast entitlement).
-2. **Off by default (recommended)**, or on for devices that already sync with
-   a folder.
-3. **Pass on other devices' copies (recommended)**, or exchange only each
-   device's own copy, which is simpler but needs every pair of devices to
-   meet.
-4. **Release**: 1.40.0 (recommended), or hold 1.39.0 for it.
+2. **Decided: off by default.** Each device turns it on in Settings.
+3. **Decided: devices pass on other devices' copies**, so changes reach
+   devices that are never on the network at the same time.
+4. **Decided: 1.40.0**, after 1.39.0 ships.
