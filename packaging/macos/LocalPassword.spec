@@ -23,7 +23,7 @@ for distribution in ('PyGObject', 'pycairo', 'cryptography', 'pyperclip'):
 a = Analysis(
     [str(root / 'packaging/macos/launcher.py')],
     pathex=[str(root)], binaries=[], datas=datas,
-    hiddenimports=['password_app', 'vault_sync', 'folder_sync', 'wifi_sync_protocol', 'wifi_sync', 'wifi_discovery', 'vault_model', 'vault_store', 'preferences',
+    hiddenimports=['password_app', 'vault_sync', 'folder_sync', 'wifi_sync_protocol', 'wifi_sync', 'wifi_discovery', 'wifi_join', 'vault_model', 'vault_store', 'preferences',
                    'vault_entries', 'generation', 'ui_common', 'page_generator', 'page_dashboard', 'page_vault', 'page_settings', 'page_sync',
                    'vault_health', 'breach_check', 'update_check', 'crash_log', 'activity_log', 'vault_checkup', 'store_package', 'totp', 'recovery_words', 'passkeys', 'passkey_signing', 'passkey_sites', 'passkey_requests', 'browser_bridge', 'macos_objc', 'system_logins', 'desktop_biometrics', 'system_lock',
                    'browser_native', 'browser_setup', 'i18n', 'theme', 'random_password_generator',
@@ -68,4 +68,4 @@ app = BUNDLE(coll, name='Local Password.app',
                          'Send or receive your encrypted vault, and sync it with your own devices, on the same Wi-Fi.',
                          # Sync over Wi-Fi announces and finds devices with this Bonjour type
                          # (wifi_sync_protocol.SERVICE_TYPE); macOS blocks types not listed here.
-                         'NSBonjourServices': ['_localpassword._tcp']})
+                         'NSBonjourServices': ['_localpassword._tcp', '_lpjoin._tcp']})

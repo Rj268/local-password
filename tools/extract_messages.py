@@ -34,6 +34,7 @@ SOURCES = (
     "recovery_words.py",
     "browser_bridge.py",
     "vault_sync.py",
+    "wifi_join.py",
     "browser_native.py",
     "folder_sync.py",
     "vault_checkup.py",

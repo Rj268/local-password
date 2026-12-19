@@ -1281,6 +1281,14 @@ class SettingsPage:
         self.wifi_status.set_line_wrap(True)
         self.wifi_status.get_style_context().add_class("hint")
         wifi.pack_start(self.wifi_status, False, False, 0)
+        self.add_device_button = gtk.Button(label=_("Add a device"))
+        self.add_device_button.get_style_context().add_class("secondary")
+        self.add_device_button.set_halign(gtk.Align.START)
+        self.add_device_button.set_tooltip_text(
+            _("Give a new phone or computer this vault over Wi-Fi with a 6-digit code. Sync over Wi-Fi then keeps them in step.")
+        )
+        self.add_device_button.connect("clicked", self.on_add_device)
+        wifi.pack_start(self.add_device_button, False, False, 0)
         page.pack_start(wifi, False, False, 0)
 
         folder = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=10)

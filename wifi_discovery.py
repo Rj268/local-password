@@ -9,6 +9,8 @@ page says so. See docs/WIFI_SYNC.md, decision 1.
 
 Each device announces a random instance name of the type _localpassword._tcp,
 its port, and a TXT record with "n" (the beacon nonce) and "t" (the beacon tag).
+Join over Wi-Fi uses the type _lpjoin._tcp the same way, with a random "n" and an
+empty tag. start() with port 0 only listens: it announces nothing.
 """
 
 from __future__ import annotations
@@ -24,6 +26,7 @@ import wifi_sync_protocol as protocol
 from wifi_sync import Discovery, Peer
 
 SERVICE_TYPE = protocol.SERVICE_TYPE
+JOIN_SERVICE_TYPE = protocol.JOIN_SERVICE_TYPE
 Found = Callable[[Peer], None]
 Lost = Callable[[str], None]
 
@@ -95,8 +98,9 @@ LOCAL_ONLY = 0xFFFFFFFF
 class MacDiscovery(Discovery):
     """mDNSResponder through dns_sd, with its answers delivered on a serial dispatch queue (as in the iPhone app)."""
 
-    def __init__(self, interface: int = 0) -> None:
+    def __init__(self, interface: int = 0, service_type: str = SERVICE_TYPE) -> None:
         self.interface = interface
+        self.service_type = service_type
         lib = ctypes.CDLL("/usr/lib/libSystem.B.dylib")
         self.lib = lib
         vp, u32, i32, cp = ctypes.c_void_p, ctypes.c_uint32, ctypes.c_int32, ctypes.c_char_p
@@ -174,32 +178,34 @@ class MacDiscovery(Discovery):
         self.queue = self.lib.dispatch_queue_create(b"app.localpassword.wifi-bonjour", None)
         if not self.queue:
             raise OSError("No dispatch queue for Bonjour")
-        record = encode_txt(txt)
-        buffer = ctypes.create_string_buffer(record, len(record))
-        registered = self.RegisterReply(self._registered)
         browsed = self.BrowseReply(self._browsed)
-        self.keep += [buffer, registered, browsed]
-        ref = ctypes.c_void_p()
-        error = self.lib.DNSServiceRegister(
-            ctypes.byref(ref),
-            0,
-            self.interface,
-            self.own.encode(),
-            SERVICE_TYPE.encode(),
-            None,
-            None,
-            socket.htons(port),
-            len(record),
-            ctypes.cast(buffer, ctypes.c_void_p),
-            registered,
-            None,
-        )
-        if error or not self._attach(ref):
-            self.stop()
-            raise OSError(f"DNSServiceRegister failed ({error})")
+        self.keep.append(browsed)
+        if port:
+            record = encode_txt(txt)
+            buffer = ctypes.create_string_buffer(record, len(record))
+            registered = self.RegisterReply(self._registered)
+            self.keep += [buffer, registered]
+            ref = ctypes.c_void_p()
+            error = self.lib.DNSServiceRegister(
+                ctypes.byref(ref),
+                0,
+                self.interface,
+                self.own.encode(),
+                self.service_type.encode(),
+                None,
+                None,
+                socket.htons(port),
+                len(record),
+                ctypes.cast(buffer, ctypes.c_void_p),
+                registered,
+                None,
+            )
+            if error or not self._attach(ref):
+                self.stop()
+                raise OSError(f"DNSServiceRegister failed ({error})")
         browser = ctypes.c_void_p()
         error = self.lib.DNSServiceBrowse(
-            ctypes.byref(browser), 0, self.interface, SERVICE_TYPE.encode(), None, browsed, None
+            ctypes.byref(browser), 0, self.interface, self.service_type.encode(), None, browsed, None
         )
         if error or not self._attach(browser):
             self.stop()
@@ -296,7 +302,8 @@ _DNS_TYPE_PTR = 12
 class WindowsDiscovery(Discovery):
     """The DNS-SD functions of Windows 10 and later; Windows calls back on its own threads."""
 
-    def __init__(self) -> None:
+    def __init__(self, service_type: str = SERVICE_TYPE) -> None:
+        self.service_type = service_type
         dns = ctypes.WinDLL("dnsapi")  # type: ignore[attr-defined]
         functype = ctypes.WINFUNCTYPE  # type: ignore[attr-defined]
         self.dns = dns
@@ -407,10 +414,23 @@ class WindowsDiscovery(Discovery):
         self.stopped = False
 
     def start(self, port, txt, found, lost) -> None:
+        self.found, self.lost = found, lost
+        self.own = f"{instance_name()}.{self.service_type}.local"
+        if port:
+            self._register(port, txt)
+        browsed = self.Browsed(self._browsed)
+        browse = self.BrowseRequest(1, 0, f"{self.service_type}.local", browsed, None)
+        cancel = self.Cancel()
+        self.keep += [browsed, browse, cancel]
+        status = self.dns.DnsServiceBrowse(ctypes.byref(browse), ctypes.byref(cancel))
+        if status != _DNS_REQUEST_PENDING:
+            self.stop()
+            raise OSError(f"DnsServiceBrowse failed ({status})")
+        self.browse_cancel = cancel
+
+    def _register(self, port: int, txt: dict[str, str]) -> None:
         from vault_sync import lan_addresses
 
-        self.found, self.lost = found, lost
-        self.own = f"{instance_name()}.{SERVICE_TYPE}.local"
         keys = (ctypes.c_wchar_p * len(txt))(*txt.keys())
         values = (ctypes.c_wchar_p * len(txt))(*txt.values())
         addresses = lan_addresses()
@@ -428,14 +448,6 @@ class WindowsDiscovery(Discovery):
         if status != _DNS_REQUEST_PENDING:
             raise OSError(f"DnsServiceRegister failed ({status})")
         self.register = request
-        browsed = self.Browsed(self._browsed)
-        browse = self.BrowseRequest(1, 0, f"{SERVICE_TYPE}.local", browsed, None)
-        cancel = self.Cancel()
-        self.keep += [browsed, browse, cancel]
-        status = self.dns.DnsServiceBrowse(ctypes.byref(browse), ctypes.byref(cancel))
-        if status != _DNS_REQUEST_PENDING:
-            raise OSError(f"DnsServiceBrowse failed ({status})")
-        self.browse_cancel = cancel
 
     def _browsed(self, status, _context, records) -> None:
         if status or not records:
@@ -503,9 +515,10 @@ _PROTO_INET = 0
 class AvahiDiscovery(Discovery):
     """Avahi's D-Bus API. Its signals arrive on the GLib main loop of the thread that started it."""
 
-    def __init__(self) -> None:
+    def __init__(self, service_type: str = SERVICE_TYPE) -> None:
         import gi
 
+        self.service_type = service_type
         gi.require_version("Gio", "2.0")
         from gi.repository import Gio, GLib
 
@@ -544,20 +557,24 @@ class AvahiDiscovery(Discovery):
         self.subscription = self.bus.signal_subscribe(
             _AVAHI, f"{_AVAHI}.ServiceBrowser", None, None, None, self.Gio.DBusSignalFlags.NONE, self._signal
         )
-        (self.group,) = self._call("/", f"{_AVAHI}.Server", "EntryGroupNew", None, "(o)")
-        record = [f"{key}={value}".encode("ascii") for key, value in txt.items()]
-        self._call(
-            self.group,
-            f"{_AVAHI}.EntryGroup",
-            "AddService",
-            GLib.Variant("(iiussssqaay)", (_IF_UNSPEC, _PROTO_INET, 0, self.own, SERVICE_TYPE, "", "", port, record)),
-        )
-        self._call(self.group, f"{_AVAHI}.EntryGroup", "Commit", None)
+        if port:
+            (self.group,) = self._call("/", f"{_AVAHI}.Server", "EntryGroupNew", None, "(o)")
+            record = [f"{key}={value}".encode("ascii") for key, value in txt.items()]
+            self._call(
+                self.group,
+                f"{_AVAHI}.EntryGroup",
+                "AddService",
+                GLib.Variant(
+                    "(iiussssqaay)",
+                    (_IF_UNSPEC, _PROTO_INET, 0, self.own, self.service_type, "", "", port, record),
+                ),
+            )
+            self._call(self.group, f"{_AVAHI}.EntryGroup", "Commit", None)
         (self.browser,) = self._call(
             "/",
             f"{_AVAHI}.Server",
             "ServiceBrowserNew",
-            GLib.Variant("(iissu)", (_IF_UNSPEC, _PROTO_INET, SERVICE_TYPE, "", 0)),
+            GLib.Variant("(iissu)", (_IF_UNSPEC, _PROTO_INET, self.service_type, "", 0)),
             "(o)",
         )
 
@@ -614,14 +631,14 @@ class AvahiDiscovery(Discovery):
             self.subscription = 0
 
 
-def system_discovery() -> Discovery:
+def system_discovery(service_type: str = SERVICE_TYPE) -> Discovery:
     """The Bonjour service of this system, or one that says why there is none."""
     try:
         if sys.platform == "darwin":
-            return MacDiscovery()
+            return MacDiscovery(service_type=service_type)
         if sys.platform == "win32":
-            return WindowsDiscovery()
-        return AvahiDiscovery()
+            return WindowsDiscovery(service_type)
+        return AvahiDiscovery(service_type)
     except (OSError, AttributeError, ImportError, ValueError) as exc:
         return Unavailable(str(exc))
     except Exception as exc:  # GLib.Error when the system bus is missing

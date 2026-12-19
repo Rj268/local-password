@@ -9,6 +9,7 @@ from pathlib import Path
 
 import folder_sync
 import vault_sync
+import wifi_join
 import wifi_sync
 from i18n import _, ngettext
 from ui_common import set_accessible_name
@@ -465,9 +466,147 @@ class SyncPage:
         if vault_path().is_file():
             self._folder_note(_("This computer already has a vault. Choose sync folder to sync it with your other devices."))
             return
-        chosen = self._choose_folder(_("Choose the sync folder your other devices use"))
-        if chosen is not None:
-            self.join_sync_folder(chosen)
+        gtk = self.gtk
+        dialog = gtk.Dialog(title=_("Join my other devices"), transient_for=self.window, modal=True)
+        self._match_dialog(dialog)
+        dialog.add_button(_("Cancel"), gtk.ResponseType.CANCEL)
+        dialog.add_button(_("With a sync folder"), 2)
+        dialog.add_button(_("Over Wi-Fi"), 1)
+        dialog.set_default_response(1)
+        content = dialog.get_content_area()
+        for side in ("top", "bottom", "start", "end"):
+            getattr(content, f"set_margin_{side}")(16)
+        label = gtk.Label(
+            label=_(
+                "Over Wi-Fi: on a device that has your vault, choose Add a device in Settings, then type "
+                "the 6-digit code it shows. With a sync folder: choose the folder your other devices "
+                "share through Syncthing, Dropbox, iCloud Drive or a similar app."
+            ),
+            xalign=0,
+        )
+        label.set_line_wrap(True)
+        label.set_max_width_chars(48)
+        content.pack_start(label, False, False, 0)
+        dialog.show_all()
+        response = dialog.run()
+        dialog.destroy()
+        if response == 1:
+            self.on_join_over_wifi()
+        elif response == 2:
+            chosen = self._choose_folder(_("Choose the sync folder your other devices use"))
+            if chosen is not None:
+                self.join_sync_folder(chosen)
+
+    def on_join_over_wifi(self, *_args) -> None:
+        """Get the vault from a device showing Add a device, with only its code."""
+        import wifi_discovery
+        from gi.repository import GLib
+
+        gtk = self.gtk
+        dialog = gtk.Dialog(title=_("Join over Wi-Fi"), transient_for=self.window, modal=True)
+        self._match_dialog(dialog)
+        dialog.add_button(_("Cancel"), gtk.ResponseType.CANCEL)
+        dialog.add_button(_("Join"), gtk.ResponseType.OK)
+        dialog.set_default_response(gtk.ResponseType.OK)
+        content = dialog.get_content_area()
+        content.set_spacing(8)
+        for side in ("top", "bottom", "start", "end"):
+            getattr(content, f"set_margin_{side}")(16)
+        label = gtk.Label(
+            label=_(
+                "On a device that has your vault, open Settings and choose Add a device. Type the code it "
+                "shows. Both devices need the same Wi-Fi. The passphrase is not sent."
+            ),
+            xalign=0,
+        )
+        label.set_line_wrap(True)
+        label.set_max_width_chars(42)
+        content.pack_start(label, False, False, 0)
+        code_entry = gtk.Entry()
+        code_entry.set_placeholder_text(_("6-digit code"))
+        code_entry.set_max_length(6)
+        set_accessible_name(code_entry, _("6-digit code"))
+        content.pack_start(code_entry, False, False, 0)
+        problem = gtk.Label(label="", xalign=0)
+        problem.set_line_wrap(True)
+        problem.get_style_context().add_class("danger")
+        content.pack_start(problem, False, False, 0)
+        dialog.show_all()
+        code_entry.grab_focus()
+        code_entry.connect("activate", lambda *_args: dialog.response(gtk.ResponseType.OK))
+        while True:
+            if dialog.run() != gtk.ResponseType.OK:
+                dialog.destroy()
+                return
+            try:
+                code = vault_sync.normalize_code(code_entry.get_text())
+            except ValueError as exc:
+                problem.set_text(str(exc))
+                continue
+            dialog.destroy()
+            break
+        self._joined_note(_("Looking for the device that shows the code."))
+
+        def work() -> None:
+            try:
+                blob = wifi_join.join_vault(
+                    code, lambda: wifi_discovery.system_discovery(wifi_discovery.JOIN_SERVICE_TYPE)
+                )
+            except ValueError as exc:
+                GLib.idle_add(self._joined_note, str(exc))
+                return
+            GLib.idle_add(self._joined_over_wifi, blob)
+
+        threading.Thread(target=work, name="wifi-join", daemon=True).start()
+
+    def _joined_note(self, text: str) -> bool:
+        self._folder_note(text)
+        self._sync_note(text)
+        return False
+
+    def _joined_over_wifi(self, blob: bytes) -> bool:
+        self._apply_received(blob)
+        material = getattr(self, "vault_key", None)
+        if vault_path().is_file() and not self.locked and material is not None and material.recovery_wrap:
+            self._turn_on_wifi_sync()
+            self._joined_note(_("This computer has joined your other devices. Sync over Wi-Fi is on."))
+        return False
+
+    def _turn_on_wifi_sync(self) -> None:
+        """Switch on Sync over Wi-Fi as if the person had; its handler checks and starts it."""
+        button = getattr(self, "wifi_sync_button", None)
+        if button is not None and not button.get_active():
+            button.set_active(True)
+
+    def on_add_device(self, *_args) -> None:
+        """Offer the vault to a new device that types the code, found without an address."""
+        self._note_activity()
+        import wifi_discovery
+
+        path = vault_path()
+        if not path.is_file():
+            self._wifi_note(_("Save a password on this computer first."))
+            return
+        try:
+            offer = wifi_join.DeviceOffer(
+                path.read_bytes(), wifi_discovery.system_discovery(wifi_discovery.JOIN_SERVICE_TYPE)
+            )
+            offer.start()
+        except (OSError, ValueError) as exc:
+            self._wifi_note(str(exc) or _("Could not offer the vault on this network."))
+            return
+        text = _(
+            "On the new device, choose Join my other devices, then Over Wi-Fi, and enter this code. "
+            "Both devices need the same Wi-Fi. The passphrase stays on this computer."
+        )
+        if not offer.announced:
+            text = wifi_join.bonjour_missing()
+        sent = self._show_offer(offer, title=_("Add a device"), text=text, show_where=not offer.announced)
+        if sent:
+            self._turn_on_wifi_sync()
+            self._wifi_note(
+                _("The vault was sent. When the new device unlocks it, Sync over Wi-Fi keeps them in step.")
+            )
 
     def join_sync_folder(self, folder: Path) -> bool:
         """Make this computer's vault from the device files in [folder], with their passphrase.
@@ -692,11 +831,17 @@ class SyncPage:
             return
         self._show_offer(offer)
 
-    def _show_offer(self, offer: vault_sync.VaultOffer) -> None:
+    def _show_offer(
+        self,
+        offer: vault_sync.VaultOffer | wifi_join.DeviceOffer,
+        title: str | None = None,
+        text: str | None = None,
+        show_where: bool = True,
+    ) -> bool:
         from gi.repository import GLib
 
         gtk = self.gtk
-        dialog = gtk.Dialog(title=_("Send vault"), transient_for=self.window, modal=True)
+        dialog = gtk.Dialog(title=title or _("Send vault"), transient_for=self.window, modal=True)
         self._match_dialog(dialog)
         # Sending reads only the encrypted file, so an idle lock may happen underneath.
         dialog._lp_lock_safe = True
@@ -708,7 +853,8 @@ class SyncPage:
         content.set_margin_end(16)
         content.set_spacing(8)
         label = gtk.Label(
-            label=(
+            label=text
+            or (
                 _("On the other device, choose Receive vault and enter this code. "
                 "Both devices need the same Wi-Fi. The passphrase stays on this computer. "
                 "The first time, Windows may ask to allow this app on private networks.")
@@ -722,7 +868,7 @@ class SyncPage:
         code.set_selectable(True)
         code.get_style_context().add_class("pairing-code")
         content.pack_start(code, False, False, 0)
-        where = offer.where()
+        where = offer.where() if show_where else ""
         if where:
             address = gtk.Label(
                 label=_("On the other device, pick this address: {where}").format(where=where),
@@ -760,6 +906,7 @@ class SyncPage:
             self._sync_note(problem)
         else:
             self._sync_note(_("The offer was cancelled. Nothing was sent."))
+        return sent
 
     def on_receive_vault(self, *_args) -> None:
         """Pull an encrypted vault from a device that is offering one."""

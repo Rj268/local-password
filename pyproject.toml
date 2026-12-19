@@ -54,6 +54,7 @@ files = [
     "wifi_sync_protocol.py",
     "wifi_sync.py",
     "wifi_discovery.py",
+    "wifi_join.py",
     "vault_sync.py",
     "browser_bridge.py",
     "i18n.py",

@@ -33,6 +33,8 @@ PROLOGUE = b"LocalPassword Wi-Fi sync v1"
 SYNC_KEY_INFO = b"LocalPassword Wi-Fi sync v1"
 BEACON_LABEL = b"beacon"
 SERVICE_TYPE = "_localpassword._tcp"
+# Join over Wi-Fi: a device waiting to add another one (Add a device) announces this type.
+JOIN_SERVICE_TYPE = "_lpjoin._tcp"
 BEACON_NONCE_BYTES = 16
 BEACON_TAG_BYTES = 16
 KEY_BYTES = 32

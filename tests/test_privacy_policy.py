@@ -80,6 +80,7 @@ class PrivacyPolicyTests(unittest.TestCase):
             "wifi_sync.py",
             "wifi_sync_protocol.py",
             "wifi_discovery.py",
+            "wifi_join.py",
             kotlin + "WifiSync.kt",
             kotlin + "WifiSyncProtocol.kt",
             "android/app/src/main/java/app/localpassword/NsdDiscovery.kt",

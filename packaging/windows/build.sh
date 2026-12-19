@@ -68,6 +68,7 @@ MSYS2_ARG_CONV_EXCL='*' python -m PyInstaller --noconfirm --windowed --onedir --
   --hidden-import wifi_sync_protocol \
   --hidden-import wifi_sync \
   --hidden-import wifi_discovery \
+  --hidden-import wifi_join \
   --hidden-import vault_model \
   --hidden-import vault_store \
   --hidden-import preferences \
