@@ -36,6 +36,9 @@ object WifiSyncProtocol {
     val SYNC_KEY_INFO = "LocalPassword Wi-Fi sync v1".toByteArray(Charsets.US_ASCII)
     private val BEACON_LABEL = "beacon".toByteArray(Charsets.US_ASCII)
     const val SERVICE_TYPE = "_localpassword._tcp"
+
+    // Join over Wi-Fi: a device waiting to add another one (Add a device) announces this type.
+    const val JOIN_SERVICE_TYPE = "_lpjoin._tcp"
     const val BEACON_NONCE_BYTES = 16
     const val BEACON_TAG_BYTES = 16
     const val KEY_BYTES = 32

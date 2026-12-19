@@ -50,6 +50,11 @@ fun PasswordModel.sendVault() {
 }
 
 fun PasswordModel.cancelOffer() {
+    val joining = joinOffer
+    if (joining != null) {
+        cancelAddDevice(joining)
+        return
+    }
     val current = offer
     val sent = current?.sent == true
     current?.stop()
@@ -177,6 +182,8 @@ private fun PasswordModel.watchOffer(started: VaultSync.Offer) {
 
 private suspend fun PasswordModel.applyReceived(blob: ByteArray) {
     if (!hasVault()) {
+        // The import asks for the passphrase next, and refuses to start while busy.
+        busy = false
         beginVaultImport(blob, source = PasswordModel.IMPORT_FROM_TRANSFER)
         return
     }

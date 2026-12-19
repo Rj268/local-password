@@ -782,4 +782,19 @@
     <string name="wifi_sync_on_folder_note">La sincronización por Wi-Fi está activada. Elegir una carpeta de sincronización la desactiva: usa una u otra.</string>
     <string name="wifi_sync_off_using_folder">La sincronización por Wi-Fi está desactivada: este teléfono ahora se sincroniza mediante la carpeta.</string>
     <string name="sync_wifi_checked_no_other">Comprobado a las %1$s. Todavía no ha llegado por Wi-Fi la copia de ningún otro dispositivo.</string>
+    <string name="add_a_device">Agregar un dispositivo</string>
+    <string name="add_device_description">Pasa esta bóveda a un teléfono o equipo nuevo con un código de 6 dígitos. Después, la sincronización por Wi-Fi los mantiene al día.</string>
+    <string name="add_device_code_text">En el dispositivo nuevo, elige Unirme a mis otros dispositivos, luego Por Wi-Fi, y escribe este código. Ambos dispositivos necesitan la misma red Wi-Fi. La frase de contraseña se queda en este teléfono.</string>
+    <string name="add_device_no_announce">Este teléfono no puede anunciarse en la red. En el dispositivo nuevo, usa Recibir bóveda y escribe esta dirección.</string>
+    <string name="add_device_sent">Se envió la bóveda. Cuando el dispositivo nuevo la desbloquee, la sincronización por Wi-Fi los mantendrá al día.</string>
+    <string name="join_choice_text">Por Wi-Fi: en un dispositivo que tenga tu bóveda, elige Agregar un dispositivo en Ajustes y escribe el código de 6 dígitos que muestra. Con una carpeta de sincronización: elige la carpeta que tus otros dispositivos comparten mediante Syncthing o una app similar.</string>
+    <string name="over_wifi">Por Wi-Fi</string>
+    <string name="with_a_sync_folder">Con una carpeta de sincronización</string>
+    <string name="join_over_wifi">Unirse por Wi-Fi</string>
+    <string name="join_over_wifi_text">En un dispositivo que tenga tu bóveda, abre Ajustes y elige Agregar un dispositivo. Escribe el código que muestra. Ambos dispositivos necesitan la misma red Wi-Fi. La frase de contraseña no se envía.</string>
+    <string name="join">Unirse</string>
+    <string name="looking_for_the_device_with_the_code">Buscando el dispositivo que muestra el código.</string>
+    <string name="joined_wifi_sync_on">Este teléfono se unió a tus otros dispositivos. La sincronización por Wi-Fi está activada.</string>
+    <string name="vault_no_device_waiting_to_add">Ningún dispositivo está esperando para agregar este. En un dispositivo que tenga tu bóveda, elige Agregar un dispositivo, déjalo abierto y comprueba que ambos estén en la misma red Wi-Fi.</string>
+    <string name="vault_cannot_look_for_others">Este dispositivo no puede buscar otros en la red. Usa Recibir bóveda y escribe la dirección.</string>
 </resources>

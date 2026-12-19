@@ -209,7 +209,13 @@ private fun LocalPasswordContent(model: PasswordModel) {
     val joinSyncFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
         if (uri != null) model.chooseJoinFolder(uri)
     }
-    val launchJoin = { joinSyncFolder.launch(null) }
+    val launchJoin = { model.askJoinChoice = true }
+    if (model.askJoinChoice) {
+        JoinChoiceDialog(model) { joinSyncFolder.launch(null) }
+    }
+    if (model.askJoinWifi) {
+        JoinWifiDialog(model)
+    }
     val exportVault = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
         val bytes = model.exportBytes() ?: return@rememberLauncherForActivityResult
@@ -379,10 +385,18 @@ private fun LocalPasswordContent(model: PasswordModel) {
     if (offerCode != null) {
         AlertDialog(
             onDismissRequest = { model.cancelOffer() },
-            title = { Text(stringResource(R.string.send_vault)) },
+            title = { Text(stringResource(if (model.offerForJoin) R.string.add_a_device else R.string.send_vault)) },
             text = {
                 Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(R.string.on_the_other_device_choose_receive))
+                    Text(
+                        stringResource(
+                            when {
+                                !model.offerForJoin -> R.string.on_the_other_device_choose_receive
+                                model.offerWhere.isEmpty() -> R.string.add_device_code_text
+                                else -> R.string.add_device_no_announce
+                            }
+                        )
+                    )
                     Text(offerCode, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 32.sp, color = Green)
                     if (model.offerWhere.isNotEmpty()) {
                         Text(stringResource(R.string.on_the_other_device_pick_this_address, model.offerWhere))
@@ -1639,6 +1653,13 @@ private fun SettingsPane(
                 enabled = !model.busy && model.hasVault(),
                 onCheckedChange = { model.setWifiSync(it) }
             )
+            if (model.hasVault()) {
+                PrimaryActionButton(
+                    stringResource(R.string.add_a_device),
+                    enabled = !model.busy && model.offerCode == null
+                ) { model.addDevice() }
+                Text(stringResource(R.string.add_device_description), style = MaterialTheme.typography.bodySmall, color = muted)
+            }
             if (model.wifiSyncStatus.isNotEmpty()) {
                 Text(
                     model.wifiSyncStatus,
@@ -1907,6 +1928,60 @@ private fun Stepper(label: String, value: Int, min: Int, max: Int, ink: Color, m
             ) { Text("+", color = Green, fontSize = 20.sp) }
         }
     }
+}
+
+@Composable
+private fun JoinChoiceDialog(model: PasswordModel, onFolder: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = { model.askJoinChoice = false },
+        title = { Text(stringResource(R.string.join_my_other_devices)) },
+        text = {
+            Text(stringResource(R.string.join_choice_text), modifier = Modifier.verticalScroll(rememberScrollState()))
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                model.askJoinChoice = false
+                model.error = ""
+                model.askJoinWifi = true
+            }) { Text(stringResource(R.string.over_wifi)) }
+        },
+        dismissButton = {
+            TextButton(onClick = {
+                model.askJoinChoice = false
+                onFolder()
+            }) { Text(stringResource(R.string.with_a_sync_folder)) }
+        }
+    )
+}
+
+@Composable
+private fun JoinWifiDialog(model: PasswordModel) {
+    var code by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = { model.askJoinWifi = false },
+        title = { Text(stringResource(R.string.join_over_wifi)) },
+        text = {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.join_over_wifi_text))
+                OutlinedTextField(
+                    value = code,
+                    onValueChange = { if (it.length <= 6) code = it },
+                    label = { Text(stringResource(R.string.n_6_digit_code)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                )
+                if (model.error.isNotEmpty()) {
+                    Text(model.error, color = Danger, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { model.joinOverWifi(code) }, enabled = !model.busy) { Text(stringResource(R.string.join)) }
+        },
+        dismissButton = {
+            TextButton(onClick = { model.askJoinWifi = false }) { Text(stringResource(R.string.cancel)) }
+        }
+    )
 }
 
 @Composable

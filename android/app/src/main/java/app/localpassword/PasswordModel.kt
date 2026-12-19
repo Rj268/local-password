@@ -201,6 +201,17 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     var offerWhere by mutableStateOf("")
     var askReceive by mutableStateOf(false)
 
+    /** Join my other devices: the choice between Wi-Fi and a sync folder, then the Wi-Fi code. */
+    var askJoinChoice by mutableStateOf(false)
+    var askJoinWifi by mutableStateOf(false)
+
+    /** The offer on screen is Add a device, not Send vault. */
+    var offerForJoin by mutableStateOf(false)
+    internal var joinOffer: WifiJoin.DeviceOffer? = null
+
+    /** The vault being imported came from Join over Wi-Fi, so Sync over Wi-Fi turns on once it opens. */
+    internal var importTurnsOnWifiSync = false
+
     /** Offers heard on this network, waiting for the user to pick one. */
     var foundOffers by mutableStateOf<List<VaultSync.FoundOffer>?>(null)
         internal set

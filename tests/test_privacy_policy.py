@@ -85,6 +85,8 @@ class PrivacyPolicyTests(unittest.TestCase):
             kotlin + "WifiSyncProtocol.kt",
             "android/app/src/main/java/app/localpassword/NsdDiscovery.kt",
             "android/app/src/main/java/app/localpassword/PasswordModelWifi.kt",
+            "android/app/src/main/java/app/localpassword/PasswordModelJoin.kt",
+            kotlin + "WifiJoin.kt",
             swift + "WifiSync.swift",
             swift + "WifiSyncProtocol.swift",
             swift + "BonjourDiscovery.swift",

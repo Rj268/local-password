@@ -13,9 +13,10 @@ import java.util.concurrent.ConcurrentHashMap
  * Sync over Wi-Fi discovery through Android's own network service discovery
  * (Bonjour on the local network). Announces a random name with the beacon in its
  * TXT record, and hands [WifiSync] the other announcements it resolves. Nothing
- * here leaves the local network.
+ * here leaves the local network. Join over Wi-Fi uses its own [serviceType]; a start
+ * with port 0 only listens and announces nothing.
  */
-class NsdDiscovery(context: Context) : WifiDiscovery {
+class NsdDiscovery(context: Context, private val serviceType: String = WifiSyncProtocol.SERVICE_TYPE) : WifiDiscovery {
     private val nsd: NsdManager? = context.applicationContext.getSystemService(NsdManager::class.java)
     private val names = ConcurrentHashMap<String, String>()
     private val waiting = ArrayDeque<NsdServiceInfo>()
@@ -35,7 +36,7 @@ class NsdDiscovery(context: Context) : WifiDiscovery {
         this.lost = lost
         val info = NsdServiceInfo().apply {
             serviceName = own
-            serviceType = WifiSyncProtocol.SERVICE_TYPE
+            serviceType = this@NsdDiscovery.serviceType
             setPort(port)
             for ((key, value) in txt) setAttribute(key, value)
         }
@@ -68,9 +69,11 @@ class NsdDiscovery(context: Context) : WifiDiscovery {
             override fun onStopDiscoveryFailed(serviceType: String, error: Int) {}
         }
         try {
-            manager.registerService(info, NsdManager.PROTOCOL_DNS_SD, registered)
-            registration = registered
-            manager.discoverServices(WifiSyncProtocol.SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, browser)
+            if (port != 0) {
+                manager.registerService(info, NsdManager.PROTOCOL_DNS_SD, registered)
+                registration = registered
+            }
+            manager.discoverServices(serviceType, NsdManager.PROTOCOL_DNS_SD, browser)
             browsing = browser
         } catch (exc: RuntimeException) {
             stop()
