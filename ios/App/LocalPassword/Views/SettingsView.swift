@@ -13,6 +13,7 @@ struct SettingsView: View {
     @State private var choosingFolder = false
     @State private var askingOtherPassphrase = false
     @State private var sending = false
+    @State private var addingDevice = false
     @State private var receiving = false
     @State private var changingPassphrase = false
     @State private var choosingMergeFile = false
@@ -64,6 +65,8 @@ struct SettingsView: View {
                     ))
                     .disabled(model.isReadOnly)
                     .accessibilityIdentifier("wifiSync")
+                    Button("Add a device") { addingDevice = true }
+                        .accessibilityIdentifier("addDevice")
                 } header: {
                     Text("Sync over Wi-Fi")
                 } footer: {
@@ -242,6 +245,9 @@ struct SettingsView: View {
             }
             .sheet(isPresented: $sending) {
                 SendVaultView()
+            }
+            .sheet(isPresented: $addingDevice) {
+                AddDeviceView()
             }
             .sheet(isPresented: $receiving) {
                 ReceiveVaultView(replacing: true)

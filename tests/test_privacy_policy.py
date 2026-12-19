@@ -90,6 +90,8 @@ class PrivacyPolicyTests(unittest.TestCase):
             swift + "WifiSync.swift",
             swift + "WifiSyncProtocol.swift",
             swift + "BonjourDiscovery.swift",
+            swift + "WifiJoin.swift",
+            "ios/App/LocalPassword/Views/JoinWifiView.swift",
         ):
             path = ROOT / name
             self.assertTrue(path.exists(), name)
@@ -102,6 +104,8 @@ class PrivacyPolicyTests(unittest.TestCase):
         for address in ("8.8.8.8", "1.1.1.1", "100.64.0.1", "2001:4860::1"):
             self.assertFalse(wifi_sync.is_local_address(address, allow_loopback=True), address)
         self.assertIn("Sync over Wi-Fi", text("PRIVACY.md"))
+        self.assertIn("Join over Wi-Fi", text("PRIVACY.md"))
+        self.assertIn("Join over Wi-Fi", text("android/app/src/main/assets/privacy-android.txt"))
 
     def test_only_the_known_iphone_files_use_the_network(self) -> None:
         import re

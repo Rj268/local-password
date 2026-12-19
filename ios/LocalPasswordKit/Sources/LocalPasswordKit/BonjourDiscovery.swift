@@ -5,7 +5,8 @@ import dnssd
 /// Sync over Wi-Fi discovery through the system's Bonjour service (mDNSResponder): announces
 /// a random name with the beacon in its TXT record, and hands `WifiSync` the other
 /// announcements it resolves to a local IPv4 address. The same as MacDiscovery in
-/// wifi_discovery.py. Nothing here leaves the local network.
+/// wifi_discovery.py. Nothing here leaves the local network. Join over Wi-Fi uses its own
+/// service type; a start with port 0 only listens and announces nothing.
 public final class BonjourDiscovery: WifiDiscovery {
     /// macOS 15 and iOS answer this when the app may not use the local network.
     static let policyDenied: DNSServiceErrorType = -65570
@@ -39,7 +40,11 @@ public final class BonjourDiscovery: WifiDiscovery {
     private var found: (WifiPeer) -> Void = { _ in }
     private var lost: (String) -> Void = { _ in }
 
-    public init() {}
+    private let serviceType: String
+
+    public init(serviceType: String = WifiSyncProtocol.serviceType) {
+        self.serviceType = serviceType
+    }
 
     public var denied: Bool {
         lock.lock()
@@ -53,23 +58,25 @@ public final class BonjourDiscovery: WifiDiscovery {
         self.found = found
         self.lost = lost
         let context = Unmanaged.passUnretained(self).toOpaque()
-        let record = Self.encodeTXT(txt)
-        var registered: DNSServiceRef?
-        let error = record.withUnsafeBytes { raw in
-            DNSServiceRegister(&registered, 0, 0, own, WifiSyncProtocol.serviceType, nil, nil, port.bigEndian,
-                               UInt16(record.count), raw.baseAddress, { _, _, error, _, _, _, context in
-                                   guard let context else { return }
-                                   Unmanaged<BonjourDiscovery>.fromOpaque(context).takeUnretainedValue().note(error)
-                               }, context)
+        if port != 0 {
+            let record = Self.encodeTXT(txt)
+            var registered: DNSServiceRef?
+            let error = record.withUnsafeBytes { raw in
+                DNSServiceRegister(&registered, 0, 0, own, serviceType, nil, nil, port.bigEndian,
+                                   UInt16(record.count), raw.baseAddress, { _, _, error, _, _, _, context in
+                                       guard let context else { return }
+                                       Unmanaged<BonjourDiscovery>.fromOpaque(context).takeUnretainedValue().note(error)
+                                   }, context)
+            }
+            guard error == 0, let registered else {
+                note(error)
+                throw VaultError.invalid("Bonjour did not start.")
+            }
+            registration = registered
+            DNSServiceSetDispatchQueue(registered, queue)
         }
-        guard error == 0, let registered else {
-            note(error)
-            throw VaultError.invalid("Bonjour did not start.")
-        }
-        registration = registered
-        DNSServiceSetDispatchQueue(registered, queue)
         var browsing: DNSServiceRef?
-        let browseError = DNSServiceBrowse(&browsing, 0, 0, WifiSyncProtocol.serviceType, nil, {
+        let browseError = DNSServiceBrowse(&browsing, 0, 0, serviceType, nil, {
             _, flags, interface, error, name, type, domain, context in
             guard let context else { return }
             Unmanaged<BonjourDiscovery>.fromOpaque(context).takeUnretainedValue()

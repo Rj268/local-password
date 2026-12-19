@@ -33,6 +33,8 @@ public enum WifiSyncProtocol {
     public static let syncKeyInfo = Array("LocalPassword Wi-Fi sync v1".utf8)
     static let beaconLabel = Array("beacon".utf8)
     public static let serviceType = "_localpassword._tcp"
+    /// Join over Wi-Fi: a device waiting to add another one (Add a device) announces this type.
+    public static let joinServiceType = "_lpjoin._tcp"
     public static let beaconNonceBytes = 16
     public static let beaconTagBytes = 16
     public static let keyBytes = 32

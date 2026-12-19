@@ -56,6 +56,8 @@ final class AppModel {
     static let syncSeconds: UInt64 = 45
 
     private var vault: OpenVault?
+    /// Join over Wi-Fi: the vault being opened came from Add a device, so Sync over Wi-Fi turns on once it opens.
+    var joinTurnsOnWifiSync = false
     /// The vault file as this app last read or wrote it (see reloadIfSavedElsewhere).
     private var fileSeen: [UInt8]?
     private var leftAt: Date?
@@ -168,6 +170,13 @@ final class AppModel {
         // Replaced on purpose: the next sync merges it instead of deleting what it lacks.
         SyncFolder.settings = FolderSync.forgetBase(SyncFolder.settings)
         show(opened)
+        if joinTurnsOnWifiSync {
+            joinTurnsOnWifiSync = false
+            setWifiSync(true)
+            if wifiSyncOn {
+                wifiStatus = String(localized: "This iPhone has joined your other devices. Sync over Wi-Fi is on.")
+            }
+        }
     }
 
     func lock() {
