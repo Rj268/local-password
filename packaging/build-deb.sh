@@ -34,6 +34,10 @@ install -m 0644 \
   "$ROOT/random_password_generator.py" \
   "$ROOT/vault_sync.py" \
   "$ROOT/folder_sync.py" \
+  "$ROOT/wifi_sync_protocol.py" \
+  "$ROOT/wifi_sync.py" \
+  "$ROOT/wifi_discovery.py" \
+  "$ROOT/wifi_join.py" \
   "$ROOT/vault_model.py" \
   "$ROOT/vault_store.py" \
   "$ROOT/preferences.py" \

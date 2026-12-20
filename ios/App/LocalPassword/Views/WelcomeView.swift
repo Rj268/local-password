@@ -5,6 +5,8 @@ struct WelcomeView: View {
     @State private var fileToOpen: PickedFile?
     @State private var receiving = false
     @State private var joining = false
+    @State private var choosingJoin = false
+    @State private var joiningWifi = false
 
     var body: some View {
         NavigationStack {
@@ -45,13 +47,20 @@ struct WelcomeView: View {
                 .controlSize(.large)
                 .accessibilityIdentifier("receiveVault")
                 Button {
-                    joining = true
+                    choosingJoin = true
                 } label: {
                     Text("Join my other devices").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.large)
                 .accessibilityIdentifier("joinDevices")
+                .confirmationDialog("Join my other devices", isPresented: $choosingJoin, titleVisibility: .visible) {
+                    Button("Over Wi-Fi") { joiningWifi = true }
+                    Button("With a sync folder") { joining = true }
+                    Button("Cancel", role: .cancel) {}
+                } message: {
+                    Text("Over Wi-Fi: on a device that has your vault, choose Add a device in Settings, then type the 6-digit code it shows. With a sync folder: choose the folder your other devices share through iCloud Drive, Syncthing or a similar app.")
+                }
                 Text("Open a vault from the computer or Android app, sent by AirDrop, saved in Files, or sent over Wi-Fi. Or join the vault your other devices share through a sync folder.")
                     .font(.footnote)
                     .multilineTextAlignment(.center)
@@ -69,6 +78,9 @@ struct WelcomeView: View {
             }
             .sheet(isPresented: $joining) {
                 JoinDevicesView()
+            }
+            .sheet(isPresented: $joiningWifi) {
+                JoinWifiView()
             }
         }
     }

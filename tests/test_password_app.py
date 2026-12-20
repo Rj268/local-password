@@ -2149,15 +2149,13 @@ class VaultSafetyWindowTests(unittest.TestCase):
             return next(answers, None)
 
         def run(dialog):
-            if isinstance(dialog, gtk.FileChooserDialog):
-                return gtk.ResponseType.OK
             if response is not None:
                 return response
             return gtk.ResponseType.OK if confirm else gtk.ResponseType.CANCEL
 
         self.window._prompt_passphrase = prompt
         with patch.object(gtk.Dialog, "run", run), patch.object(
-            gtk.FileChooserDialog, "get_filename", return_value=str(source)
+            self.window, "_choose_path", return_value=source
         ):
             self.window.on_import_vault(offer_merge=offer_merge)
         return prompts
@@ -2352,6 +2350,28 @@ class VaultSafetyWindowTests(unittest.TestCase):
         self.assertIsNone(w.vault_key)
         self.assertTrue(dialog.get_visible())
         dialog.destroy()
+
+    def test_idle_lock_waits_for_an_open_system_file_window(self):
+        import time
+
+        w = self.window
+        self._unlock_window()
+
+        class Chooser:
+            hidden = 0
+
+            def hide(self) -> None:
+                Chooser.hidden += 1
+
+        chooser = Chooser()
+        w._native_choosers.append(chooser)
+        w._last_activity = time.monotonic() - 120
+        w._check_auto_lock()
+        self.assertIsNotNone(w.vault_key, "the code after the file window still needs the vault")
+        self.assertGreater(Chooser.hidden, 0)
+        w._native_choosers.remove(chooser)
+        self._drain(1, until=lambda: w.vault_key is None)
+        self.assertIsNone(w.vault_key)
 
     def test_saving_after_the_vault_locked_reports_instead_of_crashing(self):
         w = self.window

@@ -86,9 +86,15 @@ internal val VAULT_TEXT: Map<String, Int> = mapOf(
         R.string.vault_too_many_wrong_pairing_codes_so,
     "The pairing code is 6 digits." to R.string.vault_the_pairing_code_is_6_digits,
     "Could not offer the vault on this network." to R.string.vault_could_not_offer_the_vault_on,
+    "The offer timed out after two minutes, so its code no longer works and nothing was sent. Start a new one to get a new code." to
+        R.string.vault_the_offer_timed_out,
     "port %1\$s" to R.string.vault_port,
     "Could not listen for the other device." to R.string.vault_could_not_listen_for_the_other,
     "No device is offering a vault." to R.string.vault_no_device_is_offering_a_vault,
+    "No device is waiting to add this one. On a device that has your vault, choose Add a device, keep it open, and check that both devices are on the same Wi-Fi." to
+        R.string.vault_no_device_waiting_to_add,
+    "This device cannot look for others on the network. Use Receive vault and type the address instead." to
+        R.string.vault_cannot_look_for_others,
     "That pairing code was refused." to R.string.vault_that_pairing_code_was_refused,
     "The other device closed the connection." to R.string.vault_the_other_device_closed_the_connection,
     "The other device refused the connection. If it has Local Password 1.32 or earlier, update it, then try again." to

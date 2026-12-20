@@ -19,12 +19,23 @@ def text(path: str) -> str:
     return (ROOT / path).read_text(encoding="utf-8")
 
 
+# Pages the import help links to. The browser opens them on a click; the app never connects to them.
+EXPORT_HELP_HOSTS = {
+    "support.google.com",
+    "support.microsoft.com",
+    "support.mozilla.org",
+    "bitwarden.com",
+    "support.1password.com",
+    "community.lastpass.com",
+    "keepassxc.org",
+}
+
 class PrivacyPolicyTests(unittest.TestCase):
     def test_both_policies_cover_what_the_android_app_does(self) -> None:
         # Play links to PRIVACY.md; the app shows privacy-android.txt. Each Android feature that
         # touches user data must appear in both.
         policies = {"PRIVACY.md": text("PRIVACY.md"), "privacy-android.txt": text("android/app/src/main/assets/privacy-android.txt")}
-        for topic in ("crash diagnostics", "biometric", "autofill", "sync folder", "clipboard", "uninstall", CONTACT):
+        for topic in ("crash diagnostics", "biometric", "autofill", "sync folder", "sync over wi-fi", "clipboard", "uninstall", CONTACT):
             for name, policy in policies.items():
                 with self.subTest(topic=topic, policy=name):
                     self.assertIn(topic, policy.lower())
@@ -43,13 +54,19 @@ class PrivacyPolicyTests(unittest.TestCase):
             *(ROOT / "android/app/src/main/java").rglob("*.kt"),
             *(ROOT / "android/vault/src/main/kotlin").rglob("*.kt"),
         ]
-        hosts = {
-            host
-            for path in sources
-            for host in re.findall(r"https://([a-z0-9.-]+\.[a-z]+)", path.read_text(encoding="utf-8"))
-        }
+        def hosts_in(paths) -> set[str]:
+            return {
+                host
+                for path in paths
+                for host in re.findall(r"https://([a-z0-9.-]+\.[a-z]+)", path.read_text(encoding="utf-8"))
+            }
+
+        help_file = ROOT / "android/app/src/main/java/app/localpassword/ImportHelp.kt"
         # github.com pages open in the browser when tapped; the app itself only calls the breach service.
-        self.assertEqual(hosts, {"github.com", "api.pwnedpasswords.com"})
+        self.assertEqual(hosts_in(p for p in sources if p != help_file), {"github.com", "api.pwnedpasswords.com"})
+        # Each password manager's export help, opened in the browser only when its name is tapped.
+        self.assertEqual(hosts_in([help_file]), EXPORT_HELP_HOSTS)
+        self.assertIn("export help link uses your browser", text("android/app/src/main/assets/privacy-android.txt"))
         self.assertIn("api.pwnedpasswords.com", text("android/app/src/main/assets/privacy-android.txt"))
         self.assertIn("Check breaches", text("docs/STORE_LISTINGS.md"))
 
@@ -62,21 +79,66 @@ class PrivacyPolicyTests(unittest.TestCase):
         network = re.compile(r"urllib\.request|http\.client|^import (socket|ssl)|^from (socket|ssl) import"
                              r"|^(import|from) (requests|httpx|aiohttp|websockets)\b", re.MULTILINE)
         users = {path.name for path in ROOT.glob("*.py") if network.search(path.read_text(encoding="utf-8"))}
-        self.assertEqual(users, {"breach_check.py", "update_check.py", "vault_sync.py"})
+        # Sync over Wi-Fi (wifi_sync.py, with discovery in wifi_discovery.py) talks to the
+        # user's own devices on the local network.
+        self.assertEqual(users, {"breach_check.py", "update_check.py", "vault_sync.py", "wifi_sync.py",
+                                 "wifi_discovery.py"})
+
+    def test_wifi_sync_stays_on_the_local_network(self) -> None:
+        # Wi-Fi sync names no host, URL or internet address, and refuses every address
+        # outside the local network ranges.
+        import re
+
+        import wifi_sync
+
+        kotlin = "android/vault/src/main/kotlin/app/localpassword/"
+        swift = "ios/LocalPasswordKit/Sources/LocalPasswordKit/"
+        for name in (
+            "wifi_sync.py",
+            "wifi_sync_protocol.py",
+            "wifi_discovery.py",
+            "wifi_join.py",
+            kotlin + "WifiSync.kt",
+            kotlin + "WifiSyncProtocol.kt",
+            "android/app/src/main/java/app/localpassword/NsdDiscovery.kt",
+            "android/app/src/main/java/app/localpassword/PasswordModelWifi.kt",
+            "android/app/src/main/java/app/localpassword/PasswordModelJoin.kt",
+            kotlin + "WifiJoin.kt",
+            swift + "WifiSync.swift",
+            swift + "WifiSyncProtocol.swift",
+            swift + "BonjourDiscovery.swift",
+            swift + "WifiJoin.swift",
+            "ios/App/LocalPassword/Views/JoinWifiView.swift",
+        ):
+            path = ROOT / name
+            self.assertTrue(path.exists(), name)
+            # Import lines name packages (java.io), not hosts.
+            lines = path.read_text(encoding="utf-8").splitlines()
+            source = "\n".join(line for line in lines if not line.startswith("import "))
+            self.assertNotRegex(source, r"https?://|\.(com|org|net|io)\b", name)
+            for address in re.findall(r"\b\d{1,3}(?:\.\d{1,3}){3}\b", source):
+                self.assertTrue(address.startswith(("10.", "172.16.", "192.168.", "169.254.", "127.", "192.0.2.")), address)
+        for address in ("8.8.8.8", "1.1.1.1", "100.64.0.1", "2001:4860::1"):
+            self.assertFalse(wifi_sync.is_local_address(address, allow_loopback=True), address)
+        self.assertIn("Sync over Wi-Fi", text("PRIVACY.md"))
+        self.assertIn("Join over Wi-Fi", text("PRIVACY.md"))
+        self.assertIn("Join over Wi-Fi", text("android/app/src/main/assets/privacy-android.txt"))
 
     def test_only_the_known_iphone_files_use_the_network(self) -> None:
         import re
 
         network = re.compile(r"URLSession|URLRequest|NWConnection|NWListener|NWBrowser|socket\(|CloudKit"
-                             r"|NSUbiquitous|kSecAttrSynchronizable")
+                             r"|NSUbiquitous|kSecAttrSynchronizable|DNSService|Connection\.connect\(|Listener\(host:")
         users = {
             str(path.relative_to(ROOT))
             for path in (ROOT / "ios").rglob("*.swift")
             if "Tests" not in path.parts and network.search(path.read_text(encoding="utf-8"))
         }
-        # The opt-in breach check, and Wi-Fi transfer on the local network.
+        # The opt-in breach check, Wi-Fi transfer and Sync over Wi-Fi on the local network.
         self.assertEqual(users, {"ios/App/LocalPassword/AppModel.swift",
-                                 "ios/LocalPasswordKit/Sources/LocalPasswordKit/VaultTransfer.swift"})
+                                 "ios/LocalPasswordKit/Sources/LocalPasswordKit/VaultTransfer.swift",
+                                 "ios/LocalPasswordKit/Sources/LocalPasswordKit/WifiSync.swift",
+                                 "ios/LocalPasswordKit/Sources/LocalPasswordKit/BonjourDiscovery.swift"})
 
     def test_biometric_unlock_stays_on_this_device(self) -> None:
         source = text("desktop_biometrics.py")

@@ -10,7 +10,11 @@ import password_app
 
 # Header rows as each manager writes them; the data rows are synthetic.
 MANAGER_EXPORTS = {
-    "Chrome or Edge": (
+    "Chrome": (
+        "name,url,username,password,note\n"
+        "Example,https://example.com/login,ada@example.com,Fixture-Pass-1,Work account\n"
+    ),
+    "Microsoft Edge": (
         "name,url,username,password,note\n"
         "Example,https://example.com/login,ada@example.com,Fixture-Pass-1,Work account\n"
     ),
@@ -39,7 +43,7 @@ MANAGER_EXPORTS = {
 
 class ManagerExportTests(unittest.TestCase):
     def test_every_listed_manager_has_a_fixture(self) -> None:
-        listed = {manager for manager, _steps in password_app.CSV_EXPORT_STEPS}
+        listed = {manager for manager, _steps, _url in password_app.CSV_EXPORT_STEPS}
         self.assertEqual(listed, set(MANAGER_EXPORTS))
 
     def test_each_manager_export_imports_its_fields(self) -> None:
@@ -87,9 +91,9 @@ class ImportEntryPointTests(unittest.TestCase):
 
     def choose_file(self, response, path: Path | None = None):
         return (
-            patch.object(self.gtk.FileChooserDialog, "run", lambda _dialog: response),
+            patch.object(self.gtk.FileChooserNative, "run", lambda _dialog: response),
             patch.object(
-                self.gtk.FileChooserDialog, "get_filename", lambda _dialog: str(path) if path else None
+                self.gtk.FileChooserNative, "get_filename", lambda _dialog: str(path) if path else None
             ),
         )
 
@@ -132,7 +136,7 @@ class ImportEntryPointTests(unittest.TestCase):
     def test_unusable_csv_is_rejected_before_asking_for_a_passphrase(self) -> None:
         source = Path(self.directory.name) / "bad.csv"
         source.write_text("name,username\nExample,ada\n", encoding="utf-8")
-        run, filename = self.choose_file(self.gtk.ResponseType.OK, source)
+        run, filename = self.choose_file(self.gtk.ResponseType.ACCEPT, source)
         with run, filename, patch.object(self.window, "_ensure_vault_key") as ensure:
             self.window.on_import_csv()
         ensure.assert_not_called()
@@ -142,7 +146,7 @@ class ImportEntryPointTests(unittest.TestCase):
         source = Path(self.directory.name) / "bitwarden.csv"
         source.write_text(MANAGER_EXPORTS["Bitwarden"], encoding="utf-8")
         phrase = "correct horse battery staple orbit"
-        run, filename = self.choose_file(self.gtk.ResponseType.OK, source)
+        run, filename = self.choose_file(self.gtk.ResponseType.ACCEPT, source)
         with run, filename, patch.object(self.window, "_prompt_passphrase", return_value=phrase), patch.object(
             self.window, "_confirm_recovery_key", return_value=True
         ):
@@ -152,20 +156,34 @@ class ImportEntryPointTests(unittest.TestCase):
         self.assertEqual(self.window.section, "saved")
         self.assertIn("Imported 1 new entry", self.window.sync_status.get_text())
 
-    def test_csv_file_chooser_shows_export_steps(self) -> None:
-        texts = []
+    def test_export_steps_link_to_each_makers_help(self) -> None:
+        help_box = self.window._csv_export_help()
+        lines = [w for w in help_box.get_child().get_children() if "<a href=" in (w.get_label() or "")]
+        self.assertEqual(len(lines), len(password_app.CSV_EXPORT_STEPS))
+        for (manager, _steps, url), line in zip(password_app.CSV_EXPORT_STEPS, lines):
+            with self.subTest(manager=manager):
+                self.assertTrue(url.startswith("https://"))
+                self.assertTrue(line.get_text().startswith(f"{manager}:"))
+                self.assertIn(url, line.get_label())
+                with patch("page_settings.webbrowser.open") as opened:
+                    line.emit("activate-link", url)
+                opened.assert_called_once_with(url)
 
-        def run(dialog):
-            extra = dialog.get_extra_widget()
-            self.assertIsInstance(extra, self.gtk.Expander)
-            texts.extend(w.get_text() for w in extra.get_child().get_children())
-            return self.gtk.ResponseType.CANCEL
+    def test_every_import_button_has_the_export_steps_nearby(self) -> None:
+        # The system's file window has no room for them, so they sit next to the buttons instead.
+        def has_steps(root) -> bool:
+            if isinstance(root, self.gtk.Expander) and "How to export" in (root.get_label() or ""):
+                return True
+            return isinstance(root, self.gtk.Container) and any(has_steps(child) for child in root.get_children())
 
-        with patch.object(self.gtk.FileChooserDialog, "run", run):
-            self.window.on_import_csv()
-        for manager, _steps in password_app.CSV_EXPORT_STEPS:
-            self.assertTrue(any(text.startswith(f"{manager}:") for text in texts), manager)
+        self.assertTrue(has_steps(self.window.import_csv_button.get_parent().get_parent()))
+        self.assertTrue(has_steps(self.window.import_panel))
 
+    def test_dashboard_import_opens_the_vault_page_with_its_steps(self) -> None:
+        self.window.show_section("dashboard")
+        self.window.dashboard_import.clicked()
+        self.assertEqual(self.window.section, "saved")
+        self.assertTrue(self.window.import_panel.get_visible())
 
 if __name__ == "__main__":
     unittest.main()

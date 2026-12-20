@@ -498,19 +498,13 @@ class SettingsPage:
         if not records and not activity:
             self._refresh_diagnostics()
             return
-        dialog = gtk.FileChooserDialog(
-            title=_("Export diagnostics"),
-            transient_for=self.window,
-            action=gtk.FileChooserAction.SAVE,
+        target = self._choose_path(
+            _("Export diagnostics"),
+            gtk.FileChooserAction.SAVE,
+            _("Export"),
+            current_name="local-password-diagnostics.json",
         )
-        dialog.add_button(_("Cancel"), gtk.ResponseType.CANCEL)
-        dialog.add_button(_("Export"), gtk.ResponseType.OK)
-        dialog.set_current_name("local-password-diagnostics.json")
-        dialog.set_do_overwrite_confirmation(True)
-        response = dialog.run()
-        target = dialog.get_filename()
-        dialog.destroy()
-        if response != gtk.ResponseType.OK or not target:
+        if target is None:
             return
         try:
             Path(target).write_text(
@@ -602,7 +596,6 @@ class SettingsPage:
         )
 
     def on_export_vault(self, *_args) -> None:
-        gtk = self.gtk
         try:
             blob = read_vault_blob()
         except ValueError as exc:
@@ -611,21 +604,12 @@ class SettingsPage:
         except OSError:
             self._sync_note(_("Could not read the vault on this computer."))
             return
-        dialog = gtk.FileChooserDialog(
-            title=_("Export vault"),
-            transient_for=self.window,
-            action=gtk.FileChooserAction.SAVE,
+        chosen = self._choose_path(
+            _("Export vault"), self.gtk.FileChooserAction.SAVE, _("Export"), current_name="saved.vault"
         )
-        dialog.add_button(_("Cancel"), gtk.ResponseType.CANCEL)
-        dialog.add_button(_("Export"), gtk.ResponseType.OK)
-        dialog.set_current_name("saved.vault")
-        dialog.set_do_overwrite_confirmation(True)
-        response = dialog.run()
-        target = dialog.get_filename()
-        dialog.destroy()
-        if response != gtk.ResponseType.OK or not target:
+        if chosen is None:
             return
-        path = Path(target)
+        path = chosen
         try:
             write_private_export(path, blob)
         except OSError:
@@ -658,19 +642,8 @@ class SettingsPage:
         """
         gtk = self.gtk
         self._note_activity()
-        dialog = gtk.FileChooserDialog(
-            title=title,
-            transient_for=self.window,
-            action=gtk.FileChooserAction.OPEN,
-        )
-        dialog.add_button(_("Cancel"), gtk.ResponseType.CANCEL)
-        dialog.add_button(_("Continue"), gtk.ResponseType.OK)
-        if start_folder is not None and start_folder.is_dir():
-            dialog.set_current_folder(str(start_folder))
-        response = dialog.run()
-        source = dialog.get_filename()
-        dialog.destroy()
-        if response != gtk.ResponseType.OK or not source:
+        source = self._choose_path(title, gtk.FileChooserAction.OPEN, _("Continue"), folder=start_folder)
+        if source is None:
             return
         try:
             blob = Path(source).read_bytes()
@@ -765,10 +738,20 @@ class SettingsPage:
         expander.set_expanded(expanded)
         body = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=6)
         body.set_margin_top(6)
-        for manager, steps in CSV_EXPORT_STEPS:
-            line = gtk.Label(label=f"{manager}: {steps}", xalign=0)
+        from gi.repository import GLib
+
+        for manager, steps, url in CSV_EXPORT_STEPS:
+            # The name links to the maker's own export help; it opens only when clicked.
+            # Only the tag is added here: the name is a brand and the steps are already translated.
+            markup = (
+                f'<a href="{GLib.markup_escape_text(url)}">{GLib.markup_escape_text(manager)}</a>: '
+                f"{GLib.markup_escape_text(steps)}"
+            )
+            line = gtk.Label(xalign=0)
+            line.set_markup(markup)
             line.set_line_wrap(True)
-            line.set_selectable(True)
+            line.set_tooltip_text(_("Opens {manager}'s export help in your browser").format(manager=manager))
+            line.connect("activate-link", self._open_help_link)
             body.pack_start(line, False, False, 0)
         note = gtk.Label(label=CSV_EXPORT_NOTE, xalign=0)
         note.set_line_wrap(True)
@@ -776,6 +759,10 @@ class SettingsPage:
         body.pack_start(note, False, False, 0)
         expander.add(body)
         return expander
+
+    def _open_help_link(self, _label, target: str) -> bool:
+        webbrowser.open(target)
+        return True
 
     def _choose_import_action(self, incoming_count: int) -> str | None:
         """Merge is the default. Replace is an explicit button. None means cancel."""
@@ -875,25 +862,16 @@ class SettingsPage:
 
     def on_import_csv(self, *_args) -> None:
         gtk = self.gtk
-        dialog = gtk.FileChooserDialog(
-            title=_("Import CSV"),
-            transient_for=self.window,
-            action=gtk.FileChooserAction.OPEN,
+        # The system's own file window has no room for the export help; it sits next to
+        # every Import passwords button instead.
+        source = self._choose_path(
+            _("Import CSV"),
+            gtk.FileChooserAction.OPEN,
+            _("Import"),
+            filter_name=_("CSV files"),
+            patterns=("*.csv", "*.txt"),
         )
-        dialog.add_button(_("Cancel"), gtk.ResponseType.CANCEL)
-        dialog.add_button(_("Import"), gtk.ResponseType.OK)
-        filt = gtk.FileFilter()
-        filt.set_name("CSV files")
-        filt.add_pattern("*.csv")
-        filt.add_pattern("*.txt")
-        dialog.add_filter(filt)
-        help_box = self._csv_export_help()
-        help_box.show_all()
-        dialog.set_extra_widget(help_box)
-        response = dialog.run()
-        source = dialog.get_filename()
-        dialog.destroy()
-        if response != gtk.ResponseType.OK or not source:
+        if source is None:
             return
         try:
             text = Path(source).read_text(encoding="utf-8-sig")
@@ -1040,25 +1018,17 @@ class SettingsPage:
         confirm.destroy()
         if answer != gtk.ResponseType.OK:
             return
-        dialog = gtk.FileChooserDialog(
-            title=_("Export CSV"),
-            transient_for=self.window,
-            action=gtk.FileChooserAction.SAVE,
+        chosen = self._choose_path(
+            _("Export CSV"),
+            gtk.FileChooserAction.SAVE,
+            _("Export"),
+            current_name="local-password.csv",
+            filter_name=_("CSV files"),
+            patterns=("*.csv",),
         )
-        dialog.add_button(_("Cancel"), gtk.ResponseType.CANCEL)
-        dialog.add_button(_("Export"), gtk.ResponseType.OK)
-        dialog.set_current_name("local-password.csv")
-        dialog.set_do_overwrite_confirmation(True)
-        filt = gtk.FileFilter()
-        filt.set_name("CSV files")
-        filt.add_pattern("*.csv")
-        dialog.add_filter(filt)
-        response = dialog.run()
-        target = dialog.get_filename()
-        dialog.destroy()
-        if response != gtk.ResponseType.OK or not target:
+        if chosen is None:
             return
-        path = Path(target)
+        path = chosen
         if path.suffix.lower() != ".csv":
             path = path.with_suffix(".csv")
         try:
@@ -1230,6 +1200,7 @@ class SettingsPage:
         self.import_csv_button.connect("clicked", self.on_import_csv)
         self.export_csv_button.connect("clicked", self.on_export_csv)
         files.pack_start(csv_row, False, False, 0)
+        files.pack_start(self._csv_export_help(), False, False, 0)
         page.pack_start(files, False, False, 0)
 
         transfer = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=10)
@@ -1258,6 +1229,38 @@ class SettingsPage:
         self.sync_status.get_style_context().add_class("hint")
         transfer.pack_start(self.sync_status, False, False, 0)
         page.pack_start(transfer, False, False, 0)
+
+        wifi = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=10)
+        wifi.get_style_context().add_class("settings-block")
+        wifi_label = gtk.Label(label=_("SYNC OVER WI-FI"), xalign=0)
+        wifi_label.get_style_context().add_class("eyebrow")
+        wifi.pack_start(wifi_label, False, False, 0)
+        wifi_hint = gtk.Label(
+            label=_(
+                "Keeps this vault in step with your other devices on the same Wi-Fi while Local Password "
+                "is open and unlocked. Only devices with this vault can connect. Nothing goes through "
+                "the internet. Turn it on on each device."
+            ),
+            xalign=0,
+        )
+        wifi_hint.set_line_wrap(True)
+        wifi_hint.get_style_context().add_class("hint")
+        wifi.pack_start(wifi_hint, False, False, 0)
+        self.wifi_sync_button = self._switch_row(wifi, _("Sync over Wi-Fi"), self._wifi_sync_on())
+        self.wifi_sync_button.connect("notify::active", lambda button, _: self.on_wifi_sync_toggled(button))
+        self.wifi_status = gtk.Label(label="", xalign=0)
+        self.wifi_status.set_line_wrap(True)
+        self.wifi_status.get_style_context().add_class("hint")
+        wifi.pack_start(self.wifi_status, False, False, 0)
+        self.add_device_button = gtk.Button(label=_("Add a device"))
+        self.add_device_button.get_style_context().add_class("secondary")
+        self.add_device_button.set_halign(gtk.Align.START)
+        self.add_device_button.set_tooltip_text(
+            _("Give a new phone or computer this vault over Wi-Fi with a 6-digit code. Sync over Wi-Fi then keeps them in step.")
+        )
+        self.add_device_button.connect("clicked", self.on_add_device)
+        wifi.pack_start(self.add_device_button, False, False, 0)
+        page.pack_start(wifi, False, False, 0)
 
         folder = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=10)
         folder.get_style_context().add_class("settings-block")
@@ -1387,19 +1390,24 @@ class SettingsPage:
         updates_hint.set_line_wrap(True)
         updates_hint.get_style_context().add_class("hint")
         updates.pack_start(updates_hint, False, False, 0)
-        self.check_updates_button = gtk.Button(label=_("Check for updates"))
-        self.check_updates_button.get_style_context().add_class("secondary")
-        self.check_updates_button.set_halign(gtk.Align.START)
-        self.check_updates_button.connect("clicked", self.on_check_for_updates)
-        updates.pack_start(self.check_updates_button, False, False, 0)
+        # The setting first, then the button with its answer beside it, as in Diagnostics.
         self.weekly_updates_switch = self._switch_row(
-            updates, _("Check weekly"), self.preferences.check_updates_weekly
+            updates, _("Check for updates once a week"), self.preferences.check_updates_weekly
         )
         self.weekly_updates_switch.connect("notify::active", lambda button, _: self._on_weekly_updates_toggled(button))
+        check_row = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=12)
+        self.check_updates_button = gtk.Button(label=_("Check for updates"))
+        self.check_updates_button.get_style_context().add_class("secondary")
+        self.check_updates_button.set_valign(gtk.Align.CENTER)
+        self.check_updates_button.connect("clicked", self.on_check_for_updates)
+        check_row.pack_start(self.check_updates_button, False, False, 0)
         self.update_status = gtk.Label(label="", xalign=0)
         self.update_status.set_line_wrap(True)
+        self.update_status.set_hexpand(True)
+        self.update_status.set_valign(gtk.Align.CENTER)
         self.update_status.get_style_context().add_class("hint")
-        updates.pack_start(self.update_status, False, False, 0)
+        check_row.pack_start(self.update_status, True, True, 0)
+        updates.pack_start(check_row, False, False, 0)
         self.release_page_button = gtk.Button(label=_("Open release page"))
         self.release_page_button.get_style_context().add_class("secondary")
         self.release_page_button.set_halign(gtk.Align.START)

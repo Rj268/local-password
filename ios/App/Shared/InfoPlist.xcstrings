@@ -18,11 +18,11 @@
       }
     },
     "NSLocalNetworkUsageDescription" : {
-      "comment" : "Why the app asks to use the local network (Wi-Fi transfer).",
+      "comment" : "Why the app asks to use the local network (Wi-Fi transfer and Sync over Wi-Fi).",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Wi-Fi transfer connects to your other device on the same network to copy the encrypted vault." } },
-        "es" : { "stringUnit" : { "state" : "translated", "value" : "La transferencia por Wi-Fi se conecta a tu otro dispositivo en la misma red para copiar la bóveda cifrada." } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Send or receive your encrypted vault, and sync it with your own devices, on the same Wi-Fi." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Enviar o recibir tu bóveda cifrada, y sincronizarla con tus propios dispositivos, en la misma Wi-Fi." } }
       }
     }
   },

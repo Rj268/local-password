@@ -120,6 +120,9 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
 
     /** Ask whether to unlock with fingerprint or face: right after a new vault, or once as a reminder. */
     var offerBiometrics by mutableStateOf(false)
+
+    /** Set when a Send vault or Add a device offer ran out of time; shows the timed-out notice. */
+    var offerTimedOut by mutableStateOf<String?>(null)
     var crashDiagnosticsEnabled by mutableStateOf(false)
         internal set
     var diagnosticsCount by mutableIntStateOf(0)
@@ -200,6 +203,17 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     var offerCode by mutableStateOf<String?>(null)
     var offerWhere by mutableStateOf("")
     var askReceive by mutableStateOf(false)
+
+    /** Join my other devices: the choice between Wi-Fi and a sync folder, then the Wi-Fi code. */
+    var askJoinChoice by mutableStateOf(false)
+    var askJoinWifi by mutableStateOf(false)
+
+    /** The offer on screen is Add a device, not Send vault. */
+    var offerForJoin by mutableStateOf(false)
+    internal var joinOffer: WifiJoin.DeviceOffer? = null
+
+    /** The vault being imported came from Join over Wi-Fi, so Sync over Wi-Fi turns on once it opens. */
+    internal var importTurnsOnWifiSync = false
 
     /** Offers heard on this network, waiting for the user to pick one. */
     var foundOffers by mutableStateOf<List<VaultSync.FoundOffer>?>(null)
@@ -780,6 +794,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         biometricUnlockCipher = null
         lastUnlockSecret = null
         offer?.stop()
+        wifiService?.stop()
     }
 
     var syncFolderName by mutableStateOf("")
@@ -795,6 +810,14 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     var joiningFolder by mutableStateOf("")
         internal set
     internal var folderSettings = loadFolderSettings()
+
+    /** Sync over Wi-Fi is on: the private Wi-Fi folder is the sync folder. */
+    var wifiSyncEnabled by mutableStateOf(folderSettings.folder == WIFI_SYNC_FOLDER)
+        internal set
+    var wifiSyncStatus by mutableStateOf("")
+        internal set
+    internal var wifiService: WifiSync? = null
+    internal var wifiStatusJob: kotlinx.coroutines.Job? = null
     internal var folderSyncing = false
     internal var folderSoonJob: kotlinx.coroutines.Job? = null
     internal var folderLoopJob: kotlinx.coroutines.Job? = null

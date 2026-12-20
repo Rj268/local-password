@@ -556,7 +556,9 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         # reads or writes the file, so the fingerprint is taken here.
         if material is None:
             self._browser_session.end()
+            self._stop_wifi_sync()
         unlocking = material is not None and getattr(self, "_vault_key", None) is None
+        rekeyed = material is not None and getattr(self, "_vault_key", None) not in (None, material)
         self._vault_key = material
         self._vault_fingerprint: str | None = None
         if material is not None:
@@ -564,6 +566,10 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
                 self._vault_fingerprint = vault_fingerprint()
             except OSError:
                 pass
+        if unlocking or rekeyed:
+            # A new key (a passphrase change) means a new sync key: start again with it.
+            self._stop_wifi_sync()
+            self._start_wifi_sync()
         if unlocking:
             self._schedule_folder_sync()
 
@@ -622,6 +628,10 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         self._folder_sync_inline = False
         self._folder_sync_source = 0
         self._folder_timer_source = 0
+        self._wifi_service = None
+        self._wifi_status_source = 0
+        # Tests listen on localhost; the app uses this computer's local network address.
+        self._wifi_host: str | None = None
 
         self.window = gtk.Window(title=_("Local Password"))
         self.window.set_default_size(1040, 720)
@@ -667,6 +677,7 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         self._saved_row_limit = SAVED_PAGE_SIZE
         self._saved_more: list[SavedPassword] = []
         self._idle_lock_source = 0
+        self._native_choosers: list = []
         self._onboarding_scheduled = False
 
         header = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=6)
@@ -981,6 +992,11 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         if self.vault_key is None:
             self._idle_lock_source = 0
             return False
+        if self._native_choosers:
+            # A system file window cannot be cancelled from here on every system; wait for it.
+            for chooser in list(self._native_choosers):
+                chooser.hide()
+            return True
         blocking = [
             window
             for window in self._open_modal_windows()
@@ -1019,6 +1035,7 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         self.flush_last_used()
         self.clear_pending_clipboard()
         self._stop_folder_sync()
+        self._stop_wifi_sync()
 
     def clear_pending_clipboard(self) -> None:
         """Clear a copied value now instead of when its timer fires (quit and lock).
@@ -1623,31 +1640,61 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
                 return True
             problem.set_text(_("Those words do not match the recovery key. Check what you wrote, or go Back to see it."))
 
-    def _choose_recovery_pdf(self, parent) -> Path | None:
-        """Ask where to save the recovery sheet as a PDF. Returns a path ending in .pdf."""
+    def _choose_path(
+        self,
+        title: str,
+        action,
+        accept: str,
+        *,
+        parent=None,
+        current_name: str | None = None,
+        folder: str | Path | None = None,
+        filter_name: str | None = None,
+        patterns: tuple[str, ...] = (),
+    ) -> Path | None:
+        """The system's own open, save or folder window: Windows' and macOS's, or the desktop portal on Linux.
+
+        Returns the chosen path, or None when cancelled.
+        """
         gtk = self.gtk
-        chooser = gtk.FileChooserDialog(
-            title=_("Save recovery sheet as PDF"), transient_for=parent, action=gtk.FileChooserAction.SAVE
-        )
-        chooser.add_button(_("Cancel"), gtk.ResponseType.CANCEL)
-        chooser.add_button(_("Save"), gtk.ResponseType.ACCEPT)
-        chooser.set_default_response(gtk.ResponseType.ACCEPT)
-        chooser.set_do_overwrite_confirmation(True)
-        chooser.set_current_name(_("Local Password recovery key") + ".pdf")
-        pdf = gtk.FileFilter()
-        pdf.set_name(_("PDF files"))
-        pdf.add_pattern("*.pdf")
-        pdf.add_pattern("*.PDF")
-        chooser.add_filter(pdf)
+        chooser = gtk.FileChooserNative.new(title, parent or self.window, action, accept, _("Cancel"))
+        chooser.set_modal(True)
+        if action == gtk.FileChooserAction.SAVE:
+            chooser.set_do_overwrite_confirmation(True)
+            if current_name:
+                chooser.set_current_name(current_name)
+        if folder is not None and Path(folder).is_dir():
+            chooser.set_current_folder(str(folder))
+        if patterns:
+            wanted = gtk.FileFilter()
+            wanted.set_name(filter_name or ", ".join(patterns))
+            for pattern in patterns:
+                wanted.add_pattern(pattern)
+            chooser.add_filter(wanted)
+        # Auto-lock waits for this window: it is not a GTK window it can close.
+        self._native_choosers.append(chooser)
         try:
             if chooser.run() != gtk.ResponseType.ACCEPT:
                 return None
             name = chooser.get_filename()
         finally:
+            self._native_choosers.remove(chooser)
             chooser.destroy()
-        if not name:
+        return Path(name) if name else None
+
+    def _choose_recovery_pdf(self, parent) -> Path | None:
+        """Ask where to save the recovery sheet as a PDF. Returns a path ending in .pdf."""
+        target = self._choose_path(
+            _("Save recovery sheet as PDF"),
+            self.gtk.FileChooserAction.SAVE,
+            _("Save"),
+            parent=parent,
+            current_name=_("Local Password recovery key") + ".pdf",
+            filter_name=_("PDF files"),
+            patterns=("*.pdf", "*.PDF"),
+        )
+        if target is None:
             return None
-        target = Path(name)
         if target.suffix.lower() != ".pdf":
             target = target.with_name(target.name + ".pdf")
         return target

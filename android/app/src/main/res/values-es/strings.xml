@@ -97,6 +97,7 @@
     <string name="receiving_from">Recibiendo de %1$s.</string>
     <string name="could_not_receive_the_vault">No se pudo recibir la bóveda.</string>
     <string name="nothing_was_merged">No se combinó nada.</string>
+    <string name="the_offer_timed_out">La oferta caducó</string>
     <string name="the_offer_ended_nothing_was_sent">La oferta terminó. No se envió nada.</string>
     <string name="unlock_this_phone_s_vault_to">Desbloquea la bóveda de este teléfono para combinar. La frase de contraseña no se envía.</string>
     <string name="this_vault_uses_a_different_passphrase">Esta bóveda usa otra frase de contraseña. Escríbela para combinar. No se envía.</string>
@@ -472,13 +473,12 @@
     <string name="expanded">Expandido</string>
     <string name="collapsed">Contraído</string>
     <string name="how_to_export_from_another_password_manager">Cómo exportar desde otro gestor de contraseñas</string>
-    <string name="csv_manager_steps">%1$s: %2$s</string>
-    <string name="csv_manager_chrome_or_edge">Chrome o Edge</string>
-    <string name="csv_steps_chrome_or_edge">Abre los ajustes de contraseñas y elige Exportar contraseñas.</string>
-    <string name="csv_steps_firefox">Abre Contraseñas (about:logins), abre su menú y elige Exportar contraseñas.</string>
-    <string name="csv_steps_bitwarden">Elige Herramientas, luego Exportar caja fuerte, con el formato de archivo .csv.</string>
-    <string name="csv_steps_1password">Elige Archivo, luego Exportar, con el formato CSV.</string>
-    <string name="csv_steps_lastpass">Abre Opciones avanzadas y elige Exportar.</string>
+    <string name="csv_steps_chrome">Abre el menú ⋮, luego Contraseñas y autocompletar, luego Gestor de contraseñas de Google. Abre su Configuración y elige Exportar contraseñas.</string>
+    <string name="csv_steps_edge">Abre el menú …, luego Contraseñas. Abre allí el menú … y elige Exportar contraseñas.</string>
+    <string name="csv_steps_firefox">Abre about:logins, abre su menú … y elige Exportar inicios de sesión (Exportar contraseñas en algunas versiones).</string>
+    <string name="csv_steps_bitwarden">En la aplicación web, elige Herramientas, luego Exportar caja fuerte, con el formato de archivo .csv.</string>
+    <string name="csv_steps_1password">En un Mac, elige Archivo y luego Exportar. En Windows, abre el menú … en la parte superior de la barra lateral y luego Exportar. Elige el formato CSV.</string>
+    <string name="csv_steps_lastpass">En la extensión del navegador, elige Account, luego Fix a problem yourself, luego Export vault items y después Export data for use anywhere.</string>
     <string name="csv_steps_keepassxc">Elige Base de datos, luego Exportar, luego Archivo CSV.</string>
     <string name="csv_export_note">Si un menú ha cambiado de sitio, busca Exportar en los ajustes de esa app. El archivo exportado no está cifrado, así que bórralo después de importarlo.</string>
     <plurals name="entry_count">
@@ -582,6 +582,7 @@
     <string name="vault_too_many_wrong_pairing_codes_so">Demasiados códigos de emparejamiento incorrectos, así que se detuvo la oferta. No se envió nada. Inicia una nueva oferta para volver a intentarlo.</string>
     <string name="vault_the_pairing_code_is_6_digits">El código de emparejamiento tiene 6 dígitos.</string>
     <string name="vault_could_not_offer_the_vault_on">No se pudo ofrecer la bóveda en esta red.</string>
+    <string name="vault_the_offer_timed_out">La oferta caducó a los dos minutos, así que su código ya no sirve y no se envió nada. Inicia una nueva para obtener un código nuevo.</string>
     <string name="vault_port">puerto %1$s</string>
     <string name="vault_could_not_listen_for_the_other">No se pudo esperar la conexión del otro dispositivo.</string>
     <string name="vault_no_device_is_offering_a_vault">Ningún dispositivo está ofreciendo una bóveda.</string>
@@ -764,4 +765,37 @@
         <item quantity="many">Opcional: este inicio de sesión tiene %1$d llaves de acceso. Elimina llaves de acceso en sus detalles.</item>
         <item quantity="other">Opcional: este inicio de sesión tiene %1$d llaves de acceso. Elimina llaves de acceso en sus detalles.</item>
     </plurals>
+    <string name="sync_over_wifi">Sincronizar por Wi-Fi</string>
+    <string name="sync_over_wifi_description">Mantiene esta bóveda al día con tus otros dispositivos en la misma Wi-Fi mientras Local Password está abierto y desbloqueado. Solo pueden conectarse los dispositivos que tienen esta bóveda. Nada pasa por internet. Actívalo en cada dispositivo.</string>
+    <string name="wifi_sync_off">La sincronización por Wi-Fi está desactivada.</string>
+    <string name="wifi_sync_running">La sincronización por Wi-Fi está activada. Funciona mientras la app está abierta y la bóveda desbloqueada.</string>
+    <string name="wifi_sync_searching">La sincronización por Wi-Fi está activada. Todavía no se encontró otro dispositivo con esta bóveda en esta Wi-Fi.</string>
+    <plurals name="wifi_sync_in_step">
+        <item quantity="one">La sincronización por Wi-Fi está activada. Al día con %1$d dispositivo en esta red, la última vez a las %2$s.</item>
+        <item quantity="many">La sincronización por Wi-Fi está activada. Al día con %1$d dispositivos en esta red, la última vez a las %2$s.</item>
+        <item quantity="other">La sincronización por Wi-Fi está activada. Al día con %1$d dispositivos en esta red, la última vez a las %2$s.</item>
+    </plurals>
+    <string name="wifi_sync_no_network">No hay conexión a una red local. La sincronización por Wi-Fi vuelve a intentarlo cuando regresas a la app con Wi-Fi.</string>
+    <string name="wifi_sync_no_discovery">Este teléfono no pudo buscar otros dispositivos en la red. Apaga y enciende la Wi-Fi y vuelve a abrir la app.</string>
+    <string name="wifi_sync_unlock_first">Desbloquea la bóveda para activar Sincronizar por Wi-Fi.</string>
+    <string name="wifi_sync_needs_recovery">Agrega una clave de recuperación en Ajustes antes de sincronizar esta bóveda.</string>
+    <string name="wifi_sync_folder_failed">No se pudo crear la carpeta de sincronización por Wi-Fi en este teléfono.</string>
+    <string name="wifi_sync_on_folder_note">La sincronización por Wi-Fi está activada. Elegir una carpeta de sincronización la desactiva: usa una u otra.</string>
+    <string name="wifi_sync_off_using_folder">La sincronización por Wi-Fi está desactivada: este teléfono ahora se sincroniza mediante la carpeta.</string>
+    <string name="sync_wifi_checked_no_other">Comprobado a las %1$s. Todavía no ha llegado por Wi-Fi la copia de ningún otro dispositivo.</string>
+    <string name="add_a_device">Agregar un dispositivo</string>
+    <string name="add_device_description">Pasa esta bóveda a un teléfono o equipo nuevo con un código de 6 dígitos. Después, la sincronización por Wi-Fi los mantiene al día.</string>
+    <string name="add_device_code_text">En el dispositivo nuevo, elige Unirme a mis otros dispositivos, luego Por Wi-Fi, y escribe este código. Ambos dispositivos necesitan la misma red Wi-Fi. La frase de contraseña se queda en este teléfono.</string>
+    <string name="add_device_no_announce">Este teléfono no puede anunciarse en la red. En el dispositivo nuevo, usa Recibir bóveda y escribe esta dirección.</string>
+    <string name="add_device_sent">Se envió la bóveda. Cuando el dispositivo nuevo la desbloquee, la sincronización por Wi-Fi los mantendrá al día.</string>
+    <string name="join_choice_text">Por Wi-Fi: en un dispositivo que tenga tu bóveda, elige Agregar un dispositivo en Ajustes y escribe el código de 6 dígitos que muestra. Con una carpeta de sincronización: elige la carpeta que tus otros dispositivos comparten mediante Syncthing o una app similar.</string>
+    <string name="over_wifi">Por Wi-Fi</string>
+    <string name="with_a_sync_folder">Con una carpeta de sincronización</string>
+    <string name="join_over_wifi">Unirse por Wi-Fi</string>
+    <string name="join_over_wifi_text">En un dispositivo que tenga tu bóveda, abre Ajustes y elige Agregar un dispositivo. Escribe el código que muestra. Ambos dispositivos necesitan la misma red Wi-Fi. La frase de contraseña no se envía.</string>
+    <string name="join">Unirse</string>
+    <string name="looking_for_the_device_with_the_code">Buscando el dispositivo que muestra el código.</string>
+    <string name="joined_wifi_sync_on">Este teléfono se unió a tus otros dispositivos. La sincronización por Wi-Fi está activada.</string>
+    <string name="vault_no_device_waiting_to_add">Ningún dispositivo está esperando para agregar este. En un dispositivo que tenga tu bóveda, elige Agregar un dispositivo, déjalo abierto y comprueba que ambos estén en la misma red Wi-Fi.</string>
+    <string name="vault_cannot_look_for_others">Este dispositivo no puede buscar otros en la red. Usa Recibir bóveda y escribe la dirección.</string>
 </resources>

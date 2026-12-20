@@ -17,17 +17,50 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
 
-internal class CsvExportSteps(val manager: String, @StringRes val name: Int, @StringRes val steps: Int)
+internal class CsvExportSteps(val manager: String, @StringRes val name: Int, @StringRes val steps: Int, val help: String)
 
 // Each manager's CSV export uses columns Vault.parsePasswordCsv already reads; CsvExportStepsTest pins those headers.
+// The steps follow each maker's own help page, which the name links to; the browser opens only on a tap.
 internal val CSV_EXPORT_STEPS = listOf(
-    CsvExportSteps("Chrome or Edge", R.string.csv_manager_chrome_or_edge, R.string.csv_steps_chrome_or_edge),
-    CsvExportSteps("Firefox", R.string.csv_manager_firefox, R.string.csv_steps_firefox),
-    CsvExportSteps("Bitwarden", R.string.csv_manager_bitwarden, R.string.csv_steps_bitwarden),
-    CsvExportSteps("1Password", R.string.csv_manager_1password, R.string.csv_steps_1password),
-    CsvExportSteps("LastPass", R.string.csv_manager_lastpass, R.string.csv_steps_lastpass),
-    CsvExportSteps("KeePassXC", R.string.csv_manager_keepassxc, R.string.csv_steps_keepassxc)
+    CsvExportSteps("Chrome", R.string.csv_manager_chrome, R.string.csv_steps_chrome, "https://support.google.com/chrome/answer/13068232"),
+    CsvExportSteps(
+        "Microsoft Edge",
+        R.string.csv_manager_edge,
+        R.string.csv_steps_edge,
+        "https://support.microsoft.com/en-us/edge/export-passwords-in-microsoft-edge"
+    ),
+    CsvExportSteps(
+        "Firefox",
+        R.string.csv_manager_firefox,
+        R.string.csv_steps_firefox,
+        "https://support.mozilla.org/kb/export-login-data-firefox"
+    ),
+    CsvExportSteps(
+        "Bitwarden",
+        R.string.csv_manager_bitwarden,
+        R.string.csv_steps_bitwarden,
+        "https://bitwarden.com/help/export-your-data/"
+    ),
+    CsvExportSteps("1Password", R.string.csv_manager_1password, R.string.csv_steps_1password, "https://support.1password.com/export/"),
+    CsvExportSteps(
+        "LastPass",
+        R.string.csv_manager_lastpass,
+        R.string.csv_steps_lastpass,
+        "https://community.lastpass.com/kb/articles/40-export-vault-data-from-lastpass-as-a-generic-csv-file%EF%BB%BF"
+    ),
+    CsvExportSteps(
+        "KeePassXC",
+        R.string.csv_manager_keepassxc,
+        R.string.csv_steps_keepassxc,
+        "https://keepassxc.org/docs/KeePassXC_UserGuide"
+    )
 )
 
 @Composable
@@ -42,8 +75,17 @@ fun ImportFromAnotherApp(enabled: Boolean, onImportCsv: () -> Unit) {
             modifier = Modifier.semantics { stateDescription = if (showSteps) expanded else collapsed }
         ) { Text(stringResource(R.string.how_to_export_from_another_password_manager)) }
         if (showSteps) {
+            val linkStyle = TextLinkStyles(SpanStyle(color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline))
             CSV_EXPORT_STEPS.forEach { step ->
-                Text(stringResource(R.string.csv_manager_steps, stringResource(step.name), stringResource(step.steps)))
+                val name = stringResource(step.name)
+                val steps = stringResource(step.steps)
+                Text(
+                    buildAnnotatedString {
+                        withLink(LinkAnnotation.Url(step.help, linkStyle)) { append(name) }
+                        append(": ")
+                        append(steps)
+                    }
+                )
             }
             Text(
                 stringResource(R.string.csv_export_note),

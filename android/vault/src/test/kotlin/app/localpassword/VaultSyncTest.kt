@@ -78,6 +78,37 @@ class VaultSyncTest {
     }
 
     @Test
+    fun anOfferTimesOutClosesItsPortAndItsCodeStopsWorking() {
+        val payload = "LPV2".toByteArray(Charsets.US_ASCII) + ByteArray(60)
+        val offer = VaultSync.Offer(payload, "123456", host = "127.0.0.1")
+        offer.offerMillis = 600
+        offer.start()
+        try {
+            val port = offer.port
+            val deadline = System.currentTimeMillis() + 5_000
+            while (!offer.expired && System.currentTimeMillis() < deadline) Thread.sleep(10)
+            assertTrue(offer.expired)
+            assertFalse(offer.sent)
+            assertEquals(VaultSync.offerTimedOut(), offer.error)
+            assertThrows<VaultException> { VaultSync.receiveVault("123456", "127.0.0.1:$port", 2_000) }
+        } finally {
+            offer.stop()
+        }
+    }
+
+    @Test
+    fun aCancelledOfferIsNotReportedAsTimedOut() {
+        val payload = "LPV2".toByteArray(Charsets.US_ASCII) + ByteArray(60)
+        val offer = VaultSync.Offer(payload, "123456", host = "127.0.0.1")
+        offer.offerMillis = 600
+        offer.start()
+        offer.stop()
+        Thread.sleep(800)
+        assertFalse(offer.expired)
+        assertEquals("", offer.error)
+    }
+
+    @Test
     fun aWrongCodeIsRefused() {
         val payload = "LPV2".toByteArray(Charsets.US_ASCII) + ByteArray(60)
         val offer = VaultSync.Offer(payload, "123456", host = "127.0.0.1")

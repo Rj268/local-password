@@ -2,7 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyLists/PLIST-1.0.dtd">
 <plist version="1.0">
 <!-- Merged with the keys Xcode generates (GENERATE_INFOPLIST_FILE). It lets the app open
-     .vault files sent by AirDrop or tapped in Files. -->
+     .vault files sent by AirDrop or tapped in Files, and names the Bonjour service Sync over
+     Wi-Fi announces and looks for on the local network. -->
 <dict>
 	<key>CFBundleDocumentTypes</key>
 	<array>
@@ -18,6 +19,11 @@
 				<string>app.localpassword.vault</string>
 			</array>
 		</dict>
+	</array>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_localpassword._tcp</string>
+		<string>_lpjoin._tcp</string>
 	</array>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<false/>

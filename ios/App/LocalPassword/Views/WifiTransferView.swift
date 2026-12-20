@@ -9,6 +9,7 @@ struct SendVaultView: View {
     @State private var offer: VaultTransfer.Offer?
     @State private var status: String?
     @State private var error: String?
+    @State private var timedOut: String?
 
     var body: some View {
         NavigationStack {
@@ -45,6 +46,14 @@ struct SendVaultView: View {
             }
             .task { await run() }
             .onDisappear { offer?.stop() }
+            .alert(
+                "The offer timed out",
+                isPresented: Binding(get: { timedOut != nil }, set: { if !$0 { timedOut = nil } })
+            ) {
+                Button("OK") { dismiss() }
+            } message: {
+                Text(timedOut ?? "")
+            }
         }
     }
 
@@ -60,12 +69,17 @@ struct SendVaultView: View {
                     status = String(localized: "Sent. The other device opens it with this vault's passphrase or recovery key.")
                     return
                 }
+                if started.expired {
+                    started.stop()
+                    offer = nil
+                    timedOut = started.failure?.displayText
+                    return
+                }
                 if let failure = started.failure {
                     error = failure.displayText
                     return
                 }
                 if !started.isOpen {
-                    error = String(localized: "Nothing was received. The offer ended after two minutes; start a new one to try again.")
                     return
                 }
             }

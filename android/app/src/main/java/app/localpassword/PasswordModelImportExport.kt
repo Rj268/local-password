@@ -8,7 +8,12 @@ import kotlinx.coroutines.withContext
 // Import and export: vault backups in, CSV in and out.
 // Part of PasswordModel; see the note on that class.
 
-fun PasswordModel.beginVaultImport(bytes: ByteArray, source: String = PasswordModel.IMPORT_FROM_BACKUP, offerMerge: Boolean = true) {
+fun PasswordModel.beginVaultImport(
+    bytes: ByteArray,
+    source: String = PasswordModel.IMPORT_FROM_BACKUP,
+    offerMerge: Boolean = true,
+    turnOnWifiSync: Boolean = false
+) {
     if (busy || bytes.size < 48 || (!bytes.startsWithMagic("LPV2") && !bytes.startsWithMagic("LPV1"))) {
         error = text(R.string.that_file_is_not_a_local)
         return
@@ -17,6 +22,7 @@ fun PasswordModel.beginVaultImport(bytes: ByteArray, source: String = PasswordMo
     importGeneration++
     pendingImportBlob = bytes.copyOf()
     pendingImportSource = source
+    importTurnsOnWifiSync = turnOnWifiSync
     importOffersMerge = offerMerge
     pendingImportMerge = false
     error = ""
@@ -128,6 +134,11 @@ fun PasswordModel.unlockImportedVault(secret: String) {
                 text(R.string.received_vault_verified_and_opened_the)
             } else {
                 text(R.string.backup_verified_and_imported)
+            }
+            if (importTurnsOnWifiSync) {
+                importTurnsOnWifiSync = false
+                setWifiSync(true)
+                if (wifiSyncEnabled) status = text(R.string.joined_wifi_sync_on)
             }
         } catch (exc: VaultException) {
             error = exc.message ?: text(R.string.that_passphrase_or_recovery_key_did_2)

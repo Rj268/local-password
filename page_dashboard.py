@@ -94,7 +94,8 @@ class DashboardPage:
         self.dashboard_import = gtk.Button(label=_("Import passwords"))
         self.dashboard_import.get_style_context().add_class("secondary")
         self.dashboard_import.set_no_show_all(True)
-        self.dashboard_import.connect("clicked", self.on_import_csv)
+        # The Vault page shows how to export from another password manager next to its Import button.
+        self.dashboard_import.connect("clicked", lambda *_: self.show_section("saved"))
         actions.pack_start(self.dashboard_import, False, False, 0)
         self.dashboard_join = gtk.Button(label=_("Join my other devices"))
         self.dashboard_join.get_style_context().add_class("secondary")

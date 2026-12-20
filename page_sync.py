@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import threading
 import time
+from dataclasses import replace
 from pathlib import Path
 
 import folder_sync
 import vault_sync
+import wifi_join
+import wifi_sync
 from i18n import _, ngettext
 from ui_common import set_accessible_name
 from vault_model import SavedPassword
@@ -79,6 +82,128 @@ class SyncPage:
                 GLib.source_remove(source)
                 setattr(self, name, 0)
 
+    # Sync over Wi-Fi. It merges through the sync machinery below, with a private
+    # folder in place of a shared one: it is on when that folder is the sync folder.
+
+    def _wifi_sync_on(self) -> bool:
+        folder = self.folder_settings.folder
+        return bool(folder) and Path(folder) == wifi_sync.wifi_folder()
+
+    def _start_wifi_sync(self) -> None:
+        service = getattr(self, "_wifi_service", None)
+        if service is not None or not self._wifi_sync_on() or self.vault_key is None:
+            return
+        if not self.vault_key.recovery_wrap:
+            return
+        import wifi_discovery
+        from gi.repository import GLib
+
+        settings = self.folder_settings
+        try:
+            service = wifi_sync.WifiSync(
+                Path(settings.folder),
+                self.vault_key,
+                settings.device or folder_sync.new_device_id(),
+                wifi_discovery.system_discovery(),
+                received=lambda _count: GLib.idle_add(self._schedule_folder_sync),
+                host=getattr(self, "_wifi_host", None),
+            )
+            if not settings.device:
+                self._store_folder_settings(replace(settings, device=service.store.device))
+            service.start()
+        except (OSError, ValueError):
+            self._wifi_note(_("Sync over Wi-Fi could not start on this network."))
+            return
+        self._wifi_service = service
+        if not self._wifi_status_source:
+            self._wifi_status_source = GLib.timeout_add_seconds(5, self._wifi_status_tick)
+        self._wifi_status_tick()
+
+    def _stop_wifi_sync(self) -> None:
+        service = getattr(self, "_wifi_service", None)
+        self._wifi_service = None
+        if service is not None:
+            service.stop()
+        source = getattr(self, "_wifi_status_source", 0)
+        if source:
+            from gi.repository import GLib
+
+            GLib.source_remove(source)
+            self._wifi_status_source = 0
+
+    def _wifi_note(self, text: str) -> None:
+        label = getattr(self, "wifi_status", None)
+        if label is not None:
+            label.set_text(text)
+
+    def _wifi_status_tick(self) -> bool:
+        service = getattr(self, "_wifi_service", None)
+        if service is None:
+            self._wifi_status_source = 0
+            if self._wifi_sync_on():
+                self._wifi_note(_("Sync over Wi-Fi is on. It runs while the vault is unlocked."))
+            return False
+        status = service.status()
+        if status.problem == "no-network":
+            text = _("Not connected to a local network. Sync over Wi-Fi starts again when you unlock on a network.")
+        elif status.problem == "denied":
+            text = _(
+                "macOS is not letting Local Password use the local network. Turn on Local Password in "
+                "System Settings > Privacy & Security > Local Network."
+            )
+        elif status.problem == "no-discovery":
+            text = _(
+                "This computer's Bonjour service is not available, so other devices cannot be found. "
+                "On Linux, install and start Avahi (avahi-daemon)."
+            )
+        elif status.devices:
+            text = ngettext(
+                "Sync over Wi-Fi is on. In step with {count} device on this network, last at {time}.",
+                "Sync over Wi-Fi is on. In step with {count} devices on this network, last at {time}.",
+                status.devices,
+            ).format(count=status.devices, time=time.strftime("%H:%M", time.localtime(status.last_sync)))
+        else:
+            text = _("Sync over Wi-Fi is on. No other device with this vault found on this Wi-Fi yet.")
+        self._wifi_note(text)
+        return True
+
+    def on_wifi_sync_toggled(self, button) -> None:
+        self._note_activity()
+        wanted = bool(button.get_active())
+        if wanted == self._wifi_sync_on():
+            return
+        settings = self.folder_settings
+        if not wanted:
+            self._stop_wifi_sync()
+            self._store_folder_settings(folder_sync.SyncSettings("", settings.device, ""))
+            self.folder_outcome = None
+            self._stop_folder_sync()
+            self._show_folder_settings()
+            self._wifi_note(_("Sync over Wi-Fi is off."))
+            return
+        if not self._unlock_for_folder(_("Unlock the vault to sync it over Wi-Fi.")):
+            button.set_active(False)
+            self._wifi_note(_("Unlock the vault to turn on Sync over Wi-Fi."))
+            return
+        if not self.vault_key.recovery_wrap:
+            button.set_active(False)
+            self._wifi_note(_("Add a recovery key in Settings before syncing this vault."))
+            return
+        folder = wifi_sync.wifi_folder()
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            button.set_active(False)
+            self._wifi_note(_("Could not make the Wi-Fi sync folder on this computer."))
+            return
+        # One way at a time for now: Wi-Fi sync takes the place of a sync folder.
+        self._store_folder_settings(folder_sync.SyncSettings(str(folder), settings.device, ""))
+        self.folder_outcome = None
+        self._show_folder_settings()
+        self._arm_folder_timer()
+        self.run_folder_sync(manual=True)
+        self._start_wifi_sync()
+
     def _store_folder_settings(self, settings: folder_sync.SyncSettings) -> None:
         self.folder_settings = settings
         try:
@@ -96,6 +221,20 @@ class SyncPage:
 
     def _show_folder_settings(self) -> None:
         folder = self.folder_settings.folder
+        wifi_on = self._wifi_sync_on()
+        button = getattr(self, "wifi_sync_button", None)
+        if button is not None and button.get_active() != wifi_on:
+            button.set_active(wifi_on)
+        if wifi_on:
+            self.folder_path_label.set_text(
+                _("Sync over Wi-Fi is on. Choosing a sync folder turns it off: use one or the other.")
+            )
+            self.sync_now_button.set_sensitive(True)
+            self.stop_folder_button.set_sensitive(True)
+            self.join_device_button.set_visible(False)
+            if getattr(self, "_wifi_service", None) is None:
+                self._wifi_note(_("Sync over Wi-Fi is on. It runs while the vault is unlocked."))
+            return
         if folder:
             self.folder_path_label.set_text(_("Syncing through {folder}").format(folder=folder))
         elif not vault_path().is_file():
@@ -120,6 +259,8 @@ class SyncPage:
                     outcome.devices,
                 ).format(count=outcome.devices, time=when)
             ]
+        elif self._wifi_sync_on():
+            parts = [_("Checked at {time}. No other device's copy has arrived over Wi-Fi yet.").format(time=when)]
         else:
             parts = [_("Sync folder checked at {time}. No other device has synced there yet.").format(time=when)]
         changes = outcome.added + outcome.updated + outcome.removed if outcome.items is not None else 0
@@ -274,6 +415,9 @@ class SyncPage:
             return
         self._store_folder_settings(outcome.settings)
         self.folder_outcome = outcome
+        service = getattr(self, "_wifi_service", None)
+        if service is not None and plan.blob is not None:
+            service.poke()  # Send this device's new copy to the others now.
         if outcome.settings.written:
             # This computer's encrypted copy is in the sync folder.
             self._note_copy_left_computer()
@@ -299,22 +443,12 @@ class SyncPage:
             self.use_sync_folder(chosen)
 
     def _choose_folder(self, title: str) -> Path | None:
-        gtk = self.gtk
-        dialog = gtk.FileChooserDialog(
-            title=title,
-            transient_for=self.window,
-            action=gtk.FileChooserAction.SELECT_FOLDER,
+        return self._choose_path(
+            title,
+            self.gtk.FileChooserAction.SELECT_FOLDER,
+            _("Use this folder"),
+            folder=self.folder_settings.folder or None,
         )
-        dialog.add_button(_("Cancel"), gtk.ResponseType.CANCEL)
-        dialog.add_button(_("Use this folder"), gtk.ResponseType.OK)
-        if self.folder_settings.folder and Path(self.folder_settings.folder).is_dir():
-            dialog.set_current_folder(self.folder_settings.folder)
-        response = dialog.run()
-        chosen = dialog.get_filename()
-        dialog.destroy()
-        if response != gtk.ResponseType.OK or not chosen:
-            return None
-        return Path(chosen)
 
     def on_join_devices(self, *_args) -> None:
         """Set up this computer with the vault your other devices share in a sync folder."""
@@ -322,9 +456,149 @@ class SyncPage:
         if vault_path().is_file():
             self._folder_note(_("This computer already has a vault. Choose sync folder to sync it with your other devices."))
             return
-        chosen = self._choose_folder(_("Choose the sync folder your other devices use"))
-        if chosen is not None:
-            self.join_sync_folder(chosen)
+        gtk = self.gtk
+        dialog = gtk.Dialog(title=_("Join my other devices"), transient_for=self.window, modal=True)
+        self._match_dialog(dialog)
+        dialog.add_button(_("Cancel"), gtk.ResponseType.CANCEL)
+        dialog.add_button(_("With a sync folder"), 2)
+        dialog.add_button(_("Over Wi-Fi"), 1)
+        dialog.set_default_response(1)
+        content = dialog.get_content_area()
+        for side in ("top", "bottom", "start", "end"):
+            getattr(content, f"set_margin_{side}")(16)
+        label = gtk.Label(
+            label=_(
+                "Over Wi-Fi: on a device that has your vault, choose Add a device in Settings, then type "
+                "the 6-digit code it shows. With a sync folder: choose the folder your other devices "
+                "share through Syncthing, Dropbox, iCloud Drive or a similar app."
+            ),
+            xalign=0,
+        )
+        label.set_line_wrap(True)
+        label.set_max_width_chars(48)
+        content.pack_start(label, False, False, 0)
+        dialog.show_all()
+        response = dialog.run()
+        dialog.destroy()
+        if response == 1:
+            self.on_join_over_wifi()
+        elif response == 2:
+            chosen = self._choose_folder(_("Choose the sync folder your other devices use"))
+            if chosen is not None:
+                self.join_sync_folder(chosen)
+
+    def on_join_over_wifi(self, *_args) -> None:
+        """Get the vault from a device showing Add a device, with only its code."""
+        import wifi_discovery
+        from gi.repository import GLib
+
+        gtk = self.gtk
+        dialog = gtk.Dialog(title=_("Join over Wi-Fi"), transient_for=self.window, modal=True)
+        self._match_dialog(dialog)
+        dialog.add_button(_("Cancel"), gtk.ResponseType.CANCEL)
+        dialog.add_button(_("Join"), gtk.ResponseType.OK)
+        dialog.set_default_response(gtk.ResponseType.OK)
+        content = dialog.get_content_area()
+        content.set_spacing(8)
+        for side in ("top", "bottom", "start", "end"):
+            getattr(content, f"set_margin_{side}")(16)
+        label = gtk.Label(
+            label=_(
+                "On a device that has your vault, open Settings and choose Add a device. Type the code it "
+                "shows. Both devices need the same Wi-Fi. The passphrase is not sent."
+            ),
+            xalign=0,
+        )
+        label.set_line_wrap(True)
+        label.set_max_width_chars(42)
+        content.pack_start(label, False, False, 0)
+        code_entry = gtk.Entry()
+        code_entry.set_placeholder_text(_("6-digit code"))
+        code_entry.set_max_length(6)
+        set_accessible_name(code_entry, _("6-digit code"))
+        content.pack_start(code_entry, False, False, 0)
+        problem = gtk.Label(label="", xalign=0)
+        problem.set_line_wrap(True)
+        problem.get_style_context().add_class("danger")
+        content.pack_start(problem, False, False, 0)
+        dialog.show_all()
+        code_entry.grab_focus()
+        code_entry.connect("activate", lambda *_args: dialog.response(gtk.ResponseType.OK))
+        while True:
+            if dialog.run() != gtk.ResponseType.OK:
+                dialog.destroy()
+                return
+            try:
+                code = vault_sync.normalize_code(code_entry.get_text())
+            except ValueError as exc:
+                problem.set_text(str(exc))
+                continue
+            dialog.destroy()
+            break
+        self._joined_note(_("Looking for the device that shows the code."))
+
+        def work() -> None:
+            try:
+                blob = wifi_join.join_vault(
+                    code, lambda: wifi_discovery.system_discovery(wifi_discovery.JOIN_SERVICE_TYPE)
+                )
+            except ValueError as exc:
+                GLib.idle_add(self._joined_note, str(exc))
+                return
+            GLib.idle_add(self._joined_over_wifi, blob)
+
+        threading.Thread(target=work, name="wifi-join", daemon=True).start()
+
+    def _joined_note(self, text: str) -> bool:
+        self._folder_note(text)
+        self._sync_note(text)
+        return False
+
+    def _joined_over_wifi(self, blob: bytes) -> bool:
+        self._apply_received(blob)
+        material = getattr(self, "vault_key", None)
+        if vault_path().is_file() and not self.locked and material is not None and material.recovery_wrap:
+            self._turn_on_wifi_sync()
+            self._joined_note(_("This computer has joined your other devices. Sync over Wi-Fi is on."))
+        return False
+
+    def _turn_on_wifi_sync(self) -> None:
+        """Switch on Sync over Wi-Fi as if the person had; its handler checks and starts it."""
+        button = getattr(self, "wifi_sync_button", None)
+        if button is not None and not button.get_active():
+            button.set_active(True)
+
+    def on_add_device(self, *_args) -> None:
+        """Offer the vault to a new device that types the code, found without an address."""
+        self._note_activity()
+        import wifi_discovery
+
+        path = vault_path()
+        if not path.is_file():
+            self._wifi_note(_("Save a password on this computer first."))
+            return
+        try:
+            offer = wifi_join.DeviceOffer(
+                path.read_bytes(), wifi_discovery.system_discovery(wifi_discovery.JOIN_SERVICE_TYPE)
+            )
+            offer.start()
+        except (OSError, ValueError) as exc:
+            self._wifi_note(str(exc) or _("Could not offer the vault on this network."))
+            return
+        text = _(
+            "On the new device, choose Join my other devices, then Over Wi-Fi, and enter this code. "
+            "Both devices need the same Wi-Fi. The passphrase stays on this computer."
+        )
+        if not offer.announced:
+            text = wifi_join.bonjour_missing()
+        sent = self._show_offer(offer, title=_("Add a device"), text=text, show_where=not offer.announced)
+        if sent:
+            self._turn_on_wifi_sync()
+            self._wifi_note(
+                _("The vault was sent. When the new device unlocks it, Sync over Wi-Fi keeps them in step.")
+            )
+        elif offer.expired:
+            self._wifi_note(offer.error)
 
     def join_sync_folder(self, folder: Path) -> bool:
         """Make this computer's vault from the device files in [folder], with their passphrase.
@@ -421,6 +695,9 @@ class SyncPage:
             return
         current = self.folder_settings
         same = current.folder and Path(current.folder) == folder
+        if self._wifi_sync_on():
+            self._stop_wifi_sync()
+            self._wifi_note(_("Sync over Wi-Fi is off: this computer now syncs through the folder."))
         self._store_folder_settings(
             folder_sync.SyncSettings(str(folder), current.device, current.written if same else "")
         )
@@ -451,10 +728,16 @@ class SyncPage:
         settings = self.folder_settings
         if not settings.folder:
             return
+        wifi_on = self._wifi_sync_on()
+        self._stop_wifi_sync()
         self._store_folder_settings(folder_sync.SyncSettings("", settings.device, ""))
         self.folder_outcome = None
         self._stop_folder_sync()
         self._show_folder_settings()
+        if wifi_on:
+            self._wifi_note(_("Sync over Wi-Fi is off."))
+            self._folder_note("")
+            return
         if not settings.device:
             self._folder_note(_("Sync is off."))
             return
@@ -540,11 +823,17 @@ class SyncPage:
             return
         self._show_offer(offer)
 
-    def _show_offer(self, offer: vault_sync.VaultOffer) -> None:
+    def _show_offer(
+        self,
+        offer: vault_sync.VaultOffer | wifi_join.DeviceOffer,
+        title: str | None = None,
+        text: str | None = None,
+        show_where: bool = True,
+    ) -> bool:
         from gi.repository import GLib
 
         gtk = self.gtk
-        dialog = gtk.Dialog(title=_("Send vault"), transient_for=self.window, modal=True)
+        dialog = gtk.Dialog(title=title or _("Send vault"), transient_for=self.window, modal=True)
         self._match_dialog(dialog)
         # Sending reads only the encrypted file, so an idle lock may happen underneath.
         dialog._lp_lock_safe = True
@@ -556,7 +845,8 @@ class SyncPage:
         content.set_margin_end(16)
         content.set_spacing(8)
         label = gtk.Label(
-            label=(
+            label=text
+            or (
                 _("On the other device, choose Receive vault and enter this code. "
                 "Both devices need the same Wi-Fi. The passphrase stays on this computer. "
                 "The first time, Windows may ask to allow this app on private networks.")
@@ -570,7 +860,7 @@ class SyncPage:
         code.set_selectable(True)
         code.get_style_context().add_class("pairing-code")
         content.pack_start(code, False, False, 0)
-        where = offer.where()
+        where = offer.where() if show_where else ""
         if where:
             address = gtk.Label(
                 label=_("On the other device, pick this address: {where}").format(where=where),
@@ -599,8 +889,22 @@ class SyncPage:
         GLib.source_remove(source)
         sent = offer.sent
         problem = offer.error
+        expired = offer.expired
         offer.stop()
         dialog.destroy()
+        if expired and not sent:
+            self._sync_note(problem)
+            notice = gtk.MessageDialog(
+                transient_for=self.window,
+                modal=True,
+                message_type=gtk.MessageType.INFO,
+                buttons=gtk.ButtonsType.OK,
+                text=_("The offer timed out"),
+            )
+            notice.format_secondary_text(problem)
+            notice.run()
+            notice.destroy()
+            return False
         if sent:
             self._log_activity("send_vault")
             self._sync_note(_("The encrypted vault was sent. The passphrase stayed on this computer."))
@@ -608,6 +912,7 @@ class SyncPage:
             self._sync_note(problem)
         else:
             self._sync_note(_("The offer was cancelled. Nothing was sent."))
+        return sent
 
     def on_receive_vault(self, *_args) -> None:
         """Pull an encrypted vault from a device that is offering one."""

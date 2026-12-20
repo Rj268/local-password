@@ -1132,13 +1132,46 @@ CSV_CATEGORY_KEYS = ("category", "folder", "group", "grouping")
 # Bitwarden login_totp, 1Password OTPAuth, KeePassXC TOTP, LastPass totp.
 CSV_TOTP_KEYS = ("totp", "login_totp", "otpauth", "otp")
 # Each manager's CSV export uses columns the keys above already read; tests pin those headers.
+# Steps follow each maker's own help page, which the name links to.
 CSV_EXPORT_STEPS = (
-    (_("Chrome or Edge"), _("Open password settings, then choose Export passwords.")),
-    (_("Firefox"), _("Open Passwords (about:logins), open its menu, then choose Export passwords.")),
-    (_("Bitwarden"), _("Choose Tools, then Export vault, with the .csv file format.")),
-    ("1Password", _("Choose File, then Export, with the CSV format.")),
-    ("LastPass", _("Open Advanced options, then choose Export.")),
-    ("KeePassXC", _("Choose Database, then Export, then CSV file.")),
+    (
+        "Chrome",
+        _("Open the ⋮ menu, then Passwords and autofill, then Google Password Manager. "
+          "Open its Settings and choose Export passwords."),
+        "https://support.google.com/chrome/answer/13068232",
+    ),
+    (
+        "Microsoft Edge",
+        _("Open the … menu, then Passwords. Open the … menu there and choose Export passwords."),
+        "https://support.microsoft.com/en-us/edge/export-passwords-in-microsoft-edge",
+    ),
+    (
+        "Firefox",
+        _("Open about:logins, open its … menu, then choose Export Logins (Export Passwords in some versions)."),
+        "https://support.mozilla.org/kb/export-login-data-firefox",
+    ),
+    (
+        "Bitwarden",
+        _("In the web app, choose Tools, then Export vault, with the .csv file format."),
+        "https://bitwarden.com/help/export-your-data/",
+    ),
+    (
+        "1Password",
+        _("On a Mac choose File, then Export. On Windows open the … menu at the top of the sidebar, "
+          "then Export. Pick the CSV format."),
+        "https://support.1password.com/export/",
+    ),
+    (
+        "LastPass",
+        _("In the browser extension choose Account, then Fix a problem yourself, then Export vault items, "
+          "then Export data for use anywhere."),
+        "https://community.lastpass.com/kb/articles/40-export-vault-data-from-lastpass-as-a-generic-csv-file%EF%BB%BF",
+    ),
+    (
+        "KeePassXC",
+        _("Choose Database, then Export, then CSV File."),
+        "https://keepassxc.org/docs/KeePassXC_UserGuide",
+    ),
 )
 CSV_EXPORT_NOTE = (
     _("If a menu has moved, look for Export in that app's settings. "

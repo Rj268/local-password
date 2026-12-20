@@ -53,6 +53,10 @@ object VaultSync {
         val address: String get() = "$host:$port"
     }
 
+    fun offerTimedOut(): String = VaultText.text(
+        "The offer timed out after two minutes, so its code no longer works and nothing was sent. Start a new one to get a new code."
+    )
+
     fun tooLargeToSend(): String = VaultText.text(
         "This vault is larger than %1\$s MB, too large to send over the network. Use Export vault and copy the file to the other device instead.",
         MAX_VAULT_MEGABYTES
@@ -100,6 +104,13 @@ object VaultSync {
         @Volatile var sent: Boolean = false
 
         @Volatile var error: String = ""
+
+        /** True when the two minutes ran out: the port is closed and the code no longer works. */
+        @Volatile var expired: Boolean = false
+            private set
+
+        /** How long the offer lasts; tests shorten it. */
+        var offerMillis: Long = OFFER_SECONDS * 1_000L
 
         @Volatile var wrongCodes: Int = 0
             private set
@@ -173,7 +184,7 @@ object VaultSync {
                 udp = beacon
                 // Set last: start() returns once the port is known, so both sockets are ready.
                 port = server.localPort
-                val deadline = System.nanoTime() + OFFER_SECONDS * 1_000_000_000L
+                val deadline = System.nanoTime() + offerMillis * 1_000_000L
                 var nextBeacon = 0L
                 while (!stop.get() && System.nanoTime() < deadline && !sent) {
                     val now = System.nanoTime()
@@ -193,6 +204,11 @@ object VaultSync {
                         if (!stop.get()) error = VaultText.text("Could not offer the vault on this network.")
                         break
                     }
+                }
+                if (!sent && !stop.get() && error.isEmpty() && System.nanoTime() >= deadline) {
+                    // The code dies with the listening port: a new offer gets a new code.
+                    expired = true
+                    error = offerTimedOut()
                 }
             } catch (_: IOException) {
                 if (!stop.get() && error.isEmpty()) {
