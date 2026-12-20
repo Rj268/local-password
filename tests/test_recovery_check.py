@@ -180,11 +180,11 @@ class RecoveryDialogTests(unittest.TestCase):
     def test_the_pdf_chooser_adds_the_pdf_ending(self) -> None:
         chosen = str(Path(self.directory.name) / "my sheet")
 
-        with patch.object(self.gtk.FileChooserDialog, "run", lambda _self: self.gtk.ResponseType.ACCEPT), patch.object(
-            self.gtk.FileChooserDialog, "get_filename", lambda _self: chosen
+        with patch.object(self.gtk.FileChooserNative, "run", lambda _self: self.gtk.ResponseType.ACCEPT), patch.object(
+            self.gtk.FileChooserNative, "get_filename", lambda _self: chosen
         ):
             self.assertEqual(self.window._choose_recovery_pdf(self.window.window), Path(chosen + ".pdf"))
-        with patch.object(self.gtk.FileChooserDialog, "run", lambda _self: self.gtk.ResponseType.CANCEL):
+        with patch.object(self.gtk.FileChooserNative, "run", lambda _self: self.gtk.ResponseType.CANCEL):
             self.assertIsNone(self.window._choose_recovery_pdf(self.window.window))
 
     def test_recovery_sheet_prints(self) -> None:

@@ -21,7 +21,7 @@ If you turn on Sync over Wi-Fi (off until you turn it on), this phone announces 
 
 While Add a device is open (Join over Wi-Fi), this phone announces on the local network that a device is waiting to be added, with a random name, a port and a random value, nothing about you or your vault. A phone joining only listens for that announcement. The vault then moves with the same code-checked, encrypted exchange as Wi-Fi transfer, and only on the local network.
 
-Copy sends data to Android's clipboard. Other apps and the operating system may retain it. Automatic clipboard clearing is best-effort and subject to Android's background restrictions. Opening a saved website or project link uses your browser, which connects to that website under its own privacy policy.
+Copy sends data to Android's clipboard. Other apps and the operating system may retain it. Automatic clipboard clearing is best-effort and subject to Android's background restrictions. Opening a saved website, a project link or a password manager's export help link uses your browser, which connects to that website under its own privacy policy.
 
 The app disables Android backup for its private data. Keep an encrypted backup and your recovery key. Uninstalling the app can remove the local vault. Losing both the passphrase and recovery key can make the vault unrecoverable.
 

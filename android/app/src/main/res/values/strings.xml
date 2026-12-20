@@ -466,19 +466,20 @@
     <string name="expanded">Expanded</string>
     <string name="collapsed">Collapsed</string>
     <string name="how_to_export_from_another_password_manager">How to export from another password manager</string>
-    <string name="csv_manager_steps">%1$s: %2$s</string>
-    <string name="csv_manager_chrome_or_edge">Chrome or Edge</string>
+    <string name="csv_manager_chrome" translatable="false">Chrome</string>
+    <string name="csv_manager_edge" translatable="false">Microsoft Edge</string>
     <string name="csv_manager_firefox" translatable="false">Firefox</string>
     <string name="csv_manager_bitwarden" translatable="false">Bitwarden</string>
     <string name="csv_manager_1password" translatable="false">1Password</string>
     <string name="csv_manager_lastpass" translatable="false">LastPass</string>
     <string name="csv_manager_keepassxc" translatable="false">KeePassXC</string>
-    <string name="csv_steps_chrome_or_edge">Open password settings, then choose Export passwords.</string>
-    <string name="csv_steps_firefox">Open Passwords (about:logins), open its menu, then choose Export passwords.</string>
-    <string name="csv_steps_bitwarden">Choose Tools, then Export vault, with the .csv file format.</string>
-    <string name="csv_steps_1password">Choose File, then Export, with the CSV format.</string>
-    <string name="csv_steps_lastpass">Open Advanced options, then choose Export.</string>
-    <string name="csv_steps_keepassxc">Choose Database, then Export, then CSV file.</string>
+    <string name="csv_steps_chrome">Open the ⋮ menu, then Passwords and autofill, then Google Password Manager. Open its Settings and choose Export passwords.</string>
+    <string name="csv_steps_edge">Open the … menu, then Passwords. Open the … menu there and choose Export passwords.</string>
+    <string name="csv_steps_firefox">Open about:logins, open its … menu, then choose Export Logins (Export Passwords in some versions).</string>
+    <string name="csv_steps_bitwarden">In the web app, choose Tools, then Export vault, with the .csv file format.</string>
+    <string name="csv_steps_1password">On a Mac choose File, then Export. On Windows open the … menu at the top of the sidebar, then Export. Pick the CSV format.</string>
+    <string name="csv_steps_lastpass">In the browser extension choose Account, then Fix a problem yourself, then Export vault items, then Export data for use anywhere.</string>
+    <string name="csv_steps_keepassxc">Choose Database, then Export, then CSV File.</string>
     <string name="csv_export_note">If a menu has moved, look for Export in that app\'s settings. The export file is not encrypted, so delete it after importing.</string>
 
     <plurals name="entry_count">

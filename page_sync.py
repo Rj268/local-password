@@ -443,22 +443,12 @@ class SyncPage:
             self.use_sync_folder(chosen)
 
     def _choose_folder(self, title: str) -> Path | None:
-        gtk = self.gtk
-        dialog = gtk.FileChooserDialog(
-            title=title,
-            transient_for=self.window,
-            action=gtk.FileChooserAction.SELECT_FOLDER,
+        return self._choose_path(
+            title,
+            self.gtk.FileChooserAction.SELECT_FOLDER,
+            _("Use this folder"),
+            folder=self.folder_settings.folder or None,
         )
-        dialog.add_button(_("Cancel"), gtk.ResponseType.CANCEL)
-        dialog.add_button(_("Use this folder"), gtk.ResponseType.OK)
-        if self.folder_settings.folder and Path(self.folder_settings.folder).is_dir():
-            dialog.set_current_folder(self.folder_settings.folder)
-        response = dialog.run()
-        chosen = dialog.get_filename()
-        dialog.destroy()
-        if response != gtk.ResponseType.OK or not chosen:
-            return None
-        return Path(chosen)
 
     def on_join_devices(self, *_args) -> None:
         """Set up this computer with the vault your other devices share in a sync folder."""

@@ -19,6 +19,17 @@ def text(path: str) -> str:
     return (ROOT / path).read_text(encoding="utf-8")
 
 
+# Pages the import help links to. The browser opens them on a click; the app never connects to them.
+EXPORT_HELP_HOSTS = {
+    "support.google.com",
+    "support.microsoft.com",
+    "support.mozilla.org",
+    "bitwarden.com",
+    "support.1password.com",
+    "community.lastpass.com",
+    "keepassxc.org",
+}
+
 class PrivacyPolicyTests(unittest.TestCase):
     def test_both_policies_cover_what_the_android_app_does(self) -> None:
         # Play links to PRIVACY.md; the app shows privacy-android.txt. Each Android feature that
@@ -43,13 +54,19 @@ class PrivacyPolicyTests(unittest.TestCase):
             *(ROOT / "android/app/src/main/java").rglob("*.kt"),
             *(ROOT / "android/vault/src/main/kotlin").rglob("*.kt"),
         ]
-        hosts = {
-            host
-            for path in sources
-            for host in re.findall(r"https://([a-z0-9.-]+\.[a-z]+)", path.read_text(encoding="utf-8"))
-        }
+        def hosts_in(paths) -> set[str]:
+            return {
+                host
+                for path in paths
+                for host in re.findall(r"https://([a-z0-9.-]+\.[a-z]+)", path.read_text(encoding="utf-8"))
+            }
+
+        help_file = ROOT / "android/app/src/main/java/app/localpassword/ImportHelp.kt"
         # github.com pages open in the browser when tapped; the app itself only calls the breach service.
-        self.assertEqual(hosts, {"github.com", "api.pwnedpasswords.com"})
+        self.assertEqual(hosts_in(p for p in sources if p != help_file), {"github.com", "api.pwnedpasswords.com"})
+        # Each password manager's export help, opened in the browser only when its name is tapped.
+        self.assertEqual(hosts_in([help_file]), EXPORT_HELP_HOSTS)
+        self.assertIn("export help link uses your browser", text("android/app/src/main/assets/privacy-android.txt"))
         self.assertIn("api.pwnedpasswords.com", text("android/app/src/main/assets/privacy-android.txt"))
         self.assertIn("Check breaches", text("docs/STORE_LISTINGS.md"))
 

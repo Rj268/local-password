@@ -498,42 +498,6 @@ msgstr "Esa frase de contraseña o clave de recuperación no desbloqueó la bóv
 msgid " (other device)"
 msgstr " (otro dispositivo)"
 
-#: vault_store.py:1123
-msgid "Chrome or Edge"
-msgstr "Chrome o Edge"
-
-#: vault_store.py:1123
-msgid "Open password settings, then choose Export passwords."
-msgstr "Abre los ajustes de contraseñas y elige Exportar contraseñas."
-
-#: vault_store.py:1124
-msgid "Firefox"
-msgstr "Firefox"
-
-#: vault_store.py:1124
-msgid "Open Passwords (about:logins), open its menu, then choose Export passwords."
-msgstr "Abre Contraseñas (about:logins), abre su menú y elige Exportar contraseñas."
-
-#: vault_store.py:1125
-msgid "Bitwarden"
-msgstr "Bitwarden"
-
-#: vault_store.py:1125
-msgid "Choose Tools, then Export vault, with the .csv file format."
-msgstr "Elige Herramientas, luego Exportar caja fuerte, con el formato de archivo .csv."
-
-#: vault_store.py:1126
-msgid "Choose File, then Export, with the CSV format."
-msgstr "Elige Archivo, luego Exportar, con el formato CSV."
-
-#: vault_store.py:1127
-msgid "Open Advanced options, then choose Export."
-msgstr "Abre Opciones avanzadas y elige Exportar."
-
-#: vault_store.py:1128
-msgid "Choose Database, then Export, then CSV file."
-msgstr "Elige Base de datos, luego Exportar, luego Archivo CSV."
-
 #: vault_store.py:1131
 msgid "If a menu has moved, look for Export in that app's settings. The export file is not encrypted, so delete it after importing."
 msgstr "Si un menú ha cambiado de sitio, busca Exportar en los ajustes de esa app. El archivo exportado no está cifrado, así que bórralo después de importarlo."
@@ -3554,3 +3518,30 @@ msgstr "La oferta caducó a los dos minutos, así que su código ya no sirve y n
 
 msgid "The offer timed out"
 msgstr "La oferta caducó"
+
+msgid "Open the ⋮ menu, then Passwords and autofill, then Google Password Manager. Open its Settings and choose Export passwords."
+msgstr "Abre el menú ⋮, luego Contraseñas y autocompletar, luego Gestor de contraseñas de Google. Abre su Configuración y elige Exportar contraseñas."
+
+msgid "Open the … menu, then Passwords. Open the … menu there and choose Export passwords."
+msgstr "Abre el menú …, luego Contraseñas. Abre allí el menú … y elige Exportar contraseñas."
+
+msgid "Open about:logins, open its … menu, then choose Export Logins (Export Passwords in some versions)."
+msgstr "Abre about:logins, abre su menú … y elige Exportar inicios de sesión (Exportar contraseñas en algunas versiones)."
+
+msgid "In the web app, choose Tools, then Export vault, with the .csv file format."
+msgstr "En la aplicación web, elige Herramientas, luego Exportar caja fuerte, con el formato de archivo .csv."
+
+msgid "On a Mac choose File, then Export. On Windows open the … menu at the top of the sidebar, then Export. Pick the CSV format."
+msgstr "En un Mac, elige Archivo y luego Exportar. En Windows, abre el menú … en la parte superior de la barra lateral y luego Exportar. Elige el formato CSV."
+
+msgid "In the browser extension choose Account, then Fix a problem yourself, then Export vault items, then Export data for use anywhere."
+msgstr "En la extensión del navegador, elige Account, luego Fix a problem yourself, luego Export vault items y después Export data for use anywhere."
+
+msgid "Choose Database, then Export, then CSV File."
+msgstr "Elige Base de datos, luego Exportar, luego Archivo CSV."
+
+msgid "Opens {manager}'s export help in your browser"
+msgstr "Abre en tu navegador la ayuda de {manager} para exportar"
+
+msgid "CSV files"
+msgstr "Archivos CSV"

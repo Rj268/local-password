@@ -179,16 +179,7 @@ class DiagnosticsSettingsTests(unittest.TestCase):
 
         target = self.directory / "report.json"
 
-        class Chooser:
-            def __init__(self, **_kwargs) -> None:
-                pass
-
-            add_button = set_current_name = set_do_overwrite_confirmation = destroy = lambda *_args: None
-            run = lambda _self: Gtk.ResponseType.OK  # noqa: E731
-            get_filename = lambda _self: str(target)  # noqa: E731
-
-        Gtk = self.gtk
-        with patch.object(Gtk, "FileChooserDialog", Chooser):
+        with patch.object(window, "_choose_path", return_value=target):
             window.export_diagnostics_button.clicked()
         exported = json.loads(target.read_text(encoding="utf-8"))
         self.assertEqual(exported["local_password_diagnostics"], crash_log.read_records(password_app.diagnostics_path()))

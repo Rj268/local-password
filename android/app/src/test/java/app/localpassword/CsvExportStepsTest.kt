@@ -10,7 +10,9 @@ import org.junit.jupiter.api.Test
 class CsvExportStepsTest {
     // Header rows as each manager writes them; the data rows are synthetic.
     private val exports = mapOf(
-        "Chrome or Edge" to "name,url,username,password,note\n" +
+        "Chrome" to "name,url,username,password,note\n" +
+            "Example,https://example.com/login,ada@example.com,Fixture-Pass-1,Work account\n",
+        "Microsoft Edge" to "name,url,username,password,note\n" +
             "Example,https://example.com/login,ada@example.com,Fixture-Pass-1,Work account\n",
         "Firefox" to
             "\"url\",\"username\",\"password\",\"httpRealm\",\"formActionOrigin\",\"guid\",\"timeCreated\",\"timeLastUsed\",\"timePasswordChanged\"\n" +
@@ -28,6 +30,11 @@ class CsvExportStepsTest {
     @Test
     fun everyListedManagerHasAFixture() {
         assertEquals(exports.keys, CSV_EXPORT_STEPS.map { it.manager }.toSet())
+    }
+
+    @Test
+    fun everyManagerLinksToItsOwnHelpOverHttps() {
+        CSV_EXPORT_STEPS.forEach { step -> assertTrue(step.help.startsWith("https://"), step.manager) }
     }
 
     @Test

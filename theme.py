@@ -360,7 +360,8 @@ button.primary { border-radius: 22px; padding: 12px 18px; }
 switch { border-radius: 20px; min-width: 46px; min-height: 26px; }
 switch:checked { background-color: $brand; background-image: none; }
 scale highlight { background-color: $brand; }
-expander { color: $brand; }
+expander title { color: $brand; }
+*:link, *:visited { color: $brand; }
 window.app.dark { background-color: $dark_window; }
 window.app.dark .card { background-color: $dark_card; border-color: $dark_block_line; }
 window.app.dark .card-title { color: $dark_card_title; }
@@ -370,7 +371,8 @@ window.app.dark .slab, window.app.dark .slab text { background-color: $dark_slab
 window.app.dark button.primary { background-color: $dark_primary; border-color: $dark_primary; }
 window.app.dark button.primary label { color: $dark_on_primary; }
 window.app.dark button.primary:hover { background-color: $dark_primary_hover; }
-window.app.dark expander { color: $dark_primary; }
+window.app.dark expander title { color: $dark_primary; }
+window.app.dark *:link, window.app.dark *:visited { color: $dark_primary; }
 window.app.dark switch:checked { background-color: $dark_primary; }
 window.app.dark scale highlight { background-color: $dark_primary; }
 window.app.dark combobox button {
