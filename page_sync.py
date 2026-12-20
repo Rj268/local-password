@@ -607,6 +607,8 @@ class SyncPage:
             self._wifi_note(
                 _("The vault was sent. When the new device unlocks it, Sync over Wi-Fi keeps them in step.")
             )
+        elif offer.expired:
+            self._wifi_note(offer.error)
 
     def join_sync_folder(self, folder: Path) -> bool:
         """Make this computer's vault from the device files in [folder], with their passphrase.
@@ -897,8 +899,22 @@ class SyncPage:
         GLib.source_remove(source)
         sent = offer.sent
         problem = offer.error
+        expired = offer.expired
         offer.stop()
         dialog.destroy()
+        if expired and not sent:
+            self._sync_note(problem)
+            notice = gtk.MessageDialog(
+                transient_for=self.window,
+                modal=True,
+                message_type=gtk.MessageType.INFO,
+                buttons=gtk.ButtonsType.OK,
+                text=_("The offer timed out"),
+            )
+            notice.format_secondary_text(problem)
+            notice.run()
+            notice.destroy()
+            return False
         if sent:
             self._log_activity("send_vault")
             self._sync_note(_("The encrypted vault was sent. The passphrase stayed on this computer."))

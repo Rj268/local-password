@@ -49,6 +49,7 @@ object WifiJoin {
         val code: String get() = offer.code
         val sent: Boolean get() = offer.sent
         val error: String get() = offer.error
+        val expired: Boolean get() = offer.expired
 
         fun where(): String = offer.where()
 

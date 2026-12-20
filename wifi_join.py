@@ -73,6 +73,10 @@ class DeviceOffer:
     def error(self) -> str:
         return self.offer.error
 
+    @property
+    def expired(self) -> bool:
+        return self.offer.expired
+
     def where(self) -> str:
         return self.offer.where()
 

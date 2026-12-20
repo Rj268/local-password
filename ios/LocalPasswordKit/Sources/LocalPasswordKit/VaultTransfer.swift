@@ -67,6 +67,10 @@ public enum VaultTransfer {
         private var sentValue = false
         private var wrongValue = 0
         private var failureValue: VaultError?
+        private var expiredValue = false
+
+        /// How long the offer lasts; tests shorten it. Set before start().
+        public var seconds: TimeInterval = offerSeconds
 
         /// `host` limits the offer to one address; by default it uses the Wi-Fi address,
         /// or every address on a network without one.
@@ -88,6 +92,8 @@ public enum VaultTransfer {
         public var wrongCodes: Int { lock.withLock { wrongValue } }
         public var failure: VaultError? { lock.withLock { failureValue } }
         public var isOpen: Bool { lock.withLock { !stopped && !sentValue && failureValue == nil } }
+        /// True when the two minutes ran out: the port is closed and the code no longer works.
+        public var expired: Bool { lock.withLock { expiredValue } }
 
         /// Where the other device connects, such as 192.168.1.20:51234.
         public var whereToConnect: String {
@@ -118,7 +124,7 @@ public enum VaultTransfer {
             defer { listener.close() }
             let beacon = Beacon(host: host, port: listener.port)
             defer { beacon.close() }
-            let deadline = Date().addingTimeInterval(offerSeconds)
+            let deadline = Date().addingTimeInterval(seconds)
             var nextBeacon = Date.distantPast
             while isOpen, Date() < deadline {
                 if Date() >= nextBeacon {
@@ -129,7 +135,14 @@ public enum VaultTransfer {
                 handle(connection)
                 connection.closePolitely()
             }
-            lock.withLock { stopped = true }
+            lock.withLock {
+                if !stopped && !sentValue && failureValue == nil && Date() >= deadline {
+                    // The code dies with the listening port: a new offer gets a new code.
+                    expiredValue = true
+                    failureValue = .invalid("The offer timed out after two minutes, so its code no longer works and nothing was sent. Start a new one to get a new code.")
+                }
+                stopped = true
+            }
         }
 
         private func wrongCode() {

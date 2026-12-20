@@ -2203,10 +2203,6 @@ msgstr "Buscar actualizaciones"
 msgid "This copy came from the Microsoft Store, which installs its updates."
 msgstr "Esta copia viene de Microsoft Store, que instala sus actualizaciones."
 
-#: page_settings.py:1085
-msgid "Check weekly"
-msgstr "Buscar cada semana"
-
 #: page_settings.py:1092
 msgid "Open release page"
 msgstr "Abrir página de la versión"
@@ -3552,3 +3548,9 @@ msgstr "Este dispositivo no puede anunciarse en la red. En el dispositivo nuevo,
 
 msgid "This device cannot look for others on the network. Use Receive vault and type the address instead."
 msgstr "Este dispositivo no puede buscar otros en la red. Usa Recibir bóveda y escribe la dirección."
+
+msgid "The offer timed out after two minutes, so its code no longer works and nothing was sent. Start a new one to get a new code."
+msgstr "La oferta caducó a los dos minutos, así que su código ya no sirve y no se envió nada. Inicia una nueva para obtener un código nuevo."
+
+msgid "The offer timed out"
+msgstr "La oferta caducó"

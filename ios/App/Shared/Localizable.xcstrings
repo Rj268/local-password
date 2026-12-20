@@ -2241,16 +2241,6 @@
         }
       }
     },
-    "Nothing was received. The offer ended after two minutes; start a new one to try again." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se recibió nada. La oferta terminó después de dos minutos; inicia una nueva para volver a intentarlo."
-          }
-        }
-      }
-    },
     "OK" : {
       "localizations" : {
         "es" : {
@@ -4737,6 +4727,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Con una carpeta de sincronización"
+          }
+        }
+      }
+    },
+    "The offer timed out" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La oferta caducó"
+          }
+        }
+      }
+    },
+    "The offer timed out after two minutes, so its code no longer works and nothing was sent. Start a new one to get a new code." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La oferta caducó a los dos minutos, así que su código ya no sirve y no se envió nada. Inicia una nueva para obtener un código nuevo."
           }
         }
       }

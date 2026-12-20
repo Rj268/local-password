@@ -30,6 +30,31 @@ class VaultSyncTests(unittest.TestCase):
         finally:
             offer.stop()
 
+    def test_an_offer_times_out_closes_its_port_and_its_code_stops_working(self) -> None:
+        payload = b"LPV2" + b"\x00" * 60
+        offer = vault_sync.VaultOffer(payload, "123456", host="127.0.0.1")
+        offer.seconds = 0.6
+        offer.start()
+        try:
+            port = offer.port
+            _wait_for(lambda: offer.expired, seconds=5)
+            self.assertTrue(offer.expired)
+            self.assertFalse(offer.sent)
+            self.assertEqual(offer.error, vault_sync.offer_timed_out())
+            with self.assertRaises(ValueError):
+                vault_sync.receive_vault("123456", f"127.0.0.1:{port}", timeout=2)
+        finally:
+            offer.stop()
+
+    def test_a_cancelled_offer_is_not_reported_as_timed_out(self) -> None:
+        offer = vault_sync.VaultOffer(b"LPV2" + b"\x00" * 60, "123456", host="127.0.0.1")
+        offer.seconds = 0.6
+        offer.start()
+        offer.stop()
+        time.sleep(0.8)
+        self.assertFalse(offer.expired)
+        self.assertEqual(offer.error, "")
+
     def test_a_three_megabyte_vault_transfers(self) -> None:
         payload = b"LPV2" + bytes(range(256)) * (3 * 1024 * 4)
         self.assertGreater(len(payload), 3 * 1024 * 1024)

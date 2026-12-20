@@ -168,6 +168,9 @@ private fun PasswordModel.watchOffer(started: VaultSync.Offer) {
         if (started.sent) {
             logActivity("send_vault")
             status = text(R.string.the_encrypted_vault_was_sent_the)
+        } else if (started.expired) {
+            status = started.error
+            offerTimedOut = started.error
         } else if (started.error.isNotEmpty()) {
             error = started.error
         } else {

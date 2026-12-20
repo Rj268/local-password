@@ -44,6 +44,7 @@ public enum WifiJoin {
         public var code: String { offer.code }
         public var sent: Bool { offer.sent }
         public var failure: VaultError? { offer.failure }
+        public var expired: Bool { offer.expired }
         public var whereToConnect: String { offer.whereToConnect }
 
         public func start() throws {

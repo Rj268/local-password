@@ -96,6 +96,7 @@
     <string name="receiving_from">Receiving from %1$s.</string>
     <string name="could_not_receive_the_vault">Could not receive the vault.</string>
     <string name="nothing_was_merged">Nothing was merged.</string>
+    <string name="the_offer_timed_out">The offer timed out</string>
     <string name="the_offer_ended_nothing_was_sent">The offer ended. Nothing was sent.</string>
     <string name="unlock_this_phone_s_vault_to">Unlock this phone\'s vault to merge. The passphrase is not sent.</string>
     <string name="this_vault_uses_a_different_passphrase">This vault uses a different passphrase. Enter it to merge. It is not sent.</string>
@@ -575,6 +576,7 @@
     <string name="vault_too_many_wrong_pairing_codes_so">Too many wrong pairing codes, so the offer stopped. Nothing was sent. Start a new offer to try again.</string>
     <string name="vault_the_pairing_code_is_6_digits">The pairing code is 6 digits.</string>
     <string name="vault_could_not_offer_the_vault_on">Could not offer the vault on this network.</string>
+    <string name="vault_the_offer_timed_out">The offer timed out after two minutes, so its code no longer works and nothing was sent. Start a new one to get a new code.</string>
     <string name="vault_port">port %1$s</string>
     <string name="vault_could_not_listen_for_the_other">Could not listen for the other device.</string>
     <string name="vault_no_device_is_offering_a_vault">No device is offering a vault.</string>

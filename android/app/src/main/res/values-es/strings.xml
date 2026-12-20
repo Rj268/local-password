@@ -97,6 +97,7 @@
     <string name="receiving_from">Recibiendo de %1$s.</string>
     <string name="could_not_receive_the_vault">No se pudo recibir la bóveda.</string>
     <string name="nothing_was_merged">No se combinó nada.</string>
+    <string name="the_offer_timed_out">La oferta caducó</string>
     <string name="the_offer_ended_nothing_was_sent">La oferta terminó. No se envió nada.</string>
     <string name="unlock_this_phone_s_vault_to">Desbloquea la bóveda de este teléfono para combinar. La frase de contraseña no se envía.</string>
     <string name="this_vault_uses_a_different_passphrase">Esta bóveda usa otra frase de contraseña. Escríbela para combinar. No se envía.</string>
@@ -582,6 +583,7 @@
     <string name="vault_too_many_wrong_pairing_codes_so">Demasiados códigos de emparejamiento incorrectos, así que se detuvo la oferta. No se envió nada. Inicia una nueva oferta para volver a intentarlo.</string>
     <string name="vault_the_pairing_code_is_6_digits">El código de emparejamiento tiene 6 dígitos.</string>
     <string name="vault_could_not_offer_the_vault_on">No se pudo ofrecer la bóveda en esta red.</string>
+    <string name="vault_the_offer_timed_out">La oferta caducó a los dos minutos, así que su código ya no sirve y no se envió nada. Inicia una nueva para obtener un código nuevo.</string>
     <string name="vault_port">puerto %1$s</string>
     <string name="vault_could_not_listen_for_the_other">No se pudo esperar la conexión del otro dispositivo.</string>
     <string name="vault_no_device_is_offering_a_vault">Ningún dispositivo está ofreciendo una bóveda.</string>

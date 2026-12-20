@@ -145,6 +145,13 @@ def unseal(key: bytes, sid: bytes, sealed: bytes) -> bytes:
         raise ValueError(_("The vault file is damaged.")) from exc
 
 
+def offer_timed_out() -> str:
+    return _(
+        "The offer timed out after two minutes, so its code no longer works and nothing was sent. "
+        "Start a new one to get a new code."
+    )
+
+
 def too_large_to_send() -> str:
     return _(
         "This vault is larger than {limit} MB, too large to send over the network. "
@@ -308,7 +315,9 @@ class VaultOffer:
         self.host = host or (self.addresses[0] if self.addresses else "0.0.0.0")
         self.sent = False
         self.error = ""
+        self.expired = False
         self.wrong_codes = 0
+        self.seconds = OFFER_SECONDS
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self._tcp: socket.socket | None = None
@@ -356,7 +365,7 @@ class VaultOffer:
             self._udp = udp
             # Set last: start() returns once the port is known, so both sockets are ready.
             self.port = int(tcp.getsockname()[1])
-            deadline = time.monotonic() + OFFER_SECONDS
+            deadline = time.monotonic() + self.seconds
             next_beacon = 0.0
             while not self._stop.is_set() and time.monotonic() < deadline and not self.sent:
                 now = time.monotonic()
@@ -377,6 +386,10 @@ class VaultOffer:
                     self._handle(connection)
                 finally:
                     _close_politely(connection)
+            if not self.sent and not self._stop.is_set() and not self.error and time.monotonic() >= deadline:
+                # The code dies with the listening port: a new offer gets a new code.
+                self.expired = True
+                self.error = offer_timed_out()
         except OSError:
             if not self._stop.is_set():
                 self.error = _("Could not offer the vault on this network.")

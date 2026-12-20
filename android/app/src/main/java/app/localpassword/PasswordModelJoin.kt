@@ -83,7 +83,14 @@ private fun PasswordModel.watchAddDevice(started: WifiJoin.DeviceOffer) {
         withContext(Dispatchers.IO) { started.stop() }
         when {
             started.sent -> joinedNewDevice()
+
+            started.expired -> {
+                status = started.error
+                offerTimedOut = started.error
+            }
+
             started.error.isNotEmpty() -> error = started.error
+
             else -> status = text(R.string.the_offer_ended_nothing_was_sent)
         }
     }

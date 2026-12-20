@@ -43,6 +43,33 @@ final class VaultTransferTests: XCTestCase {
         XCTAssertThrowsError(try VaultTransfer.receive(code: "123456", address: "127.0.0.1:\(offer.port)", timeout: 3))
     }
 
+    func testAnOfferTimesOutClosesItsPortAndItsCodeStopsWorking() throws {
+        let offer = try VaultTransfer.Offer(payload: payload, code: "123456", host: "127.0.0.1")
+        offer.seconds = 0.6
+        try offer.start()
+        defer { offer.stop() }
+        let port = offer.port
+        let deadline = Date().addingTimeInterval(5)
+        while !offer.expired, Date() < deadline { Thread.sleep(forTimeInterval: 0.01) }
+        XCTAssertTrue(offer.expired)
+        XCTAssertFalse(offer.sent)
+        XCTAssertFalse(offer.isOpen)
+        XCTAssertEqual(offer.failure.map(message),
+                       "The offer timed out after two minutes, so its code no longer works and nothing was sent. "
+                           + "Start a new one to get a new code.")
+        XCTAssertThrowsError(try VaultTransfer.receive(code: "123456", address: "127.0.0.1:\(port)", timeout: 3))
+    }
+
+    func testACancelledOfferIsNotReportedAsTimedOut() throws {
+        let offer = try VaultTransfer.Offer(payload: payload, code: "123456", host: "127.0.0.1")
+        offer.seconds = 0.6
+        try offer.start()
+        offer.stop()
+        Thread.sleep(forTimeInterval: 0.9)
+        XCTAssertFalse(offer.expired)
+        XCTAssertNil(offer.failure)
+    }
+
     func testCodesAndAddressesAreChecked() throws {
         XCTAssertEqual(try VaultTransfer.normalizeCode(" 12-34 56 "), "123456")
         XCTAssertThrowsError(try VaultTransfer.normalizeCode("12345"))

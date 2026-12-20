@@ -120,6 +120,9 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
 
     /** Ask whether to unlock with fingerprint or face: right after a new vault, or once as a reminder. */
     var offerBiometrics by mutableStateOf(false)
+
+    /** Set when a Send vault or Add a device offer ran out of time; shows the timed-out notice. */
+    var offerTimedOut by mutableStateOf<String?>(null)
     var crashDiagnosticsEnabled by mutableStateOf(false)
         internal set
     var diagnosticsCount by mutableIntStateOf(0)

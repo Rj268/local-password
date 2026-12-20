@@ -409,6 +409,16 @@ private fun LocalPasswordContent(model: PasswordModel) {
             }
         )
     }
+    model.offerTimedOut?.let { reason ->
+        AlertDialog(
+            onDismissRequest = { model.offerTimedOut = null },
+            title = { Text(stringResource(R.string.the_offer_timed_out)) },
+            text = { Text(reason) },
+            confirmButton = {
+                TextButton(onClick = { model.offerTimedOut = null }) { Text(stringResource(R.string.close)) }
+            }
+        )
+    }
     if (model.askReceive) {
         ReceiveDialog(model)
     }
