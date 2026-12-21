@@ -1,0 +1,4 @@
+• Sincronizar por Wi-Fi: tus dispositivos con la misma bóveda se mantienen al día en tu Wi-Fi, sin carpeta ni internet.
+• Unirme a mis otros dispositivos: un teléfono nuevo recibe tu bóveda con un código de 6 dígitos por Wi-Fi o desde tu carpeta.
+• Importar desde otra app: trae inicios de sesión y llaves de acceso de otro gestor de contraseñas del teléfono.
+• Administrar dispositivos, desbloqueo biométrico al configurar y último uso de las llaves de acceso.
