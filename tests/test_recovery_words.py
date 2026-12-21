@@ -139,7 +139,7 @@ class RecoveryWordsWindowTests(unittest.TestCase):
         self.window.saved = [item]
         hidden = self.window._saved_detail_row(item)
         texts = self.texts(hidden)
-        self.assertIn("Recovery words · 3 words", texts)
+        self.assertIn("3 words, hidden", texts)
         self.assertNotIn("abandon ability able", " ".join(texts))
         self.assertFalse([t for t in texts if "weak" in t.lower() or "changed since" in t.lower()])
         self.assertIn("Copy words", self.buttons(hidden))

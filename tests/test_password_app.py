@@ -706,7 +706,7 @@ class VaultTests(unittest.TestCase):
             last_used="2024-04-01T08:00:00Z",
         )
         self.assertEqual(password_app.last_used_label(alpha), "Not used yet")
-        self.assertEqual(password_app.last_used_label(beta), "Last used 2024-02-01")
+        self.assertEqual(password_app.last_used_label(beta), "Last used Feb 1, 2024")
         recent = password_app.recently_used_entries([alpha, beta, gamma], 2)
         self.assertEqual([item.name for item in recent], ["Gamma", "Beta"])
         unused_only = password_app.recently_used_entries([alpha], 5)
@@ -758,10 +758,10 @@ class VaultTests(unittest.TestCase):
             modified="2024-03-20T18:30:00Z",
         )
         self.assertEqual(password_app.entry_dates_label(bare), "")
-        self.assertEqual(password_app.entry_dates_label(created_only), "Created 2024-01-15")
+        self.assertEqual(password_app.entry_dates_label(created_only), "Created Jan 15, 2024")
         self.assertEqual(
             password_app.entry_dates_label(both),
-            "Created 2024-01-15 · Changed 2024-03-20",
+            "Created Jan 15, 2024\nChanged Mar 20, 2024",
         )
 
     def test_sorted_saved_entries_and_touch_last_used(self) -> None:

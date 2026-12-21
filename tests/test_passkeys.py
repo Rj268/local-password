@@ -170,9 +170,9 @@ class PasskeyEditingTests(unittest.TestCase):
     def test_passkey_rows_name_the_account_site_and_dates(self) -> None:
         key = {**synthetic_key(), "user_name": "sam", "last_used": "2026-12-05T08:00:00Z"}
         self.assertEqual(passkey_title(key), "sam on forum.example")
-        self.assertEqual(passkey_dates(key), "Created 2026-12-01 · Last used 2026-12-05")
+        self.assertEqual(passkey_dates(key), "Created Dec 1, 2026\nLast used Dec 5, 2026")
         self.assertEqual(passkey_title(synthetic_key()), "no account name on forum.example")
-        self.assertEqual(passkey_dates(synthetic_key()), "Created 2026-12-01 · Not used yet")
+        self.assertEqual(passkey_dates(synthetic_key()), "Created Dec 1, 2026\nNot used yet")
 
 
 class PasskeyWindowTests(unittest.TestCase):
@@ -239,7 +239,7 @@ class PasskeyWindowTests(unittest.TestCase):
         item = replace(passkey_only(), modified="2020-01-01T00:00:00Z")
         self.window.saved = [item]
         row = self.window._saved_detail_row(item)
-        self.assertIn("No password. This login signs in with a passkey.", self.texts(row))
+        self.assertIn("None. This login signs in with a passkey.", self.texts(row))
         self.assertFalse([text for text in self.texts(row) if "weak" in text.lower() or "changed since" in text.lower()])
         for gone in ("Show", "Copy password", "Replace"):
             self.assertNotIn(gone, self.buttons(row))

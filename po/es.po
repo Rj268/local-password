@@ -91,14 +91,6 @@ msgstr "Bóveda"
 msgid "Settings"
 msgstr "Ajustes"
 
-#: password_app.py:757
-msgid "The vault is already locked, or there is no vault yet."
-msgstr "La bóveda ya está bloqueada, o aún no hay bóveda."
-
-#: password_app.py:760
-msgid "Vault locked."
-msgstr "Bóveda bloqueada."
-
 #: password_app.py:789 page_dashboard.py:28 page_dashboard.py:266
 msgid "Welcome to Local Password"
 msgstr "Te damos la bienvenida a Local Password"
@@ -343,14 +335,6 @@ msgstr "El archivo de la bóveda está dañado."
 #: password_app.py:1634 page_generator.py:237 page_generator.py:650
 msgid "Generate a password. Name it, then save it."
 msgstr "Genera una contraseña. Ponle nombre y guárdala."
-
-#: password_app.py:1677
-msgid "Result"
-msgstr "Resultado"
-
-#: password_app.py:1678 page_generator.py:133
-msgid "Waiting to generate"
-msgstr "Esperando para generar"
 
 #: password_app.py:1680 page_generator.py:140 page_generator.py:389
 msgid "Strength meter"
@@ -847,10 +831,6 @@ msgstr "Número de contraseñas"
 msgid "Generated password"
 msgstr "Contraseña generada"
 
-#: page_generator.py:130 page_dashboard.py:289
-msgid "Ready when you are"
-msgstr "Cuando quieras"
-
 #: page_generator.py:142
 msgid "Search-space estimate. Strong starts at about 75 bits."
 msgstr "Estimación del espacio de búsqueda. Segura empieza en unos 75 bits."
@@ -977,10 +957,6 @@ msgstr "Contraseña no guardada"
 msgid "Name this password"
 msgstr "Ponle nombre a esta contraseña"
 
-#: page_dashboard.py:24
-msgid "ON THIS COMPUTER"
-msgstr "EN ESTE EQUIPO"
-
 #: page_dashboard.py:34 page_dashboard.py:268
 msgid "Generate a strong password, save it under a name, and keep the vault locked when you step away. Everything stays on this computer."
 msgstr "Genera una contraseña segura, guárdala con un nombre y mantén la bóveda bloqueada cuando te alejes. Todo se queda en este equipo."
@@ -989,25 +965,9 @@ msgstr "Genera una contraseña segura, guárdala con un nombre y mantén la bóv
 msgid "Logins"
 msgstr "Inicios de sesión"
 
-#: page_dashboard.py:61 page_vault.py:149
-msgid "Favorites"
-msgstr "Favoritos"
-
-#: page_dashboard.py:70 page_dashboard.py:271
-msgid "No vault"
-msgstr "Sin bóveda"
-
-#: page_dashboard.py:72
-msgid "Vault status"
-msgstr "Estado de la bóveda"
-
 #: page_dashboard.py:84 page_vault.py:116 page_vault.py:1291
 msgid "Add password"
 msgstr "Añadir contraseña"
-
-#: page_dashboard.py:87
-msgid "Open Vault"
-msgstr "Abrir bóveda"
 
 #: page_dashboard.py:103 page_dashboard.py:336
 msgid "Recently used"
@@ -1068,63 +1028,9 @@ msgstr "Pendiente: {step}"
 msgid "Your vault is locked"
 msgstr "Tu bóveda está bloqueada"
 
-#: page_dashboard.py:246
-msgid "Unlock from the header. Generate still works while the vault stays locked."
-msgstr "Desbloquéala desde la cabecera. Generar sigue funcionando mientras la bóveda está bloqueada."
-
-#: page_dashboard.py:271
-msgid "Empty"
-msgstr "Vacía"
-
 #: page_dashboard.py:273
 msgid "No passwords are saved yet. Generate one, Add password for an account you already have, or Import passwords from another password manager's CSV export. A passphrase will lock the vault."
 msgstr "Aún no hay contraseñas guardadas. Genera una, usa Añadir contraseña para una cuenta que ya tienes o Importar contraseñas desde la exportación CSV de otro gestor de contraseñas. Una frase de contraseña bloqueará la bóveda."
-
-#: page_dashboard.py:294
-#, python-brace-format
-msgid "{weak_count} weak password"
-msgid_plural "{weak_count} weak passwords"
-msgstr[0] "{weak_count} contraseña débil"
-msgstr[1] "{weak_count} contraseñas débiles"
-
-#: page_dashboard.py:300
-#, python-brace-format
-msgid "{reuse_count} reused password"
-msgid_plural "{reuse_count} reused passwords"
-msgstr[0] "{reuse_count} contraseña reutilizada"
-msgstr[1] "{reuse_count} contraseñas reutilizadas"
-
-#: page_dashboard.py:306
-#, python-brace-format
-msgid "{stale_count} stale password"
-msgid_plural "{stale_count} stale passwords"
-msgstr[0] "{stale_count} contraseña antigua"
-msgstr[1] "{stale_count} contraseñas antiguas"
-
-#: page_dashboard.py:312
-#, python-brace-format
-msgid "{breached_count} found in known breaches"
-msgstr "{breached_count} encontradas en filtraciones conocidas"
-
-#: page_dashboard.py:317
-#, python-brace-format
-msgid "{attention_count} needing attention"
-msgstr "{attention_count} que requieren atención"
-
-#: page_dashboard.py:320
-#, python-brace-format
-msgid "Open Vault to review health. {detail} needs attention."
-msgid_plural "Open Vault to review health. {detail} need attention."
-msgstr[0] "Abre la bóveda para revisar su estado. {detail} requiere atención."
-msgstr[1] "Abre la bóveda para revisar su estado. {detail} requieren atención."
-
-#: page_dashboard.py:328
-msgid "Open Vault to copy a password or username, or Generate to make another. Your logins look strong, unique, and recently changed."
-msgstr "Abre la bóveda para copiar una contraseña o un nombre de usuario, o Generar para crear otra. Tus inicios de sesión parecen seguros, únicos y cambiados hace poco."
-
-#: page_dashboard.py:331
-msgid "Unlocked"
-msgstr "Desbloqueada"
 
 #: page_dashboard.py:338
 msgid "Recently changed"
@@ -1165,10 +1071,6 @@ msgstr "Buscar inicios de sesión"
 #: page_vault.py:144
 msgid "Needs attention"
 msgstr "Requiere atención"
-
-#: page_vault.py:148
-msgid "All"
-msgstr "Todos"
 
 #: page_vault.py:150 page_vault.py:1447
 msgid "Archived"
@@ -1214,24 +1116,10 @@ msgstr "La bóveda está bloqueada. La abre la frase de contraseña o la clave d
 msgid "Nothing saved yet. Generate a password, Add password for an account you already use, or import the CSV export from another password manager."
 msgstr "Aún no hay nada guardado. Genera una contraseña, usa Añadir contraseña para una cuenta que ya usas o importa la exportación CSV de otro gestor de contraseñas."
 
-#: page_vault.py:360
-#, python-brace-format
-msgid ""
-"Password health: {weak_count} potentially weak, {reuse_count} reuse groups, {stale_count} older"
-msgstr ""
-"Estado de las contraseñas: {weak_count} posiblemente débiles, {reuse_count} grupos reutilizados, {stale_count} antiguas"
-
 msgid ""
 "Local estimates, not a breach check. Reuse means identical passwords. Older means unchanged for 180 days; age alone does not mean unsafe."
 msgstr ""
 "Estimaciones locales, no una comprobación de filtraciones. Reutilizada significa contraseñas idénticas. Antigua significa sin cambios en 180 días; la antigüedad por sí sola no significa insegura."
-
-#: page_vault.py:370
-#, python-brace-format
-msgid "{count} archived"
-msgid_plural "{count} archived"
-msgstr[0] "{count} archivado"
-msgstr[1] "{count} archivados"
 
 #: page_vault.py:373
 #, python-brace-format
@@ -1239,31 +1127,6 @@ msgid "{count} login"
 msgid_plural "{count} logins"
 msgstr[0] "{count} inicio de sesión"
 msgstr[1] "{count} inicios de sesión"
-
-#: page_vault.py:375
-#, python-brace-format
-msgid " · {weak_count} weak"
-msgstr " · {weak_count} débiles"
-
-#: page_vault.py:377
-#, python-brace-format
-msgid " · {reuse_count} reused"
-msgstr " · {reuse_count} reutilizadas"
-
-#: page_vault.py:379
-#, python-brace-format
-msgid " · {stale_count} stale"
-msgstr " · {stale_count} antiguas"
-
-#: page_vault.py:381
-#, python-brace-format
-msgid " · {breached_count} breached"
-msgstr " · {breached_count} filtradas"
-
-#: page_vault.py:383
-#, python-brace-format
-msgid " · {archived_count} archived"
-msgstr " · {archived_count} archivados"
 
 #: page_vault.py:389
 msgid "No archived password matches that search."
@@ -2053,10 +1916,6 @@ msgid_plural "Exported {saved} entries to {name}."
 msgstr[0] "Se exportó {saved} entrada a {name}."
 msgstr[1] "Se exportaron {saved} entradas a {name}."
 
-#: page_settings.py:861
-msgid "APPEARANCE"
-msgstr "APARIENCIA"
-
 #: page_settings.py:867
 msgid "Light"
 msgstr "Claro"
@@ -2068,10 +1927,6 @@ msgstr "Oscuro"
 #: page_settings.py:869
 msgid "System"
 msgstr "Sistema"
-
-#: page_settings.py:883
-msgid "SECURITY"
-msgstr "SEGURIDAD"
 
 #: page_settings.py:887
 msgid "Clipboard clear is best-effort. Optional breach checks are in Vault."
@@ -2093,17 +1948,9 @@ msgstr "Confirmar antes de mostrar"
 msgid "Ask to unlock when the app opens"
 msgstr "Pedir desbloqueo al abrir la app"
 
-#: page_settings.py:930
-msgid "Lock vault now"
-msgstr "Bloquear la bóveda ahora"
-
 #: page_settings.py:936
 msgid "Change passphrase"
 msgstr "Cambiar frase de contraseña"
-
-#: page_settings.py:945
-msgid "VAULT FILE"
-msgstr "ARCHIVO DE LA BÓVEDA"
 
 #: page_settings.py:949
 msgid "Vault exports stay encrypted. CSV export is plaintext — keep it private."
@@ -2113,10 +1960,6 @@ msgstr "Las exportaciones de la bóveda siguen cifradas. La exportación CSV es 
 #, python-brace-format
 msgid "An encrypted backup is kept each day you change the vault (last {MAX_VAULT_BACKUPS}), and before each import, merge, or CSV import (also the last {MAX_VAULT_BACKUPS})."
 msgstr "Se guarda una copia de seguridad cifrada cada día que cambias la bóveda (las últimas {MAX_VAULT_BACKUPS}), y antes de cada importación, combinación o importación CSV (también las últimas {MAX_VAULT_BACKUPS})."
-
-#: page_settings.py:995
-msgid "VAULT TRANSFER"
-msgstr "TRANSFERENCIA DE LA BÓVEDA"
 
 #: page_settings.py:999
 msgid "Moves the encrypted vault on the same Wi-Fi. The passphrase stays here."
@@ -2129,10 +1972,6 @@ msgstr "Enviar bóveda"
 #: page_settings.py:1007 page_sync.py:503 page_sync.py:577
 msgid "Receive vault"
 msgstr "Recibir bóveda"
-
-#: page_settings.py:1022
-msgid "SYNC FOLDER"
-msgstr "CARPETA DE SINCRONIZACIÓN"
 
 #: page_settings.py:1026
 msgid "Keeps your devices in step through a folder that Syncthing, Dropbox, iCloud Drive, or a similar app shares. Each device writes its own encrypted file there. The passphrase never leaves this computer."
@@ -2154,10 +1993,6 @@ msgstr "Desactivar sincronización"
 msgid "Use the other device's passphrase"
 msgstr "Usar la frase de contraseña del otro dispositivo"
 
-#: page_settings.py:1065
-msgid "UPDATES"
-msgstr "ACTUALIZACIONES"
-
 #: page_settings.py:1069
 msgid "Asks GitHub for the newest release only when you press the button, or once a week if you turn that on. GitHub sees this computer's IP address. Nothing is downloaded or installed."
 msgstr "Pregunta a GitHub por la versión más reciente solo cuando pulsas el botón, o una vez por semana si lo activas. GitHub ve la dirección IP de este equipo. No se descarga ni instala nada."
@@ -2178,10 +2013,6 @@ msgstr "Abrir página de la versión"
 msgid "Opens the release on GitHub, in your browser"
 msgstr "Abre la versión en GitHub, en tu navegador"
 
-#: page_settings.py:1104
-msgid "DIAGNOSTICS"
-msgstr "DIAGNÓSTICO"
-
 #: page_settings.py:1108
 msgid "Off unless you turn it on. When on, an unexpected error records only where it happened in the app's code: the error type and the file, line, and function names. Never the error text, passwords, or vault contents. Nothing is sent; export the records yourself to attach them to a bug report. Turning this off deletes them."
 msgstr "Desactivado salvo que lo actives. Si está activado, un error inesperado registra solo dónde ocurrió en el código de la app: el tipo de error y los nombres de archivo, línea y función. Nunca el texto del error, contraseñas ni el contenido de la bóveda. No se envía nada; exporta tú los registros para adjuntarlos a un informe de error. Desactivarlo los elimina."
@@ -2197,10 +2028,6 @@ msgstr "También desactivado salvo que lo actives. Si está activado, cada sincr
 #: page_settings.py:1138
 msgid "Keep an activity log"
 msgstr "Mantener un registro de actividad"
-
-#: page_settings.py:1162
-msgid "ABOUT"
-msgstr "ACERCA DE"
 
 #: page_settings.py:1165
 #, python-brace-format
@@ -3047,9 +2874,6 @@ msgstr "No se pudo configurar: {browsers}."
 msgid "Restart the browser, then use the extension's button."
 msgstr "Reinicia el navegador y luego usa el botón de la extensión."
 
-msgid "BROWSER FILL"
-msgstr "RELLENO EN EL NAVEGADOR"
-
 msgid "Fill logins in Chrome, Brave, Edge or Firefox with the Local Password extension. Set up lets those browsers start this app's browser helper: it adds one small file to each browser's settings folder. Nothing is sent anywhere."
 msgstr "Rellena inicios de sesión en Chrome, Brave, Edge o Firefox con la extensión de Local Password. Configurar permite que esos navegadores inicien el asistente del navegador de esta app: añade un pequeño archivo a la carpeta de ajustes de cada navegador. No se envía nada a ningún sitio."
 
@@ -3105,12 +2929,6 @@ msgstr "Añadir palabras de recuperación"
 
 msgid "Save a wallet seed phrase or another app's recovery words. They are never filled into websites or sent anywhere."
 msgstr "Guarda la frase semilla de una cartera o las palabras de recuperación de otra app. Nunca se rellenan en sitios web ni se envían a ningún sitio."
-
-#, python-brace-format
-msgid "Recovery words · {count} word"
-msgid_plural "Recovery words · {count} words"
-msgstr[0] "Palabras de recuperación · {count} palabra"
-msgstr[1] "Palabras de recuperación · {count} palabras"
 
 msgid "Recovery words hidden"
 msgstr "Palabras de recuperación ocultas"
@@ -3171,9 +2989,6 @@ msgstr "Último uso: {used}"
 
 msgid "This login has only a passkey, so there is no password to copy."
 msgstr "Este inicio de sesión solo tiene una llave de acceso, así que no hay contraseña que copiar."
-
-msgid "No password. This login signs in with a passkey."
-msgstr "Sin contraseña. Este inicio de sesión usa una llave de acceso."
 
 #, python-brace-format
 msgid "Passkey: {title}"
@@ -3413,9 +3228,6 @@ msgid_plural "{count} devices' files are still downloading from iCloud Drive. Th
 msgstr[0] "El archivo de {count} dispositivo todavía se está descargando de iCloud Drive. Se leerá en la próxima sincronización."
 msgstr[1] "Los archivos de {count} dispositivos todavía se están descargando de iCloud Drive. Se leerán en la próxima sincronización."
 
-msgid "SYNC OVER WI-FI"
-msgstr "SINCRONIZAR POR WI-FI"
-
 msgid "Keeps this vault in step with your other devices on the same Wi-Fi while Local Password is open and unlocked. Only devices with this vault can connect. Nothing goes through the internet. Turn it on on each device."
 msgstr "Mantiene esta bóveda al día con tus otros dispositivos en la misma Wi-Fi mientras Local Password está abierto y desbloqueado. Solo pueden conectarse los dispositivos que tienen esta bóveda. Nada pasa por internet. Actívalo en cada dispositivo."
 
@@ -3648,3 +3460,151 @@ msgstr "Desactivado salvo que lo actives. Registra dónde ocurrió un error, nun
 
 msgid "Off unless you turn it on. Notes when syncs and imports happened, never names or passwords."
 msgstr "Desactivado salvo que lo actives. Anota cuándo hubo sincronizaciones e importaciones, nunca nombres ni contraseñas."
+
+msgid "Jan"
+msgstr "ene"
+
+msgid "Feb"
+msgstr "feb"
+
+msgid "Mar"
+msgstr "mar"
+
+msgid "Apr"
+msgstr "abr"
+
+msgid "May"
+msgstr "may"
+
+msgid "Jun"
+msgstr "jun"
+
+msgid "Jul"
+msgstr "jul"
+
+msgid "Aug"
+msgstr "ago"
+
+msgid "Sep"
+msgstr "sept"
+
+msgid "Oct"
+msgstr "oct"
+
+msgid "Nov"
+msgstr "nov"
+
+msgid "Dec"
+msgstr "dic"
+
+#, python-brace-format
+msgid "{month} {day}, {year}"
+msgstr "{day} {month} {year}"
+
+#, python-brace-format
+msgid "{count} archived login."
+msgid_plural "{count} archived logins."
+msgstr[0] "{count} inicio de sesión archivado."
+msgstr[1] "{count} inicios de sesión archivados."
+
+#, python-brace-format
+msgid "{logins}, plus {archived} archived"
+msgstr "{logins}, más {archived} archivados"
+
+#, python-brace-format
+msgid "{count} found in a breach"
+msgid_plural "{count} found in breaches"
+msgstr[0] "{count} encontrada en una filtración"
+msgstr[1] "{count} encontradas en filtraciones"
+
+#, python-brace-format
+msgid "{count} potentially weak"
+msgid_plural "{count} potentially weak"
+msgstr[0] "{count} posiblemente débil"
+msgstr[1] "{count} posiblemente débiles"
+
+#, python-brace-format
+msgid "{count} reuse group"
+msgid_plural "{count} reuse groups"
+msgstr[0] "{count} grupo reutilizado"
+msgstr[1] "{count} grupos reutilizados"
+
+#, python-brace-format
+msgid "{count} older"
+msgid_plural "{count} older"
+msgstr[0] "{count} antigua"
+msgstr[1] "{count} antiguas"
+
+#, python-brace-format
+msgid "{logins}. Password health: nothing to review."
+msgstr "{logins}. Salud de las contraseñas: nada que revisar."
+
+#, python-brace-format
+msgid "{logins}. Password health: {issues}."
+msgstr "{logins}. Salud de las contraseñas: {issues}."
+
+msgid "Review in Vault"
+msgstr "Revisar en la Bóveda"
+
+msgid "Unlock with the button at the bottom left. Create still works while the vault stays locked."
+msgstr "Desbloquea con el botón de abajo a la izquierda. Crear sigue funcionando mientras la bóveda está bloqueada."
+
+msgid "Worked out on this computer from your vault. Nothing is sent anywhere."
+msgstr "Calculado en este equipo a partir de tu bóveda. No se envía nada a ningún sitio."
+
+msgid "Show: All"
+msgstr "Mostrar: todos"
+
+msgid "Show: Favorites"
+msgstr "Mostrar: favoritos"
+
+msgid "Show: Archived"
+msgstr "Mostrar: archivados"
+
+msgid "Website"
+msgstr "Sitio web"
+
+msgid "None. This login signs in with a passkey."
+msgstr "Ninguna. Este inicio de sesión entra con una llave de acceso."
+
+#, python-brace-format
+msgid "{count} word, hidden"
+msgid_plural "{count} words, hidden"
+msgstr[0] "{count} palabra, oculta"
+msgstr[1] "{count} palabras, ocultas"
+
+msgid "Created"
+msgstr "Creado"
+
+msgid "Changed"
+msgstr "Cambiado"
+
+msgid "Last used"
+msgstr "Último uso"
+
+msgid "Appearance"
+msgstr "Apariencia"
+
+msgid "Security"
+msgstr "Seguridad"
+
+msgid "Vault file"
+msgstr "Archivo de la bóveda"
+
+msgid "Vault transfer"
+msgstr "Transferencia de la bóveda"
+
+msgid "Sync folder"
+msgstr "Carpeta de sincronización"
+
+msgid "Browser fill"
+msgstr "Relleno en el navegador"
+
+msgid "Updates"
+msgstr "Actualizaciones"
+
+msgid "Diagnostics"
+msgstr "Diagnóstico"
+
+msgid "About"
+msgstr "Acerca de"

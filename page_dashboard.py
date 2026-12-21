@@ -1,4 +1,4 @@
-"""The Dashboard page: vault health at a glance."""
+"""The Checkup page: password health, getting set up, and the security checkup."""
 
 from __future__ import annotations
 
@@ -7,8 +7,9 @@ from datetime import date
 
 import store_package
 import vault_checkup
-from i18n import _, ngettext
-from vault_entries import entry_dates_label, last_used_label, recently_used_entries
+from i18n import _
+from ui_common import set_accessible_name
+from vault_entries import display_date, last_used_label, recently_used_entries, vault_summary_text
 from vault_health import HealthIndex, password_health_summary
 from vault_model import active_saved_entries
 from vault_store import vault_path
@@ -22,85 +23,51 @@ class DashboardPage:
 
     def _build_dashboard(self, page) -> None:
         gtk = self.gtk
-        eyebrow = gtk.Label(label=_("ON THIS COMPUTER"), xalign=0)
-        eyebrow.get_style_context().add_class("eyebrow")
-        page.pack_start(eyebrow, False, False, 0)
-
         self.dashboard_welcome = gtk.Label(label=_("Welcome to Local Password"), xalign=0)
         self.dashboard_welcome.get_style_context().add_class("section-title")
         page.pack_start(self.dashboard_welcome, False, False, 0)
 
-        self.dashboard_lede = gtk.Label(
-            label=(
-                _("Generate a strong password, save it under a name, and keep the vault locked "
-                "when you step away. Everything stays on this computer.")
-            ),
-            xalign=0,
-        )
+        self.dashboard_lede = gtk.Label(label="", xalign=0)
         self.dashboard_lede.set_line_wrap(True)
         self.dashboard_lede.get_style_context().add_class("lede")
         page.pack_start(self.dashboard_lede, False, False, 0)
 
-        stats = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=12)
-        stats.set_homogeneous(True)
-        saved_card, saved_inner = self._card()
-        saved_card.get_style_context().remove_class("card")
-        saved_card.get_style_context().add_class("entry-card")
-        self.dashboard_count = gtk.Label(label="0", xalign=0)
-        self.dashboard_count.get_style_context().add_class("stat-value")
-        saved_caption = gtk.Label(label=_("Logins"), xalign=0)
-        saved_caption.get_style_context().add_class("stat-label")
-        saved_inner.pack_start(self.dashboard_count, False, False, 0)
-        saved_inner.pack_start(saved_caption, False, False, 0)
-        stats.pack_start(saved_card, True, True, 0)
+        # Password health, with one way to act on it: the Vault filtered to what needs a look.
+        self.dashboard_health = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=12)
+        self.dashboard_health.get_style_context().add_class("health-summary")
+        self.dashboard_health.set_no_show_all(True)
+        self.dashboard_health_text = gtk.Label(label="", xalign=0)
+        self.dashboard_health_text.set_line_wrap(True)
+        self.dashboard_health_text.set_hexpand(True)
+        self.dashboard_health.pack_start(self.dashboard_health_text, True, True, 0)
+        self.dashboard_review = gtk.Button(label=_("Review in Vault"))
+        self.dashboard_review.get_style_context().add_class("primary")
+        self.dashboard_review.set_valign(gtk.Align.CENTER)
+        self.dashboard_review.connect("clicked", self._on_review_in_vault)
+        self.dashboard_health.pack_end(self.dashboard_review, False, False, 0)
+        page.pack_start(self.dashboard_health, False, False, 0)
 
-        favorite_card, favorite_inner = self._card()
-        favorite_card.get_style_context().remove_class("card")
-        favorite_card.get_style_context().add_class("entry-card")
-        self.dashboard_favorites = gtk.Label(label="0", xalign=0)
-        self.dashboard_favorites.get_style_context().add_class("stat-value")
-        favorite_caption = gtk.Label(label=_("Favorites"), xalign=0)
-        favorite_caption.get_style_context().add_class("stat-label")
-        favorite_inner.pack_start(self.dashboard_favorites, False, False, 0)
-        favorite_inner.pack_start(favorite_caption, False, False, 0)
-        stats.pack_start(favorite_card, True, True, 0)
-
-        status_card, status_inner = self._card()
-        status_card.get_style_context().remove_class("card")
-        status_card.get_style_context().add_class("entry-card")
-        self.dashboard_lock_value = gtk.Label(label=_("No vault"), xalign=0)
-        self.dashboard_lock_value.get_style_context().add_class("stat-value")
-        lock_caption = gtk.Label(label=_("Vault status"), xalign=0)
-        lock_caption.get_style_context().add_class("stat-label")
-        status_inner.pack_start(self.dashboard_lock_value, False, False, 0)
-        status_inner.pack_start(lock_caption, False, False, 0)
-        stats.pack_start(status_card, True, True, 0)
-        self.dashboard_stats = stats
-        page.pack_start(stats, False, False, 0)
-
-        actions = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=8)
+        # First steps, shown only while the vault is empty. The side strip covers the rest.
+        starters = gtk.FlowBox()
+        starters.set_selection_mode(gtk.SelectionMode.NONE)
+        starters.set_column_spacing(8)
+        starters.set_row_spacing(8)
+        starters.set_homogeneous(False)
+        starters.set_max_children_per_line(4)
+        starters.set_no_show_all(True)
         self.dashboard_generate = gtk.Button(label=_("Generate password"))
         self.dashboard_generate.get_style_context().add_class("primary")
+        self.dashboard_generate.set_no_show_all(True)
         self.dashboard_generate.connect("clicked", lambda *_: self.show_section("generate"))
         self.dashboard_add = gtk.Button(label=_("Add password"))
         self.dashboard_add.get_style_context().add_class("secondary")
+        self.dashboard_add.set_no_show_all(True)
         self.dashboard_add.connect("clicked", self.on_add_password)
-        self.dashboard_open_saved = gtk.Button(label=_("Open Vault"))
-        self.dashboard_open_saved.get_style_context().add_class("secondary")
-        self.dashboard_open_saved.connect("clicked", lambda *_: self.show_section("saved"))
-        actions.pack_start(self.dashboard_generate, False, False, 0)
-        actions.pack_start(self.dashboard_add, False, False, 0)
-        actions.pack_start(self.dashboard_open_saved, False, False, 0)
-        page.pack_start(actions, False, False, 0)
-        # Getting-started buttons sit on their own row so the page fits a small laptop screen.
-        starters = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=8)
-        starters.set_no_show_all(True)
         self.dashboard_import = gtk.Button(label=_("Import passwords"))
         self.dashboard_import.get_style_context().add_class("secondary")
         self.dashboard_import.set_no_show_all(True)
         # The Vault page shows how to export from another password manager next to its Import button.
         self.dashboard_import.connect("clicked", lambda *_: self.show_section("saved"))
-        starters.pack_start(self.dashboard_import, False, False, 0)
         self.dashboard_join = gtk.Button(label=_("Join my other devices"))
         self.dashboard_join.get_style_context().add_class("secondary")
         self.dashboard_join.set_no_show_all(True)
@@ -109,13 +76,20 @@ class DashboardPage:
               "Get the same vault here.")
         )
         self.dashboard_join.connect("clicked", self.on_join_devices)
-        starters.pack_start(self.dashboard_join, False, False, 0)
+        self.dashboard_starters = (self.dashboard_generate, self.dashboard_add, self.dashboard_import, self.dashboard_join)
+        for button in self.dashboard_starters:
+            starters.add(button)
+            # A hidden button leaves no gap: its FlowBox slot follows it.
+            slot = button.get_parent()
+            slot.set_no_show_all(True)
+            button.connect("show", lambda _b, cell=slot: cell.show())
+            button.connect("hide", lambda _b, cell=slot: cell.hide())
         page.pack_start(starters, False, False, 0)
 
         def follow_buttons(*_args) -> None:
-            starters.set_visible(self.dashboard_import.get_visible() or self.dashboard_join.get_visible())
+            starters.set_visible(any(button.get_visible() for button in self.dashboard_starters))
 
-        for button in (self.dashboard_import, self.dashboard_join):
+        for button in self.dashboard_starters:
             button.connect("show", follow_buttons)
             button.connect("hide", follow_buttons)
 
@@ -246,8 +220,11 @@ class DashboardPage:
                 row.set_visible(key in shown)
             for key, finished in steps:
                 title, label, button = self.setup_rows[key]
-                # The mark is part of the text so screen readers say whether the step is done.
-                label.set_text((_("Done: {step}") if finished else _("To do: {step}")).format(step=title))
+                label.set_text(("✓  " if finished else "○  ") + title)
+                # Screen readers hear the words, not the mark.
+                set_accessible_name(
+                    label, (_("Done: {step}") if finished else _("To do: {step}")).format(step=title)
+                )
                 if button is not None:
                     button.set_visible(not finished)
             self.setup_card.show()
@@ -265,46 +242,44 @@ class DashboardPage:
         self.checkup_card.get_children()[0].show_all()
         self.checkup_card.show()
 
+    def _on_review_in_vault(self, *_args) -> None:
+        self.show_section("saved")
+        self.needs_attention_only.set_active(True)
+
     def _refresh_dashboard(self) -> None:
         gtk = self.gtk
         for child in list(self.dashboard_recent.get_children()):
             self.dashboard_recent.remove(child)
+        for button in self.dashboard_starters:
+            button.hide()
+        self.dashboard_health.hide()
         if self.locked and self.vault_key is None:
             self.dashboard_welcome.set_text(_("Your vault is locked"))
             self.dashboard_lede.set_text(
-                _("Unlock from the header. Generate still works while the vault stays locked.")
+                _("Unlock with the button at the bottom left. Create still works while the vault stays locked.")
             )
-            # One unlock path (header). Hide empty stats and the extra unlock CTA.
-            self.dashboard_stats.hide()
-            self.dashboard_open_saved.hide()
-            self.dashboard_import.hide()
-            self.dashboard_join.hide()
             self.dashboard_recent_label.hide()
             self.dashboard_empty.hide()
             self.dashboard_recent.hide()
             self.setup_card.hide()
             self.checkup_card.hide()
             return
-        self.dashboard_stats.show()
-        self.dashboard_open_saved.show()
         active = active_saved_entries(self.saved)
         count = len(active)
-        favorites = sum(1 for item in active if item.favorite)
-        self.dashboard_count.set_text(str(count))
-        self.dashboard_favorites.set_text(str(favorites))
         if count == 0:
             self.dashboard_welcome.set_text(_("Welcome to Local Password"))
             self.dashboard_lede.set_text(
                 _("Generate a strong password, save it under a name, and keep the vault locked "
                 "when you step away. Everything stays on this computer.")
             )
-            self.dashboard_lock_value.set_text(_("No vault") if not vault_path().is_file() else _("Empty"))
             self.dashboard_empty.set_text(
                 _("No passwords are saved yet. Generate one, Add password for an account "
                 "you already have, or Import passwords from another password manager's CSV export. "
                 "A passphrase will lock the vault.")
             )
             self.dashboard_empty.show()
+            self.dashboard_generate.show()
+            self.dashboard_add.show()
             self.dashboard_import.show()
             self.dashboard_join.set_visible(not vault_path().is_file())
             self.dashboard_recent_label.hide()
@@ -312,55 +287,26 @@ class DashboardPage:
             self.setup_card.hide()
             self.checkup_card.hide()
             return
-        self.dashboard_import.hide()
-        self.dashboard_join.hide()
         weak_count, reuse_count, stale_count, breached_count, attention_count = (
             password_health_summary(self.saved, breach_counts=self.breach_counts)
         )
         self._refresh_setup_and_checkup(weak_count, reuse_count)
-        self.dashboard_welcome.set_text(_("Ready when you are"))
-        if attention_count:
-            parts = []
-            if weak_count:
-                parts.append(
-                    ngettext("{weak_count} weak password", "{weak_count} weak passwords", weak_count).format(
-                        weak_count=weak_count
-                    )
-                )
-            if reuse_count:
-                parts.append(
-                    ngettext("{reuse_count} reused password", "{reuse_count} reused passwords", reuse_count).format(
-                        reuse_count=reuse_count
-                    )
-                )
-            if stale_count:
-                parts.append(
-                    ngettext("{stale_count} stale password", "{stale_count} stale passwords", stale_count).format(
-                        stale_count=stale_count
-                    )
-                )
-            if breached_count:
-                parts.append(
-                    _("{breached_count} found in known breaches").format(breached_count=breached_count)
-                )
-            detail = (
-                _(" and ").join(parts)
-                if parts
-                else _("{attention_count} needing attention").format(attention_count=attention_count)
+        self.dashboard_welcome.set_text(_("Checkup"))
+        self.dashboard_lede.set_text(_("Worked out on this computer from your vault. Nothing is sent anywhere."))
+        self.dashboard_health_text.set_text(
+            vault_summary_text(
+                count,
+                archived=len(self.saved) - count,
+                weak=weak_count,
+                reuse=reuse_count,
+                stale=stale_count,
+                breached=breached_count,
             )
-            self.dashboard_lede.set_text(
-                ngettext(
-                    "Open Vault to review health. {detail} needs attention.",
-                    "Open Vault to review health. {detail} need attention.",
-                    attention_count,
-                ).format(detail=detail)
-            )
-        else:
-            self.dashboard_lede.set_text(
-                _("Open Vault to copy a password or username, or Generate to make another. "
-                "Your logins look strong, unique, and recently changed.")
-            )
-        self.dashboard_lock_value.set_text(_("Unlocked"))
+        )
+        # The box is no-show-all, so its children are shown one by one.
+        self.dashboard_health_text.show()
+        self.dashboard_review.set_visible(bool(attention_count))
+        self.dashboard_health.show()
         self.dashboard_empty.hide()
         self.dashboard_recent_label.show()
         self.dashboard_recent.show()
@@ -384,14 +330,14 @@ class DashboardPage:
             name = gtk.Label(label=item.name, xalign=0)
             name.get_style_context().add_class("saved-name")
             text.pack_start(name, False, False, 0)
-            dates = entry_dates_label(item)
-            if dates:
-                when = gtk.Label(label=dates, xalign=0)
-                when.get_style_context().add_class("hint")
-                text.pack_start(when, False, False, 0)
-            used = gtk.Label(label=last_used_label(item), xalign=0)
-            used.get_style_context().add_class("hint")
-            text.pack_start(used, False, False, 0)
+            changed = display_date(item.modified) or display_date(item.created)
+            if item.last_used or not changed:
+                when_text = last_used_label(item)
+            else:
+                when_text = _("Changed {changed}").format(changed=changed)
+            when = gtk.Label(label=when_text, xalign=0)
+            when.get_style_context().add_class("hint")
+            text.pack_start(when, False, False, 0)
             if health.breach_count(item) > 0:
                 badge = gtk.Label(label=_("Breached"), xalign=1)
                 badge.get_style_context().add_class("danger")
@@ -405,9 +351,9 @@ class DashboardPage:
                 badge = gtk.Label(label=_("Stale"), xalign=1)
                 badge.get_style_context().add_class("danger")
             else:
-                badge = gtk.Label(label="••••••••", xalign=1)
-                badge.get_style_context().add_class("hint")
+                badge = None
             row.pack_start(text, True, True, 0)
-            row.pack_start(badge, False, False, 0)
+            if badge is not None:
+                row.pack_start(badge, False, False, 0)
             self.dashboard_recent.pack_start(row, False, False, 0)
         self.dashboard_recent.show_all()

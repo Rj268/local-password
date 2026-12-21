@@ -83,26 +83,36 @@ class HealthIndexTests(unittest.TestCase):
             expected,
         )
 
-    def test_name_sort_matches_reference(self) -> None:
-        expected = sorted(
-            self.items,
-            key=lambda item: (
-                not quadratic_needs_attention(item, self.items),
-                not item.favorite,
-                item.name.casefold(),
-            ),
-        )
-        with patch("vault_health.utc_now", return_value=f"{TODAY.isoformat()}T12:00:00Z"):
-            ordered = password_app.sorted_saved_entries(self.items, password_app.SAVED_SORT_NAME)
+    def test_name_sort_is_plain_a_to_z(self) -> None:
+        expected = sorted(self.items, key=lambda item: item.name.casefold())
+        ordered = password_app.sorted_saved_entries(self.items, password_app.SAVED_SORT_NAME)
         self.assertEqual([item.name for item in ordered], [item.name for item in expected])
 
-    def test_summary_and_sort_group_reuse_once(self) -> None:
+    def test_vault_summary_counts_with_correct_plurals(self) -> None:
+        from vault_entries import vault_summary_text
+
+        self.assertEqual(
+            vault_summary_text(6, weak=2, reuse=1, stale=1),
+            "6 logins. Password health: 2 potentially weak, 1 reuse group, 1 older.",
+        )
+        self.assertEqual(
+            vault_summary_text(1, archived=2, reuse=2),
+            "1 login, plus 2 archived. Password health: 2 reuse groups.",
+        )
+        self.assertEqual(vault_summary_text(3), "3 logins. Password health: nothing to review.")
+        self.assertEqual(vault_summary_text(1, archived_only=True), "1 archived login.")
+
+    def test_display_date_reads_like_a_date(self) -> None:
+        from vault_entries import display_date
+
+        self.assertEqual(display_date("2026-11-01T09:30:00Z"), "Nov 1, 2026")
+        self.assertEqual(display_date(""), "")
+        self.assertEqual(display_date("2026-13-01T00:00:00Z"), "2026-13-01")
+
+    def test_summary_groups_reuse_once(self) -> None:
         real = password_app.reused_password_groups
         with patch("vault_health.reused_password_groups", side_effect=real) as groups:
             password_app.password_health_summary(self.items, today=TODAY)
-            self.assertEqual(groups.call_count, 1)
-            groups.reset_mock()
-            password_app.sorted_saved_entries(self.items, password_app.SAVED_SORT_NAME)
             self.assertEqual(groups.call_count, 1)
 
     def test_same_name_twice_is_not_reuse_of_itself(self) -> None:

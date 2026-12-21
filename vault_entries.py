@@ -10,9 +10,8 @@ import re
 import webbrowser
 from dataclasses import replace
 
-from i18n import _
+from i18n import _, ngettext
 from passkeys import DELETED_KEY, PASSKEYS_KEY, is_passkey_only
-from vault_health import HealthIndex
 from vault_model import (
     SavedPassword,
     _password_line,
@@ -58,17 +57,11 @@ def entry_matches(item: SavedPassword, query: str) -> bool:
 def sorted_saved_entries(
     items: list[SavedPassword],
     mode: str,
-    *,
-    all_items: list[SavedPassword] | None = None,
-    breach_counts: dict[str, int] | None = None,
-    health: HealthIndex | None = None,
 ) -> list[SavedPassword]:
     """Order Saved rows by name, last used, or last changed.
 
-    Name order puts entries needing attention first, judged against `all_items`
-    (or `health`, when the caller already built one for that list).
+    Name order is plain A to Z. The Needs attention filter finds logins to review.
     """
-    pool = all_items if all_items is not None else items
     sort_mode = mode if mode in SAVED_SORT_MODES else SAVED_SORT_NAME
     if sort_mode == SAVED_SORT_RECENT:
         used = [item for item in items if item.last_used]
@@ -82,16 +75,7 @@ def sorted_saved_entries(
         stamped.sort(key=lambda item: (item.modified, item.name.casefold()), reverse=True)
         plain.sort(key=lambda item: item.name.casefold())
         return stamped + plain
-    if health is None:
-        health = HealthIndex(pool, breach_counts=breach_counts)
-    return sorted(
-        items,
-        key=lambda item: (
-            not health.needs_attention(item),
-            not item.favorite,
-            item.name.casefold(),
-        ),
-    )
+    return sorted(items, key=lambda item: (item.name.casefold(), item.name))
 
 
 def touch_last_used(
@@ -106,9 +90,57 @@ def touch_last_used(
     return [updated if entry.name == item.name else entry for entry in existing]
 
 
+def _month_names() -> tuple[str, ...]:
+    return (
+        _("Jan"), _("Feb"), _("Mar"), _("Apr"), _("May"), _("Jun"),
+        _("Jul"), _("Aug"), _("Sep"), _("Oct"), _("Nov"), _("Dec"),
+    )
+
+
+def display_date(stamp: str) -> str:
+    """A stored timestamp as a short readable date, such as Nov 1, 2026, or empty when missing."""
+    day = stamp_date(stamp)
+    try:
+        year, month, date_of_month = (int(part) for part in day.split("-"))
+        month_name = _month_names()[month - 1]
+    except (ValueError, IndexError):
+        return day
+    return _("{month} {day}, {year}").format(month=month_name, day=date_of_month, year=year)
+
+
+def vault_summary_text(
+    count: int,
+    *,
+    archived_only: bool = False,
+    archived: int = 0,
+    weak: int = 0,
+    reuse: int = 0,
+    stale: int = 0,
+    breached: int = 0,
+) -> str:
+    """One line under the Vault heading: how many logins, then what needs a look."""
+    if archived_only:
+        return ngettext("{count} archived login.", "{count} archived logins.", count).format(count=count)
+    text = ngettext("{count} login", "{count} logins", count).format(count=count)
+    if archived:
+        text = _("{logins}, plus {archived} archived").format(logins=text, archived=archived)
+    issues = []
+    if breached:
+        issues.append(ngettext("{count} found in a breach", "{count} found in breaches", breached).format(count=breached))
+    if weak:
+        issues.append(ngettext("{count} potentially weak", "{count} potentially weak", weak).format(count=weak))
+    if reuse:
+        issues.append(ngettext("{count} reuse group", "{count} reuse groups", reuse).format(count=reuse))
+    if stale:
+        issues.append(ngettext("{count} older", "{count} older", stale).format(count=stale))
+    if not issues:
+        return _("{logins}. Password health: nothing to review.").format(logins=text)
+    return _("{logins}. Password health: {issues}.").format(logins=text, issues=", ".join(issues))
+
+
 def last_used_label(item: SavedPassword) -> str:
     """Short Saved-row / Dashboard line for when the entry was last copied."""
-    day = stamp_date(item.last_used)
+    day = display_date(item.last_used)
     if day:
         return _("Last used {day}").format(day=day)
     return _("Not used yet")
@@ -117,13 +149,13 @@ def last_used_label(item: SavedPassword) -> str:
 def entry_dates_label(item: SavedPassword) -> str:
     """Short Saved-row / Dashboard line for created and last-changed dates."""
     bits: list[str] = []
-    created = stamp_date(item.created)
-    changed = stamp_date(item.modified)
+    created = display_date(item.created)
+    changed = display_date(item.modified)
     if created:
         bits.append(_("Created {created}").format(created=created))
     if changed:
         bits.append(_("Changed {changed}").format(changed=changed))
-    return " · ".join(bits)
+    return "\n".join(bits)
 
 
 def passkey_title(passkey: dict) -> str:
@@ -135,12 +167,12 @@ def passkey_title(passkey: dict) -> str:
 def passkey_dates(passkey: dict) -> str:
     """When one saved passkey was created and last used."""
     bits: list[str] = []
-    created = stamp_date(passkey.get("created", ""))
-    used = stamp_date(passkey.get("last_used", ""))
+    created = display_date(passkey.get("created", ""))
+    used = display_date(passkey.get("last_used", ""))
     if created:
         bits.append(_("Created {created}").format(created=created))
     bits.append(_("Last used {used}").format(used=used) if used else _("Not used yet"))
-    return " · ".join(bits)
+    return "\n".join(bits)
 
 
 def recently_used_entries(items: list[SavedPassword], limit: int = 5) -> list[SavedPassword]:

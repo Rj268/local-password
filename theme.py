@@ -120,10 +120,9 @@ window.app {
   border-radius: 10px;
 }
 .eyebrow {
-  color: $brand;
-  font-size: 8.25pt;
+  color: $text;
+  font-size: 12.75pt;
   font-weight: 700;
-  letter-spacing: 1.2px;
 }
 .title {
   font-family: "Segoe UI", "DejaVu Sans", sans-serif;
@@ -167,6 +166,10 @@ window.app {
 .pairing-code {
   font-size: 21pt;
 }
+.secret {
+  font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace;
+  color: $text;
+}
 .strength.strong, .strength.very-strong { color: $brand; font-weight: 700; }
 .strength.fair { color: $fair; font-weight: 700; }
 .strength.weak, .strength.very-weak { color: $warning; font-weight: 700; }
@@ -192,6 +195,22 @@ button.mode, button.chip, button.primary, button.secondary, button.nav {
 }
 button.nav {
   padding: 10px 12px;
+}
+combobox button {
+  background-image: none;
+  background-color: $surface_soft;
+  border: 1px solid $line;
+  border-radius: 10px;
+  box-shadow: none;
+  text-shadow: none;
+  padding: 8px 12px;
+  font-weight: 600;
+}
+combobox button label {
+  color: $muted;
+}
+button.inline {
+  padding: 2px 10px;
 }
 button.mode.off, button.chip.off, button.secondary, button.nav.off {
   background-color: $surface_soft;
@@ -312,11 +331,6 @@ button.side-nav.on label {
   background-color: $sidebar_active;
 }
 .danger { color: $danger; }
-.settings-block {
-  border-top: 1px solid $line;
-  padding-top: 12px;
-  margin-top: 4px;
-}
 progressbar trough {
   min-height: 8px;
   background-color: $line;
@@ -499,9 +513,8 @@ window.app.dark progressbar.weak progress {
 
 .card-title { font-size: 15.75pt; font-weight: 600; color: $card_title; }
 .health-summary { background-color: $summary_background; color: $summary_text; border-radius: 14px; padding: 14px; }
-.settings-block { background-color: $background; border: 1px solid $block_line; border-radius: 16px; padding: 16px; }
+.settings-block { border-top: 1px solid $block_line; padding-top: 18px; margin-top: 6px; }
 .slab, .slab text { background-color: $slab_background; color: $slab_text; }
-button.primary { border-radius: 22px; padding: 12px 18px; }
 switch { border-radius: 20px; min-width: 46px; min-height: 26px; }
 switch:checked { background-color: $brand; background-image: none; }
 scale highlight { background-color: $brand; }
@@ -510,7 +523,8 @@ expander title { color: $brand; }
 window.app.dark { background-color: $dark_window; }
 window.app.dark .card { background-color: $dark_card; border-color: $dark_block_line; }
 window.app.dark .card-title { color: $dark_card_title; }
-window.app.dark .entry-card, window.app.dark .settings-block { background-color: $dark_block; border-color: $dark_block_line; }
+window.app.dark .entry-card { background-color: $dark_block; border-color: $dark_block_line; }
+window.app.dark .settings-block { border-color: $dark_block_line; }
 window.app.dark .health-summary { background-color: $dark_summary_background; color: $dark_summary_text; }
 window.app.dark .slab, window.app.dark .slab text { background-color: $dark_slab_background; color: $dark_slab_text; }
 window.app.dark button.primary { background-color: $dark_primary; border-color: $dark_primary; }
