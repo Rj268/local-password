@@ -79,6 +79,7 @@ struct VaultListView: View {
                             .listRowSeparator(.hidden)
                             .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 4, trailing: 0))
                     }
+                    .listSectionSpacing(4)
                     if showHealth {
                         Section { healthChoices }
                     }
@@ -241,11 +242,14 @@ struct VaultListView: View {
                     .pickerStyle(.menu)
                 }
             } label: {
-                if activeFilters == 0 {
-                    Label("Filters", systemImage: "line.3.horizontal.decrease.circle")
-                } else {
-                    Label("Filters (\(activeFilters))", systemImage: "line.3.horizontal.decrease.circle.fill")
+                Group {
+                    if activeFilters == 0 {
+                        Label("Filters", systemImage: "line.3.horizontal.decrease.circle")
+                    } else {
+                        Label("Filters (\(activeFilters))", systemImage: "line.3.horizontal.decrease.circle.fill")
+                    }
                 }
+                .labelStyle(PillLabelStyle())
             }
             .accessibilityIdentifier("filters")
             Menu {
@@ -267,11 +271,13 @@ struct VaultListView: View {
                 .disabled(model.breachRunning)
             } label: {
                 Label("More", systemImage: "ellipsis.circle")
+                    .labelStyle(PillLabelStyle())
             }
             Spacer(minLength: 0)
             if activeFilters > 0 {
                 Button(action: clearFilters) {
                     Label("Clear filters", systemImage: "xmark")
+                        .labelStyle(PillLabelStyle())
                 }
                 .accessibilityIdentifier("clearFilters")
             }
@@ -412,6 +418,16 @@ struct EntryRow: View {
                     .foregroundStyle(.yellow)
                     .accessibilityLabel("Favorite")
             }
+        }
+    }
+}
+
+/// Icon and text close together. In a list, a plain Label leaves room for a column of icons.
+private struct PillLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 5) {
+            configuration.icon
+            configuration.title
         }
     }
 }

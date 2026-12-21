@@ -279,6 +279,7 @@ button.login-row.selected .badge {
 }
 .sidebar {
   background-color: $sidebar;
+  border: none;
   padding: 18px 12px 16px 12px;
 }
 .sidebar .brand {
@@ -367,6 +368,7 @@ window.app.dark .brand,
 window.app.dark .section-title,
 window.app.dark .title,
 window.app.dark .saved-name,
+window.app.dark .secret,
 window.app.dark .recovery-key,
 window.app.dark .pairing-code,
 window.app.dark .stat-value,
@@ -422,7 +424,7 @@ window.app.dark .settings-block {
   border-top-color: $dark_line;
 }
 window.app.dark button.login-row {
-  background-color: $dark_surface;
+  background-color: $dark_card;
 }
 window.app.dark button.login-row:hover {
   background-color: $dark_surface_soft;
@@ -454,6 +456,9 @@ window.app.dark button.side-nav {
 window.app.dark button.side-nav:hover,
 window.app.dark .sidebar button.secondary {
   background-color: $dark_sidebar_hover;
+}
+window.app.dark .sidebar button.secondary label {
+  color: $sidebar_text;
 }
 window.app.dark button.side-nav.on,
 window.app.dark .sidebar button.secondary:hover {

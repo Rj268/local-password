@@ -11,6 +11,7 @@ final class WalkthroughTests: XCTestCase {
 
     override func setUpWithError() throws {
         continueAfterFailure = false
+        XCUIDevice.shared.appearance = .light
         app = XCUIApplication()
         app.launch()
     }
@@ -94,6 +95,15 @@ final class WalkthroughTests: XCTestCase {
         tap("unlock")
         XCTAssertTrue(element("login-Example").waitForExistence(timeout: wait), "The vault did not unlock.")
         shot("11-unlocked")
+
+        // The Vault and a login again in dark mode.
+        XCUIDevice.shared.appearance = .dark
+        Thread.sleep(forTimeInterval: 2)
+        shot("12-vault-dark")
+        tap("login-Example")
+        XCTAssertTrue(element("copyPassword").waitForExistence(timeout: wait))
+        shot("13-login-details-dark")
+        XCUIDevice.shared.appearance = .light
     }
 
     // MARK: Helpers

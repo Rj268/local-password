@@ -40,6 +40,20 @@ class PaletteTests(unittest.TestCase):
         self.assertIn(theme.PALETTE["text"], theme.native_dialog_stylesheet())
         self.assertIn(theme.PALETTE["background"], theme.native_dialog_stylesheet())
 
+    def test_page_text_has_a_dark_colour(self) -> None:
+        light, dark = set(), set()
+        for selectors, body in re.findall(r"([^{}]+)\{([^}]*)\}", theme.APP_STYLES):
+            colour = re.search(r"(?<![-\w])color:\s*\$(\w+)", body)
+            if not colour:
+                continue
+            for selector in (part.strip() for part in selectors.split(",")):
+                if selector.startswith("window.app.dark"):
+                    dark.add(selector.removeprefix("window.app.dark").strip())
+                elif colour[1] in ("text", "muted") and selector != "window.app":
+                    light.add(selector)
+        self.assertIn(".secret", light)
+        self.assertEqual(light - dark, set())
+
     def test_every_palette_colour_is_used(self) -> None:
         templates = theme.APP_STYLES + theme.NATIVE_DIALOG_STYLES
         for name in theme.PALETTE:
