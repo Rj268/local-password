@@ -851,4 +851,11 @@
     </plurals>
     <string name="each_login_needs_its_own_name">Cada inicio de sesión necesita su propio nombre. Para cambiar la contraseña de uno guardado, usa Reemplazar en la Bóveda.</string>
     <string name="name_already_used">Ya hay un inicio de sesión guardado con el nombre %1$s. Elige otro nombre o usa Reemplazar en la Bóveda para cambiar su contraseña.</string>
+    <string name="sync_over_wifi_summary">Mantiene tus dispositivos al día en la misma red Wi-Fi. Nada pasa por internet.</string>
+    <string name="sync_folder_summary">Mantiene tus dispositivos al día mediante una carpeta que comparte otra app. Cada archivo está cifrado.</string>
+    <string name="android_autofill_summary">Rellena los inicios de sesión guardados en otras apps y sitios web después de desbloquear.</string>
+    <string name="diagnostics_summary">Desactivado salvo que lo actives. Registra dónde ocurrió un fallo, nunca el contenido de la bóveda. No se envía nada.</string>
+    <string name="activity_log_summary">Desactivado salvo que lo actives. Anota cuándo hubo sincronizaciones e importaciones, nunca nombres ni contraseñas.</string>
+    <string name="learn_more">Más información</string>
+    <string name="show_less">Mostrar menos</string>
 </resources>

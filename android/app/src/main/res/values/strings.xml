@@ -835,4 +835,11 @@
     </plurals>
     <string name="each_login_needs_its_own_name">Each login needs its own name. To change a saved login’s password, use Replace in Vault.</string>
     <string name="name_already_used">A login named %1$s is already saved. Choose a different name, or use Replace in Vault to change that login’s password.</string>
+    <string name="sync_over_wifi_summary">Keeps your devices in step on the same Wi-Fi. Nothing goes through the internet.</string>
+    <string name="sync_folder_summary">Keeps your devices in step through a folder another app shares. Each file is encrypted.</string>
+    <string name="android_autofill_summary">Fills saved logins in other apps and websites after you unlock.</string>
+    <string name="diagnostics_summary">Off unless you turn it on. Records where a crash happened, never vault contents. Nothing is sent.</string>
+    <string name="activity_log_summary">Off unless you turn it on. Notes when syncs and imports happened, never names or passwords.</string>
+    <string name="learn_more">Learn more</string>
+    <string name="show_less">Show less</string>
 </resources>

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -55,6 +56,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -1645,7 +1647,8 @@ private fun SettingsPane(
 
         SettingsCard(
             title = stringResource(R.string.sync_over_wifi),
-            description = stringResource(R.string.sync_over_wifi_description)
+            description = stringResource(R.string.sync_over_wifi_summary),
+            details = stringResource(R.string.sync_over_wifi_description)
         ) {
             SettingsSwitchRow(
                 label = stringResource(R.string.sync_over_wifi),
@@ -1673,7 +1676,8 @@ private fun SettingsPane(
 
         SettingsCard(
             title = stringResource(R.string.sync_folder),
-            description = stringResource(R.string.sync_folder_description)
+            description = stringResource(R.string.sync_folder_summary),
+            details = stringResource(R.string.sync_folder_description)
         ) {
             LaunchedEffect(model.syncing) { model.loadSyncFolderName() }
             Text(
@@ -1720,7 +1724,8 @@ private fun SettingsPane(
 
         SettingsCard(
             title = stringResource(R.string.android_autofill),
-            description = stringResource(R.string.use_local_password_to_fill_saved)
+            description = stringResource(R.string.android_autofill_summary),
+            details = stringResource(R.string.use_local_password_to_fill_saved)
         ) {
             PrimaryActionButton(stringResource(R.string.choose_autofill_service), fillMaxWidth = true) {
                 openAutofillSettings(context, model)
@@ -1746,7 +1751,8 @@ private fun SettingsPane(
         ) { }
         SettingsCard(
             title = stringResource(R.string.diagnostics),
-            description = stringResource(R.string.diagnostics_description)
+            description = stringResource(R.string.diagnostics_summary),
+            details = stringResource(R.string.diagnostics_description)
         ) {
             LaunchedEffect(Unit) { model.refreshDiagnostics() }
             SettingsSwitchRow(
@@ -1759,10 +1765,9 @@ private fun SettingsPane(
                 checked = model.crashDiagnosticsEnabled,
                 enabled = true
             ) { enabled -> model.setCrashDiagnostics(enabled) }
-            Text(
-                stringResource(R.string.activity_log_description),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+            SettingsDescription(
+                summary = stringResource(R.string.activity_log_summary),
+                details = stringResource(R.string.activity_log_description)
             )
             SettingsSwitchRow(
                 label = stringResource(R.string.keep_an_activity_log),
@@ -1819,7 +1824,7 @@ private fun SettingsPane(
 }
 
 @Composable
-private fun SettingsCard(title: String, description: String? = null, content: @Composable ColumnScope.() -> Unit) {
+private fun SettingsCard(title: String, description: String? = null, details: String? = null, content: @Composable ColumnScope.() -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
@@ -1831,14 +1836,28 @@ private fun SettingsCard(title: String, description: String? = null, content: @C
             verticalArrangement = Arrangement.spacedBy(AppSpacing.small),
             content = {
                 Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-                if (description !=
-                    null
-                ) {
-                    Text(description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+                if (description != null) SettingsDescription(description, details)
                 content()
             }
         )
+    }
+}
+
+/** One short line; when [details] is given, the full explanation opens under Learn more. */
+@Composable
+private fun SettingsDescription(summary: String, details: String? = null) {
+    var open by rememberSaveable(summary) { mutableStateOf(false) }
+    Column {
+        Text(summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (details != null) {
+            TextButton(
+                onClick = { open = !open },
+                contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp)
+            ) { Text(stringResource(if (open) R.string.show_less else R.string.learn_more)) }
+            if (open) {
+                Text(details, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
     }
 }
 
