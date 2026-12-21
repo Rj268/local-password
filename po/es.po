@@ -961,20 +961,9 @@ msgstr "Guardada como {label}."
 msgid "Saved as {label}. The others stay unsaved until you save them."
 msgstr "Guardada como {label}. Las demás siguen sin guardar hasta que las guardes."
 
-#: page_generator.py:593
-msgid "Replace existing password?"
-msgstr "¿Reemplazar la contraseña existente?"
-
-#: page_generator.py:595
 #, python-brace-format
-msgid ""
-"Already saved: {names}\n"
-"\n"
-"Replace only the password with the generated value? Account details stay unchanged. The old password stays under Previous. Update the website separately."
-msgstr ""
-"Ya guardado: {names}\n"
-"\n"
-"¿Reemplazar solo la contraseña por la generada? Los datos de la cuenta no cambian. La contraseña antigua queda en Anteriores. Actualízala también en el sitio web."
+msgid "A login named {name} is already saved. Choose a different name, or use Replace in Vault to change that login's password."
+msgstr "Ya hay un inicio de sesión guardado con el nombre {name}. Elige otro nombre o usa Reemplazar en la Bóveda para cambiar su contraseña."
 
 #: page_generator.py:601 page_vault.py:1108
 msgid "Replace password"

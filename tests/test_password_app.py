@@ -1418,16 +1418,13 @@ class DesktopMirrorTests(unittest.TestCase):
         self.environment.stop()
         self.directory.cleanup()
 
-    def test_duplicate_confirmation_cancel_never_writes(self):
+    def test_a_name_already_saved_is_refused_without_writing(self):
         w = self.window
         w.saved = [password_app.SavedPassword("Email", "old")]
-        with patch.object(self.gtk.Dialog, "run", return_value=self.gtk.ResponseType.CANCEL):
-            self.assertIsNone(w._prepare_new_save("Email", ["new"]))
+        with self.assertRaisesRegex(ValueError, "already saved"):
+            w._prepare_new_save("email", ["new"])
         self.assertEqual(w.saved[0].password, "old")
-        with patch.object(self.gtk.Dialog, "run", return_value=self.gtk.ResponseType.OK):
-            next_items = w._prepare_new_save("Email", ["new"])
-        self.assertEqual(next_items[0].password, "new")
-        self.assertEqual(next_items[0].history[0].password, "old")
+        self.assertEqual(len(w._prepare_new_save("Bank", ["new"])), 2)
 
     def test_editor_has_readable_width_scroll_and_masked_password(self):
         def inspect(dialog):

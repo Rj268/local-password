@@ -46,6 +46,7 @@ Available on GitHub Releases for Windows, macOS, Linux (Debian package and AppIm
 - Mac: on macOS 15 the app now asks macOS for its shared folder with Safari's extensions, instead of building the path itself, which macOS refused. If Safari still cannot reach the app, **Settings → Browser fill** says why.
 - Windows: restarting browser fill right after stopping it waits for the old connection to close instead of failing.
 - Android: after **Save to Vault**, the next generated password starts with an empty name instead of the last login's name. A name that's already saved is refused with a message, instead of offering to replace that login's password; **Replace** in Vault still does that. A **Saved as …** message with **View** now confirms the save, which before was only shown at the bottom of the page.
+- Desktop: saving a generated password under a name that's already in the vault is refused with a message, as on Android, instead of asking to replace that login's password. **Replace** on the login still does that, after asking first.
 - Android: the Edit and recovery words forms fill the screen, so the screen no longer jumps up and down while you type notes or a two-step key.
 
 ### Security

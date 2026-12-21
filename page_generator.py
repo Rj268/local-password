@@ -586,26 +586,14 @@ class GeneratorPage:
         names = [label] if len(passwords) == 1 else [f"{label} {i}" for i in range(1, len(passwords) + 1)]
         targets = {name_key(name) for name in names}
         conflicts = [item.name for item in self.saved if name_key(item.name) in targets]
-        confirmed = False
         if conflicts:
-            dialog = self.gtk.MessageDialog(transient_for=self.window, modal=True,
-                message_type=self.gtk.MessageType.WARNING, buttons=self.gtk.ButtonsType.NONE,
-                text=_("Replace existing password?"))
-            dialog.format_secondary_text(
+            raise ValueError(
                 _(
-                    "Already saved: {names}\n\nReplace only the password with the generated value? Account "
-                    "details stay unchanged. The old password stays under Previous. Update the website separately."
-                ).format(names=", ".join(conflicts))
+                    "A login named {name} is already saved. Choose a different name, or use Replace in "
+                    "Vault to change that login's password."
+                ).format(name=", ".join(conflicts))
             )
-            dialog.add_button(_("Cancel"), self.gtk.ResponseType.CANCEL)
-            dialog.add_button(_("Replace password"), self.gtk.ResponseType.OK)
-            dialog.set_default_response(self.gtk.ResponseType.CANCEL)
-            self._match_dialog(dialog)
-            confirmed = dialog.run() == self.gtk.ResponseType.OK
-            dialog.destroy()
-            if not confirmed:
-                return None
-        return remember_named(self.saved, label, passwords, replace_existing=confirmed)
+        return remember_named(self.saved, label, passwords)
 
     def _show_save_error(self, message: str) -> None:
         dialog = self.gtk.MessageDialog(transient_for=self.window, modal=True,
