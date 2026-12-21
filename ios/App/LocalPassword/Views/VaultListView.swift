@@ -1,5 +1,6 @@
 import LocalPasswordKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct VaultListView: View {
     @Environment(AppModel.self) private var model
@@ -16,6 +17,8 @@ struct VaultListView: View {
     /// Only logins that need a look for this reason; nil shows them all.
     @State private var review: HealthReview?
     @State private var showHealth = false
+    @State private var choosingCsv = false
+    @State private var importMessage: String?
 
     private var biometricName: String { BiometricKey.name ?? "Face ID" }
     private var offerTitle: String { String(localized: "Use \(biometricName) to unlock?") }
@@ -37,13 +40,12 @@ struct VaultListView: View {
                     [item.name, item.username, item.url, item.category].contains { $0.lowercased().contains(word) }
                 }
         }
-        guard model.sortMode == .attention else { return VaultActions.sorted(found, by: model.sortMode) }
-        return VaultActions.sorted(found, by: .attention, needsAttention: health.needsAttention)
+        return VaultActions.sorted(found, by: model.sortMode, needsAttention: health.needsAttention)
     }
 
     /// Filters and a sort other than the first one that are on.
     private var activeFilters: Int {
-        [favoritesOnly, review != nil, archivedOnly, !category.isEmpty, model.sortMode != .attention].filter { $0 }.count
+        [favoritesOnly, review != nil, archivedOnly, !category.isEmpty, model.sortMode != .name].filter { $0 }.count
     }
 
     private func clearFilters() {
@@ -51,7 +53,7 @@ struct VaultListView: View {
         archivedOnly = false
         review = nil
         category = ""
-        model.sortMode = .attention
+        model.sortMode = .name
     }
 
     var body: some View {
@@ -64,20 +66,27 @@ struct VaultListView: View {
                             .font(.callout)
                     }
                 }
+                let found = matching
                 if !model.items.isEmpty {
+                    // Filters, More and one summary line sit on the page itself, not in a box.
                     Section {
                         controls
-                        healthLine
-                        if showHealth { healthChoices }
+                            .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
+                            .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                        summaryLine(count: found.count)
+                            .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
+                            .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 4, trailing: 0))
+                    }
+                    if showHealth {
+                        Section { healthChoices }
                     }
                 }
-                let found = matching
                 let active = found.filter { !$0.archived }
                 if !active.isEmpty {
                     Section {
                         rows(active)
-                    } header: {
-                        Text("\(found.count) logins")
                     }
                 }
                 let archived = found.filter(\.archived)
@@ -97,8 +106,34 @@ struct VaultListView: View {
             .listStyle(.insetGrouped)
             .overlay {
                 if model.items.isEmpty {
-                    ContentUnavailableView("No logins yet", systemImage: "key",
-                                           description: Text("Tap + to add your first login."))
+                    ContentUnavailableView {
+                        Label("No logins yet", systemImage: "key")
+                    } description: {
+                        Text("Add your first login, import a CSV file from another app, or sync with your other devices in Settings.")
+                    } actions: {
+                        VStack(spacing: 10) {
+                            Button {
+                                adding = true
+                            } label: {
+                                Text("Add a login").frame(maxWidth: 260)
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .disabled(model.isReadOnly)
+                            Button {
+                                choosingCsv = true
+                            } label: {
+                                Text("Import a CSV file").frame(maxWidth: 260)
+                            }
+                            .buttonStyle(.bordered)
+                            .disabled(model.isReadOnly)
+                            Button {
+                                model.tab = .settings
+                            } label: {
+                                Text("Sync with my other devices").frame(maxWidth: 260)
+                            }
+                            .buttonStyle(.bordered)
+                        }
+                    }
                 }
             }
             .searchable(text: $search, prompt: "Search logins")
@@ -124,6 +159,21 @@ struct VaultListView: View {
                     .accessibilityIdentifier("addLogin")
                     .disabled(model.isReadOnly)
                 }
+            }
+            .fileImporter(isPresented: $choosingCsv, allowedContentTypes: [.commaSeparatedText, .plainText]) { result in
+                guard case .success(let url) = result else { return }
+                do {
+                    let (report, skipped) = try model.importCsv(from: url)
+                    importMessage = ImportSummary.text(report, skipped: skipped)
+                        + " " + String(localized: "Delete the CSV file now: it is not encrypted.")
+                } catch {
+                    importMessage = error.displayText
+                }
+            }
+            .alert("Import", isPresented: Binding(get: { importMessage != nil }, set: { if !$0 { importMessage = nil } })) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(importMessage ?? "")
             }
             .sheet(isPresented: $adding) { EntryEditView(original: nil) }
             .sheet(isPresented: $addingWords) { RecoveryWordsEditView(original: nil) }
@@ -173,7 +223,7 @@ struct VaultListView: View {
                 ))
                 Toggle("Archived", isOn: $archivedOnly)
                 Picker(selection: Binding(get: { model.sortMode }, set: { model.sortMode = $0 })) {
-                    Text("Needs a look, then favorites").tag(SavedSort.attention)
+                    Text("Name").tag(SavedSort.name)
                     Text("Recently used").tag(SavedSort.recent)
                     Text("Recently changed").tag(SavedSort.changed)
                 } label: {
@@ -231,25 +281,27 @@ struct VaultListView: View {
         .labelStyle(.titleAndIcon)
     }
 
-    /// One line; tap it to see the counts and pick the logins to look at.
-    private var healthLine: some View {
+    /// The count and password health on one line; tap it to see the counts and pick the logins to look at.
+    private func summaryLine(count: Int) -> some View {
         let attention = model.health.summary.attention
+        let logins = String(localized: "\(count) logins")
+        let health = attention == 0
+            ? String(localized: "Password health: nothing to review")
+            : String(localized: "Password health: \(attention) to review")
         return Button {
             withAnimation { showHealth.toggle() }
         } label: {
-            HStack {
-                if attention == 0 {
-                    Text("Password health: nothing to review")
-                } else {
-                    Text("Password health: \(attention) to review")
-                }
-                Spacer()
+            HStack(alignment: .firstTextBaseline) {
+                Text(verbatim: "\(logins). \(health)")
+                    .foregroundStyle(.primary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: showHealth ? "chevron.up" : "chevron.down")
+                    .foregroundStyle(Color.accentColor)
                     .accessibilityHidden(true)
             }
             .font(.subheadline)
-            .foregroundStyle(.secondary)
         }
+        .buttonStyle(.plain)
         .accessibilityIdentifier("passwordHealth")
     }
 

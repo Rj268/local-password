@@ -44,38 +44,59 @@ struct EntryDetailView: View {
             if RecoveryWords.isRecoveryWords(item) {
                 RecoveryWordsSection(item: item, copy: copy)
             }
-            if !item.username.isEmpty && !RecoveryWords.isRecoveryWords(item) {
-                Section("Username") {
-                    copyRow(item.username, label: "Copy username")
-                }
-            }
             if !RecoveryWords.isRecoveryWords(item) {
-            Section("Password") {
-                if item.password.isEmpty {
-                    Text("No password. This login signs in with a passkey.").foregroundStyle(.secondary)
-                } else {
-                    HStack {
-                        Text(showPassword ? item.password : String(repeating: "•", count: 12))
-                            .font(.body.monospaced())
-                            .textSelection(.enabled)
-                            .lineLimit(showPassword ? nil : 1)
-                        Spacer()
-                        Button {
-                            showPassword.toggle()
-                        } label: {
-                            Image(systemName: showPassword ? "eye.slash" : "eye")
+                // One group: username, password, website, category and dates, like the computer app.
+                Section {
+                    if !item.username.isEmpty {
+                        field("Username") {
+                            Text(item.username).textSelection(.enabled)
+                        } trailing: {
+                            copyButton(item.username, label: "Copy username")
                         }
-                        .buttonStyle(.borderless)
-                        .accessibilityLabel(showPassword ? "Hide password" : "Show password")
                     }
-                    Button("Copy password") { copy(item.password) }
-                        .accessibilityIdentifier("copyPassword")
-                    let bits = Generator.passwordStrengthBits(item.password)
-                    Text("Password strength: \(Generator.tier(bits).title), about \(Int(bits.rounded())) bits")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                    field("Password") {
+                        if item.password.isEmpty {
+                            Text("No password. This login signs in with a passkey.").foregroundStyle(.secondary)
+                        } else {
+                            Text(showPassword ? item.password : String(repeating: "•", count: 12))
+                                .font(.body.monospaced())
+                                .textSelection(.enabled)
+                                .lineLimit(showPassword ? nil : 1)
+                            let bits = Generator.passwordStrengthBits(item.password)
+                            Text("Password strength: \(Generator.tier(bits).title), about \(Int(bits.rounded())) bits")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
+                    } trailing: {
+                        if !item.password.isEmpty {
+                            Button {
+                                showPassword.toggle()
+                            } label: {
+                                Image(systemName: showPassword ? "eye.slash" : "eye")
+                            }
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel(showPassword ? "Hide password" : "Show password")
+                        }
+                    }
+                    if !item.password.isEmpty {
+                        Button("Copy password") { copy(item.password) }
+                            .accessibilityIdentifier("copyPassword")
+                    }
+                    if !item.url.isEmpty {
+                        field("Website") {
+                            Text(item.url).textSelection(.enabled)
+                        } trailing: {
+                            copyButton(item.url, label: "Copy website")
+                        }
+                    }
+                    let category = item.category.trimmingCharacters(in: .whitespaces)
+                    if !category.isEmpty {
+                        field("Category") { Text(verbatim: category) }
+                    }
+                    dateRows(item)
                 }
-            }
+            } else {
+                Section { dateRows(item) }
             }
             if !Totp.text(item).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 Section("One-time code") {
@@ -107,11 +128,6 @@ struct EntryDetailView: View {
                     }
                 }
             }
-            if !item.url.isEmpty {
-                Section("Website") {
-                    copyRow(item.url, label: "Copy website")
-                }
-            }
             let passkeys = Passkeys.passkeys(in: item.extras)
             if !passkeys.isEmpty {
                 Section {
@@ -122,10 +138,10 @@ struct EntryDetailView: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(label)
                                 if let created = passkey["created"]?.stringValue, !created.isEmpty {
-                                    Text("Created \(String(created.prefix(10)))").font(.footnote).foregroundStyle(.secondary)
+                                    Text("Created \(Self.day(created))").font(.footnote).foregroundStyle(.secondary)
                                 }
                                 if let used = passkey["last_used"]?.stringValue, !used.isEmpty {
-                                    Text("Last used \(String(used.prefix(10)))").font(.footnote).foregroundStyle(.secondary)
+                                    Text("Last used \(Self.day(used))").font(.footnote).foregroundStyle(.secondary)
                                 }
                             }
                             Spacer()
@@ -158,7 +174,7 @@ struct EntryDetailView: View {
                         HStack {
                             Text(String(repeating: "•", count: 8)).font(.body.monospaced())
                             Spacer()
-                            Text(String(revision.replacedAt.prefix(10))).font(.footnote).foregroundStyle(.secondary)
+                            Text(verbatim: Self.day(revision.replacedAt)).font(.footnote).foregroundStyle(.secondary)
                             Button("Copy") { copy(revision.password) }
                                 .buttonStyle(.borderless)
                             if !model.isReadOnly {
@@ -258,18 +274,61 @@ struct EntryDetailView: View {
         }
     }
 
-    private func copyRow(_ value: String, label: LocalizedStringKey) -> some View {
-        HStack {
-            Text(value).textSelection(.enabled)
-            Spacer()
-            Button {
-                copy(value)
-            } label: {
-                Image(systemName: "doc.on.doc")
+    /// A small label above its value, with an optional button on the right.
+    private func field<Value: View, Trailing: View>(
+        _ label: LocalizedStringKey,
+        @ViewBuilder value: () -> Value,
+        @ViewBuilder trailing: () -> Trailing
+    ) -> some View {
+        HStack(alignment: .center) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(label).font(.caption).foregroundStyle(.secondary)
+                value()
             }
-            .buttonStyle(.borderless)
-            .accessibilityLabel(label)
+            Spacer(minLength: 8)
+            trailing()
         }
+    }
+
+    private func field<Value: View>(_ label: LocalizedStringKey, @ViewBuilder value: () -> Value) -> some View {
+        field(label, value: value, trailing: { EmptyView() })
+    }
+
+    @ViewBuilder private func dateRows(_ item: SavedPassword) -> some View {
+        if !item.created.isEmpty {
+            field("Created") { Text(verbatim: Self.day(item.created)) }
+        }
+        if !item.modified.isEmpty {
+            field("Changed") { Text(verbatim: Self.day(item.modified)) }
+        }
+        field("Last used") {
+            if item.lastUsed.isEmpty {
+                Text("Not used yet")
+            } else {
+                Text(verbatim: Self.day(item.lastUsed))
+            }
+        }
+    }
+
+    /// A stored day such as 2026-11-20 in this iPhone's own date format, such as "Nov 20, 2026".
+    static func day(_ stamp: String) -> String {
+        let text = String(stamp.prefix(10))
+        let parser = DateFormatter()
+        parser.locale = Locale(identifier: "en_US_POSIX")
+        parser.calendar = Calendar(identifier: .gregorian)
+        parser.dateFormat = "yyyy-MM-dd"
+        guard let date = parser.date(from: text) else { return text }
+        return date.formatted(date: .abbreviated, time: .omitted)
+    }
+
+    private func copyButton(_ value: String, label: LocalizedStringKey) -> some View {
+        Button {
+            copy(value)
+        } label: {
+            Image(systemName: "doc.on.doc")
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel(label)
     }
 
     private func copy(_ value: String) {

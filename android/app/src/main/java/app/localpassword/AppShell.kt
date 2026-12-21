@@ -46,6 +46,7 @@ fun AppShell(
                 listOf(
                     "create" to stringResource(R.string.create),
                     "saved" to stringResource(R.string.vault),
+                    "checkup" to stringResource(R.string.checkup),
                     "settings" to stringResource(R.string.settings)
                 ).forEach { (route, label) ->
                     NavigationBarItem(
@@ -65,30 +66,17 @@ fun AppShell(
         Column(
             Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)
                 .verticalScroll(scroll).padding(AppSpacing.page),
-            verticalArrangement = Arrangement.spacedBy(AppSpacing.large)
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.medium)
         ) {
-            Text(
-                stringResource(R.string.local_password),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary
-            )
             Text(
                 when (section) {
                     "create" -> stringResource(R.string.create)
                     "saved" -> stringResource(R.string.vault)
+                    "checkup" -> stringResource(R.string.checkup)
                     else -> stringResource(R.string.settings)
                 },
-                style = MaterialTheme.typography.headlineLarge,
+                style = MaterialTheme.typography.headlineSmall,
                 modifier = Modifier.semantics { heading() }
-            )
-            Text(
-                when (section) {
-                    "create" -> stringResource(R.string.make_a_password_save_it_when)
-                    "saved" -> stringResource(R.string.your_saved_passwords_and_account_details)
-                    else -> stringResource(R.string.appearance_app_lock_and_vault_transfers)
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             content()
         }
@@ -119,6 +107,12 @@ private fun DestinationIcon(route: String) {
                 )
                 drawArc(color, 180f, 180f, false, Offset(8f * u, 3f * u), Size(8f * u, 14f * u), style = Stroke(stroke))
                 line(12f, 14f, 12f, 17f)
+            }
+
+            "checkup" -> {
+                drawCircle(color, 9f * u, Offset(12f * u, 12f * u), style = Stroke(stroke))
+                line(8f, 12.5f, 11f, 15.5f)
+                line(11f, 15.5f, 16.5f, 9f)
             }
 
             else -> {

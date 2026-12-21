@@ -125,13 +125,14 @@ class StoreScreenshotsDeviceTest {
             onMain { model.section = "saved" }
             capture(language, "2")
 
-            // 3. Unlocked: setup and checkup cards and password health.
+            // 3. Unlocked: the Checkup tab with password health and setup steps.
             onMain { model.unlock(secret, thenSave = false) }
             waitFor("vault unlocked") { onMain { model.unlocked && !model.busy } }
-            onMain { model.section = "saved" }
+            onMain { model.section = "checkup" }
             capture(language, "3")
 
             // 4. The list of logins.
+            onMain { model.section = "saved" }
             bringNearTop(language.firstListed)
             capture(language, "4")
 

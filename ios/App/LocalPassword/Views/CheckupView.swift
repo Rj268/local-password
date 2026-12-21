@@ -135,7 +135,7 @@ struct CheckupView: View {
             }
         } icon: {
             Image(systemName: done ? "checkmark.circle.fill" : "circle")
-                .foregroundStyle(done ? .green : .secondary)
+                .foregroundStyle(done ? Color.accentColor : .secondary)
         }
         .accessibilityElement(children: .combine)
         .accessibilityValue(done ? Text("Done") : Text("To do"))

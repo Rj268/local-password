@@ -122,7 +122,19 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     var fraction by mutableFloatStateOf(0f)
     var note by mutableStateOf(text(R.string.the_bar_fills_toward_256_bits))
     var name by mutableStateOf("")
-    var status by mutableStateOf(text(R.string.generate_a_password_name_it_then))
+    private var statusText by mutableStateOf("")
+
+    /** Counts status changes, so the same message shown twice still pops up twice. */
+    var statusTick by mutableIntStateOf(0)
+        private set
+
+    /** The latest message. The screen shows it briefly at the bottom; the lock screen shows it in place. */
+    var status: String
+        get() = statusText
+        set(value) {
+            statusText = value
+            statusTick++
+        }
     var busy by mutableStateOf(false)
     var unlocked by mutableStateOf(false)
     var appLocked by mutableStateOf(false)
@@ -385,7 +397,6 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                 strength = if (Generator.isStrong(made.bits)) "Strong" else "Weak"
                 fraction = Generator.meterFraction(made.bits)
                 note = made.note.ifEmpty { text(R.string.the_bar_fills_toward_256_bits) }
-                status = text(R.string.name_it_then_save_it)
                 error = ""
             } catch (exc: VaultException) {
                 error = exc.message ?: text(R.string.could_not_generate_a_password)

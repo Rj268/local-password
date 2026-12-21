@@ -12,6 +12,7 @@ import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -37,11 +38,19 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -71,6 +80,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -317,6 +327,23 @@ private fun LocalPasswordContent(model: PasswordModel) {
         }
     }
 
+    // Messages pop up briefly at the bottom instead of staying under every page.
+    val statusTick = model.statusTick
+    LaunchedEffect(statusTick) {
+        val message = model.status
+        if (statusTick == 0 || message.isBlank() || model.appLocked) return@LaunchedEffect
+        // The saved notice and the import report already say this.
+        if (model.savedNotice != null || model.importReport.isNotEmpty()) return@LaunchedEffect
+        // The open vault already shows it unlocked.
+        if (message == resources.getString(R.string.unlocked)) return@LaunchedEffect
+        snackbar.currentSnackbarData?.dismiss()
+        snackbar.showSnackbar(
+            message = message,
+            withDismissAction = true,
+            duration = if (message.length <= 60) SnackbarDuration.Short else SnackbarDuration.Long
+        )
+    }
+
     Surface(modifier = Modifier.fillMaxSize(), color = page) {
         if (model.appLocked) {
             AppLockPane(model, ink, muted)
@@ -329,6 +356,8 @@ private fun LocalPasswordContent(model: PasswordModel) {
                     CreatePane(model, onJoinDevices = launchJoin)
                 } else if (model.section == "saved") {
                     SavedPane(model, onImportCsv = launchCsvImport, onJoinDevices = launchJoin)
+                } else if (model.section == "checkup") {
+                    CheckupPane(model, onImportCsv = launchCsvImport, onJoinDevices = launchJoin)
                 } else {
                     SettingsPane(
                         model,
@@ -348,15 +377,6 @@ private fun LocalPasswordContent(model: PasswordModel) {
                 if (model.error.isNotEmpty()) {
                     Text(model.error, color = Danger, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                 }
-                Text(
-                    model.status,
-                    color = muted,
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.semantics {
-                        liveRegion =
-                            LiveRegionMode.Polite
-                    }
-                )
             }
         }
     }
@@ -886,153 +906,197 @@ private fun AppLockPane(model: PasswordModel, ink: Color, muted: Color) {
     }
 }
 
+/** A login's date in this phone's own date format, such as "Nov 20, 2026"; the stored text if it can't be read. */
+internal fun displayDay(stamp: String): String {
+    val day = Vault.stampDate(stamp)
+    if (day.isEmpty()) return ""
+    return try {
+        java.time.LocalDate.parse(day).format(
+            java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM)
+        )
+    } catch (_: java.time.format.DateTimeParseException) {
+        day
+    }
+}
+
+/** One labelled line in a login's details: the label small above the value, with an optional button on the right. */
+@Composable
+private fun DetailField(label: String, trailing: (@Composable () -> Unit)? = null, value: @Composable () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(AppSpacing.small)
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            value()
+        }
+        trailing?.invoke()
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CredentialDetailsContent(model: PasswordModel, item: SavedPassword, ink: Color, muted: Color) {
     val resources = LocalResources.current
-    var more by remember(item.name) { mutableStateOf(false) }
+    var manage by remember(item.name) { mutableStateOf(false) }
     val words = RecoveryWords.isRecoveryWords(item)
     val passkeyOnly = !words && Passkeys.isPasskeyOnly(item)
+    val revealed = model.revealed == item.name
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.shapes.medium)
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(AppSpacing.medium)
     ) {
-        Text(
-            buildString {
-                if (item.favorite) append("★ ")
-                append(item.name)
-                if (item.archived) append(" (archived)")
-            },
-            color = ink,
-            fontWeight = FontWeight.Bold,
-            fontSize = 17.sp
-        )
-        val kind = if (words) {
-            val count = RecoveryWords.words(item.password).size
-            pluralStringResource(R.plurals.recovery_words_count, count, count)
-        } else {
-            item.username
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                item.name,
+                style = MaterialTheme.typography.titleLarge,
+                color = ink,
+                modifier = Modifier.weight(1f).semantics { heading() }
+            )
+            if (item.favorite) {
+                Text("★", style = MaterialTheme.typography.titleLarge, color = Green, modifier = Modifier.clearAndSetSemantics { })
+            }
         }
-        val meta = listOf(kind, item.category).filter { it.isNotEmpty() }
-        if (meta.isNotEmpty()) {
-            Text(meta.joinToString(" · "), color = muted, fontSize = 13.sp)
-        }
-        if (item.url.isNotBlank()) Text(item.url, color = muted)
-        val dates = Vault.entryDatesLabel(item)
-        if (dates.isNotEmpty()) {
-            Text(dates, color = muted, fontSize = 12.sp)
-        }
-        Text(Vault.lastUsedLabel(item), color = muted, fontSize = 12.sp)
+        if (item.archived) Text(stringResource(R.string.archived_2), color = muted)
         if (!words && !passkeyOnly) {
             listOf(model.strengthWarning(item), model.reuseWarning(item), model.staleWarning(item), model.breachWarning(item))
                 .filter { it.isNotEmpty() }
-                .forEach { Text(it, color = Danger, fontSize = 13.sp) }
+                .forEach { Text(it, color = Danger, style = MaterialTheme.typography.bodyMedium) }
         }
-        if (passkeyOnly) {
-            Text(stringResource(R.string.no_password_signs_in_with_a_passkey), color = muted)
-        } else if (model.revealed == item.name && words) {
-            NumberedWords(item.password, ink)
-        } else if (model.revealed == item.name) {
-            Text(item.password, color = ink, fontFamily = FontFamily.Monospace)
-        } else {
-            val hidden = resources.getString(if (words) R.string.recovery_words_hidden else R.string.password_hidden)
-            Text(
-                "••••••••••••",
-                color = muted,
-                fontFamily = FontFamily.Monospace,
-                modifier = Modifier.semantics { contentDescription = hidden }
-            )
+        if (!words && item.username.isNotBlank()) {
+            DetailField(
+                stringResource(R.string.username),
+                trailing = {
+                    TextButton(
+                        onClick = { model.copySavedSecret(item, item.username) },
+                        modifier = Modifier.semantics { contentDescription = resources.getString(R.string.copy_username) }
+                    ) { Text(stringResource(R.string.copy)) }
+                }
+            ) { Text(item.username, color = ink, style = MaterialTheme.typography.bodyLarge) }
         }
-        if (item.notes.isNotBlank()) {
-            Text(item.notes, color = muted, fontSize = 13.sp)
+        if (item.url.isNotBlank()) {
+            DetailField(
+                stringResource(R.string.website),
+                trailing = if (Vault.browseableUrl(item.url) != null) {
+                    { TextButton(onClick = { model.openUrl(item.url) }) { Text(stringResource(R.string.open_url)) } }
+                } else {
+                    null
+                }
+            ) { Text(item.url, color = ink, style = MaterialTheme.typography.bodyLarge) }
         }
-        if (!words) {
-            Passkeys.passkeysOf(item.extras).forEach { passkey -> PasskeyRow(model, item, passkey, ink, muted) }
+        if (item.category.isNotBlank()) {
+            DetailField(stringResource(R.string.category)) {
+                Text(item.category, color = ink, style = MaterialTheme.typography.bodyLarge)
+            }
+        }
+        DetailField(stringResource(if (words) R.string.recovery_words else R.string.password)) {
+            when {
+                passkeyOnly -> Text(stringResource(R.string.no_password_signs_in_with_a_passkey), color = muted)
+
+                revealed && words -> NumberedWords(item.password, ink)
+
+                revealed -> SelectionContainer { Text(item.password, color = ink, fontFamily = FontFamily.Monospace) }
+
+                else -> {
+                    val hidden = resources.getString(if (words) R.string.recovery_words_hidden else R.string.password_hidden)
+                    val shown = if (words) {
+                        val count = RecoveryWords.words(item.password).size
+                        pluralStringResource(R.plurals.recovery_words_count, count, count)
+                    } else {
+                        "••••••••••••"
+                    }
+                    Text(
+                        shown,
+                        color = muted,
+                        fontFamily = if (words) null else FontFamily.Monospace,
+                        modifier = Modifier.semantics { contentDescription = hidden }
+                    )
+                }
+            }
+        }
+        if (!passkeyOnly) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(AppSpacing.small)) {
+                Button(onClick = { model.copySavedSecret(item, item.password) }) { Text(stringResource(R.string.copy)) }
+                OutlinedButton(onClick = { model.revealed = if (revealed) null else item.name }) {
+                    Text(stringResource(if (revealed) R.string.hide else R.string.show))
+                }
+            }
         }
         if (!words && Totp.text(item).isNotEmpty()) {
             OneTimeCode(model, item, ink)
         }
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalArrangement = Arrangement.spacedBy(0.dp)
-        ) {
-            if (!passkeyOnly) {
-                TextButton(onClick = { model.revealed = if (model.revealed == item.name) null else item.name }) {
-                    Text(if (model.revealed == item.name) stringResource(R.string.hide) else stringResource(R.string.show), color = Green)
-                }
-                TextButton(onClick = { model.copySavedSecret(item, item.password) }) {
-                    Text(stringResource(R.string.copy))
-                }
-            }
-            TextButton(onClick = { model.beginEdit(item) }) {
-                Text(stringResource(R.string.edit))
-            }
-
-            TextButton(onClick = { more = !more }) {
-                Text(if (more) stringResource(R.string.hide_management_actions) else stringResource(R.string.manage_entry), color = muted)
-            }
+        if (!words) {
+            Passkeys.passkeysOf(item.extras).forEach { passkey -> PasskeyRow(model, item, passkey, ink, muted) }
         }
-        if (more) {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalArrangement = Arrangement.spacedBy(0.dp)
-            ) {
-                TextButton(onClick = { model.requestRemove(item) }, enabled = !model.busy) {
-                    Text(stringResource(R.string.remove_entry), color = Danger)
-                }
-                val loginText = if (passkeyOnly) "" else Vault.loginCopyText(item)
-                if (loginText.isNotEmpty()) {
-                    TextButton(onClick = { model.copySavedSecret(item, loginText) }) {
-                        Text(stringResource(R.string.copy_login))
+        if (item.notes.isNotBlank()) {
+            DetailField(stringResource(R.string.notes)) { Text(item.notes, color = ink) }
+        }
+        displayDay(item.created).takeIf { it.isNotEmpty() }?.let { day ->
+            DetailField(stringResource(R.string.created)) { Text(day, color = ink) }
+        }
+        displayDay(item.modified).takeIf { it.isNotEmpty() }?.let { day ->
+            DetailField(stringResource(R.string.changed)) { Text(day, color = ink) }
+        }
+        DetailField(stringResource(R.string.last_used)) {
+            Text(displayDay(item.lastUsed).ifEmpty { stringResource(R.string.passkey_not_used_yet) }, color = ink)
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(AppSpacing.small)) {
+            OutlinedButton(onClick = { model.beginEdit(item) }) { Text(stringResource(R.string.edit)) }
+            Box {
+                OutlinedButton(onClick = { manage = true }) { Text(stringResource(R.string.manage_entry) + " ▾") }
+                DropdownMenu(expanded = manage, onDismissRequest = { manage = false }) {
+                    fun pick(action: () -> Unit) {
+                        manage = false
+                        action()
                     }
-                }
-                if ((loginText.isNotEmpty() || passkeyOnly) && item.username.isNotBlank()) {
-                    TextButton(onClick = { model.copySavedSecret(item, item.username) }) {
-                        Text(stringResource(R.string.copy_username))
-                    }
-                }
-                Vault.optionalCopyFields(item).forEach { (label, value) ->
-                    TextButton(onClick = { model.copySavedSecret(item, value) }) {
-                        Text(
-                            if (label ==
-                                "Copy URL"
-                            ) {
-                                stringResource(R.string.copy_url)
-                            } else {
-                                stringResource(R.string.copy_notes)
-                            },
-                            color = Green
+                    val loginText = if (passkeyOnly) "" else Vault.loginCopyText(item)
+                    if (loginText.isNotEmpty()) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.copy_login)) },
+                            onClick = { pick { model.copySavedSecret(item, loginText) } }
                         )
                     }
-                    if (label == "Copy URL" && Vault.browseableUrl(item.url) != null) {
-                        TextButton(onClick = { model.openUrl(item.url) }) {
-                            Text(stringResource(R.string.open_url))
-                        }
+                    Vault.optionalCopyFields(item).forEach { (label, value) ->
+                        DropdownMenuItem(
+                            text = { Text(stringResource(if (label == "Copy URL") R.string.copy_url else R.string.copy_notes)) },
+                            onClick = { pick { model.copySavedSecret(item, value) } }
+                        )
                     }
-                }
-                if (!words && !passkeyOnly) {
-                    TextButton(onClick = { model.requestReplace(item) }) {
-                        Text(stringResource(R.string.replace))
+                    if (!words && !passkeyOnly) {
+                        DropdownMenuItem(text = {
+                            Text(stringResource(R.string.replace))
+                        }, onClick = { pick { model.requestReplace(item) } })
                     }
-                }
-                if (item.history.isNotEmpty()) {
-                    TextButton(onClick = { model.showHistory(item) }) {
-                        Text(stringResource(R.string.previous, item.history.size))
+                    if (item.history.isNotEmpty()) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.previous, item.history.size)) },
+                            onClick = { pick { model.showHistory(item) } }
+                        )
                     }
-                }
-                TextButton(onClick = { model.toggleFavorite(item) }, enabled = !model.busy) {
-                    Text(if (item.favorite) stringResource(R.string.unfavorite) else stringResource(R.string.favorite), color = Green)
-                }
-                TextButton(onClick = { model.toggleArchived(item) }, enabled = !model.busy) {
-                    Text(if (item.archived) stringResource(R.string.unarchive) else stringResource(R.string.archive), color = Green)
-                }
-                if (!passkeyOnly) {
-                    TextButton(onClick = { model.duplicateEntry(item) }, enabled = !model.busy) {
-                        Text(stringResource(R.string.duplicate))
+                    DropdownMenuItem(
+                        text = { Text(stringResource(if (item.favorite) R.string.unfavorite else R.string.favorite)) },
+                        enabled = !model.busy,
+                        onClick = { pick { model.toggleFavorite(item) } }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(if (item.archived) R.string.unarchive else R.string.archive)) },
+                        enabled = !model.busy,
+                        onClick = { pick { model.toggleArchived(item) } }
+                    )
+                    if (!passkeyOnly) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.duplicate)) },
+                            enabled = !model.busy,
+                            onClick = { pick { model.duplicateEntry(item) } }
+                        )
                     }
+                    HorizontalDivider()
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.remove_entry), color = Danger) },
+                        enabled = !model.busy,
+                        onClick = { pick { model.requestRemove(item) } }
+                    )
                 }
             }
         }
@@ -1063,12 +1127,12 @@ private fun passkeyAccount(passkey: JSONObject): String = passkey.optString("use
 
 @Composable
 private fun passkeyDates(passkey: JSONObject): String {
-    val created = Vault.stampDate(passkey.optString("created"))
-    val used = Vault.stampDate(passkey.optString("last_used"))
+    val created = displayDay(passkey.optString("created"))
+    val used = displayDay(passkey.optString("last_used"))
     return listOfNotNull(
         if (created.isNotEmpty()) stringResource(R.string.passkey_created, created) else null,
         if (used.isNotEmpty()) stringResource(R.string.passkey_last_used, used) else stringResource(R.string.passkey_not_used_yet)
-    ).joinToString(" · ")
+    ).joinToString("\n")
 }
 
 /** Recovery words in two numbered columns, read down then across. */
@@ -1462,7 +1526,7 @@ private fun EditEntryDialog(
     )
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 private fun SettingsPane(
     model: PasswordModel,
@@ -1527,21 +1591,25 @@ private fun SettingsPane(
         val manager = BiometricManager.from(context)
         manager.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS
     }
-    ScreenSurface {
+    // Each setting is its own card on the page; no box around the boxes.
+    Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.medium)) {
         SettingsCard(
             title = stringResource(R.string.appearance),
             description = stringResource(R.string.choose_a_theme_system_follows_your)
         ) {
-            listOf(
+            val modes = listOf(
                 "light" to stringResource(R.string.light),
                 "dark" to stringResource(R.string.dark),
                 "system" to stringResource(R.string.system)
-            ).forEach { (mode, label) ->
-                SettingsChoiceRow(
-                    label = label,
-                    selected = model.appearance == mode,
-                    onSelect = { model.chooseAppearance(mode) }
-                )
+            )
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                modes.forEachIndexed { index, (mode, label) ->
+                    SegmentedButton(
+                        selected = model.appearance == mode,
+                        onClick = { model.chooseAppearance(mode) },
+                        shape = SegmentedButtonDefaults.itemShape(index, modes.size)
+                    ) { Text(label) }
+                }
             }
         }
 
@@ -1848,7 +1916,7 @@ private fun SettingsCard(title: String, description: String? = null, details: St
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = MaterialTheme.colorScheme.surface,
         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Column(

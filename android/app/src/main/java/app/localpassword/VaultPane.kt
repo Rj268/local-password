@@ -42,46 +42,41 @@ fun SavedPane(model: PasswordModel, onImportCsv: () -> Unit, onJoinDevices: () -
             CredentialDetailsContent(model, selected, colors.onSurface, colors.onSurfaceVariant)
         }
     } else {
-        ScreenSurface {
-            Text(stringResource(R.string.saved_passwords), style = MaterialTheme.typography.titleLarge)
-            when {
-                !model.hasVault() -> {
-                    Text(stringResource(R.string.save_your_first_password_to_set))
-                    Button(onClick = { model.section = "create" }) { Text(stringResource(R.string.create_a_password)) }
-                    Text(stringResource(R.string.moving_from_another_password_manager_import))
-                    ImportFromAnotherApp(enabled = !model.busy, onImportCsv = onImportCsv)
-                    JoinOtherDevices(enabled = !model.busy, onJoinDevices = onJoinDevices)
-                }
+        when {
+            !model.hasVault() -> ScreenSurface {
+                Text(stringResource(R.string.save_your_first_password_to_set))
+                Button(onClick = { model.section = "create" }) { Text(stringResource(R.string.create_a_password)) }
+                Text(stringResource(R.string.moving_from_another_password_manager_import))
+                ImportFromAnotherApp(enabled = !model.busy, onImportCsv = onImportCsv)
+                JoinOtherDevices(enabled = !model.busy, onJoinDevices = onJoinDevices)
+            }
 
-                !model.unlocked -> {
-                    Text(stringResource(R.string.unlock_with_your_passphrase_or_recovery))
-                    Button(
-                        onClick = { model.askUnlock = true },
-                        enabled = !model.busy,
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text(stringResource(R.string.unlock_vault)) }
-                }
+            !model.unlocked -> ScreenSurface {
+                Text(stringResource(R.string.unlock_with_your_passphrase_or_recovery))
+                Button(
+                    onClick = { model.askUnlock = true },
+                    enabled = !model.busy,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text(stringResource(R.string.unlock_vault)) }
+            }
 
-                else -> {
-                    if (model.lastRemoved != null) {
-                        Text(stringResource(R.string.entry_removed_you_can_undo_this))
-                        TextButton(onClick = model::undoRemove, enabled = !model.busy) { Text(stringResource(R.string.undo_removal)) }
-                    }
-                    if (model.saved.any { !it.archived }) SetupAndCheckupCards(model)
-                    VaultList(model, onImportCsv)
+            else -> {
+                if (model.lastRemoved != null) {
+                    Text(stringResource(R.string.entry_removed_you_can_undo_this))
+                    TextButton(onClick = model::undoRemove, enabled = !model.busy) { Text(stringResource(R.string.undo_removal)) }
                 }
+                VaultList(model, onImportCsv)
             }
         }
     }
     SavedPaneDialogs(model, colors.onSurfaceVariant, colors.onSurface)
 }
 
-/** Search, then Filters and More on one row, a one-line health summary, and the logins. */
+/** Search, then Filters and More on one row, and the logins. Password health is on the Checkup tab. */
 @Composable
 private fun VaultList(model: PasswordModel, onImportCsv: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     var showFilters by rememberSaveable { mutableStateOf(false) }
-    var showHealth by rememberSaveable { mutableStateOf(false) }
     var showMore by remember { mutableStateOf(false) }
     OutlinedTextField(
         value = model.savedQuery,
@@ -200,56 +195,6 @@ private fun VaultList(model: PasswordModel, onImportCsv: () -> Unit) {
                 }
             }
         }
-    }
-    val health = model.passwordHealthSummary()
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 40.dp)
-            .clickable(onClickLabel = stringResource(if (showHealth) R.string.show_less else R.string.learn_more)) {
-                showHealth = !showHealth
-            },
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            stringResource(R.string.password_health) + ": " +
-                if (health.attentionCount == 0) {
-                    stringResource(R.string.no_findings_from_these_local_checks)
-                } else {
-                    stringResource(R.string.active_entries_to_review, health.attentionCount)
-                },
-            style = MaterialTheme.typography.bodyMedium,
-            color = colors.onSurfaceVariant,
-            modifier = Modifier.weight(1f)
-        )
-        Text(if (showHealth) "▴" else "▾", color = colors.primary)
-    }
-    if (showHealth) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(AppSpacing.small)) {
-            listOfNotNull(
-                HealthReview.WEAK to stringResource(R.string.potentially_weak, health.weakCount),
-                HealthReview.REUSED to stringResource(R.string.reuse_groups, health.reuseCount),
-                HealthReview.OLDER to stringResource(R.string.older_entries, health.staleCount),
-                if (health.breachedCount >
-                    0
-                ) {
-                    HealthReview.BREACHED to stringResource(R.string.breached_entries, health.breachedCount)
-                } else {
-                    null
-                }
-            ).forEach { (reason, label) ->
-                FilterChip(
-                    selected = model.needsAttentionOnly && model.healthReview == reason,
-                    onClick = { model.reviewHealth(reason) },
-                    label = { Text(label) }
-                )
-            }
-        }
-        Text(
-            stringResource(R.string.local_estimates_not_a_breach_check, Vault.STALE_PASSWORD_DAYS),
-            style = MaterialTheme.typography.bodySmall,
-            color = colors.onSurfaceVariant
-        )
     }
     if (model.askBreachCheck) {
         AlertDialog(
