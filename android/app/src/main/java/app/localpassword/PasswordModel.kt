@@ -81,6 +81,16 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         selectedEntryName = null
     }
 
+    /** Turns off every filter and the sort at once, keeping what is typed in the search box. */
+    fun clearVaultFilters() {
+        favoritesOnly = false
+        archivedOnly = false
+        needsAttentionOnly = false
+        healthReview = HealthReview.ALL
+        categoryFilter = "all"
+        savedSortMode = Vault.SAVED_SORT_NAME
+    }
+
     fun resetVaultFilters() {
         savedQuery = ""
         favoritesOnly = false

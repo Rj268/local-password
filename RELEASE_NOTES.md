@@ -38,7 +38,7 @@ Available on GitHub Releases for Windows, macOS, Linux (Debian package and AppIm
 - Import help: where to find the CSV export in each password manager and browser was checked against each maker's help and corrected (LastPass, Chrome and 1Password were out of date; Chrome and Edge are now separate), and each name links to that maker's help page, opened in your browser only when you click it.
 - Desktop: **Settings → Updates** puts the weekly switch first and shows the answer next to **Check for updates**.
 - Desktop: the app opens on the Vault. A green side strip holds Vault, Create, **Checkup** (the Get set up card and Security checkup, until now only on the first screen) and Settings, with the lock status and **Lock** at the bottom. Click a login in the list to see its details and buttons beside it; choosing another login hides a password you showed. **Add recovery words** and **Check breaches** moved under **More**.
-- Android: the app opens on the Vault. The search box comes first, then **Filters** (favourites, needs attention, archived, sort and category) and **More** (Add recovery words, Check breaches) on one row, and your logins right under them, each with its first letter in a circle. Password health is one line; tap it for the details.
+- Android: the app opens on the Vault. The search box comes first, then **Filters** (favourites, needs attention, archived, sort and category) and **More** (Add recovery words, Check breaches) on one row, with **Clear filters** to turn every filter off at once, and your logins right under them, each with its first letter in a circle. Password health is one line; tap it for the details.
 
 ### Fixes
 

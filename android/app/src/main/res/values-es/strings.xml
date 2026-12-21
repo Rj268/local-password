@@ -863,4 +863,5 @@
     <string name="filters">Filtros</string>
     <string name="filters_active">Filtros (%1$d)</string>
     <string name="more">Más</string>
+    <string name="clear_filters">Quitar filtros</string>
 </resources>

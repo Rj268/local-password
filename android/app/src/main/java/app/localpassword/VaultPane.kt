@@ -104,7 +104,10 @@ private fun VaultList(model: PasswordModel, onImportCsv: () -> Unit) {
         model.savedSortMode != Vault.SAVED_SORT_NAME
     ).count { it }
     val matches = model.filteredSaved()
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AppSpacing.small)) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(AppSpacing.small),
+        itemVerticalAlignment = Alignment.CenterVertically
+    ) {
         FilterChip(
             selected = showFilters || activeFilters > 0,
             onClick = { showFilters = !showFilters },
@@ -138,11 +141,18 @@ private fun VaultList(model: PasswordModel, onImportCsv: () -> Unit) {
                 )
             }
         }
-        Spacer(Modifier.weight(1f))
+        if (activeFilters > 0) {
+            AssistChip(
+                onClick = model::clearVaultFilters,
+                label = { Text(stringResource(R.string.clear_filters)) },
+                leadingIcon = { Text("✕") }
+            )
+        }
         Text(
             pluralStringResource(R.plurals.entry_count, matches.size, matches.size),
             style = MaterialTheme.typography.labelLarge,
-            color = colors.onSurfaceVariant
+            color = colors.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = AppSpacing.small)
         )
     }
     if (showFilters) {
