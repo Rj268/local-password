@@ -3638,3 +3638,24 @@ msgstr "Estos inicios de sesión usan un formato de transferencia más nuevo. Ac
 #, python-brace-format
 msgid "That transfer has more than {count} items."
 msgstr "Esa transferencia tiene más de {count} elementos."
+
+msgid "Learn more"
+msgstr "Más información"
+
+msgid "Keeps your devices in step on the same Wi-Fi. Nothing goes through the internet."
+msgstr "Mantiene tus dispositivos al día en la misma red Wi-Fi. Nada pasa por internet."
+
+msgid "Keeps your devices in step through a folder another app shares. Each file is encrypted."
+msgstr "Mantiene tus dispositivos al día mediante una carpeta que comparte otra app. Cada archivo está cifrado."
+
+msgid "Fill logins in Chrome, Brave, Edge or Firefox with the extension. Nothing is sent anywhere."
+msgstr "Rellena inicios de sesión en Chrome, Brave, Edge o Firefox con la extensión. No se envía nada a ningún sitio."
+
+msgid "Asks GitHub only for the newest version number. GitHub sees this computer's IP address."
+msgstr "Solo pide a GitHub el número de la versión más reciente. GitHub ve la dirección IP de este equipo."
+
+msgid "Off unless you turn it on. Records where an error happened, never vault contents. Nothing is sent."
+msgstr "Desactivado salvo que lo actives. Registra dónde ocurrió un error, nunca el contenido de la bóveda. No se envía nada."
+
+msgid "Off unless you turn it on. Notes when syncs and imports happened, never names or passwords."
+msgstr "Desactivado salvo que lo actives. Anota cuándo hubo sincronizaciones e importaciones, nunca nombres ni contraseñas."

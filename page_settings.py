@@ -96,6 +96,20 @@ class SettingsPage:
     A part of PasswordWindow: its methods use the window's widgets and state through self.
     """
 
+    def _learn_more(self, summary: str, details):
+        """One short line, with the full explanation folded under Learn more."""
+        gtk = self.gtk
+        box = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=2)
+        line = gtk.Label(label=summary, xalign=0)
+        line.set_line_wrap(True)
+        line.get_style_context().add_class("hint")
+        box.pack_start(line, False, False, 0)
+        more = gtk.Expander(label=_("Learn more"))
+        details.set_margin_top(4)
+        more.add(details)
+        box.pack_start(more, False, False, 0)
+        return box
+
     def set_theme_mode(self, mode: str) -> None:
         chosen = mode.casefold().strip()
         if chosen not in THEME_OPTIONS:
@@ -1245,7 +1259,7 @@ class SettingsPage:
         )
         wifi_hint.set_line_wrap(True)
         wifi_hint.get_style_context().add_class("hint")
-        wifi.pack_start(wifi_hint, False, False, 0)
+        wifi.pack_start(self._learn_more(_("Keeps your devices in step on the same Wi-Fi. Nothing goes through the internet."), wifi_hint), False, False, 0)
         self.wifi_sync_button = self._switch_row(wifi, _("Sync over Wi-Fi"), self._wifi_sync_on())
         self.wifi_sync_button.connect("notify::active", lambda button, _: self.on_wifi_sync_toggled(button))
         self.wifi_status = gtk.Label(label="", xalign=0)
@@ -1277,7 +1291,7 @@ class SettingsPage:
         )
         folder_hint.set_line_wrap(True)
         folder_hint.get_style_context().add_class("hint")
-        folder.pack_start(folder_hint, False, False, 0)
+        folder.pack_start(self._learn_more(_("Keeps your devices in step through a folder another app shares. Each file is encrypted."), folder_hint), False, False, 0)
         self.folder_path_label = gtk.Label(label="", xalign=0)
         self.folder_path_label.set_line_wrap(True)
         self.folder_path_label.set_selectable(True)
@@ -1330,7 +1344,7 @@ class SettingsPage:
         )
         browser_hint.set_line_wrap(True)
         browser_hint.get_style_context().add_class("hint")
-        browser.pack_start(browser_hint, False, False, 0)
+        browser.pack_start(self._learn_more(_("Fill logins in Chrome, Brave, Edge or Firefox with the extension. Nothing is sent anywhere."), browser_hint), False, False, 0)
         if sys.platform == "darwin":
             system_hint = gtk.Label(
                 label=_(
@@ -1399,7 +1413,7 @@ class SettingsPage:
         )
         updates_hint.set_line_wrap(True)
         updates_hint.get_style_context().add_class("hint")
-        updates.pack_start(updates_hint, False, False, 0)
+        updates.pack_start(self._learn_more(_("Asks GitHub only for the newest version number. GitHub sees this computer's IP address."), updates_hint), False, False, 0)
         # The setting first, then the button with its answer beside it, as in Diagnostics.
         self.weekly_updates_switch = self._switch_row(
             updates, _("Check for updates once a week"), self.preferences.check_updates_weekly
@@ -1450,7 +1464,7 @@ class SettingsPage:
         )
         diagnostics_hint.set_line_wrap(True)
         diagnostics_hint.get_style_context().add_class("hint")
-        diagnostics.pack_start(diagnostics_hint, False, False, 0)
+        diagnostics.pack_start(self._learn_more(_("Off unless you turn it on. Records where an error happened, never vault contents. Nothing is sent."), diagnostics_hint), False, False, 0)
         self.crash_diagnostics_switch = self._switch_row(
             diagnostics, _("Record crash diagnostics"), self.preferences.crash_diagnostics
         )
@@ -1468,7 +1482,7 @@ class SettingsPage:
         )
         activity_hint.set_line_wrap(True)
         activity_hint.get_style_context().add_class("hint")
-        diagnostics.pack_start(activity_hint, False, False, 0)
+        diagnostics.pack_start(self._learn_more(_("Off unless you turn it on. Notes when syncs and imports happened, never names or passwords."), activity_hint), False, False, 0)
         self.activity_log_switch = self._switch_row(
             diagnostics, _("Keep an activity log"), self.preferences.activity_log
         )
