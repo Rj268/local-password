@@ -170,6 +170,33 @@ object PasskeyRequests {
         return Vault.addEntry(items, entry) to entry.name
     }
 
+    /**
+     * Items with each passkey in [uses] (credential ID to time) marked as last used then, and
+     * its login too; a later time already saved is kept. Nothing else changes, not even the
+     * modified time, as on the computer.
+     */
+    fun withLastUsed(items: List<SavedPassword>, uses: Map<String, String>): List<SavedPassword> = items.map { item ->
+        val saved = Passkeys.passkeysOf(item.extras)
+        var latest = ""
+        val updated = saved.map { passkey ->
+            val stamp = uses[passkey.optString("credential_id")]
+            if (stamp != null && stamp > passkey.optString("last_used", "")) {
+                if (stamp > latest) latest = stamp
+                JSONObject(passkey.toString()).put("last_used", stamp)
+            } else {
+                passkey
+            }
+        }
+        if (latest.isEmpty()) {
+            item
+        } else {
+            item.copy(
+                extras = item.extras + (Passkeys.PASSKEYS_KEY to JSONArray(updated)),
+                lastUsed = maxOf(item.lastUsed, latest)
+            )
+        }
+    }
+
     /** The JSON answer to a create request: the new [passkey] for [request], sent from [origin]. */
     fun registration(passkey: JSONObject, request: Create, origin: String): JSONObject = PasskeySigning.registrationResponse(
         passkey,

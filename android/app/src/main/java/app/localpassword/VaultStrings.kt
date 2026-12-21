@@ -61,6 +61,12 @@ internal val VAULT_TEXT: Map<String, Int> = mapOf(
         R.string.vault_a_saved_password_already_uses_that,
     "Another login already uses that name." to R.string.vault_another_saved_password_already_uses_that,
     "That CSV file is empty." to R.string.vault_that_csv_file_is_empty,
+    "Those logins could not be read. Try the transfer again." to R.string.vault_those_logins_could_not_be_read,
+    "That transfer is too large to import." to R.string.vault_that_transfer_is_too_large,
+    "These logins use a newer transfer format. Update Local Password and try again." to
+        R.string.vault_these_logins_use_a_newer_format,
+    "That transfer has more than %1\$s items." to R.string.vault_that_transfer_has_more_than_items,
+    "Imported %1\$s" to R.string.vault_imported_number,
     "That CSV file has no header row." to R.string.vault_that_csv_file_has_no_header,
     "That CSV file needs a password column." to R.string.vault_that_csv_file_needs_a_password,
     "No password rows were found in that CSV file." to R.string.vault_no_password_rows_were_found_in,

@@ -14,6 +14,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import java.io.File
 import javax.crypto.Cipher
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -157,6 +158,9 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     internal var pendingCsvItems: List<SavedPassword>? = null
     internal var pendingCsvReport: List<String> = emptyList()
 
+    /** The waiting items came from another password manager, not a CSV file. */
+    internal var pendingFromApp = false
+
     /** Renamed entries and skipped rows from the last import, shown until dismissed. */
     var importReport by mutableStateOf<List<String>>(emptyList())
         internal set
@@ -282,7 +286,13 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         set(value) {
             val opening = field == null && value != null
             field = value
-            if (opening) scheduleFolderSync()
+            if (opening) {
+                scheduleFolderSync()
+                // Lists Local Password as a source in other apps' "import from another
+                // password manager" screens, however the vault was opened (created, unlocked,
+                // imported). Before this ran only on unlock, so a new vault never showed up.
+                viewModelScope.launch { CredentialTransfer.register(getApplication()) }
+            }
         }
     internal val writer = VaultWriter(
         current = { opened },
@@ -516,7 +526,10 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                 showRecoveryKey(recovery)
                 if (imported != null) {
                     section = "saved"
-                    status = plural(R.plurals.imported_entries_from_csv, imported.size)
+                    status = plural(
+                        if (pendingFromApp) R.plurals.imported_entries_from_app else R.plurals.imported_entries_from_csv,
+                        imported.size
+                    )
                     importReport = pendingCsvReport
                     pendingCsvReport = emptyList()
                 } else {
@@ -551,6 +564,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                 askUnlock = false
                 rememberUnlockSecret(secret)
                 remindAboutBiometrics()
+                savePasskeyUses()
                 val waiting = incomingBlob
                 if (waiting != null) {
                     status = text(R.string.unlocked)
@@ -563,6 +577,23 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                 error = exc.message ?: text(R.string.that_passphrase_or_recovery_key_did)
             } finally {
                 busy = false
+            }
+        }
+    }
+
+    /** Writes the passkey sign-ins made while the vault was locked ([PasskeyUseNotes]). */
+    private fun savePasskeyUses() {
+        val app = getApplication<Application>()
+        viewModelScope.launch {
+            try {
+                val uses = withContext(Dispatchers.IO) { PasskeyUseNotes.pending(app) }
+                if (uses.isEmpty()) return@launch
+                writer.update { items -> PasskeyRequests.withLastUsed(items, uses) } ?: return@launch
+                withContext(Dispatchers.IO) { PasskeyUseNotes.saved(app, uses) }
+            } catch (exc: CancellationException) {
+                throw exc
+            } catch (_: Exception) {
+                // Kept for the next unlock; only a last-used date waits.
             }
         }
     }

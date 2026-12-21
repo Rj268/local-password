@@ -2,7 +2,7 @@
 
 Local Password is a local password manager for Windows, macOS, Linux, and Android, with a browser extension for the desktop. This policy describes what the free core does with your data on each of them.
 
-Last updated: 17 December 2026.
+Last updated: 21 December 2026.
 
 ## Short version
 
@@ -25,6 +25,7 @@ Last updated: 17 December 2026.
 
 - **Biometric unlock.** If you turn it on, an encrypted secret that unlocks the vault is stored in the app's private storage, protected by an Android Keystore key that needs strong biometric authentication. Android recognizes your fingerprint or face; Local Password never receives biometric data. Turning biometric unlock off removes the stored secret.
 - **Autofill.** When you choose Local Password to fill a form, Android gives the app details of that form, such as the app or website asking and which fields it has. After you unlock and pick a login, only that login is sent to that form. Local Password remembers which app you filled a login into (its package name) so it can offer that login there again. No form details leave the phone.
+- **Moving logins to and from other password managers (from 1.39.0).** On Android this uses Android's credential transfer, which comes with Google Play services; on the iPhone, Apple's own credential transfer. Nothing moves until you choose **Import from another app** or **Send to another app**, or pick Local Password in another app's list and then unlock and approve. The logins, passwords, passkeys (with their private keys), two-step codes and notes go from one app to the other on the device; Local Password sends nothing online. On Android, after each unlock Local Password tells Play services, on the phone, that it can appear in that list, with only its name, icon and a random identifier. The app that receives your logins keeps them under its own privacy policy.
 - **Clipboard.** Copy puts data on Android's clipboard. Other apps and the system may keep it; clearing it is best-effort.
 - **Backups and transfers.** Android backup is turned off for the app's private data. Encrypted backups, Export vault, Wi-Fi transfer, CSV export, and the sync folder go only where you choose, through Android's file picker. A document provider you choose may store files in its cloud.
 - **Network use.** Wi-Fi transfer to a device you choose, and a breach check when you tap **Check breaches** on the Vault screen (described below). There is no update check; app stores handle updates.

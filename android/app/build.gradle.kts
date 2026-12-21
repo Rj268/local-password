@@ -114,6 +114,12 @@ dependencies {
     implementation("androidx.biometric:biometric:1.4.0")
     implementation("androidx.fragment:fragment-ktx:1.9.1")
     implementation("androidx.credentials:credentials:1.6.0")
+    // Moving logins and passkeys between password managers on the phone. The second line is the
+    // part that talks to Google Play services (its identity-credentials library); providerevents
+    // only names it as a version, so it must be listed here. No permissions; see
+    // docs/CREDENTIAL_EXCHANGE.md. proguard-rules.pro keeps it, and CI checks it is in the app.
+    implementation("androidx.credentials.providerevents:providerevents:1.0.0-beta01")
+    implementation("androidx.credentials.providerevents:providerevents-play-services:1.0.0-beta01")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     testImplementation("org.junit.jupiter:junit-jupiter:6.1.3")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")

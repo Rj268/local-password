@@ -104,6 +104,7 @@ struct BackupsView: View {
         case VaultBackups.Tag.beforeImport.rawValue: return "Before opening another vault file"
         case VaultBackups.Tag.beforeMerge.rawValue: return "Before adding logins from a vault file"
         case VaultBackups.Tag.beforeCsvImport.rawValue: return "Before a CSV import"
+        case VaultBackups.Tag.beforeAppImport.rawValue: return "Before adding logins from another app"
         case VaultBackups.Tag.beforeRestore.rawValue: return "Before restoring a backup"
         default: return "Backup"
         }

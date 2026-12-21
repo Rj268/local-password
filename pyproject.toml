@@ -63,6 +63,7 @@ files = [
     "system_logins.py",
     "desktop_biometrics.py",
     "system_lock.py",
+    "credential_exchange.py",
     "tools/draft_release.py",
     "tools/play_upload.py",
     "tools/third_party_notices.py",

@@ -390,6 +390,13 @@ programs → App content → Data safety**), as submitted in December 2026 for
 - **1.38.0 passkeys** add no network request and no new data type: they are
   answered on the device through Android's Credential Manager, and the private
   keys stay in the vault, so the answers above are unchanged.
+- **1.39.0 moving logins to another password manager** (Android's credential
+  transfer, with the Google Play services libraries) adds no permission and no
+  network request. Logins go from one app to the other on the phone, only when
+  the user starts it in one app and unlocks Local Password to approve it. Play's
+  definitions do not count a transfer the user starts to an app they choose as
+  sharing, so the answers above stay the same; recheck them if Play's wording
+  changes.
 - **Autofill:** Android passes form details to the app on the device; the chosen
   login goes only to that form.
 - **Ads:** none. **Account required:** no, so reviewers need no login details.

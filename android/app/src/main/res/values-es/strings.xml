@@ -558,6 +558,11 @@
     <string name="vault_a_saved_password_already_uses_that">Ya hay un inicio de sesión con ese nombre. Elige otro nombre o usa Editar en Bóveda para actualizarlo. No se reemplazó nada.</string>
     <string name="vault_another_saved_password_already_uses_that">Ya hay otro inicio de sesión con ese nombre.</string>
     <string name="vault_that_csv_file_is_empty">Ese archivo CSV está vacío.</string>
+    <string name="vault_those_logins_could_not_be_read">No se pudieron leer esos inicios de sesión. Vuelve a intentar la transferencia.</string>
+    <string name="vault_that_transfer_is_too_large">Esa transferencia es demasiado grande para importarla.</string>
+    <string name="vault_these_logins_use_a_newer_format">Estos inicios de sesión usan un formato de transferencia más nuevo. Actualiza Local Password y vuelve a intentarlo.</string>
+    <string name="vault_that_transfer_has_more_than_items">Esa transferencia tiene más de %1$s elementos.</string>
+    <string name="vault_imported_number">Importado %1$s</string>
     <string name="vault_that_csv_file_has_no_header">Ese archivo CSV no tiene fila de encabezado.</string>
     <string name="vault_that_csv_file_needs_a_password">Ese archivo CSV necesita una columna de contraseña.</string>
     <string name="vault_no_password_rows_were_found_in">No se encontraron filas con contraseña en ese archivo CSV.</string>
@@ -815,4 +820,38 @@
     <string name="remove_device_title">¿Eliminar %1$s?</string>
     <string name="remove_device_body">Su copia se borra de este dispositivo y tus otros dispositivos la quitan la próxima vez que se sincronicen. Tus contraseñas se quedan. Si ese dispositivo aún se usa, vuelve a aparecer después de su próximo cambio. Para que un dispositivo perdido deje de sincronizarse, cambia tu frase de contraseña.</string>
     <string name="device_removed">Se eliminó %1$s. Tus otros dispositivos lo quitan la próxima vez que se sincronicen.</string>
+
+    <!-- Moving logins and passkeys to and from other password managers on the phone. -->
+    <string name="import_from_app">Importar de otra app</string>
+    <string name="unlock_the_vault_before_importing_from_app">Desbloquea la bóveda antes de importar de otra app.</string>
+    <string name="no_app_can_send_logins">Ningún gestor de contraseñas de este teléfono ofrece todavía sus inicios de sesión. Actualiza la otra app o exporta un CSV desde ella.</string>
+    <string name="transfer_needs_play_services">Para pasar inicios de sesión entre apps hace falta Google Play services actualizado. Actualízalo en Play Store y vuelve a intentarlo.</string>
+    <string name="could_not_import_from_that_app">No se pudo importar de esa app.</string>
+    <string name="nothing_to_import_from_that_app">Esa app no envió nada que Local Password pueda guardar.</string>
+    <plurals name="imported_new_entries_from_app">
+        <item quantity="one">Se importó %1$d entrada nueva de la otra app.</item>
+        <item quantity="many">Se importaron %1$d entradas nuevas de la otra app.</item>
+        <item quantity="other">Se importaron %1$d entradas nuevas de la otra app.</item>
+    </plurals>
+    <plurals name="imported_entries_from_app">
+        <item quantity="one">Se importó %1$d entrada de la otra app.</item>
+        <item quantity="many">Se importaron %1$d entradas de la otra app.</item>
+        <item quantity="other">Se importaron %1$d entradas de la otra app.</item>
+    </plurals>
+    <string name="app_import_no_password">«%1$s»: no tiene contraseña ni llave de acceso.</string>
+    <string name="app_import_line_break">«%1$s»: la contraseña tiene un salto de línea.</string>
+    <string name="app_import_nothing_to_keep">«%1$s»: nada que Local Password guarde (solo tarjetas, direcciones u otros tipos).</string>
+    <string name="app_import_problem">«%1$s»: %2$s</string>
+    <string name="app_import_not_kept">Local Password guarda inicios de sesión, contraseñas, llaves de acceso, códigos de dos pasos y notas. No se trajo: %1$s.</string>
+    <string name="send_logins_to">¿Enviar tus inicios de sesión a %1$s?</string>
+    <string name="send_logins_explained">%1$s pide una copia de todo lo que hay en tu bóveda: inicios de sesión, contraseñas, llaves de acceso, códigos de dos pasos y notas. Va directamente a esa app en este teléfono, nunca por internet. Local Password conserva su propia copia.</string>
+    <string name="send_logins_only_if_you_started">Continúa solo si empezaste tú este traslado en esa app. Desbloquear es tu aprobación.</string>
+    <string name="unlock_and_send">Desbloquear y enviar</string>
+    <string name="sending_logins">Enviando…</string>
+    <string name="could_not_send_logins">No se pudieron enviar los inicios de sesión. Vuelve a intentarlo desde la otra app.</string>
+    <plurals name="sent_logins_to">
+        <item quantity="one">Se envió %1$d entrada a %2$s.</item>
+        <item quantity="many">Se enviaron %1$d entradas a %2$s.</item>
+        <item quantity="other">Se enviaron %1$d entradas a %2$s.</item>
+    </plurals>
 </resources>
