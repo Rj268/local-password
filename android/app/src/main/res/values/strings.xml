@@ -844,4 +844,7 @@
     <string name="show_less">Show less</string>
     <string name="saved_as">Saved as %1$s.</string>
     <string name="view">View</string>
+    <string name="filters">Filters</string>
+    <string name="filters_active">Filters (%1$d)</string>
+    <string name="more">More</string>
 </resources>

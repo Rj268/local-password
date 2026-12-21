@@ -37,7 +37,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         installVaultText(app)
     }
 
-    var section by mutableStateOf("create")
+    var section by mutableStateOf("saved")
     var wordsMode by mutableStateOf(false)
     var length by mutableIntStateOf(16)
     var wordCount by mutableIntStateOf(6)

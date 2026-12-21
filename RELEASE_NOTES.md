@@ -16,7 +16,7 @@ Available on GitHub Releases for Windows, macOS, Linux (Debian package and AppIm
 - Unlock with **Touch ID** on a Mac and **Windows Hello** on Windows, offered right after a new vault is made. Your passphrase still works, and nothing leaves the computer.
 - **Sync over Wi-Fi** and **Join my other devices**: devices that share a vault keep it in step on your home Wi-Fi, with no sync folder, no other app and no internet, and a new computer or Android phone gets your vault from one of them with a 6-digit code, or from your sync folder, after you type the passphrase or recovery key.
 - Android: move logins and passkeys straight from another password manager on the phone, such as Google Password Manager, with no file.
-- A new desktop layout: a green side strip with Vault, Create, Checkup and Settings, and the app opens on the Vault, with your logins on the left and the chosen one's details and buttons on the right.
+- A new layout that opens on the Vault. Desktop: a green side strip with Vault, Create, Checkup and Settings, with your logins on the left and the chosen one's details on the right. Android: your logins start right under the search box.
 
 ### New
 
@@ -38,6 +38,7 @@ Available on GitHub Releases for Windows, macOS, Linux (Debian package and AppIm
 - Import help: where to find the CSV export in each password manager and browser was checked against each maker's help and corrected (LastPass, Chrome and 1Password were out of date; Chrome and Edge are now separate), and each name links to that maker's help page, opened in your browser only when you click it.
 - Desktop: **Settings → Updates** puts the weekly switch first and shows the answer next to **Check for updates**.
 - Desktop: the app opens on the Vault. A green side strip holds Vault, Create, **Checkup** (the Get set up card and Security checkup, until now only on the first screen) and Settings, with the lock status and **Lock** at the bottom. Click a login in the list to see its details and buttons beside it; choosing another login hides a password you showed. **Add recovery words** and **Check breaches** moved under **More**.
+- Android: the app opens on the Vault. The search box comes first, then **Filters** (favourites, needs attention, archived, sort and category) and **More** (Add recovery words, Check breaches) on one row, and your logins right under them, each with its first letter in a circle. Password health is one line; tap it for the details.
 
 ### Fixes
 
