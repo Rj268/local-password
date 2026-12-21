@@ -305,8 +305,8 @@ private fun LocalPasswordContent(model: PasswordModel) {
     LaunchedEffect(savedName) {
         if (savedName == null) return@LaunchedEffect
         val result = snackbar.showSnackbar(
-            message = context.getString(R.string.saved_as, savedName),
-            actionLabel = context.getString(R.string.view),
+            message = resources.getString(R.string.saved_as, savedName),
+            actionLabel = resources.getString(R.string.view),
             withDismissAction = true,
             duration = SnackbarDuration.Long
         )
