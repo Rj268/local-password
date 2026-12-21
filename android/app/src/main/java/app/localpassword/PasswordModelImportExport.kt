@@ -1,11 +1,14 @@
 package app.localpassword
 
+import androidx.credentials.providerevents.exception.ImportCredentialsCancellationException
+import androidx.credentials.providerevents.exception.ImportCredentialsException
+import androidx.credentials.providerevents.exception.ImportCredentialsNoExportOptionException
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-// Import and export: vault backups in, CSV in and out.
+// Import and export: vault backups in, CSV in and out, other password managers in.
 // Part of PasswordModel; see the note on that class.
 
 fun PasswordModel.beginVaultImport(
@@ -158,6 +161,7 @@ fun PasswordModel.importCsv(text: String) {
             try {
                 val parsed = withContext(Dispatchers.Default) { Vault.readPasswordCsv(text) }
                 pendingCsvItems = parsed.items
+                pendingFromApp = false
                 val (extra, lines) = importDetails(MergeReport(), parsed.skipped, parsed.renamed)
                 pendingCsvReport = lines
                 status = withExtra(plural(R.plurals.choose_passphrase_for_imported_entries, parsed.items.size), extra)
@@ -239,4 +243,92 @@ fun PasswordModel.exportBytes(): ByteArray? {
         error = exc.message ?: text(R.string.could_not_read_the_vault_backup)
         null
     }
+}
+
+/**
+ * Brings logins and passkeys over from another password manager on this phone (Android's
+ * credential transfer; see [CredentialTransfer]). [activity] shows Android's list of apps.
+ * Without a vault yet, the items wait for the new passphrase like a CSV import.
+ */
+fun PasswordModel.importFromApp(activity: android.content.Context) {
+    val vaultExists = hasVault()
+    if (vaultExists && (opened == null || !unlocked)) {
+        error = text(R.string.unlock_the_vault_before_importing_from_app)
+        askUnlock = true
+        return
+    }
+    if (busy) return
+    viewModelScope.launch {
+        busy = true
+        error = ""
+        try {
+            val json = try {
+                CredentialTransfer.importFromApp(activity)
+            } catch (_: ImportCredentialsCancellationException) {
+                return@launch
+            } catch (_: ImportCredentialsNoExportOptionException) {
+                error = text(R.string.no_app_can_send_logins)
+                return@launch
+            } catch (_: ImportCredentialsException) {
+                error = text(R.string.could_not_import_from_that_app)
+                return@launch
+            }
+            val parsed = withContext(Dispatchers.Default) { CredentialExchange.read(json) }
+            val notes = appImportLines(parsed)
+            if (!vaultExists) {
+                if (parsed.items.isEmpty()) {
+                    error = text(R.string.nothing_to_import_from_that_app)
+                    importReport = notes
+                    return@launch
+                }
+                pendingCsvItems = parsed.items
+                pendingFromApp = true
+                pendingCsvReport = importDetails(MergeReport(), renamedInFile = parsed.renamed).second + notes
+                status = plural(R.plurals.choose_passphrase_for_imported_entries, parsed.items.size)
+                askNewPassphrase = true
+                return@launch
+            }
+            withContext(Dispatchers.IO) { VaultFileStore.backup(getApplication(), VaultBackups.BEFORE_IMPORT) }
+            var report = MergeReport()
+            writer.update { items ->
+                val (merged, done) = Vault.mergeWithReport(items, parsed.items, conflictSuffix = " (imported)")
+                report = done
+                merged
+            } ?: return@launch
+            section = "saved"
+            logActivity(
+                "import_app",
+                mapOf(
+                    "added" to report.added,
+                    "matched" to report.matched,
+                    "renamed" to report.renamed.size + parsed.renamed.size,
+                    "skipped" to parsed.skipped.size
+                )
+            )
+            val (extra, lines) = importDetails(report, renamedInFile = parsed.renamed)
+            status = withExtra(plural(R.plurals.imported_new_entries_from_app, report.added), extra)
+            importReport = lines + notes
+        } catch (exc: CredentialExchange.ExchangeException) {
+            error = exc.message ?: text(R.string.could_not_import_from_that_app)
+        } catch (exc: VaultException) {
+            error = exc.message ?: text(R.string.could_not_import_from_that_app)
+        } finally {
+            busy = false
+        }
+    }
+}
+
+/** The lines under an import from another app: what was skipped and what Local Password can't keep. */
+private fun PasswordModel.appImportLines(parsed: CredentialExchange.Import): List<String> {
+    val lines = parsed.skipped.map {
+        when (it.reason) {
+            CredentialExchange.SKIP_NO_PASSWORD -> text(R.string.app_import_no_password, it.title)
+            CredentialExchange.SKIP_MULTILINE_PASSWORD -> text(R.string.app_import_line_break, it.title)
+            CredentialExchange.SKIP_NOTHING_TO_KEEP -> text(R.string.app_import_nothing_to_keep, it.title)
+            else -> text(R.string.app_import_problem, it.title, it.detail)
+        }
+    }
+    if (parsed.notKept.isEmpty()) return lines
+    val kinds = parsed.notKept.entries.joinToString(", ") { (type, count) -> "$type ($count)" }
+    return lines + text(R.string.app_import_not_kept, kinds)
 }

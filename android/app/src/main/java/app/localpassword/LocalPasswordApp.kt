@@ -1651,6 +1651,7 @@ private fun SettingsPane(
                 PrimaryActionButton(stringResource(R.string.export_vault)) { onExport() }
                 PrimaryActionButton(stringResource(R.string.restore_backup), enabled = !model.busy) { showBackups = true }
                 PrimaryActionButton(stringResource(R.string.import_csv), enabled = !model.busy) { onImportCsv() }
+                PrimaryActionButton(stringResource(R.string.import_from_app), enabled = !model.busy) { model.importFromApp(context) }
                 PrimaryActionButton(stringResource(R.string.export_csv), enabled = !model.busy) { onExportCsv() }
             }
         }

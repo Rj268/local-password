@@ -37,6 +37,7 @@ SOURCES = (
     "wifi_join.py",
     "browser_native.py",
     "folder_sync.py",
+    "credential_exchange.py",
     "vault_checkup.py",
     "random_password_generator.py",
 )

@@ -21,7 +21,9 @@ typed password today.
   to speak for a website on Android) ships inside the app and is updated with
   each release. Nothing is downloaded while the app runs.
 - Passkeys move between the user's devices only inside the encrypted vault:
-  the sync folder, Wi-Fi transfer, imports and backups.
+  the sync folder, Wi-Fi transfer, imports and backups. Moving them to another
+  password manager on the phone is a separate, approved step
+  ([CREDENTIAL_EXCHANGE.md](CREDENTIAL_EXCHANGE.md)).
 - No attestation: Local Password answers with the `none` format, so no Apple,
   Google or vendor service is involved.
 - A test fails if the passkey code imports networking modules (Python:
@@ -34,7 +36,8 @@ typed password today.
 | --- | --- | --- |
 | 1.38.0 | This vault format in both apps, with merge and the shared vectors. Android creates and uses passkeys through Credential Manager. Both apps list passkeys on their logins and can delete them. The browser extension creates and uses passkeys through the desktop app, after the user turns passkeys on and grants the extension access to all websites. | Android 14 and later; Chrome, Edge, Brave and Firefox on Windows, macOS and Linux |
 | With the iPhone app | Passkeys on iPhone (see [IOS.md](IOS.md#passkeys-on-iphone)) and in Safari and other Mac apps, through AutoFill credential provider extensions written in Swift (iOS 17 and macOS 14 and later; see [Safari and other Mac apps](#safari-and-other-mac-apps)). Released together with the first iPhone release. | iPhone; Safari and other apps on macOS 14 and later |
-| Later | System-wide passkeys on Windows 11 through its plugin passkey manager API (needs the Microsoft Store package); moving passkeys to and from other managers with the FIDO Credential Exchange Format. Each is decided separately. | |
+| 1.39.0 | Moving passkeys, with logins, two-step codes and notes, to and from other password managers on the phone with the FIDO Credential Exchange Format ([CREDENTIAL_EXCHANGE.md](CREDENTIAL_EXCHANGE.md)). | Android with Google Play services; iPhone (iOS 26) |
+| Later | System-wide passkeys on Windows 11 through its plugin passkey manager API (needs the Microsoft Store package). | |
 
 ## In the vault
 

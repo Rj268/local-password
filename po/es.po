@@ -3611,3 +3611,16 @@ msgstr "Su copia se borra de este equipo y tus otros dispositivos la quitan la p
 
 msgid "{device} was removed. Your other devices drop it the next time they sync."
 msgstr "Se eliminó {device}. Tus otros dispositivos lo quitan la próxima vez que se sincronicen."
+
+msgid "Those logins could not be read. Try the transfer again."
+msgstr "No se pudieron leer esos inicios de sesión. Vuelve a intentar la transferencia."
+
+msgid "That transfer is too large to import."
+msgstr "Esa transferencia es demasiado grande para importarla."
+
+msgid "These logins use a newer transfer format. Update Local Password and try again."
+msgstr "Estos inicios de sesión usan un formato de transferencia más nuevo. Actualiza Local Password y vuelve a intentarlo."
+
+#, python-brace-format
+msgid "That transfer has more than {count} items."
+msgstr "Esa transferencia tiene más de {count} elementos."

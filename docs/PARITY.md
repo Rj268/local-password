@@ -39,6 +39,7 @@ Last checked for release 1.38.0.
 | One window | One window per vault, **already open** message | Not needed | Android runs one copy of an app |
 | Third-party licenses | **Settings → About**, in the Windows and macOS builds that bundle a Python runtime and GTK; the Linux package uses the system's libraries | **Settings → About** | Only builds that bundle libraries have notices to show |
 | Long lists | **Show more** every 100 entries | Lazy list | GTK lists slow down with thousands of rows |
+| Moving to and from other password managers | CSV import and export | Also **Import from another app**, and Local Password appears in other apps' import lists, through Android's credential transfer with Google Play services (iPhone: Apple's); moves passkeys too ([CREDENTIAL_EXCHANGE.md](CREDENTIAL_EXCHANGE.md)) | Desktop systems have no such transfer; items moved on the phone reach the computer through sync |
 
 ## Still open
 

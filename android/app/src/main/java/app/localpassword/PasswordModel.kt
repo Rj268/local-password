@@ -158,6 +158,9 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     internal var pendingCsvItems: List<SavedPassword>? = null
     internal var pendingCsvReport: List<String> = emptyList()
 
+    /** The waiting items came from another password manager, not a CSV file. */
+    internal var pendingFromApp = false
+
     /** Renamed entries and skipped rows from the last import, shown until dismissed. */
     var importReport by mutableStateOf<List<String>>(emptyList())
         internal set
@@ -517,7 +520,10 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                 showRecoveryKey(recovery)
                 if (imported != null) {
                     section = "saved"
-                    status = plural(R.plurals.imported_entries_from_csv, imported.size)
+                    status = plural(
+                        if (pendingFromApp) R.plurals.imported_entries_from_app else R.plurals.imported_entries_from_csv,
+                        imported.size
+                    )
                     importReport = pendingCsvReport
                     pendingCsvReport = emptyList()
                 } else {
@@ -553,6 +559,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                 rememberUnlockSecret(secret)
                 remindAboutBiometrics()
                 savePasskeyUses()
+                viewModelScope.launch { CredentialTransfer.register(getApplication()) }
                 val waiting = incomingBlob
                 if (waiting != null) {
                     status = text(R.string.unlocked)

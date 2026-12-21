@@ -18,7 +18,12 @@ Apache License, Version 2.0 (full text at the end):
   androidx.biometric:biometric
   androidx.fragment:fragment-ktx
   androidx.credentials:credentials
+  androidx.credentials.providerevents:providerevents (and providerevents-play-services)
   Source: https://android.googlesource.com/platform/frameworks/support
+- Kotlin reflection library (org.jetbrains.kotlin:kotlin-reflect), required by
+  the AndroidX credential transfer library.
+  Copyright JetBrains s.r.o. and Kotlin Programming Language contributors.
+  Source: https://github.com/JetBrains/kotlin
 - Kotlin standard library (org.jetbrains.kotlin:kotlin-stdlib).
   Copyright JetBrains s.r.o. and Kotlin Programming Language contributors.
   Source: https://github.com/JetBrains/kotlin
@@ -46,6 +51,17 @@ NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPO
 NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
 DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT
 OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+Android Software Development Kit License
+(https://developer.android.com/studio/terms):
+- Google Play services client libraries, used only to move logins to and from
+  other password managers on the phone (Android's credential transfer). They are
+  not open source. They add no permissions and send nothing online themselves.
+  com.google.android.gms:play-services-identity-credentials
+  com.google.android.gms:play-services-base
+  com.google.android.gms:play-services-basement
+  com.google.android.gms:play-services-tasks
+  Copyright Google LLC.
 
 Public Domain:
 - JSON-java (org.json:json). Source: https://github.com/stleary/JSON-java

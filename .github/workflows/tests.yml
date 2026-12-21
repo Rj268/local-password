@@ -127,6 +127,17 @@ jobs:
           apk=$(find app/build/outputs/apk/release -name '*.apk' | head -1)
           ls -l "$apk"
           echo "Release APK: $(du -k "$apk" | cut -f1) KB (shrunk with R8)" >> "$GITHUB_STEP_SUMMARY"
+          # The libraries' manifests are merged in too: the finished app must ask for
+          # exactly what the privacy policy describes (tests/test_privacy_policy.py).
+          # USE_FINGERPRINT comes from androidx.biometric for Android 9 and older.
+          aapt2="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt2"
+          permissions=$("$aapt2" dump permissions "$apk" \
+            | sed -n "s/^uses-permission: name='android\.permission\.\([A-Z_]*\)'.*/\1/p" | sort | tr '\n' ' ')
+          echo "Permissions: $permissions"
+          if [ "$permissions" != "ACCESS_WIFI_STATE CHANGE_WIFI_MULTICAST_STATE INTERNET USE_BIOMETRIC USE_FINGERPRINT " ]; then
+            echo "::error::The release app asks for permissions the privacy policy does not describe: $permissions"
+            exit 1
+          fi
       - name: Test copy for phones
         working-directory: android
         # "Local Password (test)": installs next to the real app, with its own empty vault.
