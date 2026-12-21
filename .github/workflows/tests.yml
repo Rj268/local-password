@@ -227,50 +227,6 @@ jobs:
           mkdir -p "$HOME" "$XDG_DATA_HOME"
           "$RUNNER_TEMP/venv/bin/python" -m unittest discover -s tests -t . -v
 
-  ios-sdk-probe:
-    name: TEMPORARY iPhone SDK probe (removed before merge)
-    runs-on: macos-26
-    timeout-minutes: 15
-    steps:
-      - name: List the SDK's credential exchange API
-        run: |
-          xcode=$(ls -d /Applications/Xcode_*.app | grep -E '/Xcode_[0-9]+(\.[0-9]+)*\.app$' | sort -V | tail -1)
-          sudo xcode-select -s "$xcode"
-          sdk=$(xcrun --sdk iphoneos --show-sdk-path)
-          echo "SDK: $sdk"
-          pat='ASImportable|ASCredentialExportManager|ASCredentialImportManager|ASExportedCredential|CredentialExchange|ImportableAccount|ASCredentialImport|ASCredentialExport'
-          echo "===== files in the whole SDK naming the transfer"
-          ls -la "$sdk" | head -5
-          ls -la "$sdk/System/Library/Frameworks/AuthenticationServices.framework/" "$sdk/System/Library/Frameworks/AuthenticationServices.framework/Modules/" || true
-          grep -RIl -E "$pat" "$sdk/" 2>/dev/null | head -60 || true
-          echo "===== binary or text-based stubs naming the transfer"
-          grep -Rl -E "$pat" "$sdk/System/Library/Frameworks/" "$sdk/usr/lib/" 2>/dev/null | head -30 || true
-          echo "===== Swift overlay for AuthenticationServices"
-          find -L "$sdk/" -maxdepth 8 -iname "AuthenticationServices*" 2>/dev/null | head -20 || true
-          for f in $(grep -RIl -E "$pat" "$sdk/" 2>/dev/null | grep -E "\.(h|swiftinterface)$" | grep -v -E "arm64e-|x86_64" | head -12); do
-            echo "===== $f"
-            grep -n -E "$pat|public (struct|enum|class|func|init|var|let|protocol)|^ *case |@available" "$f" \
-              | grep -i -E "import|export|exchange|passkey|basic|totp|note|password|account|item|credential|codable" | head -400
-          done
-          echo "===== done"
-          cat > /tmp/names.swift <<'SWIFT'
-          import AuthenticationServices
-          if #available(macOS 26.0, *) {
-              print("ASCredentialExchangeActivity=\(ASCredentialExchangeActivity)")
-              print("ASCredentialImportToken=\(ASCredentialImportToken)")
-          }
-          SWIFT
-          xcrun swift /tmp/names.swift || true
-          mkdir -p probe
-          find -L "$sdk/" -path "*AuthenticationServices.swiftmodule/*.swiftinterface" 2>/dev/null | while read -r f; do
-            cp "$f" "probe/$(echo "$f" | sed 's|.*/System/||; s|/|_|g')"
-          done
-          ls -la probe
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ios-sdk-probe
-          path: probe
-          retention-days: 3
   ios-vault:
     name: iPhone vault core and app (Swift)
     # Same image as the TestFlight upload: App Store Connect only accepts apps built with Xcode 26 or later.

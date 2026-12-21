@@ -3,7 +3,8 @@
 <plist version="1.0">
 <!-- Merged with the keys Xcode generates (GENERATE_INFOPLIST_FILE). It lets the app open
      .vault files sent by AirDrop or tapped in Files, and names the Bonjour service Sync over
-     Wi-Fi announces and looks for on the local network. -->
+     Wi-Fi announces and looks for on the local network. NSUserActivityTypes lets another
+     password manager hand its logins to the app (Apple's credential exchange). -->
 <dict>
 	<key>CFBundleDocumentTypes</key>
 	<array>
@@ -24,6 +25,10 @@
 	<array>
 		<string>_localpassword._tcp</string>
 		<string>_lpjoin._tcp</string>
+	</array>
+	<key>NSUserActivityTypes</key>
+	<array>
+		<string>ASCredentialExchangeActivity</string>
 	</array>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<false/>
