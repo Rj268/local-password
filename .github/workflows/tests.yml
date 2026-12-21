@@ -238,6 +238,13 @@ jobs:
         run: |
           xcodebuild -version
           swift --version
+      - name: TEMPORARY - list the SDK's credential exchange API (removed before merge)
+        run: |
+          sdk=$(xcrun --sdk iphoneos --show-sdk-path)
+          fw="$sdk/System/Library/Frameworks/AuthenticationServices.framework"
+          ls "$fw" "$fw/Headers" | head -80
+          grep -rl -i -E "Importable|CredentialExchange|CredentialImport|CredentialExport|ExportedCredential" "$fw" | head -40
+          for f in $(grep -rl -i -E "Importable|CredentialExchange|CredentialImport|CredentialExport|ExportedCredential" "$fw" | grep -E "\.(h|swiftinterface)$" | grep -v -E "arm64e|x86" | head -20); do echo "===== $f"; grep -n -i -E "Importable|CredentialExchange|CredentialImport|CredentialExport|ExportedCredential|ASExport|ASImport|func |init\(|var |case |class |struct |enum |protocol |API_AVAILABLE|@available" "$f" | grep -i -E "import|export|exchange|passkey|basicAuth|totp|note|password|account|item|credential" | head -400; done
       - name: Vault core tests against the shared vectors
         # Release build: scrypt at N = 2^18 is too slow in a debug build.
         run: swift test -c release --package-path ios/LocalPasswordKit
