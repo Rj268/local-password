@@ -41,7 +41,7 @@ struct DevicesView: View {
         .navigationTitle("Manage devices")
         .accessibilityIdentifier("manageDevices")
         .alert(
-            removing.map { Text("Remove \(AppModel.deviceTitle($0.device, kind: $0.kind))?") } ?? Text(""),
+            removing.map { Text("Remove \(AppModel.deviceTitle($0.device, kind: $0.kind))?") } ?? Text(verbatim: ""),
             isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
             presenting: removing
         ) { peer in
