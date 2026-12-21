@@ -13,7 +13,7 @@ struct RootView: View {
             case .locked:
                 UnlockView()
             case .unlocked:
-                VaultListView()
+                MainTabView()
             }
             if model.hidesContent {
                 PrivacyCover()
@@ -34,6 +34,29 @@ struct RootView: View {
             Button("OK", role: .cancel) {}
         } message: {
             Text(model.transferMessage ?? "")
+        }
+    }
+}
+
+/// Vault, Create, Checkup and Settings along the bottom, as the Android app and the computer's side strip.
+struct MainTabView: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        @Bindable var model = model
+        TabView(selection: $model.tab) {
+            VaultListView()
+                .tabItem { Label("Vault", systemImage: "key") }
+                .tag(AppModel.Tab.vault)
+            NavigationStack { GeneratorView(onUse: nil, inTab: true) }
+                .tabItem { Label("Create", systemImage: "wand.and.stars") }
+                .tag(AppModel.Tab.create)
+            NavigationStack { CheckupView(inTab: true) }
+                .tabItem { Label("Checkup", systemImage: "checkmark.shield") }
+                .tag(AppModel.Tab.checkup)
+            SettingsView(inTab: true)
+                .tabItem { Label("Settings", systemImage: "gear") }
+                .tag(AppModel.Tab.settings)
         }
     }
 }
