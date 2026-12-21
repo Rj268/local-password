@@ -21,7 +21,7 @@ file. Both phones use the FIDO Alliance's
   temporary file in the importing app's private storage that the exporting app is
   allowed to write once; on iPhone through iOS. Local Password sends nothing online.
 - On Android, the transfer comes with **Google Play services**
-  (`androidx.credentials.providerevents`, which brings Google's
+  (`androidx.credentials.providerevents` and its `providerevents-play-services` part, which brings Google's
   `play-services-identity-credentials`). Play services shows the list of apps and
   passes the transfer file between them. These libraries add no Android permissions.
   They are not open source, so their code can't be read; this is the only Google code
