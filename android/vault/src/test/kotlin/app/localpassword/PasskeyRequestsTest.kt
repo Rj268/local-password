@@ -124,6 +124,26 @@ class PasskeyRequestsTest {
     }
 
     @Test
+    fun aSignInMarksOnlyThatPasskeyAsUsed() {
+        val used = passkey()
+        val other = passkey(rpId = "example.org")
+        val id = used.getString("credential_id")
+        val items = listOf(
+            login("Example", "https://example.com", "ana@example.com", mapOf(Passkeys.PASSKEYS_KEY to JSONArray().put(used))),
+            login("Other", "https://example.org", "ana@example.com", mapOf(Passkeys.PASSKEYS_KEY to JSONArray().put(other)))
+        )
+        val stamped = PasskeyRequests.withLastUsed(items, mapOf(id to "2026-12-21T10:00:00Z"))
+        val entry = stamped.first { it.name == "Example" }
+        assertEquals("2026-12-21T10:00:00Z", Passkeys.passkeysOf(entry.extras).single().getString("last_used"))
+        assertEquals("2026-12-21T10:00:00Z", entry.lastUsed)
+        assertEquals(items[0].modified, entry.modified)
+        assertEquals(items[1], stamped[1])
+        // An older time never replaces a newer one.
+        val again = PasskeyRequests.withLastUsed(stamped, mapOf(id to "2026-12-01T10:00:00Z"))
+        assertEquals(stamped, again)
+    }
+
+    @Test
     fun findsPasskeysForASignIn() {
         val first = passkey()
         val other = passkey(rpId = "example.org")

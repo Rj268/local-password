@@ -238,7 +238,10 @@ the AAGUID, "multi-device, backed up", a zero counter, and refusal for another
 - When a site's login has a passkey but no password, password autofill says so instead
   of "No saved login matches".
 - Every answer carries "user verified", because every one follows an unlock.
-- Android does not yet record when a passkey was last used; the computer does.
+- When a passkey signs in, Android keeps a note of when (only its credential ID and the time,
+  encrypted with an Android Keystore key, in the app's files left out of backups), because the
+  vault is usually locked again by then. The next unlock in the app saves it as the passkey's
+  last use, as the computer does, and deletes the note (`PasskeyUseNotes.kt`).
 - Code: `PasskeyRequests.kt` (reading the requests and saving, tested in the
   vault module), `PasskeyProviderService.kt`, `PasskeyActivity.kt`,
   `PasskeySessions.kt` and `PasskeyProvider.kt` in the app.

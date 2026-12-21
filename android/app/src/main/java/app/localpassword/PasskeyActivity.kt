@@ -419,6 +419,7 @@ class PasskeyActivity : FragmentActivity() {
         } catch (_: Exception) {
             return fail(getString(R.string.passkey_request_not_usable))
         }
+        PasskeyUseNotes.record(this, id, Vault.utcNow())
         val result = Intent()
         PendingIntentHandler.setGetCredentialResponse(result, GetCredentialResponse(PublicKeyCredential(answer.toString())))
         setResult(RESULT_OK, result)

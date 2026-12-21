@@ -14,6 +14,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import java.io.File
 import javax.crypto.Cipher
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -551,6 +552,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                 askUnlock = false
                 rememberUnlockSecret(secret)
                 remindAboutBiometrics()
+                savePasskeyUses()
                 val waiting = incomingBlob
                 if (waiting != null) {
                     status = text(R.string.unlocked)
@@ -563,6 +565,23 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                 error = exc.message ?: text(R.string.that_passphrase_or_recovery_key_did)
             } finally {
                 busy = false
+            }
+        }
+    }
+
+    /** Writes the passkey sign-ins made while the vault was locked ([PasskeyUseNotes]). */
+    private fun savePasskeyUses() {
+        val app = getApplication<Application>()
+        viewModelScope.launch {
+            try {
+                val uses = withContext(Dispatchers.IO) { PasskeyUseNotes.pending(app) }
+                if (uses.isEmpty()) return@launch
+                writer.update { items -> PasskeyRequests.withLastUsed(items, uses) } ?: return@launch
+                withContext(Dispatchers.IO) { PasskeyUseNotes.saved(app, uses) }
+            } catch (exc: CancellationException) {
+                throw exc
+            } catch (_: Exception) {
+                // Kept for the next unlock; only a last-used date waits.
             }
         }
     }
