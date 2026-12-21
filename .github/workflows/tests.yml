@@ -252,10 +252,18 @@ jobs:
       - name: TEMPORARY - list the SDK's credential exchange API (removed before merge)
         run: |
           sdk=$(xcrun --sdk iphoneos --show-sdk-path)
-          fw="$sdk/System/Library/Frameworks/AuthenticationServices.framework"
-          ls "$fw" "$fw/Headers" | head -80
-          grep -rl -i -E "Importable|CredentialExchange|CredentialImport|CredentialExport|ExportedCredential" "$fw" | head -40
-          for f in $(grep -rl -i -E "Importable|CredentialExchange|CredentialImport|CredentialExport|ExportedCredential" "$fw" | grep -E "\.(h|swiftinterface)$" | grep -v -E "arm64e|x86" | head -20); do echo "===== $f"; grep -n -i -E "Importable|CredentialExchange|CredentialImport|CredentialExport|ExportedCredential|ASExport|ASImport|func |init\(|var |case |class |struct |enum |protocol |API_AVAILABLE|@available" "$f" | grep -i -E "import|export|exchange|passkey|basicAuth|totp|note|password|account|item|credential" | head -400; done
+          echo "SDK: $sdk"
+          ls "$sdk/System/Library/Frameworks/AuthenticationServices.framework/Modules" || true
+          find "$sdk/System/Library/Frameworks/AuthenticationServices.framework" -type f | head -40
+          echo "===== files naming the transfer"
+          grep -rl -E "Importable|CredentialExchange|CredentialImport|CredentialExport|ExportedCredential|ImportableAccount" \
+            "$sdk/System/Library/Frameworks" "$sdk/System/Library/PrivateFrameworks" 2>/dev/null | grep -v -E "arm64e-|x86_64" | head -40 || true
+          for f in $(grep -rl -E "Importable|CredentialImport|CredentialExport|ExportedCredential" "$sdk/System/Library/Frameworks" 2>/dev/null \
+                     | grep -E "\.(h|swiftinterface)$" | grep -v -E "arm64e-|x86_64" | head -12); do
+            echo "===== $f"
+            grep -n -E "Importable|CredentialImport|CredentialExport|ExportedCredential|CredentialExchange|Codable|public (struct|enum|class|func|init|var|let|protocol|case)|^ *case |@available" "$f" \
+              | grep -i -E "import|export|exchange|passkey|basic|totp|note|password|account|item|credential|codable|available" | head -300
+          done
       - name: Vault core tests against the shared vectors
         # Release build: scrypt at N = 2^18 is too slow in a debug build.
         run: swift test -c release --package-path ios/LocalPasswordKit
