@@ -91,12 +91,16 @@ class DashboardPage:
         actions.pack_start(self.dashboard_generate, False, False, 0)
         actions.pack_start(self.dashboard_add, False, False, 0)
         actions.pack_start(self.dashboard_open_saved, False, False, 0)
+        page.pack_start(actions, False, False, 0)
+        # Getting-started buttons sit on their own row so the page fits a small laptop screen.
+        starters = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=8)
+        starters.set_no_show_all(True)
         self.dashboard_import = gtk.Button(label=_("Import passwords"))
         self.dashboard_import.get_style_context().add_class("secondary")
         self.dashboard_import.set_no_show_all(True)
         # The Vault page shows how to export from another password manager next to its Import button.
         self.dashboard_import.connect("clicked", lambda *_: self.show_section("saved"))
-        actions.pack_start(self.dashboard_import, False, False, 0)
+        starters.pack_start(self.dashboard_import, False, False, 0)
         self.dashboard_join = gtk.Button(label=_("Join my other devices"))
         self.dashboard_join.get_style_context().add_class("secondary")
         self.dashboard_join.set_no_show_all(True)
@@ -105,8 +109,15 @@ class DashboardPage:
               "Get the same vault here.")
         )
         self.dashboard_join.connect("clicked", self.on_join_devices)
-        actions.pack_start(self.dashboard_join, False, False, 0)
-        page.pack_start(actions, False, False, 0)
+        starters.pack_start(self.dashboard_join, False, False, 0)
+        page.pack_start(starters, False, False, 0)
+
+        def follow_buttons(*_args) -> None:
+            starters.set_visible(self.dashboard_import.get_visible() or self.dashboard_join.get_visible())
+
+        for button in (self.dashboard_import, self.dashboard_join):
+            button.connect("show", follow_buttons)
+            button.connect("hide", follow_buttons)
 
         self._build_setup_card(page)
         self._build_checkup_card(page)

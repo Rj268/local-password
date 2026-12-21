@@ -142,16 +142,29 @@ class SavedListWindowTests(unittest.TestCase):
             self.gtk.main_iteration_do(False)
 
     def rows(self) -> list:
-        return [child for child in self.window.saved_box.get_children() if not isinstance(child, self.gtk.Button)]
+        return [
+            child
+            for child in self.window.saved_box.get_children()
+            if child.get_style_context().has_class("login-row")
+        ]
 
     def more_button(self):
-        buttons = [child for child in self.window.saved_box.get_children() if isinstance(child, self.gtk.Button)]
+        buttons = [
+            child
+            for child in self.window.saved_box.get_children()
+            if isinstance(child, self.gtk.Button) and not child.get_style_context().has_class("login-row")
+        ]
         return buttons[0] if buttons else None
 
-    def expanders(self) -> list:
+    def detail_title(self) -> str:
         from tests.test_password_app import _gtk_descendants
 
-        return [child for child in _gtk_descendants(self.window.saved_box) if isinstance(child, self.gtk.Expander)]
+        titles = [
+            child.get_text()
+            for child in _gtk_descendants(self.window.saved_detail)
+            if isinstance(child, self.gtk.Label) and child.get_style_context().has_class("detail-title")
+        ]
+        return titles[0] if titles else ""
 
     def show(self, count: int) -> None:
         self.window.saved = [
@@ -180,20 +193,19 @@ class SavedListWindowTests(unittest.TestCase):
         self.window._refresh_saved_rows()
         self.assertEqual(len(self.rows()), password_app.SAVED_PAGE_SIZE)
 
-    def test_details_are_built_on_first_expand(self) -> None:
+    def test_details_show_one_chosen_login_and_survive_a_refresh(self) -> None:
         self.show(3)
-        expanders = self.expanders()
-        self.assertEqual(len(expanders), 3)
-        self.assertTrue(all(expander.get_child() is None for expander in expanders))
-        expanders[1].set_expanded(True)
-        self.assertIsNotNone(expanders[1].get_child())
-        self.assertIsNone(expanders[0].get_child())
-        self.assertIn("Site 001", self.window.expanded_entries)
+        self.assertEqual(len(self.rows()), 3)
+        self.assertEqual(self.detail_title(), "Site 000")
+        self.assertEqual(self.window.expanded_entries, {"Site 000"})
+        self.rows()[1].clicked()
+        self.assertEqual(self.detail_title(), "Site 001")
+        self.assertEqual(self.window.expanded_entries, {"Site 001"})
+        selected = [row for row in self.rows() if row.get_style_context().has_class("selected")]
+        self.assertEqual(selected, [self.rows()[1]])
         self.window._refresh_saved_rows()
-        expanders = self.expanders()
-        self.assertTrue(expanders[1].get_expanded())
-        self.assertIsNotNone(expanders[1].get_child())
-        self.assertIsNone(expanders[0].get_child())
+        self.assertEqual(self.detail_title(), "Site 001")
+        self.assertTrue(self.rows()[1].get_style_context().has_class("selected"))
 
     def test_search_waits_for_typing_to_pause(self) -> None:
         self.show(20)
@@ -207,7 +219,7 @@ class SavedListWindowTests(unittest.TestCase):
             self.gtk.main_iteration_do(False)
             time.sleep(0.01)
         self.assertFalse(self.window._search_source)
-        self.assertEqual([row.get_children()[0].get_children()[0].get_text() for row in self.rows()],
+        self.assertEqual([row.get_accessible().get_name().removeprefix("View details for ") for row in self.rows()],
                          [f"Site {index:03d}" for index in range(10, 20)])
 
     def test_direct_refresh_cancels_pending_search(self) -> None:

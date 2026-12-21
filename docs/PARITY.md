@@ -34,7 +34,7 @@ Last checked for release 1.39.0.
 | Get set up, third step | **Check for updates once a week** | **Turn on Autofill** | Android updates come from the store; desktop has no store |
 | Updates | **Check for updates** (opt-in, weekly) | None in the app | Google Play, Zapstore or the APK page handle updates |
 | Locking | Auto-lock after inactivity; **Ask to unlock when the app opens**; **Confirm before reveal** | Lock delay after leaving the app; **Lock the app** with biometric unlock | Phones leave the app constantly; desktops stay open in the background |
-| Where the cards live | Dashboard page | Top of the Vault screen | Android has no Dashboard |
+| Where the cards live | **Checkup** page in the side strip | Top of the Vault screen | A phone screen has no room for a side strip |
 | Recovery sheet | **Print recovery sheet** at setup | **Show key again** | Printing from a phone is rare; writing the key down works on both |
 | One window | One window per vault, **already open** message | Not needed | Android runs one copy of an app |
 | Third-party licenses | **Settings → About**, in the Windows and macOS builds that bundle a Python runtime and GTK; the Linux package uses the system's libraries | **Settings → About** | Only builds that bundle libraries have notices to show |

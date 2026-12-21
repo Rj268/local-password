@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import password_app
+import theme
 
 AA_NORMAL_TEXT = 4.5
 
@@ -65,7 +66,12 @@ def text_pairs(css: str) -> list[tuple[str, str, str]]:
         color = _expand(color)
         for selector in selectors:
             dark = "window.app.dark" in selector
-            if "background-color" in values:
+            if ".sidebar" in selector or "side-nav" in selector:
+                # The side strip draws its own deep green in both themes.
+                names = ("sidebar", "sidebar_hover", "sidebar_active") if not dark else (
+                    "dark_sidebar", "dark_sidebar_hover", "dark_sidebar_active")
+                backgrounds = tuple(theme.PALETTE[name] for name in names)
+            elif "background-color" in values:
                 backgrounds = (_expand(values["background-color"]),)
             elif "button.primary" in selector and dark:
                 backgrounds = (DARK_PRIMARY_BUTTON,)
@@ -199,16 +205,17 @@ class ScreenReaderTests(unittest.TestCase):
             password_app.SavedPassword("Mail", "Synthetic-Mail-Value-42!"),
         )
         names = [self.spoken(widget) for widget in self.controls()]
-        self.assertIn("Remove Bank from favorites", names)
-        self.assertIn("Add Mail to favorites", names)
+        # Every row in the list names its login; the details beside it name the chosen one.
+        self.assertIn("View details for Bank", names)
         self.assertIn("View details for Mail", names)
-        for expander in [w for w in self.controls() if isinstance(w, self.gtk.Expander)]:
-            expander.set_expanded(True)
-        self.settle()
-        names = [self.spoken(widget) for widget in self.controls()]
+        self.assertIn("Remove Bank from favorites", names)
         for entry in ("Bank", "Mail"):
+            self.window._choose_saved(next(item for item in self.window.saved if item.name == entry))
+            self.settle()
+            names = [self.spoken(widget) for widget in self.controls()]
             for action in ("Show password for", "Copy password for", "Edit", "Manage"):
                 self.assertIn(f"{action} {entry}", names)
+        self.assertIn("Add Mail to favorites", names)
         self.assertIn("Password hidden", [self.spoken(w) for w in self._labels()])
 
     def _labels(self):

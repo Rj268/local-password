@@ -76,8 +76,8 @@ msgid "A newer release is on GitHub. Opens Settings."
 msgstr "Hay una versión más nueva en GitHub. Abre Ajustes."
 
 #: password_app.py:680 password_app.py:690 password_app.py:1111
-msgid "Dashboard"
-msgstr "Panel"
+msgid "Checkup"
+msgstr "Revisión"
 
 #: password_app.py:691 password_app.py:1112
 msgid "Create"
@@ -1228,10 +1228,13 @@ msgstr "Aún no hay nada guardado. Genera una contraseña, usa Añadir contrase�
 #: page_vault.py:360
 #, python-brace-format
 msgid ""
-"Password health · {weak_count} potentially weak · {reuse_count} reuse groups · {stale_count} older entries\n"
+"Password health: {weak_count} potentially weak, {reuse_count} reuse groups, {stale_count} older"
+msgstr ""
+"Estado de las contraseñas: {weak_count} posiblemente débiles, {reuse_count} grupos reutilizados, {stale_count} antiguas"
+
+msgid ""
 "Local estimates, not a breach check. Reuse means identical passwords. Older means unchanged for 180 days; age alone does not mean unsafe."
 msgstr ""
-"Estado de las contraseñas · {weak_count} posiblemente débiles · {reuse_count} grupos reutilizados · {stale_count} entradas antiguas\n"
 "Estimaciones locales, no una comprobación de filtraciones. Reutilizada significa contraseñas idénticas. Antigua significa sin cambios en 180 días; la antigüedad por sí sola no significa insegura."
 
 #: page_vault.py:370
@@ -1358,8 +1361,19 @@ msgid "Add {name} to favorites"
 msgstr "Añadir {name} a favoritos"
 
 #: page_vault.py:524
-msgid "View details"
-msgstr "Ver detalles"
+msgid "More"
+msgstr "Más"
+
+#, python-brace-format
+msgid "Copy username for {name}"
+msgstr "Copiar el usuario de {name}"
+
+msgid "Get set up and the Security checkup"
+msgstr "Configuración inicial y revisión de seguridad"
+
+#, python-brace-format
+msgid "{page} – Local Password"
+msgstr "{page} – Local Password"
 
 #: page_vault.py:525
 #, python-brace-format

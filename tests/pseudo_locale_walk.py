@@ -99,6 +99,8 @@ def main() -> int:
         app.window.destroy()
         settle()
     data = {"Synthetic Bank", "Synthetic Mail", "Synthetic Old", "someone@example.com", "https://bank.example"}
+    # Each login's letter badge shows the first letter of its name.
+    data |= {value[0].upper() for value in data}
     unmarked = sorted(
         {
             f"{kind}: {value}"
