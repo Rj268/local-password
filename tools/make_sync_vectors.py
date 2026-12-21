@@ -35,13 +35,16 @@ def pk(credential: str, created: str) -> dict:
             "private_key": "c3ludGhldGljLWtleQ", "user_handle": "dXNlci0x", "created": created}
 
 
-def copy(device: str, entries, deleted=None) -> dict:
-    return {
+def copy(device: str, entries, deleted=None, *, written=None, forgotten=None) -> dict:
+    data = {
         "device": device,
-        "written": T(0),
+        "written": written or T(0),
         "entries": [{"changed": stamp, "entry": entry} for entry, stamp in entries],
         "deleted": [{"name": name, "deleted": when} for name, when in (deleted or {}).items()],
     }
+    if forgotten:
+        data["forgotten"] = [{"device": other, "forgotten": when} for other, when in forgotten.items()]
+    return data
 
 
 def cases() -> list[dict]:
@@ -126,10 +129,39 @@ def cases() -> list[dict]:
          [copy("b" * 16, [(e("Forum", "", modified=T(5), passkeys=[pk("YQ", T(1))],
                              passkeys_deleted=[{"credential_id": "Yg", "deleted_at": T(5)}]), T(5))])]),
     ]
-    return [
+    out = [
         {"name": name, "note": note, "now": T(9), "device": DEVICE, "local": local, "base": base, "peers": peers}
         for name, note, local, base, peers in rows
     ]
+    # Manage devices: removals go into this device's copy and spread; nothing is lost.
+    bank = e("Bank", "old", created=T(1), modified=T(1))
+    old_phone, new_phone = "c" * 16, "d" * 16
+    forget_rows = [
+        ("removed_device_is_merged_once_and_listed",
+         "A device removed here (forget) is still merged this once, so its login is kept, and the removal "
+         "goes into this device's copy.",
+         [email], copy(DEVICE, [(email, T(2))]),
+         [copy(old_phone, [(email, T(2)), (bank, T(3))], written=T(3))], {old_phone: T(8)}),
+        ("removal_from_another_device_spreads",
+         "A peer's copy lists a removed device: the removal is passed on in this device's copy.",
+         [email], copy(DEVICE, [(email, T(2))]),
+         [copy("b" * 16, [(email, T(2))], written=T(4), forgotten={old_phone: T(5)}),
+          copy(old_phone, [(email, T(2)), (bank, T(3))], written=T(3))], None),
+        ("a_removed_device_that_writes_again_comes_back",
+         "A copy written after the removal brings the device back; the removal is still listed.",
+         [email], copy(DEVICE, [(email, T(2))], forgotten={new_phone: T(5)}),
+         [copy(new_phone, [(email, T(2)), (bank, T(6))], written=T(6))], None),
+        ("this_device_is_never_removed",
+         "A peer that lists this device as removed does not make it drop itself, and the entry is not passed on.",
+         [email], copy(DEVICE, [(email, T(2))]),
+         [copy("b" * 16, [(email, T(2))], written=T(4), forgotten={DEVICE: T(5)})], None),
+    ]
+    for name, note, local, base, peers, forget in forget_rows:
+        case = {"name": name, "note": note, "now": T(9), "device": DEVICE, "local": local, "base": base, "peers": peers}
+        if forget:
+            case["forget"] = forget
+        out.append(case)
+    return out
 
 
 def as_copy(data: dict) -> sync.DeviceCopy:
@@ -143,6 +175,7 @@ def expected(case: dict) -> dict:
         [as_copy(peer) for peer in case["peers"]],
         case["device"],
         case["now"],
+        forget=case.get("forget"),
     )
     return {
         "items": [sync._to_json(item) for item in result.items],
@@ -153,6 +186,7 @@ def expected(case: dict) -> dict:
         "removed": result.removed,
         "conflicts": result.conflicts,
         "clamped": result.clamped,
+        "forgotten": result.copy.forgotten,
     }
 
 

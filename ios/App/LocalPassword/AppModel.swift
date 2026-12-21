@@ -2,6 +2,7 @@ import Foundation
 import LocalPasswordKit
 import Observation
 import SwiftUI
+import UIKit
 
 /// The app's state: whether there is a vault, whether it is unlocked, and its logins.
 /// The data key and the logins are only held while unlocked.
@@ -42,6 +43,10 @@ final class AppModel {
     private(set) var syncStatus: String?
     /// Another device's file in the folder uses a different passphrase.
     private(set) var syncOtherPassphrase = false
+    /// The other devices the last sync read, for Manage devices; nil before a sync has run.
+    private(set) var syncPeers: [PeerDevice]?
+    /// Devices removed with Manage devices that this iPhone has not published yet.
+    private var pendingForget: [String: String] = [:]
     private var syncRunning = false
     /// Sync over Wi-Fi: on, what it last found, and the running exchange.
     private(set) var wifiSyncOn = SyncFolder.wifiOn
@@ -723,12 +728,14 @@ final class AppModel {
         defer { syncRunning = false }
         let settings = SyncFolder.settings
         let local = items
+        let forget = pendingForget
+        let kind = Self.deviceKind
         do {
             let outcome = try await Task.detached(priority: .utility) {
                 let scoped = folder.startAccessingSecurityScopedResource()
                 defer { if scoped { folder.stopAccessingSecurityScopedResource() } }
                 return try FolderSync.sync(store: CoordinatedSyncStore(folder: folder), settings: settings,
-                                           opened: opened, local: local)
+                                           opened: opened, local: local, forget: forget, kind: kind)
             }.value
             // Locked, turned off or edited while the sync ran: try again later with what is here now.
             guard syncing, syncFolderURL == folder, let current = vault, items == local else { return }
@@ -738,6 +745,11 @@ final class AppModel {
                 items = merged
             }
             SyncFolder.settings = outcome.settings
+            // The removals are now in this iPhone's published copy.
+            for (device, removed) in forget where pendingForget[device] == removed {
+                pendingForget[device] = nil
+            }
+            syncPeers = outcome.peers
             if outcome.wrote { recordCopy() }
             if wifiSyncOn {
                 startWifiIfOn()
@@ -748,6 +760,41 @@ final class AppModel {
         } catch {
             syncStatus = error.displayText
         }
+    }
+
+    // MARK: Manage devices
+
+    static var deviceKind: String { UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone" }
+
+    /// "iPhone · 3f9a": the kind of device and the start of its random ID.
+    static func deviceTitle(_ device: String, kind: String) -> String {
+        let name: String
+        switch kind {
+        case "windows": name = String(localized: "Windows computer")
+        case "mac": name = "Mac"
+        case "linux": name = String(localized: "Linux computer")
+        case "android": name = String(localized: "Android device")
+        case "iphone": name = "iPhone"
+        case "ipad": name = "iPad"
+        default: name = String(localized: "Device")
+        }
+        return "\(name) · \(device.prefix(4))"
+    }
+
+    var thisDeviceTitle: String { Self.deviceTitle(SyncFolder.settings.device, kind: Self.deviceKind) }
+
+    var isSyncing: Bool { syncing }
+
+    /// The other devices to list: those the last sync read, less any just removed.
+    var knownDevices: [PeerDevice]? {
+        syncPeers.map { peers in peers.filter { pendingForget[$0.device] == nil } }
+    }
+
+    /// Removes a device this vault no longer syncs with. Its copy is merged one last time and
+    /// deleted here; the removal goes into this iPhone's copy, so the other devices drop it too.
+    func removeDevice(_ peer: PeerDevice) {
+        pendingForget[peer.device] = max(Edits.utcNow(), peer.written)
+        syncNow()
     }
 
     private func summary(_ outcome: SyncOutcome) -> String {

@@ -26,8 +26,10 @@ app, like Wi-Fi transfer.
   link-local and unique-local) are refused.
 - **It is off until you turn it on**, on each device.
 - **Only devices that already share the vault take part.** They prove it to
-  each other with the vault's own key. There is no new code to type, no
-  pairing step and no list of devices to manage.
+  each other with the vault's own key. There is no new code to type and no
+  pairing step. **Manage devices** (from 1.39.0) lists the devices whose
+  copies this one holds, so one you no longer use can be removed; see
+  [VAULT_FORMAT.md](VAULT_FORMAT.md#sync-folder-files).
 - **The passphrase is never sent.** Neither is the vault key. Device copies
   travel already encrypted, as in the sync folder, and inside an encrypted
   connection on top.

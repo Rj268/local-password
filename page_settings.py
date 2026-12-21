@@ -1286,9 +1286,19 @@ class SettingsPage:
         self.choose_folder_button = gtk.Button(label=_("Choose sync folder"))
         self.sync_now_button = gtk.Button(label=_("Sync now"))
         self.stop_folder_button = gtk.Button(label=_("Turn off sync"))
-        for button in (self.choose_folder_button, self.sync_now_button, self.stop_folder_button):
+        self.manage_devices_button = gtk.Button(label=_("Manage devices"))
+        self.manage_devices_button.set_tooltip_text(
+            _("See the devices this vault syncs with, and remove ones you no longer use.")
+        )
+        for button in (self.choose_folder_button, self.sync_now_button, self.stop_folder_button, self.manage_devices_button):
             button.get_style_context().add_class("secondary")
+            child = button.get_child()
+            if child is not None:
+                child.set_ellipsize(3)  # Pango.EllipsizeMode.END: only a very narrow window shortens labels.
+            if not button.get_tooltip_text():
+                button.set_tooltip_text(button.get_label())
             folder_row.pack_start(button, True, True, 0)
+        self.manage_devices_button.connect("clicked", self.on_manage_devices)
         self.choose_folder_button.connect("clicked", self.on_choose_sync_folder)
         self.sync_now_button.connect("clicked", self.on_sync_now)
         self.stop_folder_button.connect("clicked", self.on_turn_off_folder_sync)

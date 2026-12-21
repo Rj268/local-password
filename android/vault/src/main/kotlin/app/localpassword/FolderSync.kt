@@ -16,8 +16,15 @@ data class DeviceCopy(
     val device: String,
     val written: String,
     val entries: Map<String, Pair<JSONObject, String>>,
-    val deleted: Map<String, String>
+    val deleted: Map<String, String>,
+    /** What kind of device wrote it ("android", "windows", ...; "" from older versions). */
+    val kind: String = "",
+    /** Devices removed with Manage devices: device ID to when it was removed. */
+    val forgotten: Map<String, String> = emptyMap()
 )
+
+/** Another device whose copy a sync read: for Manage devices. */
+data class PeerDevice(val device: String, val kind: String, val written: String)
 
 /**
  * A merge's result. [conflicts] counts names edited here since the last sync that a newer
@@ -44,7 +51,8 @@ data class SyncOutcome(
     val unreadable: Int = 0,
     val wrote: Boolean = false,
     val conflicts: Int = 0,
-    val clamped: Int = 0
+    val clamped: Int = 0,
+    val peers: List<PeerDevice> = emptyList()
 )
 
 /** A new device's vault, made from the device copies in a sync folder. */
@@ -118,6 +126,12 @@ object FolderSync {
     const val DELETION_DAYS = 180L
     const val MAX_CLOCK_SKEW_MINUTES = 10L
     const val MAX_DELETIONS = 5000
+
+    /** Devices removed with Manage devices, kept in each copy so every device drops them. */
+    const val MAX_FORGOTTEN = 256
+    val DEVICE_KINDS = setOf("windows", "mac", "linux", "android", "iphone", "ipad")
+    private val DEVICE_ID = Regex("[0-9a-f]{16}")
+    private val STAMP = Regex("\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z")
     private const val MAX_HISTORY = 5
     private val FILE_PATTERN = Regex("^local-password-([0-9a-f]{16})[^/\\\\]*\\.lpsync$")
     private val KNOWN = setOf(
@@ -138,7 +152,50 @@ object FolderSync {
     /** After the vault is replaced on purpose, merge without treating missing names as deleted. */
     fun forgetBase(settings: SyncSettings): SyncSettings = settings.copy(written = "")
 
-    fun merge(local: List<SavedPassword>, base: DeviceCopy?, peers: List<DeviceCopy>, device: String, now: String): SyncMerge {
+    /** The removed devices every copy lists, with this device's new removals; never this device. */
+    fun forgottenDevices(
+        base: DeviceCopy?,
+        peers: List<DeviceCopy>,
+        device: String,
+        now: String,
+        forget: Map<String, String> = emptyMap()
+    ): Map<String, String> {
+        val ceiling = Instant.parse(now).plus(MAX_CLOCK_SKEW_MINUTES, ChronoUnit.MINUTES).toString()
+        val floor = Instant.parse(now).minus(DELETION_DAYS, ChronoUnit.DAYS).toString()
+        val merged = mutableMapOf<String, String>()
+        for (source in listOf(base?.forgotten.orEmpty()) + peers.map { it.forgotten } + listOf(forget)) {
+            for ((other, stamp) in source) {
+                val bounded = minOf(stamp, ceiling)
+                if (other != device && bounded >= floor && bounded > merged[other].orEmpty()) merged[other] = bounded
+            }
+        }
+        return merged.entries
+            .sortedWith(compareByDescending<Map.Entry<String, String>> { it.value }.thenByDescending { it.key })
+            .take(MAX_FORGOTTEN)
+            .associate { it.key to it.value }
+    }
+
+    /** A copy written no later than its device was removed. A newer one brings the device back. */
+    fun isForgotten(copy: DeviceCopy, forgotten: Map<String, String>): Boolean {
+        val removed = forgotten[copy.device] ?: return false
+        return copy.written <= removed
+    }
+
+    /**
+     * Merge this device's list with the other devices' copies. Devices removed with Manage
+     * devices ([forget], or listed in any copy) go into this device's copy; their copies are
+     * still merged this once, so nothing only they held is lost.
+     */
+    fun merge(
+        local: List<SavedPassword>,
+        base: DeviceCopy?,
+        peers: List<DeviceCopy>,
+        device: String,
+        now: String,
+        kind: String = "",
+        forget: Map<String, String> = emptyMap()
+    ): SyncMerge {
+        val forgotten = forgottenDevices(base, peers, device, now, forget)
         val baseEntries = base?.entries.orEmpty()
         // A stamp later than this clock plus MAX_CLOCK_SKEW is read, and published, as that
         // bound, so a device whose clock runs ahead cannot win every later edit.
@@ -237,7 +294,7 @@ object FolderSync {
             val mine = localJson[name] ?: return@count false
             !same(version.first, mine) || version.first.optString("last_used") != mine.optString("last_used")
         }
-        return SyncMerge(items, DeviceCopy(device, now, published, kept), added, updated, removed, conflicts, clamped)
+        return SyncMerge(items, DeviceCopy(device, now, published, kept, kind, forgotten), added, updated, removed, conflicts, clamped)
     }
 
     fun encode(copy: DeviceCopy): ByteArray {
@@ -249,15 +306,21 @@ object FolderSync {
         for ((name, whenDeleted) in copy.deleted) {
             deleted.put(JSONObject().put("name", name).put("deleted", whenDeleted))
         }
-        return JSONObject()
+        val payload = JSONObject()
             .put("format", FORMAT)
             .put("version", if (copy.entries.values.any { Passkeys.entryIsPasskeyOnly(it.first) }) PASSKEY_VERSION else VERSION)
             .put("device", copy.device)
             .put("written", copy.written)
             .put("entries", entries)
             .put("deleted", deleted)
-            .toString()
-            .toByteArray(Charsets.UTF_8)
+        // Optional fields: older versions ignore them.
+        if (copy.kind.isNotEmpty()) payload.put("kind", copy.kind)
+        if (copy.forgotten.isNotEmpty()) {
+            val forgotten = JSONArray()
+            for ((other, removed) in copy.forgotten) forgotten.put(JSONObject().put("device", other).put("forgotten", removed))
+            payload.put("forgotten", forgotten)
+        }
+        return payload.toString().toByteArray(Charsets.UTF_8)
     }
 
     fun decode(raw: ByteArray): DeviceCopy {
@@ -294,7 +357,17 @@ object FolderSync {
             val whenDeleted = row.opt("deleted") as? String ?: throw VaultException(damaged)
             deleted[name] = maxOf(deleted[name].orEmpty(), whenDeleted)
         }
-        return DeviceCopy(device, written, entries, deleted)
+        val kind = (data.opt("kind") as? String)?.takeIf { it in DEVICE_KINDS }.orEmpty()
+        val forgotten = mutableMapOf<String, String>()
+        val removedRows = data.opt("forgotten") ?: JSONArray()
+        if (removedRows !is JSONArray) throw VaultException(damaged)
+        for (index in 0 until removedRows.length()) {
+            val row = removedRows.opt(index) as? JSONObject ?: throw VaultException(damaged)
+            val other = row.opt("device") as? String ?: throw VaultException(damaged)
+            val removed = row.opt("forgotten") as? String ?: throw VaultException(damaged)
+            if (DEVICE_ID.matches(other) && STAMP.matches(removed)) forgotten[other] = maxOf(forgotten[other].orEmpty(), removed)
+        }
+        return DeviceCopy(device, written, entries, deleted, kind, forgotten)
     }
 
     /**
@@ -307,7 +380,9 @@ object FolderSync {
         settings: SyncSettings,
         opened: OpenVault,
         local: List<SavedPassword>,
-        now: String = Vault.utcNow()
+        now: String = Vault.utcNow(),
+        forget: Map<String, String> = emptyMap(),
+        kind: String = "android"
     ): SyncOutcome {
         if (opened.recoveryWrap.isEmpty()) {
             throw VaultException(VaultText.text("Unlock the vault and add a recovery key before syncing it."))
@@ -343,6 +418,7 @@ object FolderSync {
         }
 
         val peers = mutableListOf<DeviceCopy>()
+        val peerNames = mutableListOf<String>()
         var otherPassphrase = 0
         var unreadable = 0
         for (name in names) {
@@ -364,6 +440,7 @@ object FolderSync {
             }
             try {
                 peers.add(decode(raw))
+                peerNames.add(name)
             } catch (_: VaultException) {
                 unreadable++
                 continue
@@ -371,7 +448,10 @@ object FolderSync {
             if (name == stale) staleMerged = true
         }
 
-        val result = merge(local, base, peers, device, now)
+        val forgotten = forgottenDevices(base, peers, device, now, forget)
+        val dropped = peerNames.filterIndexed { index, name -> name != stale && isForgotten(peers[index], forgotten) }
+        val keptPeers = peers.filterNot { isForgotten(it, forgotten) }
+        val result = merge(local, base, peers, device, now, kind, forget)
         val changedHere = result.added > 0 || result.updated > 0 || result.removed > 0
         val publish = base == null ||
             !encode(result.copy.copy(written = "")).contentEquals(encode(base.copy(written = "")))
@@ -381,9 +461,9 @@ object FolderSync {
             store.write(ownName, blob)
             written = sha256(blob)
         }
-        if (stale != null && staleMerged) {
+        for (name in (if (stale != null && staleMerged) listOf(stale) else emptyList()) + dropped) {
             try {
-                store.delete(stale)
+                store.delete(name)
             } catch (_: Exception) {
             }
         }
@@ -393,13 +473,26 @@ object FolderSync {
             added = result.added,
             updated = result.updated,
             removed = result.removed,
-            devices = peers.size,
+            devices = keptPeers.map { it.device }.toSet().size,
             otherPassphrase = otherPassphrase,
             unreadable = unreadable,
             wrote = publish,
             conflicts = result.conflicts,
-            clamped = result.clamped
+            clamped = result.clamped,
+            peers = peerDevices(keptPeers)
         )
+    }
+
+    /** One row per device, with its newest copy (a sync app can leave conflicted copies). */
+    fun peerDevices(peers: List<DeviceCopy>): List<PeerDevice> {
+        val newest = mutableMapOf<String, DeviceCopy>()
+        for (peer in peers) {
+            val current = newest[peer.device]
+            if (current == null || peer.written > current.written) newest[peer.device] = peer
+        }
+        return newest.values
+            .sortedWith(compareByDescending<DeviceCopy> { it.written }.thenByDescending { it.device })
+            .map { PeerDevice(it.device, it.kind, it.written) }
     }
 
     /**

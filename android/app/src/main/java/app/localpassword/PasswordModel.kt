@@ -803,6 +803,17 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         internal set
     var syncOtherPassphrase by mutableStateOf(false)
         internal set
+
+    /** The other devices the last sync read, for Manage devices; null before a sync has run. */
+    var syncPeers by mutableStateOf<List<PeerDevice>?>(null)
+        internal set
+    var showDevices by mutableStateOf(false)
+    var removingDevice by mutableStateOf<PeerDevice?>(null)
+    var devicesNote by mutableStateOf("")
+        internal set
+
+    /** Devices removed with Manage devices that this phone has not published yet. */
+    internal val pendingForget = mutableMapOf<String, String>()
     var askJoinPassphrase by mutableStateOf(false)
     var pendingJoin by mutableStateOf<OpenVault?>(null)
 

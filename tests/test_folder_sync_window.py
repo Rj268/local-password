@@ -239,6 +239,53 @@ class FolderSyncWindowTests(unittest.TestCase):
             self.assertFalse(self.windows["laptop"].join_sync_folder(self.folder))
         self.assertIn("already has a vault", self.windows["laptop"].folder_status.get_text())
 
+    def test_manage_devices_lists_the_other_device_and_removes_it(self) -> None:
+        self.start_syncing("laptop", "desktop")
+        self.sync("laptop")
+        laptop = self.windows["laptop"]
+        desktop_id = self.windows["desktop"].folder_settings.device
+        self.assertIn("Synced with 1 other device", laptop.folder_status.get_text())
+        self.assertIs(laptop.manage_devices_button.get_parent(), laptop.sync_now_button.get_parent())
+        seen: dict[str, list[str]] = {}
+
+        def texts(widget) -> list[str]:
+            out = []
+            if isinstance(widget, self.gtk.Label):
+                out.append(widget.get_text())
+            if isinstance(widget, self.gtk.Container):
+                for child in widget.get_children():
+                    out.extend(texts(child))
+            return out
+
+        def buttons(widget) -> list:
+            found = [widget] if isinstance(widget, self.gtk.Button) else []
+            if isinstance(widget, self.gtk.Container):
+                for child in widget.get_children():
+                    found.extend(buttons(child))
+            return found
+
+        def run(dialog):
+            seen["before"] = texts(dialog.get_content_area())
+            remove = [button for button in buttons(dialog.get_content_area()) if button.get_label() == "Remove"]
+            self.assertEqual(len(remove), 1)
+            remove[0].clicked()
+            seen["after"] = texts(dialog.get_content_area())
+            return self.gtk.ResponseType.CLOSE
+
+        with self.on("laptop"), patch.object(self.gtk.Dialog, "run", run), patch.object(
+            self.gtk.MessageDialog, "run", return_value=self.gtk.ResponseType.OK
+        ):
+            laptop.on_manage_devices()
+        kind = laptop.device_title(desktop_id, sync.this_device_kind())
+        self.assertIn(kind, seen["before"])
+        self.assertTrue(any(text.startswith("This computer · ") for text in seen["before"]))
+        self.assertNotIn(kind, seen["after"])
+        self.assertTrue(any("was removed" in text for text in seen["after"]))
+        self.assertFalse((self.folder / sync.file_name(desktop_id)).exists())
+        self.assertEqual(laptop._pending_forget, {})
+        self.assertIn("No other device", laptop.folder_status.get_text())
+        self.assertEqual(sorted(item.name for item in laptop.saved), ["Bank", "Mail"])
+
     def test_automatic_sync_waits_for_an_open_dialog(self) -> None:
         self.start_syncing("laptop")
         laptop = self.windows["laptop"]

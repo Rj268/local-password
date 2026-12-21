@@ -362,6 +362,69 @@ class FolderSyncTests(unittest.TestCase):
 
 
 
+class ManageDevicesTests(unittest.TestCase):
+    """Removing a device another device no longer uses: its file goes, nothing is lost."""
+
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.folder = Path(self.directory.name) / "Sync"
+        self.folder.mkdir()
+        self.material = _material()
+        self.computer = Device(self.folder, self.material, [_login("Email", "one")], device="a" * 16)
+        self.old_phone = Device(self.folder, self.material, device="c" * 16)
+        self.new_phone = Device(self.folder, self.material, device="d" * 16)
+
+    def tearDown(self):
+        self.directory.cleanup()
+
+    def test_each_copy_says_what_kind_of_device_wrote_it(self):
+        with patch.object(sync.sys, "platform", "win32"):
+            self.computer.sync(1)
+        outcome = self.old_phone.sync(2)
+        self.assertEqual([(peer.device, peer.kind) for peer in outcome.peers], [("a" * 16, "windows")])
+
+    def test_a_removed_device_is_deleted_everywhere_and_its_logins_stay(self):
+        self.computer.sync(1)
+        self.old_phone.put(_login("Only on the old phone", "x", 2))
+        self.old_phone.sync(3)
+        self.new_phone.sync(4)
+        self.assertEqual(self.computer.sync(5).devices, 2)
+
+        outcome = sync.sync_folder(self.folder, self.computer.settings, self.material, self.computer.items,
+                                   now=_stamp(6), forget={"c" * 16: _stamp(6)})
+        self.computer.settings = outcome.settings
+        self.computer.items = outcome.items or self.computer.items
+        self.assertFalse((self.folder / sync.file_name("c" * 16)).exists())
+        self.assertEqual([peer.device for peer in outcome.peers], ["d" * 16])
+        self.assertEqual(outcome.devices, 1)
+        self.assertIn("Only on the old phone", self.computer.names())
+
+        # The new phone learns of the removal from the computer's copy and no longer counts it.
+        self.assertEqual(self.new_phone.sync(7).devices, 1)
+        self.assertIn("Only on the old phone", self.new_phone.names())
+
+    def test_a_removed_device_that_is_still_used_comes_back_after_its_next_change(self):
+        self.computer.sync(1)
+        self.old_phone.sync(2)
+        outcome = sync.sync_folder(self.folder, self.computer.settings, self.material, self.computer.items,
+                                   now=_stamp(3), forget={"c" * 16: _stamp(3)})
+        self.computer.settings = outcome.settings
+        self.assertEqual(outcome.devices, 0)
+        self.old_phone.put(_login("New on the phone", "y", 4))
+        self.old_phone.sync(5)
+        self.assertEqual(self.computer.sync(6).devices, 1)
+        self.assertIn("New on the phone", self.computer.names())
+
+    def test_copies_round_trip_kind_and_removals_and_ignore_unknown_kinds(self):
+        copy = sync.DeviceCopy("a" * 16, _stamp(1), {}, {}, "iphone", {"c" * 16: _stamp(1)})
+        self.assertEqual(sync.decode_copy(sync.encode_copy(copy)), copy)
+        odd = sync.encode_copy(replace(copy, kind="toaster", forgotten={}))
+        self.assertEqual(sync.decode_copy(odd).kind, "")
+        plain = sync.encode_copy(replace(copy, kind="", forgotten={}))
+        self.assertNotIn(b"forgotten", plain)
+        self.assertNotIn(b"kind", plain)
+
+
 class JoinFolderTests(unittest.TestCase):
     """A device with no vault joins the vault its other devices share in a sync folder."""
 
@@ -500,6 +563,7 @@ class SharedVectorTests(unittest.TestCase):
                     [as_copy(peer) for peer in case["peers"]],
                     case["device"],
                     case["now"],
+                    forget=case.get("forget"),
                 )
                 expect = case["expect"]
                 self.assertEqual([password_app._entry_to_json(item) for item in result.items], expect["items"])
@@ -508,6 +572,7 @@ class SharedVectorTests(unittest.TestCase):
                 self.assertEqual((result.added, result.updated, result.removed),
                                  (expect["added"], expect["updated"], expect["removed"]))
                 self.assertEqual((result.conflicts, result.clamped), (expect["conflicts"], expect["clamped"]))
+                self.assertEqual(result.copy.forgotten, expect["forgotten"])
 
 
 if __name__ == "__main__":

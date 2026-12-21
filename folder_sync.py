@@ -60,8 +60,12 @@ CLOUD_PLACEHOLDER = re.compile(r"^\.(local-password-[0-9a-f]{16}[^/\\]*\.lpsync)
 MAX_SYNC_FILE = 32 * 1024 * 1024
 DELETION_DAYS = 180
 MAX_DELETIONS = 5000
+# Devices removed with Manage devices, kept in each copy so every device drops them.
+MAX_FORGOTTEN = 256
+DEVICE_KINDS = ("windows", "mac", "linux", "android", "iphone", "ipad")
 MAX_HISTORY = 5
 MAX_CLOCK_SKEW = timedelta(minutes=10)
+_STAMP_TEXT = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z")
 # Windows opens os.open descriptors in text mode, which would turn each \n byte of a
 # sealed file into \r\n.
 _BINARY = getattr(os, "O_BINARY", 0)
@@ -84,6 +88,10 @@ class DeviceCopy:
     written: str
     entries: dict[str, tuple[dict, str]]
     deleted: dict[str, str]
+    # What kind of device wrote it ("windows", "iphone", ...; "" from older versions),
+    # and the devices removed with Manage devices: device ID -> when it was removed.
+    kind: str = ""
+    forgotten: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -101,6 +109,15 @@ class MergeResult:
 
 
 @dataclass(frozen=True)
+class PeerDevice:
+    """Another device whose copy this sync read: for Manage devices."""
+
+    device: str
+    kind: str
+    written: str
+
+
+@dataclass(frozen=True)
 class SyncOutcome:
     items: list[SavedPassword] | None
     settings: SyncSettings
@@ -115,6 +132,7 @@ class SyncOutcome:
     clamped: int = 0
     # Device files iCloud Drive has not downloaded yet (asked to download; read next time).
     waiting: int = 0
+    peers: tuple[PeerDevice, ...] = ()
 
 
 @dataclass
@@ -147,6 +165,8 @@ class SyncPlan:
     own_path: Path
     blob: bytes | None
     stale: Path | None
+    # Files of removed devices, deleted when the copy is published.
+    dropped: tuple[Path, ...] = ()
 
 
 def settings_path() -> Path:
@@ -155,6 +175,35 @@ def settings_path() -> Path:
 
 def new_device_id() -> str:
     return secrets.token_hex(8)
+
+
+def this_device_kind() -> str:
+    if sys.platform == "win32":
+        return "windows"
+    if sys.platform == "darwin":
+        return "mac"
+    return "linux"
+
+
+def forgotten_devices(
+    base: DeviceCopy | None, peers: list[DeviceCopy], device: str, now: str, forget: dict[str, str] | None = None
+) -> dict[str, str]:
+    """The removed devices every copy lists, with this device's new removals; never this device."""
+    ceiling, floor = _stamp_ceiling(now), _stamp_floor(now)
+    merged: dict[str, str] = {}
+    for source in [base.forgotten if base else {}, *(peer.forgotten for peer in peers), forget or {}]:
+        for other, when in source.items():
+            when = min(when, ceiling)
+            if other != device and when >= floor and when > merged.get(other, ""):
+                merged[other] = when
+    newest = sorted(merged.items(), key=lambda pair: (pair[1], pair[0]), reverse=True)[:MAX_FORGOTTEN]
+    return dict(newest)
+
+
+def is_forgotten(copy: DeviceCopy, forgotten: dict[str, str]) -> bool:
+    """A copy written no later than its device was removed. A newer one brings the device back."""
+    when = forgotten.get(copy.device)
+    return when is not None and copy.written <= when
 
 
 def file_name(device: str) -> str:
@@ -296,8 +345,17 @@ def merge(
     peers: list[DeviceCopy],
     device: str,
     now: str,
+    *,
+    kind: str = "",
+    forget: dict[str, str] | None = None,
 ) -> MergeResult:
-    """Merge this device's list with the other devices' copies. Pure; touches no files."""
+    """Merge this device's list with the other devices' copies. Pure; touches no files.
+
+    Devices removed with Manage devices ([forget], or listed in any copy) go into this
+    device's copy. Their copies are still merged this once, so nothing only they held
+    is lost; plan_sync then deletes their files.
+    """
+    forgotten = forgotten_devices(base, peers, device, now, forget)
     base_entries = base.entries if base else {}
     ceiling = _stamp_ceiling(now)
     clamped = 0
@@ -395,7 +453,7 @@ def merge(
         if name in local_json and (not _same(entry, local_json[name])
                                    or entry.get("last_used", "") != local_json[name].get("last_used", ""))
     )
-    copy = DeviceCopy(device, now, published, dict(kept))
+    copy = DeviceCopy(device, now, published, dict(kept), kind, forgotten)
     return MergeResult(items, copy, added, updated, removed, conflicts, clamped)
 
 
@@ -410,6 +468,11 @@ def encode_copy(copy: DeviceCopy) -> bytes:
         "entries": [{"changed": stamp, "entry": entry} for entry, stamp in copy.entries.values()],
         "deleted": [{"name": name, "deleted": when} for name, when in copy.deleted.items()],
     }
+    # Optional fields: older versions ignore them.
+    if copy.kind:
+        payload["kind"] = copy.kind
+    if copy.forgotten:
+        payload["forgotten"] = [{"device": other, "forgotten": when} for other, when in copy.forgotten.items()]
     return json.dumps(payload, ensure_ascii=False).encode("utf-8")
 
 
@@ -438,7 +501,19 @@ def decode_copy(raw: bytes) -> DeviceCopy:
         if not isinstance(row, dict) or not isinstance(row.get("name"), str) or not isinstance(row.get("deleted"), str):
             raise ValueError(damaged)
         deleted[row["name"]] = max(deleted.get(row["name"], ""), row["deleted"])
-    return DeviceCopy(device, written, entries, deleted)
+    kind = data.get("kind", "")
+    if kind not in DEVICE_KINDS:
+        kind = ""  # Unknown or missing: shown as a device of unknown kind.
+    forgotten: dict[str, str] = {}
+    rows = data.get("forgotten", [])
+    if not isinstance(rows, list):
+        raise ValueError(damaged)
+    for row in rows:
+        if not isinstance(row, dict) or not isinstance(row.get("device"), str) or not isinstance(row.get("forgotten"), str):
+            raise ValueError(damaged)
+        if re.fullmatch(r"[0-9a-f]{16}", row["device"]) and _STAMP_TEXT.fullmatch(row["forgotten"]):
+            forgotten[row["device"]] = max(forgotten.get(row["device"], ""), row["forgotten"])
+    return DeviceCopy(device, written, entries, deleted, kind, forgotten)
 
 
 def _read(path: Path) -> bytes | None:
@@ -521,13 +596,14 @@ def sync_folder(
     *,
     now: str | None = None,
     cache: PeerCache | None = None,
+    forget: dict[str, str] | None = None,
 ) -> SyncOutcome:
     """Merge with every device's copy in [folder], then publish this device's copy.
 
     Returns the new local list in ``items`` (None when nothing changed here) and
     the settings to store. Copies sealed with another passphrase are counted, not read.
     """
-    return publish_sync(plan_sync(folder, settings, material, local, now=now, cache=cache))
+    return publish_sync(plan_sync(folder, settings, material, local, now=now, cache=cache, forget=forget))
 
 
 def plan_sync(
@@ -538,6 +614,7 @@ def plan_sync(
     *,
     now: str | None = None,
     cache: PeerCache | None = None,
+    forget: dict[str, str] | None = None,
 ) -> SyncPlan:
     """Read and merge every device's copy in [folder] and seal this device's new copy.
 
@@ -580,6 +657,7 @@ def plan_sync(
         cache.files.clear()
     seen: set[str] = set()
     peers: list[DeviceCopy] = []
+    paths: list[Path] = []
     other_passphrase = unreadable = 0
     for path in peer_files(folder, device):
         stamp = _file_stamp(path)
@@ -590,6 +668,7 @@ def plan_sync(
                 other_passphrase += 1
                 continue
             peers.append(known[1])
+            paths.append(path)
             stale_merged = stale_merged or path == stale
             continue
         blob = _read(path)
@@ -613,6 +692,7 @@ def plan_sync(
             unreadable += 1
             continue
         peers.append(copy)
+        paths.append(path)
         if cache is not None and stamp is not None:
             cache.files[str(path)] = (stamp, copy)
             seen.add(str(path))
@@ -622,7 +702,10 @@ def plan_sync(
         for gone in set(cache.files) - seen:
             del cache.files[gone]
 
-    result = merge(local, base, peers, device, now)
+    forgotten = forgotten_devices(base, peers, device, now, forget)
+    dropped = tuple(path for path, peer in zip(paths, peers) if is_forgotten(peer, forgotten) and path != stale)
+    kept_peers = [peer for peer in peers if not is_forgotten(peer, forgotten)]
+    result = merge(local, base, peers, device, now, kind=this_device_kind(), forget=forget)
     changed_here = result.added or result.updated or result.removed
     publish = True
     if base is not None:
@@ -634,16 +717,27 @@ def plan_sync(
         added=result.added,
         updated=result.updated,
         removed=result.removed,
-        devices=len(peers),
+        devices=len({peer.device for peer in kept_peers}),
         other_passphrase=other_passphrase,
         unreadable=unreadable,
         wrote=publish,
         conflicts=result.conflicts,
         clamped=result.clamped,
         waiting=waiting,
+        peers=_peer_devices(kept_peers),
     )
     blob = seal_bytes(material, encode_copy(result.copy)) if publish else None
-    return SyncPlan(outcome, own_path, blob, stale if stale is not None and stale_merged else None)
+    return SyncPlan(outcome, own_path, blob, stale if stale is not None and stale_merged else None, dropped)
+
+
+def _peer_devices(peers: list[DeviceCopy]) -> tuple[PeerDevice, ...]:
+    """One row per device, with its newest copy (a sync app can leave conflicted copies)."""
+    newest: dict[str, DeviceCopy] = {}
+    for peer in peers:
+        if peer.device not in newest or peer.written > newest[peer.device].written:
+            newest[peer.device] = peer
+    rows = sorted(newest.values(), key=lambda peer: (peer.written, peer.device), reverse=True)
+    return tuple(PeerDevice(peer.device, peer.kind, peer.written) for peer in rows)
 
 
 def publish_sync(plan: SyncPlan) -> SyncOutcome:
@@ -656,9 +750,9 @@ def publish_sync(plan: SyncPlan) -> SyncOutcome:
     if plan.blob is not None:
         _write_atomic(plan.own_path, plan.blob)
         written = hashlib.sha256(plan.blob).hexdigest()
-    if plan.stale is not None:
+    for path in (plan.stale, *plan.dropped) if plan.stale is not None else plan.dropped:
         try:
-            plan.stale.unlink()
+            path.unlink()
         except OSError:
             pass
     return replace(plan.outcome, settings=replace(plan.outcome.settings, written=written))

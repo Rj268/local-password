@@ -149,6 +149,38 @@ class WifiSyncTests(unittest.TestCase):
         b.merge(10)
         self.assertEqual(sorted(item.name for item in b.items), ["From A", "From B"])
 
+    def test_a_removed_device_is_not_fetched_again_from_another_device(self) -> None:
+        a = Device(self.root, "a", self.material, [_login("From A", "1")], "a" * 16)
+        hub = Device(self.root, "hub", self.material, [], "c" * 16)
+        old = Device(self.root, "old", self.material, [_login("From old", "3")], "e" * 16)
+        for index, device in enumerate((a, hub, old)):
+            device.merge(index)
+        # The hub and A both hold the old phone's copy.
+        for device in (a, hub):
+            (device.folder / folder_sync.file_name("e" * 16)).write_bytes(
+                (old.folder / folder_sync.file_name("e" * 16)).read_bytes()
+            )
+        a.merge(5)
+        plan = folder_sync.plan_sync(a.folder, a.settings, a.material, a.items, now="2026-12-01T01:00:06Z",
+                                     forget={"e" * 16: "2026-12-01T01:00:06Z"})
+        outcome = folder_sync.publish_sync(plan)
+        a.settings, a.items = outcome.settings, outcome.items or a.items
+        self.assertFalse((a.folder / folder_sync.file_name("e" * 16)).exists())
+        store = wifi_sync.CopyStore(a.folder, a.material, "a" * 16)
+        self.assertNotIn("e" * 16, [held.device for held in store.held()])
+        self.assertFalse(store.take("e" * 16, (hub.folder / folder_sync.file_name("e" * 16)).read_bytes()))
+
+        bus = Bus()
+        self.start(a, bus.member())
+        self.start(hub, bus.member())
+        self.assertTrue(_wait(lambda: hub.received.is_set()))
+        time.sleep(0.5)
+        self.assertFalse((a.folder / folder_sync.file_name("e" * 16)).exists())
+        # The hub merges A's copy, learns of the removal, and deletes the old phone's file too.
+        self.assertEqual(hub.merge(20).devices, 1)
+        self.assertFalse((hub.folder / folder_sync.file_name("e" * 16)).exists())
+        self.assertIn("From old", [item.name for item in a.items])
+
     def test_a_device_with_another_vault_is_ignored(self) -> None:
         a = Device(self.root, "a", self.material, [_login("Mine", "1")], "a" * 16)
         other = Device(self.root, "x", _material("another-passphrase"), [_login("Theirs", "2")], "d" * 16)

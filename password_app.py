@@ -622,6 +622,9 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         self.folder_outcome: folder_sync.SyncOutcome | None = None
         self._folder_syncing = False
         self._peer_cache = folder_sync.PeerCache()
+        # Devices removed with Manage devices that this device has not published yet.
+        self._pending_forget: dict[str, str] = {}
+        self._devices_refresh = None
         self._last_used_pending = False
         self._last_used_source = 0
         # Tests apply a sync in the same call instead of on a worker thread.

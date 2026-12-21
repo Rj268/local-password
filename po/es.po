@@ -3545,3 +3545,69 @@ msgstr "Abre en tu navegador la ayuda de {manager} para exportar"
 
 msgid "CSV files"
 msgstr "Archivos CSV"
+
+msgid "Manage devices"
+msgstr "Administrar dispositivos"
+
+msgid "See the devices this vault syncs with, and remove ones you no longer use."
+msgstr "Mira los dispositivos con los que se sincroniza esta bóveda y elimina los que ya no usas."
+
+msgid "Windows computer"
+msgstr "Equipo con Windows"
+
+msgid "Mac"
+msgstr "Mac"
+
+msgid "Linux computer"
+msgstr "Equipo con Linux"
+
+msgid "Android device"
+msgstr "Dispositivo Android"
+
+msgid "iPhone"
+msgstr "iPhone"
+
+msgid "iPad"
+msgstr "iPad"
+
+msgid "{kind} · {id}"
+msgstr "{kind} · {id}"
+
+msgid "Device"
+msgstr "Dispositivo"
+
+msgid "The devices this vault syncs with. Remove one you no longer use, such as a phone you reset or reinstalled. Your passwords stay. Your other devices drop it the next time they sync."
+msgstr "Los dispositivos con los que se sincroniza esta bóveda. Elimina uno que ya no uses, como un teléfono que restableciste o en el que reinstalaste la app. Tus contraseñas se quedan. Tus otros dispositivos lo quitan la próxima vez que se sincronicen."
+
+msgid "Remove {device} from this vault's devices"
+msgstr "Eliminar {device} de los dispositivos de esta bóveda"
+
+msgid "This computer · {kind}"
+msgstr "Este equipo · {kind}"
+
+msgid "Where you are now"
+msgstr "Donde estás ahora"
+
+msgid "Sync is off. Turn on Sync over Wi-Fi or choose a sync folder to sync with your other devices."
+msgstr "La sincronización está desactivada. Activa Sincronizar por Wi-Fi o elige una carpeta de sincronización para sincronizar con tus otros dispositivos."
+
+msgid "Sync has not run yet since this vault was unlocked. Check again in a moment."
+msgstr "La sincronización aún no se ha ejecutado desde que se desbloqueó esta bóveda. Vuelve a mirar en un momento."
+
+msgid "No other device has synced with this vault yet."
+msgstr "Ningún otro dispositivo se ha sincronizado aún con esta bóveda."
+
+msgid "Last change: unknown"
+msgstr "Último cambio: desconocido"
+
+msgid "Last change {date}"
+msgstr "Último cambio: {date}"
+
+msgid "Remove {device}?"
+msgstr "¿Eliminar {device}?"
+
+msgid "Its copy is deleted from this computer, and your other devices drop it the next time they sync. Your passwords stay. If that device is still in use, it comes back after its next change. To stop a lost device from syncing, change your passphrase."
+msgstr "Su copia se borra de este equipo y tus otros dispositivos la quitan la próxima vez que se sincronicen. Tus contraseñas se quedan. Si ese dispositivo aún se usa, vuelve a aparecer después de su próximo cambio. Para que un dispositivo perdido deje de sincronizarse, cambia tu frase de contraseña."
+
+msgid "{device} was removed. Your other devices drop it the next time they sync."
+msgstr "Se eliminó {device}. Tus otros dispositivos lo quitan la próxima vez que se sincronicen."

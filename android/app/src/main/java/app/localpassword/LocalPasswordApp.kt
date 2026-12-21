@@ -409,6 +409,9 @@ private fun LocalPasswordContent(model: PasswordModel) {
             }
         )
     }
+    if (model.showDevices) {
+        DevicesDialog(model)
+    }
     model.offerTimedOut?.let { reason ->
         AlertDialog(
             onDismissRequest = { model.offerTimedOut = null },
@@ -1710,6 +1713,7 @@ private fun SettingsPane(
                 val folderSyncing = model.syncing && !model.wifiSyncEnabled
                 PrimaryActionButton(stringResource(R.string.sync_now), enabled = !model.busy && folderSyncing) { model.syncNow() }
                 PrimaryActionButton(stringResource(R.string.turn_off_sync), enabled = !model.busy && folderSyncing) { model.turnOffSync() }
+                PrimaryActionButton(stringResource(R.string.manage_devices), enabled = model.hasVault()) { model.openDevices() }
             }
             if (model.syncing && model.syncOtherPassphrase && model.unlocked) {
                 PrimaryActionButton(stringResource(R.string.use_other_device_passphrase), enabled = !model.busy, fillMaxWidth = true) {
@@ -2151,4 +2155,81 @@ internal fun openAutofillSettings(context: android.content.Context, model: Passw
     } catch (_: Exception) {
         model.error = context.getString(R.string.open_android_settings_and_choose_local)
     }
+}
+
+/** Manage devices: the other devices this vault syncs with, each with Remove. */
+@Composable
+private fun DevicesDialog(model: PasswordModel) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val others = model.knownDevices
+    AlertDialog(
+        onDismissRequest = { model.showDevices = false },
+        title = { Text(stringResource(R.string.manage_devices)) },
+        text = {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.manage_devices_description), style = MaterialTheme.typography.bodySmall, color = muted)
+                Column {
+                    Text(
+                        stringResource(R.string.this_device_title, model.deviceTitle(model.folderSettings.device, "android")),
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                    Text(stringResource(R.string.where_you_are_now), style = MaterialTheme.typography.bodySmall, color = muted)
+                }
+                for (peer in others) {
+                    val title = model.deviceTitle(peer.device, peer.kind)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(title, style = MaterialTheme.typography.titleSmall)
+                            Text(lastChange(peer.written), style = MaterialTheme.typography.bodySmall, color = muted)
+                        }
+                        TextButton(
+                            onClick = { model.removingDevice = peer },
+                            modifier = Modifier.semantics { contentDescription = model.text(R.string.remove_device_action, title) }
+                        ) { Text(stringResource(R.string.remove)) }
+                    }
+                }
+                val empty = when {
+                    !model.syncing -> stringResource(R.string.devices_sync_off)
+                    model.syncPeers == null -> stringResource(R.string.devices_sync_not_run)
+                    others.isEmpty() -> stringResource(R.string.devices_none_yet)
+                    else -> ""
+                }
+                if (empty.isNotEmpty()) Text(empty, style = MaterialTheme.typography.bodySmall, color = muted)
+                if (model.devicesNote.isNotEmpty()) {
+                    Text(
+                        model.devicesNote,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { model.showDevices = false }) { Text(stringResource(R.string.close)) }
+        }
+    )
+    model.removingDevice?.let { peer ->
+        AlertDialog(
+            onDismissRequest = { model.removingDevice = null },
+            title = { Text(stringResource(R.string.remove_device_title, model.deviceTitle(peer.device, peer.kind))) },
+            text = { Text(stringResource(R.string.remove_device_body)) },
+            dismissButton = {
+                TextButton(onClick = { model.removingDevice = null }) { Text(stringResource(R.string.cancel)) }
+            },
+            confirmButton = {
+                TextButton(onClick = { model.removeDevice(peer) }) { Text(stringResource(R.string.remove)) }
+            }
+        )
+    }
+}
+
+@Composable
+private fun lastChange(written: String): String {
+    val instant = runCatching { java.time.Instant.parse(written) }.getOrNull() ?: return stringResource(R.string.last_change_unknown)
+    val formatter = java.time.format.DateTimeFormatter.ofLocalizedDateTime(
+        java.time.format.FormatStyle.MEDIUM,
+        java.time.format.FormatStyle.SHORT
+    )
+        .withZone(java.time.ZoneId.systemDefault())
+    return stringResource(R.string.last_change, formatter.format(instant))
 }
