@@ -812,6 +812,7 @@
     <string name="import_from_app">Import from another app</string>
     <string name="unlock_the_vault_before_importing_from_app">Unlock the vault before importing from another app.</string>
     <string name="no_app_can_send_logins">No password manager on this phone offers its logins yet. Update the other app, or export a CSV from it instead.</string>
+    <string name="transfer_needs_play_services">Moving logins between apps needs an up-to-date Google Play services. Update it in the Play Store and try again.</string>
     <string name="could_not_import_from_that_app">Could not import from that app.</string>
     <string name="nothing_to_import_from_that_app">That app sent nothing Local Password can keep.</string>
     <plurals name="imported_new_entries_from_app">

@@ -138,6 +138,13 @@ jobs:
             echo "::error::The release app asks for permissions the privacy policy does not describe: $permissions"
             exit 1
           fi
+          # Android's credential transfer loads Play services' part by name (Class.forName), so R8 must
+          # keep it (proguard-rules.pro). Without it, Import from another app fails.
+          mkdir -p build/dex && unzip -o -q "$apk" 'classes*.dex' -d build/dex
+          if ! grep -q -a "Landroidx/credentials/providerevents/playservices/ProviderEventsApiProviderPlayServices;" build/dex/classes*.dex; then
+            echo "::error::The release app is missing Play services' credential transfer class, so Import from another app would fail."
+            exit 1
+          fi
       - name: Test copy for phones
         working-directory: android
         # "Local Password (test)": installs next to the real app, with its own empty vault.

@@ -3,6 +3,7 @@ package app.localpassword
 import androidx.credentials.providerevents.exception.ImportCredentialsCancellationException
 import androidx.credentials.providerevents.exception.ImportCredentialsException
 import androidx.credentials.providerevents.exception.ImportCredentialsNoExportOptionException
+import androidx.credentials.providerevents.exception.ImportCredentialsProviderConfigurationException
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -268,6 +269,9 @@ fun PasswordModel.importFromApp(activity: android.content.Context) {
                 return@launch
             } catch (_: ImportCredentialsNoExportOptionException) {
                 error = text(R.string.no_app_can_send_logins)
+                return@launch
+            } catch (_: ImportCredentialsProviderConfigurationException) {
+                error = text(R.string.transfer_needs_play_services)
                 return@launch
             } catch (_: ImportCredentialsException) {
                 error = text(R.string.could_not_import_from_that_app)

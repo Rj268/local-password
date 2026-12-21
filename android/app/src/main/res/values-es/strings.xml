@@ -825,6 +825,7 @@
     <string name="import_from_app">Importar de otra app</string>
     <string name="unlock_the_vault_before_importing_from_app">Desbloquea la bóveda antes de importar de otra app.</string>
     <string name="no_app_can_send_logins">Ningún gestor de contraseñas de este teléfono ofrece todavía sus inicios de sesión. Actualiza la otra app o exporta un CSV desde ella.</string>
+    <string name="transfer_needs_play_services">Para pasar inicios de sesión entre apps hace falta Google Play services actualizado. Actualízalo en Play Store y vuelve a intentarlo.</string>
     <string name="could_not_import_from_that_app">No se pudo importar de esa app.</string>
     <string name="nothing_to_import_from_that_app">Esa app no envió nada que Local Password pueda guardar.</string>
     <plurals name="imported_new_entries_from_app">
