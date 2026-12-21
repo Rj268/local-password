@@ -315,11 +315,23 @@ jobs:
             -testLanguage es -testRegion ES \
             -resultBundlePath build/ios-test/Walkthrough-es.xcresult CODE_SIGNING_ALLOWED=NO
           ls build/ios-screens/walkthrough-es
+      - name: Walk through the app again in dark mode
+        # The same test, already built, with the Simulator set to dark, to see the dark screens.
+        run: |
+          set -euo pipefail
+          xcrun simctl uninstall "$IOS_DEVICE" app.localpassword
+          xcrun simctl ui "$IOS_DEVICE" appearance dark
+          TEST_RUNNER_SCREENSHOT_DIR="$PWD/build/ios-screens/walkthrough-dark" xcodebuild test-without-building \
+            -project ios/App/LocalPassword.xcodeproj -scheme LocalPassword -configuration Release \
+            -destination "platform=iOS Simulator,id=$IOS_DEVICE" -derivedDataPath build/ios-test \
+            -resultBundlePath build/ios-test/Walkthrough-dark.xcresult CODE_SIGNING_ALLOWED=NO
+          xcrun simctl ui "$IOS_DEVICE" appearance light
+          ls build/ios-screens/walkthrough-dark
       - name: Show small copies of the walkthrough screenshots in the log
         if: always()
         run: |
           shopt -s nullglob
-          for f in build/ios-screens/walkthrough/*.png build/ios-screens/walkthrough-es/*.png; do
+          for f in build/ios-screens/walkthrough/*.png build/ios-screens/walkthrough-es/*.png build/ios-screens/walkthrough-dark/*.png; do
             name="$(basename "$(dirname "$f")")-$(basename "$f" .png)"
             sips -s format jpeg -s formatOptions 40 -Z 360 "$f" --out "/tmp/$name.jpg" >/dev/null
             echo "SHOT $name $(base64 -i "/tmp/$name.jpg" | tr -d '\n')"
