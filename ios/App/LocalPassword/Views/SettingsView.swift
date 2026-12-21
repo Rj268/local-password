@@ -23,6 +23,8 @@ struct SettingsView: View {
     @State private var csvDocument: CsvDocument?
     @State private var exportingCsv = false
     @State private var importMessage: String?
+    @State private var confirmAppExport = false
+    @State private var sendingToApp = false
     @State private var turnOffSecret = ""
 
     var body: some View {
@@ -142,11 +144,18 @@ struct SettingsView: View {
                             }
                             csvDocument = nil
                         }
+                    if AppModel.canExchangeCredentials {
+                        Button("Send to another app") { confirmAppExport = true }
+                            .disabled(model.items.isEmpty || sendingToApp)
+                    }
                 } header: {
                     Text("Import and export")
                 } footer: {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("A CSV file from another password manager or browser adds its logins here. A CSV export is not encrypted: anyone with the file can read every password.")
+                        if AppModel.canExchangeCredentials {
+                            Text("Send to another app moves your logins and passkeys straight to another password manager on this iPhone. To bring logins here, choose Local Password when the other app exports them.")
+                        }
                         MessageText(text: importMessage, isError: false)
                     }
                 }
@@ -262,6 +271,13 @@ struct SettingsView: View {
                     importMessage = ImportSummary.text(report)
                 })
             }
+            .confirmationDialog("Send every login and passkey to another app?", isPresented: $confirmAppExport,
+                                titleVisibility: .visible) {
+                Button("Choose the app") { sendToApp() }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("The app you choose gets every password, two-step code key and passkey in this vault. It goes straight to that app on this iPhone. Only send them to an app you trust.")
+            }
             .confirmationDialog("Export every password unencrypted?", isPresented: $confirmCsvExport,
                                 titleVisibility: .visible) {
                 Button("Export CSV") { exportCsv(safe: false) }
@@ -269,6 +285,24 @@ struct SettingsView: View {
                 Button("Cancel", role: .cancel) {}
             } message: {
                 Text("The CSV file is plain text. Anyone who opens it can read every password. The spreadsheet version stops formulas from running, but other password managers may keep the extra apostrophes.")
+            }
+        }
+    }
+
+    private func sendToApp() {
+        sendingToApp = true
+        Task {
+            defer { sendingToApp = false }
+            guard await AppModel.confirmOwner(reason: String(localized: "Send your logins to another app")) else { return }
+            do {
+                let count = try await model.exportToApp()
+                if count > 0 { importMessage = String(localized: "Sent \(count) logins to the other app.") }
+            } catch let error as NSError where error.domain == ASAuthorizationErrorDomain
+                && error.code == ASAuthorizationError.canceled.rawValue {
+                // Closed Apple's sheet: nothing was sent.
+            } catch is CancellationError {
+            } catch {
+                importMessage = String(localized: "The logins could not be sent. Try again.")
             }
         }
     }

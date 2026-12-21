@@ -13,6 +13,7 @@ enum VaultBackups {
         case beforeImport = "before-import"
         case beforeMerge = "before-merge"
         case beforeCsvImport = "before-csv-import"
+        case beforeAppImport = "before-app-import"
         case beforeRestore = "before-restore"
     }
 

@@ -13,6 +13,7 @@ struct LocalPasswordApp: App {
                 .onOpenURL { url in
                     if url.isFileURL { model.openedFile = PickedFile(url: url) }
                 }
+                .modifier(ReceivesCredentialExchange(model: model))
         }
     }
 }

@@ -73,6 +73,29 @@ final class CredentialExchangeTests: XCTestCase {
         }
     }
 
+    /// The export vectors through Apple's transfer types and back read the same as the plain JSON.
+    func testExportsThroughAppleTypes() throws {
+        #if canImport(AuthenticationServices)
+        guard #available(iOS 26.0, macOS 26.0, *) else { throw XCTSkip("Needs iOS 26 or macOS 26") }
+        let vectors = try SharedFixtures.json("credential_exchange_vectors.json")
+        let now = vectors["now"]?.stringValue ?? ""
+        let date = Date(timeIntervalSince1970: TimeInterval(try XCTUnwrap(CredentialExchange.seconds(now))))
+        for value in vectors["exports"]?.arrayValue ?? [] {
+            let testCase = try XCTUnwrap(value.objectValue)
+            let name = testCase["name"]?.stringValue ?? "?"
+            let entries = (testCase["entries"]?.arrayValue ?? []).compactMap { $0.objectValue }.map(entry)
+            let account = try PasskeySigning.fromB64url(testCase["account_id"]?.stringValue ?? "")
+            let apple = try AppleCredentialExchange.exported(entries, accountId: account, now: date)
+            XCTAssertEqual(apple.exporterRelyingPartyIdentifier, CredentialExchange.exporterRpId, name)
+            let back = try CredentialExchange.read(try AppleCredentialExchange.json(from: apple), now: now)
+            XCTAssertEqual(.array(back.items.map(entryJson)), testCase["read_back"], name)
+            XCTAssertEqual(back.notKept, [:], name)
+        }
+        #else
+        throw XCTSkip("AuthenticationServices is not available")
+        #endif
+    }
+
     func testTooManyItemsIsRefused() throws {
         let item: JSONValue = .object(["id": .string("aQ"), "title": .string("x"), "credentials": .array([])])
         let header: JSONValue = .object([

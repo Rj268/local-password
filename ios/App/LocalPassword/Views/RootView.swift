@@ -22,6 +22,19 @@ struct RootView: View {
         .sheet(item: $model.openedFile) { picked in
             OpenVaultFileView(url: picked.url, replacing: model.screen != .welcome)
         }
+        .onChange(of: model.screen) { _, screen in
+            if screen == .unlocked, model.pendingImportToken != nil {
+                Task { await model.runPendingImport() }
+            }
+        }
+        .alert("Logins from another app", isPresented: Binding(
+            get: { model.transferMessage != nil },
+            set: { if !$0 { model.transferMessage = nil } }
+        )) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(model.transferMessage ?? "")
+        }
     }
 }
 

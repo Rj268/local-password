@@ -253,6 +253,14 @@ jobs:
               | grep -i -E "import|export|exchange|passkey|basic|totp|note|password|account|item|credential|codable" | head -400
           done
           echo "===== done"
+          cat > /tmp/names.swift <<'SWIFT'
+          import AuthenticationServices
+          if #available(macOS 26.0, *) {
+              print("ASCredentialExchangeActivity=\(ASCredentialExchangeActivity)")
+              print("ASCredentialImportToken=\(ASCredentialImportToken)")
+          }
+          SWIFT
+          xcrun swift /tmp/names.swift || true
           mkdir -p probe
           find -L "$sdk/" -path "*AuthenticationServices.swiftmodule/*.swiftinterface" 2>/dev/null | while read -r f; do
             cp "$f" "probe/$(echo "$f" | sed 's|.*/System/||; s|/|_|g')"

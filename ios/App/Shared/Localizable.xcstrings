@@ -4920,6 +4920,246 @@
           }
         }
       }
+    },
+    "%@ (%@)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ (%2$@)"
+          }
+        }
+      }
+    },
+    "%@ (no password)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (sin contraseña)"
+          }
+        }
+      }
+    },
+    "%@ (nothing Local Password keeps)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (nada que Local Password guarde)"
+          }
+        }
+      }
+    },
+    "%@ (password on more than one line)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (contraseña en más de una línea)"
+          }
+        }
+      }
+    },
+    "(no name)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(sin nombre)"
+          }
+        }
+      }
+    },
+    "Before adding logins from another app" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antes de añadir inicios de sesión de otra app"
+          }
+        }
+      }
+    },
+    "Choose the app" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elegir la app"
+          }
+        }
+      }
+    },
+    "Create your vault first, then send the logins from the other app again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crea primero tu bóveda y luego vuelve a enviar los inicios de sesión desde la otra app."
+          }
+        }
+      }
+    },
+    "Left out %lld items Local Password does not store, such as cards, addresses or extra passwords." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se omitieron %lld elementos que Local Password no guarda, como tarjetas, direcciones o contraseñas adicionales."
+          }
+        }
+      }
+    },
+    "Logins from another app" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicios de sesión de otra app"
+          }
+        }
+      }
+    },
+    "Send every login and passkey to another app?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Enviar todos los inicios de sesión y llaves de acceso a otra app?"
+          }
+        }
+      }
+    },
+    "Send to another app" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar a otra app"
+          }
+        }
+      }
+    },
+    "Send to another app moves your logins and passkeys straight to another password manager on this iPhone. To bring logins here, choose Local Password when the other app exports them." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar a otra app pasa tus inicios de sesión y llaves de acceso directamente a otro gestor de contraseñas de este iPhone. Para traer inicios de sesión aquí, elige Local Password cuando la otra app los exporte."
+          }
+        }
+      }
+    },
+    "Send your logins to another app" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar tus inicios de sesión a otra app"
+          }
+        }
+      }
+    },
+    "Sent %lld logins to the other app." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se enviaron %lld inicios de sesión a la otra app."
+          }
+        }
+      }
+    },
+    "That transfer has more than %lld items." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esa transferencia tiene más de %lld elementos."
+          }
+        }
+      }
+    },
+    "That transfer is too large to import." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esa transferencia es demasiado grande para importarla."
+          }
+        }
+      }
+    },
+    "The app you choose gets every password, two-step code key and passkey in this vault. It goes straight to that app on this iPhone. Only send them to an app you trust." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La app que elijas recibe todas las contraseñas, claves de códigos de dos pasos y llaves de acceso de esta bóveda. Van directamente a esa app en este iPhone. Envíalas solo a una app de confianza."
+          }
+        }
+      }
+    },
+    "The logins could not be sent. Try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudieron enviar los inicios de sesión. Vuelve a intentarlo."
+          }
+        }
+      }
+    },
+    "The logins from the other app could not be added. Try sending them again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudieron añadir los inicios de sesión de la otra app. Prueba a enviarlos de nuevo."
+          }
+        }
+      }
+    },
+    "These logins use a newer transfer format. Update Local Password and try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estos inicios de sesión usan un formato de transferencia más reciente. Actualiza Local Password y vuelve a intentarlo."
+          }
+        }
+      }
+    },
+    "This vault is read-only on this iPhone, so the logins were not added." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta bóveda es de solo lectura en este iPhone, así que no se añadieron los inicios de sesión."
+          }
+        }
+      }
+    },
+    "Those logins could not be read. Try the transfer again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudieron leer esos inicios de sesión. Vuelve a intentar la transferencia."
+          }
+        }
+      }
+    },
+    "Unlock your vault to add the logins the other app is sending." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desbloquea tu bóveda para añadir los inicios de sesión que envía la otra app."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

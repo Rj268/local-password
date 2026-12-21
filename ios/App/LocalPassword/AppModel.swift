@@ -36,6 +36,10 @@ final class AppModel {
     static let reminderUnlocks = 5
     /// A .vault file sent to the app by AirDrop or opened from Files, waiting for its secret.
     var openedFile: PickedFile?
+    /// Another app's offer to send logins (Apple's credential exchange), read once the vault is unlocked.
+    var pendingImportToken: UUID?
+    /// What sending logins to or from another app did.
+    var transferMessage: String?
 
     /// Whether a sync folder is chosen, its name, and what the last sync did.
     private(set) var syncOn = SyncFolder.isChosen
@@ -360,6 +364,14 @@ final class AppModel {
         VaultBackups.make(.beforeCsvImport)
         try save(merged)
         return (report, parsed.skipped)
+    }
+
+    /// Adds logins another password manager sent with Apple's credential exchange.
+    func addImported(_ incoming: [SavedPassword]) throws -> MergeReport {
+        let (merged, report) = VaultActions.merge(items, incoming)
+        VaultBackups.make(.beforeAppImport)
+        try save(merged)
+        return report
     }
 
     /// The logins as plaintext CSV. Anyone who gets this file can read every password.
