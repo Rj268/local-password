@@ -842,10 +842,10 @@
     <string name="more">More</string>
     <string name="clear_filters">Clear filters</string>
     <string name="checkup">Checkup</string>
-    <string name="health_nothing_to_review">Password health: nothing to review.</string>
+    <string name="health_nothing_to_review">Nothing to review.</string>
     <plurals name="health_to_review">
-        <item quantity="one">Password health: %1$d login to review.</item>
-        <item quantity="other">Password health: %1$d logins to review.</item>
+        <item quantity="one">%1$d login to review.</item>
+        <item quantity="other">%1$d logins to review.</item>
     </plurals>
     <string name="review_in_vault">Review in Vault</string>
     <string name="checkup_locked">Unlock to see your checkup. Everything is worked out on this phone.</string>

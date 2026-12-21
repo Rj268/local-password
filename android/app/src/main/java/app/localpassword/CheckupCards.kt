@@ -127,18 +127,23 @@ fun SetupAndCheckupCards(model: PasswordModel) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(AppSpacing.small),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.Top
                 ) {
+                    // The mark sits on the step's title line.
                     Text(
                         if (finished) "✓" else "○",
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.bodyLarge,
                         color = if (finished) colors.primary else colors.onSurfaceVariant,
                         modifier = Modifier.clearAndSetSemantics { }
                     )
                     Column(Modifier.weight(1f)) {
                         // TalkBack hears "Done: …" or "To do: …"; sighted people see the mark.
                         val spoken = stringResource(if (finished) R.string.setup_done else R.string.setup_to_do, stringResource(title))
-                        Text(stringResource(title), modifier = Modifier.semantics { contentDescription = spoken })
+                        Text(
+                            stringResource(title),
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.semantics { contentDescription = spoken }
+                        )
                         Text(stringResource(hint), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                     }
                     if (!finished && key == Checkup.STEP_COPY) {

@@ -858,11 +858,11 @@
     <string name="more">Más</string>
     <string name="clear_filters">Quitar filtros</string>
     <string name="checkup">Revisión</string>
-    <string name="health_nothing_to_review">Salud de las contraseñas: nada que revisar.</string>
+    <string name="health_nothing_to_review">Nada que revisar.</string>
     <plurals name="health_to_review">
-        <item quantity="one">Salud de las contraseñas: %1$d inicio de sesión para revisar.</item>
-        <item quantity="many">Salud de las contraseñas: %1$d inicios de sesión para revisar.</item>
-        <item quantity="other">Salud de las contraseñas: %1$d inicios de sesión para revisar.</item>
+        <item quantity="one">%1$d inicio de sesión para revisar.</item>
+        <item quantity="many">%1$d inicios de sesión para revisar.</item>
+        <item quantity="other">%1$d inicios de sesión para revisar.</item>
     </plurals>
     <string name="review_in_vault">Revisar en la Bóveda</string>
     <string name="checkup_locked">Desbloquea para ver tu revisión. Todo se calcula en este teléfono.</string>
