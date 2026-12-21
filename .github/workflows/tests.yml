@@ -227,6 +227,28 @@ jobs:
           mkdir -p "$HOME" "$XDG_DATA_HOME"
           "$RUNNER_TEMP/venv/bin/python" -m unittest discover -s tests -t . -v
 
+  ios-sdk-probe:
+    name: TEMPORARY iPhone SDK probe (removed before merge)
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - name: List the SDK's credential exchange API
+        run: |
+          xcode=$(ls -d /Applications/Xcode_*.app | grep -E '/Xcode_[0-9]+(\.[0-9]+)*\.app$' | sort -V | tail -1)
+          sudo xcode-select -s "$xcode"
+          sdk=$(xcrun --sdk iphoneos --show-sdk-path)
+          echo "SDK: $sdk"
+          pat='ASImportable|ASCredentialExportManager|ASCredentialImportManager|ASExportedCredential|CredentialExchange|ImportableAccount|ASCredentialImport|ASCredentialExport'
+          echo "===== files in the whole SDK naming the transfer"
+          grep -rl -E "$pat" "$sdk" 2>/dev/null | head -60 || true
+          echo "===== Swift overlay for AuthenticationServices"
+          find "$sdk" "$(dirname "$(dirname "$sdk")")/../usr/lib/swift" -iname "AuthenticationServices*" -maxdepth 8 2>/dev/null | head -20 || true
+          for f in $(grep -rl -E "$pat" "$sdk" 2>/dev/null | grep -E "\.(h|swiftinterface)$" | grep -v -E "arm64e-|x86_64" | head -12); do
+            echo "===== $f"
+            grep -n -E "$pat|public (struct|enum|class|func|init|var|let|protocol)|^ *case |@available" "$f" \
+              | grep -i -E "import|export|exchange|passkey|basic|totp|note|password|account|item|credential|codable" | head -400
+          done
+          echo "===== done"
   ios-vault:
     name: iPhone vault core and app (Swift)
     # Same image as the TestFlight upload: App Store Connect only accepts apps built with Xcode 26 or later.
@@ -249,21 +271,6 @@ jobs:
         run: |
           xcodebuild -version
           swift --version
-      - name: TEMPORARY - list the SDK's credential exchange API (removed before merge)
-        run: |
-          sdk=$(xcrun --sdk iphoneos --show-sdk-path)
-          echo "SDK: $sdk"
-          ls "$sdk/System/Library/Frameworks/AuthenticationServices.framework/Modules" || true
-          find "$sdk/System/Library/Frameworks/AuthenticationServices.framework" -type f | head -40
-          echo "===== files naming the transfer"
-          grep -rl -E "Importable|CredentialExchange|CredentialImport|CredentialExport|ExportedCredential|ImportableAccount" \
-            "$sdk/System/Library/Frameworks" "$sdk/System/Library/PrivateFrameworks" 2>/dev/null | grep -v -E "arm64e-|x86_64" | head -40 || true
-          for f in $(grep -rl -E "Importable|CredentialImport|CredentialExport|ExportedCredential" "$sdk/System/Library/Frameworks" 2>/dev/null \
-                     | grep -E "\.(h|swiftinterface)$" | grep -v -E "arm64e-|x86_64" | head -12); do
-            echo "===== $f"
-            grep -n -E "Importable|CredentialImport|CredentialExport|ExportedCredential|CredentialExchange|Codable|public (struct|enum|class|func|init|var|let|protocol|case)|^ *case |@available" "$f" \
-              | grep -i -E "import|export|exchange|passkey|basic|totp|note|password|account|item|credential|codable|available" | head -300
-          done
       - name: Vault core tests against the shared vectors
         # Release build: scrypt at N = 2^18 is too slow in a debug build.
         run: swift test -c release --package-path ios/LocalPasswordKit
