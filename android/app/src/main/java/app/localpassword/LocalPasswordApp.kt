@@ -1188,19 +1188,6 @@ fun SavedPaneDialogs(model: PasswordModel, muted: Color, ink: Color) {
             }
         )
     }
-    model.pendingSaveReplacement?.let { pending ->
-        AlertDialog(
-            onDismissRequest = { model.cancelSaveReplacement() },
-            title = { Text(stringResource(R.string.replace_existing_password)) },
-            text = { Text(stringResource(R.string.already_saved_replace_only_the_password, pending.first.name)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    model.confirmSaveReplacement()
-                }, enabled = !model.busy) { Text(stringResource(R.string.replace_password)) }
-            },
-            dismissButton = { TextButton(onClick = { model.cancelSaveReplacement() }) { Text(stringResource(R.string.cancel)) } }
-        )
-    }
     model.pendingReplace?.let { item ->
         val strength = model.strengthWarning(item)
         val reuse = model.reuseWarning(item)
@@ -1278,7 +1265,7 @@ private fun RecoveryWordsDialog(
     } catch (_: VaultException) {
         0
     }
-    AlertDialog(
+    FormDialog(
         onDismissRequest = onCancel,
         title = { Text(stringResource(if (item == null) R.string.add_recovery_words else R.string.edit_recovery_words)) },
         text = {
@@ -1359,7 +1346,7 @@ private fun EditEntryDialog(
     var showPassword by remember(item) { mutableStateOf(false) }
     val history = item.history
     val passkeyCount = Passkeys.passkeysOf(item.extras).size
-    AlertDialog(
+    FormDialog(
         onDismissRequest = onCancel,
         title = { Text(stringResource(R.string.edit_saved_password)) },
         text = {

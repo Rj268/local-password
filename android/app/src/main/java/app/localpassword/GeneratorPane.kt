@@ -207,7 +207,7 @@ fun CreatePane(model: PasswordModel, onJoinDevices: () -> Unit = {}) {
                         },
                         placeholder = { Text(stringResource(R.string.email_bank_router)) }
                     )
-                    Text(stringResource(R.string.saving_under_an_existing_name_replaces), style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.each_login_needs_its_own_name), style = MaterialTheme.typography.bodySmall)
                     Text(
                         stringResource(R.string.if_you_lose_both_the_vault),
                         style = MaterialTheme.typography.bodySmall
