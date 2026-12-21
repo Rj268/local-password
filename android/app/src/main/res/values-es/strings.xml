@@ -858,4 +858,6 @@
     <string name="activity_log_summary">Desactivado salvo que lo actives. Anota cuándo hubo sincronizaciones e importaciones, nunca nombres ni contraseñas.</string>
     <string name="learn_more">Más información</string>
     <string name="show_less">Mostrar menos</string>
+    <string name="saved_as">Guardado como %1$s.</string>
+    <string name="view">Ver</string>
 </resources>

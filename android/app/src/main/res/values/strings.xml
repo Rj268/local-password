@@ -842,4 +842,6 @@
     <string name="activity_log_summary">Off unless you turn it on. Notes when syncs and imports happened, never names or passwords.</string>
     <string name="learn_more">Learn more</string>
     <string name="show_less">Show less</string>
+    <string name="saved_as">Saved as %1$s.</string>
+    <string name="view">View</string>
 </resources>

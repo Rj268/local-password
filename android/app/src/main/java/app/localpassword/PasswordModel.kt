@@ -52,6 +52,9 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         internal set
     var askSaveName by mutableStateOf(false)
     var selectedEntryName by mutableStateOf<String?>(null)
+
+    /** The name a generated password was just saved under; the app shows it once in a snackbar. */
+    var savedNotice by mutableStateOf<String?>(null)
         internal set
     internal var generationJob: kotlinx.coroutines.Job? = null
     internal var generationVersion = 0
@@ -862,7 +865,8 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         val item = SavedPassword(name = label, password = current, created = now, modified = now)
         replace({
             name = ""
-            text(R.string.saved)
+            savedNotice = item.name
+            text(R.string.saved_as, item.name)
         }) { items -> Vault.addEntry(items, item) }
     }
 

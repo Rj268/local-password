@@ -42,6 +42,9 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -297,6 +300,23 @@ private fun LocalPasswordContent(model: PasswordModel) {
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    val snackbar = remember { SnackbarHostState() }
+    val savedName = model.savedNotice
+    LaunchedEffect(savedName) {
+        if (savedName == null) return@LaunchedEffect
+        val result = snackbar.showSnackbar(
+            message = context.getString(R.string.saved_as, savedName),
+            actionLabel = context.getString(R.string.view),
+            withDismissAction = true,
+            duration = SnackbarDuration.Long
+        )
+        model.savedNotice = null
+        if (result == SnackbarResult.ActionPerformed) {
+            model.section = "saved"
+            model.openEntry(savedName)
+        }
+    }
+
     Surface(modifier = Modifier.fillMaxSize(), color = page) {
         if (model.appLocked) {
             AppLockPane(model, ink, muted)
@@ -304,7 +324,7 @@ private fun LocalPasswordContent(model: PasswordModel) {
             AppShell(model.section, onSectionChange = {
                 model.closeEntry()
                 model.section = it
-            }, detailKey = model.selectedEntryName) {
+            }, detailKey = model.selectedEntryName, snackbarHostState = snackbar) {
                 if (model.section == "create") {
                     CreatePane(model, onJoinDevices = launchJoin)
                 } else if (model.section == "saved") {
