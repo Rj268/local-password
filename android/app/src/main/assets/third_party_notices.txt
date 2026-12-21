@@ -18,7 +18,8 @@ Apache License, Version 2.0 (full text at the end):
   androidx.biometric:biometric
   androidx.fragment:fragment-ktx
   androidx.credentials:credentials
-  androidx.credentials.providerevents:providerevents (and providerevents-play-services)
+  androidx.credentials.providerevents:providerevents
+  androidx.credentials.providerevents:providerevents-play-services
   Source: https://android.googlesource.com/platform/frameworks/support
 - Kotlin reflection library (org.jetbrains.kotlin:kotlin-reflect), required by
   the AndroidX credential transfer library.
