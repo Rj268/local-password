@@ -286,7 +286,13 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         set(value) {
             val opening = field == null && value != null
             field = value
-            if (opening) scheduleFolderSync()
+            if (opening) {
+                scheduleFolderSync()
+                // Lists Local Password as a source in other apps' "import from another
+                // password manager" screens, however the vault was opened (created, unlocked,
+                // imported). Before this ran only on unlock, so a new vault never showed up.
+                viewModelScope.launch { CredentialTransfer.register(getApplication()) }
+            }
         }
     internal val writer = VaultWriter(
         current = { opened },
@@ -559,7 +565,6 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                 rememberUnlockSecret(secret)
                 remindAboutBiometrics()
                 savePasskeyUses()
-                viewModelScope.launch { CredentialTransfer.register(getApplication()) }
                 val waiting = incomingBlob
                 if (waiting != null) {
                     status = text(R.string.unlocked)
