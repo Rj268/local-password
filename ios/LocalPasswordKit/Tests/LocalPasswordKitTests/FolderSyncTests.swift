@@ -31,8 +31,10 @@ final class FolderSyncTests: XCTestCase {
             let local = try (vector["local"]?.arrayValue ?? []).objects.map { try Entries.entry(from: $0) }
             let base = try vector["base"]?.objectValue.map { try copy(of: $0) }
             let peers = try (vector["peers"]?.arrayValue ?? []).objects.map { try copy(of: $0) }
+            let forget = (vector["forget"]?.objectValue ?? [:]).compactMapValues(\.stringValue)
             let result = try FolderSync.merge(local: local, base: base, peers: peers,
-                                              device: vector["device"]!.stringValue!, now: vector["now"]!.stringValue!)
+                                              device: vector["device"]!.stringValue!, now: vector["now"]!.stringValue!,
+                                              forget: forget)
             let expect = try XCTUnwrap(vector["expect"]?.objectValue)
             let items = try result.items.map { JSONValue.object(try FolderSync.entryJson($0)) }
             XCTAssertEqual(items, expect["items"]?.arrayValue, name)
@@ -43,7 +45,52 @@ final class FolderSyncTests: XCTestCase {
                 [result.added, result.updated, result.removed, result.conflicts, result.clamped].map(Int64.init),
                 ["added", "updated", "removed", "conflicts", "clamped"].map { expect[$0]?.intValue ?? -1 },
                 name)
+            XCTAssertEqual(JSONValue.object(result.copy.forgotten.mapValues { .string($0) }), expect["forgotten"], name)
         }
+    }
+
+    // MARK: Manage devices
+
+    func testARemovedDeviceIsDeletedEverywhereAndItsLoginsStay() throws {
+        let key = try opened()
+        let computer = Device([SavedPassword(name: "Email", password: "one", modified: stamp(1))], id("a"), key, folder)
+        let oldPhone = Device([SavedPassword(name: "Only on the old phone", password: "x", modified: stamp(2))], id("c"),
+                              key, folder)
+        let newPhone = Device([], id("d"), key, folder)
+        try computer.sync(1)
+        try oldPhone.sync(3)
+        try newPhone.sync(4)
+        let before = try computer.sync(5)
+        XCTAssertEqual(before.devices, 2)
+        XCTAssertEqual(before.peers.first?.kind, "iphone")
+
+        let outcome = try FolderSync.sync(store: computer.store, settings: computer.settings, opened: key,
+                                          local: computer.items, now: stamp(6), forget: [id("c"): stamp(6)])
+        computer.settings = outcome.settings
+        if let changed = outcome.items { computer.items = changed }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: folder.appendingPathComponent(FolderSync.fileName(id("c"))).path))
+        XCTAssertEqual(outcome.peers.map(\.device), [id("d")])
+        XCTAssertEqual(outcome.devices, 1)
+        XCTAssertNotNil(computer.entry("Only on the old phone"))
+        XCTAssertEqual(try newPhone.sync(7).devices, 1)
+
+        // Still in use: its next change brings it back.
+        oldPhone.items.append(SavedPassword(name: "New", password: "y", modified: stamp(8)))
+        try oldPhone.sync(9)
+        XCTAssertEqual(try computer.sync(10).devices, 2)
+    }
+
+    func testCopiesRoundTripKindAndRemovalsAndIgnoreUnknownKinds() throws {
+        let copy = DeviceCopy(device: id("a"), written: stamp(1), entries: [], deleted: [:], kind: "ipad",
+                              forgotten: [id("c"): stamp(1)])
+        XCTAssertEqual(try FolderSync.decode(try FolderSync.encode(copy)), copy)
+        var odd = copy
+        odd.kind = "toaster"
+        XCTAssertEqual(try FolderSync.decode(try FolderSync.encode(odd)).kind, "")
+        var plain = copy
+        plain.kind = ""
+        plain.forgotten = [:]
+        XCTAssertFalse(String(decoding: try FolderSync.encode(plain), as: UTF8.self).contains("forgotten"))
     }
 
     func testOpensAndMergesACopyWrittenByTheComputer() throws {

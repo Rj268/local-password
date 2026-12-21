@@ -306,12 +306,16 @@ private suspend fun PasswordModel.syncFolder() {
     folderSyncing = true
     try {
         val store = folderStore(settings)
+        val forget = pendingForget.toMap()
         val outcome = writer.sync { open ->
-            val result = FolderSync.sync(store, settings, open, open.items)
+            val result = FolderSync.sync(store, settings, open, open.items, forget = forget)
             result.items to result
         } ?: return
         if (folderSettings.folder != settings.folder) return
         storeFolderSettings(outcome.settings)
+        // The removals are now in this phone's published copy.
+        for ((device, removed) in forget) if (pendingForget[device] == removed) pendingForget.remove(device)
+        syncPeers = outcome.peers
         // The first sync makes this phone's device ID, which Sync over Wi-Fi needs to start.
         startWifiSyncIfOn()
         if (outcome.wrote) pokeWifiSync()
@@ -409,6 +413,41 @@ fun PasswordModel.syncNow() {
     folderSoonJob?.cancel()
     viewModelScope.launch { syncFolder() }
     scheduleFolderSync()
+}
+
+/** "iPhone · 3f9a": the kind of device and the start of its random ID. */
+fun PasswordModel.deviceTitle(device: String, kind: String): String {
+    val name = when (kind) {
+        "windows" -> text(R.string.device_kind_windows)
+        "mac" -> text(R.string.device_kind_mac)
+        "linux" -> text(R.string.device_kind_linux)
+        "android" -> text(R.string.device_kind_android)
+        "iphone" -> text(R.string.device_kind_iphone)
+        "ipad" -> text(R.string.device_kind_ipad)
+        else -> text(R.string.device_kind_unknown)
+    }
+    return text(R.string.device_title, name, device.take(4))
+}
+
+/** The other devices to list in Manage devices: those the last sync read, less any just removed. */
+val PasswordModel.knownDevices: List<PeerDevice>
+    get() = syncPeers.orEmpty().filter { it.device !in pendingForget }
+
+fun PasswordModel.openDevices() {
+    devicesNote = ""
+    showDevices = true
+}
+
+/**
+ * Removes a device this vault no longer syncs with. Its copy is merged one last time and
+ * deleted here; the removal goes into this phone's copy, so the other devices drop it too.
+ */
+fun PasswordModel.removeDevice(peer: PeerDevice) {
+    removingDevice = null
+    pendingForget[peer.device] = maxOf(Vault.utcNow(), peer.written)
+    syncPeers = syncPeers.orEmpty().filter { it.device != peer.device }
+    devicesNote = text(R.string.device_removed, deviceTitle(peer.device, peer.kind))
+    syncNow()
 }
 
 fun PasswordModel.turnOffSync() {

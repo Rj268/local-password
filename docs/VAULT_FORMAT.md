@@ -166,6 +166,23 @@ clock plus 10 minutes as that bound, and writes the lowered time, so a device
 whose clock runs ahead cannot win every later edit. Files larger than 32 MiB
 are not read.
 
+From 1.39.0 a copy may also hold two optional fields, which older versions
+ignore:
+
+- `"kind"`: the kind of device that wrote it, one of `windows`, `mac`,
+  `linux`, `android`, `iphone` or `ipad`. **Manage devices** shows it with the
+  first four characters of the device ID, such as "iPhone · 3f9a". Nothing
+  else about the device is stored, not even its name.
+- `"forgotten"`: a list of `{"device": <device ID>, "forgotten": <time>}`,
+  the devices removed with **Manage devices**. Every device merges these lists,
+  keeps the newest time for each device (for 180 days, at most 256 devices,
+  never itself) and passes them on in its own copy. A copy written no later
+  than its device's time is merged one last time, so nothing only it held is
+  lost, and then its file is deleted and it is not counted or fetched over
+  Wi-Fi again. A copy written later brings the device back, so removing a
+  device that is still in use only hides it until its next change. To stop a
+  lost device from syncing, change the passphrase.
+
 ## Size limits
 
 The format sets no maximum number of entries, but every save rewrites and

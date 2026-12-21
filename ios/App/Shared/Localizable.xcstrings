@@ -4750,6 +4750,176 @@
           }
         }
       }
+    },
+    "Manage devices" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Administrar dispositivos"
+          }
+        }
+      }
+    },
+    "Windows computer" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Equipo con Windows"
+          }
+        }
+      }
+    },
+    "Linux computer" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Equipo con Linux"
+          }
+        }
+      }
+    },
+    "Android device" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dispositivo Android"
+          }
+        }
+      }
+    },
+    "Device" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dispositivo"
+          }
+        }
+      }
+    },
+    "This device, where you are now" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este dispositivo, donde estás ahora"
+          }
+        }
+      }
+    },
+    "Remove" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar"
+          }
+        }
+      }
+    },
+    "Remove %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar %@"
+          }
+        }
+      }
+    },
+    "Remove %@?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Eliminar %@?"
+          }
+        }
+      }
+    },
+    "The devices this vault syncs with. Remove one you no longer use, such as a phone you reset or reinstalled. Your passwords stay. Your other devices drop it the next time they sync." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los dispositivos con los que se sincroniza esta bóveda. Elimina uno que ya no uses, como un teléfono que restableciste o en el que reinstalaste la app. Tus contraseñas se quedan. Tus otros dispositivos lo quitan la próxima vez que se sincronicen."
+          }
+        }
+      }
+    },
+    "%@ was removed. Your other devices drop it the next time they sync." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se eliminó %@. Tus otros dispositivos lo quitan la próxima vez que se sincronicen."
+          }
+        }
+      }
+    },
+    "Its copy is deleted from this iPhone, and your other devices drop it the next time they sync. Your passwords stay. If that device is still in use, it comes back after its next change. To stop a lost device from syncing, change your passphrase." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Su copia se borra de este iPhone y tus otros dispositivos la quitan la próxima vez que se sincronicen. Tus contraseñas se quedan. Si ese dispositivo aún se usa, vuelve a aparecer después de su próximo cambio. Para que un dispositivo perdido deje de sincronizarse, cambia tu frase de contraseña."
+          }
+        }
+      }
+    },
+    "Sync is off. Turn on Sync over Wi-Fi or choose a sync folder to sync with your other devices." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La sincronización está desactivada. Activa Sincronizar por Wi-Fi o elige una carpeta de sincronización para sincronizar con tus otros dispositivos."
+          }
+        }
+      }
+    },
+    "Sync has not run yet since this vault was unlocked. Check again in a moment." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La sincronización aún no se ha ejecutado desde que se desbloqueó esta bóveda. Vuelve a mirar en un momento."
+          }
+        }
+      }
+    },
+    "No other device has synced with this vault yet." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ningún otro dispositivo se ha sincronizado aún con esta bóveda."
+          }
+        }
+      }
+    },
+    "Last change: unknown" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Último cambio: desconocido"
+          }
+        }
+      }
+    },
+    "Last change %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Último cambio: %@"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

@@ -74,10 +74,15 @@ data class WifiSyncStatus(val running: Boolean = false, val devices: Int = 0, va
 
 /** The device copies in the private folder, with their written stamps. */
 class WifiCopyStore(val directory: File, private val opened: OpenVault, val device: String) {
-    private data class Cached(val modified: Long, val size: Long, val held: HeldCopy)
+    private data class Cached(val modified: Long, val size: Long, val held: HeldCopy, val forgotten: Map<String, String>)
 
     private val cache = ConcurrentHashMap<String, Cached>()
     private val writeLock = Any()
+
+    /** Devices removed with Manage devices, from this device's own copy. */
+    @Volatile
+    var forgotten: Map<String, String> = emptyMap()
+        private set
 
     /** Every readable copy here: this device's own and the other devices'. */
     fun held(): List<HeldCopy> {
@@ -90,18 +95,23 @@ class WifiCopyStore(val directory: File, private val opened: OpenVault, val devi
             val file = File(directory, name)
             val modified = file.lastModified()
             val size = file.length()
-            val cached = cache[device]
-            if (cached != null && cached.modified == modified && cached.size == size) {
-                out += cached.held
-                continue
+            var cached = cache[device]
+            if (cached == null || cached.modified != modified || cached.size != size) {
+                val blob = read(device) ?: continue
+                val copy = WifiSyncProtocol.acceptCopy(blob, opened, device, null) ?: continue
+                cached = Cached(modified, size, HeldCopy(device, copy.written, WifiSyncProtocol.sha256Hex(blob)), copy.forgotten)
+                cache[device] = cached
             }
-            val blob = read(device) ?: continue
-            val copy = WifiSyncProtocol.acceptCopy(blob, opened, device, null) ?: continue
-            val held = HeldCopy(device, copy.written, WifiSyncProtocol.sha256Hex(blob))
-            cache[device] = Cached(modified, size, held)
-            out += held
+            if (device == this.device) forgotten = cached.forgotten
+            out += cached.held
         }
-        return out
+        // A removed device's copy is not passed on, even before the next merge deletes it.
+        return out.filterNot { isForgotten(it.device, it.written) }
+    }
+
+    fun isForgotten(device: String, written: String): Boolean {
+        val removed = forgotten[device] ?: return false
+        return device != this.device && written <= removed
     }
 
     fun read(device: String): ByteArray? = DirectorySyncStore(directory).read(FolderSync.fileName(device), WifiSyncProtocol.MAX_COPY_BYTES)
@@ -118,7 +128,8 @@ class WifiCopyStore(val directory: File, private val opened: OpenVault, val devi
     fun take(device: String, blob: ByteArray): Boolean {
         if (device == this.device || blob.isEmpty()) return false
         val current = held().firstOrNull { it.device == device }
-        if (WifiSyncProtocol.acceptCopy(blob, opened, device, current) == null) return false
+        val copy = WifiSyncProtocol.acceptCopy(blob, opened, device, current) ?: return false
+        if (isForgotten(device, copy.written)) return false
         synchronized(writeLock) {
             directory.mkdirs()
             DirectorySyncStore(directory).write(FolderSync.fileName(device), blob)
@@ -198,18 +209,22 @@ object WifiSession {
         }
 
         val mine = store.held()
+
+        // Removed devices' old copies are not asked for. A newer copy brings the device back.
+        fun listed(theirs: List<HeldCopy>): List<HeldCopy> = theirs.filterNot { store.isForgotten(it.device, it.written) }
+
         if (initiator) {
             conn.send(link.sealRecord(WifiSyncProtocol.RECORD_INVENTORY, WifiSyncProtocol.encodeInventory(mine)))
             val theirs = WifiSyncProtocol.decodeInventory(expect(WifiSyncProtocol.RECORD_INVENTORY))
             val asked = WifiSyncProtocol.decodeWant(expect(WifiSyncProtocol.RECORD_WANT), mine)
-            val wanted = WifiSyncProtocol.wanted(mine, theirs, store.device)
+            val wanted = WifiSyncProtocol.wanted(mine, listed(theirs), store.device)
             conn.send(link.sealRecord(WifiSyncProtocol.RECORD_WANT, WifiSyncProtocol.encodeWant(wanted)))
             sendCopies(asked, mine)
             return receiveCopies(wanted)
         }
         // The responder sends nothing until the initiator's first record has opened.
         val theirs = WifiSyncProtocol.decodeInventory(expect(WifiSyncProtocol.RECORD_INVENTORY))
-        val wanted = WifiSyncProtocol.wanted(mine, theirs, store.device)
+        val wanted = WifiSyncProtocol.wanted(mine, listed(theirs), store.device)
         conn.send(link.sealRecord(WifiSyncProtocol.RECORD_INVENTORY, WifiSyncProtocol.encodeInventory(mine)))
         conn.send(link.sealRecord(WifiSyncProtocol.RECORD_WANT, WifiSyncProtocol.encodeWant(wanted)))
         val asked = WifiSyncProtocol.decodeWant(expect(WifiSyncProtocol.RECORD_WANT), mine)

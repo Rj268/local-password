@@ -798,4 +798,21 @@
     <string name="joined_wifi_sync_on">Este teléfono se unió a tus otros dispositivos. La sincronización por Wi-Fi está activada.</string>
     <string name="vault_no_device_waiting_to_add">Ningún dispositivo está esperando para agregar este. En un dispositivo que tenga tu bóveda, elige Agregar un dispositivo, déjalo abierto y comprueba que ambos estén en la misma red Wi-Fi.</string>
     <string name="vault_cannot_look_for_others">Este dispositivo no puede buscar otros en la red. Usa Recibir bóveda y escribe la dirección.</string>
+    <string name="manage_devices">Administrar dispositivos</string>
+    <string name="manage_devices_description">Los dispositivos con los que se sincroniza esta bóveda. Elimina uno que ya no uses, como un teléfono que restableciste o en el que reinstalaste la app. Tus contraseñas se quedan. Tus otros dispositivos lo quitan la próxima vez que se sincronicen.</string>
+    <string name="device_kind_windows">Equipo con Windows</string>
+    <string name="device_kind_linux">Equipo con Linux</string>
+    <string name="device_kind_android">Dispositivo Android</string>
+    <string name="device_kind_unknown">Dispositivo</string>
+    <string name="this_device_title">Este dispositivo · %1$s</string>
+    <string name="where_you_are_now">Donde estás ahora</string>
+    <string name="remove_device_action">Eliminar %1$s</string>
+    <string name="devices_sync_off">La sincronización está desactivada. Activa Sincronizar por Wi-Fi o elige una carpeta de sincronización para sincronizar con tus otros dispositivos.</string>
+    <string name="devices_sync_not_run">La sincronización aún no se ha ejecutado desde que se desbloqueó esta bóveda. Vuelve a mirar en un momento.</string>
+    <string name="devices_none_yet">Ningún otro dispositivo se ha sincronizado aún con esta bóveda.</string>
+    <string name="last_change">Último cambio: %1$s</string>
+    <string name="last_change_unknown">Último cambio: desconocido</string>
+    <string name="remove_device_title">¿Eliminar %1$s?</string>
+    <string name="remove_device_body">Su copia se borra de este dispositivo y tus otros dispositivos la quitan la próxima vez que se sincronicen. Tus contraseñas se quedan. Si ese dispositivo aún se usa, vuelve a aparecer después de su próximo cambio. Para que un dispositivo perdido deje de sincronizarse, cambia tu frase de contraseña.</string>
+    <string name="device_removed">Se eliminó %1$s. Tus otros dispositivos lo quitan la próxima vez que se sincronicen.</string>
 </resources>

@@ -69,6 +69,7 @@ class Peer:
 class _Cached:
     stamp: tuple[int, int]
     held: protocol.Held
+    forgotten: dict[str, str]
 
 
 class CopyStore:
@@ -79,6 +80,8 @@ class CopyStore:
         self.material = material
         self.device = device
         self._cache: dict[str, _Cached] = {}
+        # Devices removed with Manage devices, from this device's own copy.
+        self.forgotten: dict[str, str] = {}
         self._lock = threading.Lock()
         self._write_lock = threading.Lock()
 
@@ -105,18 +108,23 @@ class CopyStore:
             stamp = (info.st_mtime_ns, info.st_size)
             with self._lock:
                 cached = self._cache.get(device)
-            if cached is not None and cached.stamp == stamp:
-                out.append(cached.held)
-                continue
-            blob = self.read(device)
-            copy = None if blob is None else protocol.accept_copy(blob, self.material, device, None)
-            if copy is None or blob is None:
-                continue
-            held = protocol.Held(device, copy.written, protocol.sha256_hex(blob))
-            with self._lock:
-                self._cache[device] = _Cached(stamp, held)
-            out.append(held)
-        return out
+            if cached is None or cached.stamp != stamp:
+                blob = self.read(device)
+                copy = None if blob is None else protocol.accept_copy(blob, self.material, device, None)
+                if copy is None or blob is None:
+                    continue
+                cached = _Cached(stamp, protocol.Held(device, copy.written, protocol.sha256_hex(blob)), copy.forgotten)
+                with self._lock:
+                    self._cache[device] = cached
+            if device == self.device:
+                self.forgotten = dict(cached.forgotten)
+            out.append(cached.held)
+        # A removed device's copy is not passed on, even before the next merge deletes it.
+        return [held for held in out if not self.is_forgotten(held.device, held.written)]
+
+    def is_forgotten(self, device: str, written: str) -> bool:
+        when = self.forgotten.get(device)
+        return device != self.device and when is not None and written <= when
 
     def read(self, device: str) -> bytes | None:
         try:
@@ -139,7 +147,8 @@ class CopyStore:
         if device == self.device or not blob:
             return False
         current = next((copy for copy in self.held() if copy.device == device), None)
-        if protocol.accept_copy(blob, self.material, device, current) is None:
+        copy = protocol.accept_copy(blob, self.material, device, current)
+        if copy is None or self.is_forgotten(device, copy.written):
             return False
         with self._write_lock:
             self.folder.mkdir(parents=True, exist_ok=True)
@@ -213,17 +222,22 @@ def run_session(sock: socket.socket, initiator: bool, key: bytes, store: CopySto
         conn.send(link.seal_record(protocol.RECORD_DONE, b""))
 
     mine = store.held()
+
+    def listed(theirs: list[protocol.Held]) -> list[protocol.Held]:
+        # Removed devices' old copies are not asked for. A newer copy brings the device back.
+        return [copy for copy in theirs if not store.is_forgotten(copy.device, copy.written)]
+
     if initiator:
         conn.send(link.seal_record(protocol.RECORD_INVENTORY, protocol.encode_inventory(mine)))
         theirs = protocol.decode_inventory(expect(protocol.RECORD_INVENTORY))
         asked = protocol.decode_want(expect(protocol.RECORD_WANT), mine)
-        wanted = protocol.wanted(mine, theirs, store.device)
+        wanted = protocol.wanted(mine, listed(theirs), store.device)
         conn.send(link.seal_record(protocol.RECORD_WANT, protocol.encode_want(wanted)))
         send_copies(asked, mine)
         return receive_copies(wanted)
     # The responder sends nothing until the initiator's first record has opened.
     theirs = protocol.decode_inventory(expect(protocol.RECORD_INVENTORY))
-    wanted = protocol.wanted(mine, theirs, store.device)
+    wanted = protocol.wanted(mine, listed(theirs), store.device)
     conn.send(link.seal_record(protocol.RECORD_INVENTORY, protocol.encode_inventory(mine)))
     conn.send(link.seal_record(protocol.RECORD_WANT, protocol.encode_want(wanted)))
     asked = protocol.decode_want(expect(protocol.RECORD_WANT), mine)

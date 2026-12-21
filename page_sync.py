@@ -332,10 +332,12 @@ class SyncPage:
         key = self.vault_key
         local = list(self.saved)
         cache = self._peer_cache
+        forget = dict(self._pending_forget)
 
         def work() -> tuple[folder_sync.SyncPlan | None, str]:
             try:
-                return folder_sync.plan_sync(Path(settings.folder), settings, key, local, cache=cache), ""
+                plan = folder_sync.plan_sync(Path(settings.folder), settings, key, local, cache=cache, forget=forget)
+                return plan, ""
             except ValueError as exc:
                 return None, str(exc)
             except OSError:
@@ -351,7 +353,10 @@ class SyncPage:
                 GLib.timeout_add(500, lambda: apply(result))  # Apply once the dialog has closed.
                 return False
             try:
-                self._apply_folder_sync(settings, key, local, *result)
+                if self._apply_folder_sync(settings, key, local, *result):
+                    for device, when in forget.items():
+                        if self._pending_forget.get(device) == when:
+                            del self._pending_forget[device]  # Now in this device's published copy.
             finally:
                 self._folder_syncing = False
             return False
@@ -376,18 +381,19 @@ class SyncPage:
         local: list[SavedPassword],
         plan: folder_sync.SyncPlan | None,
         problem: str,
-    ) -> None:
+    ) -> bool:
+        """Save and publish a finished merge. True when this device's copy is now published."""
         if self.vault_key is not key or self.folder_settings != settings:
             # Locked, rekeyed or sync settings changed while the worker ran. Nothing
             # was written, so the folder and the settings still agree.
-            return
+            return False
         if plan is None:
             self._folder_note(problem)
-            return
+            return False
         if self.saved != local:
             # Edited here while the worker ran: merge again with the edit.
             self._schedule_folder_sync()
-            return
+            return False
         items = plan.outcome.items
         if items is not None:
             # Save the merged list before publishing it, so a failed save leaves this
@@ -397,10 +403,10 @@ class SyncPage:
                 self._commit_vault(items)
             except VaultChangedError as exc:
                 self._folder_note(str(exc))
-                return
+                return False
             except (OSError, ValueError):
                 self._folder_note(_("Could not save the synced passwords on this computer."))
-                return
+                return False
             self.saved = items
             names = {item.name for item in items}
             self.revealed_names &= names
@@ -412,7 +418,7 @@ class SyncPage:
             outcome = folder_sync.publish_sync(plan)
         except OSError:
             self._folder_note(_("Could not write to the sync folder. Check that it still exists and is writable."))
-            return
+            return False
         self._store_folder_settings(outcome.settings)
         self.folder_outcome = outcome
         service = getattr(self, "_wifi_service", None)
@@ -431,6 +437,10 @@ class SyncPage:
             )
         self._folder_note(self._folder_summary(outcome))
         self._show_folder_settings()
+        refresh = getattr(self, "_devices_refresh", None)
+        if refresh is not None:
+            refresh()
+        return True
 
     def on_choose_sync_folder(self, *_args) -> None:
         self._note_activity()
@@ -567,6 +577,163 @@ class SyncPage:
         button = getattr(self, "wifi_sync_button", None)
         if button is not None and not button.get_active():
             button.set_active(True)
+
+    # Manage devices: the other devices whose copies this vault syncs with.
+
+    @staticmethod
+    def device_title(device: str, kind: str) -> str:
+        names = {
+            "windows": _("Windows computer"),
+            "mac": _("Mac"),
+            "linux": _("Linux computer"),
+            "android": _("Android device"),
+            "iphone": _("iPhone"),
+            "ipad": _("iPad"),
+        }
+        return _("{kind} · {id}").format(kind=names.get(kind, _("Device")), id=device[:4])
+
+    def _known_devices(self) -> list[folder_sync.PeerDevice]:
+        outcome = self.folder_outcome
+        if outcome is None:
+            return []
+        return [peer for peer in outcome.peers if peer.device not in self._pending_forget]
+
+    def on_manage_devices(self, *_args) -> None:
+        """List the other devices this vault syncs with, each with Remove."""
+        self._note_activity()
+        from gi.repository import GLib
+
+        gtk = self.gtk
+        dialog = gtk.Dialog(title=_("Manage devices"), transient_for=self.window, modal=True)
+        self._match_dialog(dialog)
+        dialog.add_button(_("Close"), gtk.ResponseType.CLOSE)
+        dialog.set_default_size(460, -1)
+        content = dialog.get_content_area()
+        content.set_spacing(10)
+        for setter in (content.set_margin_top, content.set_margin_bottom, content.set_margin_start, content.set_margin_end):
+            setter(16)
+        intro = gtk.Label(
+            label=_(
+                "The devices this vault syncs with. Remove one you no longer use, such as a phone you reset "
+                "or reinstalled. Your passwords stay. Your other devices drop it the next time they sync."
+            ),
+            xalign=0,
+        )
+        intro.set_line_wrap(True)
+        intro.set_max_width_chars(52)
+        intro.get_style_context().add_class("hint")
+        content.pack_start(intro, False, False, 0)
+        rows = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=12)
+        content.pack_start(rows, False, False, 0)
+        note = gtk.Label(label="", xalign=0)
+        note.set_line_wrap(True)
+        note.set_max_width_chars(52)
+        note.get_style_context().add_class("hint")
+        content.pack_start(note, False, False, 0)
+
+        def row(title: str, detail: str, device: folder_sync.PeerDevice | None):
+            line = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=12)
+            text = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=2)
+            name = gtk.Label(xalign=0)
+            bold = f"<b>{GLib.markup_escape_text(title)}</b>"
+            name.set_markup(bold)
+            text.pack_start(name, False, False, 0)
+            when = gtk.Label(label=detail, xalign=0)
+            when.set_line_wrap(True)
+            when.get_style_context().add_class("hint")
+            text.pack_start(when, False, False, 0)
+            line.pack_start(text, True, True, 0)
+            if device is not None:
+                remove = gtk.Button(label=_("Remove"))
+                remove.get_style_context().add_class("secondary")
+                remove.set_valign(gtk.Align.CENTER)
+                remove.set_tooltip_text(_("Remove {device} from this vault's devices").format(device=title))
+                remove.connect("clicked", lambda _button: self._remove_device(dialog, device, note))
+                line.pack_end(remove, False, False, 0)
+            rows.pack_start(line, False, False, 0)
+
+        def fill() -> None:
+            for child in rows.get_children():
+                rows.remove(child)
+                child.destroy()
+            device = self.folder_settings.device
+            row(
+                _("This computer · {kind}").format(kind=self.device_title(device, folder_sync.this_device_kind())),
+                _("Where you are now"),
+                None,
+            )
+            others = self._known_devices()
+            for peer in others:
+                row(self.device_title(peer.device, peer.kind), self._last_change(peer.written), peer)
+            if not self.folder_settings.folder:
+                empty = _("Sync is off. Turn on Sync over Wi-Fi or choose a sync folder to sync with your other devices.")
+            elif self.folder_outcome is None:
+                empty = _("Sync has not run yet since this vault was unlocked. Check again in a moment.")
+            elif not others:
+                empty = _("No other device has synced with this vault yet.")
+            else:
+                empty = ""
+            if empty:
+                label = gtk.Label(label=empty, xalign=0)
+                label.set_line_wrap(True)
+                label.set_max_width_chars(52)
+                label.get_style_context().add_class("hint")
+                rows.pack_start(label, False, False, 0)
+            rows.show_all()
+
+        fill()
+        self._devices_refresh = fill
+        dialog.show_all()
+        try:
+            dialog.run()
+        finally:
+            self._devices_refresh = None
+            dialog.destroy()
+
+    @staticmethod
+    def _last_change(written: str) -> str:
+        try:
+            moment = time.strptime(written, "%Y-%m-%dT%H:%M:%SZ")
+        except ValueError:
+            return _("Last change: unknown")
+        import calendar
+
+        local = time.localtime(calendar.timegm(moment))
+        return _("Last change {date}").format(date=time.strftime("%d %b %Y, %H:%M", local))
+
+    def _remove_device(self, parent, device: folder_sync.PeerDevice, note) -> None:
+        gtk = self.gtk
+        title = self.device_title(device.device, device.kind)
+        dialog = gtk.MessageDialog(
+            transient_for=parent,
+            modal=True,
+            message_type=gtk.MessageType.QUESTION,
+            buttons=gtk.ButtonsType.NONE,
+            text=_("Remove {device}?").format(device=title),
+        )
+        dialog.format_secondary_text(
+            _(
+                "Its copy is deleted from this computer, and your other devices drop it the next time they sync. "
+                "Your passwords stay. If that device is still in use, it comes back after its next change. "
+                "To stop a lost device from syncing, change your passphrase."
+            )
+        )
+        dialog.add_button(_("Cancel"), gtk.ResponseType.CANCEL)
+        remove = dialog.add_button(_("Remove"), gtk.ResponseType.OK)
+        remove.get_style_context().add_class("primary")
+        dialog.set_default_response(gtk.ResponseType.CANCEL)
+        self._match_dialog(dialog)
+        answer = dialog.run()
+        dialog.destroy()
+        if answer != gtk.ResponseType.OK:
+            return
+        from vault_model import utc_now
+
+        self._pending_forget[device.device] = max(utc_now(), device.written)
+        note.set_text(_("{device} was removed. Your other devices drop it the next time they sync.").format(device=title))
+        if self._devices_refresh is not None:
+            self._devices_refresh()
+        self.run_folder_sync(manual=True)
 
     def on_add_device(self, *_args) -> None:
         """Offer the vault to a new device that types the code, found without an address."""

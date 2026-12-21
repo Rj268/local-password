@@ -26,16 +26,37 @@ public struct DeviceCopy: Equatable {
     public var written: String
     public var entries: [StampedEntry]
     public var deleted: [String: String]
+    /// What kind of device wrote it ("iphone", "windows", ...; "" from older versions).
+    public var kind: String
+    /// Devices removed with Manage devices: device ID to when it was removed.
+    public var forgotten: [String: String]
 
-    public init(device: String, written: String, entries: [StampedEntry], deleted: [String: String]) {
+    public init(device: String, written: String, entries: [StampedEntry], deleted: [String: String],
+                kind: String = "", forgotten: [String: String] = [:]) {
         self.device = device
         self.written = written
         self.entries = entries
         self.deleted = deleted
+        self.kind = kind
+        self.forgotten = forgotten
     }
 
     func entry(named name: String) -> StampedEntry? {
         entries.first { $0.name == name }
+    }
+}
+
+/// Another device whose copy a sync read: for Manage devices.
+public struct PeerDevice: Equatable, Identifiable {
+    public var device: String
+    public var kind: String
+    public var written: String
+    public var id: String { device }
+
+    public init(device: String, kind: String, written: String) {
+        self.device = device
+        self.kind = kind
+        self.written = written
     }
 }
 
@@ -64,6 +85,7 @@ public struct SyncOutcome {
     public var wrote = false
     public var conflicts = 0
     public var clamped = 0
+    public var peers: [PeerDevice] = []
 }
 
 /// A new device's vault, made from the device copies in a sync folder.
@@ -132,6 +154,9 @@ public enum FolderSync {
     public static let deletionDays = 180
     public static let maxClockSkewMinutes = 10
     public static let maxDeletions = 5000
+    /// Devices removed with Manage devices, kept in each copy so every device drops them.
+    public static let maxForgotten = 256
+    public static let deviceKinds: Set<String> = ["windows", "mac", "linux", "android", "iphone", "ipad"]
     static let maxHistory = 5
     static let known: Set<String> = [
         "name", "password", "username", "url", "notes", "category", "favorite", "archived",
@@ -155,11 +180,56 @@ public enum FolderSync {
         Vault.randomBytes(8).map { String(format: "%02x", $0) }.joined()
     }
 
+    // MARK: Removed devices
+
+    /// The removed devices every copy lists, with this device's new removals; never this device.
+    public static func forgottenDevices(base: DeviceCopy?, peers: [DeviceCopy], device: String, now: String,
+                                        forget: [String: String] = [:]) throws -> [String: String] {
+        guard let nowDate = parseStamp(now) else { throw VaultError.invalid("The clock time is not valid.") }
+        let ceiling = formatStamp(nowDate.addingTimeInterval(TimeInterval(maxClockSkewMinutes * 60)))
+        let floor = formatStamp(nowDate.addingTimeInterval(-TimeInterval(deletionDays * 24 * 3600)))
+        var merged: [String: String] = [:]
+        for source in [base?.forgotten ?? [:]] + peers.map(\.forgotten) + [forget] {
+            for (other, stamp) in source {
+                let bounded = Ordering.less(ceiling, stamp) ? ceiling : stamp
+                if other != device && !Ordering.less(bounded, floor) && Ordering.less(merged[other] ?? "", bounded) {
+                    merged[other] = bounded
+                }
+            }
+        }
+        let newest = merged.sorted { left, right in
+            left.value != right.value ? Ordering.less(right.value, left.value) : Ordering.less(right.key, left.key)
+        }.prefix(maxForgotten)
+        return Dictionary(uniqueKeysWithValues: newest.map { ($0.key, $0.value) })
+    }
+
+    /// A copy written no later than its device was removed. A newer one brings the device back.
+    public static func isForgotten(_ copy: DeviceCopy, _ forgotten: [String: String]) -> Bool {
+        guard let removed = forgotten[copy.device] else { return false }
+        return !Ordering.less(removed, copy.written)
+    }
+
+    /// One row per device, with its newest copy (a sync app can leave conflicted copies).
+    public static func peerDevices(_ peers: [DeviceCopy]) -> [PeerDevice] {
+        var newest: [String: DeviceCopy] = [:]
+        for peer in peers {
+            if let current = newest[peer.device], !Ordering.less(current.written, peer.written) { continue }
+            newest[peer.device] = peer
+        }
+        return newest.values.sorted { left, right in
+            left.written != right.written ? Ordering.less(right.written, left.written) : Ordering.less(right.device, left.device)
+        }.map { PeerDevice(device: $0.device, kind: $0.kind, written: $0.written) }
+    }
+
     // MARK: Merge
 
+    /// Merges this device's list with the other devices' copies. Devices removed with Manage
+    /// devices (`forget`, or listed in any copy) go into this device's copy; their copies are
+    /// still merged this once, so nothing only they held is lost.
     public static func merge(local: [SavedPassword], base: DeviceCopy?, peers: [DeviceCopy], device: String,
-                             now: String) throws -> SyncMerge {
+                             now: String, kind: String = "", forget: [String: String] = [:]) throws -> SyncMerge {
         guard let nowDate = parseStamp(now) else { throw VaultError.invalid("The clock time is not valid.") }
+        let forgotten = try forgottenDevices(base: base, peers: peers, device: device, now: now, forget: forget)
         // A stamp later than this clock plus the limit is read, and published, as that bound,
         // so a device whose clock runs ahead cannot win every later edit.
         let ceiling = formatStamp(nowDate.addingTimeInterval(TimeInterval(maxClockSkewMinutes * 60)))
@@ -259,7 +329,7 @@ public enum FolderSync {
             items: items,
             copy: DeviceCopy(device: device, written: now,
                              entries: published.pairs.map { StampedEntry(name: $0.0, entry: $0.1.entry, stamp: $0.1.stamp) },
-                             deleted: keptDeleted)
+                             deleted: keptDeleted, kind: kind, forgotten: forgotten)
         )
         result.added = names.filter { localJson[$0] == nil }.count
         result.removed = localJson.keys.filter { !names.contains($0) }.count
@@ -349,15 +419,21 @@ public enum FolderSync {
         let deleted = copy.deleted.sorted { left, right in
             left.value != right.value ? Ordering.less(right.value, left.value) : Ordering.less(right.key, left.key)
         }
-        let object: JSONValue = .object([
+        var fields: [String: JSONValue] = [
             "format": .string(format),
             "version": .int(passkeyOnly ? passkeyVersion : version),
             "device": .string(copy.device),
             "written": .string(copy.written),
             "entries": .array(copy.entries.map { .object(["changed": .string($0.stamp), "entry": .object($0.entry)]) }),
             "deleted": .array(deleted.map { .object(["name": .string($0.key), "deleted": .string($0.value)]) }),
-        ])
-        return Array(try JSONSerialization.data(withJSONObject: object.any, options: [.sortedKeys]))
+        ]
+        // Optional fields: older versions ignore them.
+        if !copy.kind.isEmpty { fields["kind"] = .string(copy.kind) }
+        if !copy.forgotten.isEmpty {
+            let removed = copy.forgotten.sorted { Ordering.less($0.key, $1.key) }
+            fields["forgotten"] = .array(removed.map { .object(["device": .string($0.key), "forgotten": .string($0.value)]) })
+        }
+        return Array(try JSONSerialization.data(withJSONObject: JSONValue.object(fields).any, options: [.sortedKeys]))
     }
 
     public static func decode(_ raw: [UInt8]) throws -> DeviceCopy {
@@ -385,7 +461,20 @@ public enum FolderSync {
                   let when = object["deleted"]?.stringValue else { throw damaged }
             deleted[name] = Ordering.later(deleted[name] ?? "", when)
         }
-        return DeviceCopy(device: device, written: written, entries: entries, deleted: deleted)
+        let kind = data["kind"]?.stringValue.flatMap { deviceKinds.contains($0) ? $0 : nil } ?? ""
+        var forgotten: [String: String] = [:]
+        if let value = data["forgotten"] {
+            guard let rows = value.arrayValue else { throw damaged }
+            for row in rows {
+                guard let object = row.objectValue, let other = object["device"]?.stringValue,
+                      let when = object["forgotten"]?.stringValue else { throw damaged }
+                if other.range(of: "^[0-9a-f]{16}$", options: .regularExpression) != nil,
+                   when.range(of: "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$", options: .regularExpression) != nil {
+                    forgotten[other] = Ordering.later(forgotten[other] ?? "", when)
+                }
+            }
+        }
+        return DeviceCopy(device: device, written: written, entries: entries, deleted: deleted, kind: kind, forgotten: forgotten)
     }
 
     // MARK: Sync
@@ -394,7 +483,8 @@ public enum FolderSync {
     /// The returned items are nil when nothing changed here. Copies sealed with another
     /// passphrase are counted, not read.
     public static func sync(store: SyncStore, settings: SyncSettings, opened: OpenVault, local: [SavedPassword],
-                            now: String = Edits.utcNow()) throws -> SyncOutcome {
+                            now: String = Edits.utcNow(), forget: [String: String] = [:],
+                            kind: String = "iphone") throws -> SyncOutcome {
         if opened.isReadOnly {
             throw VaultError.invalid("Unlock the vault and add a recovery key before syncing it.")
         }
@@ -424,6 +514,7 @@ public enum FolderSync {
         }
 
         var peers: [DeviceCopy] = []
+        var peerNames: [String] = []
         var otherPassphrase = 0
         var unreadable = 0
         for name in names where isDeviceFile(name) && name != ownName {
@@ -447,10 +538,14 @@ public enum FolderSync {
                 continue
             }
             peers.append(copy)
+            peerNames.append(name)
             if name == stale { staleMerged = true }
         }
 
-        let result = try merge(local: local, base: base, peers: peers, device: device, now: now)
+        let forgotten = try forgottenDevices(base: base, peers: peers, device: device, now: now, forget: forget)
+        let dropped = zip(peerNames, peers).filter { $0.0 != stale && isForgotten($0.1, forgotten) }.map(\.0)
+        let keptPeers = peers.filter { !isForgotten($0, forgotten) }
+        let result = try merge(local: local, base: base, peers: peers, device: device, now: now, kind: kind, forget: forget)
         let changedHere = result.added > 0 || result.updated > 0 || result.removed > 0
         var publish = true
         if let base {
@@ -468,17 +563,21 @@ public enum FolderSync {
         if let stale, staleMerged {
             try? store.delete(stale)
         }
+        for name in dropped {
+            try? store.delete(name)
+        }
         var outcome = SyncOutcome(items: changedHere ? result.items : nil,
                                   settings: SyncSettings(device: device, written: written))
         outcome.added = result.added
         outcome.updated = result.updated
         outcome.removed = result.removed
-        outcome.devices = peers.count
+        outcome.devices = Set(keptPeers.map(\.device)).count
         outcome.otherPassphrase = otherPassphrase
         outcome.unreadable = unreadable
         outcome.wrote = publish
         outcome.conflicts = result.conflicts
         outcome.clamped = result.clamped
+        outcome.peers = peerDevices(keptPeers)
         return outcome
     }
 

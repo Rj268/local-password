@@ -48,7 +48,15 @@ class FolderSyncTest {
             val name = case.getString("name")
             val base = case.optJSONObject("base")?.let { copyOf(it) }
             val peers = case.getJSONArray("peers").let { array -> (0 until array.length()).map { copyOf(array.getJSONObject(it)) } }
-            val result = FolderSync.merge(items(case.getJSONArray("local")), base, peers, case.getString("device"), case.getString("now"))
+            val forget = case.optJSONObject("forget")?.let { obj -> obj.keys().asSequence().associateWith { obj.getString(it) } }.orEmpty()
+            val result = FolderSync.merge(
+                items(case.getJSONArray("local")),
+                base,
+                peers,
+                case.getString("device"),
+                case.getString("now"),
+                forget = forget
+            )
             val expect = case.getJSONObject("expect")
             val actualItems = JSONArray().also { array -> result.items.forEach { array.put(Vault.entryJson(it)) } }
             assertEquals(canonical(expect.getJSONArray("items")), canonical(actualItems), name)
@@ -65,7 +73,53 @@ class FolderSyncTest {
                 result.conflicts to result.clamped,
                 name
             )
+            assertEquals(canonical(expect.getJSONObject("forgotten")), canonical(JSONObject(result.copy.forgotten)), name)
         }
+    }
+
+    @Test
+    fun aRemovedDeviceIsDeletedEverywhereAndItsLoginsStay() {
+        val key = opened()
+        val computer = Device(listOf(SavedPassword(name = "Email", password = "one", modified = stamp(1))), "a".repeat(16), key)
+        val oldPhone =
+            Device(listOf(SavedPassword(name = "Only on the old phone", password = "x", modified = stamp(2))), "c".repeat(16), key)
+        val newPhone = Device(emptyList(), "d".repeat(16), key)
+        computer.sync(1)
+        oldPhone.sync(3)
+        newPhone.sync(4)
+        assertEquals(2, computer.sync(5).devices)
+        assertEquals("android", computer.last!!.peers.first().kind)
+
+        val outcome = FolderSync.sync(
+            DirectorySyncStore(folder),
+            computer.settings,
+            key,
+            computer.items,
+            stamp(6),
+            forget = mapOf("c".repeat(16) to stamp(6))
+        )
+        computer.settings = outcome.settings
+        outcome.items?.let { computer.items = it }
+        assertFalse(File(folder, FolderSync.fileName("c".repeat(16))).exists())
+        assertEquals(listOf("d".repeat(16)), outcome.peers.map { it.device })
+        assertEquals(1, outcome.devices)
+        assertNotNull(computer.entry("Only on the old phone"))
+        assertEquals(1, newPhone.sync(7).devices)
+
+        // Still in use: its next change brings it back.
+        oldPhone.items = oldPhone.items + SavedPassword(name = "New", password = "y", modified = stamp(8))
+        oldPhone.sync(9)
+        assertEquals(2, computer.sync(10).devices)
+    }
+
+    @Test
+    fun copiesRoundTripKindAndRemovalsAndIgnoreUnknownKinds() {
+        val copy = DeviceCopy("a".repeat(16), stamp(1), emptyMap(), emptyMap(), "iphone", mapOf("c".repeat(16) to stamp(1)))
+        val back = FolderSync.decode(FolderSync.encode(copy))
+        assertEquals("iphone", back.kind)
+        assertEquals(copy.forgotten, back.forgotten)
+        assertEquals("", FolderSync.decode(FolderSync.encode(copy.copy(kind = "toaster"))).kind)
+        assertFalse(String(FolderSync.encode(copy.copy(kind = "", forgotten = emptyMap()))).contains("forgotten"))
     }
 
     @Test

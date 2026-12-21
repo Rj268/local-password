@@ -93,6 +93,8 @@ struct SettingsView: View {
                         .fileImporter(isPresented: $choosingFolder, allowedContentTypes: [.folder]) { result in
                             if case .success(let url) = result { model.chooseSyncFolder(url) }
                         }
+                    NavigationLink("Manage devices") { DevicesView() }
+                        .accessibilityIdentifier("openManageDevices")
                     if model.syncOn {
                         Button("Turn off sync", role: .destructive) { model.turnOffSync() }
                     }

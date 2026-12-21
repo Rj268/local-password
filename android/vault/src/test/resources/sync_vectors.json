@@ -48,7 +48,8 @@
     "updated": 0,
     "removed": 0,
     "conflicts": 0,
-    "clamped": 0
+    "clamped": 0,
+    "forgotten": {}
    }
   },
   {
@@ -121,7 +122,8 @@
     "updated": 1,
     "removed": 0,
     "conflicts": 0,
-    "clamped": 0
+    "clamped": 0,
+    "forgotten": {}
    }
   },
   {
@@ -174,7 +176,8 @@
     "updated": 0,
     "removed": 0,
     "conflicts": 0,
-    "clamped": 0
+    "clamped": 0,
+    "forgotten": {}
    }
   },
   {
@@ -249,7 +252,8 @@
     "updated": 1,
     "removed": 0,
     "conflicts": 0,
-    "clamped": 0
+    "clamped": 0,
+    "forgotten": {}
    }
   },
   {
@@ -310,7 +314,8 @@
     "updated": 0,
     "removed": 0,
     "conflicts": 0,
-    "clamped": 0
+    "clamped": 0,
+    "forgotten": {}
    }
   },
   {
@@ -371,7 +376,8 @@
     "updated": 0,
     "removed": 0,
     "conflicts": 0,
-    "clamped": 0
+    "clamped": 0,
+    "forgotten": {}
    }
   },
   {
@@ -432,7 +438,8 @@
     "updated": 0,
     "removed": 0,
     "conflicts": 0,
-    "clamped": 0
+    "clamped": 0,
+    "forgotten": {}
    }
   },
   {
@@ -493,7 +500,8 @@
     "updated": 0,
     "removed": 0,
     "conflicts": 0,
-    "clamped": 0
+    "clamped": 0,
+    "forgotten": {}
    }
   },
   {
@@ -542,7 +550,8 @@
     "updated": 0,
     "removed": 0,
     "conflicts": 0,
-    "clamped": 0
+    "clamped": 0,
+    "forgotten": {}
    }
   },
   {
@@ -594,7 +603,8 @@
     "updated": 0,
     "removed": 0,
     "conflicts": 0,
-    "clamped": 0
+    "clamped": 0,
+    "forgotten": {}
    }
   },
   {
@@ -665,7 +675,8 @@
     "updated": 1,
     "removed": 0,
     "conflicts": 0,
-    "clamped": 0
+    "clamped": 0,
+    "forgotten": {}
    }
   },
   {
@@ -732,7 +743,8 @@
     "updated": 1,
     "removed": 0,
     "conflicts": 1,
-    "clamped": 0
+    "clamped": 0,
+    "forgotten": {}
    }
   },
   {
@@ -767,7 +779,8 @@
     "updated": 0,
     "removed": 0,
     "conflicts": 0,
-    "clamped": 0
+    "clamped": 0,
+    "forgotten": {}
    }
   },
   {
@@ -880,7 +893,8 @@
     "updated": 0,
     "removed": 0,
     "conflicts": 0,
-    "clamped": 0
+    "clamped": 0,
+    "forgotten": {}
    }
   },
   {
@@ -948,7 +962,8 @@
     "updated": 0,
     "removed": 0,
     "conflicts": 0,
-    "clamped": 2
+    "clamped": 2,
+    "forgotten": {}
    }
   },
   {
@@ -1017,7 +1032,8 @@
     "updated": 1,
     "removed": 0,
     "conflicts": 1,
-    "clamped": 0
+    "clamped": 0,
+    "forgotten": {}
    }
   },
   {
@@ -1070,7 +1086,8 @@
     "updated": 0,
     "removed": 1,
     "conflicts": 1,
-    "clamped": 0
+    "clamped": 0,
+    "forgotten": {}
    }
   },
   {
@@ -1135,7 +1152,8 @@
     "updated": 0,
     "removed": 0,
     "conflicts": 0,
-    "clamped": 0
+    "clamped": 0,
+    "forgotten": {}
    }
   },
   {
@@ -1242,7 +1260,8 @@
     "updated": 1,
     "removed": 0,
     "conflicts": 1,
-    "clamped": 0
+    "clamped": 0,
+    "forgotten": {}
    }
   },
   {
@@ -1341,7 +1360,8 @@
     "updated": 1,
     "removed": 0,
     "conflicts": 1,
-    "clamped": 0
+    "clamped": 0,
+    "forgotten": {}
    }
   },
   {
@@ -1414,7 +1434,371 @@
     "updated": 0,
     "removed": 1,
     "conflicts": 0,
-    "clamped": 0
+    "clamped": 0,
+    "forgotten": {}
+   }
+  },
+  {
+   "name": "removed_device_is_merged_once_and_listed",
+   "note": "A device removed here (forget) is still merged this once, so its login is kept, and the removal goes into this device's copy.",
+   "now": "2026-12-01T09:00:00Z",
+   "device": "aaaaaaaaaaaaaaaa",
+   "local": [
+    {
+     "name": "Email",
+     "password": "one",
+     "created": "2026-12-01T01:00:00Z",
+     "modified": "2026-12-01T01:00:00Z"
+    }
+   ],
+   "base": {
+    "device": "aaaaaaaaaaaaaaaa",
+    "written": "2026-12-01T00:00:00Z",
+    "entries": [
+     {
+      "changed": "2026-12-01T02:00:00Z",
+      "entry": {
+       "name": "Email",
+       "password": "one",
+       "created": "2026-12-01T01:00:00Z",
+       "modified": "2026-12-01T01:00:00Z"
+      }
+     }
+    ],
+    "deleted": []
+   },
+   "peers": [
+    {
+     "device": "cccccccccccccccc",
+     "written": "2026-12-01T03:00:00Z",
+     "entries": [
+      {
+       "changed": "2026-12-01T02:00:00Z",
+       "entry": {
+        "name": "Email",
+        "password": "one",
+        "created": "2026-12-01T01:00:00Z",
+        "modified": "2026-12-01T01:00:00Z"
+       }
+      },
+      {
+       "changed": "2026-12-01T03:00:00Z",
+       "entry": {
+        "name": "Bank",
+        "password": "old",
+        "created": "2026-12-01T01:00:00Z",
+        "modified": "2026-12-01T01:00:00Z"
+       }
+      }
+     ],
+     "deleted": []
+    }
+   ],
+   "forget": {
+    "cccccccccccccccc": "2026-12-01T08:00:00Z"
+   },
+   "expect": {
+    "items": [
+     {
+      "name": "Email",
+      "password": "one",
+      "created": "2026-12-01T01:00:00Z",
+      "modified": "2026-12-01T01:00:00Z"
+     },
+     {
+      "name": "Bank",
+      "password": "old",
+      "created": "2026-12-01T01:00:00Z",
+      "modified": "2026-12-01T01:00:00Z"
+     }
+    ],
+    "stamps": {
+     "Email": "2026-12-01T02:00:00Z",
+     "Bank": "2026-12-01T03:00:00Z"
+    },
+    "deleted": {},
+    "added": 1,
+    "updated": 0,
+    "removed": 0,
+    "conflicts": 0,
+    "clamped": 0,
+    "forgotten": {
+     "cccccccccccccccc": "2026-12-01T08:00:00Z"
+    }
+   }
+  },
+  {
+   "name": "removal_from_another_device_spreads",
+   "note": "A peer's copy lists a removed device: the removal is passed on in this device's copy.",
+   "now": "2026-12-01T09:00:00Z",
+   "device": "aaaaaaaaaaaaaaaa",
+   "local": [
+    {
+     "name": "Email",
+     "password": "one",
+     "created": "2026-12-01T01:00:00Z",
+     "modified": "2026-12-01T01:00:00Z"
+    }
+   ],
+   "base": {
+    "device": "aaaaaaaaaaaaaaaa",
+    "written": "2026-12-01T00:00:00Z",
+    "entries": [
+     {
+      "changed": "2026-12-01T02:00:00Z",
+      "entry": {
+       "name": "Email",
+       "password": "one",
+       "created": "2026-12-01T01:00:00Z",
+       "modified": "2026-12-01T01:00:00Z"
+      }
+     }
+    ],
+    "deleted": []
+   },
+   "peers": [
+    {
+     "device": "bbbbbbbbbbbbbbbb",
+     "written": "2026-12-01T04:00:00Z",
+     "entries": [
+      {
+       "changed": "2026-12-01T02:00:00Z",
+       "entry": {
+        "name": "Email",
+        "password": "one",
+        "created": "2026-12-01T01:00:00Z",
+        "modified": "2026-12-01T01:00:00Z"
+       }
+      }
+     ],
+     "deleted": [],
+     "forgotten": [
+      {
+       "device": "cccccccccccccccc",
+       "forgotten": "2026-12-01T05:00:00Z"
+      }
+     ]
+    },
+    {
+     "device": "cccccccccccccccc",
+     "written": "2026-12-01T03:00:00Z",
+     "entries": [
+      {
+       "changed": "2026-12-01T02:00:00Z",
+       "entry": {
+        "name": "Email",
+        "password": "one",
+        "created": "2026-12-01T01:00:00Z",
+        "modified": "2026-12-01T01:00:00Z"
+       }
+      },
+      {
+       "changed": "2026-12-01T03:00:00Z",
+       "entry": {
+        "name": "Bank",
+        "password": "old",
+        "created": "2026-12-01T01:00:00Z",
+        "modified": "2026-12-01T01:00:00Z"
+       }
+      }
+     ],
+     "deleted": []
+    }
+   ],
+   "expect": {
+    "items": [
+     {
+      "name": "Email",
+      "password": "one",
+      "created": "2026-12-01T01:00:00Z",
+      "modified": "2026-12-01T01:00:00Z"
+     },
+     {
+      "name": "Bank",
+      "password": "old",
+      "created": "2026-12-01T01:00:00Z",
+      "modified": "2026-12-01T01:00:00Z"
+     }
+    ],
+    "stamps": {
+     "Email": "2026-12-01T02:00:00Z",
+     "Bank": "2026-12-01T03:00:00Z"
+    },
+    "deleted": {},
+    "added": 1,
+    "updated": 0,
+    "removed": 0,
+    "conflicts": 0,
+    "clamped": 0,
+    "forgotten": {
+     "cccccccccccccccc": "2026-12-01T05:00:00Z"
+    }
+   }
+  },
+  {
+   "name": "a_removed_device_that_writes_again_comes_back",
+   "note": "A copy written after the removal brings the device back; the removal is still listed.",
+   "now": "2026-12-01T09:00:00Z",
+   "device": "aaaaaaaaaaaaaaaa",
+   "local": [
+    {
+     "name": "Email",
+     "password": "one",
+     "created": "2026-12-01T01:00:00Z",
+     "modified": "2026-12-01T01:00:00Z"
+    }
+   ],
+   "base": {
+    "device": "aaaaaaaaaaaaaaaa",
+    "written": "2026-12-01T00:00:00Z",
+    "entries": [
+     {
+      "changed": "2026-12-01T02:00:00Z",
+      "entry": {
+       "name": "Email",
+       "password": "one",
+       "created": "2026-12-01T01:00:00Z",
+       "modified": "2026-12-01T01:00:00Z"
+      }
+     }
+    ],
+    "deleted": [],
+    "forgotten": [
+     {
+      "device": "dddddddddddddddd",
+      "forgotten": "2026-12-01T05:00:00Z"
+     }
+    ]
+   },
+   "peers": [
+    {
+     "device": "dddddddddddddddd",
+     "written": "2026-12-01T06:00:00Z",
+     "entries": [
+      {
+       "changed": "2026-12-01T02:00:00Z",
+       "entry": {
+        "name": "Email",
+        "password": "one",
+        "created": "2026-12-01T01:00:00Z",
+        "modified": "2026-12-01T01:00:00Z"
+       }
+      },
+      {
+       "changed": "2026-12-01T06:00:00Z",
+       "entry": {
+        "name": "Bank",
+        "password": "old",
+        "created": "2026-12-01T01:00:00Z",
+        "modified": "2026-12-01T01:00:00Z"
+       }
+      }
+     ],
+     "deleted": []
+    }
+   ],
+   "expect": {
+    "items": [
+     {
+      "name": "Email",
+      "password": "one",
+      "created": "2026-12-01T01:00:00Z",
+      "modified": "2026-12-01T01:00:00Z"
+     },
+     {
+      "name": "Bank",
+      "password": "old",
+      "created": "2026-12-01T01:00:00Z",
+      "modified": "2026-12-01T01:00:00Z"
+     }
+    ],
+    "stamps": {
+     "Email": "2026-12-01T02:00:00Z",
+     "Bank": "2026-12-01T06:00:00Z"
+    },
+    "deleted": {},
+    "added": 1,
+    "updated": 0,
+    "removed": 0,
+    "conflicts": 0,
+    "clamped": 0,
+    "forgotten": {
+     "dddddddddddddddd": "2026-12-01T05:00:00Z"
+    }
+   }
+  },
+  {
+   "name": "this_device_is_never_removed",
+   "note": "A peer that lists this device as removed does not make it drop itself, and the entry is not passed on.",
+   "now": "2026-12-01T09:00:00Z",
+   "device": "aaaaaaaaaaaaaaaa",
+   "local": [
+    {
+     "name": "Email",
+     "password": "one",
+     "created": "2026-12-01T01:00:00Z",
+     "modified": "2026-12-01T01:00:00Z"
+    }
+   ],
+   "base": {
+    "device": "aaaaaaaaaaaaaaaa",
+    "written": "2026-12-01T00:00:00Z",
+    "entries": [
+     {
+      "changed": "2026-12-01T02:00:00Z",
+      "entry": {
+       "name": "Email",
+       "password": "one",
+       "created": "2026-12-01T01:00:00Z",
+       "modified": "2026-12-01T01:00:00Z"
+      }
+     }
+    ],
+    "deleted": []
+   },
+   "peers": [
+    {
+     "device": "bbbbbbbbbbbbbbbb",
+     "written": "2026-12-01T04:00:00Z",
+     "entries": [
+      {
+       "changed": "2026-12-01T02:00:00Z",
+       "entry": {
+        "name": "Email",
+        "password": "one",
+        "created": "2026-12-01T01:00:00Z",
+        "modified": "2026-12-01T01:00:00Z"
+       }
+      }
+     ],
+     "deleted": [],
+     "forgotten": [
+      {
+       "device": "aaaaaaaaaaaaaaaa",
+       "forgotten": "2026-12-01T05:00:00Z"
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "items": [
+     {
+      "name": "Email",
+      "password": "one",
+      "created": "2026-12-01T01:00:00Z",
+      "modified": "2026-12-01T01:00:00Z"
+     }
+    ],
+    "stamps": {
+     "Email": "2026-12-01T02:00:00Z"
+    },
+    "deleted": {},
+    "added": 0,
+    "updated": 0,
+    "removed": 0,
+    "conflicts": 0,
+    "clamped": 0,
+    "forgotten": {}
    }
   }
  ]

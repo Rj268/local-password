@@ -85,7 +85,15 @@ public final class WifiCopyStore {
     public let device: String
     private let opened: OpenVault
     private let lock = NSLock()
-    private var cache: [String: (stamp: Date, size: Int, held: HeldCopy)] = [:]
+    private var cache: [String: (stamp: Date, size: Int, held: HeldCopy, forgotten: [String: String])] = [:]
+    private var forgottenValue: [String: String] = [:]
+
+    /// Devices removed with Manage devices, from this device's own copy.
+    public var forgotten: [String: String] {
+        lock.lock()
+        defer { lock.unlock() }
+        return forgottenValue
+    }
 
     public init(folder: URL, opened: OpenVault, device: String) {
         self.folder = folder
@@ -105,21 +113,32 @@ public final class WifiCopyStore {
             guard let values = try? url.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey]),
                   let stamp = values.contentModificationDate, let size = values.fileSize else { continue }
             lock.lock()
-            let cached = cache[device]
+            var cached = cache[device]
             lock.unlock()
-            if let cached, cached.stamp == stamp, cached.size == size {
-                out.append(cached.held)
-                continue
+            if cached == nil || cached?.stamp != stamp || cached?.size != size {
+                guard let blob = read(device),
+                      let copy = WifiSyncProtocol.acceptCopy(blob, opened: opened, device: device, current: nil) else { continue }
+                let held = HeldCopy(device: device, written: copy.written, sha256: WifiSyncProtocol.sha256Hex(blob))
+                cached = (stamp, size, held, copy.forgotten)
+                lock.lock()
+                cache[device] = cached
+                lock.unlock()
             }
-            guard let blob = read(device),
-                  let copy = WifiSyncProtocol.acceptCopy(blob, opened: opened, device: device, current: nil) else { continue }
-            let held = HeldCopy(device: device, written: copy.written, sha256: WifiSyncProtocol.sha256Hex(blob))
-            lock.lock()
-            cache[device] = (stamp, size, held)
-            lock.unlock()
-            out.append(held)
+            guard let cached else { continue }
+            if device == self.device {
+                lock.lock()
+                forgottenValue = cached.forgotten
+                lock.unlock()
+            }
+            out.append(cached.held)
         }
-        return out
+        // A removed device's copy is not passed on, even before the next merge deletes it.
+        return out.filter { !isForgotten($0.device, written: $0.written) }
+    }
+
+    public func isForgotten(_ device: String, written: String) -> Bool {
+        guard device != self.device, let removed = forgotten[device] else { return false }
+        return !Ordering.less(removed, written)
     }
 
     public func read(_ device: String) -> [UInt8]? {
@@ -137,7 +156,8 @@ public final class WifiCopyStore {
     public func take(_ device: String, _ blob: [UInt8]) -> Bool {
         guard device != self.device, !blob.isEmpty else { return false }
         let current = held().first { $0.device == device }
-        guard WifiSyncProtocol.acceptCopy(blob, opened: opened, device: device, current: current) != nil else {
+        guard let copy = WifiSyncProtocol.acceptCopy(blob, opened: opened, device: device, current: current),
+              !isForgotten(device, written: copy.written) else {
             return false
         }
         lock.lock()
@@ -203,19 +223,23 @@ enum WifiSession {
         }
 
         let mine = store.held()
+        // Removed devices' old copies are not asked for. A newer copy brings the device back.
+        func listed(_ theirs: [HeldCopy]) -> [HeldCopy] {
+            theirs.filter { !store.isForgotten($0.device, written: $0.written) }
+        }
         if initiator {
             try send(try link.sealRecord(kind: WifiSyncProtocol.recordInventory,
                                          body: try WifiSyncProtocol.encodeInventory(mine)))
             let theirs = try WifiSyncProtocol.decodeInventory(try expect(WifiSyncProtocol.recordInventory))
             let asked = try WifiSyncProtocol.decodeWant(try expect(WifiSyncProtocol.recordWant), offered: mine)
-            let wanted = WifiSyncProtocol.wanted(mine: mine, theirs: theirs, ownDevice: store.device)
+            let wanted = WifiSyncProtocol.wanted(mine: mine, theirs: listed(theirs), ownDevice: store.device)
             try send(try link.sealRecord(kind: WifiSyncProtocol.recordWant, body: try WifiSyncProtocol.encodeWant(wanted)))
             try sendCopies(asked, held: mine)
             return try receiveCopies(wanted)
         }
         // The responder sends nothing until the initiator's first record has opened.
         let theirs = try WifiSyncProtocol.decodeInventory(try expect(WifiSyncProtocol.recordInventory))
-        let wanted = WifiSyncProtocol.wanted(mine: mine, theirs: theirs, ownDevice: store.device)
+        let wanted = WifiSyncProtocol.wanted(mine: mine, theirs: listed(theirs), ownDevice: store.device)
         try send(try link.sealRecord(kind: WifiSyncProtocol.recordInventory,
                                      body: try WifiSyncProtocol.encodeInventory(mine)))
         try send(try link.sealRecord(kind: WifiSyncProtocol.recordWant, body: try WifiSyncProtocol.encodeWant(wanted)))
