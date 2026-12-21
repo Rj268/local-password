@@ -8,7 +8,7 @@ file. Both phones use the FIDO Alliance's
 
 | | Import into Local Password | Export from Local Password |
 |---|---|---|
-| Android | **Settings → Move vault → Import from another app**. Android lists the password managers that can export; the user picks one and approves there. | Another app starts its import and the user picks **Local Password** in Android's list. Local Password shows which app is asking and sends only after the user unlocks the vault. |
+| Android | **Settings → Move vault → Import from another app**. Android lists the password managers that can export; the user picks one and approves there. | Another app starts its import and the user picks **Local Password** in Android's list. Local Password shows which app is asking and sends only after the user unlocks the vault. Tested December 2026: Bitwarden listed Local Password and imported from it; Google Password Manager's import listed no other app ("Install a password manager"), so moving into Google needs a CSV file for now. |
 | iPhone (iOS 26 or later) | In the other app (for example Apple Passwords), export and pick **Local Password**. iOS opens Local Password, and the items are added once the vault is unlocked. With no vault yet, the app asks to create one and send again. | **Settings → Import and export → Send to another app**: a confirmation, then Face ID, Touch ID or the iPhone passcode, then the user picks the app in Apple's sheet. |
 | Desktop | Not offered: desktop systems have no such transfer. Moved items reach the computer through sync. | Not offered. |
 
