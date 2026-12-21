@@ -253,6 +253,16 @@ jobs:
               | grep -i -E "import|export|exchange|passkey|basic|totp|note|password|account|item|credential|codable" | head -400
           done
           echo "===== done"
+          mkdir -p probe
+          find -L "$sdk/" -path "*AuthenticationServices.swiftmodule/*.swiftinterface" 2>/dev/null | while read -r f; do
+            cp "$f" "probe/$(echo "$f" | sed 's|.*/System/||; s|/|_|g')"
+          done
+          ls -la probe
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-sdk-probe
+          path: probe
+          retention-days: 3
   ios-vault:
     name: iPhone vault core and app (Swift)
     # Same image as the TestFlight upload: App Store Connect only accepts apps built with Xcode 26 or later.
