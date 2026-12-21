@@ -5394,6 +5394,12 @@
         "es" : {
           "variations" : {
             "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld inicios de sesión"
+                }
+              },
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
