@@ -25,7 +25,9 @@ struct WelcomeView: View {
                 NavigationLink {
                     CreateVaultView()
                 } label: {
+                    // White on the light green of dark mode is too faint to read.
                     Text("Create a vault").frame(maxWidth: .infinity)
+                        .foregroundStyle(Color("OnAccent"))
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)

@@ -117,6 +117,7 @@ struct VaultListView: View {
                                 adding = true
                             } label: {
                                 Text("Add a login").frame(maxWidth: 260)
+                                    .foregroundStyle(model.isReadOnly ? Color.secondary : Color("OnAccent"))
                             }
                             .buttonStyle(.borderedProminent)
                             .disabled(model.isReadOnly)
