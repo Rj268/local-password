@@ -1364,8 +1364,8 @@ class CreatePageTests(unittest.TestCase):
 
         password_app.install_styles(Gtk, Gdk)
         window = password_app.PasswordWindow(Gtk, Gdk)
-        self.assertEqual(window.section, "generate")
-        self.assertTrue(window.create_view.get_visible())
+        # The app opens on the Vault.
+        self.assertEqual(window.section, "saved")
         window.show_section("saved")
         window.window.show_all()
         window.show_section("create")
@@ -1391,7 +1391,7 @@ class CreatePageTests(unittest.TestCase):
         window.show_section("dashboard")
         self.assertTrue(window.dashboard_view.get_visible())
         self.assertTrue(window.dashboard_generate.get_visible())
-        self.assertEqual(window.page_title.get_text(), "Dashboard")
+        self.assertEqual(window.page_title.get_text(), "Checkup")
         window.window.destroy()
         while Gtk.events_pending():
             Gtk.main_iteration_do(False)
@@ -1418,16 +1418,13 @@ class DesktopMirrorTests(unittest.TestCase):
         self.environment.stop()
         self.directory.cleanup()
 
-    def test_duplicate_confirmation_cancel_never_writes(self):
+    def test_a_name_already_saved_is_refused_without_writing(self):
         w = self.window
         w.saved = [password_app.SavedPassword("Email", "old")]
-        with patch.object(self.gtk.Dialog, "run", return_value=self.gtk.ResponseType.CANCEL):
-            self.assertIsNone(w._prepare_new_save("Email", ["new"]))
+        with self.assertRaisesRegex(ValueError, "already saved"):
+            w._prepare_new_save("email", ["new"])
         self.assertEqual(w.saved[0].password, "old")
-        with patch.object(self.gtk.Dialog, "run", return_value=self.gtk.ResponseType.OK):
-            next_items = w._prepare_new_save("Email", ["new"])
-        self.assertEqual(next_items[0].password, "new")
-        self.assertEqual(next_items[0].history[0].password, "old")
+        self.assertEqual(len(w._prepare_new_save("Bank", ["new"])), 2)
 
     def test_editor_has_readable_width_scroll_and_masked_password(self):
         def inspect(dialog):
@@ -1564,17 +1561,17 @@ class DesktopMirrorTests(unittest.TestCase):
     def test_closing_entry_details_masks_password_and_lock_clears_expansion(self):
         w = self.window
         entry = password_app.SavedPassword(name="Test mail", password="Synthetic-only-123!")
-        w.saved = [entry]
+        other = password_app.SavedPassword(name="Test bank", password="Synthetic-only-456!")
+        w.saved = [entry, other]
         w.locked = False
         w.vault_key = b"x" * 32
         w.show_section("saved")
-        expander = next(child for child in _gtk_descendants(w.saved_box) if isinstance(child, self.gtk.Expander))
-        self.assertFalse(expander.get_expanded())
-        expander.set_expanded(True)
+        w._choose_saved(entry)
         w.revealed_names.add(entry.name)
-        expander.set_expanded(False)
+        # Choosing another login hides the password that was shown.
+        w._choose_saved(other)
         self.assertNotIn(entry.name, w.revealed_names)
-        w.expanded_entries.add(entry.name)
+        self.assertEqual(w.expanded_entries, {other.name})
         w.locked = True
         w.vault_key = None
         w._refresh_saved_rows()

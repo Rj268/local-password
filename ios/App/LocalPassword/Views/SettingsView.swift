@@ -5,6 +5,8 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    /// In the tab bar there is nothing to close, so no Done button.
+    var inTab = false
     @State private var exporting = false
     @State private var document: VaultDocument?
     @State private var importing = false
@@ -73,7 +75,8 @@ struct SettingsView: View {
                     Text("Sync over Wi-Fi")
                 } footer: {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Keeps this vault in step with your other devices on the same Wi-Fi while Local Password is open and unlocked. Only devices with this vault can connect. Nothing goes through the internet. Turn it on on each device.")
+                        LearnMore(summary: Text("Keeps your devices in step on the same Wi-Fi. Nothing goes through the internet."),
+                                  details: Text("Keeps this vault in step with your other devices on the same Wi-Fi while Local Password is open and unlocked. Only devices with this vault can connect. Nothing goes through the internet. Turn it on on each device."))
                         MessageText(text: model.wifiStatus, isError: false)
                     }
                 }
@@ -104,7 +107,8 @@ struct SettingsView: View {
                     Text("Sync folder")
                 } footer: {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Keeps your devices in step through a folder in Files that iCloud Drive, Syncthing or a similar app shares. Each device writes its own encrypted file there. The passphrase never leaves this iPhone.")
+                        LearnMore(summary: Text("Keeps your devices in step through a folder another app shares. Each file is encrypted."),
+                                  details: Text("Keeps your devices in step through a folder in Files that iCloud Drive, Syncthing or a similar app shares. Each device writes its own encrypted file there. The passphrase never leaves this iPhone."))
                         MessageText(text: model.syncStatus, isError: false)
                     }
                 }
@@ -152,9 +156,11 @@ struct SettingsView: View {
                     Text("Import and export")
                 } footer: {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("A CSV file from another password manager or browser adds its logins here. A CSV export is not encrypted: anyone with the file can read every password.")
-                        if AppModel.canExchangeCredentials {
-                            Text("Send to another app moves your logins and passkeys straight to another password manager on this iPhone. To bring logins here, choose Local Password when the other app exports them.")
+                        LearnMore(summary: Text("Bring logins in from another app, or move them out.")) {
+                            Text("A CSV file from another password manager or browser adds its logins here. A CSV export is not encrypted: anyone with the file can read every password.")
+                            if AppModel.canExchangeCredentials {
+                                Text("Send to another app moves your logins and passkeys straight to another password manager on this iPhone. To bring logins here, choose Local Password when the other app exports them.")
+                            }
                         }
                         MessageText(text: importMessage, isError: false)
                     }
@@ -185,7 +191,8 @@ struct SettingsView: View {
                 } header: {
                     Text("AutoFill")
                 } footer: {
-                    Text("Turn on Local Password in the iPhone's AutoFill settings to fill passwords, two-step codes and passkeys in Safari and other apps. With the list on, iOS keeps each login's site and username, and each passkey's account name, so Safari can offer them by name. Passwords and passkey keys stay in your vault.")
+                    LearnMore(summary: Text("Fills passwords, two-step codes and passkeys in Safari and other apps."),
+                              details: Text("Turn on Local Password in the iPhone's AutoFill settings to fill passwords, two-step codes and passkeys in Safari and other apps. With the list on, iOS keeps each login's site and username, and each passkey's account name, so Safari can offer them by name. Passwords and passkey keys stay in your vault."))
                 }
                 Section {
                     Button("Send vault") { sending = true }
@@ -234,8 +241,10 @@ struct SettingsView: View {
             }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
+                if !inTab {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { dismiss() }
+                    }
                 }
             }
             .fileExporter(isPresented: $exporting, document: document, contentType: .localPasswordVault,
@@ -340,5 +349,36 @@ struct SettingsView: View {
         case 60: return "After 1 minute"
         default: return "After \(seconds / 60) minutes"
         }
+    }
+}
+
+/// One short line, with the full explanation folded under Learn more, as on the computer and Android.
+struct LearnMore<Details: View>: View {
+    let summary: Text
+    let details: () -> Details
+    @State private var open = false
+
+    init(summary: Text, @ViewBuilder details: @escaping () -> Details) {
+        self.summary = summary
+        self.details = details
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            summary
+            if open { details() }
+            Button {
+                withAnimation { open.toggle() }
+            } label: {
+                if open { Text("Show less") } else { Text("Learn more") }
+            }
+            .font(.footnote)
+        }
+    }
+}
+
+extension LearnMore where Details == Text {
+    init(summary: Text, details: Text) {
+        self.init(summary: summary) { details }
     }
 }

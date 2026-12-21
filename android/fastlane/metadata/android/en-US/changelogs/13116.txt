@@ -1,0 +1,4 @@
+• Sync over Wi-Fi: phones and computers that share a vault keep it in step on your home Wi-Fi, with no sync folder and no internet.
+• Join my other devices: a new phone gets your vault with a 6-digit code over Wi-Fi, or from your sync folder.
+• Import from another app: bring logins and passkeys straight from another password manager on the phone.
+• Manage devices, biometric unlock offered after setup, and passkey last-used dates.

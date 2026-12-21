@@ -300,7 +300,7 @@ LAST_USED_FLUSH_SECONDS = 300
 BIOMETRIC_REMINDER_UNLOCKS = 5
 # How often the app checks whether the computer slept or its screen locked.
 SYSTEM_LOCK_POLL_SECONDS = 5
-APP_VERSION = "1.38.0"
+APP_VERSION = "1.39.0"
 HIBP_USER_AGENT = f"LocalPassword/{APP_VERSION}"
 
 STYLES = app_stylesheet()
@@ -648,12 +648,20 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
                     pass
                 break
 
+        # A deep-green side strip holds the navigation and the lock; the page fills the rest.
+        outer = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=0)
+        self.window.add(outer)
+        sidebar = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=4)
+        sidebar.get_style_context().add_class("sidebar")
+        sidebar.set_size_request(184, -1)
+        outer.pack_start(sidebar, False, False, 0)
+        self.sidebar = sidebar
         root = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=14)
-        root.set_margin_top(20)
+        root.set_margin_top(18)
         root.set_margin_bottom(16)
-        root.set_margin_start(20)
-        root.set_margin_end(20)
-        self.window.add(root)
+        root.set_margin_start(18)
+        root.set_margin_end(18)
+        outer.pack_start(root, True, True, 0)
 
         self.theme_mode = load_appearance_mode()
         self.dark = resolve_dark_mode(self.theme_mode)
@@ -683,21 +691,40 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         self._native_choosers: list = []
         self._onboarding_scheduled = False
 
-        header = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=6)
-        header.get_style_context().add_class("header-bar")
-        top = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=12)
-        brand_row = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=10)
+        brand_row = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=8)
+        brand_row.set_margin_start(6)
+        brand_row.set_margin_bottom(18)
         logo = self._brand_logo()
         if logo is not None:
             brand_row.pack_start(logo, False, False, 0)
         brand = gtk.Label(label=_("Local Password"), xalign=0)
+        brand.set_line_wrap(True)
         brand.get_style_context().add_class("brand")
         brand_row.pack_start(brand, False, False, 0)
-        brand_row.set_hexpand(True)
-        top.pack_start(brand_row, True, True, 0)
+        sidebar.pack_start(brand_row, False, False, 0)
 
-        status_box = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=8)
-        self.vault_status = gtk.Label(label=_("No vault yet"), xalign=1)
+        self.saved_tab = gtk.Button(label=_("Vault"))
+        self.create_tab = gtk.Button(label=_("Create"))
+        self.dashboard_tab = gtk.Button(label=_("Checkup"))
+        self.settings_tab = gtk.Button(label=_("Settings"))
+        for button in (self.saved_tab, self.create_tab, self.dashboard_tab, self.settings_tab):
+            button.get_style_context().add_class("side-nav")
+            button.get_child().set_xalign(0)
+            sidebar.pack_start(button, False, False, 0)
+        self.dashboard_tab.set_tooltip_text(_("Get set up and the Security checkup"))
+        self.dashboard_tab.connect("clicked", lambda *_args: self.show_section("dashboard"))
+        self.create_tab.connect("clicked", lambda *_args: self.show_section("generate"))
+        self.saved_tab.connect("clicked", lambda *_args: self.show_section("saved"))
+        self.settings_tab.connect("clicked", lambda *_args: self.show_section("settings"))
+
+        spacer = gtk.Box()
+        spacer.set_vexpand(True)
+        sidebar.pack_start(spacer, True, True, 0)
+        status_box = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=8)
+        status_box.set_margin_start(6)
+        status_box.set_margin_end(6)
+        self.vault_status = gtk.Label(label=_("No vault yet"), xalign=0)
+        self.vault_status.set_line_wrap(True)
         self.vault_status.get_style_context().add_class("vault-status")
         self.header_lock_button = gtk.Button(label=_("Unlock"))
         self.header_lock_button.get_style_context().add_class("secondary")
@@ -713,36 +740,11 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         status_box.pack_start(self.update_available_button, False, False, 0)
         status_box.pack_start(self.vault_status, False, False, 0)
         status_box.pack_start(self.header_lock_button, False, False, 0)
-        top.pack_start(status_box, False, False, 0)
-        header.pack_start(top, False, False, 0)
+        sidebar.pack_start(status_box, False, False, 0)
 
-        self.page_title = gtk.Label(label=_("Dashboard"), xalign=0)
-        self.page_title.get_style_context().add_class("section-title")
-        header.pack_start(self.page_title, False, False, 0)
+        # The strip names the page; these stay for the window title and screen readers.
+        self.page_title = gtk.Label(label=_("Vault"), xalign=0)
         self.page_subtitle = gtk.Label(xalign=0)
-        self.page_subtitle.get_style_context().add_class("hint")
-        header.pack_start(self.page_subtitle, False, False, 0)
-        root.pack_start(header, False, False, 0)
-
-        nav = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=6)
-        nav.set_homogeneous(True)
-        self.dashboard_tab = gtk.Button(label=_("Dashboard"))
-        self.create_tab = gtk.Button(label=_("Create"))
-        self.saved_tab = gtk.Button(label=_("Vault"))
-        self.settings_tab = gtk.Button(label=_("Settings"))
-        self.dashboard_tab.set_no_show_all(True)
-        for button in (
-            self.create_tab,
-            self.saved_tab,
-            self.settings_tab,
-        ):
-            button.get_style_context().add_class("nav")
-            nav.pack_start(button, True, True, 0)
-        self.dashboard_tab.connect("clicked", lambda *_args: self.show_section("dashboard"))
-        self.create_tab.connect("clicked", lambda *_args: self.show_section("generate"))
-        self.saved_tab.connect("clicked", lambda *_args: self.show_section("saved"))
-        self.settings_tab.connect("clicked", lambda *_args: self.show_section("settings"))
-        root.pack_start(nav, False, False, 0)
 
         dashboard_frame, dashboard_shell = self._card()
         self.dashboard_view = dashboard_frame
@@ -782,7 +784,7 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         root.pack_start(self.settings_view, True, True, 0)
         self._build_settings(self._scroll_page(settings_shell))
         self.apply_dark()
-        self._build_manager(self._scroll_page(saved_inner))
+        self._build_manager(saved_inner)
         self._track_activity(self.window)
         self._arm_auto_lock_timer()
         self._arm_system_lock_timer()
@@ -1198,7 +1200,7 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
             "settings": self.settings_view,
         }
         titles = {
-            "dashboard": _("Dashboard"),
+            "dashboard": _("Checkup"),
             "generate": _("Create"),
             "saved": _("Vault"),
             "settings": _("Settings"),
@@ -1211,6 +1213,7 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
                 view.set_no_show_all(True)
                 view.hide()
         self.page_title.set_text(titles[section])
+        self.window.set_title(_("{page} – Local Password").format(page=titles[section]))
         self.page_subtitle.set_text({
             "generate": _("Make a password. Save it when you’re ready."),
             "saved": _("Your logins and account details."),

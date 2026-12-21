@@ -8,6 +8,8 @@ import SwiftUI
 struct CheckupView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    /// In the tab bar there is nothing to close, so no Done button.
+    var inTab = false
     @State private var autoFillOn = false
     @State private var confirmBreachCheck = false
     @State private var exporting = false
@@ -92,8 +94,10 @@ struct CheckupView: View {
             HealthListView(review: kind)
         }
         .toolbar {
-            ToolbarItem(placement: .confirmationAction) {
-                Button("Done") { dismiss() }
+            if !inTab {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
             }
         }
         .task {

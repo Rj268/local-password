@@ -37,7 +37,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         installVaultText(app)
     }
 
-    var section by mutableStateOf("create")
+    var section by mutableStateOf("saved")
     var wordsMode by mutableStateOf(false)
     var length by mutableIntStateOf(16)
     var wordCount by mutableIntStateOf(6)
@@ -52,6 +52,9 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         internal set
     var askSaveName by mutableStateOf(false)
     var selectedEntryName by mutableStateOf<String?>(null)
+
+    /** The name a generated password was just saved under; the app shows it once in a snackbar. */
+    var savedNotice by mutableStateOf<String?>(null)
         internal set
     internal var generationJob: kotlinx.coroutines.Job? = null
     internal var generationVersion = 0
@@ -76,6 +79,16 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     fun closeEntry() {
         revealed = null
         selectedEntryName = null
+    }
+
+    /** Turns off every filter and the sort at once, keeping what is typed in the search box. */
+    fun clearVaultFilters() {
+        favoritesOnly = false
+        archivedOnly = false
+        needsAttentionOnly = false
+        healthReview = HealthReview.ALL
+        categoryFilter = "all"
+        savedSortMode = Vault.SAVED_SORT_NAME
     }
 
     fun resetVaultFilters() {
@@ -259,24 +272,6 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     var pendingPasskeyDelete by mutableStateOf<Pair<String, String>?>(null)
     var pendingReplace by mutableStateOf<SavedPassword?>(null)
     var historyFor by mutableStateOf<SavedPassword?>(null)
-    var pendingSaveReplacement by mutableStateOf<Pair<SavedPassword, String>?>(null)
-        private set
-
-    fun cancelSaveReplacement() {
-        pendingSaveReplacement = null
-    }
-
-    fun confirmSaveReplacement() {
-        if (busy) return
-        val pending = pendingSaveReplacement ?: return
-        if (opened == null) return
-        pendingSaveReplacement = null
-        replace({ text(R.string.password_replaced_update_the_website_separately) }) { items ->
-            if (items.none { it == pending.first }) throw VaultException(text(R.string.this_entry_changed_try_saving_again))
-            Vault.replaceEntryPassword(items, pending.first, pending.second)
-        }
-    }
-
     var editing by mutableStateOf<SavedPassword?>(null)
 
     /** The Add recovery words dialog is open. */
@@ -358,6 +353,8 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         val options = CharacterOptions(uppercase, lowercase, digits, symbols, excludeAmbiguous, excludedCharacters)
         val version = ++generationVersion
         generationJob?.cancel()
+        // A new password is for a new login, so the name typed for the last one is cleared.
+        name = ""
         generating = true
         generationJob = viewModelScope.launch {
             try {
@@ -655,7 +652,6 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         pendingRemove = null
         pendingReplace = null
         historyFor = null
-        pendingSaveReplacement = null
         editing = null
         addingWords = false
         askUnlock = false
@@ -871,11 +867,17 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         val label = Vault.cleanName(name)
         val existing = currentOpen.items.firstOrNull { Vault.nameKey(it.name) == Vault.nameKey(label) }
         if (existing != null) {
-            pendingSaveReplacement = existing to current
+            // Each login keeps its own name: ask for another one instead of replacing that login's password.
+            error = text(R.string.name_already_used, existing.name)
+            askSaveName = true
             return
         }
         val item = SavedPassword(name = label, password = current, created = now, modified = now)
-        replace({ text(R.string.saved) }) { items -> Vault.addEntry(items, item) }
+        replace({
+            name = ""
+            savedNotice = item.name
+            text(R.string.saved_as, item.name)
+        }) { items -> Vault.addEntry(items, item) }
     }
 
     internal fun replace(done: () -> String, backupReason: String? = null, change: (List<SavedPassword>) -> List<SavedPassword>) {

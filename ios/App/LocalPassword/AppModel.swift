@@ -36,6 +36,14 @@ final class AppModel {
     static let reminderUnlocks = 5
     /// A .vault file sent to the app by AirDrop or opened from Files, waiting for its secret.
     var openedFile: PickedFile?
+    enum Tab: Hashable {
+        case vault, create, checkup, settings
+    }
+
+    /// The tab shown while unlocked. The app opens on the Vault, as on Android and the computer.
+    var tab: Tab = .vault
+    /// The logins open in the Vault tab, so Create's View button can open the one it saved.
+    var vaultPath: [String] = []
     /// Another app's offer to send logins (Apple's credential exchange), read once the vault is unlocked.
     var pendingImportToken: UUID?
     /// What sending logins to or from another app did.
@@ -190,6 +198,8 @@ final class AppModel {
 
     func lock() {
         stopSync()
+        tab = .vault
+        vaultPath = []
         vault = nil
         items = []
         breachCounts = [:]
@@ -213,6 +223,15 @@ final class AppModel {
 
     func add(_ item: SavedPassword) throws {
         try save(Edits.add(items, item))
+    }
+
+    /// Saves a generated password as a new login. A name that is already saved is refused,
+    /// so nothing is replaced by accident; Edit changes an existing login's password.
+    @discardableResult
+    func saveGenerated(name: String, password: String) throws -> String {
+        try add(SavedPassword(name: name, password: password))
+        let key = Entries.nameKey(name.trimmingCharacters(in: .whitespacesAndNewlines))
+        return items.first { Entries.nameKey($0.name) == key }?.name ?? name
     }
 
     func update(previousName: String, with item: SavedPassword, twoStepKey: String? = nil) throws {

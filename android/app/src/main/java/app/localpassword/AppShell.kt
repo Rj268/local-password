@@ -30,9 +30,16 @@ fun ScreenSurface(content: @Composable ColumnScope.() -> Unit) {
 
 /** Navigation state belongs to the existing ViewModel; this shell owns only scroll position. */
 @Composable
-fun AppShell(section: String, onSectionChange: (String) -> Unit, detailKey: String? = null, content: @Composable ColumnScope.() -> Unit) {
+fun AppShell(
+    section: String,
+    onSectionChange: (String) -> Unit,
+    detailKey: String? = null,
+    snackbarHostState: SnackbarHostState? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
     Scaffold(
         modifier = Modifier.imePadding(),
+        snackbarHost = { snackbarHostState?.let { SnackbarHost(it) } },
         contentWindowInsets = WindowInsets.safeDrawing,
         bottomBar = {
             NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {

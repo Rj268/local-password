@@ -67,6 +67,18 @@ PALETTE: dict[str, str] = {
     "dark_primary": "#8CE2BD",
     "dark_primary_hover": "#ADF0D3",
     "dark_on_primary": "#003828",
+    # The side strip: the one deep-green element; everything else stays quiet.
+    "sidebar": "#0E4F3C",
+    "sidebar_text": "#E4F4EC",
+    "sidebar_muted": "#BFE0D2",
+    "sidebar_hover": "#155C47",
+    "sidebar_active": "#1D6B53",
+    "sidebar_accent": "#A6EFCF",
+    "sidebar_line": "#2E6E59",
+    "sidebar_warning": "#F8D4A8",
+    "dark_sidebar": "#0C241B",
+    "dark_sidebar_hover": "#133328",
+    "dark_sidebar_active": "#1A4234",
 }
 
 
@@ -204,6 +216,101 @@ button.mode.on label, button.chip.on label, button.primary label, button.nav.on 
 button.note-danger {
   color: $danger;
 }
+button.login-row {
+  background-image: none;
+  background-color: $surface;
+  border: none;
+  border-radius: 10px;
+  box-shadow: none;
+  padding: 7px 10px;
+}
+button.login-row:hover {
+  background-color: $surface_soft;
+}
+button.login-row.selected {
+  background-color: $slab_background;
+}
+.badge {
+  background-color: $summary_background;
+  color: $summary_text;
+  border-radius: 999px;
+  min-width: 32px;
+  min-height: 32px;
+  font-weight: 700;
+}
+button.login-row.selected .badge {
+  background-color: $surface;
+}
+.caption {
+  font-size: 9.5pt;
+}
+.row-star {
+  color: $brand;
+}
+.detail-title {
+  font-family: "Segoe UI", "DejaVu Sans", sans-serif;
+  font-size: 18pt;
+  font-weight: 700;
+  color: $text;
+}
+.detail-pane {
+  background-color: $surface_soft;
+  border: 1px solid $line;
+  border-radius: 14px;
+}
+.sidebar {
+  background-color: $sidebar;
+  padding: 18px 12px 16px 12px;
+}
+.sidebar .brand {
+  color: $sidebar_text;
+  font-size: 13pt;
+}
+button.side-nav {
+  background-image: none;
+  background-color: $sidebar;
+  border: none;
+  border-radius: 10px;
+  box-shadow: none;
+  text-shadow: none;
+  padding: 9px 12px;
+  font-weight: 600;
+}
+button.side-nav label {
+  color: $sidebar_muted;
+}
+button.side-nav:hover {
+  background-color: $sidebar_hover;
+}
+button.side-nav:hover label {
+  color: $sidebar_text;
+}
+button.side-nav.on {
+  background-color: $sidebar_active;
+  box-shadow: inset 3px 0 0 $sidebar_accent;
+}
+button.side-nav.on label {
+  color: $sidebar_text;
+}
+.sidebar .vault-status {
+  color: $sidebar_muted;
+}
+.sidebar .vault-status.unlocked {
+  color: $sidebar_accent;
+}
+.sidebar .vault-status.locked {
+  color: $sidebar_warning;
+}
+.sidebar button.secondary {
+  background-color: $sidebar_hover;
+  border-color: $sidebar_line;
+}
+.sidebar button.secondary label {
+  color: $sidebar_text;
+}
+.sidebar button.secondary:hover {
+  background-color: $sidebar_active;
+}
 .danger { color: $danger; }
 .settings-block {
   border-top: 1px solid $line;
@@ -299,6 +406,44 @@ window.app.dark button.nav.on {
 }
 window.app.dark .settings-block {
   border-top-color: $dark_line;
+}
+window.app.dark button.login-row {
+  background-color: $dark_surface;
+}
+window.app.dark button.login-row:hover {
+  background-color: $dark_surface_soft;
+}
+window.app.dark button.login-row.selected {
+  background-color: $dark_slab_background;
+}
+window.app.dark .badge {
+  background-color: $dark_summary_background;
+  color: $dark_summary_text;
+}
+window.app.dark button.login-row.selected .badge {
+  background-color: $dark_surface;
+}
+window.app.dark .row-star {
+  color: $dark_brand_text;
+}
+window.app.dark .detail-title {
+  color: $dark_text;
+}
+window.app.dark .detail-pane {
+  background-color: $dark_surface_soft;
+  border-color: $dark_line;
+}
+window.app.dark .sidebar,
+window.app.dark button.side-nav {
+  background-color: $dark_sidebar;
+}
+window.app.dark button.side-nav:hover,
+window.app.dark .sidebar button.secondary {
+  background-color: $dark_sidebar_hover;
+}
+window.app.dark button.side-nav.on,
+window.app.dark .sidebar button.secondary:hover {
+  background-color: $dark_sidebar_active;
 }
 window.app.dark entry {
   background-color: $dark_field;

@@ -2,8 +2,6 @@
 <!-- Spanish (tú), with the glossary in po/es.po. StringResourcesTest checks every string is here with the same placeholders. -->
 <resources>
     <string name="name_this_password">Ponle nombre a esta contraseña.</string>
-    <string name="password_replaced_update_the_website_separately">Contraseña reemplazada. Actualízala también en el sitio web.</string>
-    <string name="this_entry_changed_try_saving_again">Esta entrada cambió. Intenta guardar de nuevo.</string>
     <string name="biometric_protection_was_upgraded_unlock_with">Se actualizó la protección biométrica. Desbloquea con tu frase de contraseña o clave de recuperación y vuelve a activar la biometría.</string>
     <string name="unlock_to_open_local_password">Desbloquea para abrir Local Password.</string>
     <string name="add_words_to_reach_a_strong">Añade palabras para lograr una frase de contraseña segura.</string>
@@ -211,8 +209,6 @@
     <string name="remove_saved_password">Eliminar inicio de sesión</string>
     <string name="remove_from_this_phone_you_can">¿Eliminar «%1$s» de este teléfono? Después puedes deshacerlo.</string>
     <string name="remove">Eliminar</string>
-    <string name="replace_existing_password">¿Reemplazar la contraseña existente?</string>
-    <string name="already_saved_replace_only_the_password">Ya guardado: %1$s\n\n¿Reemplazar solo la contraseña por la generada? Los datos de la cuenta no cambian. La contraseña anterior queda en Anteriores. Actualiza el sitio web por separado.</string>
     <string name="replace_password">Reemplazar contraseña</string>
     <string name="replace_the_password_for_with_a">¿Reemplazar la contraseña de «%1$s» por una nueva contraseña segura?</string>
     <string name="the_new_password_is_saved_and"> La nueva contraseña se guarda y se copia. La anterior queda en Anteriores. Después actualiza el sitio.</string>
@@ -407,7 +403,6 @@
     <string name="after_the_first_result_changing_options">Después del primer resultado, cambiar las opciones reemplaza la contraseña generada.</string>
     <string name="options_apply_when_you_next_choose">Las opciones se aplican la próxima vez que elijas Generar.</string>
     <string name="email_bank_router">Correo, banco, router</string>
-    <string name="saving_under_an_existing_name_replaces">Guardar con un nombre que ya existe reemplaza la contraseña de esa entrada.</string>
     <string name="if_you_lose_both_the_vault">Si pierdes la frase de contraseña de la bóveda y la clave de recuperación, no podrás recuperar tu bóveda.</string>
     <string name="create">Crear</string>
     <string name="vault">Bóveda</string>
@@ -854,4 +849,19 @@
         <item quantity="many">Se enviaron %1$d entradas a %2$s.</item>
         <item quantity="other">Se enviaron %1$d entradas a %2$s.</item>
     </plurals>
+    <string name="each_login_needs_its_own_name">Cada inicio de sesión necesita su propio nombre. Para cambiar la contraseña de uno guardado, usa Reemplazar en la Bóveda.</string>
+    <string name="name_already_used">Ya hay un inicio de sesión guardado con el nombre %1$s. Elige otro nombre o usa Reemplazar en la Bóveda para cambiar su contraseña.</string>
+    <string name="sync_over_wifi_summary">Mantiene tus dispositivos al día en la misma red Wi-Fi. Nada pasa por internet.</string>
+    <string name="sync_folder_summary">Mantiene tus dispositivos al día mediante una carpeta que comparte otra app. Cada archivo está cifrado.</string>
+    <string name="android_autofill_summary">Rellena los inicios de sesión guardados en otras apps y sitios web después de desbloquear.</string>
+    <string name="diagnostics_summary">Desactivado salvo que lo actives. Registra dónde ocurrió un fallo, nunca el contenido de la bóveda. No se envía nada.</string>
+    <string name="activity_log_summary">Desactivado salvo que lo actives. Anota cuándo hubo sincronizaciones e importaciones, nunca nombres ni contraseñas.</string>
+    <string name="learn_more">Más información</string>
+    <string name="show_less">Mostrar menos</string>
+    <string name="saved_as">Guardado como %1$s.</string>
+    <string name="view">Ver</string>
+    <string name="filters">Filtros</string>
+    <string name="filters_active">Filtros (%1$d)</string>
+    <string name="more">Más</string>
+    <string name="clear_filters">Quitar filtros</string>
 </resources>

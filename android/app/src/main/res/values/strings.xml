@@ -2,8 +2,6 @@
 <resources>
     <string name="app_name" translatable="false">Local Password</string>
     <string name="name_this_password">Name this password.</string>
-    <string name="password_replaced_update_the_website_separately">Password replaced. Update the website separately.</string>
-    <string name="this_entry_changed_try_saving_again">This entry changed. Try saving again.</string>
     <string name="biometric_protection_was_upgraded_unlock_with">Biometric protection was upgraded. Unlock with your passphrase or recovery key, then enable biometrics again.</string>
     <string name="unlock_to_open_local_password">Unlock to open Local Password.</string>
     <string name="add_words_to_reach_a_strong">Add words to reach a strong passphrase.</string>
@@ -210,8 +208,6 @@
     <string name="remove_saved_password">Remove login</string>
     <string name="remove_from_this_phone_you_can">Remove \"%1$s\" from this phone? You can Undo afterward.</string>
     <string name="remove">Remove</string>
-    <string name="replace_existing_password">Replace existing password?</string>
-    <string name="already_saved_replace_only_the_password">Already saved: %1$s\n\nReplace only the password with the generated value? Account details stay unchanged. The old password stays under Previous. Update the website separately.</string>
     <string name="replace_password">Replace password</string>
     <string name="replace_the_password_for_with_a">Replace the password for \"%1$s\" with a new strong password?</string>
     <string name="the_new_password_is_saved_and"> The new password is saved and copied. The old one stays under Previous. Update the site next.</string>
@@ -400,7 +396,6 @@
     <string name="after_the_first_result_changing_options">After the first result, changing options replaces the generated password.</string>
     <string name="options_apply_when_you_next_choose">Options apply when you next choose Generate.</string>
     <string name="email_bank_router">Email, bank, router</string>
-    <string name="saving_under_an_existing_name_replaces">Saving under an existing name replaces that entry’s password.</string>
     <string name="if_you_lose_both_the_vault">If you lose both the vault passphrase and recovery key, your vault cannot be recovered.</string>
     <string name="create">Create</string>
     <string name="vault">Vault</string>
@@ -838,4 +833,19 @@
         <item quantity="one">Sent %1$d entry to %2$s.</item>
         <item quantity="other">Sent %1$d entries to %2$s.</item>
     </plurals>
+    <string name="each_login_needs_its_own_name">Each login needs its own name. To change a saved login’s password, use Replace in Vault.</string>
+    <string name="name_already_used">A login named %1$s is already saved. Choose a different name, or use Replace in Vault to change that login’s password.</string>
+    <string name="sync_over_wifi_summary">Keeps your devices in step on the same Wi-Fi. Nothing goes through the internet.</string>
+    <string name="sync_folder_summary">Keeps your devices in step through a folder another app shares. Each file is encrypted.</string>
+    <string name="android_autofill_summary">Fills saved logins in other apps and websites after you unlock.</string>
+    <string name="diagnostics_summary">Off unless you turn it on. Records where a crash happened, never vault contents. Nothing is sent.</string>
+    <string name="activity_log_summary">Off unless you turn it on. Notes when syncs and imports happened, never names or passwords.</string>
+    <string name="learn_more">Learn more</string>
+    <string name="show_less">Show less</string>
+    <string name="saved_as">Saved as %1$s.</string>
+    <string name="view">View</string>
+    <string name="filters">Filters</string>
+    <string name="filters_active">Filters (%1$d)</string>
+    <string name="more">More</string>
+    <string name="clear_filters">Clear filters</string>
 </resources>

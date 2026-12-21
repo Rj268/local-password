@@ -76,8 +76,8 @@ msgid "A newer release is on GitHub. Opens Settings."
 msgstr "Hay una versión más nueva en GitHub. Abre Ajustes."
 
 #: password_app.py:680 password_app.py:690 password_app.py:1111
-msgid "Dashboard"
-msgstr "Panel"
+msgid "Checkup"
+msgstr "Revisión"
 
 #: password_app.py:691 password_app.py:1112
 msgid "Create"
@@ -961,20 +961,9 @@ msgstr "Guardada como {label}."
 msgid "Saved as {label}. The others stay unsaved until you save them."
 msgstr "Guardada como {label}. Las demás siguen sin guardar hasta que las guardes."
 
-#: page_generator.py:593
-msgid "Replace existing password?"
-msgstr "¿Reemplazar la contraseña existente?"
-
-#: page_generator.py:595
 #, python-brace-format
-msgid ""
-"Already saved: {names}\n"
-"\n"
-"Replace only the password with the generated value? Account details stay unchanged. The old password stays under Previous. Update the website separately."
-msgstr ""
-"Ya guardado: {names}\n"
-"\n"
-"¿Reemplazar solo la contraseña por la generada? Los datos de la cuenta no cambian. La contraseña antigua queda en Anteriores. Actualízala también en el sitio web."
+msgid "A login named {name} is already saved. Choose a different name, or use Replace in Vault to change that login's password."
+msgstr "Ya hay un inicio de sesión guardado con el nombre {name}. Elige otro nombre o usa Reemplazar en la Bóveda para cambiar su contraseña."
 
 #: page_generator.py:601 page_vault.py:1108
 msgid "Replace password"
@@ -1228,10 +1217,13 @@ msgstr "Aún no hay nada guardado. Genera una contraseña, usa Añadir contrase�
 #: page_vault.py:360
 #, python-brace-format
 msgid ""
-"Password health · {weak_count} potentially weak · {reuse_count} reuse groups · {stale_count} older entries\n"
+"Password health: {weak_count} potentially weak, {reuse_count} reuse groups, {stale_count} older"
+msgstr ""
+"Estado de las contraseñas: {weak_count} posiblemente débiles, {reuse_count} grupos reutilizados, {stale_count} antiguas"
+
+msgid ""
 "Local estimates, not a breach check. Reuse means identical passwords. Older means unchanged for 180 days; age alone does not mean unsafe."
 msgstr ""
-"Estado de las contraseñas · {weak_count} posiblemente débiles · {reuse_count} grupos reutilizados · {stale_count} entradas antiguas\n"
 "Estimaciones locales, no una comprobación de filtraciones. Reutilizada significa contraseñas idénticas. Antigua significa sin cambios en 180 días; la antigüedad por sí sola no significa insegura."
 
 #: page_vault.py:370
@@ -1358,8 +1350,19 @@ msgid "Add {name} to favorites"
 msgstr "Añadir {name} a favoritos"
 
 #: page_vault.py:524
-msgid "View details"
-msgstr "Ver detalles"
+msgid "More"
+msgstr "Más"
+
+#, python-brace-format
+msgid "Copy username for {name}"
+msgstr "Copiar el usuario de {name}"
+
+msgid "Get set up and the Security checkup"
+msgstr "Configuración inicial y revisión de seguridad"
+
+#, python-brace-format
+msgid "{page} – Local Password"
+msgstr "{page} – Local Password"
 
 #: page_vault.py:525
 #, python-brace-format
@@ -3624,3 +3627,24 @@ msgstr "Estos inicios de sesión usan un formato de transferencia más nuevo. Ac
 #, python-brace-format
 msgid "That transfer has more than {count} items."
 msgstr "Esa transferencia tiene más de {count} elementos."
+
+msgid "Learn more"
+msgstr "Más información"
+
+msgid "Keeps your devices in step on the same Wi-Fi. Nothing goes through the internet."
+msgstr "Mantiene tus dispositivos al día en la misma red Wi-Fi. Nada pasa por internet."
+
+msgid "Keeps your devices in step through a folder another app shares. Each file is encrypted."
+msgstr "Mantiene tus dispositivos al día mediante una carpeta que comparte otra app. Cada archivo está cifrado."
+
+msgid "Fill logins in Chrome, Brave, Edge or Firefox with the extension. Nothing is sent anywhere."
+msgstr "Rellena inicios de sesión en Chrome, Brave, Edge o Firefox con la extensión. No se envía nada a ningún sitio."
+
+msgid "Asks GitHub only for the newest version number. GitHub sees this computer's IP address."
+msgstr "Solo pide a GitHub el número de la versión más reciente. GitHub ve la dirección IP de este equipo."
+
+msgid "Off unless you turn it on. Records where an error happened, never vault contents. Nothing is sent."
+msgstr "Desactivado salvo que lo actives. Registra dónde ocurrió un error, nunca el contenido de la bóveda. No se envía nada."
+
+msgid "Off unless you turn it on. Notes when syncs and imports happened, never names or passwords."
+msgstr "Desactivado salvo que lo actives. Anota cuándo hubo sincronizaciones e importaciones, nunca nombres ni contraseñas."
