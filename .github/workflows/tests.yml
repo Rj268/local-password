@@ -240,10 +240,14 @@ jobs:
           echo "SDK: $sdk"
           pat='ASImportable|ASCredentialExportManager|ASCredentialImportManager|ASExportedCredential|CredentialExchange|ImportableAccount|ASCredentialImport|ASCredentialExport'
           echo "===== files in the whole SDK naming the transfer"
-          grep -rl -E "$pat" "$sdk" 2>/dev/null | head -60 || true
+          ls -la "$sdk" | head -5
+          ls -la "$sdk/System/Library/Frameworks/AuthenticationServices.framework/" "$sdk/System/Library/Frameworks/AuthenticationServices.framework/Modules/" || true
+          grep -RIl -E "$pat" "$sdk/" 2>/dev/null | head -60 || true
+          echo "===== binary or text-based stubs naming the transfer"
+          grep -Rl -E "$pat" "$sdk/System/Library/Frameworks/" "$sdk/usr/lib/" 2>/dev/null | head -30 || true
           echo "===== Swift overlay for AuthenticationServices"
-          find "$sdk" "$(dirname "$(dirname "$sdk")")/../usr/lib/swift" -iname "AuthenticationServices*" -maxdepth 8 2>/dev/null | head -20 || true
-          for f in $(grep -rl -E "$pat" "$sdk" 2>/dev/null | grep -E "\.(h|swiftinterface)$" | grep -v -E "arm64e-|x86_64" | head -12); do
+          find -L "$sdk/" -maxdepth 8 -iname "AuthenticationServices*" 2>/dev/null | head -20 || true
+          for f in $(grep -RIl -E "$pat" "$sdk/" 2>/dev/null | grep -E "\.(h|swiftinterface)$" | grep -v -E "arm64e-|x86_64" | head -12); do
             echo "===== $f"
             grep -n -E "$pat|public (struct|enum|class|func|init|var|let|protocol)|^ *case |@available" "$f" \
               | grep -i -E "import|export|exchange|passkey|basic|totp|note|password|account|item|credential|codable" | head -400
