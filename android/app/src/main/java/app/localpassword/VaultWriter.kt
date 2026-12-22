@@ -157,6 +157,15 @@ internal class VaultWriter(
     /** Writes [blob] as the whole vault file once no change is in progress. */
     suspend fun writeFile(blob: ByteArray) = mutex.withLock { withContext(io) { write(blob) } }
 
+    /**
+     * Runs [remove] once no change is in progress and drops the stamps kept by [remember],
+     * so a save that was waiting cannot bring a deleted vault back.
+     */
+    suspend fun <T> delete(remove: () -> T): T = mutex.withLock {
+        synchronized(pendingLastUsed) { pendingLastUsed.clear() }
+        withContext(io) { remove() }
+    }
+
     data class Rekeyed(val vault: OpenVault, val published: Boolean)
 
     companion object {

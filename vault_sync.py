@@ -374,7 +374,7 @@ class VaultOffer:
                     next_beacon = now + 0.4
                 try:
                     readable, _writable, _failed = select.select([tcp], [], [], 0.2)
-                except OSError:
+                except (OSError, ValueError):  # ValueError: stop() closed the socket.
                     break
                 if not readable:
                     continue

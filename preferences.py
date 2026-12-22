@@ -53,6 +53,11 @@ def load_onboarding_done(path: Path | None = None) -> bool:
     return path.read_text(encoding="utf-8").strip().casefold() == "done"
 
 
+def clear_onboarding_done(path: Path | None = None) -> None:
+    """Show the first-run tour again the next time the app opens."""
+    (onboarding_path() if path is None else path).unlink(missing_ok=True)
+
+
 def store_onboarding_done(path: Path | None = None) -> None:
     path = onboarding_path() if path is None else path
     write_private_setting(path, b"done\n", _("The onboarding file is a link."))

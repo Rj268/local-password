@@ -635,7 +635,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         error = ""
     }
 
-    private fun closeOpenVault() {
+    internal fun closeOpenVault() {
         // The stamps are written with the vault that was open, even though it closes now.
         flushLastUsed(opened)
         stopFolderSync()

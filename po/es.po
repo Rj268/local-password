@@ -3028,9 +3028,6 @@ msgstr[1] "Opcional: este inicio de sesión tiene {count} llaves de acceso. Elim
 msgid "Safari or another app on this Mac asks to use a passkey for {origin}. Enter the passphrase or the recovery key."
 msgstr "Safari u otra app de este Mac pide usar una llave de acceso para {origin}. Escribe la frase de contraseña o la clave de recuperación."
 
-msgid "On a Mac, Safari and other apps can use your passkeys and logins too: turn on Local Password in System Settings, General, AutoFill & Passwords (macOS 14 or later). Keep this app open; you approve each request here."
-msgstr "En un Mac, Safari y otras apps también pueden usar tus llaves de acceso e inicios de sesión: activa Local Password en Ajustes del Sistema, General, Autorrelleno y contraseñas (macOS 14 o posterior). Mantén esta app abierta; apruebas cada solicitud aquí."
-
 #, python-brace-format
 msgid "A browser asks to use a passkey for {origin}. Enter the passphrase or the recovery key."
 msgstr "Un navegador pide usar una llave de acceso para {origin}. Escribe la frase de contraseña o la clave de recuperación."
@@ -3604,3 +3601,93 @@ msgstr "Diagnóstico"
 
 msgid "About"
 msgstr "Acerca de"
+
+msgid "{name} unlock is not on"
+msgstr "El desbloqueo con {name} no está activado"
+
+msgid "{name} was cancelled or did not match. Nothing else changed: your passphrase opens the vault. You can try again in Settings."
+msgstr "{name} se canceló o no coincidió. No cambió nada más: tu frase de contraseña abre la bóveda. Puedes intentarlo de nuevo en Ajustes."
+
+msgid "AutoFill is on. Safari and other apps can fill from Local Password."
+msgstr "El autorrelleno está activado. Safari y otras apps pueden rellenar desde Local Password."
+
+msgid "AutoFill is not on. You can turn it on later in Settings, Browser fill."
+msgstr "El autorrelleno no está activado. Puedes activarlo más tarde en Ajustes, Relleno en el navegador."
+
+msgid "Fill passwords in Safari and other apps"
+msgstr "Rellena contraseñas en Safari y otras apps"
+
+msgid "macOS asks you once to let Local Password fill. You approve each login here."
+msgstr "macOS te pregunta una vez si Local Password puede rellenar. Apruebas aquí cada inicio de sesión."
+
+msgid "For another app's words, such as a wallet's seed phrase. Your Local Password recovery key does not go here: keep that one on paper."
+msgstr "Para las palabras de otra app, como la frase semilla de un monedero. Tu clave de recuperación de Local Password no va aquí: guárdala en papel."
+
+msgid "AutoFill in Safari and other apps is on."
+msgstr "El autorrelleno en Safari y otras apps está activado."
+
+msgid "AutoFill in Safari and other apps is off."
+msgstr "El autorrelleno en Safari y otras apps está desactivado."
+
+msgid "Danger zone"
+msgstr "Zona de peligro"
+
+msgid "Delete the vault and its backups from this computer, and start again. This cannot be undone."
+msgstr "Elimina de este equipo la bóveda y sus copias de seguridad para empezar de nuevo. No se puede deshacer."
+
+msgid "Delete vault"
+msgstr "Eliminar bóveda"
+
+msgid "There is no vault to delete"
+msgstr "No hay ninguna bóveda que eliminar"
+
+msgid "This computer has no Local Password vault yet."
+msgstr "Este equipo aún no tiene una bóveda de Local Password."
+
+msgid "The vault was deleted"
+msgstr "La bóveda se eliminó"
+
+msgid "Its backups on this computer are gone too. Save a password to start a new vault, or import one you exported in Settings."
+msgstr "Sus copias de seguridad en este equipo también se eliminaron. Guarda una contraseña para empezar una bóveda nueva, o importa en Ajustes una que hayas exportado."
+
+msgid "The vault could not be deleted completely"
+msgstr "La bóveda no se pudo eliminar por completo"
+
+msgid "Another program may be using one of its files. Close other programs and try again."
+msgstr "Puede que otro programa esté usando uno de sus archivos. Cierra otros programas e inténtalo de nuevo."
+
+msgid "Delete this vault for good?"
+msgstr "¿Eliminar esta bóveda para siempre?"
+
+msgid "Every login, passkey, note and recovery word in it is erased from this computer, with all its automatic backups. Nobody can bring them back, including us."
+msgstr "Se borran de este equipo todos sus inicios de sesión, llaves de acceso, notas y palabras de recuperación, con todas sus copias de seguridad automáticas. Nadie puede recuperarlos, ni siquiera nosotros."
+
+msgid "Before you go on, check that:"
+msgstr "Antes de seguir, comprueba que:"
+
+msgid "you have exported a copy of the vault, if you may want these logins again"
+msgstr "has exportado una copia de la bóveda, si es posible que quieras volver a usar estos inicios de sesión"
+
+msgid "you can reach the passphrase or the written recovery key for that copy: without one of them it cannot be opened"
+msgstr "tienes a mano la frase de contraseña o la clave de recuperación escrita de esa copia: sin una de ellas no se puede abrir"
+
+msgid "Export a copy first"
+msgstr "Exportar una copia antes"
+
+msgid "Files you exported, copies in a sync folder and your other devices are not touched."
+msgstr "No se tocan los archivos que exportaste, las copias en una carpeta de sincronización ni tus otros dispositivos."
+
+msgid "DELETE"
+msgstr "ELIMINAR"
+
+msgid "Type {word} to confirm"
+msgstr "Escribe {word} para confirmar"
+
+msgid "On a Mac, Safari and other apps can use your passkeys and logins too. macOS asks you once to allow it (macOS 14 or later). Keep this app open; you approve each request here."
+msgstr "En un Mac, Safari y otras apps también pueden usar tus llaves de acceso e inicios de sesión. macOS te pide permiso una vez (macOS 14 o posterior). Deja esta app abierta; apruebas aquí cada petición."
+
+msgid "Turn on in Safari and other apps"
+msgstr "Activar en Safari y otras apps"
+
+msgid "turn on Touch ID unlock"
+msgstr "activar el desbloqueo con Touch ID"

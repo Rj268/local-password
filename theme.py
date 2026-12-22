@@ -10,6 +10,7 @@ tests/test_theme.py checks that the shared brand colours match Android
 from __future__ import annotations
 
 import os
+import re
 import sys
 from string import Template
 
@@ -184,7 +185,7 @@ window.app {
   font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace;
   font-size: 12pt;
 }
-button.mode, button.chip, button.primary, button.secondary, button.nav {
+button.mode, button.chip, button.primary, button.secondary, button.destructive, button.nav {
   background-image: none;
   box-shadow: none;
   text-shadow: none;
@@ -332,6 +333,12 @@ button.side-nav.on label {
   background-color: $sidebar_active;
 }
 .danger { color: $danger; }
+button.destructive {
+  background-color: $danger;
+  border-color: $danger;
+  color: $on_brand;
+}
+button.destructive:disabled { opacity: 0.45; }
 progressbar trough {
   min-height: 8px;
   background-color: $line;
@@ -574,8 +581,24 @@ NATIVE_DIALOG_STYLES = (
 )
 
 
+# GTK names a pop-up "dialog" or "messagedialog", never "window", so a rule for window.app
+# alone leaves every pop-up in the system's own colours.
+WINDOW_KINDS = ("window", "dialog", "messagedialog")
+
+
 def app_stylesheet() -> str:
-    return render(APP_STYLES)
+    """APP_STYLES, with every window.app rule repeated for the app's pop-up windows."""
+
+    def for_every_window(match: re.Match) -> str:
+        selectors = [part.strip() for part in match[1].split(",")]
+        repeated = [
+            selector.replace("window.app", f"{kind}.app", 1)
+            for selector in selectors
+            for kind in (WINDOW_KINDS if selector.startswith("window.app") else WINDOW_KINDS[:1])
+        ]
+        return ",\n".join(repeated) + " {"
+
+    return re.sub(r"([^{}]+)\{", for_every_window, render(APP_STYLES))
 
 
 def native_dialog_stylesheet() -> str:

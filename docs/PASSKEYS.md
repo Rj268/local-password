@@ -365,6 +365,10 @@ and in other apps' sign-in forms. Its code is in `packaging/macos/autofill/`.
   other apps** (on by default) empties it when turned off. The app calls macOS
   through `ctypes` (`macos_objc.py`); the replace call takes no completion
   handler, so no Objective-C block is needed.
+- **Turning it on.** Only the person can. The app asks macOS to show its question
+  (`ASSettingsHelper.requestToTurnOnCredentialProviderExtension`, macOS 15 and later) after
+  a new vault, from Get set up and from **Settings → Browser fill**; on macOS 14 it opens
+  the page in System Settings.
 - **Signing.** The AutoFill entitlement is restricted: release builds embed a
   Developer ID provisioning profile in the extension
   (`app.localpassword.desktop.autofill`, secret `MACOS_AUTOFILL_PROFILE`) and

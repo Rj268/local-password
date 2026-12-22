@@ -2,7 +2,7 @@
 
 The Mac app bundles no Objective-C bridge (PyObjC), and needs only a handful of calls:
 the app group folder from NSFileManager (browser_bridge) and the list of logins macOS
-offers in Safari (system_logins). Each message is sent through objc_msgSend cast to its
+offers in Safari and its AutoFill switch (system_logins). Each message is sent through objc_msgSend cast to its
 exact C function type: on arm64, calling it as a variadic function passes the arguments
 in the wrong registers.
 """
@@ -12,7 +12,7 @@ from __future__ import annotations
 import ctypes
 import os
 import sys
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from typing import Any
 
@@ -20,6 +20,46 @@ _LIBOBJC = "/usr/lib/libobjc.A.dylib"
 _FRAMEWORKS = "/System/Library/Frameworks"
 
 pointer = ctypes.c_void_p
+
+
+_BLOCK_IS_GLOBAL = 1 << 28
+_BLOCK_HAS_SIGNATURE = 1 << 30
+
+
+class _BlockDescriptor(ctypes.Structure):
+    _fields_ = [("reserved", ctypes.c_ulong), ("size", ctypes.c_ulong),
+                ("signature", ctypes.c_char_p), ("layout", ctypes.c_void_p)]
+
+
+class _Block(ctypes.Structure):
+    """A block with nothing captured, as the compiler lays out a global one (Block ABI)."""
+
+    _fields_ = [("isa", ctypes.c_void_p), ("flags", ctypes.c_int), ("reserved", ctypes.c_int),
+                ("invoke", ctypes.c_void_p), ("descriptor", ctypes.POINTER(_BlockDescriptor))]
+
+
+# macOS may call a block at any later time, so each one made is kept until the app quits.
+_kept_blocks: list[tuple[Any, ...]] = []
+
+
+def make_block(isa: int | None, call: Callable[[Any], None], argtype: Any, encoding: bytes) -> int:
+    """The address of a block taking one argument of C type [argtype], Objective-C type [encoding].
+
+    macOS runs it on a thread of its choosing. Nothing [call] raises can reach macOS.
+    """
+
+    def invoke(_block: int | None, value: Any) -> None:
+        try:
+            call(value)
+        except Exception:  # noqa: BLE001 - ctypes would only print it to a console nobody sees.
+            pass
+
+    function = ctypes.CFUNCTYPE(None, pointer, argtype)(invoke)
+    descriptor = _BlockDescriptor(0, ctypes.sizeof(_Block), b"v@?" + encoding, None)
+    block = _Block(isa, _BLOCK_IS_GLOBAL | _BLOCK_HAS_SIGNATURE, 0,
+                   ctypes.cast(function, pointer), ctypes.pointer(descriptor))
+    _kept_blocks.append((block, descriptor, function))
+    return ctypes.addressof(block)
 
 
 class ObjC:
@@ -53,6 +93,17 @@ class ObjC:
             function = ctypes.CFUNCTYPE(restype, pointer, pointer, *argtypes)(self._send)
             self._functions[key] = function
         return function(receiver, self._objc.sel_registerName(selector.encode("ascii")), *args)
+
+    def responds(self, receiver: int | None, selector: str) -> bool:
+        """Whether [receiver], an object or a class, has [selector] on this macOS."""
+        return bool(self.send(receiver, "respondsToSelector:",
+                              self._objc.sel_registerName(selector.encode("ascii")),
+                              restype=ctypes.c_bool, argtypes=[pointer]))
+
+    def block(self, call: Callable[[Any], None], argtype: Any, encoding: bytes) -> int:
+        """A completion handler that runs [call] with its one argument."""
+        isa = ctypes.addressof(ctypes.c_char.in_dll(ctypes.CDLL(None), "_NSConcreteGlobalBlock"))
+        return make_block(isa, call, argtype, encoding)
 
     @contextmanager
     def pool(self) -> Iterator[None]:

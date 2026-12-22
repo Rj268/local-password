@@ -870,4 +870,19 @@
     <string name="website">Sitio web</string>
     <string name="created">Creado</string>
     <string name="last_used">Último uso</string>
+    <string name="danger_zone">Zona de peligro</string>
+    <string name="danger_zone_summary">Elimina de este teléfono la bóveda y sus copias de seguridad para empezar de nuevo. No se puede deshacer.</string>
+    <string name="delete_vault">Eliminar bóveda</string>
+    <string name="no_vault_to_delete">Este teléfono aún no tiene una bóveda de Local Password.</string>
+    <string name="delete_this_vault_for_good">¿Eliminar esta bóveda para siempre?</string>
+    <string name="delete_vault_erases">Se borran de este teléfono todos sus inicios de sesión, llaves de acceso, notas y palabras de recuperación, con todas sus copias de seguridad automáticas. Nadie puede recuperarlos, ni siquiera nosotros.</string>
+    <string name="before_you_go_on">Antes de seguir, comprueba que:</string>
+    <string name="delete_check_copy">has exportado una copia de la bóveda, si es posible que quieras volver a usar estos inicios de sesión</string>
+    <string name="delete_check_key">tienes a mano la frase de contraseña o la clave de recuperación escrita de esa copia: sin una de ellas no se puede abrir</string>
+    <string name="export_a_copy_first">Exportar una copia antes</string>
+    <string name="delete_leaves_alone">No se tocan los archivos que exportaste, las copias en una carpeta de sincronización ni tus otros dispositivos.</string>
+    <string name="delete_word">ELIMINAR</string>
+    <string name="type_word_to_confirm">Escribe %1$s para confirmar</string>
+    <string name="vault_deleted">La bóveda y sus copias de seguridad en este teléfono se eliminaron.</string>
+    <string name="vault_not_deleted_completely">La bóveda no se pudo eliminar por completo. Inténtalo de nuevo.</string>
 </resources>

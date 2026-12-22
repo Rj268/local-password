@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import secrets
+import time
 import unittest
 
 import vault_sync
@@ -62,12 +63,19 @@ class JoinOverWifiTests(unittest.TestCase):
     def join(self, bus: Bus, code: str) -> bytes:
         return wifi_join.join_vault(code, bus.member, seconds=2, allow_loopback=True)
 
+    def assertSent(self, offer: wifi_join.DeviceOffer) -> None:
+        # The receiver can hold the vault a moment before the sending thread notes that it went.
+        deadline = time.monotonic() + 5
+        while not offer.sent and time.monotonic() < deadline:
+            time.sleep(0.01)
+        self.assertTrue(offer.sent)
+
     def test_the_code_alone_brings_the_vault(self) -> None:
         bus = Bus()
         payload = vault_bytes()
         offer = self.offer(bus, payload)
         self.assertEqual(self.join(bus, offer.code), payload)
-        self.assertTrue(offer.sent)
+        self.assertSent(offer)
 
     def test_a_wrong_code_gets_nothing_and_counts(self) -> None:
         bus = Bus()
@@ -85,7 +93,7 @@ class JoinOverWifiTests(unittest.TestCase):
         mine = self.offer(bus, payload)
         self.assertNotEqual(other.code, mine.code)
         self.assertEqual(self.join(bus, mine.code), payload)
-        self.assertTrue(mine.sent)
+        self.assertSent(mine)
         self.assertFalse(other.sent)
 
     def test_no_waiting_device_says_what_to_do(self) -> None:

@@ -1908,11 +1908,17 @@ private fun SettingsPane(
             TextButton(onClick = { showPrivacy = true }) { Text(stringResource(R.string.privacy_information)) }
             TextButton(onClick = { showNotices = true }) { Text(stringResource(R.string.third_party_licenses)) }
         }
+        DangerZone(model, onExport)
     }
 }
 
 @Composable
-private fun SettingsCard(title: String, description: String? = null, details: String? = null, content: @Composable ColumnScope.() -> Unit) {
+internal fun SettingsCard(
+    title: String,
+    description: String? = null,
+    details: String? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,

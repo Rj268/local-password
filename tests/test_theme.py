@@ -54,6 +54,14 @@ class PaletteTests(unittest.TestCase):
         self.assertIn(".secret", light)
         self.assertEqual(light - dark, set())
 
+    def test_pop_up_windows_get_every_window_rule(self) -> None:
+        # GTK's CSS name for a pop-up is "dialog" or "messagedialog", so "window.app" misses it.
+        sheet = theme.app_stylesheet()
+        for kind in ("dialog", "messagedialog"):
+            self.assertEqual(sheet.count("window.app"), sheet.count(f"\n{kind}.app"), kind)
+            self.assertIn(f"{kind}.app.dark entry", sheet)
+        self.assertNotIn("dialog.sidebar", sheet)
+
     def test_every_palette_colour_is_used(self) -> None:
         templates = theme.APP_STYLES + theme.NATIVE_DIALOG_STYLES
         for name in theme.PALETTE:

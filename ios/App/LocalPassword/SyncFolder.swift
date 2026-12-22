@@ -47,6 +47,13 @@ enum SyncFolder {
         defaults.removeObject(forKey: bookmarkKey)
     }
 
+    /// Forgets the folder, this device's ID and sync history, and deletes the private Wi-Fi copies.
+    /// Files in a chosen sync folder stay: the other devices use them.
+    static func reset() {
+        for key in [bookmarkKey, deviceKey, writtenKey, wifiKey] { defaults.removeObject(forKey: key) }
+        try? FileManager.default.removeItem(at: wifiFolder)
+    }
+
     /// The chosen folder, or nil when there is none or iOS can no longer find it.
     static func url() -> URL? {
         guard let data = defaults.data(forKey: bookmarkKey) else { return nil }

@@ -5476,6 +5476,136 @@
           }
         }
       }
+    },
+    "Delete vault" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar bóveda"
+          }
+        }
+      }
+    },
+    "Danger zone" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zona de peligro"
+          }
+        }
+      }
+    },
+    "Delete the vault and its backups from this iPhone, and start again. This cannot be undone." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elimina de este iPhone la bóveda y sus copias de seguridad para empezar de nuevo. No se puede deshacer."
+          }
+        }
+      }
+    },
+    "Delete this vault for good?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Eliminar esta bóveda para siempre?"
+          }
+        }
+      }
+    },
+    "Every login, passkey, note and recovery word in it is erased from this iPhone, with all its automatic backups. Nobody can bring them back, including us." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se borran de este iPhone todos sus inicios de sesión, llaves de acceso, notas y palabras de recuperación, con todas sus copias de seguridad automáticas. Nadie puede recuperarlos, ni siquiera nosotros."
+          }
+        }
+      }
+    },
+    "Before you go on, check that" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antes de seguir, comprueba que"
+          }
+        }
+      }
+    },
+    "You have exported a copy of the vault, if you may want these logins again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Has exportado una copia de la bóveda, si es posible que quieras volver a usar estos inicios de sesión."
+          }
+        }
+      }
+    },
+    "You can reach the passphrase or the written recovery key for that copy. Without one of them it cannot be opened." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tienes a mano la frase de contraseña o la clave de recuperación escrita de esa copia. Sin una de ellas no se puede abrir."
+          }
+        }
+      }
+    },
+    "Export a copy first" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exportar una copia antes"
+          }
+        }
+      }
+    },
+    "Files you exported, copies in a sync folder and your other devices are not touched." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se tocan los archivos que exportaste, las copias en una carpeta de sincronización ni tus otros dispositivos."
+          }
+        }
+      }
+    },
+    "DELETE" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ELIMINAR"
+          }
+        }
+      }
+    },
+    "Type %@ to confirm" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe %@ para confirmar"
+          }
+        }
+      }
+    },
+    "The vault could not be deleted completely. Try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La bóveda no se pudo eliminar por completo. Inténtalo de nuevo."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

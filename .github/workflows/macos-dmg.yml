@@ -103,7 +103,8 @@ jobs:
           subject-path: dist/macos-${{ matrix.architecture }}/*.dmg
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: LocalPassword-macos15-${{ matrix.architecture }}
+          # An unsigned copy cannot use Touch ID or AutoFill, and macOS warns about it: say so in its name.
+          name: LocalPassword-macos15-${{ matrix.architecture }}${{ !(startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch') && '-unsigned' || '' }}
           path: |
             dist/macos-${{ matrix.architecture }}/*.dmg
             dist/macos-${{ matrix.architecture }}/SHA256SUMS.txt
@@ -186,7 +187,8 @@ jobs:
           subject-path: dist/macos-x86_64/*macos15-x86_64.dmg
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: LocalPassword-macos15-x86_64
+          # An unsigned copy cannot use Touch ID or AutoFill, and macOS warns about it: say so in its name.
+          name: LocalPassword-macos15-x86_64${{ !(startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch') && '-unsigned' || '' }}
           path: |
             dist/macos-x86_64/*macos15-x86_64.dmg
             dist/macos-x86_64/SHA256SUMS.txt

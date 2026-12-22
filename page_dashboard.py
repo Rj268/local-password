@@ -138,6 +138,9 @@ class DashboardPage:
             (vault_checkup.STEP_COPY, _("Keep a copy off this computer"),
              _("Export the vault or choose a sync folder, so a lost or broken computer does not lose it."),
              _("Open Settings"), lambda *_: self.show_section("settings")),
+            (vault_checkup.STEP_AUTOFILL, _("Fill passwords in Safari and other apps"),
+             _("macOS asks you once to let Local Password fill. You approve each login here."),
+             _("Turn on"), self.turn_on_system_autofill),
             (vault_checkup.STEP_UPDATES, _("Check for updates once a week"),
              _("Asks GitHub whether a newer version exists. Nothing about your vault is sent."),
              _("Turn on"), self._on_setup_updates),
@@ -205,6 +208,7 @@ class DashboardPage:
             sync_on=sync_on,
             updates_on=self.preferences.check_updates_weekly,
             store_updates=store_package.running_from_store(),
+            autofill_on=self.system_autofill_on,
         )
         done = sum(1 for _key, finished in steps if finished)
         if done == len(steps) or self.preferences.setup_hidden:

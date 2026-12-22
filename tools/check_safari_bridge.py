@@ -15,6 +15,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -23,19 +24,31 @@ sys.path.insert(0, str(ROOT))
 import browser_bridge  # noqa: E402
 
 ORIGIN = "https://example.com"
+_last = [time.monotonic()]
 
 
 def run(binary: Path, folder: Path, origin: str = ORIGIN, message: object | None = None) -> dict:
     arguments = [str(binary), str(folder), origin] + (["message"] if message is not None else [])
     stdin = json.dumps(message).encode() if message is not None else None
-    result = subprocess.run(arguments, input=stdin, capture_output=True, timeout=60, check=True)
-    return json.loads(result.stdout)
+    for attempt in (1, 2):
+        started = time.monotonic()
+        result = subprocess.run(arguments, input=stdin, capture_output=True, timeout=60, check=True)
+        seconds = time.monotonic() - started
+        reply = json.loads(result.stdout)
+        # A busy build machine can stall past the handshake limit, before the app sees the request: ask once more.
+        if attempt == 2 or reply.get("error") != "request_failed" or seconds < browser_bridge.HANDSHAKE_SECONDS:
+            break
+        print(f"note - no handshake within {seconds:.1f} s; asking once more", flush=True)
+    return reply
 
 
 def expect(name: str, actual: object, expected: object) -> None:
+    # Both sides give up on a stalled handshake after 5 seconds, so the time tells a slow machine from a bug.
+    seconds = time.monotonic() - _last[0]
+    _last[0] = time.monotonic()
     if actual != expected:
-        raise SystemExit(f"{name}: expected {expected!r}, got {actual!r}")
-    print(f"ok - {name}")
+        raise SystemExit(f"{name}: expected {expected!r}, got {actual!r} after {seconds:.1f} seconds")
+    print(f"ok - {name} ({seconds:.1f} s)", flush=True)
 
 
 def serve(folder: Path, handle) -> browser_bridge.BridgeServer:

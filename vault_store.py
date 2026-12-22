@@ -896,6 +896,30 @@ def remove_vault_backups(path: Path | None = None, *, sealed_like: bytes | None 
     return removed
 
 
+def delete_vault(path: Path | None = None) -> None:
+    """Delete the vault on this computer: its backups first, then the file itself.
+
+    Raises OSError while anything is left. The vault file goes last, so a failure never
+    leaves a person with only some of their backups and no vault.
+    """
+    path = vault_path() if path is None else path
+    if path.is_symlink():
+        raise ValueError(_("The vault file is a symbolic link."))
+    if not path.parent.is_dir():
+        return
+    with _vault_write_lock(path):
+        for backup in list_vault_backups(path):
+            backup.unlink()
+        # Left behind only if the computer lost power in the middle of a save.
+        for folder in (path.parent, vault_backup_directory(path)):
+            if folder.is_dir() and not folder.is_symlink():
+                for unfinished in folder.glob(".vault-*.tmp"):
+                    unfinished.unlink()
+        erase_saved_file(path.with_name("saved.txt"))
+        path.unlink(missing_ok=True)
+    fsync_directory(path.parent)
+
+
 def write_vault(
     material: VaultKey,
     items: list[SavedPassword],
