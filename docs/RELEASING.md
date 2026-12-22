@@ -149,10 +149,6 @@ The signed app bundle for Google Play is in the same workflow run, in the `Local
 
 With the `PLAY_SERVICE_ACCOUNT_JSON` secret set (see [Google Play uploads](#google-play-uploads-once)), the workflow's `play` job puts that bundle on the Play testing track with the notes in `android/fastlane/metadata/android/*/changelogs/VERSION_CODE.txt`, which must exist for the new version code. Play reviews it before testers get it. It never touches production; promote the release in Play Console. Without the secret, the job skips and you upload the bundle in Play Console yourself, with this repo’s `PRIVACY.md` as the listing privacy policy URL.
 
-#### Google Play pictures
-
-When `android/fastlane/metadata/android/*/images/` changed, update the listing after the release is published on GitHub and no Play review is under way: **Actions → Google Play pictures → Run workflow**, on `main`. It sends the screenshots and feature graphics that differ from Play's, in both languages, and leaves the text, icon and releases alone. It refuses while the newest GitHub release is another version than `main`, and it stops rather than cancel a review that is under way. Google reviews the pictures before they show. It needs the service account's **Manage store presence** permission; without it, upload the pictures in Play Console yourself.
-
 Without the CI secrets, build on your computer and attach the APK to the draft yourself (you can draft without CI by running `draft --create` locally):
 
 ```bash
@@ -164,6 +160,10 @@ python3 tools/draft_release.py add-apk v1.32.0 android/app/build/outputs/apk/rel
 ```
 
 `add-apk` makes the same certificate check, attaches the APK to the draft, and adds it to `SHA256SUMS.txt`. It never changes a release that is already published. It needs `apksigner` on `PATH` or under `$ANDROID_HOME/build-tools`.
+
+#### Google Play pictures
+
+When `android/fastlane/metadata/android/*/images/` changed, update the listing after the release is published on GitHub and no Play review is under way: **Actions → Google Play pictures → Run workflow**, on `main`. It sends the screenshots and feature graphics that differ from Play's, in both languages, and leaves the text, icon and releases alone. It refuses while the newest GitHub release is another version than `main`, and it stops rather than cancel a review that is under way. Google reviews the pictures before they show. It needs the service account's **Manage store presence** permission; without it, upload the pictures in Play Console yourself.
 
 ### 7. Publish
 
