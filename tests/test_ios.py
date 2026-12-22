@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import json
+import plistlib
 import re
 import unittest
 from pathlib import Path
+
+from tools import check_ios_signature
 
 ROOT = Path(__file__).resolve().parent.parent
 KIT = ROOT / "ios/LocalPasswordKit"
@@ -39,6 +42,39 @@ class IosTests(unittest.TestCase):
         defined = re.findall(r"^\t\t([0-9A-F]{24}) ", PROJECT, flags=re.MULTILINE)
         self.assertEqual(len(defined), len(set(defined)))
         self.assertLessEqual(set(re.findall(r"\b[0-9A-F]{24}\b", PROJECT)), set(defined))
+
+    def test_archive_never_makes_a_certificate(self) -> None:
+        # Signing the archive with the App Store Connect key made a certificate on every run.
+        archive = (APP / "archive.sh").read_text(encoding="utf-8")
+        self.assertIn("CODE_SIGN_IDENTITY=- AD_HOC_CODE_SIGNING_ALLOWED=YES", archive)
+        self.assertNotIn("-allowProvisioningUpdates", archive)
+        self.assertNotIn("-authenticationKey", archive)
+        upload = (ROOT / ".github/workflows/ios-testflight.yml").read_text(encoding="utf-8")
+        self.assertNotIn("xcodebuild archive", upload)
+        # The key is written only after the archive, and the signed app is checked before the upload.
+        steps = ("ios/App/archive.sh", "secrets.APPSTORE_KEY }}", "export_archive export",
+                 "check_ios_signature.py --distribution", "export_archive upload")
+        self.assertEqual([upload.index(step) for step in steps], sorted(upload.index(step) for step in steps))
+        self.assertIn("ios/App/archive.sh", (ROOT / ".github/workflows/tests.yml").read_text(encoding="utf-8"))
+
+    def test_signature_check_finds_lost_entitlements(self) -> None:
+        for _, bundle_id, name in check_ios_signature.PARTS:
+            with self.subTest(bundle_id=bundle_id):
+                expected = plistlib.loads((APP / "Entitlements" / name).read_bytes())
+                self.assertEqual(set(expected), {
+                    "com.apple.developer.authentication-services.autofill-credential-provider",
+                    "com.apple.security.application-groups",
+                })
+
+                def found(signed: dict, distribution: bool, bundle_id=bundle_id, expected=expected) -> int:
+                    return len(check_ios_signature.problems(signed, expected, bundle_id, "TEAM", distribution))
+
+                self.assertEqual(found({}, False), 2)
+                self.assertEqual(found(expected, False), 0)
+                ready = {**expected, "application-identifier": f"TEAM.{bundle_id}", "get-task-allow": False}
+                self.assertEqual(found(ready, True), 0)
+                self.assertEqual(found({**ready, "get-task-allow": True}, True), 1)
+                self.assertEqual(found(expected, True), 1)
 
     def test_app_icon_is_one_opaque_1024_image(self) -> None:
         icon = APP / "LocalPassword/Assets.xcassets/AppIcon.appiconset"

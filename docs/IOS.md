@@ -206,7 +206,16 @@ Set up once, by the maintainer:
    `APPSTORE_KEY_ID`, `APPSTORE_ISSUER_ID` and `APPLE_TEAM_ID`. Enter them there yourself;
    never paste them into an issue, a chat or a commit.
 
-The key is written to the runner's temporary folder for the build and removed at the end.
+The key is written to the runner's temporary folder for the upload and removed at the end.
+
+The archive itself is signed ad hoc (`ios/App/archive.sh`), without the key or a certificate; only
+the export signs it, with Apple's cloud-managed distribution certificate. Letting Xcode sign the
+archive made a new **Apple Development** certificate, named **Created via API**, on every build
+machine, until the account reached its limit and builds stopped with "Choose a certificate to
+revoke". `tools/check_ios_signature.py` checks the AutoFill and App Group entitlements in the
+archive, and again in the signed app before it is uploaded; every pull request makes the same archive.
+If that message ever returns, revoke only the **Development** certificates named **Created via
+API**, never a **Developer ID** or **Distribution** one.
 
 ## Privacy manifest
 
