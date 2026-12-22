@@ -101,9 +101,10 @@ do not take the development ID.
 `extensions/store/screenshots/` holds three 1280 × 800 screenshots for both
 stores: the popup on a sign-in page, the desktop app asking which login to
 fill, and the filled form, not submitted. They come from a real fill in
-Chrome 157 on Linux with the desktop app, on a demo page served from this
-computer (`accounts.example.test`) and a vault with synthetic entries only.
-The same fill was run in Firefox 161 with the store package loaded as a
+Chromium 158 on Linux with the 1.39.0 desktop app, on a demo page served from
+this computer (`accounts.example.test`) and a vault with synthetic entries
+only. A script pressed the buttons, so that copy of the extension was allowed
+to reach the demo page without a toolbar click. An earlier fill was run in Firefox 161 with the store package loaded as a
 temporary add-on. Brave has not been tried.
 
 ## Microsoft Store
@@ -134,7 +135,9 @@ upload steps.
 - **Screenshots:** PNG only, at least one desktop screenshot of 1366×768 or
   larger per language. Submission 1 used five per language (Dashboard, Vault
   with one login open, Create with characters, Create with words, Settings) at
-  1440×900, made with sample logins. Store logos: 9:16 poster art and 1:1 box
+  1440×900, made with sample logins. From 1.39.0 the five are Vault with one
+  login open, Create with characters, Create with words, Checkup and Settings,
+  at 2400×1500. Store logos: 9:16 poster art and 1:1 box
   art made from `packaging/branding/app-icon.png` on the site's green.
 - **Supplemental fields:** short description, keywords, copyright and license
   terms below; leave short title and voice title empty (Xbox only).
@@ -339,7 +342,7 @@ The app blocks screenshots (`FLAG_SECURE`). To redo the screenshots, run the
 It starts an emulator at each size and runs `StoreScreenshotsDeviceTest`, which
 opens the isolated `reviewtest` debug install with a vault of made-up logins,
 clears the flag on that test's own window only, and captures the generator,
-the locked vault, the unlocked vault, the list of logins, one login and
+the locked vault, Checkup, the list of logins, one login and
 Settings in English and Spanish. Its three `store-screenshots-*` artifacts
 hold 24-bit PNGs without alpha, as Play asks, and unzip into this folder's layout. Three more `dark-screenshots-*` artifacts
 show the list and one login in dark mode, for checking only. The phone size stays within Play's 2:1 limit.
