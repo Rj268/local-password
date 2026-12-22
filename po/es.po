@@ -817,7 +817,7 @@ msgstr "Punto"
 
 #: page_generator.py:105
 msgid "Capitalize words"
-msgstr "Mayúscula inicial en cada palabra"
+msgstr "Mayúscula inicial"
 
 #: page_generator.py:109
 msgid "Six words are about 78 bits; five stay under the strong line."
@@ -960,10 +960,6 @@ msgstr "Ponle nombre a esta contraseña"
 #: page_dashboard.py:34 page_dashboard.py:268
 msgid "Generate a strong password, save it under a name, and keep the vault locked when you step away. Everything stays on this computer."
 msgstr "Genera una contraseña segura, guárdala con un nombre y mantén la bóveda bloqueada cuando te alejes. Todo se queda en este equipo."
-
-#: page_dashboard.py:50 page_vault.py:101 page_vault.py:304 page_vault.py:319
-msgid "Logins"
-msgstr "Inicios de sesión"
 
 #: page_dashboard.py:84 page_vault.py:116 page_vault.py:1291
 msgid "Add password"

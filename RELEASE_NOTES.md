@@ -52,6 +52,7 @@ Available on GitHub Releases for Windows, macOS, Linux (Debian package and AppIm
 - Android: after **Save to Vault**, the next generated password starts with an empty name instead of the last login's name. A name that's already saved is refused with a message, instead of offering to replace that login's password; **Replace** in Vault still does that. A **Saved as …** message with **View** now confirms the save, which before was only shown at the bottom of the page.
 - Desktop: saving a generated password under a name that's already in the vault is refused with a message, as on Android, instead of asking to replace that login's password. **Replace** on the login still does that, after asking first.
 - Android: the Edit and recovery words forms fill the screen, so the screen no longer jumps up and down while you type notes or a two-step key.
+- Desktop: choosing **Words** on the Create page no longer widens the window, which could push it past the edge of a small screen.
 - Desktop, Android and iPhone: **Sort: Name** is now plain A to Z. It used to put logins needing attention and favourites first; **Needs attention** under the filters still finds those.
 
 ### Security
