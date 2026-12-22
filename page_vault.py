@@ -354,7 +354,7 @@ class VaultPage:
             self.saved_actions_row.hide()
             self.saved_scroll.hide()
             self._hide_clear_search()
-            self.saved_heading.set_text(_("Logins"))
+            self.saved_heading.set_text(_("Vault"))
             self.saved_heading.show()
             self.manager_message.set_text(
                 _("The vault is locked. The passphrase or the recovery key opens it. ")
@@ -369,7 +369,7 @@ class VaultPage:
         if not self.saved:
             self.saved_scroll.hide()
             self._hide_clear_search()
-            self.saved_heading.set_text(_("Logins"))
+            self.saved_heading.set_text(_("Vault"))
             self.saved_heading.show()
             self.manager_message.set_text(
                 _("Nothing saved yet. Generate a password, Add password for an account you already use, "

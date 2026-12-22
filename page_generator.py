@@ -83,22 +83,23 @@ class GeneratorPage:
         self.words.set_value(generator.DEFAULT_WORD_COUNT)
         self.words.set_numeric(True)
         self.word_box.pack_start(self._labeled(_("Words"), self.words), False, False, 0)
-        sep_row = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=8)
-        sep_row.set_homogeneous(True)
+        # Two by two: four in a row need more width than a small window has.
+        sep_row = gtk.Grid(column_spacing=8, row_spacing=8, column_homogeneous=True)
         self.separator_buttons: dict[str, object] = {}
-        for label, value in (
+        for place, (label, value) in enumerate((
             (_("Space"), " "),
             (_("Hyphen"), "-"),
             (_("Underscore"), "_"),
             (_("Period"), "."),
-        ):
+        )):
             button = gtk.Button(label=label)
             button.get_style_context().add_class("mode")
             button.connect(
                 "clicked",
                 lambda *_args, chosen=value: self.set_separator(chosen),
             )
-            sep_row.pack_start(button, True, True, 0)
+            button.set_hexpand(True)
+            sep_row.attach(button, place % 2, place // 2, 1, 1)
             self.separator_buttons[value] = button
         self.separator = " "
         self.word_box.pack_start(sep_row, False, False, 0)
@@ -166,7 +167,8 @@ class GeneratorPage:
         set_accessible_name(self.view, _("Generated password"))
         self.view.connect("realize", lambda *_: self.view.drag_source_unset())
         scroller = gtk.ScrolledWindow()
-        scroller.set_policy(gtk.PolicyType.NEVER, gtk.PolicyType.AUTOMATIC)
+        # EXTERNAL, not NEVER: the text wraps, and must not hold the window at its width.
+        scroller.set_policy(gtk.PolicyType.EXTERNAL, gtk.PolicyType.AUTOMATIC)
         scroller.set_min_content_height(120)
         scroller.set_max_content_height(200)
         scroller.set_vexpand(False)

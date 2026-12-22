@@ -155,6 +155,14 @@ class ScreenReaderTests(unittest.TestCase):
                 self.assertLessEqual(self.window.window.get_preferred_width()[0], 911)
                 self.assertLessEqual(self.window.window.get_preferred_height()[0], 512)
 
+    def test_create_with_words_does_not_widen_the_window(self) -> None:
+        self.window.window.show_all()
+        self.window.show_section("generate")
+        self.window.set_mode("passphrase")
+        self.window.on_generate(None)
+        self.settle()
+        self.assertLessEqual(self.window.window.get_preferred_width()[0], 911)
+
     def controls(self, root=None):
         gtk = self.gtk
         interactive = (gtk.Button, gtk.Entry, gtk.Switch, gtk.ComboBox, gtk.Scale, gtk.TextView, gtk.Expander)
