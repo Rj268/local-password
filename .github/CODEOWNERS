@@ -24,6 +24,7 @@
 /.github/                           @Rj268
 /tools/draft_release.py             @Rj268
 /tools/play_upload.py               @Rj268
+/tools/play_pictures.py             @Rj268
 /android/app/build.gradle.kts       @Rj268
 /packaging/                         @Rj268
 

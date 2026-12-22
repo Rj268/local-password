@@ -186,6 +186,14 @@ class ReleasePipelineTests(unittest.TestCase):
         script = (ROOT / "tools/play_upload.py").read_text(encoding="utf-8")
         self.assertIn('REFUSED_TRACKS = ("production",)', script)
 
+    def test_play_pictures_run_only_by_hand_from_main(self) -> None:
+        self.assertEqual(set(triggers("play-pictures.yml")), {"workflow_dispatch"})
+        job = WORKFLOWS["play-pictures.yml"]["jobs"]["pictures"]
+        self.assertEqual(job["if"], "github.ref == 'refs/heads/main'")
+        self.assertEqual(job["environment"], "android-release")
+        secrets = re.findall(r"secrets\.(\w+)", str(job))
+        self.assertEqual(secrets, ["PLAY_SERVICE_ACCOUNT_JSON"])
+
     def test_build_requirements_are_pinned_with_hashes(self) -> None:
         for target, workflow, least in (("macos", "macos-dmg.yml", 13), ("appimage", "linux-appimage.yml", 10)):
             lock = f"packaging/{target}/build-requirements.txt"
