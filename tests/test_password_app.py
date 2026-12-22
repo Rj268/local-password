@@ -1884,7 +1884,7 @@ class PrivateExportTests(unittest.TestCase):
     def test_both_exports_use_the_private_writer(self) -> None:
         import inspect
 
-        for handler in (password_app.PasswordWindow.on_export_csv, password_app.PasswordWindow.on_export_vault):
+        for handler in (password_app.PasswordWindow.on_export_csv, password_app.PasswordWindow._export_vault):
             with self.subTest(handler=handler.__name__):
                 source = inspect.getsource(handler)
                 self.assertIn("write_private_export(", source)
@@ -3094,11 +3094,44 @@ class BiometricSwitchTests(unittest.TestCase):
         self.assertTrue(w.biometric_button.get_active())
         with patch.object(w, "_prompt_passphrase", return_value=None) as asked:
             w.biometric_button.set_active(False)
-        self.assertTrue(asked.called)
+        self.assertEqual(asked.call_count, 1)
         self.assertIsNotNone(asked.call_args.kwargs["attempt"])  # Tries Windows Hello before the passphrase.
         self.assertTrue(self.store.kept)
         self.assertTrue(w.biometric_button.get_active())
         self.assertIn("still on", w.status.get_text())
+
+    def test_a_failed_turn_on_asks_once_and_goes_back_to_off(self):
+        # GTK runs the handler again after it sets the switch back; that must not ask to turn it off.
+        w = self.window
+        self.store.kept = False
+        w._show_biometric_state()
+        with patch.object(self.store, "save", return_value=False), \
+             patch.object(w, "_show_notice") as notice, \
+             patch.object(w, "_prompt_passphrase", return_value="passphrase") as asked:
+            w.biometric_button.set_active(True)
+        self.assertEqual(asked.call_count, 1)
+        self.assertIn("turn on", asked.call_args.kwargs["message"])
+        self.assertFalse(w.biometric_button.get_active())
+        self.assertIn("not on", notice.call_args.args[0])
+
+    def test_a_cancelled_turn_on_asks_once_and_stays_off(self):
+        w = self.window
+        self.store.kept = False
+        w._show_biometric_state()
+        with patch.object(w, "_prompt_passphrase", return_value=None) as asked:
+            w.biometric_button.set_active(True)
+        self.assertEqual(asked.call_count, 1)
+        self.assertFalse(w.biometric_button.get_active())
+
+    def test_turning_it_on_keeps_it_on(self):
+        w = self.window
+        self.store.kept = False
+        w._show_biometric_state()
+        with patch.object(w, "_prompt_passphrase", return_value="passphrase") as asked:
+            w.biometric_button.set_active(True)
+        self.assertEqual(asked.call_count, 1)
+        self.assertTrue(self.store.kept)
+        self.assertTrue(w.biometric_button.get_active())
 
     def test_turning_it_off_after_the_check_removes_it(self):
         w = self.window

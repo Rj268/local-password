@@ -8,6 +8,7 @@ import SwiftUI
 struct CheckupView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
     /// In the tab bar there is nothing to close, so no Done button.
     var inTab = false
     @State private var autoFillOn = false
@@ -38,8 +39,11 @@ struct CheckupView: View {
                 step(done: autoFillOn, title: "Turn on AutoFill",
                      detail: Text("Fill passwords, two-step codes and passkeys in Safari and other apps."))
                 if !autoFillOn {
-                    Button("Open AutoFill settings") {
-                        Task { try? await ASSettingsHelper.openCredentialProviderAppSettings() }
+                    Button("Turn on AutoFill") {
+                        Task {
+                            autoFillOn = await AutoFillSetting.turnOn()
+                            if autoFillOn { model.resendSystemList() }
+                        }
                     }
                 }
             } header: {
@@ -101,7 +105,11 @@ struct CheckupView: View {
             }
         }
         .task {
-            autoFillOn = await ASCredentialIdentityStore.shared.state().isEnabled
+            autoFillOn = await AutoFillSetting.isOn()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            // Back from the Settings app, where it may have been turned on.
+            if phase == .active { Task { autoFillOn = await AutoFillSetting.isOn() } }
         }
         .confirmationDialog("Check your passwords against known breaches?", isPresented: $confirmBreachCheck,
                             titleVisibility: .visible) {

@@ -94,6 +94,27 @@ final class WalkthroughTests: XCTestCase {
         tap("unlock")
         XCTAssertTrue(element("login-Example").waitForExistence(timeout: wait), "The vault did not unlock.")
         shot("11-unlocked")
+
+        // Danger zone, at the bottom of Settings: only the typed word deletes the vault.
+        app.tabBars.buttons.element(boundBy: 3).tap()
+        let danger = element("openDeleteVault")
+        for _ in 0..<15 where !(danger.exists && danger.isHittable) { app.swipeUp() }
+        XCTAssertTrue(danger.isHittable, "Delete vault is not at the bottom of Settings.")
+        shot("12-danger-zone")
+        danger.tap()
+        let word = element("deleteWord")
+        XCTAssertTrue(word.waitForExistence(timeout: wait))
+        let confirm = element("confirmDeleteVault")
+        XCTAssertFalse(confirm.isEnabled, "Delete is offered before the word is typed.")
+        word.tap()
+        word.typeText(try XCTUnwrap(word.placeholderValue))
+        shot("13-delete-vault")
+        XCTAssertTrue(confirm.isEnabled)
+        confirm.tap()
+        XCTAssertTrue(app.buttons["createVault"].waitForExistence(timeout: wait), "The vault was not deleted.")
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(app.buttons["createVault"].waitForExistence(timeout: wait), "The vault came back.")
     }
 
     // MARK: Helpers

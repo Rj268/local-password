@@ -41,6 +41,7 @@ from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 import macos_objc
+from i18n import _
 from vault_store import data_directory
 
 SERVICE = "app.localpassword.desktop.unlock"
@@ -49,6 +50,7 @@ ACCOUNT = "vault passphrase"
 # Security framework values (SecItem.h, SecAccessControl.h).
 _ERR_SEC_SUCCESS = 0
 _ERR_SEC_ITEM_NOT_FOUND = -25300
+_ERR_SEC_MISSING_ENTITLEMENT = -34018
 _ACCESS_BIOMETRY_CURRENT_SET = 1 << 3
 _LA_POLICY_BIOMETRICS = 1  # LAPolicyDeviceOwnerAuthenticationWithBiometrics
 
@@ -105,6 +107,9 @@ class MacTouchID:
         objc = self._objc
         if objc is None or self._security is None or not getattr(sys, "frozen", False):
             return False
+        # An unsigned copy of the app may not use the keychain: offering Touch ID there could only fail.
+        if self._item_status() == _ERR_SEC_MISSING_ENTITLEMENT:
+            return False
         with objc.pool():
             context = objc.send(objc.send(objc.cls("LAContext"), "alloc"), "init")
             if not context:
@@ -134,7 +139,19 @@ class MacTouchID:
                   restype=None, argtypes=[ctypes.c_void_p, ctypes.c_void_p])
 
     def save(self, secret: str) -> bool:
-        """Keep [secret] behind Touch ID, replacing any kept before."""
+        """Keep [secret] behind Touch ID, replacing any kept before.
+
+        macOS saves the item without asking for a finger, so read it back once: Touch ID is on only
+        after a match. Like read(), it blocks while the sheet shows.
+        """
+        if not self._add(secret):
+            return False
+        if self.read(_("turn on Touch ID unlock")) == secret:
+            return True
+        self.remove()
+        return False
+
+    def _add(self, secret: str) -> bool:
         objc, security = self._objc, self._security
         if objc is None or security is None:
             return False
@@ -183,15 +200,18 @@ class MacTouchID:
 
     def has_item(self) -> bool:
         """Whether an item is kept, without asking for Touch ID."""
+        return self._item_status() not in (_ERR_SEC_ITEM_NOT_FOUND, _ERR_SEC_MISSING_ENTITLEMENT)
+
+    def _item_status(self) -> int:
+        """What the keychain answers about the item, without showing the Touch ID sheet."""
         objc, security = self._objc, self._security
         if objc is None or security is None:
-            return False
+            return _ERR_SEC_ITEM_NOT_FOUND
         with objc.pool():
             query = self._query(objc)
             # Fail instead of showing the Touch ID sheet: the answer is still "it is there".
             self._set(objc, query, "kSecUseAuthenticationUI", self._constant("kSecUseAuthenticationUIFail"))
-            status = security.SecItemCopyMatching(query, None)
-            return status != _ERR_SEC_ITEM_NOT_FOUND and status != -34018  # errSecMissingEntitlement
+            return int(security.SecItemCopyMatching(query, None))
 
     def remove(self) -> None:
         objc, security = self._objc, self._security

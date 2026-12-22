@@ -72,6 +72,27 @@ class VaultWriterDeviceTest {
         }
     }
 
+    @Test fun deletingTheVaultLeavesNothingBehind() {
+        onMain { model.toggleFavorite(model.saved.first { it.name == "Mail" }) }
+        waitFor("change written") { onDisk().first { it.name == "Mail" }.favorite }
+        VaultFileStore.backup(context, VaultBackups.BEFORE_IMPORT)
+        assertTrue(VaultBackups.list(VaultBackups.directory(context.filesDir)).isNotEmpty())
+        onMain {
+            model.setWifiSync(true)
+            model.deleteVault()
+        }
+        waitFor("vault deleted") { !VaultFileStore.exists(context) && onMain { !model.busy } }
+        Thread.sleep(1_500)
+        onMain {
+            assertFalse("nothing wrote it back", model.hasVault())
+            assertFalse(model.unlocked)
+            assertFalse("the app is not left locked", model.appLocked)
+            assertFalse(model.wifiSyncEnabled)
+            assertFalse(model.wifiFolder().exists())
+        }
+        assertTrue(VaultBackups.list(VaultBackups.directory(context.filesDir)).isEmpty())
+    }
+
     private fun onDisk(): List<SavedPassword> {
         val opened = Vault.open(secret, VaultFileStore.read(context))
         opened.dek.fill(0)

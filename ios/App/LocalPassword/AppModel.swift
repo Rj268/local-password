@@ -507,6 +507,12 @@ final class AppModel {
         Task { await SystemLoginStore.replace(list) }
     }
 
+    /// iOS drops the list while AutoFill is off for Local Password, so send it again once it may be on.
+    func resendSystemList() {
+        systemListSent = nil
+        updateSystemList()
+    }
+
     // MARK: Face ID
 
     /// Set when Face ID was cancelled while turning it off: Settings then asks for the passphrase.
@@ -898,6 +904,47 @@ final class AppModel {
         fileSeen = now
     }
 
+    // MARK: Danger zone
+
+    /// Deletes the vault, its backups and everything on this iPhone that belongs to it, then
+    /// starts again at the welcome screen. It asks for no passphrase, only the typed word:
+    /// deleting the app would delete the same files. Exported files, copies in a sync folder and
+    /// other devices are not touched.
+    func deleteVault() async {
+        let running = wifi
+        // Closed first: a sync still running finds no vault and saves nothing.
+        stopSync()
+        vault = nil
+        // Waited for, so it cannot store another device's copy after this.
+        await Task.detached(priority: .userInitiated) { running?.stop() }.value
+        do {
+            try VaultFile.deleteAll()
+        } catch {
+            lock()
+            notice = String(localized: "The vault could not be deleted completely. Try again.")
+            return
+        }
+        SyncFolder.reset()
+        syncOn = false
+        wifiSyncOn = false
+        syncFolderName = ""
+        syncStatus = nil
+        wifiStatus = nil
+        syncOtherPassphrase = false
+        syncPeers = nil
+        pendingForget = [:]
+        turnOffBiometrics()
+        biometricOffer = nil
+        systemListSent = nil
+        // Choices such as auto-lock stay; what they remember of the old vault goes.
+        for key in ["lastCopy", "passphraseUnlocks", "biometricReminderShown"] { defaults.removeObject(forKey: key) }
+        fileSeen = nil
+        notice = nil
+        // With no vault file left, this shows the welcome screen.
+        lock()
+        await SystemLoginStore.clear()
+    }
+
     // MARK: Leaving the app
 
     func scenePhaseChanged(_ phase: ScenePhase) {
@@ -908,6 +955,7 @@ final class AppModel {
                 lock()
             } else if screen == .unlocked {
                 reloadIfSavedElsewhere()
+                resendSystemList()
                 scheduleSync()
             }
             leftAt = nil

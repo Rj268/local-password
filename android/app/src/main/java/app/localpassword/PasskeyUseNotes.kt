@@ -88,6 +88,12 @@ internal object PasskeyUseNotes {
         }
     }
 
+    /** Forgets every note, when the vault they are for is deleted. */
+    @Synchronized
+    fun clear(context: Context) {
+        file(context).delete()
+    }
+
     /** The notes waiting for the vault, credential ID to time. */
     @Synchronized
     fun pending(context: Context): Map<String, String> = readAll(context)

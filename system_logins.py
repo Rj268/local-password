@@ -6,6 +6,10 @@ each login's site and username, and each passkey's site, account name and ID. Pa
 private keys stay in the encrypted vault; picking a listed login still goes to this app for
 approval. The app keeps the list in step with the vault while it is unlocked, and empties it
 when the person turns the list off in Settings.
+
+macOS offers Local Password there only once it is on under System Settings, General, AutoFill &
+Passwords. No app can switch itself on: request_autofill has macOS ask the person, in its own
+window (macOS 15), and open_autofill_settings goes to the right page (macOS 14).
 """
 
 from __future__ import annotations
@@ -13,8 +17,9 @@ from __future__ import annotations
 import base64
 import ctypes
 import hashlib
+import platform
 import sys
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -27,6 +32,8 @@ from recovery_words import holds_password
 
 # Far more than a vault holds; it bounds the work for a damaged or huge vault.
 MAX_IDENTITIES = 5000
+# Objective-C's BOOL is a C bool on Apple Silicon and a signed char on Intel.
+_BOOL_ENCODING = b"B" if platform.machine() == "arm64" else b"c"
 _DOMAIN = 0  # ASCredentialServiceIdentifierType.domain
 
 
@@ -176,4 +183,55 @@ class MacStore:
             return False
         objc.send(store, "removeAllCredentialIdentitiesWithCompletion:", None,
                   restype=None, argtypes=[macos_objc.pointer])
+        return True
+
+    # The AutoFill switch itself (ASSettingsHelper).
+
+    _REQUEST = "requestToTurnOnCredentialProviderExtensionWithCompletionHandler:"
+    _OPEN = "openCredentialProviderAppSettingsWithCompletionHandler:"
+
+    def can_request_autofill(self) -> bool:
+        """Whether this macOS can ask the person to turn AutoFill on for this app (macOS 15)."""
+        objc = self._objc
+        return objc is not None and objc.responds(objc.cls("ASSettingsHelper"), self._REQUEST)
+
+    def request_autofill(self, answered: Callable[[bool], None]) -> bool:
+        """Have macOS ask; [answered] gets whether AutoFill is on afterwards, on any thread.
+
+        macOS asks nothing when it is already on. False when this macOS cannot ask. Call it on
+        the main thread. macOS ignores a second request within 10 seconds.
+        """
+        objc = self._objc
+        if objc is None or not self.can_request_autofill():
+            return False
+        with objc.pool():
+            objc.send(objc.cls("ASSettingsHelper"), self._REQUEST,
+                      objc.block(lambda on: answered(bool(on)), ctypes.c_bool, _BOOL_ENCODING),
+                      restype=None, argtypes=[macos_objc.pointer])
+        return True
+
+    def open_autofill_settings(self) -> bool:
+        """Open System Settings at AutoFill & Passwords (macOS 14 or later)."""
+        objc = self._objc
+        helper = objc.cls("ASSettingsHelper") if objc is not None else None
+        if objc is None or not objc.responds(helper, self._OPEN):
+            return False
+        with objc.pool():
+            objc.send(helper, self._OPEN, None, restype=None, argtypes=[macos_objc.pointer])
+        return True
+
+    def autofill_enabled(self, answered: Callable[[bool], None]) -> bool:
+        """Ask macOS whether AutoFill is on for this app; [answered] runs on any thread."""
+        objc = self._objc
+        store = self._store()
+        if objc is None or not store:
+            return False
+
+        def got(state: int | None) -> None:
+            answered(bool(objc.send(state, "isEnabled", restype=ctypes.c_bool)))
+
+        with objc.pool():
+            objc.send(store, "getCredentialIdentityStoreStateWithCompletion:",
+                      objc.block(got, macos_objc.pointer, b"@"),
+                      restype=None, argtypes=[macos_objc.pointer])
         return True

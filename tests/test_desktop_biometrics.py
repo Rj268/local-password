@@ -46,6 +46,25 @@ class StoreTests(unittest.TestCase):
         with mock.patch.object(desktop_biometrics, "SERVICE", "app.localpassword.desktop.unlock.test"):
             self.assertFalse(touch.has_item())
 
+    def test_turning_on_touch_id_needs_a_match(self):
+        # macOS saves the item without showing Touch ID, so save() reads it back once.
+        for answer, kept in (("secret", True), (None, False), ("other", False)):
+            touch = desktop_biometrics.MacTouchID()
+            with self.subTest(answer=answer), mock.patch.object(touch, "_add", return_value=True), \
+                 mock.patch.object(touch, "read", return_value=answer) as read, \
+                 mock.patch.object(touch, "remove") as remove:
+                self.assertIs(touch.save("secret"), kept)
+                read.assert_called_once()
+                self.assertEqual(remove.called, not kept)
+
+    def test_a_copy_that_may_not_use_the_keychain_has_no_touch_id(self):
+        touch = desktop_biometrics.MacTouchID()
+        touch._objc, touch._security = mock.MagicMock(), mock.MagicMock()
+        with mock.patch.object(sys, "frozen", True, create=True), \
+             mock.patch.object(touch, "_item_status", return_value=-34018):
+            self.assertFalse(touch.available())
+            self.assertFalse(touch.has_item())
+
     def test_nothing_loads_off_macos(self):
         if sys.platform == "darwin":
             self.skipTest("macOS loads the frameworks")

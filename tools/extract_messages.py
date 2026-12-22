@@ -32,6 +32,7 @@ SOURCES = (
     "update_check.py",
     "totp.py",
     "recovery_words.py",
+    "desktop_biometrics.py",
     "browser_bridge.py",
     "vault_sync.py",
     "wifi_join.py",

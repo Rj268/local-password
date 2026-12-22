@@ -65,7 +65,7 @@ def text_pairs(css: str) -> list[tuple[str, str, str]]:
             continue
         color = _expand(color)
         for selector in selectors:
-            dark = "window.app.dark" in selector
+            dark = ".app.dark" in selector
             if ".sidebar" in selector or "side-nav" in selector:
                 # The side strip draws its own deep green in both themes.
                 names = ("sidebar", "sidebar_hover", "sidebar_active") if not dark else (

@@ -14,8 +14,10 @@ import activity_log
 import browser_setup
 import crash_log
 import desktop_biometrics
+import folder_sync
 import store_package
 import system_logins
+import wifi_sync
 from i18n import _, ngettext
 from preferences import (
     AUTO_LOCK_OPTIONS,
@@ -28,6 +30,7 @@ from preferences import (
     THEME_SYSTEM,
     _normalize_choice,
     activity_path,
+    clear_onboarding_done,
     diagnostics_path,
     resolve_dark_mode,
     store_appearance_mode,
@@ -45,6 +48,7 @@ from vault_store import (
     VaultChangedError,
     backup_vault_file,
     change_vault_credentials,
+    delete_vault,
     format_password_csv,
     import_details,
     is_vault_blob,
@@ -54,6 +58,7 @@ from vault_store import (
     open_vault_bytes,
     read_password_csv,
     read_vault_blob,
+    saved_passwords_path,
     store_vault_blob,
     vault_backup_directory,
     vault_path,
@@ -179,20 +184,15 @@ class SettingsPage:
         self._persist_preferences()
 
     def _show_biometric_state(self) -> None:
-        """Set the switch from the keychain item, without running the toggle handler."""
+        """Set the switch to whether the passphrase is really kept for Touch ID or Windows Hello."""
         bio = desktop_biometrics.store()
-        button = self.biometric_button
-        on = bio is not None and bio.has_item()
-        if button.get_active() != on:
-            self._biometric_switch_busy = True
-            button.set_active(on)
-            self._biometric_switch_busy = False
+        self.biometric_button.set_active(bio is not None and bio.has_item())
 
     def _on_biometric_toggled(self, button) -> None:
-        if getattr(self, "_biometric_switch_busy", False):
-            return
         bio = desktop_biometrics.store()
-        if bio is None:
+        # The switch already says what is so: _show_biometric_state set it. A flag around set_active
+        # cannot tell: GTK runs this again only after the handler that called set_active returns.
+        if bio is None or button.get_active() == bio.has_item():
             return
         if not button.get_active():
             # Turning it off asks who is there first: {name}, or the passphrase if that is
@@ -228,6 +228,16 @@ class SettingsPage:
         if phrase is not None:
             self._turn_on_biometrics(phrase)
         self._show_biometric_state()
+
+    def _show_system_autofill(self) -> None:
+        """Whether macOS lets Local Password fill, and the button that asks for it."""
+        known = self.system_autofill_on is not None
+        self.system_autofill_label.set_text(
+            _("AutoFill in Safari and other apps is on.") if self.system_autofill_on
+            else _("AutoFill in Safari and other apps is off.")
+        )
+        self.system_autofill_label.set_visible(known)
+        self.system_autofill_button.set_visible(self._system_logins is not None and not self.system_autofill_on)
 
     def _on_list_in_system_toggled(self, button) -> None:
         self.preferences = replace(self.preferences, list_in_system=bool(button.get_active()))
@@ -610,27 +620,187 @@ class SettingsPage:
         )
 
     def on_export_vault(self, *_args) -> None:
+        note = self._export_vault()
+        if note:
+            self._sync_note(note)
+
+    def _export_vault(self, parent=None) -> str:
+        """Save a copy of the encrypted vault where the person chooses. Returns what happened, or ""."""
         try:
             blob = read_vault_blob()
         except ValueError as exc:
-            self._sync_note(str(exc))
-            return
+            return str(exc)
         except OSError:
-            self._sync_note(_("Could not read the vault on this computer."))
-            return
-        chosen = self._choose_path(
-            _("Export vault"), self.gtk.FileChooserAction.SAVE, _("Export"), current_name="saved.vault"
+            return _("Could not read the vault on this computer.")
+        path = self._choose_path(
+            _("Export vault"), self.gtk.FileChooserAction.SAVE, _("Export"), parent=parent,
+            current_name="saved.vault",
         )
-        if chosen is None:
-            return
-        path = chosen
+        if path is None:
+            return ""
         try:
             write_private_export(path, blob)
         except OSError:
-            self._sync_note(_("Could not write that export file."))
-            return
-        self._sync_note(_("Exported the encrypted vault to {name}.").format(name=path.name))
+            return _("Could not write that export file.")
         self._note_copy_left_computer()
+        return _("Exported the encrypted vault to {name}.").format(name=path.name)
+
+    # Danger zone
+
+    def _build_danger_zone(self, page) -> None:
+        gtk = self.gtk
+        zone = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=10)
+        zone.get_style_context().add_class("settings-block")
+        heading = gtk.Label(label=_("Danger zone"), xalign=0)
+        heading.get_style_context().add_class("eyebrow")
+        heading.get_style_context().add_class("danger")
+        zone.pack_start(heading, False, False, 0)
+        hint = gtk.Label(
+            label=_("Delete the vault and its backups from this computer, and start again. "
+                    "This cannot be undone."),
+            xalign=0,
+        )
+        hint.set_line_wrap(True)
+        hint.get_style_context().add_class("hint")
+        zone.pack_start(hint, False, False, 0)
+        self.delete_vault_button = gtk.Button(label=_("Delete vault"))
+        self.delete_vault_button.get_style_context().add_class("destructive")
+        self.delete_vault_button.set_halign(gtk.Align.START)
+        self.delete_vault_button.connect("clicked", self.on_delete_vault)
+        zone.pack_start(self.delete_vault_button, False, False, 0)
+        page.pack_start(zone, False, False, 0)
+
+    def on_delete_vault(self, *_args) -> None:
+        """Danger zone: delete this computer's vault after a typed confirmation.
+
+        It asks for no passphrase, so someone who has forgotten theirs can start again. The
+        files belong to the person signed in to this computer, who could delete them anyway.
+        """
+        self._note_activity()
+        if not vault_path().is_file() and not saved_passwords_path().is_file():
+            self._show_notice(
+                _("There is no vault to delete"), _("This computer has no Local Password vault yet.")
+            )
+            return
+        if not self._confirm_delete_vault():
+            return
+        if self._delete_everything():
+            self.show_section("saved")
+            self._show_notice(
+                _("The vault was deleted"),
+                _("Its backups on this computer are gone too. Save a password to start a new vault, or "
+                  "import one you exported in Settings."),
+            )
+        else:
+            self._show_notice(
+                _("The vault could not be deleted completely"),
+                _("Another program may be using one of its files. Close other programs and try again."),
+            )
+
+    def _confirm_delete_vault(self) -> bool:
+        gtk = self.gtk
+        dialog = gtk.Dialog(title=_("Delete vault"), transient_for=self.window, modal=True)
+        self._match_dialog(dialog)
+        dialog.add_button(_("Cancel"), gtk.ResponseType.CANCEL)
+        delete = dialog.add_button(_("Delete vault"), gtk.ResponseType.OK)
+        delete.get_style_context().add_class("destructive")
+        delete.set_sensitive(False)
+        dialog.set_default_response(gtk.ResponseType.CANCEL)
+        dialog.set_default_size(500, -1)
+        content = dialog.get_content_area()
+        content.set_spacing(10)
+        for setter in (
+            content.set_margin_top, content.set_margin_bottom, content.set_margin_start, content.set_margin_end,
+        ):
+            setter(18)
+
+        def line(text: str, *classes: str):
+            label = gtk.Label(label=text, xalign=0)
+            label.set_line_wrap(True)
+            label.set_max_width_chars(56)
+            for name in classes:
+                label.get_style_context().add_class(name)
+            content.pack_start(label, False, False, 0)
+            return label
+
+        line(_("Delete this vault for good?"), "saved-name")
+        line(_("Every login, passkey, note and recovery word in it is erased from this computer, with all "
+               "its automatic backups. Nobody can bring them back, including us."), "danger")
+        line(_("Before you go on, check that:"))
+        line("•  " + _("you have exported a copy of the vault, if you may want these logins again"))
+        line("•  " + _("you can reach the passphrase or the written recovery key for that copy: without one "
+                      "of them it cannot be opened"))
+        export = gtk.Button(label=_("Export a copy first"))
+        export.get_style_context().add_class("secondary")
+        export.set_halign(gtk.Align.START)
+        content.pack_start(export, False, False, 0)
+        exported = line("", "hint")
+        exported.set_no_show_all(True)
+
+        def on_export(*_args) -> None:
+            note = self._export_vault(dialog)
+            exported.set_text(note)
+            exported.set_visible(bool(note))
+
+        export.connect("clicked", on_export)
+        export.set_sensitive(vault_path().is_file())
+        line(_("Files you exported, copies in a sync folder and your other devices are not touched."), "hint")
+        word = _("DELETE")
+        caption = line(_("Type {word} to confirm").format(word=word))
+        entry = gtk.Entry()
+        label_control(caption, entry)
+        entry.connect(
+            "changed", lambda *_args: delete.set_sensitive(entry.get_text().strip().casefold() == word.casefold())
+        )
+        content.pack_start(entry, False, False, 0)
+        self.delete_vault_entry, self.delete_vault_confirm = entry, delete
+        dialog.show_all()
+        entry.grab_focus()
+        response = dialog.run()
+        confirmed = response == gtk.ResponseType.OK and delete.get_sensitive()
+        dialog.destroy()
+        return confirmed
+
+    def _delete_everything(self) -> bool:
+        """Delete the vault and everything on this computer that belongs to it. False if a file stayed."""
+        # A sync or a late "last used" save would write the vault back.
+        self._stop_wifi_sync()
+        self._stop_folder_sync()
+        self._last_used_pending = False
+        try:
+            delete_vault()
+            wifi_sync.clear_wifi_folder()
+            clear_onboarding_done()
+        except (OSError, ValueError):
+            self._lock_saved()
+            return False
+        bio = desktop_biometrics.store()
+        if bio is not None:
+            bio.remove()
+        if self._system_logins is not None:
+            self._system_logins.clear()
+            self._system_logins_sent = ""
+        # A new vault here is a new device to the others: no folder, no device ID, no history.
+        self._store_folder_settings(folder_sync.SyncSettings())
+        self.folder_outcome = None
+        for path in (diagnostics_path(), activity_path()):
+            try:
+                path.unlink(missing_ok=True)
+            except OSError:
+                pass
+        # Choices such as the theme and auto-lock stay; what they remember of the old vault goes.
+        self.preferences = replace(
+            self.preferences, last_copy="", setup_hidden=False, passphrase_unlocks=0, biometric_reminder_shown=False
+        )
+        self._persist_preferences()
+        self._lock_saved()
+        self.status.set_text(_("Generate a password. Name it, then save it."))
+        self._show_folder_settings()
+        self._folder_note("")
+        self._refresh_diagnostics()
+        if hasattr(self, "biometric_button"):
+            self._show_biometric_state()
+        return True
 
     def on_restore_backup(self, *_args) -> None:
         """Pick an automatic backup and import it through the verified import flow."""
@@ -1343,15 +1513,25 @@ class SettingsPage:
         if sys.platform == "darwin":
             system_hint = gtk.Label(
                 label=_(
-                    "On a Mac, Safari and other apps can use your passkeys and logins too: turn on "
-                    "Local Password in System Settings, General, AutoFill & Passwords (macOS 14 or later). "
-                    "Keep this app open; you approve each request here."
+                    "On a Mac, Safari and other apps can use your passkeys and logins too. macOS asks you "
+                    "once to allow it (macOS 14 or later). Keep this app open; you approve each request here."
                 ),
                 xalign=0,
             )
             system_hint.set_line_wrap(True)
             system_hint.get_style_context().add_class("hint")
             browser.pack_start(system_hint, False, False, 0)
+            self.system_autofill_label = gtk.Label(label="", xalign=0)
+            self.system_autofill_label.set_line_wrap(True)
+            self.system_autofill_label.set_no_show_all(True)
+            browser.pack_start(self.system_autofill_label, False, False, 0)
+            self.system_autofill_button = gtk.Button(label=_("Turn on in Safari and other apps"))
+            self.system_autofill_button.get_style_context().add_class("secondary")
+            self.system_autofill_button.set_halign(gtk.Align.START)
+            self.system_autofill_button.set_no_show_all(True)
+            self.system_autofill_button.connect("clicked", self.turn_on_system_autofill)
+            browser.pack_start(self.system_autofill_button, False, False, 0)
+            self._show_system_autofill()
             self.list_in_system_switch = self._switch_row(
                 browser, _("List my logins in Safari and other apps"), self.preferences.list_in_system
             )
@@ -1604,3 +1784,4 @@ class SettingsPage:
         share_row.pack_start(self.tell_friend_button, False, False, 0)
         about.pack_start(share_row, False, False, 0)
         page.pack_start(about, False, False, 0)
+        self._build_danger_zone(page)

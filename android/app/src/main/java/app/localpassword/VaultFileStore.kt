@@ -68,6 +68,13 @@ internal object VaultFileStore {
         VaultBackups.removeSealedLike(VaultBackups.directory(context.filesDir), previous)
     }
 
+    /** Deletes the automatic backups, then the vault. Returns whether every file is gone. */
+    fun delete(context: Context): Boolean = synchronized(lock) {
+        val backupsGone = VaultBackups.directory(context.filesDir).deleteRecursively()
+        AtomicFile(file(context)).delete()
+        backupsGone && !exists(context)
+    }
+
     private const val VAULT_FILE_NAME = "saved.vault"
     private const val BACKUP_SUFFIX = ".bak"
 }

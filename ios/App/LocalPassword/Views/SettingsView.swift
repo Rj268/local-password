@@ -28,6 +28,7 @@ struct SettingsView: View {
     @State private var confirmAppExport = false
     @State private var sendingToApp = false
     @State private var turnOffSecret = ""
+    @State private var deleting = false
 
     var body: some View {
         @Bindable var model = model
@@ -186,7 +187,7 @@ struct SettingsView: View {
                 Section {
                     Toggle("List my logins in Safari and other apps", isOn: $model.listInSystem)
                     Button("Open AutoFill settings") {
-                        Task { try? await ASSettingsHelper.openCredentialProviderAppSettings() }
+                        Task { if await AutoFillSetting.turnOn() { model.resendSystemList() } }
                     }
                 } header: {
                     Text("AutoFill")
@@ -222,6 +223,14 @@ struct SettingsView: View {
                         dismiss()
                         model.lock()
                     }
+                }
+                Section {
+                    Button("Delete vault", role: .destructive) { deleting = true }
+                        .accessibilityIdentifier("openDeleteVault")
+                } header: {
+                    Text("Danger zone")
+                } footer: {
+                    Text("Delete the vault and its backups from this iPhone, and start again. This cannot be undone.")
                 }
             }
             .navigationTitle("Settings")
@@ -262,6 +271,9 @@ struct SettingsView: View {
             }
             .sheet(isPresented: $askingOtherPassphrase) {
                 OtherDevicePassphraseView()
+            }
+            .sheet(isPresented: $deleting) {
+                DeleteVaultView()
             }
             .sheet(isPresented: $sending) {
                 SendVaultView()

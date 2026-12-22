@@ -853,4 +853,19 @@
     <string name="website">Website</string>
     <string name="created">Created</string>
     <string name="last_used">Last used</string>
+    <string name="danger_zone">Danger zone</string>
+    <string name="danger_zone_summary">Delete the vault and its backups from this phone, and start again. This cannot be undone.</string>
+    <string name="delete_vault">Delete vault</string>
+    <string name="no_vault_to_delete">This phone has no Local Password vault yet.</string>
+    <string name="delete_this_vault_for_good">Delete this vault for good?</string>
+    <string name="delete_vault_erases">Every login, passkey, note and recovery word in it is erased from this phone, with all its automatic backups. Nobody can bring them back, including us.</string>
+    <string name="before_you_go_on">Before you go on, check that:</string>
+    <string name="delete_check_copy">you have exported a copy of the vault, if you may want these logins again</string>
+    <string name="delete_check_key">you can reach the passphrase or the written recovery key for that copy: without one of them it cannot be opened</string>
+    <string name="export_a_copy_first">Export a copy first</string>
+    <string name="delete_leaves_alone">Files you exported, copies in a sync folder and your other devices are not touched.</string>
+    <string name="delete_word">DELETE</string>
+    <string name="type_word_to_confirm">Type %1$s to confirm</string>
+    <string name="vault_deleted">The vault and its backups on this phone were deleted.</string>
+    <string name="vault_not_deleted_completely">The vault could not be deleted completely. Try again.</string>
 </resources>

@@ -46,6 +46,15 @@ enum VaultFile {
         return Array(SHA256.hash(data: bytes))
     }
 
+    /// Deletes the vault, the copy before the last save and the automatic backups: everything in
+    /// the folder, which holds nothing else. Throws when a file could not be deleted.
+    static func deleteAll() throws {
+        let manager = FileManager.default
+        for folder in [directory, ownDirectory] where manager.fileExists(atPath: folder.path) {
+            try manager.removeItem(at: folder)
+        }
+    }
+
     /// Replaces the vault in one step, keeping the copy it replaces. The file can only be
     /// read while the iPhone is unlocked.
     static func write(_ bytes: [UInt8]) throws {

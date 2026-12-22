@@ -55,6 +55,16 @@ def wifi_folder() -> Path:
     return folder_sync.settings_path().with_name("wifi-sync")
 
 
+def clear_wifi_folder() -> None:
+    """Delete every device's encrypted copy that Sync over Wi-Fi keeps on this computer."""
+    folder = wifi_folder()
+    if folder.is_symlink() or not folder.is_dir():
+        return
+    for copy in folder.iterdir():
+        if copy.is_file() and not copy.is_symlink():
+            copy.unlink()
+
+
 @dataclass(frozen=True)
 class Peer:
     """Another device's announcement: where it listens, and its beacon."""

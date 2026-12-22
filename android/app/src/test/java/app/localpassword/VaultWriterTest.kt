@@ -321,6 +321,25 @@ class VaultWriterTest {
     }
 
     @Test
+    fun nothingWritesAfterTheVaultIsDeleted() = runBlocking {
+        val before = open!!
+        writer.remember("Mail", "2026-12-01T10:00:00Z")
+        open = null
+        assertEquals("gone", writer.delete { "gone" })
+        assertFalse(writer.flush(before), "a waiting last-used save must not bring the vault back")
+        assertNull(writer.update { it })
+        assertTrue(written.isEmpty())
+    }
+
+    @Test
+    fun deletingNeedsTheWholeWordInAnyCase() {
+        assertTrue(confirmsDeletion(" delete ", "DELETE"))
+        assertTrue(confirmsDeletion("ELIMINAR", "ELIMINAR"))
+        assertFalse(confirmsDeletion("", "DELETE"))
+        assertFalse(confirmsDeletion("delet", "DELETE"))
+    }
+
+    @Test
     fun anOlderStampDoesNotReplaceANewerOne() {
         val items = listOf(entry("Mail").copy(lastUsed = "2026-12-02T00:00:00Z"), entry("Bank"))
         val stamped = VaultWriter.withStamps(items, mapOf("Mail" to "2026-12-01T00:00:00Z", "Bank" to "2026-12-01T00:00:00Z"))

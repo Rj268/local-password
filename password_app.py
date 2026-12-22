@@ -298,6 +298,8 @@ from preferences import (
 LAST_USED_FLUSH_SECONDS = 300
 # Typed unlocks, with Touch ID or Windows Hello set up but off, before the one-time offer to turn it on.
 BIOMETRIC_REMINDER_UNLOCKS = 5
+# How long the window waits for the answer to macOS's AutoFill question before going on.
+AUTOFILL_ANSWER_SECONDS = 180
 # How often the app checks whether the computer slept or its screen locked.
 SYSTEM_LOCK_POLL_SECONDS = 5
 APP_VERSION = "1.39.0"
@@ -528,6 +530,7 @@ def main() -> None:
     GLib.idle_add(window.maybe_show_onboarding)
     GLib.idle_add(window.maybe_prompt_lock_on_open)
     GLib.idle_add(window.maybe_check_for_updates)
+    window.refresh_system_autofill()
     try:
         Gtk.main()
     finally:
@@ -669,6 +672,7 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         # The Mac app keeps macOS's AutoFill list of logins in step with the vault (system_logins).
         self._system_logins = system_logins.MacStore() if system_logins.available() else None
         self._system_logins_sent = ""
+        self.system_autofill_on: bool | None = None  # None until macOS has answered.
         self.revealed_names: set[str] = set()
         self.breach_counts: dict[str, int] = {}
         self._breach_check_running = False
@@ -1087,6 +1091,10 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
             context.add_class("dark")
         else:
             context.remove_class("dark")
+        # Widgets the app's stylesheet does not colour (menus, plain buttons, tick boxes) follow too.
+        settings = self.gtk.Settings.get_default()
+        if settings is not None and not high_contrast_active(self.gtk):
+            settings.set_property("gtk-application-prefer-dark-theme", bool(self.dark))
         self._style_theme_buttons()
 
     def _match_dialog(self, dialog) -> None:
@@ -1094,12 +1102,30 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         context.add_class("app")
         if self.dark:
             context.add_class("dark")
+        dialog.connect("show", self._style_dialog_buttons)
         self._track_activity(dialog)
         if getattr(self, "_browser_requests", 0):
             # The browser has focus; keep the approval in front of it, and flash the
             # taskbar or dock where the system will not hand over focus.
             dialog.set_keep_above(True)
             dialog.set_urgency_hint(True)
+
+    @staticmethod
+    def _style_dialog_buttons(dialog) -> None:
+        """Give buttons no code styled, such as Cancel and OK, the app's look in light and dark."""
+        styled = {"primary", "secondary", "destructive"}
+
+        def style(widget, in_action_area: bool) -> None:
+            context = widget.get_style_context()
+            if hasattr(widget, "clicked"):
+                if in_action_area and not styled.intersection(context.list_classes()):
+                    context.add_class("secondary")
+            elif hasattr(widget, "get_children"):
+                in_action_area = in_action_area or context.has_class("dialog-action-area")
+                for child in widget.get_children():
+                    style(child, in_action_area)
+
+        style(dialog, False)
 
     def _card(self):
         outer = self.gtk.Box(orientation=self.gtk.Orientation.VERTICAL)
@@ -1211,6 +1237,8 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
             "settings": _("Make Local Password work for you."),
             "dashboard": _("Your vault on this computer."),
         }[section])
+        if section in ("dashboard", "settings"):
+            self.refresh_system_autofill()  # It can be switched in System Settings at any time.
         if section == "saved":
             self._refresh_saved_rows()
             self._update_lock_button()
@@ -1356,7 +1384,95 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
             ok = False
         if hasattr(self, "biometric_button"):
             self._show_biometric_state()
+        if not ok:
+            # Say it where the person is looking: the status line is easy to miss behind the next window.
+            self._show_notice(
+                _("{name} unlock is not on").format(name=bio.name),
+                _("{name} was cancelled or did not match. Nothing else changed: your passphrase opens "
+                  "the vault. You can try again in Settings.").format(name=bio.name),
+            )
         return ok
+
+    def _show_notice(self, title: str, detail: str) -> None:
+        """One message with an OK button."""
+        gtk = self.gtk
+        dialog = gtk.MessageDialog(
+            transient_for=self.window, modal=True, message_type=gtk.MessageType.INFO,
+            buttons=gtk.ButtonsType.OK, text=title,
+        )
+        dialog.format_secondary_text(detail)
+        dialog.set_title(_("Local Password"))
+        self._match_dialog(dialog)
+        dialog.run()
+        dialog.destroy()
+
+    # AutoFill on a Mac (system_logins). macOS turns the extension on only when the person agrees.
+
+    def refresh_system_autofill(self) -> None:
+        """Ask macOS whether Local Password is on in AutoFill, then update Settings and Get set up."""
+        if self._system_logins is None:
+            return
+        from gi.repository import GLib
+
+        def answered(on: bool) -> None:
+            GLib.idle_add(self._note_system_autofill, on)
+
+        try:
+            self._system_logins.autofill_enabled(answered)
+        except Exception:  # noqa: BLE001 - only a status; the vault must keep working.
+            pass
+
+    def _note_system_autofill(self, on: bool) -> bool:
+        changed = self.system_autofill_on != on
+        self.system_autofill_on = on
+        if hasattr(self, "system_autofill_button"):
+            self._show_system_autofill()
+        if changed:
+            if on:
+                self._system_logins_sent = ""  # macOS takes the list only once AutoFill is on.
+                self._sync_system_logins()
+            if self.section == "dashboard":
+                self._refresh_dashboard()
+        return False
+
+    def turn_on_system_autofill(self, *_args) -> bool:
+        """Show macOS's own question to fill from Local Password; System Settings where it has none.
+
+        Waits for the answer, so the next window does not open on top of the question.
+        """
+        store = self._system_logins
+        if store is None:
+            return False
+        from gi.repository import GLib
+
+        answer: dict[str, bool] = {}
+
+        def answered(on: bool) -> None:
+            answer["on"] = on
+            GLib.idle_add(lambda: False)  # Wake the loop below.
+
+        try:
+            asked = store.request_autofill(answered)
+        except Exception:  # noqa: BLE001 - the vault must keep working when macOS refuses.
+            asked = False
+        if not asked:
+            store.open_autofill_settings()
+            return False
+        waiting = GLib.timeout_add_seconds(AUTOFILL_ANSWER_SECONDS, lambda: answer.setdefault("on", False) and False)
+        self.window.set_sensitive(False)
+        try:
+            while "on" not in answer:
+                self.gtk.main_iteration_do(True)
+        finally:
+            self.window.set_sensitive(True)
+            if GLib.MainContext.default().find_source_by_id(waiting) is not None:
+                GLib.source_remove(waiting)
+        self._note_system_autofill(answer["on"])
+        self.status.set_text(
+            _("AutoFill is on. Safari and other apps can fill from Local Password.") if answer["on"]
+            else _("AutoFill is not on. You can turn it on later in Settings, Browser fill.")
+        )
+        return answer["on"]
 
     def _count_passphrase_unlock(self, phrase: str) -> None:
         """After a few typed unlocks with Touch ID off, offer it once more. Never again after that."""
@@ -1813,7 +1929,10 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
             self.vault_key = material
             self.saved = items
             self.locked = False
+            self._update_lock_button()  # The vault exists from here on, whatever is asked next.
             self._offer_biometrics(phrase)
+            if self._system_logins is not None and self._system_logins.can_request_autofill():
+                self.turn_on_system_autofill()
             return True
         except ValueError as exc:
             self.status.set_text(str(exc))

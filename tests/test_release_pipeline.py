@@ -73,6 +73,18 @@ class ReleasePipelineTests(unittest.TestCase):
                 )
                 self.assertIn("v*", triggers(workflow)["push"]["tags"])
 
+    def test_unsigned_mac_builds_say_so_in_their_name(self) -> None:
+        # Only tags and hand-started runs sign: the two conditions must stay the same.
+        signed = "startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'"
+        for workflow, job in (("macos-dmg.yml", "build"), ("macos-dmg.yml", "intel"), ("macos-intel-monterey.yml", "build")):
+            with self.subTest(workflow=workflow, job=job):
+                self.assertTrue(WORKFLOWS[workflow]["jobs"][job]["environment"].startswith("${{ (" + signed + ")"))
+                names = [s["with"]["name"] for s in steps(workflow, job)
+                         if s.get("uses", "").startswith("actions/upload-artifact@")
+                         and s["with"]["name"].startswith("LocalPassword-macos")]
+                self.assertEqual(len(names), 1)
+                self.assertTrue(names[0].endswith("${{ !(" + signed + ") && '-unsigned' || '' }}"))
+
     def test_only_signing_jobs_can_mint_tokens(self) -> None:
         for name, workflow in WORKFLOWS.items():
             for job, body in workflow["jobs"].items():

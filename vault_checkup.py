@@ -19,6 +19,7 @@ COPY_REMINDER_DAYS = 30
 STEP_RECOVERY_KEY = "recovery_key"
 STEP_COPY = "copy"
 STEP_UPDATES = "updates"
+STEP_AUTOFILL = "autofill"  # Mac only.
 
 
 @dataclass(frozen=True)
@@ -48,16 +49,20 @@ def copy_recorded(last_copy: str, today: date) -> str | None:
 
 
 def setup_steps(
-    *, has_recovery_key: bool, last_copy: str, sync_on: bool, updates_on: bool, store_updates: bool = False
+    *, has_recovery_key: bool, last_copy: str, sync_on: bool, updates_on: bool, store_updates: bool = False,
+    autofill_on: bool | None = None,
 ) -> list[tuple[str, bool]]:
     """The Get set up steps, in order, each with whether it is done.
 
     The Microsoft Store copy gets its updates from the Store, so it has no update step.
+    [autofill_on] is None where the system has no AutoFill switch for the app: only the Mac app has one.
     """
     steps = [
         (STEP_RECOVERY_KEY, has_recovery_key),
         (STEP_COPY, sync_on or bool(last_copy)),
     ]
+    if autofill_on is not None:
+        steps.append((STEP_AUTOFILL, autofill_on))
     if not store_updates:
         steps.append((STEP_UPDATES, updates_on))
     return steps

@@ -1870,6 +1870,12 @@ class VaultPage:
             content.pack_start(label, False, False, 0)
             return label
 
+        purpose = caption(
+            _("For another app's words, such as a wallet's seed phrase. Your Local Password recovery "
+              "key does not go here: keep that one on paper.")
+        )
+        purpose.set_line_wrap(True)
+        purpose.get_style_context().add_class("hint")
         name_label = caption(_("Name"))
         name_entry = gtk.Entry()
         name_entry.set_text(item.name)

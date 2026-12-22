@@ -22,6 +22,7 @@ Last checked for release 1.39.0.
 | Get set up and Security checkup | Same rules and the 30-day reminder for a copy off the device (`vault_checkup.py`, `Checkup.kt`) |
 | Clipboard | Clears after a chosen delay, and when the vault locks |
 | Diagnostics | Opt-in crash diagnostics and activity log, with the same events and counts; **Export diagnostics** |
+| Danger zone | **Delete vault** at the bottom of Settings: offers an export, needs DELETE typed, and erases the vault and its automatic backups from that device |
 | About | Version line with **Copy**, **User guide**, **Report a problem**, **Tell a friend** (copies the website address in the app's language) |
 | Languages | English and Spanish |
 
@@ -31,7 +32,7 @@ Last checked for release 1.39.0.
 | --- | --- | --- | --- |
 | Filling logins | Browser extension, through the app; **Settings → Browser fill** sets it up | Android Autofill service; **Turn on Autofill** sets it up | Each platform's own fill mechanism |
 | Passkeys | Created and used in Chrome, Edge, Brave and Firefox through the extension, with the app open; turned on in the extension | Created and used in the browser through Android's Credential Manager (Android 14 and later); **Settings → Passkeys** | Each platform's own passkey mechanism; Safari and system-wide passkeys are later |
-| Get set up, third step | **Check for updates once a week** | **Turn on Autofill** | Android updates come from the store; desktop has no store |
+| Get set up, third step | **Check for updates once a week**; on a Mac also **Fill passwords in Safari and other apps** | **Turn on Autofill** | Android updates come from the store; desktop has no store |
 | Updates | **Check for updates** (opt-in, weekly) | None in the app | Google Play, Zapstore or the APK page handle updates |
 | Locking | Auto-lock after inactivity; **Ask to unlock when the app opens**; **Confirm before reveal** | Lock delay after leaving the app; **Lock the app** with biometric unlock | Phones leave the app constantly; desktops stay open in the background |
 | Recovery sheet | **Print recovery sheet** at setup | **Show key again** | Printing from a phone is rare; writing the key down works on both |
