@@ -66,6 +66,7 @@ files = [
     "credential_exchange.py",
     "tools/draft_release.py",
     "tools/play_upload.py",
+    "tools/play_pictures.py",
     "tools/third_party_notices.py",
 ]
 

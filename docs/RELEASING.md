@@ -78,7 +78,7 @@ The `play` job signs in to Google Play as a service account that may only releas
 
 1. In [Google Cloud Console](https://console.cloud.google.com/), create or pick a project, open **APIs & Services → Library**, and enable **Google Play Android Developer API**.
 2. **IAM & Admin → Service accounts → Create service account**. It needs no Cloud roles. Open it, then **Keys → Add key → Create new key → JSON**. Your browser downloads the key file.
-3. In Play Console, **Users and permissions → Invite new users**: enter the service account's email address, and under **App permissions** add Local Password with only **View app information** and **Release apps to testing tracks**. Do not give it production releases or account-wide permissions.
+3. In Play Console, **Users and permissions → Invite new users**: enter the service account's email address, and under **App permissions** add Local Password with only **View app information** and **Release apps to testing tracks**. To let it update the store pictures too ([Google Play pictures](#google-play-pictures)), also add **Manage store presence**, which covers the listing text and pricing as well. Do not give it production releases or account-wide permissions.
 4. In the `android-release` environment, add the secret `PLAY_SERVICE_ACCOUNT_JSON` with the whole contents of the key file, then delete the downloaded file. If the closed test is not Play's standard **Closed testing** (`alpha`) track, add an environment variable `PLAY_TRACK` with its track name; a wrong name makes the job list the real ones.
 
 What every release already has: SHA-256 checksums and a signed GitHub artifact attestation for each desktop download, and the Android release-key signature on the APK ([Checking a download](../SECURITY.md#checking-a-download)).
@@ -160,6 +160,10 @@ python3 tools/draft_release.py add-apk v1.32.0 android/app/build/outputs/apk/rel
 ```
 
 `add-apk` makes the same certificate check, attaches the APK to the draft, and adds it to `SHA256SUMS.txt`. It never changes a release that is already published. It needs `apksigner` on `PATH` or under `$ANDROID_HOME/build-tools`.
+
+#### Google Play pictures
+
+When `android/fastlane/metadata/android/*/images/` changed, update the listing after the release is published on GitHub and no Play review is under way: **Actions → Google Play pictures → Run workflow**, on `main`. It sends the screenshots and feature graphics that differ from Play's, in both languages, and leaves the text, icon and releases alone. It refuses while the newest GitHub release is another version than `main`, and it stops rather than cancel a review that is under way. Google reviews the pictures before they show. It needs the service account's **Manage store presence** permission; without it, upload the pictures in Play Console yourself.
 
 ### 7. Publish
 

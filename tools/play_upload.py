@@ -114,11 +114,12 @@ class Play:
         self.token = token
         self.http = http
 
-    def call(self, method: str, url: str, payload: dict | None = None, upload: bytes | None = None) -> dict:
+    def call(self, method: str, url: str, payload: dict | None = None, upload: bytes | None = None,
+             content_type: str = "application/octet-stream") -> dict:
         headers = {"Authorization": f"Bearer {self.token}"}
         body = None
         if upload is not None:
-            headers["Content-Type"] = "application/octet-stream"
+            headers["Content-Type"] = content_type
             body = upload
         elif payload is not None:
             headers["Content-Type"] = "application/json"
