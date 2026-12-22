@@ -277,6 +277,9 @@ jobs:
           plutil -extract NSExtension.NSExtensionAttributes.ASCredentialProviderExtensionCapabilities.ProvidesPasskeys raw "$ext/Info.plist" | grep -qx true
           plutil -extract NSFaceIDUsageDescription raw "$ext/Info.plist"
           echo "AutoFill.appex is embedded with the credential provider extension point."
+      - name: Archive for the iPhone the way the TestFlight upload does
+        # No Apple key or certificate here: it proves the archive needs none and keeps its entitlements.
+        run: bash ios/App/archive.sh "$RUNNER_TEMP/LocalPassword.xcarchive" 1
       - name: Start the app in a Simulator and take a screenshot
         run: |
           set -euo pipefail
