@@ -693,6 +693,12 @@ class VaultTest {
             listOf("Alpha", "Beta", "Gamma"),
             Vault.sortedSavedEntries(items, Vault.SAVED_SORT_NAME).map { it.name }
         )
+        // A weak favorite does not jump ahead: name order is plain A to Z.
+        val zed = SavedPassword(name = "Zed", password = "x", favorite = true)
+        assertEquals(
+            listOf("Alpha", "Beta", "Zed"),
+            Vault.sortedSavedEntries(listOf(zed, beta, alpha), Vault.SAVED_SORT_NAME).map { it.name }
+        )
         assertEquals(
             listOf("Gamma", "Beta", "Alpha"),
             Vault.sortedSavedEntries(items, Vault.SAVED_SORT_RECENT).map { it.name }

@@ -19,10 +19,9 @@ from vault_entries import (
     SAVED_SORT_RECENT,
     browseable_url,
     category_choices,
+    display_date,
     duplicate_entry,
-    entry_dates_label,
     entry_matches,
-    last_used_label,
     login_copy_text,
     open_entry_url,
     optional_copy_fields,
@@ -33,6 +32,7 @@ from vault_entries import (
     restore_entry_password,
     restore_removed_entry,
     sorted_saved_entries,
+    vault_summary_text,
     toggle_entry_archived,
     toggle_entry_favorite,
     touch_last_used,
@@ -103,7 +103,7 @@ class VaultPage:
     def _build_manager(self, page) -> None:
         gtk = self.gtk
         heading_row = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=12)
-        self.saved_heading = gtk.Label(label=_("Logins"), xalign=0)
+        self.saved_heading = gtk.Label(label=_("Vault"), xalign=0)
         self.saved_heading.get_style_context().add_class("section-title")
         self.saved_heading.set_line_wrap(True)
         self.saved_heading.set_hexpand(True)
@@ -162,25 +162,31 @@ class VaultPage:
         set_accessible_name(self.find_entry, _("Search logins"))
         page.pack_start(self.find_entry, False, False, 0)
 
-        filter_row = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=8)
+        # Filters wrap onto a second line in a narrow window.
+        filter_row = gtk.FlowBox()
+        filter_row.set_selection_mode(gtk.SelectionMode.NONE)
+        filter_row.set_column_spacing(8)
+        filter_row.set_row_spacing(8)
+        filter_row.set_homogeneous(False)
+        filter_row.set_max_children_per_line(4)
         self.needs_attention_only = self._chip(_("Needs attention"), False)
         self.needs_attention_only.connect("toggled", lambda *_args: self._refresh_saved_rows())
-        filter_row.pack_start(self.needs_attention_only, False, False, 0)
+        filter_row.add(self.needs_attention_only)
         self.saved_view_combo = gtk.ComboBoxText()
-        self.saved_view_combo.append("all", _("All"))
-        self.saved_view_combo.append("favorites", _("Favorites"))
-        self.saved_view_combo.append("archived", _("Archived"))
+        self.saved_view_combo.append("all", _("Show: All"))
+        self.saved_view_combo.append("favorites", _("Show: Favorites"))
+        self.saved_view_combo.append("archived", _("Show: Archived"))
         self.saved_view_combo.set_active_id("all")
         set_accessible_name(self.saved_view_combo, _("Show"))
         self.saved_view_combo.connect("changed", lambda *_args: self._refresh_saved_rows())
-        filter_row.pack_start(self.saved_view_combo, False, False, 0)
+        filter_row.add(self.saved_view_combo)
         self.category_combo = gtk.ComboBoxText()
         self.category_combo.append("all", _("All categories"))
         self.category_combo.set_active_id("all")
         set_accessible_name(self.category_combo, _("Category"))
         self._suppress_category_change = False
         self.category_combo.connect("changed", self._on_category_filter_changed)
-        filter_row.pack_start(self.category_combo, False, False, 0)
+        filter_row.add(self.category_combo)
         self.sort_combo = gtk.ComboBoxText()
         self.sort_combo.append(SAVED_SORT_NAME, _("Sort: Name"))
         self.sort_combo.append(SAVED_SORT_RECENT, _("Sort: Recent"))
@@ -190,7 +196,7 @@ class VaultPage:
         self.saved_sort_mode = SAVED_SORT_NAME
         self._suppress_sort_change = False
         self.sort_combo.connect("changed", self._on_sort_combo_changed)
-        filter_row.pack_start(self.sort_combo, False, False, 0)
+        filter_row.add(self.sort_combo)
         page.pack_start(filter_row, False, False, 0)
         self.filter_row = filter_row
         # One filter strip now; keep sort_row for lock/refresh show-hide paths.
@@ -242,13 +248,15 @@ class VaultPage:
         self.saved_scroll.set_vexpand(True)
         list_scroll = gtk.ScrolledWindow()
         list_scroll.set_policy(gtk.PolicyType.NEVER, gtk.PolicyType.AUTOMATIC)
-        list_scroll.set_size_request(300, -1)
+        list_scroll.set_size_request(270, -1)
         list_scroll.get_style_context().add_class("login-list")
         list_scroll.add(self.saved_box)
         self.saved_scroll.pack_start(list_scroll, False, False, 0)
         self.saved_detail = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=0)
         detail_scroll = gtk.ScrolledWindow()
-        detail_scroll.set_policy(gtk.PolicyType.NEVER, gtk.PolicyType.AUTOMATIC)
+        # EXTERNAL: the details never set the window's minimum width; their buttons rewrap instead.
+        detail_scroll.set_policy(gtk.PolicyType.EXTERNAL, gtk.PolicyType.AUTOMATIC)
+        detail_scroll.connect("size-allocate", self._on_detail_allocated)
         detail_scroll.set_hexpand(True)
         detail_scroll.add(self.saved_detail)
         self.saved_scroll.pack_start(detail_scroll, True, True, 0)
@@ -390,20 +398,22 @@ class VaultPage:
             and (not attention_only or pool_health.needs_attention(item))
             and (category == "all" or item.category == category)
         ]
-        matches = sorted_saved_entries(
-            matches,
-            self.saved_sort_mode,
-            all_items=pool,
-            health=pool_health,
-        )
+        matches = sorted_saved_entries(matches, self.saved_sort_mode)
         active = active_saved_entries(self.saved)
         archived_count = len(self.saved) - len(active)
         weak_count, reuse_count, stale_count, breached_count, _attention = password_health_summary(
             self.saved, breach_counts=self.breach_counts
         )
+        count = archived_count if archived_only else len(active)
         self.vault_health.set_text(
-            _("Password health: {weak_count} potentially weak, {reuse_count} reuse groups, {stale_count} older").format(
-                weak_count=weak_count, reuse_count=reuse_count, stale_count=stale_count
+            vault_summary_text(
+                count,
+                archived_only=archived_only,
+                archived=archived_count,
+                weak=weak_count,
+                reuse=reuse_count,
+                stale=stale_count,
+                breached=breached_count,
             )
         )
         self.vault_health.set_tooltip_text(
@@ -413,22 +423,7 @@ class VaultPage:
             )
         )
         self.vault_health.show()
-        if archived_only:
-            count = archived_count
-            heading = ngettext("{count} archived", "{count} archived", count).format(count=count)
-        else:
-            count = len(active)
-            heading = ngettext("{count} login", "{count} logins", count).format(count=count)
-            if weak_count:
-                heading += _(" · {weak_count} weak").format(weak_count=weak_count)
-            if reuse_count:
-                heading += _(" · {reuse_count} reused").format(reuse_count=reuse_count)
-            if stale_count:
-                heading += _(" · {stale_count} stale").format(stale_count=stale_count)
-            if breached_count:
-                heading += _(" · {breached_count} breached").format(breached_count=breached_count)
-            if archived_count:
-                heading += _(" · {archived_count} archived").format(archived_count=archived_count)
+        heading = _("Archived") if archived_only else _("Vault")
         self.saved_heading.set_text(heading)
         self.saved_heading.show()
         if not matches:
@@ -485,11 +480,18 @@ class VaultPage:
         item.connect("activate", callback)
         menu.append(item)
 
-    def _saved_row_more_menu(self, item: SavedPassword):
+    def _saved_row_more_menu(self, item: SavedPassword, *, with_replace: bool = False):
         gtk = self.gtk
         menu = gtk.Menu()
         words = is_recovery_words(item)
         passkey_only = not words and is_passkey_only(item)
+        if with_replace and not words and not passkey_only:
+            # Replace sits in the row only when the login needs a new password.
+            self._menu_action(
+                menu,
+                _("Replace password"),
+                lambda *_args, entry=item: self.on_replace_password(entry),
+            )
         login_text = "" if words or passkey_only else login_copy_text(item)
         if login_text:
             self._menu_action(
@@ -659,59 +661,82 @@ class VaultPage:
         if item.favorite:
             set_accessible_name(name, _("Favorite: {value}").format(value=title))
         text.pack_start(title_row, False, False, 0)
-        if words:
-            count = len(word_list(item.password))
-            kind = ngettext("Recovery words · {count} word", "Recovery words · {count} words", count).format(count=count)
-            meta_bits = [part for part in (kind, item.category) if part]
-            meta = gtk.Label(label=" · ".join(meta_bits), xalign=0)
-            meta.set_line_wrap(True)
-            meta.set_halign(gtk.Align.START)
-            meta.get_style_context().add_class("hint")
-            text.pack_start(meta, False, False, 0)
-        else:
-            # The facts as labelled fields, so each one is easy to find and copy.
-            fields = gtk.Grid()
-            fields.set_column_spacing(16)
-            fields.set_row_spacing(6)
-            fields.set_margin_top(4)
-            fields.set_margin_bottom(4)
-            line = 0
-            for caption, value in ((_("Username"), item.username), (_("URL"), item.url), (_("Category"), item.category)):
-                if not value:
-                    continue
-                key = gtk.Label(label=caption, xalign=0)
-                key.get_style_context().add_class("caption")
-                key.get_style_context().add_class("hint")
-                key.set_valign(gtk.Align.CENTER)
+        # The facts as one labelled list, so each one is easy to find and copy.
+        fields = gtk.Grid()
+        fields.set_column_spacing(16)
+        fields.set_row_spacing(8)
+        fields.set_margin_top(8)
+        fields.set_margin_bottom(4)
+        self._detail_line = 0
+
+        def add_field(caption: str, value, extra=None) -> None:
+            key = gtk.Label(label=caption, xalign=0)
+            key.get_style_context().add_class("hint")
+            if isinstance(value, str):
                 shown_value = gtk.Label(label=value, xalign=0)
                 shown_value.set_selectable(True)
                 shown_value.set_line_wrap(True)
                 label_control(key, shown_value)
-                fields.attach(key, 0, line, 1, 1)
-                fields.attach(shown_value, 1, line, 1, 1)
-                if caption == _("Username"):
-                    copy_user = gtk.Button(label=_("Copy"))
-                    copy_user.get_style_context().add_class("secondary")
-                    copy_user.set_halign(gtk.Align.START)
-                    copy_user.set_valign(gtk.Align.CENTER)
-                    set_accessible_name(copy_user, _("Copy username for {name}").format(name=item.name))
-                    copy_user.connect(
-                        "clicked", lambda *_args, entry=item: self.on_copy_saved_secret(entry, entry.username)
-                    )
-                    fields.attach(copy_user, 2, line, 1, 1)
-                line += 1
-            if line:
-                text.pack_start(fields, False, False, 0)
-        dates = entry_dates_label(item)
-        if dates:
-            when = gtk.Label(label=dates, xalign=0)
-            when.set_halign(gtk.Align.START)
-            when.get_style_context().add_class("hint")
-            text.pack_start(when, False, False, 0)
-        used = gtk.Label(label=last_used_label(item), xalign=0)
-        used.set_halign(gtk.Align.START)
-        used.get_style_context().add_class("hint")
-        text.pack_start(used, False, False, 0)
+            else:
+                shown_value = value
+            shown_value.set_valign(gtk.Align.CENTER)
+            key.set_valign(gtk.Align.CENTER)
+            row_box = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=10)
+            row_box.pack_start(shown_value, False, False, 0)
+            if extra is not None:
+                extra.set_valign(gtk.Align.CENTER)
+                row_box.pack_start(extra, False, False, 0)
+            fields.attach(key, 0, self._detail_line, 1, 1)
+            fields.attach(row_box, 1, self._detail_line, 1, 1)
+            self._detail_line += 1
+
+        if not words:
+            if item.username:
+                copy_user = gtk.Button(label=_("Copy"))
+                copy_user.get_style_context().add_class("secondary")
+                copy_user.get_style_context().add_class("inline")
+                set_accessible_name(copy_user, _("Copy username for {name}").format(name=item.name))
+                copy_user.connect(
+                    "clicked", lambda *_args, entry=item: self.on_copy_saved_secret(entry, entry.username)
+                )
+                add_field(_("Username"), item.username, copy_user)
+            if item.url:
+                add_field(_("Website"), item.url)
+        if item.category:
+            add_field(_("Category"), item.category)
+        passkey_only = not words and is_passkey_only(item)
+        shown = item.name in self.revealed_names and not passkey_only
+        if passkey_only:
+            add_field(_("Password"), _("None. This login signs in with a passkey."))
+        elif words and shown:
+            add_field(_("Recovery words"), self._numbered_words(item.password))
+        else:
+            secret = gtk.Label(label=item.password if shown else "••••••••••••", xalign=0)
+            secret.set_line_wrap(True)
+            secret.set_selectable(shown)
+            secret.get_style_context().add_class("secret")
+            if not shown:
+                set_accessible_name(secret, _("Recovery words hidden") if words else _("Password hidden"))
+            if words:
+                count = len(word_list(item.password))
+                add_field(
+                    _("Recovery words"),
+                    secret if shown else gtk.Label(
+                        label=ngettext("{count} word, hidden", "{count} words, hidden", count).format(count=count),
+                        xalign=0,
+                    ),
+                )
+            else:
+                add_field(_("Password"), secret)
+        created = display_date(item.created)
+        changed = display_date(item.modified)
+        used = display_date(item.last_used)
+        if created:
+            add_field(_("Created"), created)
+        if changed:
+            add_field(_("Changed"), changed)
+        add_field(_("Last used"), used or _("Not used yet"))
+        text.pack_start(fields, False, False, 0)
         health = HealthIndex(self.saved, breach_counts=self.breach_counts)
         warnings = () if words else (
             breach_warning_for(health.breach_count(item)),
@@ -727,25 +752,6 @@ class VaultPage:
             warn.set_halign(gtk.Align.START)
             warn.get_style_context().add_class("danger")
             text.pack_start(warn, False, False, 0)
-        passkey_only = not words and is_passkey_only(item)
-        shown = item.name in self.revealed_names and not passkey_only
-        if passkey_only:
-            no_password = gtk.Label(label=_("No password. This login signs in with a passkey."), xalign=0)
-            no_password.set_line_wrap(True)
-            no_password.set_halign(gtk.Align.START)
-            no_password.get_style_context().add_class("hint")
-            text.pack_start(no_password, False, False, 0)
-        elif words and shown:
-            text.pack_start(self._numbered_words(item.password), False, False, 0)
-        else:
-            secret = gtk.Label(label=item.password if shown else "••••••••••••", xalign=0)
-            secret.set_line_wrap(True)
-            secret.set_selectable(shown)
-            secret.set_halign(gtk.Align.START)
-            secret.get_style_context().add_class("hint")
-            if not shown:
-                set_accessible_name(secret, _("Recovery words hidden") if words else _("Password hidden"))
-            text.pack_start(secret, False, False, 0)
         if item.notes.strip():
             notes = gtk.Label(label=item.notes, xalign=0)
             notes.set_line_wrap(True)
@@ -765,12 +771,16 @@ class VaultPage:
             unreadable.get_style_context().add_class("danger")
             text.pack_start(unreadable, False, False, 0)
         text.set_hexpand(True)
-        actions = gtk.FlowBox()
-        actions.set_selection_mode(gtk.SelectionMode.NONE)
-        actions.set_column_spacing(8)
-        actions.set_row_spacing(8)
-        actions.set_max_children_per_line(6)
-        actions.set_homogeneous(False)
+        # One row of actions under the details. In a narrow window the last ones move to a
+        # second row (see _fit_detail_actions), so the window never has to grow to fit them.
+        actions = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=8)
+        action_lines = (
+            gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=8),
+            gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=8),
+        )
+        for line in action_lines:
+            actions.pack_start(line, False, False, 0)
+        action_buttons = []
         show = gtk.Button(label=_("Hide") if shown else _("Show"))
         show.get_style_context().add_class("secondary")
         show.connect("clicked", lambda *_args, label=item.name: self.on_toggle_reveal(label))
@@ -793,7 +803,8 @@ class VaultPage:
         edit.connect("clicked", lambda *_args, entry=item: self.on_edit_entry(entry))
         more = gtk.MenuButton(label=_("Manage"))
         more.get_style_context().add_class("secondary")
-        more.set_popup(self._saved_row_more_menu(item))
+        needs_replacing = health.needs_attention(item)
+        more.set_popup(self._saved_row_more_menu(item, with_replace=not needs_replacing))
         if words:
             show_spoken = (
                 _("Hide recovery words for {name}") if shown else _("Show recovery words for {name}")
@@ -810,10 +821,9 @@ class VaultPage:
             (more, _("Manage {name}").format(name=item.name)),
         ):
             set_accessible_name(button, spoken)
-        actions.set_min_children_per_line(2)
         if not passkey_only:
-            actions.add(copy)
-            actions.add(show)
+            action_buttons.append(copy)
+            action_buttons.append(show)
         if otp is not None:
             code_label = gtk.Label(xalign=0)
             code_label.set_halign(gtk.Align.START)
@@ -826,16 +836,51 @@ class VaultPage:
                 "clicked",
                 lambda *_args, entry=item, config=otp: self.on_copy_saved_secret(entry, totp_code(config)[0]),
             )
-            actions.add(copy_code)
+            action_buttons.append(copy_code)
             self._keep_code_current(code_label, otp)
-        actions.add(edit)
-        if not words and not passkey_only:
-            actions.add(replace_btn)
-        actions.add(more)
+        action_buttons.append(edit)
+        if not words and not passkey_only and needs_replacing:
+            action_buttons.append(replace_btn)
+        action_buttons.append(more)
+        for button in action_buttons:
+            action_lines[0].pack_start(button, False, False, 0)
+        self._detail_actions = (action_lines, action_buttons)
         row.pack_start(text, False, False, 0)
         row.pack_start(actions, False, False, 0)
         shell.pack_start(row, False, False, 0)
+        self._queue_fit_detail_actions()
         return shell
+
+    def _on_detail_allocated(self, _widget, allocation) -> None:
+        if allocation.width != getattr(self, "_detail_width", 0):
+            self._detail_width = allocation.width
+            self._queue_fit_detail_actions()
+
+    def _queue_fit_detail_actions(self) -> None:
+        from gi.repository import GLib
+
+        if getattr(self, "_fit_actions_source", 0):
+            return
+        self._fit_actions_source = GLib.idle_add(self._fit_detail_actions)
+
+    def _fit_detail_actions(self) -> bool:
+        """Keep the detail buttons on one row when they fit; otherwise move the last ones down."""
+        self._fit_actions_source = 0
+        actions = getattr(self, "_detail_actions", None)
+        width = getattr(self, "_detail_width", 0)
+        if actions is None or width <= 0:
+            return False
+        (first, second), buttons = actions
+        room = width - 2 * 20 - 2  # the pane's margins and border
+        used = 0
+        for index, button in enumerate(buttons):
+            used += button.get_preferred_width()[1] + (8 if index else 0)
+            wanted = first if used <= room or index == 0 else second
+            if button.get_parent() is not wanted:
+                button.get_parent().remove(button)
+                wanted.pack_start(button, False, False, 0)
+        second.set_visible(bool(second.get_children()))
+        return False
 
     def _passkey_row(self, item: SavedPassword, passkey: dict):
         """One saved passkey in a login's details: its account, site, dates and a Delete button."""

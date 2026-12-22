@@ -103,7 +103,6 @@ class StoreScreenshotsDeviceTest {
         val (blob, opened) = Vault.create(secret, "one two three four five six seven eight", language.logins)
         opened.dek.fill(0)
         VaultFileStore.write(context, blob)
-        shell("mkdir -p $folder/${language.folder}")
 
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             lateinit var model: PasswordModel
@@ -125,13 +124,14 @@ class StoreScreenshotsDeviceTest {
             onMain { model.section = "saved" }
             capture(language, "2")
 
-            // 3. Unlocked: setup and checkup cards and password health.
+            // 3. Unlocked: the Checkup tab with password health and setup steps.
             onMain { model.unlock(secret, thenSave = false) }
             waitFor("vault unlocked") { onMain { model.unlocked && !model.busy } }
-            onMain { model.section = "saved" }
+            onMain { model.section = "checkup" }
             capture(language, "3")
 
             // 4. The list of logins.
+            onMain { model.section = "saved" }
             bringNearTop(language.firstListed)
             capture(language, "4")
 
@@ -145,6 +145,19 @@ class StoreScreenshotsDeviceTest {
                 model.section = "settings"
             }
             capture(language, "6")
+
+            // The list and one login again in dark mode, in English only. They are for checking
+            // the dark theme, so they stay out of the store folders.
+            if (language.tag == "en-US") {
+                onMain {
+                    model.chooseAppearance("dark")
+                    model.section = "saved"
+                }
+                captureTo("$folder/dark", "vault")
+                onMain { model.openEntry(language.opened) }
+                captureTo("$folder/dark", "login")
+                onMain { model.closeEntry() }
+            }
 
             onMain { model.lockVault() }
         }
@@ -212,9 +225,12 @@ class StoreScreenshotsDeviceTest {
         error("The status bar still shows a satellite or no-internet icon")
     }
 
-    private fun capture(language: Language, name: String) {
+    private fun capture(language: Language, name: String) = captureTo("$folder/${language.folder}", name)
+
+    private fun captureTo(place: String, name: String) {
         settle()
-        shell("screencap -p $folder/${language.folder}/$name.png")
+        shell("mkdir -p $place")
+        shell("screencap -p $place/$name.png")
     }
 
     private fun settle() {

@@ -9,7 +9,6 @@
     <string name="strong">Strong</string>
     <string name="weak">Weak</string>
     <string name="the_bar_fills_toward_256_bits">The bar fills toward 256 bits. Strong starts at 75.</string>
-    <string name="name_it_then_save_it">Name it, then save it.</string>
     <string name="could_not_generate_a_password">Could not generate a password.</string>
     <string name="those_words_do_not_match_the">Those words do not match the recovery key. Check what you wrote, or show the key again.</string>
     <string name="copied">Copied.</string>
@@ -179,7 +178,6 @@
     <string name="hide">Hide</string>
     <string name="show">Show</string>
     <string name="edit">Edit</string>
-    <string name="hide_management_actions">Hide management actions</string>
     <string name="manage_entry">Manage entry</string>
     <string name="remove_entry">Remove entry</string>
     <string name="copy_login">Copy login</string>
@@ -400,9 +398,6 @@
     <string name="create">Create</string>
     <string name="vault">Vault</string>
     <string name="settings">Settings</string>
-    <string name="make_a_password_save_it_when">Make a password. Save it when you’re ready.</string>
-    <string name="your_saved_passwords_and_account_details">Your logins and account details.</string>
-    <string name="appearance_app_lock_and_vault_transfers">Appearance, app lock, and vault transfers.</string>
     <string name="biometric_unlock_is_unavailable_use_your">Biometric unlock is unavailable. Use your passphrase or recovery key.</string>
     <string name="use_your_passphrase_or_recovery_key">Use your passphrase or recovery key, or try biometrics again.</string>
     <string name="use_a_saved_password_for">Use a saved login for %1$s</string>
@@ -451,7 +446,6 @@
     <string name="says_this_is_but_it_is_not_a_browser">%1$s says this is %2$s, but it is not a browser Local Password can check. Choose a login only if you trust this app.</string>
     <string name="saved_for_the_app_not_for_the_site">%1$s is not a browser Local Password can check, so this login is saved for the app, not for %2$s.</string>
     <string name="the_login_you_fill_is_remembered">The login you fill is remembered for this app.</string>
-    <string name="generate_a_password_name_it_then">Generate a password. Name it, then save it.</string>
     <string name="could_not_read_the_saved_vault_file">Could not read the saved vault file.</string>
     <string name="could_not_confirm_the_vault_was_saved">Could not confirm the vault was saved. Reopen the vault before making further changes.</string>
     <string name="setting_value">%1$s: %2$s</string>
@@ -478,8 +472,8 @@
     <string name="csv_export_note">If a menu has moved, look for Export in that app\'s settings. The export file is not encrypted, so delete it after importing.</string>
 
     <plurals name="entry_count">
-        <item quantity="one">%1$d entry</item>
-        <item quantity="other">%1$d entries</item>
+        <item quantity="one">%1$d login</item>
+        <item quantity="other">%1$d logins</item>
     </plurals>
     <plurals name="imported_entries_from_csv">
         <item quantity="one">Imported %1$d entry from the CSV.</item>
@@ -649,7 +643,6 @@
     <string name="checkup_copy_today">The vault last left this device today.</string>
     <string name="checkup_sync_on">Sync folder: on. Each change is copied there, encrypted.</string>
     <string name="checkup_sync_off">Sync folder: off.</string>
-    <string name="checkup_passwords_below">Password health, below, lists weak and reused passwords.</string>
     <string name="checkup_no_passkeys">Passkeys: none saved yet.</string>
     <plurals name="checkup_passkeys">
         <item quantity="one">Passkeys: %1$d saved, on %2$d login.</item>
@@ -848,4 +841,16 @@
     <string name="filters_active">Filters (%1$d)</string>
     <string name="more">More</string>
     <string name="clear_filters">Clear filters</string>
+    <string name="checkup">Checkup</string>
+    <string name="health_nothing_to_review">Nothing to review.</string>
+    <plurals name="health_to_review">
+        <item quantity="one">%1$d login to review.</item>
+        <item quantity="other">%1$d logins to review.</item>
+    </plurals>
+    <string name="review_in_vault">Review in Vault</string>
+    <string name="checkup_locked">Unlock to see your checkup. Everything is worked out on this phone.</string>
+    <string name="checkup_empty">Your vault has no logins yet. Start by making a password, or bring logins from another app or device.</string>
+    <string name="website">Website</string>
+    <string name="created">Created</string>
+    <string name="last_used">Last used</string>
 </resources>

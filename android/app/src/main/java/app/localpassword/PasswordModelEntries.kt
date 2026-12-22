@@ -268,7 +268,7 @@ fun PasswordModel.filteredSaved(): List<SavedPassword> {
         val matchesCategory = categoryFilter == "all" || item.category == categoryFilter
         matchesQuery && matchesFavorite && matchesAttention && matchesCategory
     }
-    return Vault.sortedSavedEntries(matches, savedSortMode, allItems = pool)
+    return Vault.sortedSavedEntries(matches, savedSortMode)
 }
 
 fun PasswordModel.toggleArchived(item: SavedPassword) {

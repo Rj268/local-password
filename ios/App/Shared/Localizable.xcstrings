@@ -2057,16 +2057,6 @@
         }
       }
     },
-    "Needs a look, then favorites" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Para revisar, luego favoritos"
-          }
-        }
-      }
-    },
     "Never" : {
       "localizations" : {
         "es" : {
@@ -3055,16 +3045,6 @@
                 }
               }
             }
-          }
-        }
-      }
-    },
-    "Tap + to add your first login." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Toca + para añadir tu primer inicio de sesión."
           }
         }
       }
@@ -5413,6 +5393,86 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "Created" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Creado"
+          }
+        }
+      }
+    },
+    "Changed" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiado"
+          }
+        }
+      }
+    },
+    "Last used" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Último uso"
+          }
+        }
+      }
+    },
+    "Not used yet" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún sin usar"
+          }
+        }
+      }
+    },
+    "Import" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importar"
+          }
+        }
+      }
+    },
+    "Add a login" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir un inicio de sesión"
+          }
+        }
+      }
+    },
+    "Sync with my other devices" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sincronizar con mis otros dispositivos"
+          }
+        }
+      }
+    },
+    "Add your first login, import a CSV file from another app, or sync with your other devices in Settings." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añade tu primer inicio de sesión, importa un archivo CSV de otra app o sincroniza con tus otros dispositivos en Ajustes."
           }
         }
       }

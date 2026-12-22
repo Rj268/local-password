@@ -129,6 +129,10 @@ final class VaultActionsTests: XCTestCase {
             SavedPassword(name: "delta", password: "1", modified: "2026-03-01T00:00:00Z",
                           lastUsed: "2026-04-01T00:00:00Z"),
         ]
+        XCTAssertEqual(VaultActions.sorted(items, by: .name).map(\.name), ["Alpha", "beta", "delta", "gamma"])
+        // Name is plain A to Z: a favorite or a login that needs a look does not jump ahead.
+        let zed = SavedPassword(name: "Zed", password: "1", favorite: true)
+        XCTAssertEqual(VaultActions.sorted(items + [zed], by: .name).map(\.name), ["Alpha", "beta", "delta", "gamma", "Zed"])
         XCTAssertEqual(VaultActions.sorted(items, by: .attention).map(\.name), ["Alpha", "beta", "delta", "gamma"])
         XCTAssertEqual(VaultActions.sorted(items, by: .attention, needsAttention: { $0.name == "gamma" }).map(\.name),
                        ["gamma", "Alpha", "beta", "delta"])

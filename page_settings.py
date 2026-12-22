@@ -1061,7 +1061,7 @@ class SettingsPage:
 
     def _build_settings(self, page) -> None:
         gtk = self.gtk
-        appearance = gtk.Label(label=_("APPEARANCE"), xalign=0)
+        appearance = gtk.Label(label=_("Appearance"), xalign=0)
         appearance.get_style_context().add_class("eyebrow")
         page.pack_start(appearance, False, False, 0)
         theme_row = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=8)
@@ -1083,7 +1083,7 @@ class SettingsPage:
 
         security = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=10)
         security.get_style_context().add_class("settings-block")
-        security_label = gtk.Label(label=_("SECURITY"), xalign=0)
+        security_label = gtk.Label(label=_("Security"), xalign=0)
         security_label.get_style_context().add_class("eyebrow")
         security.pack_start(security_label, False, False, 0)
         security_hint = gtk.Label(
@@ -1153,11 +1153,6 @@ class SettingsPage:
         )
         self.lock_on_sleep_button.connect("notify::active", lambda button, _: self._on_lock_on_sleep_toggled(button))
 
-        self.lock_now_button = gtk.Button(label=_("Lock vault now"))
-        self.lock_now_button.get_style_context().add_class("secondary")
-        self.lock_now_button.set_halign(gtk.Align.START)
-        self.lock_now_button.connect("clicked", self.on_lock_now)
-        security.pack_start(self.lock_now_button, False, False, 0)
 
         self.change_passphrase_button = gtk.Button(label=_("Change passphrase"))
         self.change_passphrase_button.get_style_context().add_class("secondary")
@@ -1168,7 +1163,7 @@ class SettingsPage:
 
         files = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=10)
         files.get_style_context().add_class("settings-block")
-        files_label = gtk.Label(label=_("VAULT FILE"), xalign=0)
+        files_label = gtk.Label(label=_("Vault file"), xalign=0)
         files_label.get_style_context().add_class("eyebrow")
         files.pack_start(files_label, False, False, 0)
         files_hint = gtk.Label(
@@ -1219,7 +1214,7 @@ class SettingsPage:
 
         transfer = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=10)
         transfer.get_style_context().add_class("settings-block")
-        transfer_label = gtk.Label(label=_("VAULT TRANSFER"), xalign=0)
+        transfer_label = gtk.Label(label=_("Vault transfer"), xalign=0)
         transfer_label.get_style_context().add_class("eyebrow")
         transfer.pack_start(transfer_label, False, False, 0)
         sync_hint = gtk.Label(
@@ -1246,7 +1241,7 @@ class SettingsPage:
 
         wifi = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=10)
         wifi.get_style_context().add_class("settings-block")
-        wifi_label = gtk.Label(label=_("SYNC OVER WI-FI"), xalign=0)
+        wifi_label = gtk.Label(label=_("Sync over Wi-Fi"), xalign=0)
         wifi_label.get_style_context().add_class("eyebrow")
         wifi.pack_start(wifi_label, False, False, 0)
         wifi_hint = gtk.Label(
@@ -1278,7 +1273,7 @@ class SettingsPage:
 
         folder = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=10)
         folder.get_style_context().add_class("settings-block")
-        folder_label = gtk.Label(label=_("SYNC FOLDER"), xalign=0)
+        folder_label = gtk.Label(label=_("Sync folder"), xalign=0)
         folder_label.get_style_context().add_class("eyebrow")
         folder.pack_start(folder_label, False, False, 0)
         folder_hint = gtk.Label(
@@ -1331,7 +1326,7 @@ class SettingsPage:
 
         browser = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=10)
         browser.get_style_context().add_class("settings-block")
-        browser_label = gtk.Label(label=_("BROWSER FILL"), xalign=0)
+        browser_label = gtk.Label(label=_("Browser fill"), xalign=0)
         browser_label.get_style_context().add_class("eyebrow")
         browser.pack_start(browser_label, False, False, 0)
         browser_hint = gtk.Label(
@@ -1400,7 +1395,7 @@ class SettingsPage:
 
         updates = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=10)
         updates.get_style_context().add_class("settings-block")
-        updates_label = gtk.Label(label=_("UPDATES"), xalign=0)
+        updates_label = gtk.Label(label=_("Updates"), xalign=0)
         updates_label.get_style_context().add_class("eyebrow")
         updates.pack_start(updates_label, False, False, 0)
         updates_hint = gtk.Label(
@@ -1450,7 +1445,7 @@ class SettingsPage:
 
         diagnostics = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=10)
         diagnostics.get_style_context().add_class("settings-block")
-        diagnostics_label = gtk.Label(label=_("DIAGNOSTICS"), xalign=0)
+        diagnostics_label = gtk.Label(label=_("Diagnostics"), xalign=0)
         diagnostics_label.get_style_context().add_class("eyebrow")
         diagnostics.pack_start(diagnostics_label, False, False, 0)
         diagnostics_hint = gtk.Label(
@@ -1508,7 +1503,7 @@ class SettingsPage:
 
         about = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=10)
         about.get_style_context().add_class("settings-block")
-        about_label = gtk.Label(label=_("ABOUT"), xalign=0)
+        about_label = gtk.Label(label=_("About"), xalign=0)
         about_label.get_style_context().add_class("eyebrow")
         about.pack_start(about_label, False, False, 0)
         about_title = gtk.Label(label=_("Local Password {APP_VERSION}").format(APP_VERSION=self.APP_VERSION), xalign=0)

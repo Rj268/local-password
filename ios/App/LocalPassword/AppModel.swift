@@ -350,7 +350,11 @@ final class AppModel {
         }
     }
 
-    private var storedSort = SavedSort(rawValue: UserDefaults.standard.string(forKey: "savedSort") ?? "") ?? .attention
+    /// A to Z unless Recently used or Recently changed was picked; the old "needs a look first" order reads as A to Z.
+    private var storedSort: SavedSort = {
+        let saved = SavedSort(rawValue: UserDefaults.standard.string(forKey: "savedSort") ?? "") ?? .name
+        return saved == .attention ? .name : saved
+    }()
 
     // MARK: Importing and exporting
 

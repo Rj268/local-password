@@ -19,6 +19,8 @@ struct RootView: View {
                 PrivacyCover()
             }
         }
+        // The app's own green for switches, buttons and the strength bar, not the iPhone's bright system green.
+        .tint(Color.accentColor)
         .sheet(item: $model.openedFile) { picked in
             OpenVaultFileView(url: picked.url, replacing: model.screen != .welcome)
         }

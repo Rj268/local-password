@@ -9,7 +9,6 @@
     <string name="strong">Segura</string>
     <string name="weak">Débil</string>
     <string name="the_bar_fills_toward_256_bits">La barra se llena hasta 256 bits. A partir de 75 es segura.</string>
-    <string name="name_it_then_save_it">Ponle nombre y guárdala.</string>
     <string name="could_not_generate_a_password">No se pudo generar una contraseña.</string>
     <string name="those_words_do_not_match_the">Esas palabras no coinciden con la clave de recuperación. Revisa lo que anotaste o vuelve a mostrar la clave.</string>
     <string name="copied">Copiado.</string>
@@ -180,7 +179,6 @@
     <string name="hide">Ocultar</string>
     <string name="show">Mostrar</string>
     <string name="edit">Editar</string>
-    <string name="hide_management_actions">Ocultar acciones de gestión</string>
     <string name="manage_entry">Gestionar entrada</string>
     <string name="remove_entry">Eliminar entrada</string>
     <string name="copy_login">Copiar inicio de sesión</string>
@@ -407,9 +405,6 @@
     <string name="create">Crear</string>
     <string name="vault">Bóveda</string>
     <string name="settings">Ajustes</string>
-    <string name="make_a_password_save_it_when">Crea una contraseña. Guárdala cuando quieras.</string>
-    <string name="your_saved_passwords_and_account_details">Tus inicios de sesión y datos de cuentas.</string>
-    <string name="appearance_app_lock_and_vault_transfers">Apariencia, bloqueo de la app y transferencias de la bóveda.</string>
     <string name="biometric_unlock_is_unavailable_use_your">El desbloqueo biométrico no está disponible. Usa tu frase de contraseña o clave de recuperación.</string>
     <string name="use_your_passphrase_or_recovery_key">Usa tu frase de contraseña o clave de recuperación, o vuelve a intentar con la biometría.</string>
     <string name="use_a_saved_password_for">Usar un inicio de sesión guardado para %1$s</string>
@@ -458,7 +453,6 @@
     <string name="says_this_is_but_it_is_not_a_browser">%1$s dice que esto es %2$s, pero no es un navegador que Local Password pueda comprobar. Elige un inicio de sesión solo si confías en esta app.</string>
     <string name="saved_for_the_app_not_for_the_site">%1$s no es un navegador que Local Password pueda comprobar, así que este inicio de sesión se guarda para la app, no para %2$s.</string>
     <string name="the_login_you_fill_is_remembered">El inicio de sesión que rellenes se recordará para esta app.</string>
-    <string name="generate_a_password_name_it_then">Genera una contraseña. Ponle nombre y guárdala.</string>
     <string name="could_not_read_the_saved_vault_file">No se pudo leer el archivo de la bóveda guardada.</string>
     <string name="could_not_confirm_the_vault_was_saved">No se pudo confirmar que la bóveda se guardó. Vuelve a abrir la bóveda antes de hacer más cambios.</string>
     <string name="setting_value">%1$s: %2$s</string>
@@ -477,9 +471,9 @@
     <string name="csv_steps_keepassxc">Elige Base de datos, luego Exportar, luego Archivo CSV.</string>
     <string name="csv_export_note">Si un menú ha cambiado de sitio, busca Exportar en los ajustes de esa app. El archivo exportado no está cifrado, así que bórralo después de importarlo.</string>
     <plurals name="entry_count">
-        <item quantity="one">%1$d entrada</item>
-        <item quantity="many">%1$d entradas</item>
-        <item quantity="other">%1$d entradas</item>
+        <item quantity="one">%1$d inicio de sesión</item>
+        <item quantity="many">%1$d inicios de sesión</item>
+        <item quantity="other">%1$d inicios de sesión</item>
     </plurals>
     <plurals name="imported_entries_from_csv">
         <item quantity="one">Se importó %1$d entrada del CSV.</item>
@@ -656,7 +650,6 @@
     <string name="checkup_copy_today">La bóveda salió de este dispositivo por última vez hoy.</string>
     <string name="checkup_sync_on">Carpeta de sincronización: activada. Cada cambio se copia ahí, cifrado.</string>
     <string name="checkup_sync_off">Carpeta de sincronización: desactivada.</string>
-    <string name="checkup_passwords_below">Salud de las contraseñas, abajo, muestra las contraseñas débiles y reutilizadas.</string>
     <string name="checkup_no_passkeys">Llaves de acceso: aún no hay ninguna guardada.</string>
     <plurals name="checkup_passkeys">
         <item quantity="one">Llaves de acceso: %1$d guardadas, en %2$d inicio de sesión.</item>
@@ -864,4 +857,17 @@
     <string name="filters_active">Filtros (%1$d)</string>
     <string name="more">Más</string>
     <string name="clear_filters">Quitar filtros</string>
+    <string name="checkup">Revisión</string>
+    <string name="health_nothing_to_review">Nada que revisar.</string>
+    <plurals name="health_to_review">
+        <item quantity="one">%1$d inicio de sesión para revisar.</item>
+        <item quantity="many">%1$d inicios de sesión para revisar.</item>
+        <item quantity="other">%1$d inicios de sesión para revisar.</item>
+    </plurals>
+    <string name="review_in_vault">Revisar en la Bóveda</string>
+    <string name="checkup_locked">Desbloquea para ver tu revisión. Todo se calcula en este teléfono.</string>
+    <string name="checkup_empty">Tu bóveda aún no tiene inicios de sesión. Empieza creando una contraseña, o trae inicios de sesión de otra app u otro dispositivo.</string>
+    <string name="website">Sitio web</string>
+    <string name="created">Creado</string>
+    <string name="last_used">Último uso</string>
 </resources>

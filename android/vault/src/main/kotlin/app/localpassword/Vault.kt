@@ -363,32 +363,26 @@ object Vault {
         )
     }
 
-    fun sortedSavedEntries(items: List<SavedPassword>, mode: String, allItems: List<SavedPassword> = items): List<SavedPassword> =
-        when (mode) {
-            SAVED_SORT_RECENT -> {
-                val used = items.filter { it.lastUsed.isNotEmpty() }
-                    .sortedWith(compareByDescending<SavedPassword> { it.lastUsed }.thenBy { it.name.lowercase(Locale.ROOT) })
-                val unused = items.filter { it.lastUsed.isEmpty() }
-                    .sortedBy { it.name.lowercase(Locale.ROOT) }
-                used + unused
-            }
-
-            SAVED_SORT_CHANGED -> {
-                val stamped = items.filter { it.modified.isNotEmpty() }
-                    .sortedWith(compareByDescending<SavedPassword> { it.modified }.thenBy { it.name.lowercase(Locale.ROOT) })
-                val plain = items.filter { it.modified.isEmpty() }
-                    .sortedBy { it.name.lowercase(Locale.ROOT) }
-                stamped + plain
-            }
-
-            else -> items.sortedWith(
-                compareBy(
-                    { !entryNeedsAttention(it, allItems) },
-                    { !it.favorite },
-                    { it.name.lowercase(Locale.ROOT) }
-                )
-            )
+    fun sortedSavedEntries(items: List<SavedPassword>, mode: String): List<SavedPassword> = when (mode) {
+        SAVED_SORT_RECENT -> {
+            val used = items.filter { it.lastUsed.isNotEmpty() }
+                .sortedWith(compareByDescending<SavedPassword> { it.lastUsed }.thenBy { it.name.lowercase(Locale.ROOT) })
+            val unused = items.filter { it.lastUsed.isEmpty() }
+                .sortedBy { it.name.lowercase(Locale.ROOT) }
+            used + unused
         }
+
+        SAVED_SORT_CHANGED -> {
+            val stamped = items.filter { it.modified.isNotEmpty() }
+                .sortedWith(compareByDescending<SavedPassword> { it.modified }.thenBy { it.name.lowercase(Locale.ROOT) })
+            val plain = items.filter { it.modified.isEmpty() }
+                .sortedBy { it.name.lowercase(Locale.ROOT) }
+            stamped + plain
+        }
+
+        // Name order is plain A to Z. The Needs attention filter finds logins to review.
+        else -> items.sortedWith(compareBy({ it.name.lowercase(Locale.ROOT) }, { it.name }))
+    }
 
     fun touchLastUsed(items: List<SavedPassword>, item: SavedPassword, whenStamp: String = utcNow()): List<SavedPassword> =
         items.map { entry ->

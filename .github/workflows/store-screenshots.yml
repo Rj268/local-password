@@ -201,6 +201,14 @@ jobs:
           name: store-screenshots-${{ matrix.folder }}
           path: ${{ runner.temp }}/screenshots/
           retention-days: 30
+      - name: Keep the dark mode screenshots
+        # Only for checking the dark theme; the store folders stay as Play wants them.
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dark-screenshots-${{ matrix.folder }}
+          path: ${{ runner.temp }}/pulled/dark/
+          if-no-files-found: error
+          retention-days: 14
       - name: Keep the test reports
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -46,6 +46,9 @@ public struct CsvImport {
 
 /// How the vault list can be ordered, with the values the other apps store.
 public enum SavedSort: String, CaseIterable {
+    /// Plain A to Z, the default on every app.
+    case name = "name"
+    /// Logins that need a look first, then favorites. Kept so older saved settings still read.
     case attention = "attention"
     case recent = "recent"
     case changed = "changed"
@@ -208,6 +211,15 @@ public enum VaultActions {
                               needsAttention: (SavedPassword) -> Bool = { _ in false }) -> [SavedPassword] {
         let byName: (SavedPassword, SavedPassword) -> Bool = { lowered($0.name).lexicographicallyPrecedes(lowered($1.name)) }
         switch mode {
+        case .name:
+            return items.enumerated().sorted { left, right in
+                let (x, y) = (lowered(left.element.name), lowered(right.element.name))
+                if x != y { return x.lexicographicallyPrecedes(y) }
+                if left.element.name != right.element.name {
+                    return left.element.name.lexicographicallyPrecedes(right.element.name)
+                }
+                return left.offset < right.offset
+            }.map(\.element)
         case .recent:
             return stampedFirst(items, \.lastUsed, byName)
         case .changed:

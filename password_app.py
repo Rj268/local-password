@@ -792,15 +792,6 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         self._arm_folder_timer()
         self._show_folder_settings()
 
-    def on_lock_now(self, *_args) -> None:
-        """Lock the vault immediately from Settings when it is unlocked."""
-        self._note_activity()
-        if self.vault_key is None:
-            self._sync_note(_("The vault is already locked, or there is no vault yet."))
-            return
-        self._lock_saved()
-        self._sync_note(_("Vault locked."))
-
     def maybe_show_onboarding(self) -> bool:
         if self._onboarding_scheduled or load_onboarding_done():
             return False
@@ -1225,6 +1216,9 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
             self._update_lock_button()
         elif section == "generate":
             self.apply_mode()
+            # Opening Create shows a fresh password right away instead of an empty box.
+            if not self.current:
+                self.on_generate(None)
         elif section == "dashboard":
             self._refresh_dashboard()
             self._update_lock_button()
@@ -2260,8 +2254,8 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
             self.current = ""
             self.buffer.set_text("")
             self.copy_button.set_sensitive(False)
-            self.strength.set_text(_("Result"))
-            self.bits.set_text(_("Waiting to generate"))
+            self.strength.set_text("")
+            self.bits.set_text("")
             self.meter.set_fraction(0)
             set_accessible_name(self.meter, _("Strength meter"), "")
             self.showing_saved = False

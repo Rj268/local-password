@@ -56,7 +56,7 @@ struct GeneratorView: View {
                     .accessibilityIdentifier("generatedValue")
                     .accessibilityValue(value)
                 ProgressView(value: Generator.meterFraction(bits))
-                    .tint(bits >= Generator.strongBits ? .green : .orange)
+                    .tint(bits >= Generator.strongBits ? Color.accentColor : .orange)
                 Text("\(Generator.tier(bits).title), about \(Int(bits.rounded())) bits")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
