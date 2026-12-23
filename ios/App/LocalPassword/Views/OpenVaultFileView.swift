@@ -8,6 +8,8 @@ struct OpenVaultFileView: View {
     @Environment(\.dismiss) private var dismiss
     let url: URL
     var replacing = false
+    /// The file came over Wi-Fi from another device.
+    var received = false
     var onMerged: ((MergeReport) -> Void)?
     @State private var secret = ""
     @State private var working = false
@@ -73,7 +75,7 @@ struct OpenVaultFileView: View {
                 if let onMerged {
                     onMerged(try await model.mergeVault(from: url, secret: secret))
                 } else {
-                    try await model.importVault(from: url, secret: secret)
+                    try await model.importVault(from: url, secret: secret, received: received)
                 }
                 dismiss()
             } catch {

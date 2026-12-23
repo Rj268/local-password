@@ -78,6 +78,12 @@ final class AppModel {
     /// The vault file as this app last read or wrote it (see reloadIfSavedElsewhere).
     private var fileSeen: [UInt8]?
     private var leftAt: Date?
+    /// Logins copied from since the last save (name to time), shown at once and saved with the next
+    /// change, when the app locks or is left, or within a minute, so copying does not rewrite the
+    /// vault each time.
+    private var unsavedUses: [String: String] = [:]
+    private var saveUsesSoon: Task<Void, Never>?
+    static let saveUsesSeconds: UInt64 = 60
     private let defaults = UserDefaults.standard
 
     private var storedAutoLock: Int
@@ -174,7 +180,7 @@ final class AppModel {
     }
 
     /// Replaces this iPhone's vault with a vault file, after checking the secret opens it.
-    func importVault(from url: URL, secret: String) async throws {
+    func importVault(from url: URL, secret: String, received: Bool = false) async throws {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         let file = Array(try Data(contentsOf: url))
@@ -187,6 +193,7 @@ final class AppModel {
         // Replaced on purpose: the next sync merges it instead of deleting what it lacks.
         SyncFolder.settings = FolderSync.forgetBase(SyncFolder.settings)
         show(opened)
+        Diagnostics.shared.note(received ? .receiveVault : .importVault, [.entries: opened.items.count])
         if joinTurnsOnWifiSync {
             joinTurnsOnWifiSync = false
             setWifiSync(true)
@@ -197,6 +204,7 @@ final class AppModel {
     }
 
     func lock() {
+        saveUses()
         stopSync()
         tab = .vault
         vaultPath = []
@@ -210,6 +218,7 @@ final class AppModel {
     }
 
     private func show(_ opened: OpenVault) {
+        unsavedUses = [:]
         vault = opened
         items = opened.items
         isReadOnly = opened.isReadOnly
@@ -262,6 +271,7 @@ final class AppModel {
         try VaultFile.write(try Vault.save(vault, items: next))
         fileSeen = VaultFile.fingerprint()
         items = next
+        unsavedUses = [:]
         scheduleSync()
     }
 
@@ -370,6 +380,8 @@ final class AppModel {
         let (merged, report) = VaultActions.merge(items, other.items)
         VaultBackups.make(.beforeMerge)
         try save(merged)
+        Diagnostics.shared.note(.importVault, [.added: report.added, .matched: report.matched,
+                                               .renamed: report.renamed.count])
         return report
     }
 
@@ -386,6 +398,8 @@ final class AppModel {
         let (merged, report) = VaultActions.merge(items, parsed.items)
         VaultBackups.make(.beforeCsvImport)
         try save(merged)
+        Diagnostics.shared.note(.importCsv, [.added: report.added, .matched: report.matched,
+                                             .renamed: report.renamed.count, .skipped: parsed.skipped.count])
         return (report, parsed.skipped)
     }
 
@@ -468,8 +482,32 @@ final class AppModel {
         return (try? Vault.open(dataKey: opened.dataKey, file: Array(data))) != nil
     }
 
-    func copy(_ text: String) {
+    /// Copies `text`; from a saved login, it also marks that login as used now.
+    func copy(_ text: String, from login: String? = nil) {
         Clipboard.copy(text, clearAfter: clipboardSeconds)
+        guard let login, !text.isEmpty, vault != nil, !isReadOnly else { return }
+        unsavedUses[login] = Edits.utcNow()
+        items = LastUse.ofLogins(items, unsavedUses)
+        guard saveUsesSoon == nil else { return }
+        saveUsesSoon = Task {
+            try? await Task.sleep(nanoseconds: Self.saveUsesSeconds * 1_000_000_000)
+            guard !Task.isCancelled else { return }
+            saveUses()
+        }
+    }
+
+    /// Saves the last-used times kept in memory. The copy already worked, so a failure only waits for
+    /// the next save.
+    private func saveUses() {
+        saveUsesSoon?.cancel()
+        saveUsesSoon = nil
+        guard !unsavedUses.isEmpty, self.vault != nil else { return }
+        // Something AutoFill saved meanwhile stays.
+        reloadIfSavedElsewhere()
+        guard let vault, !vault.isReadOnly, let file = try? Vault.save(vault, items: items),
+              (try? VaultFile.write(file)) != nil else { return }
+        fileSeen = VaultFile.fingerprint()
+        unsavedUses = [:]
     }
 
     /// The encrypted vault file, for Export. Saving it counts as a copy off this iPhone.
@@ -760,7 +798,9 @@ final class AppModel {
     /// merged vault is written here, so a failed write makes the next sync read this iPhone's
     /// file as another device's instead of counting what it lacks as deletions.
     private func syncFolder() async {
-        guard syncing, let opened = vault, !syncRunning else { return }
+        guard syncing, !syncRunning else { return }
+        reloadIfSavedElsewhere()
+        guard let opened = vault else { return }
         guard let folder = syncFolderURL else {
             syncStatus = String(localized: "Local Password can no longer open the sync folder. Choose it again.")
             return
@@ -778,12 +818,14 @@ final class AppModel {
                 return try FolderSync.sync(store: CoordinatedSyncStore(folder: folder), settings: settings,
                                            opened: opened, local: local, forget: forget, kind: kind)
             }.value
-            // Locked, turned off or edited while the sync ran: try again later with what is here now.
-            guard syncing, syncFolderURL == folder, let current = vault, items == local else { return }
+            // Locked, turned off or edited (here or by AutoFill) while the sync ran: try again later with what is here now.
+            guard syncing, syncFolderURL == folder, let current = vault, items == local,
+                  VaultFile.fingerprint() == fileSeen else { return }
             if let merged = outcome.items {
                 try VaultFile.write(try Vault.save(current, items: merged))
                 fileSeen = VaultFile.fingerprint()
                 items = merged
+                unsavedUses = [:]
             }
             SyncFolder.settings = outcome.settings
             // The removals are now in this iPhone's published copy.
@@ -798,9 +840,21 @@ final class AppModel {
             }
             syncOtherPassphrase = outcome.otherPassphrase > 0
             syncStatus = summary(outcome)
+            noteSync(outcome)
         } catch {
             syncStatus = error.displayText
         }
+    }
+
+    /// Quiet syncs that changed nothing are not logged; they run all the time.
+    private func noteSync(_ outcome: SyncOutcome) {
+        let changes = [outcome.added, outcome.updated, outcome.removed, outcome.conflicts, outcome.otherPassphrase,
+                       outcome.unreadable]
+        guard changes.contains(where: { $0 > 0 }) else { return }
+        Diagnostics.shared.note(.sync, [
+            .added: outcome.added, .updated: outcome.updated, .removed: outcome.removed, .conflicts: outcome.conflicts,
+            .devices: outcome.devices, .otherPassphrase: outcome.otherPassphrase, .unreadable: outcome.unreadable,
+        ])
     }
 
     // MARK: Manage devices
@@ -890,16 +944,16 @@ final class AppModel {
         syncNow()
     }
 
-    /// The AutoFill extension saves a new passkey into the vault file while the app is in the
-    /// background. Reading the file again before anything else is saved keeps that passkey: the
-    /// app would otherwise write its older copy over it.
+    /// The AutoFill extension saves new passkeys and last-used times into the vault file while the
+    /// app is in the background. Reading the file again before anything else is saved keeps them:
+    /// the app would otherwise write its older copy over them.
     private func reloadIfSavedElsewhere() {
         guard let opened = vault, let now = VaultFile.fingerprint(), now != fileSeen else { return }
         guard let file = try? VaultFile.read(), let fresh = try? Vault.open(dataKey: opened.dataKey, file: file) else {
             return
         }
         vault = fresh
-        items = fresh.items
+        items = LastUse.ofLogins(fresh.items, unsavedUses)
         isReadOnly = fresh.isReadOnly
         fileSeen = now
     }
@@ -938,6 +992,8 @@ final class AppModel {
         systemListSent = nil
         // Choices such as auto-lock stay; what they remember of the old vault goes.
         for key in ["lastCopy", "passphraseUnlocks", "biometricReminderShown"] { defaults.removeObject(forKey: key) }
+        unsavedUses = [:]
+        Diagnostics.shared.clear()
         fileSeen = nil
         notice = nil
         // With no vault file left, this shows the welcome screen.
@@ -964,6 +1020,8 @@ final class AppModel {
         case .background:
             hidesContent = true
             if leftAt == nil { leftAt = Date() }
+            // Saved before AutoFill can write to the vault in another app.
+            saveUses()
             // Sync over Wi-Fi runs only while the app is open: iOS stops it in the background anyway.
             stopWifi()
             if autoLockSeconds == 0 { lock() }

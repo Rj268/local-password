@@ -5606,6 +5606,356 @@
           }
         }
       }
+    },
+    "None" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ninguno"
+          }
+        }
+      }
+    },
+    "Also exclude" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Excluir también"
+          }
+        }
+      }
+    },
+    "Appearance" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apariencia"
+          }
+        }
+      }
+    },
+    "Light" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claro"
+          }
+        }
+      }
+    },
+    "Dark" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oscuro"
+          }
+        }
+      }
+    },
+    "System" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sistema"
+          }
+        }
+      }
+    },
+    "How to export from another password manager" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cómo exportar desde otro gestor de contraseñas"
+          }
+        }
+      }
+    },
+    "Import help" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayuda para importar"
+          }
+        }
+      }
+    },
+    "On a computer, export a CSV file from the app you use now. Move it to this iPhone, for example with AirDrop or a cable, then choose Import a CSV file." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En un ordenador, exporta un archivo CSV desde la app que usas ahora. Pásalo a este iPhone, por ejemplo con AirDrop o un cable, y luego elige Importar un archivo CSV."
+          }
+        }
+      }
+    },
+    "If the other app is on this iPhone and can send its logins to another app, choose Local Password there. That needs no file and brings passkeys too." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si la otra app está en este iPhone y puede enviar sus inicios de sesión a otra app, elige allí Local Password. Así no hace falta ningún archivo y también se traen las llaves de acceso."
+          }
+        }
+      }
+    },
+    "Open the ⋮ menu, then Passwords and autofill, then Google Password Manager. Open its Settings and choose Export passwords." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre el menú ⋮, luego Contraseñas y autocompletar, luego Gestor de contraseñas de Google. Abre su Configuración y elige Exportar contraseñas."
+          }
+        }
+      }
+    },
+    "Open the … menu, then Passwords. Open the … menu there and choose Export passwords." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre el menú …, luego Contraseñas. Abre allí el menú … y elige Exportar contraseñas."
+          }
+        }
+      }
+    },
+    "Open about:logins, open its … menu, then choose Export Logins (Export Passwords in some versions)." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre about:logins, abre su menú … y elige Exportar inicios de sesión (Exportar contraseñas en algunas versiones)."
+          }
+        }
+      }
+    },
+    "In the web app, choose Tools, then Export vault, with the .csv file format." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En la aplicación web, elige Herramientas, luego Exportar caja fuerte, con el formato de archivo .csv."
+          }
+        }
+      }
+    },
+    "On a Mac choose File, then Export. On Windows open the … menu at the top of the sidebar, then Export. Pick the CSV format." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En un Mac, elige Archivo y luego Exportar. En Windows, abre el menú … en la parte superior de la barra lateral y luego Exportar. Elige el formato CSV."
+          }
+        }
+      }
+    },
+    "In the browser extension choose Account, then Fix a problem yourself, then Export vault items, then Export data for use anywhere." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En la extensión del navegador, elige Account, luego Fix a problem yourself, luego Export vault items y después Export data for use anywhere."
+          }
+        }
+      }
+    },
+    "Choose Database, then Export, then CSV File." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige Base de datos, luego Exportar, luego Archivo CSV."
+          }
+        }
+      }
+    },
+    "Help from %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayuda de %@"
+          }
+        }
+      }
+    },
+    "If a menu has moved, look for Export in that app's settings. The export file is not encrypted, so delete it after importing." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si un menú ha cambiado de sitio, busca Exportar en los ajustes de esa app. El archivo exportado no está cifrado, así que bórralo después de importarlo."
+          }
+        }
+      }
+    },
+    "Third-party licenses" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Licencias de terceros"
+          }
+        }
+      }
+    },
+    "Copy support info" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar información de soporte"
+          }
+        }
+      }
+    },
+    "User guide" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guía de uso"
+          }
+        }
+      }
+    },
+    "Passphrases use the EFF large wordlist (CC BY 3.0 US). The EFF does not endorse this project." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las frases de contraseña usan la lista grande de palabras de la EFF (CC BY 3.0 US). La EFF no respalda este proyecto."
+          }
+        }
+      }
+    },
+    "Diagnostics" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diagnóstico"
+          }
+        }
+      }
+    },
+    "Record crash diagnostics" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registrar diagnóstico de fallos"
+          }
+        }
+      }
+    },
+    "Crashes recorded: %lld" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fallos registrados: %lld"
+          }
+        }
+      }
+    },
+    "Keep an activity log" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantener un registro de actividad"
+          }
+        }
+      }
+    },
+    "Events recorded: %lld" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eventos registrados: %lld"
+          }
+        }
+      }
+    },
+    "Export diagnostics" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exportar diagnóstico"
+          }
+        }
+      }
+    },
+    "Diagnostics exported. Read the file before you share it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diagnóstico exportado. Lee el archivo antes de compartirlo."
+          }
+        }
+      }
+    },
+    "Could not write the diagnostics file." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo escribir el archivo de diagnóstico."
+          }
+        }
+      }
+    },
+    "Both are off unless you turn them on. Nothing is sent, and no vault contents are recorded." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ambos están desactivados salvo que los actives. No se envía nada ni se registra el contenido de la bóveda."
+          }
+        }
+      }
+    },
+    "Crash diagnostics record only where a crash happened in the app's code: the kind of crash, the app and iOS versions, and the positions in the code. Never the error text or passwords. iOS describes a crash the next time the app opens." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El diagnóstico de fallos registra solo dónde ocurrió un fallo en el código de la app: el tipo de fallo, las versiones de la app y de iOS y las posiciones en el código. Nunca el texto del error ni contraseñas. iOS describe un fallo la próxima vez que se abre la app."
+          }
+        }
+      }
+    },
+    "The activity log notes when each sync, import and vault transfer happened and how many logins it added, changed, removed, renamed or skipped. Never names, usernames, addresses or passwords." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El registro de actividad anota cuándo ocurrió cada sincronización, importación y transferencia de la bóveda y cuántos inicios de sesión añadió, cambió, eliminó, renombró u omitió. Nunca nombres, usuarios, direcciones ni contraseñas."
+          }
+        }
+      }
+    },
+    "Export them yourself to attach them to a bug report. Turning a switch off deletes what it recorded." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expórtalos tú para adjuntarlos a un informe de error. Al desactivar un interruptor se borra lo que registró."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

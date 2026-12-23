@@ -27,6 +27,7 @@ struct GeneratorView: View {
     @AppStorage("generator.digits") private var digits = true
     @AppStorage("generator.symbols") private var symbols = true
     @AppStorage("generator.avoidAmbiguous") private var avoidAmbiguous = false
+    @AppStorage("generator.excluded") private var excluded = ""
     @AppStorage("generator.words") private var wordCount = Generator.defaultWords
     @AppStorage("generator.separator") private var separator = "-"
     @AppStorage("generator.capitalize") private var capitalize = false
@@ -92,6 +93,15 @@ struct GeneratorView: View {
                     Toggle("Digits (0–9)", isOn: $digits)
                     Toggle("Symbols (!@#…)", isOn: $symbols)
                     Toggle("Avoid look-alikes (0 O o 1 l I |)", isOn: $avoidAmbiguous)
+                    LabeledContent("Also exclude") {
+                        TextField("None", text: $excluded)
+                            .multilineTextAlignment(.trailing)
+                            .font(.body.monospaced())
+                            .autocorrectionDisabled()
+                            .textInputAutocapitalization(.never)
+                            .accessibilityLabel("Also exclude")
+                            .accessibilityIdentifier("alsoExclude")
+                    }
                 }
             } else {
                 Section("Words") {
@@ -162,7 +172,7 @@ struct GeneratorView: View {
 
     /// Any change to the options makes a new value.
     private var settingsKey: String {
-        "\(kind)\(length)\(uppercase)\(lowercase)\(digits)\(symbols)\(avoidAmbiguous)\(wordCount)\(separator)\(capitalize)"
+        "\(kind)\(length)\(uppercase)\(lowercase)\(digits)\(symbols)\(avoidAmbiguous)\(excluded)\(wordCount)\(separator)\(capitalize)"
     }
 
     private func generate() {
@@ -170,7 +180,8 @@ struct GeneratorView: View {
         do {
             if kind == .characters {
                 let pool = try Generator.characterPool(uppercase: uppercase, lowercase: lowercase, digits: digits,
-                                                       symbols: symbols, excludeAmbiguous: avoidAmbiguous)
+                                                       symbols: symbols, excludeAmbiguous: avoidAmbiguous,
+                                                       excluded: excluded)
                 value = try Generator.password(length: length, pool: pool)
                 bits = Generator.characterBits(length: length, pool: pool)
             } else {

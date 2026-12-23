@@ -82,6 +82,11 @@ final class WalkthroughTests: XCTestCase {
         login.tap()
         XCTAssertTrue(element("copyPassword").waitForExistence(timeout: wait))
         shot("09-login-details")
+        let unused = element("notUsedYet")
+        XCTAssertTrue(unused.waitForExistence(timeout: wait))
+        tap("copyPassword")
+        let used = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: unused)
+        XCTAssertEqual(XCTWaiter.wait(for: [used], timeout: wait), .completed, "Copying did not mark the login as used.")
         app.navigationBars.buttons.element(boundBy: 0).tap()
 
         // Lock, then unlock with the passphrase.
@@ -94,13 +99,22 @@ final class WalkthroughTests: XCTestCase {
         tap("unlock")
         XCTAssertTrue(element("login-Example").waitForExistence(timeout: wait), "The vault did not unlock.")
         shot("11-unlocked")
+        element("login-Example").tap()
+        XCTAssertTrue(element("copyPassword").waitForExistence(timeout: wait))
+        XCTAssertFalse(element("notUsedYet").exists, "The last use was not saved.")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
 
         // Danger zone, at the bottom of Settings: only the typed word deletes the vault.
         app.tabBars.buttons.element(boundBy: 3).tap()
+        let appearance = app.segmentedControls["appearance"]
+        XCTAssertTrue(appearance.waitForExistence(timeout: wait))
+        appearance.buttons.element(boundBy: 1).tap()
+        shot("12-dark-settings")
+        appearance.buttons.element(boundBy: 2).tap()
         let danger = element("openDeleteVault")
         for _ in 0..<15 where !(danger.exists && danger.isHittable) { app.swipeUp() }
         XCTAssertTrue(danger.isHittable, "Delete vault is not at the bottom of Settings.")
-        shot("12-danger-zone")
+        shot("13-danger-zone")
         danger.tap()
         let word = element("deleteWord")
         XCTAssertTrue(word.waitForExistence(timeout: wait))
@@ -108,7 +122,7 @@ final class WalkthroughTests: XCTestCase {
         XCTAssertFalse(confirm.isEnabled, "Delete is offered before the word is typed.")
         word.tap()
         word.typeText(try XCTUnwrap(word.placeholderValue))
-        shot("13-delete-vault")
+        shot("14-delete-vault")
         XCTAssertTrue(confirm.isEnabled)
         confirm.tap()
         XCTAssertTrue(app.buttons["createVault"].waitForExistence(timeout: wait), "The vault was not deleted.")

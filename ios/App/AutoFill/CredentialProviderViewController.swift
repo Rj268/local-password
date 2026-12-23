@@ -6,8 +6,8 @@ import SwiftUI
 /// key above the keyboard, or from the passkey sheet when a website makes or uses a passkey. It
 /// unlocks the vault itself (Face ID or the passphrase), shows the logins saved for the site
 /// first, and hands back the chosen username and password, the one-time code, or a passkey
-/// signature. Only saving a new passkey changes the vault. Nothing stays unlocked after it
-/// closes. When "List my logins in Safari and other apps" is on, the app gives iOS each login's
+/// signature. It changes the vault only to save a new passkey or when a login or passkey was last
+/// used. Nothing stays unlocked after it closes. When "List my logins in Safari and other apps" is on, the app gives iOS each login's
 /// site and username and each passkey's account name (SystemLoginStore), never a password or
 /// a key, and picking one of those opens this extension too.
 final class CredentialProviderViewController: ASCredentialProviderViewController {

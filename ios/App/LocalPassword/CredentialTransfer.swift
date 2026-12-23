@@ -45,6 +45,10 @@ extension AppModel {
             let result = try await Task.detached(priority: .userInitiated) { try CredentialExchange.read(json) }.value
             let report = try addImported(result.items)
             transferMessage = Self.appImportText(report, result)
+            Diagnostics.shared.note(.importApp, [
+                .added: report.added, .matched: report.matched,
+                .renamed: report.renamed.count + result.renamed.count, .skipped: result.skipped.count,
+            ])
         } catch let error as CredentialExchangeError {
             transferMessage = Self.text(error)
         } catch {
@@ -69,6 +73,7 @@ extension AppModel {
             try AppleCredentialExchange.exported(everything, accountId: accountId)
         }.value
         try await manager.exportCredentials(data)
+        Diagnostics.shared.note(.exportApp, [.entries: everything.count])
         return everything.count
     }
 

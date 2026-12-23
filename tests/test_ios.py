@@ -24,6 +24,27 @@ class IosTests(unittest.TestCase):
                     (ROOT / name).read_bytes(), (KIT / "Sources/LocalPasswordKit/Resources" / name).read_bytes()
                 )
 
+    def test_import_help_and_activity_log_match_the_other_apps(self) -> None:
+        import activity_log
+
+        views = (APP / "LocalPassword/Views/ImportHelpView.swift").read_text(encoding="utf-8")
+        android = ROOT / "android/app/src/main"
+        kotlin = (android / "java/app/localpassword/ImportHelp.kt").read_text(encoding="utf-8")
+        links = re.findall(r'"(https://[^"]+)"', kotlin)
+        self.assertEqual(re.findall(r'"(https://[^"]+)"', views), links)
+        steps = dict(re.findall(r'<string name="csv_steps_(\w+)">(.+)</string>',
+                                (android / "res/values/strings.xml").read_text(encoding="utf-8")))
+        self.assertEqual(re.findall(r'steps: "([^"]+)"', views), list(steps.values()))
+        swift = (KIT / "Sources/LocalPasswordKit/Diagnostics.swift").read_text(encoding="utf-8")
+
+        def values(name: str) -> set[str]:
+            body = re.search(rf"enum {name}: String, CaseIterable {{(.+?)}}", swift, re.DOTALL).group(1)
+            cases = re.sub(r"\bcase\b", ",", body).split(",")
+            return {(case.split('"')[1] if '"' in case else case.strip()) for case in cases if case.strip()}
+
+        self.assertEqual(values("Event"), set(activity_log.EVENTS))
+        self.assertEqual(values("Count"), set(activity_log.COUNTS))
+
     def test_no_third_party_packages(self) -> None:
         self.assertNotIn("XCRemoteSwiftPackageReference", PROJECT)
         self.assertNotIn(".package(", (KIT / "Package.swift").read_text(encoding="utf-8"))

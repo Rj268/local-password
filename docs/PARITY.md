@@ -1,17 +1,17 @@
-# Desktop and Android: what each app does
+# Desktop, Android and iPhone: what each app does
 
-Both apps read and write the same vault format ([VAULT_FORMAT.md](VAULT_FORMAT.md)) and share test vectors, so a vault moves between them unchanged. This page lists the features side by side. Where they differ, it says whether the difference is on purpose or still open.
+All three apps read and write the same vault format ([VAULT_FORMAT.md](VAULT_FORMAT.md)) and share test vectors, so a vault moves between them unchanged. This page lists the features side by side. Where they differ, it says whether the difference is on purpose or still open.
 
 Last checked for release 1.39.0.
 
-## Same on both
+## Same on all three
 
-| Area | What both apps do |
+| Area | What every app does |
 | --- | --- |
 | Create | Characters or Words, length, character switches, **Also exclude**, strength meter in words |
 | Vault | Search, favorites, categories, sort, archive, duplicate, password history, two-factor codes (TOTP), recovery words entries, passkeys (list and delete), one **Edit** dialog for every field |
 | Password health | Weak, reused and older counts, worked out on the device, with review filters |
-| Breach check | **Check breaches** (opt-in, after a confirmation): sends only 5-character SHA-1 prefixes to Have I Been Pwned, keeps results until the vault locks, adds a **breached** filter; same rules and test cases (`breach_check.py`, `BreachCheck.kt`) |
+| Breach check | **Check breaches** (opt-in, after a confirmation): sends only 5-character SHA-1 prefixes to Have I Been Pwned, keeps results until the vault locks, adds a **breached** filter; same rules and test cases (`breach_check.py`, `BreachCheck.kt`, `AppModel.swift`) |
 | Import and export | **Import vault** (Merge by default, or Replace), **Export vault**, **Import CSV** with a report, **Export CSV** (with a spreadsheet-safe option) |
 | Automatic backups | A daily copy the first time the vault changes each day, and one before each import, merge or CSV import; the last 10 of each; **Restore backup**; changing the passphrase removes this vault's backups |
 | Sync folder | The same folder format and merge rules; **Use the other device's passphrase**; **Join my other devices** on a device with no vault (`folder_sync.join_folder`, `FolderSync.join` in Kotlin and Swift) |
@@ -28,24 +28,26 @@ Last checked for release 1.39.0.
 
 ## Different on purpose
 
-| Area | Desktop | Android | Why |
-| --- | --- | --- | --- |
-| Filling logins | Browser extension, through the app; **Settings → Browser fill** sets it up | Android Autofill service; **Turn on Autofill** sets it up | Each platform's own fill mechanism |
-| Passkeys | Created and used in Chrome, Edge, Brave and Firefox through the extension, with the app open; turned on in the extension | Created and used in the browser through Android's Credential Manager (Android 14 and later); **Settings → Passkeys** | Each platform's own passkey mechanism; Safari and system-wide passkeys are later |
-| Get set up, third step | **Check for updates once a week**; on a Mac also **Fill passwords in Safari and other apps** | **Turn on Autofill** | Android updates come from the store; desktop has no store |
-| Updates | **Check for updates** (opt-in, weekly) | None in the app | Google Play, Zapstore or the APK page handle updates |
-| Locking | Auto-lock after inactivity; **Ask to unlock when the app opens**; **Confirm before reveal** | Lock delay after leaving the app; **Lock the app** with biometric unlock | Phones leave the app constantly; desktops stay open in the background |
-| Recovery sheet | **Print recovery sheet** at setup | **Show key again** | Printing from a phone is rare; writing the key down works on both |
-| One window | One window per vault, **already open** message | Not needed | Android runs one copy of an app |
-| Third-party licenses | **Settings → About**, in the Windows and macOS builds that bundle a Python runtime and GTK; the Linux package uses the system's libraries | **Settings → About** | Only builds that bundle libraries have notices to show |
-| Long lists | **Show more** every 100 entries | Lazy list | GTK lists slow down with thousands of rows |
-| Moving to and from other password managers | CSV import and export; on a Mac with macOS 26 also **Send to another app** and receiving from other apps, through Apple's credential transfer | Also **Import from another app**, and Local Password appears in other apps' import lists, through Android's credential transfer with Google Play services (iPhone: Apple's); moves passkeys too ([CREDENTIAL_EXCHANGE.md](CREDENTIAL_EXCHANGE.md)) | Windows, Linux and older Macs have no such transfer; items moved on a phone or a newer Mac reach them through sync |
+| Area | Desktop | Android | iPhone | Why |
+| --- | --- | --- | --- | --- |
+| Filling logins | Browser extension, through the app; **Settings → Browser fill** sets it up | Android Autofill service; **Turn on Autofill** sets it up | AutoFill extension for Safari and other apps; **Settings → AutoFill** opens the iPhone's setting | Each platform's own fill mechanism |
+| Passkeys | Created and used in Chrome, Edge, Brave and Firefox through the extension, with the app open; turned on in the extension | Created and used in the browser through Android's Credential Manager (Android 14 and later); **Settings → Passkeys** | Created and used in Safari and other apps through the AutoFill extension | Each platform's own passkey mechanism; Safari and system-wide passkeys are later |
+| Get set up, third step | **Check for updates once a week**; on a Mac also **Fill passwords in Safari and other apps** | **Turn on Autofill** | **Turn on AutoFill** | Android updates come from the store; desktop has no store |
+| Updates | **Check for updates** (opt-in, weekly) | None in the app | None in the app | Google Play, Zapstore or the APK page handle updates |
+| Locking | Auto-lock after inactivity; **Ask to unlock when the app opens**; **Confirm before reveal** | Lock delay after leaving the app; **Lock the app** with biometric unlock | Lock delay after leaving the app; unlock with Face ID or Touch ID | Phones leave the app constantly; desktops stay open in the background |
+| Recovery sheet | **Print recovery sheet** at setup | **Show key again** | **Show the recovery key again** | Printing from a phone is rare; writing the key down works on both |
+| One window | One window per vault, **already open** message | Not needed | Not needed | Android runs one copy of an app |
+| Third-party licenses | **Settings → About**, in the Windows and macOS builds that bundle a Python runtime and GTK; the Linux package uses the system's libraries | **Settings → About** | **Settings → About** (the word list; no bundled libraries) | Only builds that bundle libraries have notices to show |
+| Long lists | **Show more** every 100 entries | Lazy list | Lazy list | GTK lists slow down with thousands of rows |
+| Moving to and from other password managers | CSV import and export; on a Mac with macOS 26 also **Send to another app** and receiving from other apps, through Apple's credential transfer | Also **Import from another app**, and Local Password appears in other apps' import lists, through Android's credential transfer with Google Play services; moves passkeys too ([CREDENTIAL_EXCHANGE.md](CREDENTIAL_EXCHANGE.md)) | CSV import and export; with iOS 26 also **Send to another app** and receiving from other apps, passkeys included | Windows, Linux and older Macs have no such transfer; items moved on a phone or a newer Mac reach them through sync |
+| Unlock without typing | Touch ID on a Mac, Windows Hello on Windows; on Linux the passphrase | Fingerprint or face | Face ID or Touch ID | Linux has no such system service that works on every desktop |
+| Crash diagnostics | File, line and function of each step | File, line and method of each step | Position in the app's code of each step, from iOS's own description, recorded the next time the app opens | A Swift app cannot record its own crash; iOS hands over the description |
 
 ## Still open
 
-| Area | Desktop | Android | Next step |
-| --- | --- | --- | --- |
-| Several passwords at once | **Number of passwords** in Create | One at a time | Low demand on a phone; add if asked for. |
+| Area | Desktop | Android | iPhone | Next step |
+| --- | --- | --- | --- | --- |
+| Several passwords at once | **Number of passwords** in Create | One at a time | One at a time | Low demand on a phone; add if asked for. |
 
 ## Keeping this page true
 

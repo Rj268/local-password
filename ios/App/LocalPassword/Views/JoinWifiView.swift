@@ -75,6 +75,7 @@ struct AddDeviceView: View {
                 try? await Task.sleep(nanoseconds: 300_000_000)
                 if started.sent {
                     model.recordCopy()
+                    Diagnostics.shared.note(.sendVault)
                     model.setWifiSync(true)
                     status = String(localized: "The vault was sent. When the new device unlocks it, Sync over Wi-Fi keeps them in step.")
                     started.stop()
@@ -145,7 +146,7 @@ struct JoinWifiView: View {
             }
             .interactiveDismissDisabled(working)
             .sheet(item: $received, onDismiss: finish) { file in
-                OpenVaultFileView(url: file.url)
+                OpenVaultFileView(url: file.url, received: true)
             }
         }
     }

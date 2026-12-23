@@ -14,6 +14,8 @@ struct LocalPasswordApp: App {
                     if url.isFileURL { model.openedFile = PickedFile(url: url) }
                 }
                 .modifier(ReceivesCredentialExchange(model: model))
+                .modifier(FollowsAppearance())
+                .onAppear { Diagnostics.shared.start() }
         }
     }
 }

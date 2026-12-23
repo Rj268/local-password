@@ -166,9 +166,13 @@ final class AutoFillModel {
     func choose(_ item: SavedPassword) {
         switch wants {
         case .password, .passkey:
+            saveUse { LastUse.ofLogins($0, [item.name: Edits.utcNow()]) }
             fillPassword(item)
         case .oneTimeCode:
-            if let config = Totp.of(item) { fillCode(Totp.code(config).code) }
+            if let config = Totp.of(item) {
+                saveUse { LastUse.ofLogins($0, [item.name: Edits.utcNow()]) }
+                fillCode(Totp.code(config).code)
+            }
         case .newPasskey:
             return
         }
@@ -182,6 +186,7 @@ final class AutoFillModel {
         let made = try PasskeySigning.assertion(match.passkey, clientDataHash: signIn.clientDataHash, userVerified: true)
         let credential = try PasskeySigning.fromB64url(match.passkey["credential_id"]?.stringValue ?? "")
         let handle = (try? PasskeySigning.fromB64url(match.passkey["user_handle"]?.stringValue ?? "")) ?? []
+        saveUse { LastUse.ofPasskey($0, credentialId: match.id, at: Edits.utcNow()) }
         forget()
         fillPasskey(Assertion(rpId: signIn.rpId, userHandle: handle, credentialId: credential, authData: made.authData,
                               signature: made.signature, clientDataHash: signIn.clientDataHash))
@@ -226,6 +231,16 @@ final class AutoFillModel {
             if let list { await SystemLoginStore.replace(list) }
             finishRegistration(answer)
         }
+    }
+
+    /// Saves when a login or passkey was used, before iOS closes the extension. The vault file is read
+    /// again first, so nothing the app saved meanwhile is lost. A failure never stops the filling: only
+    /// the last-used date is not kept.
+    private func saveUse(_ change: ([SavedPassword]) -> [SavedPassword]) {
+        guard let opened, !opened.isReadOnly, let file = try? VaultFile.read(),
+              let current = try? Vault.open(dataKey: opened.dataKey, file: file),
+              let saved = try? Vault.save(current, items: change(current.items)) else { return }
+        try? VaultFile.write(saved)
     }
 
     /// Nothing stays unlocked once the extension has answered.
