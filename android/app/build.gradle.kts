@@ -112,7 +112,7 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.0")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.0")
     implementation("androidx.biometric:biometric:1.4.0")
-    implementation("androidx.fragment:fragment-ktx:1.9.1")
+    implementation("androidx.fragment:fragment-ktx:1.9.2")
     implementation("androidx.credentials:credentials:1.6.0")
     // Moving logins and passkeys between password managers on the phone. The second line is the
     // part that talks to Google Play services (its identity-credentials library); providerevents
