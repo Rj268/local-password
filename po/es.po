@@ -3691,3 +3691,79 @@ msgstr "Activar en Safari y otras apps"
 
 msgid "turn on Touch ID unlock"
 msgstr "activar el desbloqueo con Touch ID"
+
+msgid "(no name)"
+msgstr "(sin nombre)"
+
+msgid "Another app is sending its logins here. Enter the passphrase or the recovery key to add them to your vault."
+msgstr "Otra app está enviando aquí sus inicios de sesión. Escribe la frase de contraseña o la clave de recuperación para añadirlos a tu bóveda."
+
+msgid "Choose the app"
+msgstr "Elegir la app"
+
+msgid "Getting the logins from the other app…"
+msgstr "Recibiendo los inicios de sesión de la otra app…"
+
+msgid "Local Password keeps logins, passwords, passkeys, two-step codes and notes. Not brought over: {kinds}."
+msgstr "Local Password guarda inicios de sesión, contraseñas, llaves de acceso, códigos de dos pasos y notas. No se trajo: {kinds}."
+
+msgid "Logins from another app"
+msgstr "Inicios de sesión de otra app"
+
+msgid "Move logins and passkeys to or from another app on this Mac, with no file."
+msgstr "Pasa inicios de sesión y llaves de acceso a otra app de este Mac, o tráelos de ella, sin ningún archivo."
+
+msgid "Nothing was added. Unlock or create the vault, then send the logins from the other app again."
+msgstr "No se añadió nada. Desbloquea o crea la bóveda y vuelve a enviar los inicios de sesión desde la otra app."
+
+msgid "Send every login and passkey to another app?"
+msgstr "¿Enviar todos los inicios de sesión y llaves de acceso a otra app?"
+
+msgid "Send to another app moves your logins and passkeys straight to another password manager on this Mac. To bring logins here, export them in the other app, for example Apple Passwords, and choose Local Password. Nothing goes online."
+msgstr "Enviar a otra app pasa tus inicios de sesión y llaves de acceso directamente a otro gestor de contraseñas de este Mac. Para traer inicios de sesión aquí, expórtalos en la otra app, por ejemplo Contraseñas de Apple, y elige Local Password. Nada pasa por internet."
+
+msgid "Send to another app"
+msgstr "Enviar a otra app"
+
+msgid "That app sent nothing Local Password can keep."
+msgstr "Esa app no envió nada que Local Password pueda guardar."
+
+msgid "The app you choose gets everything in this vault: passwords, passkeys, two-step code keys, notes and recovery words. It goes straight to that app on this Mac, never online. Only send them to an app you trust."
+msgstr "La app que elijas recibe todo lo que hay en esta bóveda: contraseñas, llaves de acceso, claves de códigos de dos pasos, notas y palabras de recuperación. Va directamente a esa app en este Mac, nunca por internet. Envíalo solo a una app de confianza."
+
+msgid "The logins could not be sent. Check that another password manager on this Mac can receive them, and that this Mac has a password, then try again."
+msgstr "No se pudieron enviar los inicios de sesión. Comprueba que otro gestor de contraseñas de este Mac pueda recibirlos y que este Mac tenga contraseña, y vuelve a intentarlo."
+
+msgid "The logins from the other app could not be added. Try sending them again."
+msgstr "No se pudieron añadir los inicios de sesión de la otra app. Prueba a enviarlos de nuevo."
+
+msgid "The vault locked first, so nothing was sent. Unlock it and try again."
+msgstr "La bóveda se bloqueó antes, así que no se envió nada. Desbloquéala y vuelve a intentarlo."
+
+msgid "There are no logins to send."
+msgstr "No hay inicios de sesión para enviar."
+
+msgid "Unlock the vault before sending your logins."
+msgstr "Desbloquea la bóveda antes de enviar tus inicios de sesión."
+
+msgid "send your logins to another app"
+msgstr "enviar tus inicios de sesión a otra app"
+
+msgid "“{title}”: no password or passkey."
+msgstr "«{title}»: no tiene contraseña ni llave de acceso."
+
+msgid "“{title}”: nothing Local Password keeps (only cards, addresses or other kinds)."
+msgstr "«{title}»: nada que Local Password guarde (solo tarjetas, direcciones u otros tipos)."
+
+msgid "“{title}”: the password has a line break."
+msgstr "«{title}»: la contraseña tiene un salto de línea."
+
+msgid "Imported {added} new entry from the other app."
+msgid_plural "Imported {added} new entries from the other app."
+msgstr[0] "Se importó {added} entrada nueva de la otra app."
+msgstr[1] "Se importaron {added} entradas nuevas de la otra app."
+
+msgid "Sent {count} login to the other app."
+msgid_plural "Sent {count} logins to the other app."
+msgstr[0] "Se envió {count} inicio de sesión a la otra app."
+msgstr[1] "Se enviaron {count} inicios de sesión a la otra app."

@@ -12,6 +12,8 @@ on:
       - 'extensions/**'
       - 'tools/check_safari_bridge.py'
       - 'tools/check_autofill_bridge.py'
+      - 'app_transfer.py'
+      - 'ios/LocalPasswordKit/Sources/**'
       - 'passkey_requests.py'
       - 'passkey_sites.py'
   pull_request:
@@ -22,6 +24,8 @@ on:
       - 'extensions/**'
       - 'tools/check_safari_bridge.py'
       - 'tools/check_autofill_bridge.py'
+      - 'app_transfer.py'
+      - 'ios/LocalPasswordKit/Sources/**'
       - 'passkey_requests.py'
       - 'passkey_sites.py'
 

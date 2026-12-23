@@ -1,8 +1,8 @@
 # Moving logins and passkeys between password managers
 
-From 1.39.0 the phone apps can move logins, passwords, two-step codes, notes and
-**passkeys** to and from other password managers on the same phone, without a CSV
-file. Both phones use the FIDO Alliance's
+From 1.39.0 the phone apps, and the Mac app on macOS 26, can move logins, passwords,
+two-step codes, notes and **passkeys** to and from other password managers on the same
+device, without a CSV file. All of them use the FIDO Alliance's
 [Credential Exchange Format](https://fidoalliance.org/specs/cx/cxf-v1.0-ps-20250814.html)
 (CXF, version 1): one app hands the other a JSON description of its items.
 
@@ -10,7 +10,8 @@ file. Both phones use the FIDO Alliance's
 |---|---|---|
 | Android | **Settings → Move vault → Import from another app**. Android lists the password managers that can export; the user picks one and approves there. | Another app starts its import and the user picks **Local Password** in Android's list. Local Password shows which app is asking and sends only after the user unlocks the vault. Tested December 2026: Bitwarden listed Local Password and imported from it; Google Password Manager's import listed no other app ("Install a password manager"), so moving into Google needs a CSV file for now. |
 | iPhone (iOS 26 or later) | In the other app (for example Apple Passwords), export and pick **Local Password**. iOS opens Local Password, and the items are added once the vault is unlocked. With no vault yet, the app asks to create one and send again. | **Settings → Import and export → Send to another app**: a confirmation, then Face ID, Touch ID or the iPhone passcode, then the user picks the app in Apple's sheet. |
-| Desktop | Not offered: desktop systems have no such transfer. Moved items reach the computer through sync. | Not offered. |
+| Mac (macOS 26 or later) | In the other app (for example Apple Passwords), export and pick **Local Password**. macOS opens Local Password, and the items are added once the vault is unlocked, or created. | **Settings → Vault file → Send to another app**: a confirmation, then Touch ID or the Mac's password, then the user picks the app in Apple's list. |
+| Windows, Linux, older Macs | Not offered: these systems have no such transfer. Moved items reach the computer through sync. | Not offered. |
 
 ## Offline and security
 
@@ -42,8 +43,17 @@ file. Both phones use the FIDO Alliance's
   or passcode) even though the vault is already open. The Swift bridge
   (`AppleCredentialExchange`) turns Apple's types into the same CXF JSON the other
   platforms read, so the import and export rules stay in one place.
+- On the Mac the same two Apple classes do the work. Apple offers them to Swift only, so
+  the app carries a small library, `LocalPasswordTransfer.bundle`
+  (`packaging/macos/transfer`), built for macOS 26 and loaded only there. It shares the
+  iPhone's `AppleCredentialExchange` for Apple's types, and passes the CXF JSON to and
+  from `app_transfer.py`; `credential_exchange.py` reads and writes it. The logins are
+  handed to the library only after the user has confirmed, passed Touch ID or typed the
+  Mac's password, and picked the app; if the vault locks before that, nothing is sent.
+  Only the signed app with its AutoFill extension can take part, because macOS knows a
+  password manager by that extension.
 - Before an import adds anything, the apps keep a backup copy of the vault
-  (Android: `before-import`, iPhone: `before-app-import`).
+  (Android: `before-import`, iPhone and Mac: `before-app-import`).
 - An exported passkey includes its private key: that is what moving a passkey means.
   The receiving app is responsible for it from then on.
 - The optional activity log notes `import_app` and `export_app` with counts only.

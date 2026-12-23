@@ -180,14 +180,19 @@ public enum AppleCredentialExchange {
 
     /// The vault as Apple's transfer type, built from the same CXF header every platform exports.
     public static func exported(_ items: [SavedPassword], accountId: [UInt8], now: Date = Date()) throws -> ASExportedCredentialData {
-        let header = CredentialExchange.exportHeader(items, accountId: accountId, now: Edits.utcNow(now))
+        try exported(header: CredentialExchange.exportHeader(items, accountId: accountId, now: Edits.utcNow(now)), now: now)
+    }
+
+    /// A CXF header as Apple's transfer type. The Mac app writes its header in Python
+    /// (credential_exchange.py, export_header) and hands it over here.
+    public static func exported(header: JSONValue, now: Date = Date()) throws -> ASExportedCredentialData {
         guard let account = header.objectValue?["accounts"]?.arrayValue?.first?.objectValue else {
             throw CredentialExchange.unreadable()
         }
-        let exportedItems = try (account["items"]?.arrayValue ?? []).compactMap { $0.objectValue }.map { try exportItem($0, now: now) }
+        let items = try (account["items"]?.arrayValue ?? []).compactMap { $0.objectValue }.map { try exportItem($0, now: now) }
         return ASExportedCredentialData(
             accounts: [ASImportableAccount(
-                id: Data(accountId), userName: "", email: "", collections: [], items: exportedItems)],
+                id: try data(account["id"]), userName: "", email: "", collections: [], items: items)],
             formatVersion: .v1,
             exporterRelyingPartyIdentifier: CredentialExchange.exporterRpId,
             exporterDisplayName: CredentialExchange.exporterName,

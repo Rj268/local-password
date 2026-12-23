@@ -42,12 +42,13 @@ def declared_minimum_for(path, bundle, app_minimum):
     """The minimum macOS a binary must meet: its app extension's own, or the app's.
 
     The AutoFill extension needs macOS 14 and says so in its Info.plist, so a build for older
-    Macs carries it and those Macs simply ignore it.
+    Macs carries it and those Macs simply ignore it. The credential exchange part needs macOS 26
+    the same way, and app_transfer.py loads it only there.
     """
     for parent in path.parents:
         if parent == bundle:
             break
-        if parent.suffix == '.appex':
+        if parent.suffix == '.appex' or parent.name == 'LocalPasswordTransfer.bundle':
             with (parent / 'Contents/Info.plist').open('rb') as handle:
                 return version_tuple(plistlib.load(handle)['LSMinimumSystemVersion'])
     return app_minimum
@@ -99,6 +100,7 @@ def verify_bundle(bundle, architecture):
             'bundle_signature_integrity': 'passed (ad-hoc; release builds are then signed by sign.sh)',
             'safari_extension': (bundle / 'Contents/PlugIns/LocalPasswordSafari.appex').is_dir(),
             'autofill_extension': (bundle / 'Contents/PlugIns/LocalPasswordAutoFill.appex').is_dir(),
+            'credential_exchange': (bundle / 'Contents/PlugIns/LocalPasswordTransfer.bundle').is_dir(),
             'external_build_machine_dependencies': 'none', 'private_file_scan': 'passed'}
 
 

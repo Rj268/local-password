@@ -38,6 +38,8 @@ APP="$OUT/Local Password.app"
 # the AutoFill extension for passkeys in Safari and other apps (packaging/macos/autofill/build.sh).
 PYTHON="$PYTHON" bash packaging/macos/safari/build.sh "$APP"
 PYTHON="$PYTHON" bash packaging/macos/autofill/build.sh "$APP"
+# Moving logins to and from other password managers on macOS 26 (packaging/macos/transfer/build.sh).
+bash packaging/macos/transfer/build.sh "$APP"
 $PYTHON packaging/macos/verify_bundle.py "$APP" "$ARCH" "$OUT/bundle-verification.json"
 # Release builds with the Developer ID certificate loaded (load_certificate.sh) are signed here.
 if [ -n "${MACOS_SIGN_IDENTITY:-}" ]; then

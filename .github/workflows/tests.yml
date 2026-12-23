@@ -259,6 +259,12 @@ jobs:
       - name: Vault core tests against the shared vectors
         # Release build: scrypt at N = 2^18 is too slow in a debug build.
         run: swift test -c release --package-path ios/LocalPasswordKit
+      - name: "Mac app: moving logins between password managers (macOS 26)"
+        # This image has the macOS 26 the exchange needs; the Mac app is built on macOS 15.
+        run: |
+          set -euo pipefail
+          bash packaging/macos/transfer/build.sh --bundle "$RUNNER_TEMP"
+          python3 tools/check_mac_transfer.py "$RUNNER_TEMP/LocalPasswordTransfer.bundle"
       - name: Build the iPhone app for the Simulator
         run: >-
           xcodebuild -project ios/App/LocalPassword.xcodeproj -scheme LocalPassword -configuration Debug
@@ -387,7 +393,7 @@ jobs:
           test -f dist/windows/LocalPassword-windows.zip
           # The Spanish catalog must sit in locale/ next to the bundled i18n module.
           find dist/windows/LocalPassword -path '*/locale/es/LC_MESSAGES/local-password.mo' | grep -q .
-          for module in password_app random_password_generator vault_sync folder_sync wifi_sync_protocol wifi_sync wifi_discovery wifi_join vault_model vault_store preferences vault_entries generation ui_common page_generator page_dashboard page_vault page_settings page_sync vault_health breach_check update_check crash_log activity_log vault_checkup store_package totp recovery_words passkeys passkey_signing passkey_sites passkey_requests browser_bridge macos_objc system_logins desktop_biometrics system_lock browser_native browser_setup i18n theme; do
+          for module in password_app random_password_generator vault_sync folder_sync wifi_sync_protocol wifi_sync wifi_discovery wifi_join vault_model vault_store preferences vault_entries generation ui_common page_generator page_dashboard page_vault page_settings page_sync vault_health breach_check update_check crash_log activity_log vault_checkup store_package totp recovery_words passkeys passkey_signing passkey_sites passkey_requests browser_bridge macos_objc system_logins app_transfer credential_exchange desktop_biometrics system_lock browser_native browser_setup i18n theme; do
             grep -q "$module" build/windows/LocalPassword/xref-LocalPassword.html
           done
           (cd dist/windows && sha256sum LocalPassword-windows.zip > SHA256SUMS-windows.txt)

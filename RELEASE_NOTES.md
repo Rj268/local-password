@@ -6,7 +6,7 @@ All notable changes are listed here, newest first. Headings follow [Keep a Chang
 
 Nothing yet.
 
-## [1.39.0] - 2026-12-21
+## [1.39.0] - 2026-12-23
 
 Available on GitHub Releases for Windows, macOS, Linux (Debian package and AppImage) and Android. Vaults and sync files keep the 1.38.0 format, so 1.38.0 still opens everything 1.39.0 saves, and devices on 1.38.0 keep syncing through a sync folder. Sync over Wi-Fi and Join over Wi-Fi need 1.39.0 on every device that uses them.
 
@@ -15,7 +15,7 @@ Available on GitHub Releases for Windows, macOS, Linux (Debian package and AppIm
 - Passkeys and logins in Safari and other Mac apps (macOS 14 and later): the app offers to turn it on, macOS asks you once, and Safari offers your passkeys and logins by name.
 - Unlock with **Touch ID** on a Mac and **Windows Hello** on Windows, offered right after a new vault is made. Your passphrase still works, and nothing leaves the computer.
 - **Sync over Wi-Fi** and **Join my other devices**: devices that share a vault keep it in step on your home Wi-Fi, with no sync folder, no other app and no internet, and a new computer or Android phone gets your vault from one of them with a 6-digit code, or from your sync folder, after you type the passphrase or recovery key.
-- Android: move logins and passkeys straight from another password manager on the phone, such as Google Password Manager, with no file.
+- Move logins and passkeys straight from another password manager, with no file: on Android, for example from Google Password Manager, and on a Mac with macOS 26, for example from Apple Passwords.
 - A new layout that opens on the Vault. Desktop: a green side strip with Vault, Create, Checkup and Settings, with your logins on the left and the chosen one's details on the right. Android and iPhone: your logins start right under the search box, with Vault, Create, Checkup and Settings along the bottom on the iPhone.
 
 ### New
@@ -32,6 +32,7 @@ Available on GitHub Releases for Windows, macOS, Linux (Debian package and AppIm
 - The Security checkup says how many passkeys are saved and on how many logins.
 - **Manage devices** (**Settings → Sync folder**, on every app) lists the other devices this vault syncs with, such as "iPhone · 3f9a", with when each last sent a change. **Remove** drops a phone you reset or reinstalled; your other devices drop it on their next sync, and your passwords stay.
 - Android: **Settings → Move vault → Import from another app** lets you pick another password manager on the phone and brings its logins, two-step keys, notes and passkeys over, saying what it could not keep, such as cards and addresses. A backup is made first. The other way, when another app imports, pick **Local Password** in Android's list: it says which app is asking and sends only after you unlock. Google Password Manager sends to Local Password, but in December 2026 its own import did not list other apps; for it, use **Export CSV**.
+- Mac (macOS 26 and later): export from another password manager, such as Apple Passwords, and pick **Local Password** to bring its logins, two-step keys, notes and passkeys over once you unlock; a backup is made first. **Settings → Vault file → Send to another app** sends yours the other way, after a confirmation and Touch ID or the Mac's password. macOS passes them from app to app on the Mac; nothing goes online.
 - Android: each passkey shows the day it was last used, as on the desktop.
 - Send vault and Add a device offers end after two minutes without a transfer, on every app: the code stops working and the window says so. A new offer gets a new code.
 - Desktop: every open, save and folder window is now the system's own (Windows, macOS, or the desktop portal on Linux). Auto-lock waits for such a window instead of locking under it.
@@ -70,6 +71,7 @@ Available on GitHub Releases for Windows, macOS, Linux (Debian package and AppIm
 ### For developers
 
 - Mac release signing needs the `MACOS_AUTOFILL_PROFILE` and `MACOS_APP_PROFILE` provisioning profiles: the app carries the AutoFill entitlement too, or System Settings does not list the extension. The extension code is in `packaging/macos/autofill/` ([docs/PASSKEYS.md](docs/PASSKEYS.md#safari-and-other-mac-apps)).
+- Building the Mac app needs Xcode 26 or later installed (it need not be the selected one) for `packaging/macos/transfer/`, the Swift part behind **Send to another app**. `tools/check_mac_transfer.py` runs it on macOS 26 in CI.
 - `macos_objc.py` is a small ctypes bridge to Objective-C, used for the app group folder, the AutoFill list, Touch ID and iCloud downloads. Windows Hello is reached through WinRT with ctypes. No new library is bundled.
 - The iPhone app (`ios/`), in TestFlight testing and not in the App Store yet ([docs/IOS.md](docs/IOS.md)): the vault format, sync folder, Wi-Fi transfer, two-step codes, passkeys and an AutoFill extension, checked against the same shared vectors as the other apps, with Spanish throughout, Face ID, Join, and the same Security checkup, backups, import and export.
 - [docs/WIFI_SYNC.md](docs/WIFI_SYNC.md) describes Sync and Join over Wi-Fi: discovery with Bonjour/NSD, the exchange, and the local-address check. [docs/CREDENTIAL_EXCHANGE.md](docs/CREDENTIAL_EXCHANGE.md) describes moving between apps (FIDO Credential Exchange Format), with shared vectors checked by every app; on the iPhone it uses Apple's own transfer (iOS 26).
