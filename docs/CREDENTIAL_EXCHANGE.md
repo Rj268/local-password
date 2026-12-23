@@ -52,6 +52,10 @@ device, without a CSV file. All of them use the FIDO Alliance's
   Mac's password, and picked the app; if the vault locks before that, nothing is sent.
   Only the signed app with its AutoFill extension can take part, because macOS knows a
   password manager by that extension.
+- macOS delivers another app's logins as a user activity, which AppKit takes only after
+  `finishLaunching`. GTK's event loop never calls it, so the library does when the window opens.
+  Quit in the Dock and logging out then end the process through AppKit, so the library first has
+  the app do what closing its window does. `tools/check_mac_transfer.py` checks this on macOS 26.
 - Before an import adds anything, the apps keep a backup copy of the vault
   (Android: `before-import`, iPhone and Mac: `before-app-import`).
 - An exported passkey includes its private key: that is what moving a passkey means.
