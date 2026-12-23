@@ -59,7 +59,10 @@ sed -e "s/@APP_ID@/$APP_ID/g" -e "s/@VERSION@/$VERSION/g" -e "s/@MINIMUM@/$MINIM
 for function in listen receive choose send forget; do
   # Into a variable first: with pipefail, grep -q stopping early would fail the build.
   symbols=$(xcrun nm -gU "$OUT/Contents/MacOS/$NAME")
-  grep -q "_lp_transfer_$function\$" <<<"$symbols"
+  if ! grep -q "_lp_transfer_$function\$" <<<"$symbols"; then
+    echo "$NAME does not export lp_transfer_$function." >&2
+    exit 1
+  fi
 done
 /usr/bin/codesign --force --sign - "$OUT"
 if [ -n "$APP" ]; then

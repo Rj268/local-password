@@ -44,6 +44,8 @@ class PackageTests(unittest.TestCase):
         python = (ROOT / "app_transfer.py").read_text(encoding="utf-8")
         exported = set(re.findall(r'@_cdecl\("(\w+)"\)', swift))
         self.assertEqual(exported, set(re.findall(r"library\.(lp_transfer_\w+)\.argtypes", python)))
+        # Swift hides a function that is not public from the library's users, @_cdecl or not.
+        self.assertEqual(set(re.findall(r'@_cdecl\("(\w+)"\)\npublic func ', swift)), exported)
         build = (TRANSFER / "build.sh").read_text(encoding="utf-8")
         checked = build.split("for function in", 1)[1].split(";", 1)[0].split()
         self.assertEqual({f"lp_transfer_{name}" for name in checked}, exported)

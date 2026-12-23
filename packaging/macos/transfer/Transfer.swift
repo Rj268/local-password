@@ -8,11 +8,13 @@ import LocalAuthentication
 // It keeps no data: Python reads and writes the exchange format's JSON, and AppleCredentialExchange,
 // the iPhone app's own code, turns that into Apple's types and back. Nothing here uses the network.
 // See docs/CREDENTIAL_EXCHANGE.md.
+//
+// The C functions are public: Swift hides any other one from the library's users, @_cdecl or not.
 
 /// Gets the import token macOS hands over when another app sends its logins here.
-typealias TokenHandler = @convention(c) (UnsafePointer<CChar>?) -> Void
+public typealias TokenHandler = @convention(c) (UnsafePointer<CChar>?) -> Void
 /// Gets one of the codes below, with the JSON of an import, or "domain code" of a failure.
-typealias ReplyHandler = @convention(c) (Int32, UnsafePointer<UInt8>?, Int) -> Void
+public typealias ReplyHandler = @convention(c) (Int32, UnsafePointer<UInt8>?, Int) -> Void
 
 private let done: Int32 = 0
 private let cancelled: Int32 = 1
@@ -70,7 +72,7 @@ enum Transfer {
 
 /// Start listening for logins other apps send. False when something else is the app's delegate.
 @_cdecl("lp_transfer_listen")
-func transferListen(_ onToken: @escaping TokenHandler) -> Bool {
+public func transferListen(_ onToken: @escaping TokenHandler) -> Bool {
     MainActor.assumeIsolated {
         let app = NSApplication.shared
         guard app.delegate == nil || app.delegate === Transfer.delegate else { return false }
@@ -83,7 +85,7 @@ func transferListen(_ onToken: @escaping TokenHandler) -> Bool {
 
 /// Fetch the logins behind [token] and reply with their JSON. A token works once.
 @_cdecl("lp_transfer_receive")
-func transferReceive(_ token: UnsafePointer<CChar>, _ handler: @escaping ReplyHandler) {
+public func transferReceive(_ token: UnsafePointer<CChar>, _ handler: @escaping ReplyHandler) {
     let id = UUID(uuidString: String(cString: token))
     Task { @MainActor in
         guard let id else { return Transfer.reply(handler, failed, "token 0") }
@@ -99,7 +101,7 @@ func transferReceive(_ token: UnsafePointer<CChar>, _ handler: @escaping ReplyHa
 /// Ask for Touch ID or the Mac's password with [reason], then show Apple's list of apps.
 /// Nothing is handed over yet: Python calls lp_transfer_send after a reply of 0.
 @_cdecl("lp_transfer_choose")
-func transferChoose(_ reason: UnsafePointer<CChar>, _ handler: @escaping ReplyHandler) {
+public func transferChoose(_ reason: UnsafePointer<CChar>, _ handler: @escaping ReplyHandler) {
     let reason = String(cString: reason)
     Task { @MainActor in
         do {
@@ -119,7 +121,7 @@ func transferChoose(_ reason: UnsafePointer<CChar>, _ handler: @escaping ReplyHa
 
 /// Hand the logins in the exchange JSON at [bytes] to the app chosen in lp_transfer_choose.
 @_cdecl("lp_transfer_send")
-func transferSend(_ bytes: UnsafePointer<UInt8>, _ count: Int, _ handler: @escaping ReplyHandler) {
+public func transferSend(_ bytes: UnsafePointer<UInt8>, _ count: Int, _ handler: @escaping ReplyHandler) {
     let json = Data(bytes: bytes, count: count)
     Task { @MainActor in
         guard let manager = Transfer.export else { return Transfer.reply(handler, failed, "export 0") }
@@ -136,6 +138,6 @@ func transferSend(_ bytes: UnsafePointer<UInt8>, _ count: Int, _ handler: @escap
 
 /// Forget the app chosen in lp_transfer_choose: the vault locked before anything was sent.
 @_cdecl("lp_transfer_forget")
-func transferForget() {
+public func transferForget() {
     MainActor.assumeIsolated { Transfer.export = nil }
 }
