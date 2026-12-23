@@ -1240,7 +1240,14 @@ class SettingsPage:
             return
         from gi.repository import GLib
 
-        self._app_transfer.listen(lambda token: GLib.idle_add(self._note_app_token, token))
+        self._app_transfer.listen(
+            lambda token: GLib.idle_add(self._note_app_token, token), self._quit_for_system
+        )
+
+    def _quit_for_system(self) -> None:
+        """macOS is about to end the app: do what closing the window does, now."""
+        self.stop_browser_bridge()
+        self.window.destroy()
 
     def _note_app_token(self, token: str) -> bool:
         self._app_token = token

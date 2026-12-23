@@ -44,7 +44,7 @@ def main(bundle: Path) -> None:
     with objc.pool():
         app = objc.send(objc.cls("NSApplication"), "sharedApplication")
         tokens: list[str] = []
-        expect(transfer.listen(tokens.append), "the library is the application's delegate")
+        expect(transfer.listen(tokens.append, lambda: None), "the library is the application's delegate")
         delegate = objc.send(app, "delegate")
         selector = "application:continueUserActivity:restorationHandler:"
         expect(objc.responds(delegate, selector), "it takes user activities")
