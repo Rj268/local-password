@@ -18,7 +18,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: HOMEBREW_NO_AUTO_UPDATE=1 brew install gtk+3 pkgconf >/dev/null 2>&1; pkg-config --modversion gtk+-3.0; sw_vers
+      - if: runner.arch == 'ARM64'
+        run: HOMEBREW_NO_AUTO_UPDATE=1 brew install gtk+3 pkgconf >/dev/null 2>&1; pkg-config --modversion gtk+-3.0; sw_vers
       - name: The library's own check
         run: |
           set -euo pipefail
@@ -30,7 +31,7 @@ jobs:
           set -uo pipefail
           clang -fobjc-arc -o /tmp/send tools/probe/send.m -framework AppKit -framework CoreServices
           app="$HOME/Applications/ProbeReal.app"; mkdir -p "$app/Contents/MacOS" "$app/Contents/PlugIns"
-          clang -fobjc-arc -o "$app/Contents/MacOS/ProbeReal" tools/probe/real.m $(pkg-config --cflags --libs gtk+-3.0) -framework AppKit
+          clang -fobjc-arc -o "$app/Contents/MacOS/ProbeReal" tools/probe/real.m $(if [ "$(uname -m)" = arm64 ]; then pkg-config --cflags --libs gtk+-3.0; else echo -DNO_GTK; fi) -framework AppKit
           cp -R "$RUNNER_TEMP/LocalPasswordTransfer.bundle" "$app/Contents/PlugIns/"
           cat > "$app/Contents/Info.plist" <<P
           <?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict>
