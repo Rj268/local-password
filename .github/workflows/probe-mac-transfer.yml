@@ -1,0 +1,48 @@
+# Throwaway: runs only on this branch while the Mac import problem is being found. Not for main.
+name: Probe Mac hand-over
+on:
+  push:
+    branches: [claude/quirky-wozniak-cls2g5]
+    paths: ['tools/probe/**', '.github/workflows/probe-mac-transfer.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: HOMEBREW_NO_AUTO_UPDATE=1 brew install gtk+3 pkgconf >/dev/null 2>&1; pkg-config --modversion gtk+-3.0; sw_vers
+      - name: Build
+        run: |
+          set -euo pipefail
+          clang -fobjc-arc -o /tmp/send tools/probe/send.m -framework AppKit -framework CoreServices
+          for name in ProbePlain ProbeFinish ProbeLate; do
+            app="$HOME/Applications/$name.app"; mkdir -p "$app/Contents/MacOS"
+            clang -fobjc-arc -Wno-deprecated-declarations -o "$app/Contents/MacOS/$name" tools/probe/app.m $(pkg-config --cflags --libs gtk+-3.0) -framework AppKit -framework Carbon
+            cat > "$app/Contents/Info.plist" <<P
+          <?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict>
+          <key>CFBundleIdentifier</key><string>app.localpassword.probe.$name</string><key>CFBundleName</key><string>$name</string>
+          <key>CFBundleExecutable</key><string>$name</string><key>CFBundlePackageType</key><string>APPL</string>
+          <key>CFBundleShortVersionString</key><string>1</string><key>NSUserActivityTypes</key><array><string>ASCredentialExchangeActivity</string></array>
+          </dict></plist>
+          P
+            codesign -f -s - "$app"
+            /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$app"
+          done
+          /tmp/send
+      - name: Hand over to running apps
+        run: |
+          echo x > /tmp/file.txt
+          for name in ProbePlain ProbeFinish ProbeLate; do open "$HOME/Applications/$name.app"; done
+          sleep 6
+          for name in ProbePlain ProbeFinish ProbeLate; do echo "== $name"; /tmp/send "$HOME/Applications/$name.app" || true; open -a "$HOME/Applications/$name.app" /tmp/file.txt || true; done
+          sleep 22
+          for name in ProbePlain ProbeFinish ProbeLate; do echo "===== $name"; cat "/tmp/probe-$name.log" || true; rm -f "/tmp/probe-$name.log"; done
+      - name: Hand over to apps that are not open yet
+        run: |
+          for name in ProbePlain ProbeFinish ProbeLate; do echo "== $name"; /tmp/send "$HOME/Applications/$name.app" || true; done
+          sleep 28
+          for name in ProbePlain ProbeFinish ProbeLate; do echo "===== $name"; cat "/tmp/probe-$name.log" || true; done
