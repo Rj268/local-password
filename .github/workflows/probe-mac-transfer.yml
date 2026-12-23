@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [macos-15-intel, macos-26-intel, macos-26]
+        runner: [macos-26-intel, macos-26]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
     steps:
@@ -19,34 +19,29 @@ jobs:
         with:
           persist-credentials: false
       - run: HOMEBREW_NO_AUTO_UPDATE=1 brew install gtk+3 pkgconf >/dev/null 2>&1; pkg-config --modversion gtk+-3.0; sw_vers
-      - name: Build
+      - name: The library's own check
         run: |
           set -euo pipefail
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | grep -E '/Xcode_[0-9]+(\.[0-9]+)*\.app$' | sort -V | tail -1)"
+          bash packaging/macos/transfer/build.sh --bundle "$RUNNER_TEMP"
+          python3 tools/check_mac_transfer.py "$RUNNER_TEMP/LocalPasswordTransfer.bundle"
+      - name: The library in a GTK app, open and closed
+        run: |
+          set -uo pipefail
           clang -fobjc-arc -o /tmp/send tools/probe/send.m -framework AppKit -framework CoreServices
-          for name in ProbePlain ProbeFinish ProbeLate; do
-            app="$HOME/Applications/$name.app"; mkdir -p "$app/Contents/MacOS"
-            clang -fobjc-arc -Wno-deprecated-declarations -o "$app/Contents/MacOS/$name" tools/probe/app.m $(pkg-config --cflags --libs gtk+-3.0) -framework AppKit -framework Carbon
-            cat > "$app/Contents/Info.plist" <<P
+          app="$HOME/Applications/ProbeReal.app"; mkdir -p "$app/Contents/MacOS" "$app/Contents/PlugIns"
+          clang -fobjc-arc -o "$app/Contents/MacOS/ProbeReal" tools/probe/real.m $(pkg-config --cflags --libs gtk+-3.0) -framework AppKit
+          cp -R "$RUNNER_TEMP/LocalPasswordTransfer.bundle" "$app/Contents/PlugIns/"
+          cat > "$app/Contents/Info.plist" <<P
           <?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict>
-          <key>CFBundleIdentifier</key><string>app.localpassword.probe.$name</string><key>CFBundleName</key><string>$name</string>
-          <key>CFBundleExecutable</key><string>$name</string><key>CFBundlePackageType</key><string>APPL</string>
+          <key>CFBundleIdentifier</key><string>app.localpassword.probe.real</string><key>CFBundleName</key><string>ProbeReal</string>
+          <key>CFBundleExecutable</key><string>ProbeReal</string><key>CFBundlePackageType</key><string>APPL</string>
           <key>CFBundleShortVersionString</key><string>1</string><key>NSUserActivityTypes</key><array><string>ASCredentialExchangeActivity</string></array>
           </dict></plist>
           P
-            codesign -f -s - "$app"
-            /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$app"
-          done
-          /tmp/send
-      - name: Hand over to running apps
-        run: |
-          echo x > /tmp/file.txt
-          for name in ProbePlain ProbeFinish ProbeLate; do open "$HOME/Applications/$name.app"; done
-          sleep 6
-          for name in ProbePlain ProbeFinish ProbeLate; do echo "== $name"; /tmp/send "$HOME/Applications/$name.app" || true; open -a "$HOME/Applications/$name.app" /tmp/file.txt || true; done
-          sleep 22
-          for name in ProbePlain ProbeFinish ProbeLate; do echo "===== $name"; cat "/tmp/probe-$name.log" || true; rm -f "/tmp/probe-$name.log"; done
-      - name: Hand over to apps that are not open yet
-        run: |
-          for name in ProbePlain ProbeFinish ProbeLate; do echo "== $name"; /tmp/send "$HOME/Applications/$name.app" || true; done
-          sleep 28
-          for name in ProbePlain ProbeFinish ProbeLate; do echo "===== $name"; cat "/tmp/probe-$name.log" || true; done
+          codesign -f -s - "$app"
+          /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$app"
+          echo "== app closed"; /tmp/send "$app"; sleep 7
+          echo "== app open"; /tmp/send "$app"; sleep 4
+          echo "== quit"; osascript -e 'tell application id "app.localpassword.probe.real" to quit'; sleep 3
+          cat /tmp/probe-real.log; pgrep -l ProbeReal || echo "process ended"

@@ -22,6 +22,6 @@ int main(int c, char **v) { @autoreleasepool {
   SEL s = sel_registerName("openUserActivity:usingApplicationRecord:configuration:completionHandler:");
   if (![ws respondsToSelector:s]) { printf("no openUserActivity\n"); return 1; }
   id cfg = [objc_getClass("_LSOpenConfiguration") new]; __block BOOL done = NO;
-  ((void (*)(id, SEL, id, id, id, id))objc_msgSend)(ws, s, a, rec, cfg, ^(id r, NSError *err) { printf("opened: %s error: %s\n", [r description].UTF8String, err.description.UTF8String); done = YES; });
+  ((void (*)(id, SEL, id, id, id, id))objc_msgSend)(ws, s, a, rec, cfg, ^(void) { done = YES; });
   for (int i = 0; i < 80 && !done; i++) [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.1]];
   printf("done=%d\n", done); } return 0; }
