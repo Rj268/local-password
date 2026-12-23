@@ -35,7 +35,6 @@ NS = {
     "uap": "http://schemas.microsoft.com/appx/manifest/uap/windows10",
     "uap3": "http://schemas.microsoft.com/appx/manifest/uap/windows10/3",
     "desktop": "http://schemas.microsoft.com/appx/manifest/desktop/windows10",
-    "desktop6": "http://schemas.microsoft.com/appx/manifest/desktop/windows10/6",
     "rescap": "http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities",
     "v": "http://schemas.microsoft.com/appx/manifest/virtualization/windows10",
 }
@@ -61,17 +60,17 @@ class ManifestTests(unittest.TestCase):
         expected = {rf"$(KnownFolder:LocalAppData)\{name}" for name in {vault_folder} | manifest_folders}
         self.assertEqual(excluded, expected)
 
-    def test_every_browser_registry_key_stays_real(self) -> None:
+    def test_only_our_own_key_of_each_browser_stays_real(self) -> None:
         keys = {e.text for e in manifest().iterfind(".//v:ExcludedKey", NS)}
-        for browser in browser_setup.BROWSERS:
-            with self.subTest(browser=browser.key):
-                key = "HKEY_CURRENT_USER\\" + browser_setup.registry_key(browser)
-                self.assertTrue(any(key.startswith(prefix + "\\") for prefix in keys), key)
+        self.assertEqual(keys, {"HKEY_CURRENT_USER\\" + browser_setup.registry_key(b) for b in browser_setup.BROWSERS})
 
-    def test_windows_10_turns_virtualization_off_and_the_capability_is_declared(self) -> None:
+    def test_nothing_else_leaves_the_private_storage(self) -> None:
+        # Windows 10 ignores the lists and could only open all of AppData and HKCU, which the Store refused.
         root = manifest()
-        self.assertEqual(root.findtext(".//desktop6:FileSystemWriteVirtualization", namespaces=NS), "disabled")
-        self.assertEqual(root.findtext(".//desktop6:RegistryWriteVirtualization", namespaces=NS), "disabled")
+        text = (MSIX / "AppxManifest.xml.in").read_text(encoding="utf-8")
+        self.assertNotIn("desktop6:", text)
+        family = root.find(".//f:TargetDeviceFamily", NS)
+        self.assertGreaterEqual(int(family.get("MinVersion").split(".")[2]), 22000)
         capabilities = {c.get("Name") for c in root.iterfind(".//rescap:Capability", NS)}
         self.assertEqual(capabilities, {"runFullTrust", "unvirtualizedResources"})
 
@@ -86,6 +85,25 @@ class ManifestTests(unittest.TestCase):
             with self.subTest(capability=name):
                 self.assertIn(name, answers)
                 self.assertLessEqual(len(answers[name]), 500)
+
+    def test_the_answers_to_the_review_match_the_package(self) -> None:
+        import re
+
+        page = (ROOT / "docs" / "STORE_VIRTUALIZATION.md").read_text(encoding="utf-8")
+        listings = (ROOT / "docs" / "STORE_LISTINGS.md").read_text(encoding="utf-8")
+        text = (MSIX / "AppxManifest.xml.in").read_text(encoding="utf-8")
+        for tag in ("ExcludedDirectory", "ExcludedKey"):
+            pattern = rf"<virtualization:{tag}>[^<]+</virtualization:{tag}>"
+            self.assertEqual(re.findall(pattern, page), re.findall(pattern, text))
+        self.assertIn(f'MinVersion="{manifest().find(".//f:TargetDeviceFamily", NS).get("MinVersion")}"', page)
+        # Partner Center's notes for certification hold 2,000 characters.
+        notes = listings.split("### Additional testing information", 1)[1].split("```")[1].strip()
+        self.assertLessEqual(len(notes), 2000)
+        for browser in browser_setup.BROWSERS:
+            self.assertIn(browser.registry, notes)
+        # "No HKLM" is true of every file of the app.
+        for path in ROOT.glob("*.py"):
+            self.assertNotRegex(path.read_text(encoding="utf-8"), r"HKEY_LOCAL_MACHINE|HKLM", path.name)
 
     def test_the_browser_helper_alias_matches_the_app(self) -> None:
         root = manifest()

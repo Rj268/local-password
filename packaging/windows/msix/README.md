@@ -15,6 +15,10 @@ GitHub stays unsigned.
 
 ## What differs from the ZIP
 
+- **Windows 11 only.** Windows 10 cannot limit the exemptions below to the app's
+  own folders and keys, and the Store refused the wider access
+  ([STORE_VIRTUALIZATION.md](../../../docs/STORE_VIRTUALIZATION.md)). The ZIP
+  still runs on Windows 10.
 - **Updates** come from the Store. The Store copy hides **Check for updates**
   and the weekly check, and its **Get set up** card has no update step
   (`store_package.py`).
@@ -26,8 +30,8 @@ GitHub stays unsigned.
   new AppData files and HKCU registry keys in a private copy and deletes them
   when the app is uninstalled. The manifest exempts the vault folder
   (`%LOCALAPPDATA%\local-password`), the browser fill manifests
-  (`%LOCALAPPDATA%\LocalPasswordBrowser`) and the browsers'
-  `NativeMessagingHosts` keys, so uninstalling the Store copy keeps the vault,
+  (`%LOCALAPPDATA%\LocalPasswordBrowser`) and Local Password's own entry under
+  each browser's `NativeMessagingHosts` key, so uninstalling the Store copy keeps the vault,
   as uninstalling the ZIP does. Someone moving from the ZIP to the Store copy
   keeps the same vault. This needs the restricted capability
   `unvirtualizedResources`, which Partner Center asks you to justify (the text
@@ -56,7 +60,9 @@ Done (December 2026):
 
 - Submission 1 (1.37.0) went to certification on 10 December 2026 with
   Private audience visibility, filled in from
-  [STORE_LISTINGS.md](../../../docs/STORE_LISTINGS.md#microsoft-store).
+  [STORE_LISTINGS.md](../../../docs/STORE_LISTINGS.md#microsoft-store). It was
+  refused on 22 December 2026: the `unvirtualizedResources` request needed more
+  detail. 1.39.0 narrows it and answers the questions.
 
 Still to do: once it is approved, install it from the Store with the
 maintainer's account, check the vault opens, browser fill works and

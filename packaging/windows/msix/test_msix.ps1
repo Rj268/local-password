@@ -4,10 +4,13 @@
 #      certificate, then installs it;
 #   2. runs a small probe program from inside the package, through its own alias,
 #      which writes files and registry keys where the vault and the browser fill
-#      registration live, and elsewhere; checks the first are real and the
-#      others stay private to the package;
-#   3. starts the browser fill helper through its app execution alias;
-#   4. uninstalls the package and checks the file and key are still there.
+#      registration live, and elsewhere, another program's browser entry included;
+#      checks the first are real and all the others stay private to the package;
+#   3. has the probe remove one browser's entry, as Settings > Browser fill >
+#      Remove does, and checks it is gone from the real registry;
+#   4. starts the browser fill helper through its app execution alias;
+#   5. uninstalls the package and checks the vault's file and the other entries
+#      are still there, and that the helper they name is not.
 param(
     [string]$Source = "dist\windows\LocalPassword",
     [string]$Out = "dist\windows\store",
@@ -31,13 +34,30 @@ using System.IO;
 using Microsoft.Win32;
 
 static class Probe {
-    static int Main() {
+    static readonly string[] Browsers = {
+        @"Google\Chrome", "Chromium", @"BraveSoftware\Brave-Browser", @"Microsoft\Edge", "Mozilla"
+    };
+
+    static int Main(string[] args) {
+        if (args.Length == 1 && args[0] == "remove") {
+            Registry.CurrentUser.DeleteSubKey(@"Software\Microsoft\Edge\NativeMessagingHosts\app.localpassword.browser");
+            Console.WriteLine("probe removed Edge's entry");
+            return 0;
+        }
         string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         Directory.CreateDirectory(Path.Combine(local, "local-password"));
         File.WriteAllText(Path.Combine(local, "local-password", "msix-probe.txt"), "kept");
+        Directory.CreateDirectory(Path.Combine(local, "LocalPasswordBrowser", "msix-probe"));
+        File.WriteAllText(Path.Combine(local, "LocalPasswordBrowser", "msix-probe", "msix-probe.txt"), "kept");
         File.WriteAllText(Path.Combine(local, "local-password-msix-probe-private.txt"), "private");
-        using (RegistryKey key = Registry.CurrentUser.CreateSubKey(@"Software\Google\Chrome\NativeMessagingHosts\msix.probe")) {
-            key.SetValue("", "kept");
+        foreach (string browser in Browsers) {
+            using (RegistryKey key = Registry.CurrentUser.CreateSubKey(@"Software\" + browser + @"\NativeMessagingHosts\app.localpassword.browser")) {
+                key.SetValue("", "kept");
+            }
+        }
+        // Another program's entry beside ours: the package must not be able to touch the real one.
+        using (RegistryKey key = Registry.CurrentUser.CreateSubKey(@"Software\Google\Chrome\NativeMessagingHosts\msix.probe.other")) {
+            key.SetValue("", "private");
         }
         using (RegistryKey key = Registry.CurrentUser.CreateSubKey(@"Software\LocalPasswordMsixProbe")) {
             key.SetValue("", "private");
@@ -76,11 +96,18 @@ Write-Output "Installed $($installed.PackageFullName)"
 
 $kept = Join-Path $env:LOCALAPPDATA "local-password\msix-probe.txt"
 $private = Join-Path $env:LOCALAPPDATA "local-password-msix-probe-private.txt"
-$keptKey = "HKCU:\Software\Google\Chrome\NativeMessagingHosts\msix.probe"
-$privateKey = "HKCU:\Software\LocalPasswordMsixProbe"
+$keptManifest = Join-Path $env:LOCALAPPDATA "LocalPasswordBrowser\msix-probe\msix-probe.txt"
+$browsers = "Google\Chrome", "Chromium", "BraveSoftware\Brave-Browser", "Microsoft\Edge", "Mozilla"
+$keptKeys = $browsers | ForEach-Object { "HKCU:\Software\$_\NativeMessagingHosts\app.localpassword.browser" }
+$removedKey = "HKCU:\Software\Microsoft\Edge\NativeMessagingHosts\app.localpassword.browser"
+$privateKeys = "HKCU:\Software\LocalPasswordMsixProbe", "HKCU:\Software\Google\Chrome\NativeMessagingHosts\msix.probe.other"
 # Leftovers from an earlier run would make the checks pass without the probe.
-Remove-Item -LiteralPath $kept, $private -ErrorAction SilentlyContinue
-Remove-Item -Path $keptKey, $privateKey -Recurse -ErrorAction SilentlyContinue
+Remove-Item -LiteralPath $kept, $keptManifest, $private -ErrorAction SilentlyContinue
+Remove-Item -Path ($keptKeys + $privateKeys) -Recurse -ErrorAction SilentlyContinue
+# A new user has no NativeMessagingHosts key at all for most browsers: say what this run starts from.
+foreach ($browser in $browsers) {
+    Write-Output "Before: $browser has a NativeMessagingHosts key: $(Test-Path -LiteralPath "HKCU:\Software\$browser\NativeMessagingHosts")"
+}
 $failures = @()
 try {
     $probeAlias = Join-Path $env:LOCALAPPDATA "Microsoft\WindowsApps\LocalPasswordMsixProbe.exe"
@@ -98,24 +125,41 @@ try {
     } else {
         $failures += "A file written to %LOCALAPPDATA%\local-password inside the package is not in the real folder, so the vault would be hidden and deleted on uninstall."
     }
-    if (Test-Path -LiteralPath $keptKey) {
-        Write-Output "OK: a key written under Chrome's NativeMessagingHosts inside the package is in the real registry."
+    if (Test-Path -LiteralPath $keptManifest) {
+        Write-Output "OK: a file written inside the package's browser fill folder is in the real %LOCALAPPDATA%\LocalPasswordBrowser."
     } else {
-        $failures += "A key written under NativeMessagingHosts inside the package is not in the real registry, so browsers would not find browser fill."
+        $failures += "A file written to %LOCALAPPDATA%\LocalPasswordBrowser inside the package is not in the real folder, so browsers would not find browser fill."
     }
-    # Everything else stays private to the package where Windows reads the
-    # Windows 11 lists; the Windows 10 fallback unvirtualizes all of AppData.
+    foreach ($key in $keptKeys) {
+        if (Test-Path -LiteralPath $key) {
+            Write-Output "OK: $key, written inside the package, is in the real registry."
+        } else {
+            $failures += "$key, written inside the package, is not in the real registry, so that browser would not find browser fill."
+        }
+    }
+    # Everything else must stay private to the package.
     if (Test-Path -LiteralPath $private) {
-        Write-Output "::warning::Other AppData writes are not virtualized here (the Windows 10 fallback applies)."
+        $failures += "A file elsewhere in AppData was written to the real folder: the package has more access than it declares."
     } elseif (Test-Path -LiteralPath (Join-Path $privateCopy "local-password-msix-probe-private.txt")) {
         Write-Output "OK: other AppData writes stay private to the package."
     } else {
         $failures += "The probe's private file is neither in AppData nor in the package's private copy."
     }
-    if (Test-Path -LiteralPath $privateKey) {
-        Write-Output "::warning::Other HKCU writes are not virtualized here (the Windows 10 fallback applies)."
+    foreach ($key in $privateKeys) {
+        if (Test-Path -LiteralPath $key) {
+            $failures += "$key was written to the real registry: the package has more access than it declares."
+        } else {
+            Write-Output "OK: $key, written inside the package, stays private to it."
+        }
+    }
+
+    # Settings > Browser fill > Remove, from inside the package.
+    $said = & $probeAlias remove
+    if ($LASTEXITCODE -ne 0) { throw "The probe's remove exited with $LASTEXITCODE" }
+    if (Test-Path -LiteralPath $removedKey) {
+        $failures += "$removedKey is still in the real registry after the package deleted it."
     } else {
-        Write-Output "OK: other HKCU writes stay private to the package."
+        Write-Output "OK: $removedKey is gone from the real registry after the package deleted it."
     }
 
     # Browsers start the helper through its alias.
@@ -140,15 +184,23 @@ if (Test-Path -LiteralPath $kept) {
 } else {
     $failures += "Uninstalling the package deleted %LOCALAPPDATA%\local-password\msix-probe.txt; a vault there would be lost."
 }
-if (Test-Path -LiteralPath $keptKey) {
-    Write-Output "OK: the NativeMessagingHosts key is still there after uninstalling."
+foreach ($key in ($keptKeys | Where-Object { $_ -ne $removedKey })) {
+    if (Test-Path -LiteralPath $key) {
+        Write-Output "OK: $key is still there after uninstalling."
+    } else {
+        $failures += "Uninstalling the package deleted $key."
+    }
+}
+# What is left names a program Windows has removed, so a browser starts nothing.
+if (Test-Path -LiteralPath $alias) {
+    $failures += "The browser fill helper's alias $alias is still there after uninstalling."
 } else {
-    $failures += "Uninstalling the package deleted the NativeMessagingHosts key."
+    Write-Output "OK: the browser fill helper's alias is gone after uninstalling."
 }
 
-Remove-Item -LiteralPath (Join-Path $env:LOCALAPPDATA "local-password\msix-probe.txt"), $private -ErrorAction SilentlyContinue
+Remove-Item -LiteralPath $kept, $keptManifest, $private -ErrorAction SilentlyContinue
 Remove-Item -LiteralPath $probeDir -Recurse -ErrorAction SilentlyContinue
-Remove-Item -Path $keptKey, $privateKey -Recurse -ErrorAction SilentlyContinue
+Remove-Item -Path ($keptKeys + $privateKeys) -Recurse -ErrorAction SilentlyContinue
 Remove-Item -Path "Cert:\CurrentUser\My\$($cert.Thumbprint)", "Cert:\LocalMachine\TrustedPeople\$($cert.Thumbprint)" -ErrorAction SilentlyContinue
 
 if ($failures.Count -gt 0) {

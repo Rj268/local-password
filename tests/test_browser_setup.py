@@ -10,7 +10,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import browser_setup
 import password_app
@@ -106,6 +106,18 @@ class RegisterTests(unittest.TestCase):
         browser_setup.unregister(brave, places=self.places)
         self.assertEqual(browser_setup.registered(self.places), [])
         browser_setup.unregister(brave, places=self.places)
+
+    def test_removing_the_last_browser_on_windows_leaves_no_folder(self) -> None:
+        places = browser_setup.Places("win32", self.root, self.root, self.root / "Local", self.root / "Roaming")
+        with patch.dict(sys.modules, winreg=MagicMock()):
+            for key in ("chrome", "edge"):
+                browser_setup.register(browser_setup.BY_KEY[key], self.host, places=places)
+            browser_setup.unregister(browser_setup.BY_KEY["chrome"], places=places)
+            folder = places.local_app_data / "LocalPasswordBrowser"
+            self.assertEqual([p.name for p in folder.iterdir()], ["edge"])
+            browser_setup.unregister(browser_setup.BY_KEY["edge"], places=places)
+        self.assertFalse(folder.exists())
+        self.assertTrue(places.local_app_data.is_dir())
 
     def test_bundled_host_is_found_next_to_a_frozen_app(self) -> None:
         name = browser_setup.HOST_NAMES.get(sys.platform, browser_setup.DEFAULT_HOST_NAME)
