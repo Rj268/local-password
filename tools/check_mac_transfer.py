@@ -44,7 +44,16 @@ def main(bundle: Path) -> None:
     with objc.pool():
         app = objc.send(objc.cls("NSApplication"), "sharedApplication")
         tokens: list[str] = []
-        expect(transfer.listen(tokens.append), "the library is the application's delegate")
+        expect(transfer.listen(tokens.append, lambda: None), "the library is the application's delegate")
+        # GTK does not finish launching, and without that macOS's events never reach the delegate.
+        event = [int.from_bytes(code, "big") for code in (b"aevt", b"odoc")]
+        handler, context = ctypes.c_void_p(), ctypes.c_void_p()
+        services = ctypes.CDLL("/System/Library/Frameworks/CoreServices.framework/CoreServices")
+        services.AEGetEventHandler.argtypes = [ctypes.c_uint32, ctypes.c_uint32, ctypes.c_void_p, ctypes.c_void_p,
+                                               ctypes.c_ubyte]
+        services.AEGetEventHandler.restype = ctypes.c_int16
+        expect(services.AEGetEventHandler(*event, ctypes.byref(handler), ctypes.byref(context), 0) == 0,
+               "macOS can hand the app something")
         delegate = objc.send(app, "delegate")
         selector = "application:continueUserActivity:restorationHandler:"
         expect(objc.responds(delegate, selector), "it takes user activities")

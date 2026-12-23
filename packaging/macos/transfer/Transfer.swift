@@ -13,6 +13,8 @@ import LocalAuthentication
 
 /// Gets the import token macOS hands over when another app sends its logins here.
 public typealias TokenHandler = @convention(c) (UnsafePointer<CChar>?) -> Void
+/// Runs before macOS ends the app (Quit in the Dock, logging out).
+public typealias QuitHandler = @convention(c) () -> Void
 /// Gets one of the codes below, with the JSON of an import, or "domain code" of a failure.
 public typealias ReplyHandler = @convention(c) (Int32, UnsafePointer<UInt8>?, Int) -> Void
 
@@ -24,9 +26,17 @@ private let failed: Int32 = 2
 @MainActor
 final class LocalPasswordTransferDelegate: NSObject, NSApplicationDelegate {
     let onToken: TokenHandler
+    let onQuit: QuitHandler
 
-    init(onToken: @escaping TokenHandler) {
+    init(onToken: @escaping TokenHandler, onQuit: @escaping QuitHandler) {
         self.onToken = onToken
+        self.onQuit = onQuit
+    }
+
+    /// NSApplication ends the process itself, so what closing the window does has to happen first.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        onQuit()
+        return .terminateNow
     }
 
     func application(
@@ -71,14 +81,20 @@ enum Transfer {
 }
 
 /// Start listening for logins other apps send. False when something else is the app's delegate.
+///
+/// AppKit takes what macOS hands an app only after finishLaunching. NSApplication.run calls it,
+/// but GTK runs its own loop and leaves it out, so without it the app comes to the front and the
+/// token is lost. The delegate is set first: a waiting token can arrive right after.
 @_cdecl("lp_transfer_listen")
-public func transferListen(_ onToken: @escaping TokenHandler) -> Bool {
+public func transferListen(_ onToken: @escaping TokenHandler, _ onQuit: @escaping QuitHandler) -> Bool {
     MainActor.assumeIsolated {
         let app = NSApplication.shared
         guard app.delegate == nil || app.delegate === Transfer.delegate else { return false }
-        let delegate = LocalPasswordTransferDelegate(onToken: onToken)
+        let delegate = LocalPasswordTransferDelegate(onToken: onToken, onQuit: onQuit)
+        let first = Transfer.delegate == nil
         app.delegate = delegate
         Transfer.delegate = delegate
+        if first { app.finishLaunching() }
         return true
     }
 }

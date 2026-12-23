@@ -153,7 +153,7 @@ characters. Paste:
 **runFullTrust**
 
 ```
-Local Password is a classic Win32 desktop app (Python and GTK 3, built with PyInstaller), not a UWP app, so it runs full trust like other desktop programs. It writes its encrypted vault with normal file APIs and starts a small helper (local-password-browser.exe) that browsers launch via native messaging for the optional browser extension. No admin rights or system-wide changes.
+Local Password is a classic Win32 desktop app (Python and GTK 3, built with PyInstaller), not a UWP app, so it runs full trust like other desktop programs. It writes its encrypted vault with normal file APIs and starts a small helper (LocalPasswordBrowser.exe) that browsers launch via native messaging for the optional browser extension. No admin rights or system-wide changes.
 ```
 
 **unvirtualizedResources**

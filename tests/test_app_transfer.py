@@ -139,10 +139,12 @@ class CallTests(unittest.TestCase):
 
     def test_a_token_reaches_the_listener(self):
         seen = []
-        self.assertTrue(self.transfer.listen(seen.append))
-        self.library.calls[-1][1][0](b"6F9619FF-8B86-D011-B42D-00C04FC964FF")
-        self.library.calls[-1][1][0](None)
-        self.assertEqual(seen, ["6F9619FF-8B86-D011-B42D-00C04FC964FF"])
+        self.assertTrue(self.transfer.listen(seen.append, lambda: seen.append("quit")))
+        token, quitting = self.library.calls[-1][1]
+        token(b"6F9619FF-8B86-D011-B42D-00C04FC964FF")
+        token(None)
+        quitting()
+        self.assertEqual(seen, ["6F9619FF-8B86-D011-B42D-00C04FC964FF", "quit"])
 
     def test_replies_carry_the_code_and_the_whole_text(self):
         seen = []
@@ -173,13 +175,14 @@ class FakeTransfer:
 
     def __init__(self, incoming="", codes=()):
         self.incoming, self.codes = incoming, list(codes)
-        self.sent, self.tokens, self.forgotten, self.received = [], [], 0, None
+        self.sent, self.tokens, self.forgotten = [], [], 0
+        self.received = self.quitting = None
 
     def _code(self):
         return self.codes.pop(0) if self.codes else app_transfer.DONE
 
-    def listen(self, received):
-        self.received = received
+    def listen(self, received, quitting):
+        self.received, self.quitting = received, quitting
         return True
 
     def receive(self, token, done):
@@ -279,6 +282,15 @@ class WindowTests(unittest.TestCase):
         window._receive_from_app()
         self.settle()
         self.assertEqual(transfer.tokens, ["TOKEN"])
+
+    def test_quitting_from_the_dock_does_what_closing_the_window_does(self):
+        transfer = FakeTransfer()
+        window = self.open(transfer)
+        with mock.patch.object(window, "_on_window_destroyed") as closed, \
+                mock.patch.object(window, "stop_browser_bridge") as stopped:
+            transfer.quitting()
+        closed.assert_called_once_with()
+        stopped.assert_called_once_with()
 
     def test_a_failed_or_unreadable_transfer_changes_nothing(self):
         for transfer, words in (

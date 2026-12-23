@@ -31,6 +31,7 @@ CANCELLED = 1
 FAILED = 2
 
 _TOKEN_HANDLER = ctypes.CFUNCTYPE(None, ctypes.c_char_p)
+_QUIT_HANDLER = ctypes.CFUNCTYPE(None)
 _REPLY_HANDLER = ctypes.CFUNCTYPE(None, ctypes.c_int32, ctypes.c_void_p, ctypes.c_ssize_t)
 
 Reply = Callable[[int, str], None]
@@ -72,7 +73,7 @@ class AppTransfer:
 
     def __init__(self, library: Any) -> None:
         self._library = library
-        library.lp_transfer_listen.argtypes = [_TOKEN_HANDLER]
+        library.lp_transfer_listen.argtypes = [_TOKEN_HANDLER, _QUIT_HANDLER]
         library.lp_transfer_listen.restype = ctypes.c_bool
         library.lp_transfer_receive.argtypes = [ctypes.c_char_p, _REPLY_HANDLER]
         library.lp_transfer_receive.restype = None
@@ -83,7 +84,7 @@ class AppTransfer:
         library.lp_transfer_forget.argtypes = []
         library.lp_transfer_forget.restype = None
         # Swift calls these later, so they must not be freed before then.
-        self._token_handler: Any = None
+        self._listening: tuple[Any, ...] = ()
         self._waiting: dict[int, Any] = {}
         self._answered: list[Any] = []
         self._next = 0
@@ -102,17 +103,21 @@ class AppTransfer:
         self._waiting[number] = _REPLY_HANDLER(answered)
         return self._waiting[number]
 
-    def listen(self, received: Callable[[str], None]) -> bool:
-        """Have macOS hand over the token of each transfer another app sends here."""
+    def listen(self, received: Callable[[str], None], quitting: Callable[[], None]) -> bool:
+        """Have macOS hand over the token of each transfer another app sends here.
+
+        From then on macOS can also end the app (Quit in the Dock, logging out). It calls
+        [quitting] first, and the process ends when that returns.
+        """
 
         def handle(token: bytes | None) -> None:
             if token:
                 received(token.decode("ascii", "replace"))
 
-        handler = _TOKEN_HANDLER(handle)
-        if not self._library.lp_transfer_listen(handler):
+        handlers = (_TOKEN_HANDLER(handle), _QUIT_HANDLER(quitting))
+        if not self._library.lp_transfer_listen(*handlers):
             return False
-        self._token_handler = handler
+        self._listening = handlers
         return True
 
     def receive(self, token: str, done: Reply) -> None:
