@@ -6,6 +6,6 @@
     "test": "node --test fill.test.cjs passkeys.test.cjs"
   },
   "devDependencies": {
-    "playwright": "1.65.2"
+    "playwright": "1.66.1"
   }
 }
