@@ -36,7 +36,7 @@ typed password today.
 | --- | --- | --- |
 | 1.38.0 | This vault format in both apps, with merge and the shared vectors. Android creates and uses passkeys through Credential Manager. Both apps list passkeys on their logins and can delete them. The browser extension creates and uses passkeys through the desktop app, after the user turns passkeys on and grants the extension access to all websites. | Android 14 and later; Chrome, Edge, Brave and Firefox on Windows, macOS and Linux |
 | With the iPhone app | Passkeys on iPhone (see [IOS.md](IOS.md#passkeys-on-iphone)) and in Safari and other Mac apps, through AutoFill credential provider extensions written in Swift (iOS 17 and macOS 14 and later; see [Safari and other Mac apps](#safari-and-other-mac-apps)). Released together with the first iPhone release. | iPhone; Safari and other apps on macOS 14 and later |
-| 1.39.0 | Moving passkeys, with logins, two-step codes and notes, to and from other password managers on the phone with the FIDO Credential Exchange Format ([CREDENTIAL_EXCHANGE.md](CREDENTIAL_EXCHANGE.md)). | Android with Google Play services; iPhone (iOS 26) |
+| 1.39.0 | Moving passkeys, with logins, two-step codes and notes, to and from other password managers on the same device with the FIDO Credential Exchange Format ([CREDENTIAL_EXCHANGE.md](CREDENTIAL_EXCHANGE.md)). | Android with Google Play services; iPhone (iOS 26); Mac (macOS 26) |
 | Later | System-wide passkeys on Windows 11 through its plugin passkey manager API (needs the Microsoft Store package). | |
 
 ## In the vault

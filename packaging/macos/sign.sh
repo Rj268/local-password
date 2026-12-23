@@ -91,10 +91,11 @@ sign_app() {
     esac
     if is_macho "$file"; then "${SIGN[@]}" "$file"; fi
   done < <(find "$app/Contents" -type f -print0)
-  # Bundled frameworks (the Python runtime) are signed as bundles too, innermost first.
+  # Bundled frameworks (the Python runtime) and the credential exchange part (transfer/build.sh)
+  # are signed as bundles too, innermost first.
   while IFS= read -r -d '' framework; do
     "${SIGN[@]}" "$framework"
-  done < <(find "$app/Contents" -type d -name '*.framework' -not -path "$appex/*" -not -path "$autofill/*" -print0 | sort -rz)
+  done < <(find "$app/Contents" -type d \( -name '*.framework' -o -name 'LocalPasswordTransfer.bundle' \) -not -path "$appex/*" -not -path "$autofill/*" -print0 | sort -rz)
   if [ -d "$appex" ]; then
     local extension_entitlements
     extension_entitlements=$(mktemp)

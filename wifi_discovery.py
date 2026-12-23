@@ -403,7 +403,11 @@ class WindowsDiscovery(Discovery):
         dns.DnsServiceResolve.argtypes = [ctypes.POINTER(ResolveRequest), ctypes.POINTER(Cancel)]
         dns.DnsServiceResolve.restype = u32
         dns.DnsRecordListFree.argtypes = [ctypes.POINTER(Record), ctypes.c_int]
+        # stop() only asks Windows to stop: it finishes later, on its own threads, and calls these
+        # callbacks once more. The extra reference keeps them for as long as the process lives, even
+        # while Python shuts down; a freed one would crash the app. It is a few kilobytes a start.
         self.keep: list[object] = []
+        ctypes.pythonapi.Py_IncRef(ctypes.py_object(self.keep))
         self.lock = threading.Lock()
         self.names: dict[str, str] = {}
         self.own = ""
@@ -454,7 +458,7 @@ class WindowsDiscovery(Discovery):
             return
         try:
             pointer = records
-            while pointer:
+            while pointer and not self.stopped:
                 record = pointer.contents
                 if record.type == _DNS_TYPE_PTR and record.host and record.host.lower() != self.own.lower():
                     if record.ttl == 0:
@@ -484,7 +488,7 @@ class WindowsDiscovery(Discovery):
                 peer = peer_from(host, int(item.port), txt)
             finally:
                 self.dns.DnsServiceFreeInstance(instance)
-            if peer is not None:
+            if peer is not None and not self.stopped:
                 with self.lock:
                     self.names[name.lower()] = peer.nonce.hex()
                 self.found(peer)

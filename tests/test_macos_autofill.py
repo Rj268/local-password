@@ -51,7 +51,8 @@ class AutoFillExtensionTests(unittest.TestCase):
         self.assertEqual(extension["NSExtensionPointIdentifier"], "com.apple.authentication-services-credential-provider-ui")
         self.assertIn(f'@objc({extension["NSExtensionPrincipalClass"]})', read(AUTOFILL / "CredentialProviderViewController.swift"))
         self.assertEqual(extension["NSExtensionAttributes"]["ASCredentialProviderExtensionCapabilities"],
-                         {"ProvidesPasswords": True, "ProvidesPasskeys": True})
+                         {"ProvidesPasswords": True, "ProvidesPasskeys": True,
+                          "SupportsCredentialExchange": True, "SupportedCredentialExchangeVersions": ["1.0"]})
         self.assertEqual(info["CFBundleIdentifier"], "@APP_ID@.autofill")
         self.assertEqual(info["CFBundleExecutable"], "LocalPasswordAutoFill")
         self.assertEqual(info["CFBundlePackageType"], "XPC!")

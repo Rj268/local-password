@@ -61,6 +61,7 @@ files = [
     "theme.py",
     "macos_objc.py",
     "system_logins.py",
+    "app_transfer.py",
     "desktop_biometrics.py",
     "system_lock.py",
     "credential_exchange.py",

@@ -42,6 +42,16 @@ without both the signed app leaves the extension out. The extension's own
 minimum (14.0) is checked separately from the app's, so the Monterey build can
 carry it.
 
+### Moving logins between password managers (macOS 26)
+
+`packaging/macos/transfer/build.sh` builds `LocalPasswordTransfer.bundle` into
+`Contents/PlugIns`: the Swift part that uses Apple's credential exchange
+([CREDENTIAL_EXCHANGE.md](../../docs/CREDENTIAL_EXCHANGE.md)). It needs Xcode 26 or
+later installed in `/Applications`, and uses it for this part only when an older one
+is selected. It is built for macOS 26 and checked against that minimum;
+`app_transfer.py` loads it only there, so the app's own minimum does not change.
+CI builds it on macOS 26 too and calls it with `tools/check_mac_transfer.py`.
+
 ### Intel Monterey candidate
 
 The separate **Build Intel Mac Monterey DMG** workflow uses conda-forge's native

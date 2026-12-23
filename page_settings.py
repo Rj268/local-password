@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import os
 import sys
 import threading
 import webbrowser
@@ -11,8 +12,10 @@ from datetime import date
 from pathlib import Path
 
 import activity_log
+import app_transfer
 import browser_setup
 import crash_log
+import credential_exchange
 import desktop_biometrics
 import folder_sync
 import store_package
@@ -1229,6 +1232,237 @@ class SettingsPage:
         ).format(saved=len(self.saved), name=path.name)
         self._sync_note(note)
 
+    # Moving logins to and from other password managers on this Mac (app_transfer, macOS 26).
+
+    def listen_for_app_transfers(self) -> None:
+        """Take the logins other password managers send here, also when macOS opened the app for it."""
+        if self._app_transfer is None:
+            return
+        from gi.repository import GLib
+
+        self._app_transfer.listen(lambda token: GLib.idle_add(self._note_app_token, token))
+
+    def _note_app_token(self, token: str) -> bool:
+        self._app_token = token
+        self.window.present()
+        if not self._app_token_source:
+            self._receive_from_app()
+        return False
+
+    def _window_is_asking(self) -> bool:
+        """Whether another question is open: a dialog, a file window, or Touch ID."""
+        return bool(self._native_choosers or self._open_modal_windows()) or not self.window.get_sensitive()
+
+    def _receive_from_app(self) -> bool:
+        """Fetch what another app sent, once the vault is open. Waits for an open question to be answered."""
+        from gi.repository import GLib
+
+        self._app_token_source = 0
+        if self._window_is_asking():
+            self._app_token_source = GLib.timeout_add(400, self._receive_from_app)
+            return False
+        token, self._app_token = self._app_token, ""
+        if not token or self._app_transfer is None:
+            return False
+        self._note_activity()
+        self.show_section("saved")
+        if not self._open_for_app_import():
+            return False
+        self._sync_note(_("Getting the logins from the other app…"))
+        self._app_transfer.receive(token, lambda code, text: GLib.idle_add(self._finish_app_import, code, text))
+        return False
+
+    def _open_for_app_import(self) -> bool:
+        if self.vault_key is None and not self._ensure_vault_key(
+            _("Another app is sending its logins here. Enter the passphrase or the recovery key to add them to your vault.")
+        ):
+            self._sync_note(_("Nothing was added. Unlock or create the vault, then send the logins from the other app again."))
+            return False
+        return True
+
+    def _finish_app_import(self, code: int, text: str) -> bool:
+        from gi.repository import GLib
+
+        if self._window_is_asking():  # An open Edit window still works on the vault as it was.
+            GLib.timeout_add(400, self._finish_app_import, code, text)
+            return False
+        self.show_section("saved")
+        if code != app_transfer.DONE:
+            self._sync_note(_("The logins from the other app could not be added. Try sending them again."))
+            return False
+        try:
+            parsed = credential_exchange.read_exchange(text)
+        except ValueError as exc:
+            self._sync_note(str(exc))
+            return False
+        left_out = self._app_import_lines(parsed)
+        if not parsed.items:
+            note = _("That app sent nothing Local Password can keep.")
+            self._sync_note(note)
+            self._show_import_report(_("Logins from another app"), note, left_out)
+            return False
+        # It may have locked while the other app was handing them over.
+        if not self._open_for_app_import():
+            return False
+        try:
+            updated, report = merge_with_report(self.saved, parsed.items, conflict_suffix=" (imported)")
+            self._backup_before("before-app-import")
+            self._commit_vault(updated)
+        except ValueError as exc:
+            self._sync_note(str(exc))
+            return False
+        except OSError:
+            self._sync_note(_("Could not save the imported passwords."))
+            return False
+        self.saved = updated
+        self.locked = False
+        self._refresh_saved_rows()
+        self._refresh_dashboard()
+        self._update_lock_button()
+        self._log_activity(
+            "import_app", added=report.added, matched=report.matched,
+            renamed=len(report.renamed) + len(parsed.renamed), skipped=len(parsed.skipped),
+        )
+        note = ngettext(
+            "Imported {added} new entry from the other app.", "Imported {added} new entries from the other app.",
+            report.added,
+        ).format(added=report.added)
+        extra, details = import_details(report, renamed_in_file=parsed.renamed)
+        if extra:
+            note += " " + extra
+        self._sync_note(note)
+        self._show_import_report(_("Logins from another app"), note, details + left_out)
+        return False
+
+    def _app_import_lines(self, parsed: credential_exchange.ExchangeImport) -> list[str]:
+        """What an import from another app left out, and why: the same lines as on Android."""
+        lines = []
+        for item in parsed.skipped:
+            title = item.title or _("(no name)")
+            if item.reason == credential_exchange.SKIP_NO_PASSWORD:
+                lines.append(_("“{title}”: no password or passkey.").format(title=title))
+            elif item.reason == credential_exchange.SKIP_MULTILINE_PASSWORD:
+                lines.append(_("“{title}”: the password has a line break.").format(title=title))
+            elif item.reason == credential_exchange.SKIP_NOTHING_TO_KEEP:
+                lines.append(_(
+                    "“{title}”: nothing Local Password keeps (only cards, addresses or other kinds)."
+                ).format(title=title))
+            else:
+                lines.append(f"“{title}”: {item.detail}")
+        if parsed.not_kept:
+            kinds = ", ".join(f"{kind} ({count})" for kind, count in parsed.not_kept)
+            lines.append(_(
+                "Local Password keeps logins, passwords, passkeys, two-step codes and notes. Not brought over: {kinds}."
+            ).format(kinds=kinds))
+        return lines
+
+    def on_send_to_app(self, *_args) -> None:
+        """Send every login and passkey to the password manager chosen in macOS's own list."""
+        from gi.repository import GLib
+
+        if self._app_transfer is None:
+            return
+        if self.vault_key is None and not self._ensure_vault_key():
+            self._app_transfer_note(_("Unlock the vault before sending your logins."))
+            return
+        if not self.saved:
+            self._app_transfer_note(_("There are no logins to send."))
+            return
+        gtk = self.gtk
+        confirm = gtk.MessageDialog(
+            transient_for=self.window,
+            modal=True,
+            message_type=gtk.MessageType.WARNING,
+            buttons=gtk.ButtonsType.NONE,
+            text=_("Send every login and passkey to another app?"),
+        )
+        confirm.format_secondary_text(
+            _("The app you choose gets everything in this vault: passwords, passkeys, two-step code keys, notes and "
+              "recovery words. It goes straight to that app on this Mac, never online. Only send them to an app you trust.")
+        )
+        confirm.add_button(_("Cancel"), gtk.ResponseType.CANCEL)
+        confirm.add_button(_("Choose the app"), gtk.ResponseType.OK)
+        confirm.set_default_response(gtk.ResponseType.CANCEL)
+        answer = confirm.run()
+        confirm.destroy()
+        if answer != gtk.ResponseType.OK:
+            return
+        self._app_transfer_note("")
+        self.send_app_button.set_sensitive(False)
+        self._app_transfer.choose(
+            _("send your logins to another app"),
+            lambda code, _text: GLib.idle_add(self._send_to_chosen_app, code),
+        )
+
+    def _send_to_chosen_app(self, code: int) -> bool:
+        from gi.repository import GLib
+
+        if code != app_transfer.DONE:
+            self._app_send_failed(code)
+            return False
+        self._note_activity()
+        if self.vault_key is None:
+            self._app_transfer.forget()
+            self.send_app_button.set_sensitive(True)
+            self._app_transfer_note(_("The vault locked first, so nothing was sent. Unlock it and try again."))
+            return False
+        count = len(self.saved)
+        self._app_transfer.send(
+            credential_exchange.export_header(self.saved, os.urandom(16)),
+            lambda code, _text: GLib.idle_add(self._finish_app_send, code, count),
+        )
+        return False
+
+    def _finish_app_send(self, code: int, count: int) -> bool:
+        if code != app_transfer.DONE:
+            self._app_send_failed(code)
+            return False
+        self.send_app_button.set_sensitive(True)
+        self._log_activity("export_app", entries=count)
+        self._app_transfer_note(ngettext(
+            "Sent {count} login to the other app.", "Sent {count} logins to the other app.", count
+        ).format(count=count))
+        return False
+
+    def _app_send_failed(self, code: int) -> None:
+        self.send_app_button.set_sensitive(True)
+        if code != app_transfer.CANCELLED:
+            self._app_transfer_note(_(
+                "The logins could not be sent. Check that another password manager on this Mac can receive them, "
+                "and that this Mac has a password, then try again."
+            ))
+
+    def _app_transfer_note(self, text: str) -> None:
+        self.app_transfer_status.set_text(text)
+        self.app_transfer_status.set_visible(bool(text))
+
+    def _build_app_transfer(self, box) -> None:
+        gtk = self.gtk
+        hint = gtk.Label(
+            label=_(
+                "Send to another app moves your logins and passkeys straight to another password manager on this "
+                "Mac. To bring logins here, export them in the other app, for example Apple Passwords, and choose "
+                "Local Password. Nothing goes online."
+            ),
+            xalign=0,
+        )
+        hint.set_line_wrap(True)
+        hint.get_style_context().add_class("hint")
+        box.pack_start(
+            self._learn_more(_("Move logins and passkeys to or from another app on this Mac, with no file."), hint),
+            False, False, 0,
+        )
+        self.send_app_button = gtk.Button(label=_("Send to another app"))
+        self.send_app_button.get_style_context().add_class("secondary")
+        self.send_app_button.set_halign(gtk.Align.START)
+        self.send_app_button.connect("clicked", self.on_send_to_app)
+        box.pack_start(self.send_app_button, False, False, 0)
+        self.app_transfer_status = gtk.Label(label="", xalign=0)
+        self.app_transfer_status.set_line_wrap(True)
+        self.app_transfer_status.get_style_context().add_class("hint")
+        self.app_transfer_status.set_no_show_all(True)
+        box.pack_start(self.app_transfer_status, False, False, 0)
+
     def _build_settings(self, page) -> None:
         gtk = self.gtk
         appearance = gtk.Label(label=_("Appearance"), xalign=0)
@@ -1380,6 +1614,8 @@ class SettingsPage:
         self.export_csv_button.connect("clicked", self.on_export_csv)
         files.pack_start(csv_row, False, False, 0)
         files.pack_start(self._csv_export_help(), False, False, 0)
+        if self._app_transfer is not None:
+            self._build_app_transfer(files)
         page.pack_start(files, False, False, 0)
 
         transfer = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=10)

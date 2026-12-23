@@ -222,4 +222,12 @@ def unregister(browser: Browser, *, places: Places | None = None) -> None:
             winreg.DeleteKey(winreg.HKEY_CURRENT_USER, registry_key(browser))  # type: ignore[attr-defined,unused-ignore]
         except FileNotFoundError:
             pass
-    manifest_path(browser, places).unlink(missing_ok=True)
+    path = manifest_path(browser, places)
+    path.unlink(missing_ok=True)
+    if places.platform == "win32":
+        # These folders are Local Password's own: leave nothing behind once the last one is empty.
+        for folder in (path.parent, path.parent.parent):
+            try:
+                folder.rmdir()
+            except OSError:
+                break

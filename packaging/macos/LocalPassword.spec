@@ -25,7 +25,7 @@ a = Analysis(
     pathex=[str(root)], binaries=[], datas=datas,
     hiddenimports=['password_app', 'vault_sync', 'folder_sync', 'wifi_sync_protocol', 'wifi_sync', 'wifi_discovery', 'wifi_join', 'vault_model', 'vault_store', 'preferences',
                    'vault_entries', 'generation', 'ui_common', 'page_generator', 'page_dashboard', 'page_vault', 'page_settings', 'page_sync',
-                   'vault_health', 'breach_check', 'update_check', 'crash_log', 'activity_log', 'vault_checkup', 'store_package', 'totp', 'recovery_words', 'passkeys', 'passkey_signing', 'passkey_sites', 'passkey_requests', 'browser_bridge', 'macos_objc', 'system_logins', 'desktop_biometrics', 'system_lock',
+                   'vault_health', 'breach_check', 'update_check', 'crash_log', 'activity_log', 'vault_checkup', 'store_package', 'totp', 'recovery_words', 'passkeys', 'passkey_signing', 'passkey_sites', 'passkey_requests', 'browser_bridge', 'macos_objc', 'system_logins', 'app_transfer', 'credential_exchange', 'desktop_biometrics', 'system_lock',
                    'browser_native', 'browser_setup', 'i18n', 'theme', 'random_password_generator',
                    'gi.repository.Gtk', 'gi.repository.Gdk',
                    'gi.repository.GLib', 'gi.repository.Gio', 'gi.repository.GdkPixbuf',
@@ -64,6 +64,9 @@ app = BUNDLE(coll, name='Local Password.app',
                          'CFBundleVersion': version,
                          'NSHighResolutionCapable': True,
                          'LSMinimumSystemVersion': os.environ.get('MACOSX_DEPLOYMENT_TARGET', '15.0'),
+                         # macOS 26 opens the app with this activity when another password
+                         # manager sends its logins here (app_transfer.py).
+                         'NSUserActivityTypes': ['ASCredentialExchangeActivity'],
                          'NSLocalNetworkUsageDescription':
                          'Send or receive your encrypted vault, and sync it with your own devices, on the same Wi-Fi.',
                          # Sync over Wi-Fi announces and finds devices with this Bonjour type

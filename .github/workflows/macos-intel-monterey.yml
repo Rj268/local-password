@@ -44,6 +44,7 @@ jobs:
       - name: Install packager and check native Quartz display
         shell: micromamba-shell {0}
         run: |
+          set -eo pipefail
           python -m pip install PyInstaller==6.22.3
           command -v g-ir-compiler
           g-ir-compiler --version
@@ -52,6 +53,7 @@ jobs:
       - name: Test shared desktop source with fresh data
         shell: micromamba-shell {0}
         run: |
+          set -eo pipefail
           export XDG_DATA_HOME="$RUNNER_TEMP/monterey-unit-test-data"
           mkdir -p "$XDG_DATA_HOME"
           python -m unittest discover -s tests -t . -q
@@ -73,6 +75,7 @@ jobs:
           MACOS_APP_PROFILE: ${{ secrets.MACOS_APP_PROFILE }}
           LOCALPASSWORD_REQUIRE_AUTOFILL: ${{ startsWith(github.ref, 'refs/tags/v') && '1' || '' }}
         run: |
+          set -eo pipefail
           # ctypes and PyInstaller must resolve the conda libraries while building.
           # The mounted-app test clears this variable and still checks portability.
           export DYLD_FALLBACK_LIBRARY_PATH="$CONDA_PREFIX/lib:${DYLD_FALLBACK_LIBRARY_PATH:-/usr/local/lib:/usr/lib}"

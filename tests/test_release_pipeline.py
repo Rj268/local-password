@@ -73,6 +73,16 @@ class ReleasePipelineTests(unittest.TestCase):
                 )
                 self.assertIn("v*", triggers(workflow)["push"]["tags"])
 
+    def test_a_failed_command_fails_its_intel_mac_step(self):
+        # micromamba-shell goes on after an error, so a failed build would pass if its last command works.
+        for workflow in ("macos-dmg.yml", "macos-intel-monterey.yml"):
+            steps = [step for job in WORKFLOWS[workflow]["jobs"].values() for step in job["steps"]
+                     if step.get("shell", "").startswith("micromamba-shell")]
+            self.assertEqual(len(steps), 3, workflow)
+            for step in steps:
+                with self.subTest(workflow=workflow, step=step["name"]):
+                    self.assertTrue(step["run"].startswith("set -eo pipefail\n"))
+
     def test_unsigned_mac_builds_say_so_in_their_name(self) -> None:
         # Only tags and hand-started runs sign: the two conditions must stay the same.
         signed = "startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'"

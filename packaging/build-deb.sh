@@ -65,6 +65,8 @@ install -m 0644 \
   "$ROOT/browser_bridge.py" \
   "$ROOT/macos_objc.py" \
   "$ROOT/system_logins.py" \
+  "$ROOT/app_transfer.py" \
+  "$ROOT/credential_exchange.py" \
   "$ROOT/desktop_biometrics.py" \
   "$ROOT/system_lock.py" \
   "$ROOT/browser_native.py" \

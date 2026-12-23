@@ -23,6 +23,7 @@ from dataclasses import dataclass, replace
 from datetime import date, datetime, timezone
 from pathlib import Path
 
+import app_transfer
 import crash_log
 import desktop_biometrics
 import system_lock
@@ -531,6 +532,7 @@ def main() -> None:
     GLib.idle_add(window.maybe_prompt_lock_on_open)
     GLib.idle_add(window.maybe_check_for_updates)
     window.refresh_system_autofill()
+    window.listen_for_app_transfers()
     try:
         Gtk.main()
     finally:
@@ -673,6 +675,10 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         self._system_logins = system_logins.MacStore() if system_logins.available() else None
         self._system_logins_sent = ""
         self.system_autofill_on: bool | None = None  # None until macOS has answered.
+        # Moving logins to and from other password managers on this Mac (macOS 26, app_transfer).
+        self._app_transfer = app_transfer.load()
+        self._app_token = ""
+        self._app_token_source = 0
         self.revealed_names: set[str] = set()
         self.breach_counts: dict[str, int] = {}
         self._breach_check_running = False
