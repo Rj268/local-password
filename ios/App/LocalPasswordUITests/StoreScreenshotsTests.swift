@@ -88,11 +88,23 @@ final class StoreScreenshotsTests: AppTestCase {
             favorite.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
             let on = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '1'"), object: favorite)
             XCTAssertEqual(XCTWaiter.wait(for: [on], timeout: 10), .completed, "\(login.name) is not a favorite.")
+            showBelowTheHeader("website")
         }
         if !login.website.isEmpty { type("website", login.website) }
         if !login.category.isEmpty { type("category", login.category) }
         tap("save")
         XCTAssertTrue(element("login-\(login.name)").waitForExistence(timeout: wait), "\(login.name) was not saved.")
+    }
+
+    /// Scrolling to the favorite switch can leave a field under the form's title bar, where a tap
+    /// does not reach it. Drags the form down, a little at a time, until the field is clear of it.
+    private func showBelowTheHeader(_ id: String) {
+        let field = element(id)
+        let header = element("save").frame.maxY + 12
+        for _ in 0..<4 where !field.exists || field.frame.minY < header {
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
+            start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 100)))
+        }
     }
 
     /// Waits for animations to end first.

@@ -245,7 +245,10 @@ checks the App Store length limits.
   name stays Local Password. **SKU:** localpassword-ios. **Bundle ID:** app.localpassword.
 - **Category:** Productivity (secondary: Utilities)
 - **Price:** Free. No in-app purchases.
-- **Support URL:** https://localpassword.org/ **Marketing URL:** https://localpassword.org/
+- **Support URL and Marketing URL:** https://localpassword.org/ (English),
+  https://localpassword.org/es/ (Spanish).
+- **Other phone systems:** App Review Guideline 2.3.10 does not allow naming them in the
+  listing, so the descriptions say "your other phones and computers".
 - **Privacy policy URL:** https://github.com/Rj268/local-password/blob/main/PRIVACY.md
 - **Copyright:** 2026 Ronnie Samuel
 - **Age rating:** answer "None" to every content question; the app has no web browsing of its
@@ -293,7 +296,7 @@ USE IT ON MORE THAN ONE DEVICE
 • Join my other devices: a new device gets your vault over Wi-Fi with a 6-digit code.
 • Sync folder: choose a folder in iCloud Drive or another Files location that your devices share. Each device writes its own encrypted file there and merges the others'. Your passphrase is never written to the folder.
 • Wi-Fi transfer: send the encrypted vault to another device on the same network, checked with a pairing code.
-• Works with the Local Password apps for Android, Windows, macOS and Linux, which open the same vault.
+• Works with the Local Password apps for your other phones and computers, which open the same vault.
 
 YOUR RECOVERY KEY
 When you create the vault, you get a recovery key, shown once. Either the passphrase or the recovery key opens the vault. If you lose both, nobody can recover your passwords, including the developer.
@@ -329,7 +332,7 @@ QUÉ HACE
 • Unirme a mis otros dispositivos: un dispositivo nuevo recibe tu bóveda por Wi-Fi con un código de 6 dígitos.
 • Carpeta de sincronización: elige una carpeta en iCloud Drive u otra ubicación de Archivos que compartan tus dispositivos. Cada dispositivo escribe ahí su propio archivo cifrado y combina los de los demás. Tu frase de contraseña nunca se escribe en la carpeta.
 • Transferencia por Wi-Fi: envía la bóveda cifrada a otro dispositivo de la misma red, comprobada con un código de emparejamiento.
-• Funciona con las apps de Local Password para Android, Windows, macOS y Linux, que abren la misma bóveda.
+• Funciona con las apps de Local Password para tus otros teléfonos y computadoras, que abren la misma bóveda.
 
 TU CLAVE DE RECUPERACIÓN
 Al crear la bóveda recibes una clave de recuperación, que se muestra una sola vez. La frase de contraseña o la clave de recuperación abren la bóveda. Si pierdes las dos, nadie puede recuperar tus contraseñas, ni siquiera el desarrollador.
