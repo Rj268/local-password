@@ -1,0 +1,141 @@
+name: iPhone store screenshots
+
+# The App Store screenshots for 6.9-inch iPhones (1320 x 2868), in English and Spanish, from
+# StoreScreenshotsTests on a Simulator with a new vault of made-up logins. Run by hand; the
+# screenshots come back as one artifact with a folder for each language, to check and upload
+# in App Store Connect. Also runs when this workflow or that test changes, so a broken
+# screenshot run shows up in review.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/ios-store-screenshots.yml'
+      - 'ios/App/LocalPasswordUITests/StoreScreenshotsTests.swift'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-store-screenshots-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  screenshots:
+    name: iPhone store screenshots
+    # Same image as the TestFlight upload, so the screens look as they do in the uploaded app.
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Use the newest released Xcode
+        # The same choice as the TestFlight upload: the highest version that is not a beta.
+        run: |
+          set -euo pipefail
+          xcode=$(ls -d /Applications/Xcode_*.app | grep -E '/Xcode_[0-9]+(\.[0-9]+)*\.app$' | sort -V | tail -1)
+          sudo xcode-select -s "$xcode"
+          xcodebuild -version
+      - name: Start a 6.9-inch iPhone with a clean status bar
+        run: |
+          set -euo pipefail
+          device=$(xcrun simctl list devices available -j | python3 -c "
+          import json, re, sys
+          found = []
+          for runtime, devices in json.load(sys.stdin)['devices'].items():
+              ios = re.search(r'iOS-(\d+)-(\d+)', runtime)
+              for device in devices if ios else []:
+                  # The Pro Max has had the 1320 x 2868 screen since the iPhone 16.
+                  model = re.fullmatch(r'iPhone (\d+) Pro Max', device['name'])
+                  if model and int(model[1]) >= 16:
+                      found.append((int(ios[1]), int(ios[2]), int(model[1]), device['name'], device['udid']))
+          best = max(found)
+          print(f'Using {best[3]} with iOS {best[0]}.{best[1]}', file=sys.stderr)
+          print(best[4])
+          ")
+          echo "IOS_DEVICE=$device" >> "$GITHUB_ENV"
+          xcrun simctl boot "$device"
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl ui "$device" appearance light
+          xcrun simctl status_bar "$device" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 \
+            --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
+      - name: Build the app and its tests
+        # Release build: creating a vault runs scrypt at 128 MiB.
+        run: >-
+          xcodebuild build-for-testing -project ios/App/LocalPassword.xcodeproj -scheme LocalPassword
+          -configuration Release -destination "platform=iOS Simulator,id=$IOS_DEVICE"
+          -derivedDataPath build/ios-store CODE_SIGNING_ALLOWED=NO
+      - name: Take the screenshots
+        run: |
+          set -euo pipefail
+          take() { # language, region
+            # Each language starts without a vault.
+            xcrun simctl uninstall "$IOS_DEVICE" app.localpassword
+            TEST_RUNNER_STORE_LANGUAGE="$1" TEST_RUNNER_SCREENSHOT_DIR="$PWD/build/ios-store-screens/$1" \
+              xcodebuild test-without-building \
+              -project ios/App/LocalPassword.xcodeproj -scheme LocalPassword -configuration Release \
+              -destination "platform=iOS Simulator,id=$IOS_DEVICE" -derivedDataPath build/ios-store \
+              -only-testing:LocalPasswordUITests/StoreScreenshotsTests \
+              -testLanguage "$1" -testRegion "$2" \
+              -resultBundlePath "build/ios-store/Store-$1.xcresult" CODE_SIGNING_ALLOWED=NO
+          }
+          take en US
+          take es MX
+      - name: Make them the PNGs App Store Connect takes
+        run: |
+          set -euo pipefail
+          # App Store Connect refuses transparency. The screen is opaque, so dropping the
+          # alpha channel leaves every pixel as it was.
+          cat > "$RUNNER_TEMP/flatten.swift" <<'SWIFT'
+          import CoreGraphics
+          import Foundation
+          import ImageIO
+
+          for path in CommandLine.arguments.dropFirst() {
+              let url = URL(fileURLWithPath: path) as CFURL
+              guard let source = CGImageSourceCreateWithURL(url, nil),
+                    let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
+                    let context = CGContext(
+                        data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: 0,
+                        space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                        bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+              else { fatalError("Cannot read \(path)") }
+              context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+              guard let flat = context.makeImage(),
+                    let out = CGImageDestinationCreateWithURL(url, "public.png" as CFString, 1, nil)
+              else { fatalError("Cannot write \(path)") }
+              CGImageDestinationAddImage(out, flat, nil)
+              guard CGImageDestinationFinalize(out) else { fatalError("Cannot write \(path)") }
+          }
+          SWIFT
+          swift "$RUNNER_TEMP/flatten.swift" build/ios-store-screens/*/*.png
+          python3 - <<'PY'
+          import pathlib, struct
+          shots = sorted(pathlib.Path("build/ios-store-screens").rglob("*.png"))
+          names = [f"{path.parent.name}/{path.stem}" for path in shots]
+          assert names == [f"{language}/{number}" for language in ("en", "es") for number in range(1, 7)], names
+          for path in shots:
+              data = path.read_bytes()
+              assert data[:8] == b"\x89PNG\r\n\x1a\n", path
+              assert struct.unpack(">II", data[16:24]) == (1320, 2868), (path, struct.unpack(">II", data[16:24]))
+              assert data[24:26] == b"\x08\x02", (path, "not a 24-bit PNG without alpha")
+          print(f"{len(shots)} screenshots at 1320 x 2868")
+          PY
+      - name: Show small copies in the log
+        if: always()
+        run: |
+          shopt -s nullglob
+          for f in build/ios-store-screens/*/*.png; do
+            name="$(basename "$(dirname "$f")")-$(basename "$f" .png)"
+            sips -s format jpeg -s formatOptions 50 -Z 900 "$f" --out "$RUNNER_TEMP/$name.jpg" >/dev/null
+            echo "SHOT $name $(base64 -i "$RUNNER_TEMP/$name.jpg" | tr -d '\n')"
+          done
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: iphone-store-screenshots
+          path: build/ios-store-screens/
+          if-no-files-found: ignore
+          retention-days: 30

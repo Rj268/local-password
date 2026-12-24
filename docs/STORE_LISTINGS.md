@@ -337,9 +337,13 @@ PRIVACIDAD
 
 ### Screenshots
 
-The iPhone CI job saves walkthrough screenshots in English and Spanish (`build/ios-screens`).
-App Store Connect needs 6.9-inch iPhone screenshots (1320 × 2868 or 1290 × 2796); take them
-from a TestFlight build or a 6.9-inch Simulator with a made-up vault.
+App Store Connect needs 6.9-inch iPhone screenshots (1320 × 2868) and scales them down for
+smaller iPhones. To take them, run the **iPhone store screenshots** workflow (Actions →
+iPhone store screenshots → Run workflow). It starts a 6.9-inch Simulator and runs
+`StoreScreenshotsTests`, which creates a vault of made-up logins and captures the list of
+logins, one login, Create, Checkup, Settings and the locked vault, in that order. Its
+`iphone-store-screenshots` artifact holds 24-bit PNGs without alpha, in `en` and `es`.
+Look through them before uploading.
 
 ## Google Play
 

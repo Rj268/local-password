@@ -74,7 +74,9 @@ struct EntryEditView: View {
                         .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)
                     TextField("Category", text: $draft.category)
+                        .accessibilityIdentifier("category")
                     Toggle("Favorite", isOn: $draft.favorite)
+                        .accessibilityIdentifier("favorite")
                     if original != nil {
                         Toggle("Archived", isOn: $draft.archived)
                     }
