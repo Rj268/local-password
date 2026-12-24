@@ -33,6 +33,7 @@ struct VaultListView: View {
         let health = model.health
         let found = model.items.filter { item in
             (!archivedOnly || item.archived)
+                && (!model.codesOnly || (SignIn.hasCode(item.extras) && !RecoveryWords.isRecoveryWords(item)))
                 && (!favoritesOnly || item.favorite)
                 && (review.map { !item.archived && health.matches(item, $0) } ?? true)
                 && (category.isEmpty || Entries.nameKey(item.category.trimmingCharacters(in: .whitespaces)) == wanted)
@@ -77,24 +78,30 @@ struct VaultListView: View {
                         summaryLine(count: found.count)
                             .listRowBackground(Color.clear)
                             .listRowSeparator(.hidden)
-                            .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 4, trailing: 0))
+                            // Clear of the section's round corners, which cut off a second line.
+                            .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 12, trailing: 4))
                     }
                     .listSectionSpacing(4)
-                    if showHealth {
+                    if showHealth && !model.codesOnly {
                         Section { healthChoices }
                     }
                 }
                 let active = found.filter { !$0.archived }
                 if !active.isEmpty {
                     Section {
-                        rows(active)
+                        list(active)
                     }
                 }
                 let archived = found.filter(\.archived)
                 if !archived.isEmpty {
-                    Section("Archived") { rows(archived) }
+                    Section("Archived") { list(archived) }
                 }
-                if !model.items.isEmpty && found.isEmpty {
+                if model.codesOnly && !model.items.contains(where: { SignIn.hasCode($0.extras) }) {
+                    Section {
+                        Text("No codes yet. When a website offers two-factor sign-in with an authenticator app, scan its QR code here and Local Password shows the codes.")
+                            .foregroundStyle(.secondary)
+                    }
+                } else if !model.items.isEmpty && found.isEmpty {
                     Section {
                         Text("No logins match this search and these filters.")
                             .foregroundStyle(.secondary)
@@ -103,8 +110,24 @@ struct VaultListView: View {
                         }
                     }
                 }
+                if model.codesOnly {
+                    Section {
+                        Button {
+                            model.startAddingCode()
+                        } label: {
+                            Text("Scan a QR code").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.large)
+                        .disabled(model.isReadOnly)
+                        .accessibilityIdentifier("scanCode")
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
+                    }
+                }
             }
             .listStyle(.insetGrouped)
+            .overlay(alignment: .bottom) { codeNote }
             .overlay {
                 if model.items.isEmpty {
                     ContentUnavailableView {
@@ -129,6 +152,13 @@ struct VaultListView: View {
                             .buttonStyle(.bordered)
                             .disabled(model.isReadOnly)
                             Button {
+                                model.startAddingCode()
+                            } label: {
+                                Text("Scan a QR code").frame(maxWidth: 260)
+                            }
+                            .buttonStyle(.bordered)
+                            .disabled(model.isReadOnly)
+                            Button {
                                 model.tab = .settings
                             } label: {
                                 Text("Sync with my other devices").frame(maxWidth: 260)
@@ -138,7 +168,7 @@ struct VaultListView: View {
                     }
                 }
             }
-            .searchable(text: $search, prompt: "Search logins")
+            .searchable(text: $search, prompt: model.codesOnly ? Text("Search codes") : Text("Search logins"))
             .navigationTitle(category.isEmpty ? Text("Vault") : Text(verbatim: category))
             .navigationDestination(for: String.self) { name in
                 EntryDetailView(name: name)
@@ -253,7 +283,14 @@ struct VaultListView: View {
                 .labelStyle(PillLabelStyle())
             }
             .accessibilityIdentifier("filters")
+            codesButton
             Menu {
+                Button {
+                    model.startAddingCode()
+                } label: {
+                    Label("Scan a QR code", systemImage: "qrcode.viewfinder")
+                }
+                .disabled(model.isReadOnly)
                 Button {
                     addingWords = true
                 } label: {
@@ -277,8 +314,11 @@ struct VaultListView: View {
             Spacer(minLength: 0)
             if activeFilters > 0 {
                 Button(action: clearFilters) {
-                    Label("Clear filters", systemImage: "xmark")
-                        .labelStyle(PillLabelStyle())
+                    // Only the cross where three buttons leave no room for the words.
+                    ViewThatFits(in: .horizontal) {
+                        Label("Clear filters", systemImage: "xmark").labelStyle(PillLabelStyle())
+                        Label("Clear filters", systemImage: "xmark").labelStyle(.iconOnly)
+                    }
                 }
                 .accessibilityIdentifier("clearFilters")
             }
@@ -288,8 +328,41 @@ struct VaultListView: View {
         .labelStyle(.titleAndIcon)
     }
 
+    /// Turns the Codes view on and off; filled while it is on.
+    @ViewBuilder private var codesButton: some View {
+        if model.codesOnly {
+            Button {
+                model.codesOnly = false
+            } label: {
+                Label("Codes", systemImage: "checkmark")
+                    .labelStyle(PillLabelStyle())
+                    .foregroundStyle(Color("OnAccent"))
+            }
+            .buttonStyle(.borderedProminent)
+            .accessibilityAddTraits(.isSelected)
+            .accessibilityIdentifier("codes")
+        } else {
+            Button {
+                model.codesOnly = true
+            } label: {
+                Label("Codes", systemImage: "lock.rotation").labelStyle(PillLabelStyle())
+            }
+            .accessibilityIdentifier("codes")
+        }
+    }
+
     /// The count and password health on one line; tap it to see the counts and pick the logins to look at.
-    private func summaryLine(count: Int) -> some View {
+    @ViewBuilder private func summaryLine(count: Int) -> some View {
+        if model.codesOnly {
+            Text("\(count) logins")
+                .font(.subheadline)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            healthLine(count: count)
+        }
+    }
+
+    private func healthLine(count: Int) -> some View {
         let attention = model.health.summary.attention
         let logins = String(localized: "\(count) logins")
         let health = attention == 0
@@ -341,6 +414,50 @@ struct VaultListView: View {
         .accessibilityAddTraits(review == kind ? .isSelected : [])
     }
 
+    @ViewBuilder private func list(_ items: [SavedPassword]) -> some View {
+        if model.codesOnly { codeRows(items) } else { rows(items) }
+    }
+
+    /// The Codes view: tap a login to copy its code.
+    private func codeRows(_ items: [SavedPassword]) -> some View {
+        ForEach(items, id: \.name) { item in
+            let config = Totp.of(item)
+            Button {
+                if config == nil { model.vaultPath = [item.name] } else { model.copyCode(item) }
+            } label: {
+                HStack(spacing: 12) {
+                    LetterBadge(name: item.name)
+                    NameAndAccount(name: item.name, account: item.username.isEmpty ? item.url : item.username)
+                    Spacer(minLength: 8)
+                    CodeDigits(config: config)
+                }
+                .contentShape(Rectangle())
+            }
+            .foregroundStyle(.primary)
+            .accessibilityHint(config == nil ? Text("Opens the login") : Text("Copies the code"))
+            .accessibilityIdentifier("code-\(item.name)")
+        }
+    }
+
+    /// Says that a code was copied, for a few seconds.
+    @ViewBuilder private var codeNote: some View {
+        if let note = model.codeNote {
+            Text(verbatim: note.text)
+                .font(.subheadline)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+                .background(.regularMaterial, in: Capsule())
+                .padding(.bottom, 12)
+                .padding(.horizontal, 16)
+                .accessibilityIdentifier("codeNote")
+                .task(id: note.id) {
+                    AccessibilityNotification.Announcement(note.text).post()
+                    try? await Task.sleep(for: .seconds(4))
+                    if !Task.isCancelled, model.codeNote == note { model.codeNote = nil }
+                }
+        }
+    }
+
     private func rows(_ items: [SavedPassword]) -> some View {
         ForEach(items, id: \.name) { item in
             NavigationLink(value: item.name) {
@@ -376,19 +493,9 @@ struct EntryRow: View {
     let item: SavedPassword
     var onFavorite: (() -> Void)?
 
-    /// The login's first letter or digit, for the round badge.
-    static func badge(_ name: String) -> String {
-        name.first(where: { $0.isLetter || $0.isNumber }).map { String($0).uppercased() } ?? "•"
-    }
-
     var body: some View {
         HStack(spacing: 12) {
-            Text(verbatim: Self.badge(item.name))
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Color.accentColor)
-                .frame(width: 34, height: 34)
-                .background(Circle().fill(Color.accentColor.opacity(0.16)))
-                .accessibilityHidden(true)
+            LetterBadge(name: item.name)
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.name).font(.body).lineLimit(1)
                 let detail = RecoveryWords.isRecoveryWords(item) ? "" : (item.username.isEmpty ? item.url : item.username)

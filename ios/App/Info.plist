@@ -4,7 +4,8 @@
 <!-- Merged with the keys Xcode generates (GENERATE_INFOPLIST_FILE). It lets the app open
      .vault files sent by AirDrop or tapped in Files, and names the Bonjour service Sync over
      Wi-Fi announces and looks for on the local network. NSUserActivityTypes lets another
-     password manager hand its logins to the app (Apple's credential exchange). -->
+     password manager hand its logins to the app (Apple's credential exchange). CFBundleURLTypes
+     lists the app under Set Up Codes In, and opens websites' two-factor set-up links. -->
 <dict>
 	<key>CFBundleDocumentTypes</key>
 	<array>
@@ -18,6 +19,19 @@
 			<key>LSItemContentTypes</key>
 			<array>
 				<string>app.localpassword.vault</string>
+			</array>
+		</dict>
+	</array>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLName</key>
+			<string>app.localpassword.otpauth</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>otpauth</string>
 			</array>
 		</dict>
 	</array>

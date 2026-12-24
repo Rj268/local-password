@@ -156,4 +156,16 @@ final class WebsiteCodesTests: XCTestCase {
         XCTAssertEqual(both.map(\.name), ["Forum", "Forum (imported)"])
         XCTAssertEqual(both.map(Totp.text), [key, other])
     }
+
+    func testAPictureWithSeveralCodesGivesTheOneForSignIn() throws {
+        let link = "otpauth://totp/Shop:sam?secret=\(key)&issuer=Shop"
+        guard case .setup(let setup) = try WebsiteCodes.pick(["WIFI:S:home;;", "https://example.com", link]) else {
+            return XCTFail("Not read as one code.")
+        }
+        XCTAssertEqual(setup.issuer, "Shop")
+        XCTAssertThrowsError(try WebsiteCodes.pick(["otpauth://hotp/Shop?secret=\(key)&counter=1", "https://example.com"])) {
+            XCTAssertTrue("\($0)".contains("counter-based"))
+        }
+        XCTAssertThrowsError(try WebsiteCodes.pick([key])) { XCTAssertTrue("\($0)".contains("not for two-factor")) }
+    }
 }

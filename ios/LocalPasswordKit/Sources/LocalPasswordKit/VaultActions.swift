@@ -197,7 +197,7 @@ public enum VaultActions {
         if !remaining.isEmpty { changed.extras[Passkeys.passkeysKey] = .array(remaining.map { .object($0) }) }
         changed.extras[Passkeys.deletedKey] = Passkeys.deletionRows(deleted)
         changed.modified = now
-        if changed.password.isEmpty && remaining.isEmpty {
+        if changed.password.isEmpty && remaining.isEmpty && !SignIn.hasCode(changed.extras) {
             return items.filter { $0.name != loginName }
         }
         return items.map { $0.name == loginName ? changed : $0 }

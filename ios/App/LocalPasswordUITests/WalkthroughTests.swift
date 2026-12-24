@@ -42,6 +42,26 @@ final class WalkthroughTests: AppTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [used], timeout: wait), .completed, "Copying did not mark the login as used.")
         app.navigationBars.buttons.element(boundBy: 0).tap()
 
+        // A website's set-up link goes into the matching login and shows in the Codes view.
+        app.open(try XCTUnwrap(URL(string: "otpauth://totp/Example:sam@example.com?secret=JBSWY3DPEHPK3PXP&issuer=Example")))
+        XCTAssertTrue(element("placeSuggested").waitForExistence(timeout: wait), "The set-up link did not open.")
+        shot("09b-add-code")
+        tap("saveCode")
+        XCTAssertTrue(element("code-Example").waitForExistence(timeout: wait), "The code is not listed.")
+        shot("09c-codes")
+        tap("scanCode")
+        type("setupKey", "GEZDGNBVGY3TQOJQ")
+        shot("09d-scan")
+        tap("nextCode")
+        tap("placeNew")
+        let codeName = element("newCodeName")
+        XCTAssertTrue(codeName.waitForExistence(timeout: wait))
+        shot("09e-new-login")
+        tap("saveCode")
+        XCTAssertTrue(element("code-Website code").waitForExistence(timeout: wait), "The typed key was not saved.")
+        tap("codes")
+        XCTAssertTrue(element("login-Example").waitForExistence(timeout: wait))
+
         // Lock, then unlock with the passphrase.
         tap("lock")
         let unlockField = element("unlockSecret")

@@ -178,6 +178,16 @@ public enum WebsiteCodes {
         return .setup(labelled(try Totp.clean(value)))
     }
 
+    /// The code to add among the texts of a picture's QR codes. A picture may hold other codes,
+    /// but only a link says what it is for. Throws VaultError when none is for two-factor sign-in.
+    public static func pick(_ texts: [String]) throws -> CodeScan {
+        var problem: Error?
+        for text in texts where text.contains("://") {
+            do { return try read(text) } catch { problem = problem ?? error }
+        }
+        throw problem ?? notACode
+    }
+
     /// The names in an otpauth link that Totp.clean has accepted.
     private static func labelled(_ link: String) -> CodeSetup {
         var rest = String(link.unicodeScalars.dropFirst(linkPrefix.unicodeScalars.count))
