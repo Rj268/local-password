@@ -1,0 +1,6 @@
+• Codes: every two-factor code in one place, with the seconds it has left. Tap to copy.
+• Scan a website's QR code, open a picture of it, or type the key.
+• Bring in all your codes from Google Authenticator at once.
+• The code is copied after autofill fills a password.
+• Everything stays on your phone. The camera is used only while you scan.
+• A login with only a code needs 1.40.0 or later: update your other devices first.

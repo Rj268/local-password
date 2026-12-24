@@ -2,14 +2,15 @@
 
 All three apps read and write the same vault format ([VAULT_FORMAT.md](VAULT_FORMAT.md)) and share test vectors, so a vault moves between them unchanged. This page lists the features side by side. Where they differ, it says whether the difference is on purpose or still open.
 
-Last checked for release 1.39.0.
+Last checked for release 1.40.0.
 
 ## Same on all three
 
 | Area | What every app does |
 | --- | --- |
 | Create | Characters or Words, length, character switches, **Also exclude**, strength meter in words |
-| Vault | Search, favorites, categories, sort, archive, duplicate, password history, two-factor codes (TOTP), recovery words entries, passkeys (list and delete), one **Edit** dialog for every field |
+| Vault | Search, favorites, categories, sort, archive, duplicate, password history, recovery words entries, passkeys (list and delete), one **Edit** dialog for every field |
+| Website codes | **Vault → Codes** lists every two-factor code with the seconds left; **Add code** suggests the login; `otpauth://` set-up links open in the app; Google Authenticator's export comes in at once; a login may hold only a code ([WEBSITE_CODES.md](WEBSITE_CODES.md), shared `code_vectors.json`) |
 | Password health | Weak, reused and older counts, worked out on the device, with review filters |
 | Breach check | **Check breaches** (opt-in, after a confirmation): sends only 5-character SHA-1 prefixes to Have I Been Pwned, keeps results until the vault locks, adds a **breached** filter; same rules and test cases (`breach_check.py`, `BreachCheck.kt`, `AppModel.swift`) |
 | Import and export | **Import vault** (Merge by default, or Replace), **Export vault**, **Import CSV** with a report, **Export CSV** (with a spreadsheet-safe option) |
@@ -38,6 +39,8 @@ Last checked for release 1.39.0.
 | Recovery sheet | **Print recovery sheet** at setup | **Show key again** | **Show the recovery key again** | Printing from a phone is rare; writing the key down works on both |
 | One window | One window per vault, **already open** message | Not needed | Not needed | Android runs one copy of an app |
 | Third-party licenses | **Settings → About**, in the Windows and macOS builds that bundle a Python runtime and GTK; the Linux package uses the system's libraries | **Settings → About** | **Settings → About** (the word list; no bundled libraries) | Only builds that bundle libraries have notices to show |
+| Reading a QR code | **Add a code**: a picture or a pasted screenshot | **Scan a QR code**: the camera or a picture | **Scan a QR code**: the camera or a picture | The site's QR code is usually on the computer's own screen, and many computers have no camera |
+| Code after a filled password | Copied when the browser extension fills, while the app is open | Copied when Autofill fills | Offered above the keyboard by iOS | The browser helper stops as soon as it has answered, so without the app nothing could clear the copied code |
 | Long lists | **Show more** every 100 entries | Lazy list | Lazy list | GTK lists slow down with thousands of rows |
 | Moving to and from other password managers | CSV import and export; on a Mac with macOS 26 also **Send to another app** and receiving from other apps, through Apple's credential transfer | Also **Import from another app**, and Local Password appears in other apps' import lists, through Android's credential transfer with Google Play services; moves passkeys too ([CREDENTIAL_EXCHANGE.md](CREDENTIAL_EXCHANGE.md)) | CSV import and export; with iOS 26 also **Send to another app** and receiving from other apps, passkeys included | Windows, Linux and older Macs have no such transfer; items moved on a phone or a newer Mac reach them through sync |
 | Unlock without typing | Touch ID on a Mac, Windows Hello on Windows; on Linux the passphrase | Fingerprint or face | Face ID or Touch ID | Linux has no such system service that works on every desktop |

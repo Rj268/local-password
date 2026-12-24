@@ -1,0 +1,6 @@
+• Códigos: todos tus códigos de dos pasos en un solo lugar, con los segundos que les quedan. Toca para copiar.
+• Escanea el código QR de un sitio, abre una imagen o escribe la clave.
+• Trae todos tus códigos de Google Authenticator a la vez.
+• El código se copia después de autocompletar una contraseña.
+• Todo se queda en tu teléfono. La cámara se usa solo mientras escaneas.
+• Un inicio de sesión solo con código necesita la 1.40.0 o posterior: actualiza antes tus otros dispositivos.

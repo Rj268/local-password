@@ -33,7 +33,7 @@ struct VaultListView: View {
         let health = model.health
         let found = model.items.filter { item in
             (!archivedOnly || item.archived)
-                && (!model.codesOnly || (SignIn.hasCode(item.extras) && !RecoveryWords.isRecoveryWords(item)))
+                && (!model.codesOnly || (hasListedCode(item) && (archivedOnly || !item.archived)))
                 && (!favoritesOnly || item.favorite)
                 && (review.map { !item.archived && health.matches(item, $0) } ?? true)
                 && (category.isEmpty || Entries.nameKey(item.category.trimmingCharacters(in: .whitespaces)) == wanted)
@@ -42,6 +42,10 @@ struct VaultListView: View {
                 }
         }
         return VaultActions.sorted(found, by: model.sortMode, needsAttention: health.needsAttention)
+    }
+
+    private func hasListedCode(_ item: SavedPassword) -> Bool {
+        SignIn.hasCode(item.extras) && !RecoveryWords.isRecoveryWords(item)
     }
 
     /// Filters and a sort other than the first one that are on.
@@ -96,7 +100,7 @@ struct VaultListView: View {
                 if !archived.isEmpty {
                     Section("Archived") { list(archived) }
                 }
-                if model.codesOnly && !model.items.contains(where: { SignIn.hasCode($0.extras) }) {
+                if model.codesOnly && !model.items.contains(where: { !$0.archived && hasListedCode($0) }) {
                     Section {
                         Text("No codes yet. When a website offers two-factor sign-in with an authenticator app, scan its QR code here and Local Password shows the codes.")
                             .foregroundStyle(.secondary)

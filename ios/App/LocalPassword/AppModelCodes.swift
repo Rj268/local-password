@@ -56,9 +56,9 @@ extension AppModel {
     /// Reads the QR codes in a picture the person chose. It is not kept.
     func readCodePicture(_ data: Data?) async {
         codeProblem = nil
-        let texts = await Task.detached(priority: .userInitiated) { data.flatMap(QrPicture.texts) }.value
+        let read = await Task.detached(priority: .userInitiated) { data.flatMap { QrPicture.texts(in: $0) } }.value
         guard case .scan = codeStep else { return }
-        guard let texts else {
+        guard let texts = read else {
             codeProblem = String(localized: "That file is not a picture this app can open. Use a PNG or JPEG picture.")
             return
         }

@@ -6,6 +6,39 @@ All notable changes are listed here, newest first. Headings follow [Keep a Chang
 
 Nothing yet.
 
+## [1.40.0] - 2026-12-24
+
+Vaults and sync files keep their format until you save a login that has only a website code. From then on that vault opens only in 1.40.0 or later: 1.36.0 to 1.39.0 say **Update this app** and leave the file unchanged, so update your other devices first.
+
+### Highlights
+
+- Website codes like Authy and Google Authenticator: scan a site's QR code, and find every two-factor code under **Vault → Codes** with the seconds it has left. Everything stays offline.
+- Local Password is listed where your phone or computer offers a code app, such as **Set Up Codes In** on iPhone and Mac.
+- Bring in all your codes from Google Authenticator at once.
+
+### New
+
+- **Vault → Codes** on every app lists each login that has a code. Choose one to copy its code. On the computer the button is beside the search box.
+- **Scan a QR code** on Android and iPhone (in **Codes** and under **More**) uses the camera, a picture, or the setup key you type. On the computer, **Add a code** reads a picture or a pasted screenshot, or takes the key.
+- **Add code** shows the current code and suggests the login it belongs to; you can choose another login or a new one, and it says so when a login already has a code. **Save and copy code** saves it and copies the code the site asks for next.
+- Websites' `otpauth://` set-up links open in Local Password on iPhone, Android, Mac, Windows and Linux. Nothing is saved until you unlock the vault and choose where it goes.
+- Google Authenticator: scan the QR codes from its **Transfer accounts → Export accounts**, look over the list, and add them together. A code you already saved is left alone, and none is replaced. Authy has no export, so set those up again site by site.
+- After Android autofill or the browser extension fills a password, the login's code is copied for the next page and cleared like a copied password. In the browser this needs the desktop app open. The iPhone already offers codes above the keyboard.
+- A login can hold only a website code, with no password.
+
+### Security
+
+- The camera is asked for only when you scan, and is used only to look for a QR code. No picture is saved or sent. The Android app's list of permissions now has **Camera**.
+- A QR code or link that is not for two-factor sign-in is refused and never opened.
+
+### Fixes
+
+- iPhone: the password-health line above the logins no longer loses part of a letter when it takes two lines.
+
+### For developers
+
+- `docs/WEBSITE_CODES.md` has the rules, and `code_vectors.json` the shared cases for `website_codes.py`, `WebsiteCodes.kt` and `WebsiteCodes.swift`. Android and the desktop read QR codes with ZXing, the iPhone with Apple's frameworks.
+
 ## [1.39.0] - 2026-12-23
 
 Available on GitHub Releases for Windows, macOS, Linux (Debian package and AppImage) and Android. Vaults and sync files keep the 1.38.0 format, so 1.38.0 still opens everything 1.39.0 saves, and devices on 1.38.0 keep syncing through a sync folder. Sync over Wi-Fi and Join over Wi-Fi need 1.39.0 on every device that uses them.

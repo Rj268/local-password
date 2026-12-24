@@ -2,7 +2,8 @@ Local Password keeps your logins in an encrypted vault on your phone. There is n
 
 WHAT IT DOES
 • Generate strong passwords or word passphrases, with the length and characters you choose.
-• Save logins with a username, website, notes, category and an optional two-factor (TOTP) key.
+• Save logins with a username, website, notes and category.
+• Two-factor codes: scan a website's QR code and see all your current codes in one place. Bring in your codes from Google Authenticator at once.
 • Fill logins in apps and websites with Android Autofill. You unlock and choose the login before anything is filled.
 • Unlock with your passphrase, your recovery key or, if you turn it on, biometrics.
 • Search, favorites, categories, archived entries and password history.

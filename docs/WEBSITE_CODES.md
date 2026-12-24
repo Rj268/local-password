@@ -27,7 +27,9 @@ changed: the entry's `totp` field holds a base32 key or the site's
   be scanned to bring in all its codes at once. Authy has no export.
 - After a password with a code is filled by Android autofill or the browser
   extension, the code is copied, ready for the next page. It is cleared like
-  a copied password. The iPhone offers codes above the keyboard already.
+  a copied password. In the browser this needs the desktop app open: without it the
+  browser's helper stops as soon as it has answered, so nothing could clear the
+  code. The iPhone offers codes above the keyboard already.
 
 ## Reading a QR code or link
 

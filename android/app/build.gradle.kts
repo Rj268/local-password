@@ -30,8 +30,8 @@ android {
         minSdk = 26
         targetSdk = 36
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionCode = 13116
-        versionName = "1.39.0"
+        versionCode = 13117
+        versionName = "1.40.0"
     }
 
     // Lists English and Spanish to Android 13+, so App languages in system settings can pick one.
