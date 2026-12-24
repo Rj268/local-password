@@ -42,8 +42,14 @@ final class WalkthroughTests: AppTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [used], timeout: wait), .completed, "Copying did not mark the login as used.")
         app.navigationBars.buttons.element(boundBy: 0).tap()
 
-        // A website's set-up link goes into the matching login and shows in the Codes view.
+        // A website's set-up link. Opening it starts the app again with the vault locked, so the code
+        // waits for the passphrase, then goes into the matching login and shows in the Codes view.
         app.open(try XCTUnwrap(URL(string: "otpauth://totp/Example:sam@example.com?secret=JBSWY3DPEHPK3PXP&issuer=Example")))
+        XCTAssertTrue(element("unlockSecret").waitForExistence(timeout: wait), "The vault is not locked.")
+        XCTAssertFalse(element("placeSuggested").exists, "The code shows before the vault is unlocked.")
+        shot("09a-link-while-locked")
+        type("unlockSecret", secret)
+        tap("unlock")
         XCTAssertTrue(element("placeSuggested").waitForExistence(timeout: wait), "The set-up link did not open.")
         shot("09b-add-code")
         tap("saveCode")
@@ -56,9 +62,11 @@ final class WalkthroughTests: AppTestCase {
         tap("placeNew")
         let codeName = element("newCodeName")
         XCTAssertTrue(codeName.waitForExistence(timeout: wait))
+        // Named in the app's language.
+        let newName = try XCTUnwrap(codeName.value as? String)
         shot("09e-new-login")
         tap("saveCode")
-        XCTAssertTrue(element("code-Website code").waitForExistence(timeout: wait), "The typed key was not saved.")
+        XCTAssertTrue(element("code-\(newName)").waitForExistence(timeout: wait), "The typed key was not saved.")
         tap("codes")
         XCTAssertTrue(element("login-Example").waitForExistence(timeout: wait))
 
