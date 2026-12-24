@@ -258,8 +258,8 @@ checks the App Store length limits.
 - **Review notes:** "Local Password is an offline password manager. Create a vault with any
   passphrase of 12 or more characters on first launch; the app shows a recovery key once. To
   try AutoFill, turn on Local Password in Settings → General → AutoFill & Passwords. The app
-  uses the network only for Wi-Fi transfer between the user's own devices and an optional
-  breach check the user starts."
+  uses the network only to sync or send the encrypted vault between the user's own devices on
+  the same Wi-Fi (off until turned on) and for an optional breach check the user starts."
 
 ### Subtitle, promotional text and keywords
 
@@ -285,9 +285,12 @@ WHAT IT DOES
 • Optional breach check: when you start it, the app asks Have I Been Pwned whether your passwords appear in known leaks. Only the first five characters of each password's SHA-1 hash are sent, never the password.
 • Copied passwords expire from the clipboard after a delay you choose.
 • Import a CSV export from another password manager, with a report of what was added, renamed or skipped, and export to CSV.
+• With iOS 26 or later, move logins and passkeys to and from apps such as Apple Passwords, with no file.
 • Automatic encrypted backups, daily and before each import, with Restore.
 
 USE IT ON MORE THAN ONE DEVICE
+• Sync over Wi-Fi: devices that share your vault keep it in step on your own Wi-Fi. Nothing goes through the internet. Off until you turn it on.
+• Join my other devices: a new device gets your vault over Wi-Fi with a 6-digit code.
 • Sync folder: choose a folder in iCloud Drive or another Files location that your devices share. Each device writes its own encrypted file there and merges the others'. Your passphrase is never written to the folder.
 • Wi-Fi transfer: send the encrypted vault to another device on the same network, checked with a pairing code.
 • Works with the Local Password apps for Android, Windows, macOS and Linux, which open the same vault.
@@ -297,7 +300,7 @@ When you create the vault, you get a recovery key, shown once. Either the passph
 
 PRIVACY
 • Your passwords are not sent to the developer or anyone else.
-• The app uses the network only for Wi-Fi transfers between your own devices and for the breach check you start yourself.
+• The app uses the network only to sync or send the encrypted vault between your own devices on the same Wi-Fi, and for the breach check you start yourself.
 • Open source under the MIT License: https://github.com/Rj268/local-password
 • No independent security audit has been published yet.
 ```
@@ -318,9 +321,12 @@ QUÉ HACE
 • Comprobación de filtraciones opcional: cuando la inicias, la app pregunta a Have I Been Pwned si tus contraseñas aparecen en filtraciones conocidas. Solo se envían los cinco primeros caracteres del hash SHA-1 de cada contraseña, nunca la contraseña.
 • Las contraseñas copiadas caducan del portapapeles tras el tiempo que elijas.
 • Importa un CSV exportado de otro gestor de contraseñas, con un informe de lo añadido, renombrado u omitido, y exporta a CSV.
+• Con iOS 26 o posterior, mueve inicios de sesión y llaves de acceso desde y hacia apps como Contraseñas de Apple, sin archivos.
 • Copias de seguridad cifradas automáticas, a diario y antes de cada importación, con Restaurar.
 
 ÚSALA EN MÁS DE UN DISPOSITIVO
+• Sincronizar por Wi-Fi: los dispositivos que comparten tu bóveda la mantienen al día en tu propia red Wi-Fi. Nada pasa por internet. Desactivado hasta que lo actives.
+• Unirme a mis otros dispositivos: un dispositivo nuevo recibe tu bóveda por Wi-Fi con un código de 6 dígitos.
 • Carpeta de sincronización: elige una carpeta en iCloud Drive u otra ubicación de Archivos que compartan tus dispositivos. Cada dispositivo escribe ahí su propio archivo cifrado y combina los de los demás. Tu frase de contraseña nunca se escribe en la carpeta.
 • Transferencia por Wi-Fi: envía la bóveda cifrada a otro dispositivo de la misma red, comprobada con un código de emparejamiento.
 • Funciona con las apps de Local Password para Android, Windows, macOS y Linux, que abren la misma bóveda.
@@ -330,16 +336,17 @@ Al crear la bóveda recibes una clave de recuperación, que se muestra una sola 
 
 PRIVACIDAD
 • Tus contraseñas no se envían al desarrollador ni a nadie más.
-• La app usa la red solo para transferencias por Wi-Fi entre tus propios dispositivos y para la comprobación de filtraciones que inicias tú.
+• La app usa la red solo para sincronizar o enviar la bóveda cifrada entre tus propios dispositivos en la misma red Wi-Fi, y para la comprobación de filtraciones que inicias tú.
 • Código abierto con licencia MIT: https://github.com/Rj268/local-password
 • Todavía no se ha publicado ninguna auditoría de seguridad independiente.
 ```
 
 ### Screenshots
 
-App Store Connect needs 6.9-inch iPhone screenshots (1320 × 2868) and scales them down for
-smaller iPhones. To take them, run the **iPhone store screenshots** workflow (Actions →
-iPhone store screenshots → Run workflow). It starts a 6.9-inch Simulator and runs
+App Store Connect's version page asks for the "iPhone with Dynamic Island (medium display)"
+set, 1206 × 2622, and scales it for other iPhones. The app is iPhone-only, so no iPad or Watch
+set is needed. To take them, run the **iPhone store screenshots** workflow (Actions →
+iPhone store screenshots → Run workflow). It starts a 6.3-inch iPhone Pro Simulator and runs
 `StoreScreenshotsTests`, which creates a vault of made-up logins and captures the list of
 logins, one login, Create, Checkup, Settings and the locked vault, in that order. Its
 `iphone-store-screenshots` artifact holds 24-bit PNGs without alpha, in `en` and `es`.

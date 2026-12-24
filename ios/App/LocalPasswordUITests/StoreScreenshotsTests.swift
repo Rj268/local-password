@@ -1,7 +1,7 @@
 import XCTest
 
 /// The App Store screenshots, taken by .github/workflows/ios-store-screenshots.yml on a
-/// 6.9-inch Simulator. Skipped unless that workflow names a language in STORE_LANGUAGE
+/// 6.3-inch iPhone Pro Simulator. Skipped unless that workflow names a language in STORE_LANGUAGE
 /// (TEST_RUNNER_STORE_LANGUAGE for xcodebuild), so the Tests workflow does not run it.
 ///
 /// It uses the app only as a person would, with a new vault and the same made-up logins as

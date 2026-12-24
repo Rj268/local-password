@@ -1,10 +1,10 @@
 name: iPhone store screenshots
 
-# The App Store screenshots for 6.9-inch iPhones (1320 x 2868), in English and Spanish, from
-# StoreScreenshotsTests on a Simulator with a new vault of made-up logins. Run by hand; the
-# screenshots come back as one artifact with a folder for each language, to check and upload
-# in App Store Connect. Also runs when this workflow or that test changes, so a broken
-# screenshot run shows up in review.
+# The App Store screenshots in the size its version page asks for (1206 x 2622, a 6.3-inch
+# iPhone Pro), in English and Spanish, from StoreScreenshotsTests on a Simulator with a new
+# vault of made-up logins. Run by hand; the screenshots come back as one artifact with a
+# folder for each language, to check and upload in App Store Connect. Also runs when this
+# workflow or that test changes, so a broken screenshot run shows up in review.
 
 on:
   workflow_dispatch:
@@ -37,7 +37,7 @@ jobs:
           xcode=$(ls -d /Applications/Xcode_*.app | grep -E '/Xcode_[0-9]+(\.[0-9]+)*\.app$' | sort -V | tail -1)
           sudo xcode-select -s "$xcode"
           xcodebuild -version
-      - name: Start a 6.9-inch iPhone with a clean status bar
+      - name: Start a 6.3-inch iPhone with a clean status bar
         run: |
           set -euo pipefail
           device=$(xcrun simctl list devices available -j | python3 -c "
@@ -46,8 +46,8 @@ jobs:
           for runtime, devices in json.load(sys.stdin)['devices'].items():
               ios = re.search(r'iOS-(\d+)-(\d+)', runtime)
               for device in devices if ios else []:
-                  # The Pro Max has had the 1320 x 2868 screen since the iPhone 16.
-                  model = re.fullmatch(r'iPhone (\d+) Pro Max', device['name'])
+                  # The Pro has had the 1206 x 2622 screen since the iPhone 16.
+                  model = re.fullmatch(r'iPhone (\d+) Pro', device['name'])
                   if model and int(model[1]) >= 16:
                       found.append((int(ios[1]), int(ios[2]), int(model[1]), device['name'], device['udid']))
           best = max(found)
@@ -118,9 +118,9 @@ jobs:
           for path in shots:
               data = path.read_bytes()
               assert data[:8] == b"\x89PNG\r\n\x1a\n", path
-              assert struct.unpack(">II", data[16:24]) == (1320, 2868), (path, struct.unpack(">II", data[16:24]))
+              assert struct.unpack(">II", data[16:24]) == (1206, 2622), (path, struct.unpack(">II", data[16:24]))
               assert data[24:26] == b"\x08\x02", (path, "not a 24-bit PNG without alpha")
-          print(f"{len(shots)} screenshots at 1320 x 2868")
+          print(f"{len(shots)} screenshots at 1206 x 2622")
           PY
       - name: Show small copies in the log
         if: always()
