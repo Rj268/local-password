@@ -27,6 +27,7 @@ final class WalkthroughTests: AppTestCase {
         tap("usePassword")
         type("website", "https://example.com")
         shot("07-add-login")
+        leaveAndComeBack(shot: "07-app-switcher")
         tap("save")
 
         let login = element("login-Example")
@@ -82,5 +83,20 @@ final class WalkthroughTests: AppTestCase {
         app.terminate()
         app.launch()
         XCTAssertTrue(app.buttons["createVault"].waitForExistence(timeout: wait), "The vault came back.")
+    }
+
+    /// Opens the app switcher, for a screenshot that must show the cover and not the open sheet,
+    /// then leaves the app and comes back. The next tap fails if the cover stays.
+    private func leaveAndComeBack(shot name: String) {
+        let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let bottom = home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.999))
+        let middle = home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        bottom.press(forDuration: 0.1, thenDragTo: middle, withVelocity: .slow, thenHoldForDuration: 1)
+        shot(name)
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: wait))
+        XCTAssertTrue(app.images["Local Password"].waitForNonExistence(withTimeout: wait),
+                      "The privacy cover stayed after coming back.")
     }
 }

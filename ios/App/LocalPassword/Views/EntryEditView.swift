@@ -114,7 +114,7 @@ struct EntryEditView: View {
                             || (needsPassword && draft.password.isEmpty))
                 }
             }
-            .sheet(isPresented: $generating) {
+            .coveredSheet(isPresented: $generating) {
                 NavigationStack {
                     GeneratorView { value in
                         draft.password = value

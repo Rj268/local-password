@@ -4,7 +4,9 @@ All notable changes are listed here, newest first. Headings follow [Keep a Chang
 
 ## [Unreleased]
 
-Nothing yet.
+### Security
+
+- iPhone: the app switcher's picture now covers open sheets too, such as adding or editing a login, recovery words, a new recovery key or an export. Before, only the screen behind the sheet was covered.
 
 ## [1.39.0] - 2026-12-23
 

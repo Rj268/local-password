@@ -291,28 +291,28 @@ struct SettingsView: View {
             .fileImporter(isPresented: $importing, allowedContentTypes: [.localPasswordVault, .data]) { result in
                 if case .success(let url) = result { fileToOpen = PickedFile(url: url) }
             }
-            .sheet(item: $fileToOpen) { picked in
+            .coveredSheet(item: $fileToOpen) { picked in
                 OpenVaultFileView(url: picked.url, replacing: true)
             }
-            .sheet(isPresented: $askingOtherPassphrase) {
+            .coveredSheet(isPresented: $askingOtherPassphrase) {
                 OtherDevicePassphraseView()
             }
-            .sheet(isPresented: $deleting) {
+            .coveredSheet(isPresented: $deleting) {
                 DeleteVaultView()
             }
-            .sheet(isPresented: $sending) {
+            .coveredSheet(isPresented: $sending) {
                 SendVaultView()
             }
-            .sheet(isPresented: $addingDevice) {
+            .coveredSheet(isPresented: $addingDevice) {
                 AddDeviceView()
             }
-            .sheet(isPresented: $receiving) {
+            .coveredSheet(isPresented: $receiving) {
                 ReceiveVaultView(replacing: true)
             }
-            .sheet(isPresented: $changingPassphrase) {
+            .coveredSheet(isPresented: $changingPassphrase) {
                 NavigationStack { CreateVaultView(changing: true) }
             }
-            .sheet(item: $fileToMerge) { picked in
+            .coveredSheet(item: $fileToMerge) { picked in
                 OpenVaultFileView(url: picked.url, onMerged: { report in
                     importMessage = ImportSummary.text(report)
                 })

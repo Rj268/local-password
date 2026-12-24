@@ -145,7 +145,7 @@ struct JoinWifiView: View {
                 }
             }
             .interactiveDismissDisabled(working)
-            .sheet(item: $received, onDismiss: finish) { file in
+            .coveredSheet(item: $received, onDismiss: finish) { file in
                 OpenVaultFileView(url: file.url, received: true)
             }
         }

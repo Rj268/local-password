@@ -60,7 +60,8 @@ own folder.
   scrypt run. A new face or finger removes the key, and so does a passphrase change; the app
   then asks for the passphrase and says why.
 - **Auto-lock** after leaving the app: immediately, or after 1, 5 (default) or 15 minutes.
-  The app switcher shows a cover instead of the logins.
+  The app switcher shows a cover instead of the logins, also over an open sheet
+  (`coveredSheet` in `Views/PrivacyCover.swift`, used for every sheet).
 - **Copies** stay on the iPhone (no Universal Clipboard) and expire after 30 seconds by
   default; locking clears a copy the app made.
 - **Backups** (Settings → Backups), as on Android: a copy of the vault file before the first

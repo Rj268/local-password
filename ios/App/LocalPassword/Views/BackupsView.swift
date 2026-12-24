@@ -40,7 +40,7 @@ struct BackupsView: View {
         }
         .navigationTitle("Backups")
         .navigationBarTitleDisplayMode(.inline)
-        .sheet(item: $chosen) { backup in
+        .coveredSheet(item: $chosen) { backup in
             NavigationStack {
                 Form {
                     Section {

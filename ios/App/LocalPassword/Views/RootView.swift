@@ -15,13 +15,11 @@ struct RootView: View {
             case .unlocked:
                 MainTabView()
             }
-            if model.hidesContent {
-                PrivacyCover()
-            }
         }
+        .coveredWhileAway()
         // The app's own green for switches, buttons and the strength bar, not the iPhone's bright system green.
         .tint(Color.accentColor)
-        .sheet(item: $model.openedFile) { picked in
+        .coveredSheet(item: $model.openedFile) { picked in
             OpenVaultFileView(url: picked.url, replacing: model.screen != .welcome)
         }
         .onChange(of: model.screen) { _, screen in
@@ -59,19 +57,6 @@ struct MainTabView: View {
             SettingsView(inTab: true)
                 .tabItem { Label("Settings", systemImage: "gear") }
                 .tag(AppModel.Tab.settings)
-        }
-    }
-}
-
-/// Shown in the app switcher, so the logins are not in the snapshot.
-struct PrivacyCover: View {
-    var body: some View {
-        ZStack {
-            Color(.systemBackground).ignoresSafeArea()
-            Image(systemName: "lock.fill")
-                .font(.system(size: 48))
-                .foregroundStyle(.secondary)
-                .accessibilityLabel("Local Password")
         }
     }
 }

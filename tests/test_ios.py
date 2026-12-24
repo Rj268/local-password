@@ -64,6 +64,17 @@ class IosTests(unittest.TestCase):
         self.assertEqual(len(defined), len(set(defined)))
         self.assertLessEqual(set(re.findall(r"\b[0-9A-F]{24}\b", PROJECT)), set(defined))
 
+    def test_every_sheet_has_the_privacy_cover(self) -> None:
+        # A sheet is drawn above the cover of the view that opens it, so it showed in the app switcher.
+        views = {path.name: path.read_text(encoding="utf-8") for path in (APP / "LocalPassword").rglob("*.swift")}
+        self.assertIn(".coveredWhileAway()", views["RootView.swift"])
+        cover = views.pop("PrivacyCover.swift")
+        self.assertEqual(len(re.findall(r"\bsheet\(", cover)), cover.count("().coveredWhileAway()")
+                         + cover.count("($0).coveredWhileAway()"))
+        for name, source in views.items():
+            with self.subTest(name=name):
+                self.assertNotRegex(source, r"\.(sheet|fullScreenCover|popover)\b", "use coveredSheet")
+
     def test_archive_never_makes_a_certificate(self) -> None:
         # Signing the archive with the App Store Connect key made a certificate on every run.
         archive = (APP / "archive.sh").read_text(encoding="utf-8")
