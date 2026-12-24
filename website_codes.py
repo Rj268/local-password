@@ -307,7 +307,7 @@ def _squeezed(text: str) -> str:
 
 
 def _host_labels(text: str) -> set[str]:
-    """The telling parts of a web address: {"github"} for https://www.github.com/login."""
+    """The telling parts of a web address: {"example"} for www.example.com/login."""
     value = text.strip().lower()
     if not value or any(character.isspace() for character in value):
         return set()

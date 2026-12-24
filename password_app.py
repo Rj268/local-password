@@ -28,6 +28,7 @@ import crash_log
 import desktop_biometrics
 import system_lock
 import store_package
+import setup_links
 import folder_sync
 import system_logins
 import random_password_generator as generator
@@ -37,6 +38,7 @@ from browser_bridge import (
     BridgeServer,
     BrowserSession,
     PasskeyRequest,
+    SetupLink,
     SystemPasskeyRequest,
     running_app_safari_folder,
 )
@@ -97,6 +99,7 @@ from vault_model import (
     utc_now,
     with_changed_password,
 )
+from page_codes import CodesPage
 from page_dashboard import DashboardPage
 from page_generator import GeneratorPage
 from page_settings import IMPORT_REPLACE_RESPONSE, SUPPORT_URL, SettingsPage
@@ -515,8 +518,10 @@ def main() -> None:
         raise SystemExit(1)
 
     instance = InstanceLock(instance_lock_path())
+    link = setup_links.from_arguments(sys.argv[1:])
     if not instance.acquire():
-        show_already_running(Gtk)
+        if link is None or not setup_links.hand_over(link, vault_path().parent):
+            show_already_running(Gtk)
         raise SystemExit(0)
 
     install_styles(Gtk, Gdk)
@@ -533,13 +538,16 @@ def main() -> None:
     GLib.idle_add(window.maybe_check_for_updates)
     window.refresh_system_autofill()
     window.listen_for_app_transfers()
+    if link is not None:
+        # Waits until the questions above are answered.
+        GLib.idle_add(window.open_code_link, link)
     try:
         Gtk.main()
     finally:
         window.stop_browser_bridge()
 
 
-class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, SyncPage):
+class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, CodesPage, SettingsPage, SyncPage):
     """GTK window. Constructed with the Gtk and Gdk modules so import stays light.
 
     Each page's methods live in its own page_*.py class; this class holds what
@@ -1977,6 +1985,9 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
     def _browser_request_from_thread(self, request) -> dict:
         from gi.repository import GLib
 
+        if isinstance(request, SetupLink):
+            GLib.idle_add(self.open_code_link, request.link)
+            return {"ok": True}
         done = threading.Event()
         reply: dict = {"ok": False, "error": "request_failed"}
 
@@ -2021,6 +2032,7 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, SettingsPage, Sync
         item = self._choose_browser_login(origin, candidates)
         if item is None:
             return {"ok": False, "error": "cancelled"}
+        self.copy_code_after_fill(item)
         return {"ok": True, "origin": origin, "username": item.username, "password": item.password}
 
     def _unlock_for_browser(self, message: str, *, force: bool = False) -> tuple[dict | None, bool]:

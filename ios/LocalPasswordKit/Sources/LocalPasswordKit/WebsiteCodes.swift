@@ -373,7 +373,7 @@ public enum WebsiteCodes {
         return String(String.UnicodeScalarView(kept))
     }
 
-    /// The telling parts of a web address: ["github"] for https://www.github.com/login.
+    /// The telling parts of a web address: ["example"] for www.example.com/login.
     private static func hostLabels(_ text: String) -> Set<String> {
         let value = Entries.trim(text).lowercased()
         if value.isEmpty || value.unicodeScalars.contains(where: { $0.properties.isWhitespace }) { return [] }

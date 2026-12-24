@@ -313,7 +313,7 @@ object WebsiteCodes {
         }
     }
 
-    /** The telling parts of a web address: {"github"} for https://www.github.com/login. */
+    /** The telling parts of a web address: {"example"} for www.example.com/login. */
     private fun hostLabels(text: String): Set<String> {
         val value = text.trim().lowercase(Locale.ROOT)
         if (value.isEmpty() || value.any { it.isWhitespace() }) return emptySet()

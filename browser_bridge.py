@@ -82,6 +82,13 @@ class PasskeyRequest:
 
 
 @dataclass(frozen=True)
+class SetupLink:
+    """A website's set-up link, from a second copy of the app that was started to open it (setup_links)."""
+
+    link: str
+
+
+@dataclass(frozen=True)
 class SystemPasskeyRequest:
     """macOS asking, through the AutoFill extension, to create a passkey or sign in with one.
 
@@ -176,11 +183,13 @@ def passkey_origin(value: object) -> str:
     return value
 
 
-def parse_message(message: object, *, system: bool = False) -> str | PasskeyRequest | SystemPasskeyRequest:
+def parse_message(message: object, *, system: bool = False,
+                  links: bool = False) -> str | PasskeyRequest | SystemPasskeyRequest | SetupLink:
     """The origin a fill request asks for, or the passkey request. Raises ValueError otherwise.
 
     Requests from macOS's AutoFill extension (version 3) are accepted only when [system] is
-    set, which only the app group listener does.
+    set, which only the app group listener does. Set-up links (version 4) are accepted only when
+    [links] is set: the app takes them from another copy of itself, never from a browser.
     """
     from browser_native import https_origin
 
@@ -190,6 +199,14 @@ def parse_message(message: object, *, system: bool = False) -> str | PasskeyRequ
         if not system:
             raise ValueError("Unsupported request")
         return _system_request(message)
+    if links and message["version"] == 4 and message.get("action") == "setup-link":
+        from setup_links import is_setup_link
+
+        if set(message) != {"version", "action", "link"} or not isinstance(message["link"], str):
+            raise ValueError("Invalid message")
+        if not is_setup_link(message["link"]):
+            raise ValueError("Invalid link")
+        return SetupLink(message["link"])
     if message["version"] == 2 and message.get("action") in PASSKEY_ACTIONS:
         if set(message) != {"version", "action", "origin", "options"} or not isinstance(message["options"], dict):
             raise ValueError("Invalid message")
@@ -210,8 +227,10 @@ def b64url(data: bytes) -> str:
     return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
 
 
-def message_for(request: str | PasskeyRequest | SystemPasskeyRequest) -> dict:
+def message_for(request: str | PasskeyRequest | SystemPasskeyRequest | SetupLink) -> dict:
     """The message that carries [request]: the inverse of parse_message."""
+    if isinstance(request, SetupLink):
+        return {"version": 4, "action": "setup-link", "link": request.link}
     if isinstance(request, SystemPasskeyRequest):
         message = {"version": 3, "action": request.action, "rp_id": request.rp_id,
                    "client_data_hash": b64url(request.client_data_hash),
@@ -337,9 +356,10 @@ def _encode(message: dict, limit: int) -> bytes:
     return payload
 
 
-def parse_request(payload: bytes, *, system: bool = False) -> str | PasskeyRequest | SystemPasskeyRequest:
+def parse_request(payload: bytes, *, system: bool = False,
+                  links: bool = False) -> str | PasskeyRequest | SystemPasskeyRequest | SetupLink:
     """The canonical HTTPS origin a fill request asks for, or a passkey request. Raises ValueError otherwise."""
-    return parse_message(json.loads(payload), system=system)
+    return parse_message(json.loads(payload), system=system, links=links)
 
 
 def _is_b64url(value: object, *, empty: bool = False) -> bool:
@@ -355,8 +375,10 @@ def _is_credential(value: object) -> bool:
             and isinstance(response.get("clientDataJSON"), str))
 
 
-def check_response(response: object, request: str | PasskeyRequest | SystemPasskeyRequest) -> dict:
+def check_response(response: object, request: str | PasskeyRequest | SystemPasskeyRequest | SetupLink) -> dict:
     """A reply the extension can trust the shape of; anything else becomes request_failed."""
+    if isinstance(request, SetupLink):
+        return {"ok": True} if response == {"ok": True} else {"ok": False, "error": "request_failed"}
     if isinstance(request, SystemPasskeyRequest):
         if isinstance(response, dict) and response.get("ok") is True:
             if request.action == "system-passkey-get":
@@ -544,9 +566,16 @@ class BridgeServer:
             try:
                 if not connection.poll(10):
                     return
-                request = parse_request(connection.recv_bytes(MAX_REQUEST), system=self.system)
+                request = parse_request(connection.recv_bytes(MAX_REQUEST), system=self.system, links=not self.system)
             except Exception:
                 self._send(connection, {"ok": False, "error": "request_failed"})
+                return
+            if isinstance(request, SetupLink):
+                # Answered at once: the app shows the link when no other question is open.
+                try:
+                    self._send(connection, check_response(self.handle(request), request))
+                except Exception:
+                    self._send(connection, {"ok": False, "error": "request_failed"})
                 return
             if not self._busy.acquire(blocking=False):
                 self._send(connection, {"ok": False, "error": "busy"})
@@ -573,7 +602,7 @@ def request_fill(folder: Path, origin: str, wait_seconds: int = REQUEST_SECONDS)
     return request_app(folder, origin, wait_seconds)
 
 
-def request_app(folder: Path, request: str | PasskeyRequest | SystemPasskeyRequest,
+def request_app(folder: Path, request: str | PasskeyRequest | SystemPasskeyRequest | SetupLink,
                 wait_seconds: int = REQUEST_SECONDS) -> dict | None:
     """Hand [request] to the running app. None when no app is listening for this vault."""
     target = address(folder)

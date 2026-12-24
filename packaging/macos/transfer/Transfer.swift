@@ -27,10 +27,17 @@ private let failed: Int32 = 2
 final class LocalPasswordTransferDelegate: NSObject, NSApplicationDelegate {
     let onToken: TokenHandler
     let onQuit: QuitHandler
+    let onLink: TokenHandler
 
-    init(onToken: @escaping TokenHandler, onQuit: @escaping QuitHandler) {
+    init(onToken: @escaping TokenHandler, onQuit: @escaping QuitHandler, onLink: @escaping TokenHandler) {
         self.onToken = onToken
         self.onQuit = onQuit
+        self.onLink = onLink
+    }
+
+    /// A website's set-up link for two-factor sign-in, opened with this app ("Set Up Codes In").
+    func application(_ application: NSApplication, open urls: [URL]) {
+        for url in urls { url.absoluteString.withCString { onLink($0) } }
     }
 
     /// NSApplication ends the process itself, so what closing the window does has to happen first.
@@ -86,11 +93,13 @@ enum Transfer {
 /// but GTK runs its own loop and leaves it out, so without it the app comes to the front and the
 /// token is lost. The delegate is set first: a waiting token can arrive right after.
 @_cdecl("lp_transfer_listen")
-public func transferListen(_ onToken: @escaping TokenHandler, _ onQuit: @escaping QuitHandler) -> Bool {
+public func transferListen(
+    _ onToken: @escaping TokenHandler, _ onQuit: @escaping QuitHandler, _ onLink: @escaping TokenHandler
+) -> Bool {
     MainActor.assumeIsolated {
         let app = NSApplication.shared
         guard app.delegate == nil || app.delegate === Transfer.delegate else { return false }
-        let delegate = LocalPasswordTransferDelegate(onToken: onToken, onQuit: onQuit)
+        let delegate = LocalPasswordTransferDelegate(onToken: onToken, onQuit: onQuit, onLink: onLink)
         let first = Transfer.delegate == nil
         app.delegate = delegate
         Transfer.delegate = delegate

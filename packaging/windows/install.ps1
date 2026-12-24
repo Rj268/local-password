@@ -66,6 +66,13 @@ Remove-Item -LiteralPath (Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\P
 $desktop = [Environment]::GetFolderPath("Desktop")
 Remove-Item -LiteralPath (Join-Path $desktop "Local Password.lnk") -Force
 Remove-Item -LiteralPath "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\LocalPassword" -Recurse -Force
+$links = "HKCU:\Software\Classes\otpauth"
+if ((Get-ItemProperty -LiteralPath "$links\shell\open\command").'(default)' -like "*Programs\Local Password\LocalPassword.exe*") {
+    Remove-Item -LiteralPath $links -Recurse -Force
+}
+Remove-Item -LiteralPath "HKCU:\Software\Classes\LocalPassword.SetupLink" -Recurse -Force
+Remove-ItemProperty -LiteralPath "HKCU:\Software\RegisteredApplications" -Name "Local Password" -Force
+Remove-Item -LiteralPath "HKCU:\Software\LocalPassword" -Recurse -Force
 Get-Process -Name LocalPassword -ErrorAction SilentlyContinue | Stop-Process -Force
 Start-Sleep -Milliseconds 400
 if (Test-Path -LiteralPath $dest) {
@@ -103,6 +110,29 @@ Set-ItemProperty -LiteralPath $reg -Name UninstallString -Value "powershell.exe 
 Set-ItemProperty -LiteralPath $reg -Name EstimatedSize -Value $sizeKb -Type DWord
 Set-ItemProperty -LiteralPath $reg -Name NoModify -Value 1 -Type DWord
 Set-ItemProperty -LiteralPath $reg -Name NoRepair -Value 1 -Type DWord
+
+# Websites' set-up links for two-factor sign-in (otpauth://...). Windows then offers Local Password
+# for them, also under Settings, Default apps. Another app that has the links already keeps them.
+function Set-LinkClass([string]$Path) {
+    New-Item -Path "$Path\shell\open\command" -Force | Out-Null
+    Set-Item -LiteralPath $Path -Value "URL:Two-factor sign-in set-up link"
+    Set-ItemProperty -LiteralPath $Path -Name "URL Protocol" -Value ""
+    Set-Item -LiteralPath "$Path\shell\open\command" -Value "`"$exe`" `"%1`""
+}
+Set-LinkClass "HKCU:\Software\Classes\LocalPassword.SetupLink"
+if (-not (Test-Path -LiteralPath "HKCU:\Software\Classes\otpauth")) {
+    Set-LinkClass "HKCU:\Software\Classes\otpauth"
+}
+$capabilities = "HKCU:\Software\LocalPassword\Capabilities"
+New-Item -Path "$capabilities\URLAssociations" -Force | Out-Null
+Set-ItemProperty -LiteralPath $capabilities -Name ApplicationName -Value "Local Password"
+Set-ItemProperty -LiteralPath $capabilities -Name ApplicationDescription -Value "An offline password manager"
+Set-ItemProperty -LiteralPath $capabilities -Name ApplicationIcon -Value $iconLocation
+Set-ItemProperty -LiteralPath "$capabilities\URLAssociations" -Name otpauth -Value "LocalPassword.SetupLink"
+if (-not (Test-Path -LiteralPath "HKCU:\Software\RegisteredApplications")) {
+    New-Item -Path "HKCU:\Software\RegisteredApplications" -Force | Out-Null
+}
+Set-ItemProperty -LiteralPath "HKCU:\Software\RegisteredApplications" -Name "Local Password" -Value "Software\LocalPassword\Capabilities"
 
 Write-Host "Local Password is installed."
 Write-Host "Open it from the Start menu, or from the desktop icon."
