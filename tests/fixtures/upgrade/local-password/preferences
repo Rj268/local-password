@@ -8,3 +8,7 @@ crash_diagnostics=0
 activity_log=0
 last_copy=
 setup_hidden=0
+list_in_system=1
+passphrase_unlocks=0
+biometric_reminder_shown=0
+lock_on_sleep=1
