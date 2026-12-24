@@ -300,7 +300,7 @@ class FolderSyncTests(unittest.TestCase):
         self.assertNotIn("Bank", later.copy.deleted)
 
     def test_a_copy_from_a_newer_version_is_not_read(self):
-        raw = sync.encode_copy(sync.DeviceCopy("e" * 16, _stamp(1), {}, {})).replace(b'"version": 1', b'"version": 3')
+        raw = sync.encode_copy(sync.DeviceCopy("e" * 16, _stamp(1), {}, {})).replace(b'"version": 1', b'"version": 4')
         (self.folder / sync.file_name("e" * 16)).write_bytes(password_app.seal_bytes(self.material, raw))
         with self.assertRaisesRegex(ValueError, "newer version"):
             sync.decode_copy(raw)

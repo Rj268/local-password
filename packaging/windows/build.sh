@@ -88,6 +88,8 @@ MSYS2_ARG_CONV_EXCL='*' python -m PyInstaller --noconfirm --windowed --onedir --
   --hidden-import vault_checkup \
   --hidden-import store_package \
   --hidden-import totp \
+  --hidden-import sign_in \
+  --hidden-import website_codes \
   --hidden-import recovery_words \
   --hidden-import passkeys \
   --hidden-import passkey_signing \

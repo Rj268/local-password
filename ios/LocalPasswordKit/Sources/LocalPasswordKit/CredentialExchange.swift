@@ -318,7 +318,7 @@ public enum CredentialExchange {
                 }
             }
             let password = basics.first.map { fieldValue($0, "password") } ?? ""
-            if password.isEmpty && savedKeys.isEmpty {
+            if password.isEmpty && savedKeys.isEmpty && codes.prefix(1).allSatisfy({ storedTotp($0).isEmpty }) {
                 let reason = !basics.isEmpty || !keys.isEmpty ? skipNoPassword : skipNothingToKeep
                 skipped.append(SkippedItem(title: title, reason: reason, detail: ""))
                 continue

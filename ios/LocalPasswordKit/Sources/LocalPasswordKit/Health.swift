@@ -15,7 +15,7 @@ public enum RecoveryWords {
         item.extras[kindKey] == .string(kind)
     }
 
-    /// True for an entry with a password: not recovery words, not a passkey-only login.
+    /// True for an entry with a password: not recovery words, not a login with only a passkey or a code.
     public static func holdsPassword(_ item: SavedPassword) -> Bool {
         !item.password.isEmpty && !isRecoveryWords(item)
     }

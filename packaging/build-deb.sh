@@ -57,6 +57,8 @@ install -m 0644 \
   "$ROOT/vault_checkup.py" \
   "$ROOT/store_package.py" \
   "$ROOT/totp.py" \
+  "$ROOT/sign_in.py" \
+  "$ROOT/website_codes.py" \
   "$ROOT/recovery_words.py" \
   "$ROOT/passkeys.py" \
   "$ROOT/passkey_signing.py" \

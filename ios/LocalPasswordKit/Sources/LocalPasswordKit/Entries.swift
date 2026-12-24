@@ -51,9 +51,11 @@ public struct SavedPassword: Equatable {
 /// points, as the computer does.
 public enum Entries {
     public static let maxPasswordHistory = 5
-    /// The plaintext version written normally, and the one written when a login has only a passkey.
+    /// The plaintext version written normally, and the ones written when a login has only a passkey
+    /// or only a website code.
     public static let plaintextVersion: Int64 = 2
     public static let passkeyPlaintextVersion: Int64 = 3
+    public static let codePlaintextVersion: Int64 = 4
     static let knownKeys: Set<String> = [
         "name", "password", "username", "url", "notes", "category", "favorite", "archived",
         "created", "modified", "history", "last_used",
@@ -153,9 +155,9 @@ public enum Entries {
         return password
     }
 
-    /// The password as saved: empty only for a login that has a passkey instead.
+    /// The password as saved: empty only for a login that has a passkey or a website code instead.
     static func storedPassword(_ item: SavedPassword) throws -> String {
-        if item.password.isEmpty && Passkeys.hasPasskeys(item.extras) { return "" }
+        if item.password.isEmpty && SignIn.needsNoPassword(item.extras) { return "" }
         return try passwordLine(item.password)
     }
 
@@ -182,7 +184,7 @@ public enum Entries {
 
     // MARK: Reading
 
-    /// The entries of a decrypted payload: {"version": 2 or 3, "entries": [...], "meta": {...}},
+    /// The entries of a decrypted payload: {"version": 2 to 4, "entries": [...], "meta": {...}},
     /// written from 1.37.0, or the bare list earlier releases wrote.
     public static func entriesArray(_ value: JSONValue) throws -> [JSONValue] {
         switch value {
@@ -191,7 +193,7 @@ public enum Entries {
         case .object(let wrapper):
             guard case .int(let version) = wrapper["version"] else { throw VaultError.damaged }
             if version < plaintextVersion { throw VaultError.damaged }
-            if version > passkeyPlaintextVersion { throw VaultError.newerVault }
+            if version > codePlaintextVersion { throw VaultError.newerVault }
             if let meta = wrapper["meta"], meta.objectValue == nil { throw VaultError.damaged }
             guard let entries = wrapper["entries"]?.arrayValue else { throw VaultError.damaged }
             return entries
@@ -267,18 +269,14 @@ public enum Entries {
         return object
     }
 
-    /// {"version": 2, "entries": [...], "meta": {}}, or version 3 when a login has only a passkey.
+    /// {"version": 2, "entries": [...], "meta": {}}, or version 3 when a login has only a passkey
+    /// and 4 when one has only a website code.
     public static func encode(_ items: [SavedPassword]) throws -> Data {
-        var entries: [JSONValue] = []
-        var passkeyOnly = false
-        for item in items {
-            let object = try json(for: item)
-            if Passkeys.entryIsPasskeyOnly(object) { passkeyOnly = true }
-            entries.append(.object(object))
-        }
+        let entries = try items.map { try json(for: $0) }
+        let version = [plaintextVersion, passkeyPlaintextVersion, codePlaintextVersion][SignIn.fileLevel(entries)]
         let wrapper: JSONValue = .object([
-            "version": .int(passkeyOnly ? passkeyPlaintextVersion : plaintextVersion),
-            "entries": .array(entries),
+            "version": .int(version),
+            "entries": .array(entries.map { .object($0) }),
             "meta": .object([:]),
         ])
         return try wrapper.encoded()

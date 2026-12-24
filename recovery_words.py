@@ -27,12 +27,12 @@ def is_recovery_words(item) -> bool:
 
 
 def holds_password(item) -> bool:
-    """True for an entry with a password: not recovery words, not a passkey-only login."""
+    """True for an entry with a password: not recovery words, not a login with only a passkey or a code."""
     return bool(item.password) and not is_recovery_words(item)
 
 
 def password_entries(items: list) -> list:
-    """Entries that hold a password, leaving out recovery words and passkey-only logins."""
+    """Entries that hold a password, leaving out recovery words and logins with no password."""
     return [item for item in items if holds_password(item)]
 
 

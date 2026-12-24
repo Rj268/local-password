@@ -327,7 +327,7 @@ object CredentialExchange {
                 }
             }
             val password = basics.firstOrNull()?.let { fieldValue(it, "password") }.orEmpty()
-            if (password.isEmpty() && savedKeys.isEmpty()) {
+            if (password.isEmpty() && savedKeys.isEmpty() && codes.take(1).all { storedTotp(it).isEmpty() }) {
                 val reason = if (basics.isNotEmpty() || keys.isNotEmpty()) SKIP_NO_PASSWORD else SKIP_NOTHING_TO_KEEP
                 skipped += SkippedItem(title, reason)
                 continue

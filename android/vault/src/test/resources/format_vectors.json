@@ -396,12 +396,20 @@
     {
       "plaintext": "{\"version\": 3, \"entries\": [{\"name\": \"Forum\", \"password\": \"\", \"passkeys\": [{\"credential_id\": \"x\"}]}]}",
       "outcome": "damaged",
-      "why": "an empty password needs a valid passkey"
+      "why": "an empty password needs a valid passkey or a code"
     },
     {
-      "plaintext": "{\"version\": 4, \"entries\": []}",
+      "plaintext": "{\"version\": 5, \"entries\": []}",
       "outcome": "newer",
       "why": "a version this reader does not know"
+    },
+    {
+      "plaintext": "{\"version\": 4, \"entries\": [{\"name\": \"A\", \"password\": \"\", \"totp\": \"JBSWY3DPEHPK3PXP\"}]}",
+      "outcome": "opens",
+      "names": [
+        "A"
+      ],
+      "why": "version 4, written when a login has only a website code (1.40.0)"
     },
     {
       "plaintext": "{\"version\": 1, \"entries\": []}",

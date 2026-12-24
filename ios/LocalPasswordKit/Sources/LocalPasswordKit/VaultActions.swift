@@ -77,7 +77,7 @@ public enum VaultActions {
                 report.added += 1
                 continue
             }
-            if merged[slot].password == item.password {
+            if merged[slot].password == item.password && !SignIn.codesClash(merged[slot], item) {
                 merged[slot] = mergeMatching(merged[slot], item)
                 report.matched += 1
                 continue
@@ -298,7 +298,8 @@ public enum VaultActions {
                 row[key] = index < cells.count ? cells[index] : ""
             }
             let password = cell(row, passwordKeys)
-            if password.isEmpty {
+            let code = importedTotp(cell(row, totpKeys))
+            if password.isEmpty && (code[Totp.key]?.stringValue).flatMap({ try? Totp.parse($0) }) == nil {
                 skipped.append(SkippedRow(row: number, reason: SkippedRow.noPassword))
                 continue
             }
@@ -324,7 +325,7 @@ public enum VaultActions {
                 entry = try Entries.normalize(SavedPassword(
                     name: label, password: password, username: cell(row, usernameKeys),
                     url: cell(row, urlKeys), notes: cell(row, notesKeys), category: cell(row, categoryKeys),
-                    created: now, modified: now, extras: importedTotp(cell(row, totpKeys))))
+                    created: now, modified: now, extras: code))
             } catch let error as VaultError {
                 skipped.append(SkippedRow(row: number, reason: SkippedRow.invalidField, detail: error.message))
                 continue

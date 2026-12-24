@@ -5956,6 +5956,36 @@
           }
         }
       }
+    },
+    "That QR code is not for two-factor sign-in. Scan the one the site shows when you turn it on." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ese código QR no es para el inicio de sesión en dos pasos. Escanea el que muestra el sitio cuando lo activas."
+          }
+        }
+      }
+    },
+    "That Google Authenticator QR code could not be read. Show it again there and scan it once more." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo leer ese código QR de Google Authenticator. Muéstralo de nuevo allí y escanéalo otra vez."
+          }
+        }
+      }
+    },
+    "This site uses counter-based codes, which Local Password does not support." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este sitio usa códigos basados en contador, que Local Password no admite."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
