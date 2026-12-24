@@ -33,6 +33,13 @@ public enum Generator {
         }
     }()
 
+    /// The word list's licence and source, to show in the app.
+    public static let wordlistNotice: String = {
+        guard let url = Bundle.module.url(forResource: "eff_large_wordlist.LICENSE", withExtension: "txt"),
+              let text = try? String(contentsOf: url, encoding: .utf8) else { return "" }
+        return text
+    }()
+
     public static let vocabulary: Set<String> = Set(wordlist)
 
     /// The characters to draw from. Letters can be limited to one case, and ambiguous or

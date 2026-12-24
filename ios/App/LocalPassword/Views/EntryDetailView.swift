@@ -303,7 +303,7 @@ struct EntryDetailView: View {
         }
         field("Last used") {
             if item.lastUsed.isEmpty {
-                Text("Not used yet")
+                Text("Not used yet").accessibilityIdentifier("notUsedYet")
             } else {
                 Text(verbatim: Self.day(item.lastUsed))
             }
@@ -332,7 +332,7 @@ struct EntryDetailView: View {
     }
 
     private func copy(_ value: String) {
-        model.copy(value)
+        model.copy(value, from: name)
         let seconds = model.clipboardSeconds
         copied = seconds > 0
             ? String(localized: "Copied. It is cleared from the clipboard after \(seconds) seconds.")

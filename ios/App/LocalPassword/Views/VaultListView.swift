@@ -352,7 +352,7 @@ struct VaultListView: View {
             .swipeActions(edge: .leading) {
                 if RecoveryWords.holdsPassword(item) {
                     Button {
-                        model.copy(item.password)
+                        model.copy(item.password, from: item.name)
                     } label: {
                         Label("Copy password", systemImage: "doc.on.doc")
                     }

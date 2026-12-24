@@ -66,6 +66,7 @@ struct SendVaultView: View {
                 try? await Task.sleep(nanoseconds: 300_000_000)
                 if started.sent {
                     model.recordCopy()
+                    Diagnostics.shared.note(.sendVault)
                     status = String(localized: "Sent. The other device opens it with this vault's passphrase or recovery key.")
                     return
                 }
@@ -136,7 +137,7 @@ struct ReceiveVaultView: View {
             }
             .interactiveDismissDisabled(working)
             .sheet(item: $received, onDismiss: finish) { file in
-                OpenVaultFileView(url: file.url, replacing: replacing)
+                OpenVaultFileView(url: file.url, replacing: replacing, received: true)
             }
         }
     }

@@ -35,8 +35,8 @@ The app and its extension share the vault through an App Group container
 (`group.app.localpassword`), so the extension can fill without the app open; a
 vault kept in the app's own folder before is moved there once. The Face ID key
 is in the same group's keychain. The extension unlocks the vault itself, with
-Face ID or the passphrase, only reads it, and keeps nothing unlocked after it
-closes. While the vault is unlocked, the app gives iOS a list of each login's
+Face ID or the passphrase, and keeps nothing unlocked after it closes. It writes to the
+vault only to save a new passkey and to note when a login or passkey was last used. While the vault is unlocked, the app gives iOS a list of each login's
 domain and username and each passkey's account name and IDs
 (`SystemLogins` in the kit, `SystemLoginStore` in the app), never a password or
 key, so Safari offers them by name above the keyboard and in the passkey sheet.
@@ -72,6 +72,14 @@ own folder.
   the logins with a new passphrase, a new recovery key and a new data key, as on the other
   apps. Backups sealed like the old file are deleted so the old passphrase opens nothing, and
   Face ID unlock is turned off because it held the old data key.
+
+- **Last used:** copying from a login, filling it with AutoFill or signing in with its passkey
+  stamps the time (`LastUse.swift`), never the modified time. Copies are saved with the next
+  change, when the app locks or is left, or within a minute; AutoFill saves at once.
+- **Diagnostics** (Settings, off by default), with the same activity events and counts as the
+  other apps (`Diagnostics.swift`). Crash records come from MetricKit, which describes a crash
+  the next time the app opens; only the kind of crash, the versions and the positions in the
+  code are kept, in the app's own folder, left out of backups.
 
 ## Getting a vault onto the iPhone
 

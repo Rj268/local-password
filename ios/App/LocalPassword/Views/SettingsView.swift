@@ -29,6 +29,11 @@ struct SettingsView: View {
     @State private var sendingToApp = false
     @State private var turnOffSecret = ""
     @State private var deleting = false
+    @State private var supportCopied = false
+    @State private var diagnosticsFile: DiagnosticsDocument?
+    @State private var exportingDiagnostics = false
+    @State private var diagnosticsMessage: String?
+    @AppStorage(Appearance.key) private var appearance = Appearance.system
 
     var body: some View {
         @Bindable var model = model
@@ -51,6 +56,15 @@ struct SettingsView: View {
                     Text("Unlock and lock")
                 } footer: {
                     MessageText(text: model.notice, isError: false)
+                }
+                Section("Appearance") {
+                    Picker("Appearance", selection: $appearance) {
+                        Text("Light").tag(Appearance.light)
+                        Text("Dark").tag(Appearance.dark)
+                        Text("System").tag(Appearance.system)
+                    }
+                    .pickerStyle(.segmented)
+                    .accessibilityIdentifier("appearance")
                 }
                 Section {
                     Picker("Clear copied text after", selection: $model.clipboardSeconds) {
@@ -140,6 +154,7 @@ struct SettingsView: View {
                                 importMessage = error.displayText
                             }
                         }
+                    NavigationLink("How to export from another password manager") { ImportHelpView() }
                     Button("Export as CSV") { confirmCsvExport = true }
                         .disabled(model.items.isEmpty)
                         .fileExporter(isPresented: $exportingCsv, document: csvDocument, contentType: .commaSeparatedText,
@@ -203,20 +218,30 @@ struct SettingsView: View {
                 } footer: {
                     Text("Copies the encrypted vault to or from another device on the same Wi-Fi, using a 6-digit pairing code. The passphrase is never sent.")
                 }
+                diagnosticsSection
                 Section {
                     LabeledContent("Version", value: appVersion)
+                    Button(supportCopied ? "Copied" : "Copy support info") {
+                        model.copy(supportInfo)
+                        supportCopied = true
+                    }
                     Text("Local Password has no account and no server. It does not send your logins anywhere.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
+                    Link("User guide", destination: URL(string: "https://github.com/Rj268/local-password/blob/main/USER_GUIDE.md")!)
                     Link("Source code and help", destination: URL(string: "https://localpassword.org/")!)
                     Link("Report a problem", destination: URL(string: "https://github.com/Rj268/local-password/issues/new/choose")!)
                     ShareLink(item: websiteAddress) {
                         Label("Tell a friend", systemImage: "square.and.arrow.up")
                     }
+                    NavigationLink("Third-party licenses") { LicensesView() }
                 } header: {
                     Text("About")
                 } footer: {
-                    Text("Links open in your browser. Tell a friend shares the website address only. The app sends nothing.")
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Links open in your browser. Tell a friend shares the website address only. The app sends nothing.")
+                        Text("Passphrases use the EFF large wordlist (CC BY 3.0 US). The EFF does not endorse this project.")
+                    }
                 }
                 Section {
                     Button("Lock now") {
@@ -308,6 +333,54 @@ struct SettingsView: View {
                 Text("The CSV file is plain text. Anyone who opens it can read every password. The spreadsheet version stops formulas from running, but other password managers may keep the extra apostrophes.")
             }
         }
+    }
+
+    private var diagnosticsSection: some View {
+        let diagnostics = Diagnostics.shared
+        return Section {
+            Toggle("Record crash diagnostics", isOn: Binding(
+                get: { diagnostics.recordsCrashes }, set: { diagnostics.setRecordsCrashes($0) }
+            ))
+            if diagnostics.recordsCrashes {
+                Text("Crashes recorded: \(diagnostics.crashCount)").foregroundStyle(.secondary)
+            }
+            Toggle("Keep an activity log", isOn: Binding(
+                get: { diagnostics.logsActivity }, set: { diagnostics.setLogsActivity($0) }
+            ))
+            if diagnostics.logsActivity {
+                Text("Events recorded: \(diagnostics.eventCount)").foregroundStyle(.secondary)
+            }
+            if diagnostics.recordsCrashes || diagnostics.logsActivity {
+                Button("Export diagnostics") {
+                    diagnosticsFile = DiagnosticsDocument(text: diagnostics.exportText())
+                    exportingDiagnostics = true
+                }
+                .fileExporter(isPresented: $exportingDiagnostics, document: diagnosticsFile, contentType: .json,
+                              defaultFilename: "Local Password diagnostics.json") { result in
+                    diagnosticsMessage = switch result {
+                    case .success: String(localized: "Diagnostics exported. Read the file before you share it.")
+                    case .failure: String(localized: "Could not write the diagnostics file.")
+                    }
+                    diagnosticsFile = nil
+                }
+            }
+        } header: {
+            Text("Diagnostics")
+        } footer: {
+            VStack(alignment: .leading, spacing: 4) {
+                LearnMore(summary: Text("Both are off unless you turn them on. Nothing is sent, and no vault contents are recorded.")) {
+                    Text("Crash diagnostics record only where a crash happened in the app's code: the kind of crash, the app and iOS versions, and the positions in the code. Never the error text or passwords. iOS describes a crash the next time the app opens.")
+                    Text("The activity log notes when each sync, import and vault transfer happened and how many logins it added, changed, removed, renamed or skipped. Never names, usernames, addresses or passwords.")
+                    Text("Export them yourself to attach them to a bug report. Turning a switch off deletes what it recorded.")
+                }
+                MessageText(text: diagnosticsMessage, isError: false)
+            }
+        }
+    }
+
+    /// One line for a bug report: the app and iOS versions, nothing about this iPhone's owner.
+    private var supportInfo: String {
+        "Local Password \(appVersion) (\(UIDevice.current.systemName) \(UIDevice.current.systemVersion))"
     }
 
     private func sendToApp() {

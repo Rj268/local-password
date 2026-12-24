@@ -50,7 +50,9 @@ final class GeneratorTests: XCTestCase {
             XCTAssertEqual(Set(passphrase.split(separator: " ")).count, 4, passphrase)
             XCTAssertNil(PassphrasePolicy.problem(passphrase), passphrase)
         }
-        let joined = try Generator.passphrase(wordCount: 5, separator: "-", capitalize: true)
+        // The list has four words with a hyphen of their own, such as "yo-yo".
+        let plain = Generator.wordlist.filter { !$0.contains("-") }
+        let joined = try Generator.passphrase(wordCount: 5, separator: "-", capitalize: true, words: plain)
         let parts = joined.split(separator: "-")
         XCTAssertEqual(parts.count, 5)
         XCTAssertTrue(parts.allSatisfy { $0.first!.isUppercase })
