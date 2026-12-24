@@ -102,6 +102,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
 
     fun reviewHealth(reason: HealthReview) {
         resetVaultFilters()
+        codesOnly = false
         needsAttentionOnly = true
         healthReview = reason
     }
@@ -266,6 +267,17 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     var favoritesOnly by mutableStateOf(false)
     var archivedOnly by mutableStateOf(false)
     var needsAttentionOnly by mutableStateOf(false)
+
+    /** The Codes view: only logins with a website code, with their current codes. */
+    var codesOnly by mutableStateOf(false)
+    var codeStep by mutableStateOf<CodeStep?>(null)
+        internal set
+    var codeProblem by mutableStateOf("")
+        internal set
+
+    /** A code from a set-up link or picture that waits for the vault to be unlocked. */
+    var waitingCode by mutableStateOf<CodeScan?>(null)
+        internal set
     var healthReview by mutableStateOf(HealthReview.ALL)
 
     /** Breach counts by password SHA-1 from checks the person ran; forgotten when the vault locks. */
@@ -665,6 +677,8 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
         historyFor = null
         editing = null
         addingWords = false
+        codeStep = null
+        codeProblem = ""
         askUnlock = false
         askNewPassphrase = false
         pendingCsvItems = null

@@ -160,4 +160,13 @@ class WebsiteCodesTest {
         val both = Vault.mergeWithReport(listOf(codeOnly()), listOf(codeOnly(code = other))).first
         assertEquals(listOf("Forum" to key, "Forum (imported)" to other), both.map { it.name to Totp.text(it) })
     }
+
+    @Test
+    fun aPictureWithSeveralCodesGivesTheOneForSignIn() {
+        val link = "otpauth://totp/Shop:sam?secret=$key&issuer=Shop"
+        assertEquals("Shop", (WebsiteCodes.pick(listOf("WIFI:S:home;;", "https://example.com", link)) as CodeSetup).issuer)
+        val counter = "otpauth://hotp/Shop?secret=$key&counter=1"
+        assertTrue(assertThrows<VaultException> { WebsiteCodes.pick(listOf(counter, "https://example.com")) }.message!!.contains("counter"))
+        assertTrue(assertThrows<VaultException> { WebsiteCodes.pick(listOf(key)) }.message!!.contains("not for two-factor"))
+    }
 }

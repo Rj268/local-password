@@ -134,7 +134,7 @@ jobs:
           permissions=$("$aapt2" dump permissions "$apk" \
             | sed -n "s/^uses-permission: name='android\.permission\.\([A-Z_]*\)'.*/\1/p" | sort | tr '\n' ' ')
           echo "Permissions: $permissions"
-          if [ "$permissions" != "ACCESS_WIFI_STATE CHANGE_WIFI_MULTICAST_STATE INTERNET USE_BIOMETRIC USE_FINGERPRINT " ]; then
+          if [ "$permissions" != "ACCESS_WIFI_STATE CAMERA CHANGE_WIFI_MULTICAST_STATE INTERNET USE_BIOMETRIC USE_FINGERPRINT " ]; then
             echo "::error::The release app asks for permissions the privacy policy does not describe: $permissions"
             exit 1
           fi

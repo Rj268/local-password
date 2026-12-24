@@ -48,8 +48,10 @@ class PrivacyPolicyTests(unittest.TestCase):
         manifest = text("android/app/src/main/AndroidManifest.xml")
         permissions = set(re.findall(r'<uses-permission android:name="android\.permission\.(\w+)"', manifest))
         self.assertEqual(
-            permissions, {"INTERNET", "ACCESS_WIFI_STATE", "CHANGE_WIFI_MULTICAST_STATE", "USE_BIOMETRIC"}
+            permissions, {"INTERNET", "ACCESS_WIFI_STATE", "CHANGE_WIFI_MULTICAST_STATE", "USE_BIOMETRIC", "CAMERA"}
         )
+        for policy in ("PRIVACY.md", "android/app/src/main/assets/privacy-android.txt"):
+            self.assertIn("camera is used only while", text(policy))
         sources = [
             *(ROOT / "android/app/src/main/java").rglob("*.kt"),
             *(ROOT / "android/vault/src/main/kotlin").rglob("*.kt"),

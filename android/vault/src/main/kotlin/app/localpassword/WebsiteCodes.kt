@@ -136,6 +136,22 @@ object WebsiteCodes {
         return labelled(Totp.clean(value))
     }
 
+    /**
+     * The code to add among the texts of a picture's QR codes. A picture may hold other codes,
+     * but only a link says what it is for. Throws VaultException when none is for two-factor sign-in.
+     */
+    fun pick(texts: List<String>): CodeScan {
+        var problem: VaultException? = null
+        for (text in texts.filter { "://" in it }) {
+            try {
+                return read(text)
+            } catch (exc: VaultException) {
+                problem = problem ?: exc
+            }
+        }
+        throw problem ?: notACode()
+    }
+
     /** The names in an otpauth link that [Totp.clean] has accepted. */
     private fun labelled(link: String): CodeSetup {
         val rest = link.substring(LINK_PREFIX.length).substringBefore('#')

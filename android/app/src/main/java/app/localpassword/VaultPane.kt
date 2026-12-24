@@ -3,10 +3,8 @@
 package app.localpassword
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -17,7 +15,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -83,7 +80,7 @@ private fun VaultList(model: PasswordModel, onImportCsv: () -> Unit) {
         onValueChange = { model.savedQuery = it },
         modifier = Modifier.fillMaxWidth(),
         singleLine = true,
-        label = { Text(stringResource(R.string.search_vault)) },
+        label = { Text(stringResource(if (model.codesOnly) R.string.search_codes else R.string.search_vault)) },
         placeholder = { Text(stringResource(R.string.name_username_website_notes_or_category)) },
         trailingIcon = {
             if (model.savedQuery.isNotEmpty()) {
@@ -112,9 +109,27 @@ private fun VaultList(model: PasswordModel, onImportCsv: () -> Unit) {
                 )
             }
         )
+        FilterChip(
+            selected = model.codesOnly,
+            onClick = { model.codesOnly = !model.codesOnly },
+            label = { Text(stringResource(R.string.codes)) },
+            leadingIcon = if (model.codesOnly) {
+                { Text("✓", Modifier.clearAndSetSemantics { }) }
+            } else {
+                null
+            }
+        )
         Box {
             FilterChip(selected = showMore, onClick = { showMore = true }, label = { Text(stringResource(R.string.more)) })
             DropdownMenu(expanded = showMore, onDismissRequest = { showMore = false }) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.scan_a_qr_code)) },
+                    enabled = !model.busy,
+                    onClick = {
+                        showMore = false
+                        model.startAddingCode()
+                    }
+                )
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.add_recovery_words)) },
                     enabled = !model.busy,
@@ -207,7 +222,10 @@ private fun VaultList(model: PasswordModel, onImportCsv: () -> Unit) {
             }
         )
     }
-    if (matches.isEmpty()) {
+    val noCodes = model.codesOnly && model.saved.none { !it.archived && SignIn.hasCode(it.extras) }
+    if (noCodes) {
+        Text(stringResource(R.string.no_codes_yet))
+    } else if (matches.isEmpty()) {
         Text(
             if (model.saved.isEmpty()) {
                 stringResource(
@@ -222,9 +240,20 @@ private fun VaultList(model: PasswordModel, onImportCsv: () -> Unit) {
             TextButton(onClick = model::resetVaultFilters) { Text(stringResource(R.string.clear_search_and_filters)) }
         }
     }
+    val now = if (model.codesOnly) rememberSeconds() else 0L
     Column {
         matches.forEachIndexed { index, item ->
             if (index > 0) HorizontalDivider(color = colors.outlineVariant)
+            if (model.codesOnly) {
+                CodeRow(
+                    item,
+                    now,
+                    enabled = !model.busy,
+                    onCopy = { model.copyCode(item) },
+                    onOpen = { model.openEntry(item.name) }
+                )
+                return@forEachIndexed
+            }
             CredentialRow(
                 item,
                 enabled = !model.busy,
@@ -233,10 +262,12 @@ private fun VaultList(model: PasswordModel, onImportCsv: () -> Unit) {
             )
         }
     }
+    if (model.codesOnly) {
+        OutlinedButton(onClick = model::startAddingCode, enabled = !model.busy, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.scan_a_qr_code))
+        }
+    }
 }
-
-/** The login's first letter or digit, upper-cased, for the round badge in each row. */
-private fun badgeLetter(name: String): String = name.firstOrNull { it.isLetterOrDigit() }?.uppercase() ?: "•"
 
 @Composable
 private fun CredentialRow(item: SavedPassword, enabled: Boolean, onOpen: () -> Unit, onFavorite: () -> Unit) {
@@ -255,17 +286,7 @@ private fun CredentialRow(item: SavedPassword, enabled: Boolean, onOpen: () -> U
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(AppSpacing.medium)
     ) {
-        Box(
-            modifier = Modifier.size(36.dp).clip(CircleShape).background(colors.primaryContainer),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                badgeLetter(item.name),
-                style = MaterialTheme.typography.titleSmall,
-                color = colors.onPrimaryContainer,
-                modifier = Modifier.clearAndSetSemantics { }
-            )
-        }
+        LetterBadge(item.name)
         Column(Modifier.weight(1f)) {
             Text(item.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val subtitle = listOf(

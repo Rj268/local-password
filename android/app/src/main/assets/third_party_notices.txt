@@ -20,7 +20,15 @@ Apache License, Version 2.0 (full text at the end):
   androidx.credentials:credentials
   androidx.credentials.providerevents:providerevents
   androidx.credentials.providerevents:providerevents-play-services
+  androidx.camera:camera-camera2
+  androidx.camera:camera-lifecycle
+  androidx.camera:camera-view
   Source: https://android.googlesource.com/platform/frameworks/support
+- ZXing (com.google.zxing:core), used to read QR codes. Copyright ZXing authors.
+  Source: https://github.com/zxing/zxing
+- Guava (com.google.guava:guava) and Dagger (com.google.dagger:dagger), required by
+  the AndroidX camera libraries. Copyright The Guava Authors and The Dagger Authors.
+  Source: https://github.com/google/guava and https://github.com/google/dagger
 - Kotlin reflection library (org.jetbrains.kotlin:kotlin-reflect), required by
   the AndroidX credential transfer library.
   Copyright JetBrains s.r.o. and Kotlin Programming Language contributors.
