@@ -96,7 +96,7 @@ final class WalkthroughTests: AppTestCase {
         XCUIDevice.shared.press(.home)
         app.activate()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: wait))
-        XCTAssertTrue(app.images["Local Password"].waitForNonExistence(withTimeout: wait),
+        XCTAssertTrue(app.images["Local Password"].waitForNonExistence(timeout: wait),
                       "The privacy cover stayed after coming back.")
     }
 }
