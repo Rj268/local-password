@@ -4,7 +4,7 @@
     python3 tools/check_mac_transfer.py build/LocalPasswordTransfer.bundle
 
 Uses only Python's own modules. No other password manager takes part. It checks what can break without one: the library loads,
-macOS's delegate call brings the import token to Python, and a made-up token and a send without
+macOS's delegate calls bring the import token and a set-up link to Python, and a made-up token and a send without
 a chosen app are answered as failures instead of crashing or never answering.
 """
 
@@ -44,7 +44,8 @@ def main(bundle: Path) -> None:
     with objc.pool():
         app = objc.send(objc.cls("NSApplication"), "sharedApplication")
         tokens: list[str] = []
-        expect(transfer.listen(tokens.append, lambda: None), "the library is the application's delegate")
+        links: list[str] = []
+        expect(transfer.listen(tokens.append, lambda: None, links.append), "the library is the application's delegate")
         # GTK does not finish launching, and without that macOS's events never reach the delegate.
         event = [int.from_bytes(code, "big") for code in (b"aevt", b"odoc")]
         handler, context = ctypes.c_void_p(), ctypes.c_void_p()
@@ -74,6 +75,12 @@ def main(bundle: Path) -> None:
 
         expect(not hand_over("app.localpassword.other") and not tokens, "another activity is left alone")
         expect(hand_over("ASCredentialExchangeActivity") and tokens == [token], "the import token reaches Python")
+
+        link = "otpauth://totp/Example:sam?secret=JBSWY3DPEHPK3PXP&issuer=Example"
+        url = objc.send(objc.cls("NSURL"), "URLWithString:", objc.string(link), argtypes=[ctypes.c_void_p])
+        urls = objc.send(objc.cls("NSArray"), "arrayWithObject:", url, argtypes=[ctypes.c_void_p])
+        objc.send(delegate, "application:openURLs:", app, urls, restype=None, argtypes=[ctypes.c_void_p] * 2)
+        expect(links == [link], "a website's set-up link reaches Python")
 
     answers: list[tuple[int, str]] = []
     transfer.receive(token, lambda *reply: answers.append(reply))
