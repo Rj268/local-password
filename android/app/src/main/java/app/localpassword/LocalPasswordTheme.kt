@@ -40,6 +40,10 @@ internal val EmeraldLight = lightColorScheme(
     error = Color(0xFFBA1A1A), onError = Color.White
 )
 
+/** For a code about to change: the desktop app's warning colours. */
+internal val CodeEndingLight = Color(0xFF8A4B08)
+internal val CodeEndingDark = Color(0xFFE0A070)
+
 object AppSpacing {
     val small = 8.dp
     val medium = 12.dp

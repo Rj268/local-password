@@ -150,6 +150,8 @@ public enum FolderSync {
     public static let version: Int64 = 1
     /// Written instead of 1 only when a copy has a login with a passkey and no password.
     public static let passkeyVersion: Int64 = 2
+    /// Written when a copy holds a login with only a website code (docs/WEBSITE_CODES.md).
+    public static let codeVersion: Int64 = 3
     public static let maxSyncFile = 32 * 1024 * 1024
     public static let deletionDays = 180
     public static let maxClockSkewMinutes = 10
@@ -295,7 +297,7 @@ public enum FolderSync {
             let lastUsed = ([winner.lastUsed] + losers.map(\.lastUsed)).reduce("") { Ordering.later($0, $1) }
             let extras = Passkeys.withMerged(winner.extras, versions: ranked.map(\.entry))
             // Its last passkeys were deleted on different devices: nothing is left to sign in with.
-            if winner.password.isEmpty && !Passkeys.hasPasskeys(extras) { continue }
+            if winner.password.isEmpty && !SignIn.needsNoPassword(extras) { continue }
             var merged = winner
             merged.history = mergeHistory(winner: winner, losers: losers, replacedAt: stamp)
             merged.lastUsed = lastUsed
@@ -415,13 +417,13 @@ public enum FolderSync {
     // MARK: The file
 
     public static func encode(_ copy: DeviceCopy) throws -> [UInt8] {
-        let passkeyOnly = copy.entries.contains { Passkeys.entryIsPasskeyOnly($0.entry) }
+        let written = [version, passkeyVersion, codeVersion][SignIn.fileLevel(copy.entries.map { $0.entry })]
         let deleted = copy.deleted.sorted { left, right in
             left.value != right.value ? Ordering.less(right.value, left.value) : Ordering.less(right.key, left.key)
         }
         var fields: [String: JSONValue] = [
             "format": .string(format),
-            "version": .int(passkeyOnly ? passkeyVersion : version),
+            "version": .int(written),
             "device": .string(copy.device),
             "written": .string(copy.written),
             "entries": .array(copy.entries.map { .object(["changed": .string($0.stamp), "entry": .object($0.entry)]) }),
@@ -440,7 +442,7 @@ public enum FolderSync {
         let damaged = VaultError.invalid("A synced copy is damaged.")
         guard let data = try? JSONValue.parse(Data(raw)).objectValue else { throw damaged }
         guard data["format"] == .string(format) else { throw damaged }
-        guard data["version"] == .int(version) || data["version"] == .int(passkeyVersion) else {
+        guard [version, passkeyVersion, codeVersion].contains(where: { data["version"] == .int($0) }) else {
             throw VaultError.invalid("A synced copy was made by a newer version of Local Password. Update this device.")
         }
         guard let device = data["device"]?.stringValue, let written = data["written"]?.stringValue,

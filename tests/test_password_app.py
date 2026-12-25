@@ -1501,7 +1501,7 @@ class DesktopMirrorTests(unittest.TestCase):
         row = self.window._saved_detail_row(item)
         after = totp.totp_code(totp.parse_totp(key))[0]
         texts = [child.get_text() for child in _gtk_descendants(row) if isinstance(child, self.gtk.Label)]
-        shown = [text for text in texts if text.startswith("One-time code")]
+        shown = [text for text in texts if ", changes in " in text]
         self.assertEqual(len(shown), 1)
         self.assertTrue(any(totp.grouped_code(code) in shown[0] for code in (before, after)), shown)
         button = next(
@@ -1518,7 +1518,7 @@ class DesktopMirrorTests(unittest.TestCase):
         row = self.window._saved_detail_row(password_app.SavedPassword("Site", "secret", extras={"totp": "nope"}))
         texts = [child.get_text() for child in _gtk_descendants(row) if isinstance(child, self.gtk.Label)]
         self.assertTrue(any("could not be read" in text for text in texts))
-        self.assertFalse(any(text.startswith("One-time code") for text in texts))
+        self.assertFalse(any(", changes in " in text for text in texts))
         row.destroy()
 
     def test_slider_and_switches_control_generated_passwords(self):

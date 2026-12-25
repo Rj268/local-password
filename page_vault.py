@@ -9,7 +9,9 @@ from breach_check import BreachResults, breach_warning_for, check_breaches, fetc
 from generation import strong_replacement_password
 from i18n import _, ngettext
 from passkeys import has_passkeys, is_passkey_only, passkeys_of, without_passkey
+from page_codes import LIST_WIDTH, seconds_text
 from recovery_words import KIND_KEY, RECOVERY_WORDS, clean_words, is_recovery_words, numbered, password_entries, word_list
+from sign_in import has_code, is_code_only, needs_no_password
 from totp import MAX_TOTP_LENGTH, TOTP_KEY, clean_totp, entry_totp, grouped_code, totp_code
 from ui_common import PASSPHRASE_LOSS_WARNING, label_control, set_accessible_name
 from vault_entries import (
@@ -136,6 +138,8 @@ class VaultPage:
         more_box = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=6)
         for setter in (more_box.set_margin_top, more_box.set_margin_bottom, more_box.set_margin_start, more_box.set_margin_end):
             setter(8)
+        self.more_add_code_button = self._add_code_button()
+        more_box.pack_start(self.more_add_code_button, False, False, 0)
         more_box.pack_start(self.add_words_button, False, False, 0)
         more_box.pack_start(self.check_breaches_button, False, False, 0)
         more_box.show_all()
@@ -144,7 +148,7 @@ class VaultPage:
         self.saved_more_button = gtk.MenuButton(label=_("More"))
         self.saved_more_button.get_style_context().add_class("secondary")
         self.saved_more_button.set_popover(more_popover)
-        for button in (self.add_words_button, self.check_breaches_button):
+        for button in (self.more_add_code_button, self.add_words_button, self.check_breaches_button):
             button.connect("clicked", lambda *_args: more_popover.popdown())
         saved_actions.pack_start(self.saved_more_button, False, False, 0)
         heading_row.pack_end(saved_actions, False, False, 0)
@@ -160,7 +164,12 @@ class VaultPage:
         self.find_entry.set_placeholder_text(_("Search name, username, URL, notes, category"))
         self.find_entry.connect("changed", self._on_search_changed)
         set_accessible_name(self.find_entry, _("Search logins"))
-        page.pack_start(self.find_entry, False, False, 0)
+        # Codes sits beside the search, so the filters below keep to one line.
+        find_row = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=8)
+        find_row.pack_start(self.find_entry, True, True, 0)
+        find_row.pack_start(self._build_codes_chip(), False, False, 0)
+        page.pack_start(find_row, False, False, 0)
+        self.find_row = find_row
 
         # Filters wrap onto a second line in a narrow window.
         filter_row = gtk.FlowBox()
@@ -214,6 +223,10 @@ class VaultPage:
         self.clear_search_button.hide()
         self.clear_search_button.connect("clicked", self.on_clear_search)
         message_row.pack_start(self.clear_search_button, False, False, 0)
+        # In the message row for an empty Codes view; otherwise the button is under the list.
+        self.first_code_button = self._add_code_button()
+        self.first_code_button.set_no_show_all(True)
+        message_row.pack_start(self.first_code_button, False, False, 0)
         self.undo_remove_button = gtk.Button(label=_("Undo"))
         self.undo_remove_button.get_style_context().add_class("secondary")
         self.undo_remove_button.set_no_show_all(True)
@@ -248,9 +261,10 @@ class VaultPage:
         self.saved_scroll.set_vexpand(True)
         list_scroll = gtk.ScrolledWindow()
         list_scroll.set_policy(gtk.PolicyType.NEVER, gtk.PolicyType.AUTOMATIC)
-        list_scroll.set_size_request(270, -1)
+        list_scroll.set_size_request(LIST_WIDTH, -1)
         list_scroll.get_style_context().add_class("login-list")
         list_scroll.add(self.saved_box)
+        self.list_scroll = list_scroll
         self.saved_scroll.pack_start(list_scroll, False, False, 0)
         self.saved_detail = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=0)
         detail_scroll = gtk.ScrolledWindow()
@@ -344,11 +358,13 @@ class VaultPage:
         query = self.find_entry.get_text()
         self.vault_health.hide()
         self.import_panel.hide()
+        self.first_code_button.hide()
+        codes_only = self.codes_only.get_active()
         if self.locked and self.vault_key is None:
             self.expanded_entries.clear()
             self._saved_view_key = None
             self._saved_row_limit = SAVED_PAGE_SIZE
-            self.find_entry.hide()
+            self.find_row.hide()
             self.filter_row.hide()
             self.sort_row.hide()
             self.saved_actions_row.hide()
@@ -362,7 +378,7 @@ class VaultPage:
             )
             self.manager_message.show()
             return
-        self.find_entry.show()
+        self.find_row.show()
         self.filter_row.show()
         self.sort_row.show()
         self.saved_actions_row.show()
@@ -384,7 +400,7 @@ class VaultPage:
         favorites_only = view == "favorites"
         archived_only = view == "archived"
         attention_only = self.needs_attention_only.get_active()
-        view_key = (query, category, view, attention_only, self.saved_sort_mode)
+        view_key = (query, category, view, attention_only, codes_only, self.saved_sort_mode)
         if view_key != self._saved_view_key:
             self._saved_view_key = view_key
             self._saved_row_limit = SAVED_PAGE_SIZE
@@ -394,6 +410,7 @@ class VaultPage:
             item
             for item in pool
             if entry_matches(item, query)
+            and (not codes_only or (has_code(item.extras) and not is_recovery_words(item)))
             and (not favorites_only or item.favorite)
             and (not attention_only or pool_health.needs_attention(item))
             and (category == "all" or item.category == category)
@@ -428,7 +445,15 @@ class VaultPage:
         self.saved_heading.show()
         if not matches:
             self.saved_scroll.hide()
-            if archived_only:
+            if codes_only and not any(has_code(item.extras) for item in pool):
+                self.manager_message.set_text(
+                    _("No codes yet. When a website offers two-factor sign-in with an authenticator app, "
+                    "add its QR code here and Local Password shows the codes.")
+                )
+                self.first_code_button.show()
+            elif codes_only:
+                self.manager_message.set_text(_("No code matches that search."))
+            elif archived_only:
                 self.manager_message.set_text(_("No archived password matches that search."))
             elif attention_only:
                 self.manager_message.set_text(_("No login needs attention for that filter."))
@@ -452,6 +477,7 @@ class VaultPage:
         for item in shown:
             self.saved_box.pack_start(self._saved_row(item), False, False, 0)
         self._pack_show_more_button()
+        self._pack_add_code_button()
         self.saved_box.show_all()
         self._show_saved_detail(chosen)
 
@@ -466,6 +492,13 @@ class VaultPage:
         button.connect("clicked", self.on_show_more_saved)
         self.saved_box.pack_start(button, False, False, 0)
 
+    def _pack_add_code_button(self) -> None:
+        if self.codes_only.get_active() and not self._saved_more:
+            button = self._add_code_button()
+            button.set_halign(self.gtk.Align.START)
+            button.set_margin_top(6)
+            self.saved_box.pack_start(button, False, False, 0)
+
     def on_show_more_saved(self, button) -> None:
         self.saved_box.remove(button)
         page, self._saved_more = self._saved_more[:SAVED_PAGE_SIZE], self._saved_more[SAVED_PAGE_SIZE:]
@@ -473,6 +506,7 @@ class VaultPage:
         for item in page:
             self.saved_box.pack_start(self._saved_row(item), False, False, 0)
         self._pack_show_more_button()
+        self._pack_add_code_button()
         self.saved_box.show_all()
 
     def _menu_action(self, menu, label: str, callback) -> None:
@@ -484,15 +518,15 @@ class VaultPage:
         gtk = self.gtk
         menu = gtk.Menu()
         words = is_recovery_words(item)
-        passkey_only = not words and is_passkey_only(item)
-        if with_replace and not words and not passkey_only:
+        no_password = not words and (is_passkey_only(item) or is_code_only(item))
+        if with_replace and not words and not no_password:
             # Replace sits in the row only when the login needs a new password.
             self._menu_action(
                 menu,
                 _("Replace password"),
                 lambda *_args, entry=item: self.on_replace_password(entry),
             )
-        login_text = "" if words or passkey_only else login_copy_text(item)
+        login_text = "" if words or no_password else login_copy_text(item)
         if login_text:
             self._menu_action(
                 menu,
@@ -501,7 +535,7 @@ class VaultPage:
                     entry, text
                 ),
             )
-        if (login_text or passkey_only) and item.username.strip():
+        if (login_text or no_password) and item.username.strip():
             self._menu_action(
                 menu,
                 _("Copy username"),
@@ -519,7 +553,7 @@ class VaultPage:
                     _("Open URL"),
                     lambda *_args, entry=item: self.on_open_url(entry),
                 )
-        if not words and not passkey_only:
+        if not words and not no_password:
             self._menu_action(
                 menu,
                 _("Check breach"),
@@ -541,7 +575,7 @@ class VaultPage:
             _("Unarchive") if item.archived else _("Archive"),
             lambda *_args, entry=item: self.on_toggle_archived(entry),
         )
-        if not passkey_only:
+        if words or not is_passkey_only(item):
             self._menu_action(
                 menu,
                 _("Duplicate"),
@@ -590,14 +624,26 @@ class VaultPage:
             detail.get_style_context().add_class("caption")
             text.pack_start(detail, False, False, 0)
         line.pack_start(text, True, True, 0)
-        if item.favorite:
+        codes_only = self.codes_only.get_active()
+        if codes_only:
+            line.pack_end(self._code_cell(item), False, False, 0)
+        elif item.favorite:
             star = gtk.Label(label="★")
             star.get_style_context().add_class("row-star")
             set_accessible_name(star, _("Favorite"))
             line.pack_end(star, False, False, 0)
         row.add(line)
-        set_accessible_name(row, _("View details for {name}").format(name=item.name))
-        row.connect("clicked", lambda *_args, entry=item: self._choose_saved(entry))
+        if codes_only:
+            set_accessible_name(row, _("Copy one-time code for {name}").format(name=item.name))
+        else:
+            set_accessible_name(row, _("View details for {name}").format(name=item.name))
+
+        def chosen(*_args) -> None:
+            self._choose_saved(item)
+            if codes_only:
+                self._copy_code_from_row(item)
+
+        row.connect("clicked", chosen)
         self._saved_row_buttons[item.name] = row
         return row
 
@@ -676,6 +722,7 @@ class VaultPage:
                 shown_value = gtk.Label(label=value, xalign=0)
                 shown_value.set_selectable(True)
                 shown_value.set_line_wrap(True)
+                shown_value.set_line_wrap_mode(2)  # Pango.WrapMode.WORD_CHAR: an email has no spaces.
                 label_control(key, shown_value)
             else:
                 shown_value = value
@@ -705,9 +752,13 @@ class VaultPage:
         if item.category:
             add_field(_("Category"), item.category)
         passkey_only = not words and is_passkey_only(item)
-        shown = item.name in self.revealed_names and not passkey_only
+        code_only = not words and is_code_only(item)
+        no_password = passkey_only or code_only
+        shown = item.name in self.revealed_names and not no_password
         if passkey_only:
             add_field(_("Password"), _("None. This login signs in with a passkey."))
+        elif code_only:
+            add_field(_("Password"), _("None. This login only has a website code. Use Edit to add a password."))
         elif words and shown:
             add_field(_("Recovery words"), self._numbered_words(item.password))
         else:
@@ -728,6 +779,12 @@ class VaultPage:
                 )
             else:
                 add_field(_("Password"), secret)
+        otp = None if words else entry_totp(item.extras)
+        if otp is not None:
+            code_label = gtk.Label(xalign=0)
+            code_label.get_style_context().add_class("code-line")
+            add_field(_("Code"), code_label)
+            self._keep_code_current(code_label, otp)
         created = display_date(item.created)
         changed = display_date(item.modified)
         used = display_date(item.last_used)
@@ -761,7 +818,6 @@ class VaultPage:
         if not words:
             for passkey in passkeys_of(item.extras):
                 text.pack_start(self._passkey_row(item, passkey), False, False, 0)
-        otp = None if words else entry_totp(item.extras)
         if otp is None and not words and entry_totp_text(item):
             unreadable = gtk.Label(
                 label=_("The two-factor key could not be read. Use Edit to fix or clear it."), xalign=0
@@ -772,12 +828,9 @@ class VaultPage:
             text.pack_start(unreadable, False, False, 0)
         text.set_hexpand(True)
         # One row of actions under the details. In a narrow window the last ones move to a
-        # second row (see _fit_detail_actions), so the window never has to grow to fit them.
+        # next row (see _fit_detail_actions), so the window never has to grow to fit them.
         actions = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=8)
-        action_lines = (
-            gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=8),
-            gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=8),
-        )
+        action_lines = [gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=8) for _line in range(3)]
         for line in action_lines:
             actions.pack_start(line, False, False, 0)
         action_buttons = []
@@ -821,14 +874,10 @@ class VaultPage:
             (more, _("Manage {name}").format(name=item.name)),
         ):
             set_accessible_name(button, spoken)
-        if not passkey_only:
+        if not no_password:
             action_buttons.append(copy)
             action_buttons.append(show)
         if otp is not None:
-            code_label = gtk.Label(xalign=0)
-            code_label.set_halign(gtk.Align.START)
-            code_label.get_style_context().add_class("hint")
-            text.pack_start(code_label, False, False, 0)
             copy_code = gtk.Button(label=_("Copy code"))
             copy_code.get_style_context().add_class("secondary")
             set_accessible_name(copy_code, _("Copy one-time code for {name}").format(name=item.name))
@@ -836,10 +885,18 @@ class VaultPage:
                 "clicked",
                 lambda *_args, entry=item, config=otp: self.on_copy_saved_secret(entry, totp_code(config)[0]),
             )
-            action_buttons.append(copy_code)
-            self._keep_code_current(code_label, otp)
+            if code_only or self.codes_only.get_active():
+                # The code is what the user came for: its button is the main one.
+                for button in (copy, replace_btn):
+                    button.get_style_context().remove_class("primary")
+                    button.get_style_context().add_class("secondary")
+                copy_code.get_style_context().remove_class("secondary")
+                copy_code.get_style_context().add_class("primary")
+                action_buttons.insert(0, copy_code)
+            else:
+                action_buttons.append(copy_code)
         action_buttons.append(edit)
-        if not words and not passkey_only and needs_replacing:
+        if not words and not no_password and needs_replacing:
             action_buttons.append(replace_btn)
         action_buttons.append(more)
         for button in action_buttons:
@@ -864,22 +921,26 @@ class VaultPage:
         self._fit_actions_source = GLib.idle_add(self._fit_detail_actions)
 
     def _fit_detail_actions(self) -> bool:
-        """Keep the detail buttons on one row when they fit; otherwise move the last ones down."""
+        """Keep the detail buttons on one row when they fit; otherwise move the last ones to the rows below."""
         self._fit_actions_source = 0
         actions = getattr(self, "_detail_actions", None)
         width = getattr(self, "_detail_width", 0)
         if actions is None or width <= 0:
             return False
-        (first, second), buttons = actions
+        lines, buttons = actions
         room = width - 2 * 20 - 2  # the pane's margins and border
-        used = 0
-        for index, button in enumerate(buttons):
-            used += button.get_preferred_width()[1] + (8 if index else 0)
-            wanted = first if used <= room or index == 0 else second
+        line = used = 0
+        for button in buttons:
+            wide = button.get_preferred_width()[1]
+            if used and used + 8 + wide > room and line < len(lines) - 1:
+                line, used = line + 1, 0
+            used += wide + (8 if used else 0)
+            wanted = lines[line]
             if button.get_parent() is not wanted:
                 button.get_parent().remove(button)
                 wanted.pack_start(button, False, False, 0)
-        second.set_visible(bool(second.get_children()))
+        for box in lines[1:]:
+            box.set_visible(bool(box.get_children()))
         return False
 
     def _passkey_row(self, item: SavedPassword, passkey: dict):
@@ -926,7 +987,7 @@ class VaultPage:
             self.status.set_text(_("That passkey is gone."))
             self._refresh_saved_rows()
             return
-        last = not current.password and len(passkeys_of(current.extras)) == 1
+        last = not current.password and not has_code(current.extras) and len(passkeys_of(current.extras)) == 1
         if not self._confirm_delete_passkey(current, passkey, removes_login=last):
             return
         if last:
@@ -994,22 +1055,15 @@ class VaultPage:
 
     def _keep_code_current(self, label, config) -> None:
         """Show the entry's one-time code and refresh it every second while the label is on screen."""
-        from gi.repository import GLib
 
-        def show() -> bool:
+        def show() -> None:
             code, left = totp_code(config)
             label.set_text(
-                ngettext(
-                    "One-time code {code}, changes in {left} second",
-                    "One-time code {code}, changes in {left} seconds",
-                    left,
-                ).format(code=grouped_code(code), left=left)
+                _("{code}, changes in {seconds}").format(code=grouped_code(code), seconds=seconds_text(left))
             )
-            return True
 
         show()
-        source = GLib.timeout_add_seconds(1, show)
-        label.connect("destroy", lambda *_args: GLib.source_remove(source))
+        self._every_second(label, show)
 
     def _say(self, message: str) -> None:
         """Show a message in the status bar and, on the Vault page, above the list too."""
@@ -1760,6 +1814,10 @@ class VaultPage:
             passkey_hint.set_line_wrap(True)
             passkey_hint.get_style_context().add_class("hint")
             content.pack_start(passkey_hint, False, False, 0)
+        if is_code_only(item):
+            code_hint = gtk.Label(label=_("Optional: this login has a website code."), xalign=0)
+            code_hint.get_style_context().add_class("hint")
+            content.pack_start(code_hint, False, False, 0)
         totp_entry = field(_("Two-factor key (TOTP)"), entry_totp_text(item), password=True)
         totp_entry.set_max_length(MAX_TOTP_LENGTH)
         totp_hint = gtk.Label(
@@ -1806,17 +1864,17 @@ class VaultPage:
             notes = buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), False)
             try:
                 raw_password = password_entry.get_text()
-                if require_password and not raw_password.strip():
-                    raise ValueError(_("Enter a password to save."))
                 extras = dict(item.extras)
                 totp_text = clean_totp(totp_entry.get_text())
                 if totp_text:
                     extras[TOTP_KEY] = totp_text
                 else:
                     extras.pop(TOTP_KEY, None)
+                if not raw_password.strip() and (require_password or item.password) and not needs_no_password(extras):
+                    raise ValueError(_("Enter a password to save."))
                 edited = SavedPassword(
                     clean_name(name_entry.get_text()),
-                    raw_password if not raw_password and has_passkeys(extras) else _password_line(raw_password),
+                    raw_password if not raw_password and needs_no_password(extras) else _password_line(raw_password),
                     username=clean_username(username_entry.get_text()),
                     url=clean_url(url_entry.get_text()),
                     notes=clean_notes(notes),

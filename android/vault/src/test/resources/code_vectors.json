@@ -1,0 +1,910 @@
+{
+  "_comment": "Made by tools/make_code_vectors.py. The keys are made up.",
+  "read": [
+    {
+      "why": "a site's usual link",
+      "text": "otpauth://totp/GitHub:alexmorgan-dev?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=GitHub",
+      "expect": {
+        "setup": {
+          "stored": "otpauth://totp/GitHub:alexmorgan-dev?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=GitHub",
+          "issuer": "GitHub",
+          "account": "alexmorgan-dev"
+        }
+      }
+    },
+    {
+      "why": "the colon may be escaped",
+      "text": "otpauth://totp/GitHub%3Aalexmorgan-dev?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=GitHub",
+      "expect": {
+        "setup": {
+          "stored": "otpauth://totp/GitHub%3Aalexmorgan-dev?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=GitHub",
+          "issuer": "GitHub",
+          "account": "alexmorgan-dev"
+        }
+      }
+    },
+    {
+      "why": "the site's name only in the label, with a space",
+      "text": "otpauth://totp/Example%20Co:%20alex%40example.com?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
+      "expect": {
+        "setup": {
+          "stored": "otpauth://totp/Example%20Co:%20alex%40example.com?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
+          "issuer": "Example Co",
+          "account": "alex@example.com"
+        }
+      }
+    },
+    {
+      "why": "a plus sign is a space in the issuer",
+      "text": "otpauth://totp/alex@example.com?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=Example+Co",
+      "expect": {
+        "setup": {
+          "stored": "otpauth://totp/alex@example.com?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=Example+Co",
+          "issuer": "Example Co",
+          "account": "alex@example.com"
+        }
+      }
+    },
+    {
+      "why": "the issuer wins over the label",
+      "text": "otpauth://totp/Old:alex@example.com?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=New%20Name",
+      "expect": {
+        "setup": {
+          "stored": "otpauth://totp/Old:alex@example.com?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=New%20Name",
+          "issuer": "New Name",
+          "account": "alex@example.com"
+        }
+      }
+    },
+    {
+      "why": "a plus sign stays in the account, and there may be no site name",
+      "text": "otpauth://totp/alex+two@example.com?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
+      "expect": {
+        "setup": {
+          "stored": "otpauth://totp/alex+two@example.com?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
+          "issuer": "",
+          "account": "alex+two@example.com"
+        }
+      }
+    },
+    {
+      "why": "no names at all",
+      "text": "otpauth://totp/?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
+      "expect": {
+        "setup": {
+          "stored": "otpauth://totp/?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
+          "issuer": "",
+          "account": ""
+        }
+      }
+    },
+    {
+      "why": "no label at all",
+      "text": "otpauth://totp?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
+      "expect": {
+        "setup": {
+          "stored": "otpauth://totp?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
+          "issuer": "",
+          "account": ""
+        }
+      }
+    },
+    {
+      "why": "upper case, and other settings",
+      "text": "OTPAUTH://TOTP/Bank:alex?SECRET=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&ISSUER=Bank&DIGITS=8&PERIOD=60&ALGORITHM=SHA256",
+      "expect": {
+        "setup": {
+          "stored": "OTPAUTH://TOTP/Bank:alex?SECRET=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&ISSUER=Bank&DIGITS=8&PERIOD=60&ALGORITHM=SHA256",
+          "issuer": "Bank",
+          "account": "alex"
+        }
+      }
+    },
+    {
+      "why": "line breaks and control characters become spaces",
+      "text": "otpauth://totp/Two%0ALines:alex%00?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
+      "expect": {
+        "setup": {
+          "stored": "otpauth://totp/Two%0ALines:alex%00?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
+          "issuer": "Two Lines",
+          "account": "alex"
+        }
+      }
+    },
+    {
+      "why": "accents",
+      "text": "otpauth://totp/Caf%C3%A9:mar%C3%ADa?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
+      "expect": {
+        "setup": {
+          "stored": "otpauth://totp/Caf%C3%A9:mar%C3%ADa?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
+          "issuer": "Café",
+          "account": "maría"
+        }
+      }
+    },
+    {
+      "why": "a long name is cut",
+      "text": "otpauth://totp/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn:aaaaaaaaaa?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
+      "expect": {
+        "setup": {
+          "stored": "otpauth://totp/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn:aaaaaaaaaa?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
+          "issuer": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+          "account": "aaaaaaaaaa"
+        }
+      }
+    },
+    {
+      "why": "broken escapes are kept as written",
+      "text": "otpauth://totp/50%25%ZZ:alex%?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=100%",
+      "expect": {
+        "setup": {
+          "stored": "otpauth://totp/50%25%ZZ:alex%?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=100%",
+          "issuer": "100%",
+          "account": "alex%"
+        }
+      }
+    },
+    {
+      "why": "bytes that are not text",
+      "text": "otpauth://totp/A%FFB:alex?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
+      "expect": {
+        "setup": {
+          "stored": "otpauth://totp/A%FFB:alex?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
+          "issuer": "A�B",
+          "account": "alex"
+        }
+      }
+    },
+    {
+      "why": "a typed key",
+      "text": "  jbswy3dpehpk3pxpjbswy3dpehpk3pxp ",
+      "expect": {
+        "setup": {
+          "stored": "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
+          "issuer": "",
+          "account": ""
+        }
+      }
+    },
+    {
+      "why": "a typed key in groups",
+      "text": "jbsw y3dp-ehpk 3pxp",
+      "expect": {
+        "setup": {
+          "stored": "JBSWY3DPEHPK3PXP",
+          "issuer": "",
+          "account": ""
+        }
+      }
+    },
+    {
+      "why": "nothing",
+      "text": "",
+      "expect": {
+        "error": "That QR code is not for two-factor sign-in. Scan the one the site shows when you turn it on."
+      }
+    },
+    {
+      "why": "a web address",
+      "text": "https://example.com",
+      "expect": {
+        "error": "That QR code is not for two-factor sign-in. Scan the one the site shows when you turn it on."
+      }
+    },
+    {
+      "why": "a Wi-Fi QR code",
+      "text": "WIFI:S:home;T:WPA;P:secret;;",
+      "expect": {
+        "error": "That QR code is not for two-factor sign-in. Scan the one the site shows when you turn it on."
+      }
+    },
+    {
+      "why": "a passkey QR code",
+      "text": "FIDO:/13086400838107303667332719012595115747821895775708323189557153075146383351399743589971313508078026948312026786722471666005727649643501784024544726574771401798171307406596245",
+      "expect": {
+        "error": "That QR code is not for two-factor sign-in. Scan the one the site shows when you turn it on."
+      }
+    },
+    {
+      "why": "counter-based",
+      "text": "otpauth://hotp/Bank:alex?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&counter=0",
+      "expect": {
+        "error": "This site uses counter-based codes, which Local Password does not support."
+      }
+    },
+    {
+      "why": "a link without a key",
+      "text": "otpauth://totp/Bank:alex?issuer=Bank",
+      "expect": {
+        "error": "That two-factor key was not recognized. Paste the setup key or the otpauth:// link the site shows."
+      }
+    },
+    {
+      "why": "five digits",
+      "text": "otpauth://totp/Bank:alex?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&digits=5",
+      "expect": {
+        "error": "That two-factor key was not recognized. Paste the setup key or the otpauth:// link the site shows."
+      }
+    },
+    {
+      "why": "too long to keep",
+      "text": "otpauth://totp/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
+      "expect": {
+        "error": "That two-factor key was not recognized. Paste the setup key or the otpauth:// link the site shows."
+      }
+    },
+    {
+      "why": "Google Authenticator, one code",
+      "text": "otpauth-migration://offline?data=CjsKFEhlbGxvId6tvu9IZWxsbyHerb7vEhVHaXRIdWI6YWxleG1vcmdhbi1kZXYaBkdpdEh1YiABKAEwAhABGAEgACjSCQ%3D%3D",
+      "expect": {
+        "export": {
+          "setups": [
+            {
+              "stored": "otpauth://totp/GitHub:alexmorgan-dev?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=GitHub",
+              "issuer": "GitHub",
+              "account": "alexmorgan-dev"
+            }
+          ],
+          "skipped": 0,
+          "batch_id": 1234,
+          "index": 0,
+          "size": 1
+        }
+      }
+    },
+    {
+      "why": "Google Authenticator, the second of two QR codes",
+      "text": "otpauth-migration://offline?data=CjsKFEhlbGxvId6tvu9IZWxsbyHerb7vEhVHaXRIdWI6YWxleG1vcmdhbi1kZXYaBkdpdEh1YiABKAEwAgo1ChQxMjM0NTY3ODkwMTIzNDU2Nzg5MBIQYWxleEBleGFtcGxlLmNvbRoFRW1haWwgASgBMAIKLgoUYWJjZGVmZ2hpamtsbW5vcHFyc3QSEEJhbms6YWxleC5tb3JnYW4gASgBMAIQARgCIAEos%2F%2F%2F%2F%2F%2F%2F%2F%2F%2F%2FAQ%3D%3D",
+      "expect": {
+        "export": {
+          "setups": [
+            {
+              "stored": "otpauth://totp/GitHub:alexmorgan-dev?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=GitHub",
+              "issuer": "GitHub",
+              "account": "alexmorgan-dev"
+            },
+            {
+              "stored": "otpauth://totp/Email:alex@example.com?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=Email",
+              "issuer": "Email",
+              "account": "alex@example.com"
+            },
+            {
+              "stored": "otpauth://totp/Bank:alex.morgan?secret=MFRGGZDFMZTWQ2LKNNWG23TPOBYXE43U&issuer=Bank",
+              "issuer": "Bank",
+              "account": "alex.morgan"
+            }
+          ],
+          "skipped": 0,
+          "batch_id": -77,
+          "index": 1,
+          "size": 2
+        }
+      }
+    },
+    {
+      "why": "eight digits and SHA256",
+      "text": "otpauth-migration://offline?data=Ci0KFEhlbGxvId6tvu9IZWxsbyHerb7vEglCYW5rOmFsZXgaBEJhbmsgAigCMAIQARgBIAAo0gk%3D",
+      "expect": {
+        "export": {
+          "setups": [
+            {
+              "stored": "otpauth://totp/Bank:alex?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&algorithm=SHA256&digits=8&issuer=Bank",
+              "issuer": "Bank",
+              "account": "alex"
+            }
+          ],
+          "skipped": 0,
+          "batch_id": 1234,
+          "index": 0,
+          "size": 1
+        }
+      }
+    },
+    {
+      "why": "unspecified settings are the usual ones",
+      "text": "otpauth-migration://offline?data=CigKFEhlbGxvId6tvu9IZWxsbyHerb7vEgRhbGV4GgRCYW5rIAAoADAAEAEYASAAKNIJ",
+      "expect": {
+        "export": {
+          "setups": [
+            {
+              "stored": "otpauth://totp/Bank:alex?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=Bank",
+              "issuer": "Bank",
+              "account": "alex"
+            }
+          ],
+          "skipped": 0,
+          "batch_id": 1234,
+          "index": 0,
+          "size": 1
+        }
+      }
+    },
+    {
+      "why": "counter-based and MD5 codes are left out and counted",
+      "text": "otpauth-migration://offline?data=CjsKFEhlbGxvId6tvu9IZWxsbyHerb7vEhVHaXRIdWI6YWxleG1vcmdhbi1kZXYaBkdpdEh1YiABKAEwAgooChRIZWxsbyHerb7vSGVsbG8h3q2%2B7xIEYWxleBoEQmFuayABKAEwAQooChRIZWxsbyHerb7vSGVsbG8h3q2%2B7xIEYWxleBoEQmFuayAEKAEwAhABGAEgACjSCQ%3D%3D",
+      "expect": {
+        "export": {
+          "setups": [
+            {
+              "stored": "otpauth://totp/GitHub:alexmorgan-dev?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=GitHub",
+              "issuer": "GitHub",
+              "account": "alexmorgan-dev"
+            }
+          ],
+          "skipped": 2,
+          "batch_id": 1234,
+          "index": 0,
+          "size": 1
+        }
+      }
+    },
+    {
+      "why": "a key too short to be safe is left out",
+      "text": "otpauth-migration://offline?data=Ch0KCUhlbGxvId6tvhIEYWxleBoEQmFuayABKAEwAhABGAEgACjSCQ%3D%3D",
+      "expect": {
+        "export": {
+          "setups": [],
+          "skipped": 1,
+          "batch_id": 1234,
+          "index": 0,
+          "size": 1
+        }
+      }
+    },
+    {
+      "why": "a label that is not the site's name stays in the account",
+      "text": "otpauth-migration://offline?data=Ci4KFEhlbGxvId6tvu9IZWxsbyHerb7vEgpXb3JrOiBhbGV4GgRCYW5rIAEoATACEAEYASAAKNIJ",
+      "expect": {
+        "export": {
+          "setups": [
+            {
+              "stored": "otpauth://totp/Bank:Work%3A%20alex?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=Bank",
+              "issuer": "Bank",
+              "account": "Work: alex"
+            }
+          ],
+          "skipped": 0,
+          "batch_id": 1234,
+          "index": 0,
+          "size": 1
+        }
+      }
+    },
+    {
+      "why": "unknown fields are ignored",
+      "text": "otpauth-migration://offline?data=CjsKFEhlbGxvId6tvu9IZWxsbyHerb7vEhVHaXRIdWI6YWxleG1vcmdhbi1kZXYaBkdpdEh1YiABKAEwAhABGAEgACjSCUoFbGF0ZXI%3D",
+      "expect": {
+        "export": {
+          "setups": [
+            {
+              "stored": "otpauth://totp/GitHub:alexmorgan-dev?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=GitHub",
+              "issuer": "GitHub",
+              "account": "alexmorgan-dev"
+            }
+          ],
+          "skipped": 0,
+          "batch_id": 1234,
+          "index": 0,
+          "size": 1
+        }
+      }
+    },
+    {
+      "why": "unescaped base64",
+      "text": "otpauth-migration://offline?data=CjsKFEhlbGxvId6tvu9IZWxsbyHerb7vEhVHaXRIdWI6YWxleG1vcmdhbi1kZXYaBkdpdEh1YiABKAEwAhABGAEgACjSCQ==",
+      "expect": {
+        "export": {
+          "setups": [
+            {
+              "stored": "otpauth://totp/GitHub:alexmorgan-dev?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=GitHub",
+              "issuer": "GitHub",
+              "account": "alexmorgan-dev"
+            }
+          ],
+          "skipped": 0,
+          "batch_id": 1234,
+          "index": 0,
+          "size": 1
+        }
+      }
+    },
+    {
+      "why": "an export with no codes",
+      "text": "otpauth-migration://offline?data=EAEYASAAKNIJ",
+      "expect": {
+        "error": "That Google Authenticator QR code could not be read. Show it again there and scan it once more."
+      }
+    },
+    {
+      "why": "an index outside the export",
+      "text": "otpauth-migration://offline?data=CjsKFEhlbGxvId6tvu9IZWxsbyHerb7vEhVHaXRIdWI6YWxleG1vcmdhbi1kZXYaBkdpdEh1YiABKAEwAhABGAIgAijSCQ%3D%3D",
+      "expect": {
+        "error": "That Google Authenticator QR code could not be read. Show it again there and scan it once more."
+      }
+    },
+    {
+      "why": "damaged data",
+      "text": "otpauth-migration://offline?data=AAAA",
+      "expect": {
+        "error": "That Google Authenticator QR code could not be read. Show it again there and scan it once more."
+      }
+    },
+    {
+      "why": "data cut short",
+      "text": "otpauth-migration://offline?data=CgU%3D",
+      "expect": {
+        "error": "That Google Authenticator QR code could not be read. Show it again there and scan it once more."
+      }
+    },
+    {
+      "why": "no data",
+      "text": "otpauth-migration://offline",
+      "expect": {
+        "error": "That Google Authenticator QR code could not be read. Show it again there and scan it once more."
+      }
+    }
+  ],
+  "match": [
+    {
+      "why": "same name and account",
+      "items": [
+        {
+          "name": "GitHub",
+          "username": "alexmorgan-dev",
+          "url": "https://github.com/login"
+        },
+        {
+          "name": "Bank"
+        }
+      ],
+      "issuer": "GitHub",
+      "account": "alexmorgan-dev",
+      "suggested": "GitHub",
+      "order": [
+        "GitHub",
+        "Bank"
+      ],
+      "new_name": "GitHub (2)"
+    },
+    {
+      "why": "the web address",
+      "items": [
+        {
+          "name": "Code",
+          "url": "https://www.github.com"
+        },
+        {
+          "name": "Bank"
+        }
+      ],
+      "issuer": "GitHub",
+      "account": "x",
+      "suggested": "Code",
+      "order": [
+        "Code",
+        "Bank"
+      ],
+      "new_name": "GitHub"
+    },
+    {
+      "why": "part of the web address",
+      "items": [
+        {
+          "name": "Mail",
+          "url": "accounts.google.com"
+        }
+      ],
+      "issuer": "Google",
+      "account": "x",
+      "suggested": "Mail",
+      "order": [
+        "Mail"
+      ],
+      "new_name": "Google"
+    },
+    {
+      "why": "a login named after the address",
+      "items": [
+        {
+          "name": "github.com"
+        }
+      ],
+      "issuer": "GitHub",
+      "account": "",
+      "suggested": "github.com",
+      "order": [
+        "github.com"
+      ],
+      "new_name": "GitHub"
+    },
+    {
+      "why": "the site's name is an address",
+      "items": [
+        {
+          "name": "Hub",
+          "url": "https://github.com"
+        }
+      ],
+      "issuer": "github.com",
+      "account": "",
+      "suggested": "Hub",
+      "order": [
+        "Hub"
+      ],
+      "new_name": "github.com"
+    },
+    {
+      "why": "the account decides between two",
+      "items": [
+        {
+          "name": "GitHub Work",
+          "username": "work"
+        },
+        {
+          "name": "GitHub Home",
+          "username": "home"
+        }
+      ],
+      "issuer": "GitHub",
+      "account": "home",
+      "suggested": "GitHub Home",
+      "order": [
+        "GitHub Home",
+        "GitHub Work"
+      ],
+      "new_name": "GitHub"
+    },
+    {
+      "why": "a toss-up suggests nothing",
+      "items": [
+        {
+          "name": "GitHub Work"
+        },
+        {
+          "name": "GitHub Home"
+        }
+      ],
+      "issuer": "GitHub",
+      "account": "x",
+      "suggested": null,
+      "order": [
+        "GitHub Home",
+        "GitHub Work"
+      ],
+      "new_name": "GitHub"
+    },
+    {
+      "why": "the exact name wins",
+      "items": [
+        {
+          "name": "GitHub Work"
+        },
+        {
+          "name": "GitHub"
+        }
+      ],
+      "issuer": "GitHub",
+      "account": "x",
+      "suggested": "GitHub",
+      "order": [
+        "GitHub",
+        "GitHub Work"
+      ],
+      "new_name": "GitHub (2)"
+    },
+    {
+      "why": "a shorter name is another site",
+      "items": [
+        {
+          "name": "Amazon"
+        }
+      ],
+      "issuer": "Amazon Web Services",
+      "account": "x",
+      "suggested": null,
+      "order": [
+        "Amazon"
+      ],
+      "new_name": "Amazon Web Services"
+    },
+    {
+      "why": "the account alone is not enough",
+      "items": [
+        {
+          "name": "Bank",
+          "username": "alex@example.com"
+        }
+      ],
+      "issuer": "Email",
+      "account": "alex@example.com",
+      "suggested": null,
+      "order": [
+        "Bank"
+      ],
+      "new_name": "Email"
+    },
+    {
+      "why": "no site name",
+      "items": [
+        {
+          "name": "Bank",
+          "username": "alex@example.com"
+        }
+      ],
+      "issuer": "",
+      "account": "alex@example.com",
+      "suggested": null,
+      "order": [
+        "Bank"
+      ],
+      "new_name": "alex@example.com"
+    },
+    {
+      "why": "archived logins are left out",
+      "items": [
+        {
+          "name": "GitHub",
+          "username": "alexmorgan-dev",
+          "url": "https://github.com/login",
+          "archived": true
+        }
+      ],
+      "issuer": "GitHub",
+      "account": "alexmorgan-dev",
+      "suggested": null,
+      "order": [],
+      "new_name": "GitHub (2)"
+    },
+    {
+      "why": "recovery words are left out",
+      "items": [
+        {
+          "name": "GitHub",
+          "extras": {
+            "kind": "recovery_words"
+          }
+        }
+      ],
+      "issuer": "GitHub",
+      "account": "",
+      "suggested": null,
+      "order": [],
+      "new_name": "GitHub (2)"
+    },
+    {
+      "why": "a numeric address has no name",
+      "items": [
+        {
+          "name": "Router",
+          "url": "http://192.168.1.1"
+        }
+      ],
+      "issuer": "192",
+      "account": "",
+      "suggested": null,
+      "order": [
+        "Router"
+      ],
+      "new_name": "192"
+    },
+    {
+      "why": "accents typed either way",
+      "items": [
+        {
+          "name": "Café"
+        },
+        {
+          "name": "Other"
+        }
+      ],
+      "issuer": "Café",
+      "account": "",
+      "suggested": "Café",
+      "order": [
+        "Café",
+        "Other"
+      ],
+      "new_name": "Café (2)"
+    }
+  ],
+  "place": [
+    {
+      "why": "one of each",
+      "items": [
+        {
+          "name": "GitHub",
+          "username": "alexmorgan-dev",
+          "url": "https://github.com"
+        },
+        {
+          "name": "Email",
+          "username": "other@example.com"
+        },
+        {
+          "name": "Bank",
+          "extras": {
+            "totp": "MFRGGZDFMZTWQ2LKNNWG23TPOBYXE43U"
+          }
+        },
+        {
+          "name": "Shop"
+        }
+      ],
+      "setups": [
+        {
+          "stored": "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
+          "issuer": "GitHub",
+          "account": "alexmorgan-dev"
+        },
+        {
+          "stored": "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+          "issuer": "Email",
+          "account": "alex@example.com"
+        },
+        {
+          "stored": "MFRGGZDFMZTWQ2LKNNWG23TPOBYXE43U",
+          "issuer": "Bank",
+          "account": "alex"
+        },
+        {
+          "stored": "otpauth://totp/Shop:a?secret=JBSWY3DPEHPK3PXP",
+          "issuer": "Shop",
+          "account": "a"
+        },
+        {
+          "stored": "otpauth://totp/Shop:b?secret=GEZDGNBVGY3TQOJQ",
+          "issuer": "Shop",
+          "account": "b"
+        },
+        {
+          "stored": "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
+          "issuer": "GitHub",
+          "account": "again"
+        },
+        {
+          "stored": "GEZDGNBVGY3TQOJQGEZDGNBV",
+          "issuer": "",
+          "account": ""
+        }
+      ],
+      "expect": [
+        {
+          "stored": "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
+          "name": "GitHub",
+          "is_new": false,
+          "already": false
+        },
+        {
+          "stored": "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+          "name": "Email (2)",
+          "is_new": true,
+          "already": false
+        },
+        {
+          "stored": "MFRGGZDFMZTWQ2LKNNWG23TPOBYXE43U",
+          "name": "Bank",
+          "is_new": false,
+          "already": true
+        },
+        {
+          "stored": "otpauth://totp/Shop:a?secret=JBSWY3DPEHPK3PXP",
+          "name": "Shop",
+          "is_new": false,
+          "already": false
+        },
+        {
+          "stored": "otpauth://totp/Shop:b?secret=GEZDGNBVGY3TQOJQ",
+          "name": "Shop (2)",
+          "is_new": true,
+          "already": false
+        },
+        {
+          "stored": "GEZDGNBVGY3TQOJQGEZDGNBV",
+          "name": "Website code",
+          "is_new": true,
+          "already": false
+        }
+      ]
+    }
+  ],
+  "level": [
+    {
+      "why": "a password and a code",
+      "entries": [
+        {
+          "name": "A",
+          "password": "x",
+          "totp": "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP"
+        }
+      ],
+      "level": 0
+    },
+    {
+      "why": "only a passkey",
+      "entries": [
+        {
+          "name": "A",
+          "password": "",
+          "passkeys": [
+            {
+              "credential_id": "Y3JlZC0x",
+              "rp_id": "forum.example",
+              "algorithm": -7,
+              "private_key": "c3ludGhldGljLWtleQ"
+            }
+          ]
+        }
+      ],
+      "level": 1
+    },
+    {
+      "why": "a passkey and a code",
+      "entries": [
+        {
+          "name": "A",
+          "password": "",
+          "passkeys": [
+            {
+              "credential_id": "Y3JlZC0x",
+              "rp_id": "forum.example",
+              "algorithm": -7,
+              "private_key": "c3ludGhldGljLWtleQ"
+            }
+          ],
+          "totp": "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP"
+        }
+      ],
+      "level": 1
+    },
+    {
+      "why": "only a code",
+      "entries": [
+        {
+          "name": "A",
+          "password": "",
+          "totp": "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP"
+        }
+      ],
+      "level": 2
+    },
+    {
+      "why": "only a code this version cannot read",
+      "entries": [
+        {
+          "name": "A",
+          "password": "",
+          "totp": "not readable"
+        }
+      ],
+      "level": 2
+    },
+    {
+      "why": "one of each",
+      "entries": [
+        {
+          "name": "A",
+          "password": "",
+          "passkeys": [
+            {
+              "credential_id": "Y3JlZC0x",
+              "rp_id": "forum.example",
+              "algorithm": -7,
+              "private_key": "c3ludGhldGljLWtleQ"
+            }
+          ]
+        },
+        {
+          "name": "B",
+          "password": "",
+          "totp": "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP"
+        }
+      ],
+      "level": 2
+    },
+    {
+      "why": "an empty vault",
+      "entries": [],
+      "level": 0
+    }
+  ]
+}

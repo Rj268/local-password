@@ -80,6 +80,9 @@ MSYS2_ARG_CONV_EXCL='*' python -m PyInstaller --noconfirm --windowed --onedir --
   --hidden-import page_vault \
   --hidden-import page_settings \
   --hidden-import page_sync \
+  --hidden-import page_codes \
+  --hidden-import qr_reader \
+  --hidden-import setup_links \
   --hidden-import vault_health \
   --hidden-import breach_check \
   --hidden-import update_check \
@@ -88,6 +91,8 @@ MSYS2_ARG_CONV_EXCL='*' python -m PyInstaller --noconfirm --windowed --onedir --
   --hidden-import vault_checkup \
   --hidden-import store_package \
   --hidden-import totp \
+  --hidden-import sign_in \
+  --hidden-import website_codes \
   --hidden-import recovery_words \
   --hidden-import passkeys \
   --hidden-import passkey_signing \

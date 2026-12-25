@@ -27,8 +27,8 @@ expected = {
 expected.update('usr/share/local-password/' + name for name in (
     'password_app.py', 'random_password_generator.py', 'vault_sync.py', 'folder_sync.py', 'wifi_sync_protocol.py', 'wifi_sync.py', 'wifi_discovery.py', 'wifi_join.py',
     'vault_model.py', 'vault_store.py', 'preferences.py',
-    'vault_entries.py', 'generation.py', 'ui_common.py', 'page_generator.py', 'page_dashboard.py', 'page_vault.py', 'page_settings.py', 'page_sync.py',
-    'vault_health.py', 'breach_check.py', 'update_check.py', 'crash_log.py', 'activity_log.py', 'vault_checkup.py', 'store_package.py', 'totp.py', 'recovery_words.py', 'passkeys.py', 'passkey_signing.py', 'passkey_sites.py', 'passkey_requests.py', 'browser_bridge.py', 'macos_objc.py', 'system_logins.py', 'app_transfer.py', 'credential_exchange.py', 'desktop_biometrics.py', 'system_lock.py', 'browser_native.py', 'browser_setup.py',
+    'vault_entries.py', 'generation.py', 'ui_common.py', 'page_generator.py', 'page_dashboard.py', 'page_vault.py', 'page_codes.py', 'qr_reader.py', 'setup_links.py', 'page_settings.py', 'page_sync.py',
+    'vault_health.py', 'breach_check.py', 'update_check.py', 'crash_log.py', 'activity_log.py', 'vault_checkup.py', 'store_package.py', 'totp.py', 'sign_in.py', 'website_codes.py', 'recovery_words.py', 'passkeys.py', 'passkey_signing.py', 'passkey_sites.py', 'passkey_requests.py', 'browser_bridge.py', 'macos_objc.py', 'system_logins.py', 'app_transfer.py', 'credential_exchange.py', 'desktop_biometrics.py', 'system_lock.py', 'browser_native.py', 'browser_setup.py',
     'i18n.py', 'theme.py',
     'eff_large_wordlist.txt', 'eff_large_wordlist.LICENSE.txt',
     'public_suffixes.txt', 'public_suffixes.LICENSE.txt',

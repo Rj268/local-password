@@ -163,5 +163,10 @@ final class VaultActionsTests: XCTestCase {
 
         let only = SavedPassword(name: "Only", password: "", extras: [Passkeys.passkeysKey: .array([passkey("AQ")])])
         XCTAssertTrue(try VaultActions.deletePasskey([only], loginName: "Only", credentialId: "AQ").isEmpty)
+        // A website code is worth keeping the login for.
+        var withCode = only
+        withCode.extras["totp"] = .string("JBSWY3DPEHPK3PXP")
+        let kept = try VaultActions.deletePasskey([withCode], loginName: "Only", credentialId: "AQ")
+        XCTAssertEqual(kept.map(\.name), ["Only"])
     }
 }

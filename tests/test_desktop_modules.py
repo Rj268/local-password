@@ -110,6 +110,7 @@ class ModuleBoundaryTests(unittest.TestCase):
         self.assertEqual(result.stdout.strip(), "ok")
 
     def test_the_window_is_its_pages(self) -> None:
+        import page_codes
         import page_dashboard
         import page_generator
         import page_settings
@@ -118,6 +119,7 @@ class ModuleBoundaryTests(unittest.TestCase):
 
         pages = (
             page_generator.GeneratorPage, page_dashboard.DashboardPage, page_vault.VaultPage,
+            page_codes.CodesPage,
             page_settings.SettingsPage, page_sync.SyncPage,
         )
         self.assertEqual(password_app.PasswordWindow.__bases__, pages)

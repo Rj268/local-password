@@ -95,7 +95,7 @@ class VaultVersionTests(unittest.TestCase):
 
     def test_a_newer_version_asks_to_update(self) -> None:
         with self.assertRaisesRegex(ValueError, "newer version"):
-            vault_store._decode_saved(b'{"version": 4, "entries": []}')
+            vault_store._decode_saved(b'{"version": 5, "entries": []}')
 
     def test_a_sync_copy_is_version_2_only_with_a_passkey_only_login(self) -> None:
         plain = sync.DeviceCopy("e" * 16, "2026-12-01T00:00:00Z",

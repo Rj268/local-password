@@ -35,6 +35,17 @@ struct RootView: View {
         } message: {
             Text(model.transferMessage ?? "")
         }
+        .background {
+            // On its own view: two alerts on one view hide each other.
+            Color.clear.alert("Website code", isPresented: Binding(
+                get: { model.codeAlert != nil },
+                set: { if !$0 { model.codeAlert = nil } }
+            )) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(model.codeAlert ?? "")
+            }
+        }
     }
 }
 
@@ -57,6 +68,12 @@ struct MainTabView: View {
             SettingsView(inTab: true)
                 .tabItem { Label("Settings", systemImage: "gear") }
                 .tag(AppModel.Tab.settings)
+        }
+        .sheet(isPresented: Binding(
+            get: { model.codeStep != nil },
+            set: { if !$0 { model.cancelAddingCode() } }
+        )) {
+            AddCodeView(step: model.codeStep ?? .scan(ExportProgress()))
         }
     }
 }

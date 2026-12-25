@@ -4,7 +4,8 @@ La aplicación está en español e inglés y sigue el idioma de tu teléfono.
 
 QUÉ HACE
 • Genera contraseñas seguras o frases de contraseña con palabras, con la longitud y los caracteres que elijas.
-• Guarda inicios de sesión con usuario, sitio web, notas, categoría y una clave opcional de verificación en dos pasos (TOTP).
+• Guarda inicios de sesión con usuario, sitio web, notas y categoría.
+• Códigos de dos pasos: escanea el código QR de un sitio web y ve todos tus códigos actuales en un solo lugar. Trae a la vez tus códigos de Google Authenticator.
 • Rellena inicios de sesión en apps y sitios web con el Autocompletar de Android. Desbloqueas y eliges el inicio de sesión antes de que se rellene nada.
 • Desbloquea con tu frase de contraseña, tu clave de recuperación o, si la activas, la biometría.
 • Búsqueda, favoritos, categorías, entradas archivadas e historial de contraseñas.

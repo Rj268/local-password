@@ -32,7 +32,8 @@ from pathlib import Path
 
 from i18n import _
 from vault_model import PasswordRevision, SavedPassword, distinct_names, utc_now
-from passkeys import entry_is_passkey_only, has_passkeys, with_merged
+from passkeys import with_merged
+from sign_in import CODE_ONLY, ORDINARY, PASSKEY_ONLY, file_level, needs_no_password
 from vault_store import (
     _entry_from_json,
     _entry_to_json,
@@ -48,6 +49,9 @@ SYNC_VERSION = 1
 # Written instead of 1 only when a copy holds a login with a passkey and no
 # password, which 1.37.0 and earlier would read as damaged (docs/PASSKEYS.md).
 PASSKEY_SYNC_VERSION = 2
+# Written when a copy holds a login with only a website code (docs/WEBSITE_CODES.md).
+CODE_SYNC_VERSION = 3
+_VERSIONS = {ORDINARY: SYNC_VERSION, PASSKEY_ONLY: PASSKEY_SYNC_VERSION, CODE_ONLY: CODE_SYNC_VERSION}
 FILE_PREFIX = "local-password-"
 FILE_SUFFIX = ".lpsync"
 # Conflict copies keep the device name and add text before the suffix, such as
@@ -417,7 +421,7 @@ def merge(
         losers = [_from_json(entry) for entry, _stamp in ranked[1:]]
         last_used = max([winner.last_used, *(loser.last_used for loser in losers)])
         extras = with_merged(winner.extras, [entry for entry, _stamp in ranked])
-        if not winner.password and not has_passkeys(extras):
+        if not winner.password and not needs_no_password(extras):
             # Its last passkeys were deleted on different devices: nothing is left to sign in with.
             continue
         merged = replace(
@@ -460,9 +464,7 @@ def merge(
 def encode_copy(copy: DeviceCopy) -> bytes:
     payload = {
         "format": SYNC_FORMAT,
-        "version": PASSKEY_SYNC_VERSION
-        if any(entry_is_passkey_only(entry) for entry, _stamp in copy.entries.values())
-        else SYNC_VERSION,
+        "version": _VERSIONS[file_level(entry for entry, _stamp in copy.entries.values())],
         "device": copy.device,
         "written": copy.written,
         "entries": [{"changed": stamp, "entry": entry} for entry, stamp in copy.entries.values()],
@@ -484,7 +486,7 @@ def decode_copy(raw: bytes) -> DeviceCopy:
         raise ValueError(damaged) from exc
     if not isinstance(data, dict) or data.get("format") != SYNC_FORMAT:
         raise ValueError(damaged)
-    if data.get("version") not in (SYNC_VERSION, PASSKEY_SYNC_VERSION) or isinstance(data.get("version"), bool):
+    if data.get("version") not in _VERSIONS.values() or isinstance(data.get("version"), bool):
         raise ValueError(_("A synced copy was made by a newer version of Local Password. Update this device."))
     device, written = data.get("device"), data.get("written")
     rows, gone = data.get("entries"), data.get("deleted")

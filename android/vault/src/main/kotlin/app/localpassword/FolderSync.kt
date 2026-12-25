@@ -122,6 +122,9 @@ object FolderSync {
 
     /** Written instead of 1 only when a copy has a login with a passkey and no password. */
     const val PASSKEY_VERSION = 2
+
+    /** Written when a copy holds a login with only a website code (docs/WEBSITE_CODES.md). */
+    const val CODE_VERSION = 3
     const val MAX_SYNC_FILE = 32 * 1024 * 1024
     const val DELETION_DAYS = 180L
     const val MAX_CLOCK_SKEW_MINUTES = 10L
@@ -260,7 +263,7 @@ object FolderSync {
             val lastUsed = (listOf(winner.lastUsed) + losers.map { it.lastUsed }).max()
             val extras = Passkeys.withMerged(winner.extras, ranked.map { Passkeys.extrasOf(it.first) })
             // Its last passkeys were deleted on different devices: nothing is left to sign in with.
-            if (winner.password.isEmpty() && !Passkeys.hasPasskeys(extras)) continue
+            if (winner.password.isEmpty() && !SignIn.needsNoPassword(extras)) continue
             val merged = winner.copy(history = mergeHistory(winner, losers, stamp), lastUsed = lastUsed, extras = extras)
             items.add(merged)
             published[name] = Vault.entryJson(merged) to stamp
@@ -297,6 +300,12 @@ object FolderSync {
         return SyncMerge(items, DeviceCopy(device, now, published, kept, kind, forgotten), added, updated, removed, conflicts, clamped)
     }
 
+    private fun versionFor(copy: DeviceCopy): Int = when (SignIn.fileLevel(copy.entries.values.map { it.first })) {
+        SignIn.CODE_ONLY -> CODE_VERSION
+        SignIn.PASSKEY_ONLY -> PASSKEY_VERSION
+        else -> VERSION
+    }
+
     fun encode(copy: DeviceCopy): ByteArray {
         val entries = JSONArray()
         for ((entry, stamp) in copy.entries.values) {
@@ -308,7 +317,7 @@ object FolderSync {
         }
         val payload = JSONObject()
             .put("format", FORMAT)
-            .put("version", if (copy.entries.values.any { Passkeys.entryIsPasskeyOnly(it.first) }) PASSKEY_VERSION else VERSION)
+            .put("version", versionFor(copy))
             .put("device", copy.device)
             .put("written", copy.written)
             .put("entries", entries)
@@ -331,7 +340,7 @@ object FolderSync {
             throw VaultException(damaged)
         }
         if (data.optString("format") != FORMAT) throw VaultException(damaged)
-        if (data.opt("version") != VERSION && data.opt("version") != PASSKEY_VERSION) {
+        if (data.opt("version") !in setOf<Any>(VERSION, PASSKEY_VERSION, CODE_VERSION)) {
             throw VaultException(VaultText.text("A synced copy was made by a newer version of Local Password. Update this device."))
         }
         val device = data.opt("device") as? String ?: throw VaultException(damaged)

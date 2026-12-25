@@ -1,11 +1,13 @@
 Local Password — Android privacy information
-Updated 21 December 2026
+Updated 24 December 2026
 
 Local Password stores passwords, usernames, websites, notes, two-factor secrets, recovery words, passkeys, and password history inside an encrypted vault on your device. Theme and app-lock preferences are stored locally. This Android build has no advertising, analytics, cloud account, or crash telemetry.
 
 If you tap Check breaches on the Vault screen and confirm, the app asks Have I Been Pwned (api.pwnedpasswords.com) whether your passwords appear in known leaks. Only the first five characters of each password's SHA-1 hash are sent; never the password, the full hash, or the vault. Recovery words entries are never checked. The service sees your IP address, as with any web request. Results are kept only until the vault locks. Nothing is sent unless you start a check.
 
 Passkeys (Android 14 and later) work through Android's Credential Manager on the device. When a browser asks to save or use a passkey and you unlock and approve, Local Password answers it; the private key stays in the vault, and the website receives only the signed answer. Nothing is sent to Local Password or anyone else.
+
+Website codes (two-factor sign-in): the camera is used only while the Scan a QR code screen is open, and only after you allow it. The app looks for a QR code in the camera's picture on this phone, keeps no picture and sends nothing. You can open a saved picture or type the setup key instead. A picture you choose is read once and not kept. When you fill a login that has a code, the code is also copied to Android's clipboard, and cleared like a copied password.
 
 Moving logins to or from another password manager on this phone uses Android's credential transfer, which comes with Google Play services. Nothing moves until you choose Import from another app, or pick Local Password in another app's import list and then unlock and approve. The logins, passwords, passkeys (with their private keys), two-step codes and notes then go from one app to the other through a temporary file on the phone; Local Password writes them only into that file and sends nothing online. Play services shows the list of apps and passes that file between them. After each unlock, Local Password tells Play services, on the phone, that it can appear in that list, with only its name, icon and a random identifier. The app that receives your logins keeps them under its own privacy policy, and Local Password keeps its own copy.
 

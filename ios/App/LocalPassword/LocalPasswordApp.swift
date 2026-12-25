@@ -11,7 +11,11 @@ struct LocalPasswordApp: App {
                 .environment(model)
                 .onChange(of: scenePhase) { _, phase in model.scenePhaseChanged(phase) }
                 .onOpenURL { url in
-                    if url.isFileURL { model.openedFile = PickedFile(url: url) }
+                    if url.isFileURL {
+                        model.openedFile = PickedFile(url: url)
+                    } else {
+                        model.openCodeLink(url.absoluteString)
+                    }
                 }
                 .modifier(ReceivesCredentialExchange(model: model))
                 .modifier(FollowsAppearance())

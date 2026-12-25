@@ -18,6 +18,7 @@ import crash_log
 import credential_exchange
 import desktop_biometrics
 import folder_sync
+import setup_links
 import store_package
 import system_logins
 import wifi_sync
@@ -1235,14 +1236,22 @@ class SettingsPage:
     # Moving logins to and from other password managers on this Mac (app_transfer, macOS 26).
 
     def listen_for_app_transfers(self) -> None:
-        """Take the logins other password managers send here, also when macOS opened the app for it."""
-        if self._app_transfer is None:
-            return
+        """Take the logins other password managers send here, and the set-up links websites open.
+
+        Both also when macOS opened the app for it.
+        """
         from gi.repository import GLib
 
-        self._app_transfer.listen(
-            lambda token: GLib.idle_add(self._note_app_token, token), self._quit_for_system
-        )
+        def opened(link: str) -> None:
+            if setup_links.is_setup_link(link):
+                GLib.idle_add(self.open_code_link, link)
+
+        if self._app_transfer is not None:
+            self._app_transfer.listen(
+                lambda token: GLib.idle_add(self._note_app_token, token), self._quit_for_system, opened
+            )
+        elif sys.platform == "darwin" and getattr(sys, "frozen", False):
+            setup_links.listen_on_mac(opened, self._quit_for_system)
 
     def _quit_for_system(self) -> None:
         """macOS is about to end the app: do what closing the window does, now."""

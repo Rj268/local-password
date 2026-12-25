@@ -7,7 +7,7 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 
 from i18n import _
-from passkeys import has_passkeys
+from sign_in import needs_no_password
 
 MAX_NAME_LENGTH = 80
 MAX_USERNAME_LENGTH = 200
@@ -178,8 +178,8 @@ def _history_after_change(
 def with_changed_password(item: SavedPassword, new_password: str) -> SavedPassword:
     """Swap the password and keep the old one in history.
 
-    The new password may be empty only when the login has a passkey; an empty
-    old password (a passkey-only login) is not added to history.
+    The new password may be empty only when the login has a passkey or a website
+    code; an empty old password is not added to history.
     """
     secret = stored_password(replace(item, password=new_password))
     if secret == item.password:
@@ -212,7 +212,7 @@ def _password_line(password: str) -> str:
 
 
 def stored_password(item: SavedPassword) -> str:
-    """The password as saved: empty only for a login that has a passkey instead."""
-    if not item.password and has_passkeys(item.extras):
+    """The password as saved: empty only for a login that has a passkey or a website code instead."""
+    if not item.password and needs_no_password(item.extras):
         return ""
     return _password_line(item.password)

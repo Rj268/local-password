@@ -27,6 +27,8 @@ SOURCES = (
     "page_vault.py",
     "page_settings.py",
     "page_sync.py",
+    "page_codes.py",
+    "website_codes.py",
     "vault_health.py",
     "breach_check.py",
     "update_check.py",

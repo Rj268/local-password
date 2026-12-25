@@ -56,7 +56,14 @@ struct EntryDetailView: View {
                     }
                     field("Password") {
                         if item.password.isEmpty {
-                            Text("No password. This login signs in with a passkey.").foregroundStyle(.secondary)
+                            Group {
+                                if SignIn.isCodeOnly(item) {
+                                    Text("No password. This login only has a website code. Use Edit to add a password.")
+                                } else {
+                                    Text("No password. This login signs in with a passkey.")
+                                }
+                            }
+                            .foregroundStyle(.secondary)
                         } else {
                             Text(showPassword ? item.password : String(repeating: "•", count: 12))
                                 .font(.body.monospaced())
@@ -250,7 +257,7 @@ struct EntryDetailView: View {
             get: { passkeyToDelete != nil }, set: { if !$0 { passkeyToDelete = nil } }
         ), titleVisibility: .visible, presenting: passkeyToDelete) { choice in
             Button("Delete passkey", role: .destructive) {
-                let removesLogin = item.password.isEmpty && Passkeys.passkeys(in: item.extras).count == 1
+                let removesLogin = Self.lastPasskeyIsAll(item)
                 do {
                     try model.deletePasskey(loginName: item.name, credentialId: choice.id)
                     if removesLogin { dismiss() }
@@ -259,7 +266,7 @@ struct EntryDetailView: View {
                 }
             }
         } message: { choice in
-            Text(item.password.isEmpty && Passkeys.passkeys(in: item.extras).count == 1
+            Text(Self.lastPasskeyIsAll(item)
                 ? "\(choice.label). This login has no password, so the whole login is deleted. Remove the passkey in the website's account settings as well."
                 : "\(choice.label). It is deleted on your other devices too when they sync. Remove the passkey in the website's account settings as well.")
         }
@@ -272,6 +279,11 @@ struct EntryDetailView: View {
         } message: { _ in
             Text("The current password moves to Previous passwords. Change it on the website too.")
         }
+    }
+
+    /// Whether deleting the login's one passkey leaves nothing to sign in with, so the login goes too.
+    private static func lastPasskeyIsAll(_ item: SavedPassword) -> Bool {
+        item.password.isEmpty && !SignIn.hasCode(item.extras) && Passkeys.passkeys(in: item.extras).count == 1
     }
 
     /// A small label above its value, with an optional button on the right.

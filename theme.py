@@ -264,6 +264,27 @@ button.login-row.selected .badge {
 .caption {
   font-size: 9.5pt;
 }
+.code {
+  font-size: 15pt;
+  font-weight: 600;
+  font-feature-settings: "tnum";
+}
+.code-line {
+  font-feature-settings: "tnum";
+}
+.caption.ending, .hint.ending {
+  color: $warning;
+}
+.pick-list, .pick-list row {
+  background-color: $surface;
+}
+.pick-list row:selected, .pick-list row:selected label {
+  background-color: $slab_background;
+  color: $summary_text;
+}
+.code-card {
+  padding: 12px 16px;
+}
 .row-star {
   color: $brand;
 }
@@ -429,6 +450,20 @@ window.app.dark button.nav.on {
 }
 window.app.dark .settings-block {
   border-top-color: $dark_line;
+}
+window.app.dark .code, window.app.dark .code-line {
+  color: $dark_text;
+}
+window.app.dark .pick-list, window.app.dark .pick-list row {
+  background-color: $dark_control;
+  color: $dark_text;
+}
+window.app.dark .pick-list row:selected {
+  background-color: $dark_surface_soft;
+}
+window.app.dark .caption.ending,
+window.app.dark .hint.ending {
+  color: $dark_warning;
 }
 window.app.dark button.login-row {
   background-color: $dark_card;

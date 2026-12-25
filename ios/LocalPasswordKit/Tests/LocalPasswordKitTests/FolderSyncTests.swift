@@ -310,7 +310,7 @@ final class FolderSyncTests: XCTestCase {
         XCTAssertThrowsError(try FolderSync.sync(store: missing, settings: SyncSettings(), opened: try opened(), local: []))
         let raw = String(decoding: try FolderSync.encode(DeviceCopy(device: id("f"), written: stamp(1), entries: [], deleted: [:])),
                          as: UTF8.self)
-            .replacingOccurrences(of: "\"version\":1", with: "\"version\":3")
+            .replacingOccurrences(of: "\"version\":1", with: "\"version\":4")
         XCTAssertThrowsError(try FolderSync.decode(Array(raw.utf8))) { error in
             XCTAssertTrue((error as? VaultError)?.message.contains("newer version") == true)
         }

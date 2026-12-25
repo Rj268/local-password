@@ -139,12 +139,13 @@ class CallTests(unittest.TestCase):
 
     def test_a_token_reaches_the_listener(self):
         seen = []
-        self.assertTrue(self.transfer.listen(seen.append, lambda: seen.append("quit")))
-        token, quitting = self.library.calls[-1][1]
+        self.assertTrue(self.transfer.listen(seen.append, lambda: seen.append("quit"), lambda link: seen.append(link)))
+        token, quitting, opened = self.library.calls[-1][1]
         token(b"6F9619FF-8B86-D011-B42D-00C04FC964FF")
         token(None)
+        opened(b"otpauth://totp/Site?secret=JBSWY3DPEHPK3PXP")
         quitting()
-        self.assertEqual(seen, ["6F9619FF-8B86-D011-B42D-00C04FC964FF", "quit"])
+        self.assertEqual(seen, ["6F9619FF-8B86-D011-B42D-00C04FC964FF", "otpauth://totp/Site?secret=JBSWY3DPEHPK3PXP", "quit"])
 
     def test_replies_carry_the_code_and_the_whole_text(self):
         seen = []
@@ -181,7 +182,7 @@ class FakeTransfer:
     def _code(self):
         return self.codes.pop(0) if self.codes else app_transfer.DONE
 
-    def listen(self, received, quitting):
+    def listen(self, received, quitting, opened):
         self.received, self.quitting = received, quitting
         return True
 

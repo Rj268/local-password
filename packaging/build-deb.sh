@@ -49,6 +49,9 @@ install -m 0644 \
   "$ROOT/page_vault.py" \
   "$ROOT/page_settings.py" \
   "$ROOT/page_sync.py" \
+  "$ROOT/page_codes.py" \
+  "$ROOT/qr_reader.py" \
+  "$ROOT/setup_links.py" \
   "$ROOT/vault_health.py" \
   "$ROOT/breach_check.py" \
   "$ROOT/update_check.py" \
@@ -57,6 +60,8 @@ install -m 0644 \
   "$ROOT/vault_checkup.py" \
   "$ROOT/store_package.py" \
   "$ROOT/totp.py" \
+  "$ROOT/sign_in.py" \
+  "$ROOT/website_codes.py" \
   "$ROOT/recovery_words.py" \
   "$ROOT/passkeys.py" \
   "$ROOT/passkey_signing.py" \

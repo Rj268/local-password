@@ -21,7 +21,8 @@ struct EntryEditView: View {
         _twoStepKey = State(initialValue: original.map(Totp.text) ?? "")
     }
 
-    private var needsPassword: Bool { !Passkeys.hasPasskeys(draft.extras) }
+    private var hasCode: Bool { !twoStepKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    private var needsPassword: Bool { !Passkeys.hasPasskeys(draft.extras) && !hasCode }
 
     var body: some View {
         NavigationStack {
@@ -61,8 +62,10 @@ struct EntryEditView: View {
                     Button("Generate a password") { generating = true }
                         .accessibilityIdentifier("generatePassword")
                 } footer: {
-                    if !needsPassword {
+                    if Passkeys.hasPasskeys(draft.extras) {
                         Text("This login has a passkey, so the password can be left empty.")
+                    } else if hasCode && draft.password.isEmpty {
+                        Text("This login has a website code, so the password can be left empty.")
                     } else if original != nil && draft.password != original?.password {
                         Text("The old password is kept under Previous passwords.")
                     }
