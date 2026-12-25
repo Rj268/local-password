@@ -16,7 +16,7 @@ kotlin {
 
 dependencies {
     implementation("org.bouncycastle:bcprov-jdk18on:1.87")
-    implementation("org.json:json:20260814")
+    implementation("org.json:json:20261213")
     testImplementation("org.junit.jupiter:junit-jupiter:6.1.3")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
