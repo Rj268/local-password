@@ -3,6 +3,7 @@ package app.localpassword
 import android.app.Application
 import android.content.Intent
 import android.net.Uri
+import androidx.lifecycle.ViewModelProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.After
@@ -99,6 +100,45 @@ class WebsiteCodesDeviceTest {
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse("otpauth://totp/Shop?secret=$key")).addCategory(Intent.CATEGORY_BROWSABLE)
         val found = context.packageManager.queryIntentActivities(intent, 0).map { it.activityInfo }
         assertTrue(found.any { it.packageName == context.packageName && it.name == SetupLinkActivity::class.java.name })
+    }
+
+    @Test fun aLinkOpensTheAppFromABrowserAndFromTheShareMenu() {
+        val link = "otpauth://totp/Shop:sam?secret=$key&issuer=Shop"
+        for (intent in listOf(Intent(Intent.ACTION_VIEW, Uri.parse(link)).addCategory(Intent.CATEGORY_BROWSABLE), share(link))) {
+            withAppOpenedBy(intent) { opened ->
+                waitFor("the code waits for the vault: ${intent.action}") { onMain { opened.waitingCode != null } }
+                assertEquals("Shop", (onMain { opened.waitingCode } as CodeSetup).issuer)
+            }
+        }
+    }
+
+    @Test fun otherSharedTextIsRefused() {
+        withAppOpenedBy(share("Dinner at 7?")) { opened ->
+            waitFor("the message") { onMain { opened.error } == context.getString(R.string.shared_text_is_not_a_code) }
+            assertNull(onMain { opened.waitingCode })
+            assertNull(onMain { opened.codeStep })
+        }
+    }
+
+    private fun share(text: String) = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+
+    /** Sends [intent] as another app would, with only Android choosing the screen, and checks the app that opens. */
+    private fun withAppOpenedBy(intent: Intent, check: (PasswordModel) -> Unit) {
+        val monitor = instrumentation.addMonitor(MainActivity::class.java.name, null, false)
+        try {
+            context.startActivity(intent.setPackage(context.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            val activity = monitor.waitForActivityWithTimeout(30_000) as? MainActivity
+                ?: throw AssertionError("${intent.action} did not open the app")
+            try {
+                instrumentation.waitForIdleSync()
+                check(onMain { ViewModelProvider(activity)[PasswordModel::class.java] })
+            } finally {
+                onMain { activity.finish() }
+                waitFor("the app closed") { activity.isDestroyed }
+            }
+        } finally {
+            instrumentation.removeMonitor(monitor)
+        }
     }
 
     private fun onDisk(): Map<String, SavedPassword> {

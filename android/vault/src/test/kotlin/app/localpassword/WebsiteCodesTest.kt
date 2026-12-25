@@ -33,6 +33,19 @@ class WebsiteCodesTest {
     private fun codeOnly(name: String = "Forum", code: String = key) = SavedPassword(name, "", extras = mapOf("totp" to code))
 
     @Test
+    fun aLinkInSharedText() {
+        val link = "otpauth://totp/Shop:sam?secret=$key&issuer=Shop"
+        assertEquals(link, WebsiteCodes.linkIn(link))
+        assertEquals(link, WebsiteCodes.linkIn("\n $link \nShared from a scanner"))
+        assertEquals(link, WebsiteCodes.linkIn("QR code: $link from a scanner"))
+        assertEquals("OTPAUTH://totp/My shop?secret=$key", WebsiteCodes.linkIn("OTPAUTH://totp/My shop?secret=$key"))
+        assertEquals("otpauth-migration://offline?data=AA", WebsiteCodes.linkIn("See otpauth-migration://offline?data=AA"))
+        for (text in listOf("", "hello", key, "https://example.com/?otpauth=1", link + "A".repeat(8000))) {
+            assertEquals(null, WebsiteCodes.linkIn(text), text.take(40))
+        }
+    }
+
+    @Test
     fun readingCodes() {
         val rows = vectors.getJSONArray("read").objects()
         assertTrue(rows.size >= 30)

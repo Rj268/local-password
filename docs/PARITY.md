@@ -39,6 +39,7 @@ Last checked for release 1.40.0.
 | Recovery sheet | **Print recovery sheet** at setup | **Show key again** | **Show the recovery key again** | Printing from a phone is rare; writing the key down works on both |
 | One window | One window per vault, **already open** message | Not needed | Not needed | Android runs one copy of an app |
 | Third-party licenses | **Settings → About**, in the Windows and macOS builds that bundle a Python runtime and GTK; the Linux package uses the system's libraries | **Settings → About** | **Settings → About** (the word list; no bundled libraries) | Only builds that bundle libraries have notices to show |
+| Set-up links shared as text | — | **Share → Local Password** | — | Many Android cameras and QR scanners show a set-up link only as text; the iPhone's camera opens it as a link |
 | Reading a QR code | **Add a code**: a picture or a pasted screenshot | **Scan a QR code**: the camera or a picture | **Scan a QR code**: the camera or a picture | The site's QR code is usually on the computer's own screen, and many computers have no camera |
 | Code after a filled password | Copied when the browser extension fills, while the app is open | Copied when Autofill fills | Offered above the keyboard by iOS | The browser helper stops as soon as it has answered, so without the app nothing could clear the copied code |
 | Long lists | **Show more** every 100 entries | Lazy list | Lazy list | GTK lists slow down with thousands of rows |
