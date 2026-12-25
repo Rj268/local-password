@@ -64,7 +64,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -381,6 +380,7 @@ private fun LocalPasswordContent(model: PasswordModel) {
         }
     }
 
+    if (!model.appLocked) CodeScreens(model)
     if (model.askNewPassphrase) {
         PassphraseDialog(
             title = stringResource(R.string.choose_a_passphrase),
@@ -395,11 +395,16 @@ private fun LocalPasswordContent(model: PasswordModel) {
     if (model.askUnlock) {
         PassphraseDialog(
             title = stringResource(R.string.unlock),
-            body = stringResource(R.string.enter_the_passphrase_or_the_recovery),
+            body = stringResource(
+                if (model.waitingCode == null) R.string.enter_the_passphrase_or_the_recovery else R.string.unlock_to_save_the_code
+            ),
             confirm = false,
             busy = model.busy,
             error = model.error,
-            onDismiss = { model.askUnlock = false }
+            onDismiss = {
+                model.askUnlock = false
+                model.dropWaitingCode()
+            }
         ) { phrase, _ -> model.unlock(phrase, thenSave = model.section == "create" && model.current.isNotEmpty()) }
     }
     if (model.askChangeCurrent) {
@@ -942,6 +947,7 @@ fun CredentialDetailsContent(model: PasswordModel, item: SavedPassword, ink: Col
     var manage by remember(item.name) { mutableStateOf(false) }
     val words = RecoveryWords.isRecoveryWords(item)
     val passkeyOnly = !words && Passkeys.isPasskeyOnly(item)
+    val noPassword = passkeyOnly || (!words && SignIn.isCodeOnly(item))
     val revealed = model.revealed == item.name
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -959,7 +965,7 @@ fun CredentialDetailsContent(model: PasswordModel, item: SavedPassword, ink: Col
             }
         }
         if (item.archived) Text(stringResource(R.string.archived_2), color = muted)
-        if (!words && !passkeyOnly) {
+        if (!words && !noPassword) {
             listOf(model.strengthWarning(item), model.reuseWarning(item), model.staleWarning(item), model.breachWarning(item))
                 .filter { it.isNotEmpty() }
                 .forEach { Text(it, color = Danger, style = MaterialTheme.typography.bodyMedium) }
@@ -994,6 +1000,8 @@ fun CredentialDetailsContent(model: PasswordModel, item: SavedPassword, ink: Col
             when {
                 passkeyOnly -> Text(stringResource(R.string.no_password_signs_in_with_a_passkey), color = muted)
 
+                noPassword -> Text(stringResource(R.string.no_password_only_a_code), color = muted)
+
                 revealed && words -> NumberedWords(item.password, ink)
 
                 revealed -> SelectionContainer { Text(item.password, color = ink, fontFamily = FontFamily.Monospace) }
@@ -1015,7 +1023,7 @@ fun CredentialDetailsContent(model: PasswordModel, item: SavedPassword, ink: Col
                 }
             }
         }
-        if (!passkeyOnly) {
+        if (!noPassword) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(AppSpacing.small)) {
                 Button(onClick = { model.copySavedSecret(item, item.password) }) { Text(stringResource(R.string.copy)) }
                 OutlinedButton(onClick = { model.revealed = if (revealed) null else item.name }) {
@@ -1050,7 +1058,7 @@ fun CredentialDetailsContent(model: PasswordModel, item: SavedPassword, ink: Col
                         manage = false
                         action()
                     }
-                    val loginText = if (passkeyOnly) "" else Vault.loginCopyText(item)
+                    val loginText = if (noPassword) "" else Vault.loginCopyText(item)
                     if (loginText.isNotEmpty()) {
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.copy_login)) },
@@ -1063,7 +1071,7 @@ fun CredentialDetailsContent(model: PasswordModel, item: SavedPassword, ink: Col
                             onClick = { pick { model.copySavedSecret(item, value) } }
                         )
                     }
-                    if (!words && !passkeyOnly) {
+                    if (!words && !noPassword) {
                         DropdownMenuItem(text = {
                             Text(stringResource(R.string.replace))
                         }, onClick = { pick { model.requestReplace(item) } })
@@ -1159,14 +1167,7 @@ private fun OneTimeCode(model: PasswordModel, item: SavedPassword, ink: Color) {
         Text(stringResource(R.string.the_two_factor_key_could_not_be_read), color = Danger, fontSize = 13.sp)
         return
     }
-    var now by remember { mutableLongStateOf(System.currentTimeMillis() / 1000) }
-    LaunchedEffect(config) {
-        while (true) {
-            now = System.currentTimeMillis() / 1000
-            delay(1000 - System.currentTimeMillis() % 1000)
-        }
-    }
-    val (code, left) = Totp.code(config, now)
+    val (code, left) = Totp.code(config, rememberSeconds())
     val copyLabel = stringResource(R.string.copy_one_time_code_for, item.name)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.Center) {
         Text(
@@ -1189,7 +1190,8 @@ fun SavedPaneDialogs(model: PasswordModel, muted: Color, ink: Color) {
         if (item == null || passkey == null) {
             LaunchedEffect(name, credentialId) { model.cancelDeletePasskey() }
         } else {
-            val removesLogin = item.password.isEmpty() && Passkeys.passkeysOf(item.extras).size == 1
+            val removesLogin =
+                item.password.isEmpty() && Passkeys.passkeysOf(item.extras).size == 1 && !SignIn.hasCode(item.extras)
             AlertDialog(
                 onDismissRequest = { model.cancelDeletePasskey() },
                 title = { Text(stringResource(R.string.delete_this_passkey)) },
@@ -1450,8 +1452,16 @@ private fun EditEntryDialog(
                     value = password,
                     onValueChange = { password = it },
                     label = { Text(stringResource(R.string.password)) },
-                    supportingText = passkeyCount.takeIf { it > 0 }?.let { count ->
-                        { Text(pluralStringResource(R.plurals.login_has_passkeys_hint, count, count)) }
+                    supportingText = when {
+                        passkeyCount > 0 -> {
+                            { Text(pluralStringResource(R.plurals.login_has_passkeys_hint, passkeyCount, passkeyCount)) }
+                        }
+
+                        totp.isNotBlank() -> {
+                            { Text(stringResource(R.string.login_has_a_code_hint)) }
+                        }
+
+                        else -> null
                     },
                     singleLine = true,
                     visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),

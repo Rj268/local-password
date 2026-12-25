@@ -110,13 +110,11 @@ temporary add-on. Brave has not been tried.
 ## Microsoft Store
 
 Submission 1 (version 1.37.0) went to certification on 10 December 2026 with
-**Private audience** visibility, so only the maintainer's account can install
-it. After testing the Store copy (vault opens, browser fill works, uninstalling
-keeps `%LOCALAPPDATA%\local-password`), a new submission switches visibility to
-Public. The name **LocalPassword** is reserved (Store ID `9PNZ4D9WFZRQ`).
+**Private audience** visibility and was refused on 22 December 2026. 1.39.0, with
+the narrower package below and **Public** visibility, was submitted on 23 December
+2026 and is waiting for certification. The name **LocalPassword** is reserved (Store ID `9PNZ4D9WFZRQ`).
 [packaging/windows/msix/README.md](../packaging/windows/msix/README.md) has the
-upload steps. It was refused on 22 December 2026; the resubmission is 1.39.0 with
-the narrower package below.
+upload steps.
 
 - **Pricing:** choose **Free** from the Retail price list; a typed `0` is
   rejected. No in-app purchases. The Support links in the app are voluntary
@@ -237,7 +235,8 @@ Local Password es gratis y de código abierto con licencia MIT. El código fuent
 
 ## App Store (iPhone)
 
-Not submitted yet. The texts below describe only what the iPhone app does today; recheck
+Version 1.39.0 was submitted for review on 24 December 2026. The texts below describe
+only what the iPhone app does today (the two-factor codes line is for 1.40.0); recheck
 them against [docs/IOS.md](IOS.md) before each submission. `tests/test_store_packages.py`
 checks the App Store length limits.
 
@@ -279,7 +278,8 @@ Local Password keeps your logins in an encrypted vault on your iPhone. There is 
 
 WHAT IT DOES
 • Generate strong passwords or word passphrases, with the length and characters you choose.
-• Save logins with a username, website, notes, category and an optional two-factor (TOTP) key, and see the current code.
+• Save logins with a username, website, notes and category.
+• Two-factor codes: scan a website's QR code and see all your current codes in one place. Bring in your codes from Google Authenticator at once.
 • AutoFill passwords, two-step codes and passkeys in Safari and other apps. You unlock with Face ID or your passphrase before anything is filled.
 • Save new passkeys and sign in with them, kept in your encrypted vault.
 • Save recovery words, such as a wallet seed phrase. They are never offered in AutoFill.
@@ -315,7 +315,8 @@ Local Password guarda tus inicios de sesión en una bóveda cifrada en tu iPhone
 
 QUÉ HACE
 • Genera contraseñas seguras o frases de contraseña con palabras, con la longitud y los caracteres que elijas.
-• Guarda inicios de sesión con usuario, sitio web, notas, categoría y una clave de dos pasos (TOTP) opcional, y muestra el código actual.
+• Guarda inicios de sesión con usuario, sitio web, notas y categoría.
+• Códigos de dos pasos: escanea el código QR de un sitio web y ve todos tus códigos actuales en un solo lugar. Trae a la vez tus códigos de Google Authenticator.
 • Rellena contraseñas, códigos de dos pasos y llaves de acceso con Autorrelleno en Safari y otras apps. Desbloqueas con Face ID o tu frase de contraseña antes de que se rellene nada.
 • Guarda nuevas llaves de acceso e inicia sesión con ellas, dentro de tu bóveda cifrada.
 • Guarda palabras de recuperación, como la frase semilla de una cartera. Nunca se ofrecen en Autorrelleno.
@@ -429,6 +430,9 @@ programs → App content → Data safety**), as submitted in December 2026 for
   definitions do not count a transfer the user starts to an app they choose as
   sharing, so the answers above stay the same; recheck them if Play's wording
   changes.
+- **1.40.0 camera** (scanning a website's QR code): the app asks for the camera only
+  when the user chooses **Scan a QR code**. Pictures are read on the phone and never
+  saved or sent, so nothing is collected and the answers above stay the same.
 - **Autofill:** Android passes form details to the app on the device; the chosen
   login goes only to that form.
 - **Ads:** none. **Account required:** no, so reviewers need no login details.

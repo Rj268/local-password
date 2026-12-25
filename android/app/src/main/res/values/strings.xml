@@ -868,4 +868,66 @@
     <string name="type_word_to_confirm">Type %1$s to confirm</string>
     <string name="vault_deleted">The vault and its backups on this phone were deleted.</string>
     <string name="vault_not_deleted_completely">The vault could not be deleted completely. Try again.</string>
+    <string name="codes">Codes</string>
+    <string name="search_codes">Search codes</string>
+    <string name="search_logins">Search logins</string>
+    <string name="scan_a_qr_code">Scan a QR code</string>
+    <string name="no_codes_yet">No codes yet. When a website offers two-factor sign-in with an authenticator app, scan its QR code here and Local Password shows the codes.</string>
+    <string name="code_unreadable">Unreadable</string>
+    <string name="seconds_left">%1$d s</string>
+    <string name="code_for_copied">Code for %1$s copied.</string>
+    <string name="code_for_copied_paste_it">Code for %1$s copied. Paste it when the website asks for it.</string>
+    <string name="code_for_saved_and_copied">Code for %1$s saved and copied.</string>
+    <string name="unlock_to_save_the_code">A website is setting up two-factor sign-in. Enter the passphrase or the recovery key to save its code.</string>
+    <string name="the_code_was_not_saved">The code was not saved. Unlock the vault, then open the link again.</string>
+    <string name="create_a_vault_then_open_the_link_again">To keep website codes here, save your first password to create a vault. Then open the website\'s link again.</string>
+    <string name="point_the_camera_at_the_qr_code">Turn on two-factor sign-in in the website\'s security settings, then point the camera at the QR code it shows.</string>
+    <string name="choose_next_in_google_authenticator">Choose Next in Google Authenticator and scan the next one.</string>
+    <string name="camera_picture">Camera picture</string>
+    <string name="camera_is_needed_to_scan">Local Password needs the camera to scan the code. Pictures are read on this phone and never kept.</string>
+    <string name="allow_the_camera">Allow the camera</string>
+    <string name="open_a_picture">Open a picture</string>
+    <string name="or_type_the_setup_key">Or type the setup key</string>
+    <string name="moving_from_google_authenticator">Moving from Google Authenticator? There, choose Transfer accounts, then Export accounts, and scan its QR code here to bring in all your codes. If it is on this phone, take a photo of the QR code with another device and scan the photo.</string>
+    <string name="use_the_codes_so_far">Use the codes so far</string>
+    <string name="reading_the_picture">Reading the picture…</string>
+    <string name="not_a_picture_this_app_can_open">That file is not a picture this app can open. Use a PNG or JPEG picture.</string>
+    <string name="no_qr_code_was_found_in_that_picture">No QR code was found in that picture. Make sure the whole code shows, with a little space around it.</string>
+    <string name="add_code">Add code</string>
+    <string name="save_and_copy_code">Save and copy code</string>
+    <string name="add_it_to">Add it to</string>
+    <string name="another_login">Another login</string>
+    <string name="a_new_login">A new login</string>
+    <string name="login_already_has_a_code">%1$s already has a code. Saving replaces it with this one.</string>
+    <string name="site_will_ask_for_the_code_above">%1$s will ask for the code above to finish turning on two-factor sign-in.</string>
+    <string name="the_website_will_ask_for_the_code_above">The website will ask for the code above to finish turning on two-factor sign-in.</string>
+    <string name="codes_from_google_authenticator">Codes from Google Authenticator</string>
+    <string name="all_these_codes_are_saved">All of these codes are in your vault already.</string>
+    <string name="there_are_no_codes_to_add">There are no codes to add.</string>
+    <string name="code_already_saved">Already saved</string>
+    <string name="code_new_login">New login</string>
+    <string name="code_existing_login">Existing login</string>
+    <string name="try_a_code_before_you_remove_anything">Try a code or two on their websites before you remove anything from Google Authenticator.</string>
+    <string name="no_password_only_a_code">None. This login only has a website code. Use Edit to add a password.</string>
+    <string name="login_has_a_code_hint">Optional: this login has a website code.</string>
+    <string name="vault_that_qr_code_is_not_for">That QR code is not for two-factor sign-in. Scan the one the site shows when you turn it on.</string>
+    <string name="vault_that_google_authenticator_qr_code">That Google Authenticator QR code could not be read. Show it again there and scan it once more.</string>
+    <string name="vault_this_site_uses_counter_based_codes">This site uses counter-based codes, which Local Password does not support.</string>
+    <string name="vault_website_code">Website code</string>
+    <plurals name="export_parts_read">
+        <item quantity="one">Google Authenticator split this export over %1$d QR codes. %2$d is read.</item>
+        <item quantity="other">Google Authenticator split this export over %1$d QR codes. %2$d are read.</item>
+    </plurals>
+    <plurals name="add_codes">
+        <item quantity="one">Add %1$d code</item>
+        <item quantity="other">Add %1$d codes</item>
+    </plurals>
+    <plurals name="codes_added">
+        <item quantity="one">%1$d code added.</item>
+        <item quantity="other">%1$d codes added.</item>
+    </plurals>
+    <plurals name="codes_left_out">
+        <item quantity="one">%1$d code is left out: Local Password does not support its kind. Keep it in Google Authenticator.</item>
+        <item quantity="other">%1$d codes are left out: Local Password does not support their kind. Keep them in Google Authenticator.</item>
+    </plurals>
 </resources>

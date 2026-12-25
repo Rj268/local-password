@@ -30,8 +30,8 @@ android {
         minSdk = 26
         targetSdk = 36
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionCode = 13116
-        versionName = "1.39.0"
+        versionCode = 13117
+        versionName = "1.40.0"
     }
 
     // Lists English and Spanish to Android 13+, so App languages in system settings can pick one.
@@ -120,6 +120,12 @@ dependencies {
     // docs/CREDENTIAL_EXCHANGE.md. proguard-rules.pro keeps it, and CI checks it is in the app.
     implementation("androidx.credentials.providerevents:providerevents:1.0.0-beta01")
     implementation("androidx.credentials.providerevents:providerevents-play-services:1.0.0-beta01")
+    // Scanning a website's QR code for two-factor sign-in (CodeScanner.kt): the camera picture and
+    // the reader both work on the phone, without Play services.
+    implementation("androidx.camera:camera-camera2:1.7.0")
+    implementation("androidx.camera:camera-lifecycle:1.7.0")
+    implementation("androidx.camera:camera-view:1.7.0")
+    implementation("com.google.zxing:core:3.6.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     testImplementation("org.junit.jupiter:junit-jupiter:6.1.3")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")

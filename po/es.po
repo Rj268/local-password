@@ -1297,13 +1297,6 @@ msgstr "Copiar código"
 msgid "Copy one-time code for {name}"
 msgstr "Copiar el código de un solo uso de {name}"
 
-#: page_vault.py:696
-#, python-brace-format
-msgid "One-time code {code}, changes in {left} second"
-msgid_plural "One-time code {code}, changes in {left} seconds"
-msgstr[0] "Código de un solo uso {code}, cambia en {left} segundo"
-msgstr[1] "Código de un solo uso {code}, cambia en {left} segundos"
-
 #: page_vault.py:718
 #, python-brace-format
 msgid "Opening {value}."
@@ -3767,3 +3760,179 @@ msgid "Sent {count} login to the other app."
 msgid_plural "Sent {count} logins to the other app."
 msgstr[0] "Se envió {count} inicio de sesión a la otra app."
 msgstr[1] "Se enviaron {count} inicios de sesión a la otra app."
+
+msgid "No codes yet. When a website offers two-factor sign-in with an authenticator app, add its QR code here and Local Password shows the codes."
+msgstr "Aún no hay códigos. Cuando un sitio ofrezca el inicio de sesión en dos pasos con una app de autenticación, añade aquí su código QR y Local Password mostrará los códigos."
+
+msgid "No code matches that search."
+msgstr "Ningún código coincide con esa búsqueda."
+
+msgid "None. This login only has a website code. Use Edit to add a password."
+msgstr "Ninguna. Este inicio de sesión solo tiene un código de sitio web. Usa Editar para añadir una contraseña."
+
+msgid "Code"
+msgstr "Código"
+
+msgid "{code}, changes in {seconds}"
+msgstr "{code}, cambia en {seconds}"
+
+msgid "Optional: this login has a website code."
+msgstr "Opcional: este inicio de sesión tiene un código de sitio web."
+
+msgid "{seconds} s"
+msgstr "{seconds} s"
+
+msgid "That file is not a picture this app can open. Use a PNG or JPEG picture."
+msgstr "Ese archivo no es una imagen que esta app pueda abrir. Usa una imagen PNG o JPEG."
+
+msgid "That picture is too large. Crop it to the QR code and try again."
+msgstr "Esa imagen es demasiado grande. Recórtala para dejar solo el código QR e inténtalo de nuevo."
+
+msgid "No QR code was found in that picture. Make sure the whole code shows, with a little space around it."
+msgstr "No se encontró ningún código QR en esa imagen. Asegúrate de que se vea entero, con un poco de espacio alrededor."
+
+msgid "Codes"
+msgstr "Códigos"
+
+msgid "Show the logins that have a two-factor code, with their current codes."
+msgstr "Muestra los inicios de sesión que tienen un código de dos factores, con sus códigos actuales."
+
+msgid "Search codes"
+msgstr "Buscar códigos"
+
+msgid "Unreadable"
+msgstr "Ilegible"
+
+msgid "Code for {name} copied."
+msgstr "Código de {name} copiado."
+
+msgid "Code for {name} copied. Paste it when the website asks for it."
+msgstr "Código de {name} copiado. Pégalo cuando el sitio web lo pida."
+
+msgid "Add a code"
+msgstr "Añadir un código"
+
+msgid "A website is setting up two-factor sign-in. Enter the passphrase or the recovery key to save its code."
+msgstr "Un sitio web está configurando el inicio de sesión en dos pasos. Escribe la frase de contraseña o la clave de recuperación para guardar su código."
+
+msgid "The code was not saved. Unlock the vault, then open the link again."
+msgstr "No se guardó el código. Desbloquea la bóveda y abre el enlace de nuevo."
+
+msgid "Use the codes so far"
+msgstr "Usar los códigos leídos"
+
+msgid "Turn on two-factor sign-in in the website's security settings. The website then shows a QR code and a setup key: use either one here."
+msgstr "Activa el inicio de sesión en dos pasos en los ajustes de seguridad del sitio web. El sitio mostrará un código QR y una clave de configuración: usa aquí cualquiera de los dos."
+
+msgid "Google Authenticator split this export over {size} QR codes. {count} is read."
+msgid_plural "Google Authenticator split this export over {size} QR codes. {count} are read."
+msgstr[0] "Google Authenticator dividió esta exportación en {size} códigos QR. Se ha leído {count}."
+msgstr[1] "Google Authenticator dividió esta exportación en {size} códigos QR. Se han leído {count}."
+
+msgid "Choose Next in Google Authenticator and add a picture of the next one."
+msgstr "Elige Siguiente en Google Authenticator y añade una imagen del próximo."
+
+msgid "Paste a screenshot"
+msgstr "Pegar una captura"
+
+msgid "Open a picture"
+msgstr "Abrir una imagen"
+
+msgid "Or type the setup key"
+msgstr "O escribe la clave de configuración"
+
+msgid "Moving from Google Authenticator? There, choose Transfer accounts, then Export accounts. Take a photo of its QR code with another device and open it here to bring in all your codes."
+msgstr "¿Vienes de Google Authenticator? Allí, elige Transferir cuentas y luego Exportar cuentas. Haz una foto de su código QR con otro dispositivo y ábrela aquí para traer todos tus códigos."
+
+msgid "Reading the picture…"
+msgstr "Leyendo la imagen…"
+
+msgid "There is no picture on the clipboard. Take a screenshot of the QR code first."
+msgstr "No hay ninguna imagen en el portapapeles. Haz primero una captura del código QR."
+
+msgid "Open a picture of the QR code"
+msgstr "Abrir una imagen del código QR"
+
+msgid "Open"
+msgstr "Abrir"
+
+msgid "Pictures"
+msgstr "Imágenes"
+
+msgid "Code for {name} saved and copied."
+msgstr "Código de {name} guardado y copiado."
+
+msgid "Could not save the code."
+msgstr "No se pudo guardar el código."
+
+msgid "Add code"
+msgstr "Añadir código"
+
+msgid "Save and copy code"
+msgstr "Guardar y copiar código"
+
+msgid "Website code"
+msgstr "Código de sitio web"
+
+msgid "Add it to"
+msgstr "Añadirlo a"
+
+msgid "Another login"
+msgstr "Otro inicio de sesión"
+
+msgid "A new login"
+msgstr "Un inicio de sesión nuevo"
+
+msgid "{name} already has a code. Saving replaces it with this one."
+msgstr "{name} ya tiene un código. Al guardar se reemplaza por este."
+
+msgid "{site} will ask for the code above to finish turning on two-factor sign-in."
+msgstr "{site} pedirá el código de arriba para terminar de activar el inicio de sesión en dos pasos."
+
+msgid "The website will ask for the code above to finish turning on two-factor sign-in."
+msgstr "El sitio web pedirá el código de arriba para terminar de activar el inicio de sesión en dos pasos."
+
+msgid "Codes from Google Authenticator"
+msgstr "Códigos de Google Authenticator"
+
+msgid "Add {count} code"
+msgid_plural "Add {count} codes"
+msgstr[0] "Añadir {count} código"
+msgstr[1] "Añadir {count} códigos"
+
+msgid "All of these codes are in your vault already."
+msgstr "Todos estos códigos ya están en tu bóveda."
+
+msgid "There are no codes to add."
+msgstr "No hay códigos que añadir."
+
+msgid "Already saved"
+msgstr "Ya guardado"
+
+msgid "New login"
+msgstr "Inicio de sesión nuevo"
+
+msgid "Existing login"
+msgstr "Inicio de sesión existente"
+
+msgid "{count} code is left out: Local Password does not support its kind. Keep it in Google Authenticator."
+msgid_plural "{count} codes are left out: Local Password does not support their kind. Keep them in Google Authenticator."
+msgstr[0] "Se omite {count} código: Local Password no admite ese tipo. Consérvalo en Google Authenticator."
+msgstr[1] "Se omiten {count} códigos: Local Password no admite ese tipo. Consérvalos en Google Authenticator."
+
+msgid "Try a code or two on their websites before you remove anything from Google Authenticator."
+msgstr "Prueba uno o dos códigos en sus sitios web antes de quitar nada de Google Authenticator."
+
+msgid "{count} code added."
+msgid_plural "{count} codes added."
+msgstr[0] "{count} código añadido."
+msgstr[1] "{count} códigos añadidos."
+
+msgid "That QR code is not for two-factor sign-in. Scan the one the site shows when you turn it on."
+msgstr "Ese código QR no es para el inicio de sesión en dos pasos. Escanea el que muestra el sitio cuando lo activas."
+
+msgid "This site uses counter-based codes, which Local Password does not support."
+msgstr "Este sitio usa códigos basados en contador, que Local Password no admite."
+
+msgid "That Google Authenticator QR code could not be read. Show it again there and scan it once more."
+msgstr "No se pudo leer ese código QR de Google Authenticator. Muéstralo de nuevo allí y escanéalo otra vez."

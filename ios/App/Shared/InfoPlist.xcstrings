@@ -9,6 +9,14 @@
         "es" : { "stringUnit" : { "state" : "translated", "value" : "Local Password" } }
       }
     },
+    "NSCameraUsageDescription" : {
+      "comment" : "Why the app asks to use the camera (Scan a QR code).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Scan the QR codes websites show for two-factor sign-in. Pictures are read on this iPhone and never kept." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Escanear los códigos QR que muestran los sitios web para el inicio de sesión en dos pasos. Las imágenes se leen en este iPhone y nunca se guardan." } }
+      }
+    },
     "NSFaceIDUsageDescription" : {
       "comment" : "Why the app asks to use Face ID.",
       "extractionState" : "manual",

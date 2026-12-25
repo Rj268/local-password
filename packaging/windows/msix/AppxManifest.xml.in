@@ -75,6 +75,10 @@
             <desktop:ExecutionAlias Alias="LocalPasswordBrowser.exe"/>
           </uap3:AppExecutionAlias>
         </uap3:Extension>
+        <!-- Websites' set-up links for two-factor sign-in (setup_links.py). -->
+        <uap3:Extension Category="windows.protocol">
+          <uap3:Protocol Name="otpauth" Parameters="&quot;%1&quot;"/>
+        </uap3:Extension>
       </Extensions>
     </Application>
   </Applications>

@@ -1,6 +1,5 @@
 package app.localpassword
 
-import java.net.URLDecoder
 import java.nio.ByteBuffer
 import java.util.Locale
 import javax.crypto.Mac
@@ -59,7 +58,7 @@ object Totp {
         val query = rest.substringAfter('?', "").split('&').mapNotNull { pair ->
             val key = pair.substringBefore('=').lowercase(Locale.ROOT)
             val raw = pair.substringAfter('=', "")
-            if (raw.isEmpty()) null else key to URLDecoder.decode(raw, "UTF-8")
+            if (raw.isEmpty()) null else key to WebsiteCodes.unescaped(raw.replace('+', ' '))
         }.toMap()
         val algorithm = query["algorithm"]?.uppercase(Locale.ROOT) ?: "SHA1"
         if (algorithm !in MACS) throw invalid()
@@ -94,8 +93,12 @@ object Totp {
     fun text(item: SavedPassword): String = item.extras[KEY] as? String ?: ""
 
     /** The entry's one-time code settings, or null when it has none or the stored value is unusable. */
-    fun of(item: SavedPassword): TotpConfig? {
-        val value = text(item)
+    fun of(item: SavedPassword): TotpConfig? = of(item.extras)
+
+    fun isUsable(extras: Map<String, Any?>): Boolean = of(extras) != null
+
+    private fun of(extras: Map<String, Any?>): TotpConfig? {
+        val value = extras[KEY] as? String ?: ""
         if (value.isBlank()) return null
         return try {
             parse(value)

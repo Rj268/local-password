@@ -78,6 +78,11 @@ class ObjC:
         self._send: int = ctypes.cast(self._objc.objc_msgSend, pointer).value or 0
         self._functions: dict[tuple[Any, ...], Any] = {}
 
+    @property
+    def runtime(self) -> Any:
+        """The Objective-C runtime library, for making a class (setup_links)."""
+        return self._objc
+
     def cls(self, name: str) -> int | None:
         """The class named [name], or None when this macOS has no such class."""
         return self._objc.objc_getClass(name.encode("ascii")) or None

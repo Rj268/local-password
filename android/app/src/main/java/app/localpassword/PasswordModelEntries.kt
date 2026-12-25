@@ -266,7 +266,8 @@ fun PasswordModel.filteredSaved(): List<SavedPassword> {
         val matchesAttention =
             !needsAttentionOnly || healthReview.matches(item, pool, strength = healthStrength, breached = { isBreached(it) })
         val matchesCategory = categoryFilter == "all" || item.category == categoryFilter
-        matchesQuery && matchesFavorite && matchesAttention && matchesCategory
+        val matchesCodes = !codesOnly || (SignIn.hasCode(item.extras) && !RecoveryWords.isRecoveryWords(item))
+        matchesQuery && matchesFavorite && matchesAttention && matchesCategory && matchesCodes
     }
     return Vault.sortedSavedEntries(matches, savedSortMode)
 }
@@ -339,8 +340,8 @@ fun PasswordModel.cancelDeletePasskey() {
 }
 
 /**
- * Deletes one passkey, recording it so synced devices delete it too. A login with no password and
- * no other passkey would be empty, so deleting its last passkey removes the login, with Undo.
+ * Deletes one passkey, recording it so synced devices delete it too. A login with no password, no
+ * website code and no other passkey would be empty, so deleting its last passkey removes the login, with Undo.
  */
 fun PasswordModel.confirmDeletePasskey() {
     val (name, credentialId) = pendingPasskeyDelete ?: return
@@ -358,7 +359,7 @@ fun PasswordModel.confirmDeletePasskey() {
                 val passkey = keys.firstOrNull { it.optString("credential_id") == credentialId }
                     ?: throw VaultException(text(R.string.that_passkey_is_gone))
                 site = passkey.optString("rp_id")
-                if (latest.password.isEmpty() && keys.size == 1) {
+                if (latest.password.isEmpty() && keys.size == 1 && !SignIn.hasCode(latest.extras)) {
                     removed = latest
                     Vault.removeEntry(items, latest)
                 } else {

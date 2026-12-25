@@ -22,10 +22,10 @@ object RecoveryWords {
 
     fun isRecoveryWords(item: SavedPassword): Boolean = item.extras[KIND_KEY] == KIND
 
-    /** True for an entry with a password: not recovery words, not a passkey-only login. */
+    /** True for an entry with a password: not recovery words, not a login with only a passkey or a code. */
     fun holdsPassword(item: SavedPassword): Boolean = item.password.isNotEmpty() && !isRecoveryWords(item)
 
-    /** Entries that hold a password, leaving out recovery words and passkey-only logins. */
+    /** Entries that hold a password, leaving out recovery words and logins with no password. */
     fun passwordEntries(items: List<SavedPassword>): List<SavedPassword> = items.filter(::holdsPassword)
 
     /** The extras for a recovery words entry, keeping any other extra fields. */

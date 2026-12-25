@@ -494,10 +494,21 @@ class AutofillAuthenticationActivity : FragmentActivity() {
                 }
             }
             setResult(RESULT_OK, Intent().putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT, dataset))
+            copyCode(item)
             accounts = null
             allAccounts = emptyList()
             finish()
         }
+    }
+
+    /** The page after the password asks for the login's code, so it is ready to paste. */
+    private fun copyCode(item: SavedPassword) {
+        val config = Totp.of(item) ?: return
+        val prefs = getSharedPreferences("local-password", MODE_PRIVATE)
+        val key = PasswordModel.PREF_CLIPBOARD_CLEAR_SECONDS
+        val seconds = ClipboardGuard.seconds(if (prefs.contains(key)) prefs.getInt(key, 0) else null)
+        ClipboardGuard.copy(this, Totp.code(config).first, seconds)
+        Toast.makeText(this, getString(R.string.code_for_copied_paste_it, item.name), Toast.LENGTH_LONG).show()
     }
 
     private fun finishCancelled(message: String?) {

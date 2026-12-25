@@ -361,7 +361,7 @@ def read_exchange(text: str, now: str | None = None) -> ExchangeImport:
             elif all(k["credential_id"] != passkey["credential_id"] for k in saved_keys):
                 saved_keys.append(passkey)
         password = _field_value(basics[0], "password") if basics else ""
-        if not password and not saved_keys:
+        if not password and not saved_keys and not any(map(_stored_totp, codes[:1])):
             reason = SKIP_NO_PASSWORD if basics or keys else SKIP_NOTHING_TO_KEEP
             skipped.append(SkippedItem(title, reason))
             continue

@@ -108,6 +108,13 @@ internal val VAULT_TEXT: Map<String, Int> = mapOf(
     "Could not reach the other device." to R.string.vault_could_not_reach_the_other_device,
     "That two-factor key was not recognized. Paste the setup key or the otpauth:// link the site shows." to
         R.string.vault_that_two_factor_key_was_not_recognized,
+    "That QR code is not for two-factor sign-in. Scan the one the site shows when you turn it on." to
+        R.string.vault_that_qr_code_is_not_for,
+    "That Google Authenticator QR code could not be read. Show it again there and scan it once more." to
+        R.string.vault_that_google_authenticator_qr_code,
+    "This site uses counter-based codes, which Local Password does not support." to
+        R.string.vault_this_site_uses_counter_based_codes,
+    "Website code" to R.string.vault_website_code,
     "The other device's address needs a port, such as 192.168.1.20:12345." to R.string.vault_the_other_device_s_address_needs,
     "This vault is larger than %1\$s MB, too large to send over the network. Use Export vault and copy the file to the other device instead." to
         R.string.vault_this_vault_is_larger_than_mb,

@@ -49,6 +49,16 @@ final class AppModel {
     /// What sending logins to or from another app did.
     var transferMessage: String?
 
+    // Website codes; see AppModelCodes.swift.
+    /// The Codes view: only logins with a website code, with their current codes.
+    var codesOnly = false
+    var codeStep: CodeStep?
+    var codeProblem: String?
+    var codeAlert: String?
+    var codeNote: CodeNote?
+    /// A code from a set-up link that waits for the vault to be unlocked.
+    var waitingCode: CodeScan?
+
     /// Whether a sync folder is chosen, its name, and what the last sync did.
     private(set) var syncOn = SyncFolder.isChosen
     private(set) var syncFolderName = SyncFolder.url()?.lastPathComponent ?? ""
@@ -153,7 +163,7 @@ final class AppModel {
 
     /// After a few passphrase unlocks with Face ID off, offers it once more. Never again after that.
     private func remindAboutBiometrics() {
-        guard !biometricsEnabled, !isReadOnly, BiometricKey.name != nil,
+        guard !biometricsEnabled, !isReadOnly, codeStep == nil, BiometricKey.name != nil,
               !defaults.bool(forKey: "biometricReminderShown") else { return }
         let unlocks = defaults.integer(forKey: "passphraseUnlocks") + 1
         defaults.set(unlocks, forKey: "passphraseUnlocks")
@@ -213,6 +223,9 @@ final class AppModel {
         breachCounts = [:]
         breachMessage = nil
         isReadOnly = false
+        codesOnly = false
+        codeNote = nil
+        cancelAddingCode()
         Clipboard.clearIfOurs()
         screen = VaultFile.exists ? .locked : .welcome
     }
@@ -226,6 +239,7 @@ final class AppModel {
         notice = nil
         screen = .unlocked
         scheduleSync()
+        takeWaitingCode()
     }
 
     // MARK: Logins
@@ -261,7 +275,7 @@ final class AppModel {
         items.first { $0.name == name }
     }
 
-    private func save(_ next: [SavedPassword]) throws {
+    func save(_ next: [SavedPassword]) throws {
         guard let vault else { throw VaultError.readOnly }
         if vault.isReadOnly {
             throw VaultError.invalid(
@@ -1003,13 +1017,18 @@ final class AppModel {
 
     // MARK: Leaving the app
 
+    /// Locks when the app was left for longer than the auto-lock time. A link that opens the app
+    /// can arrive before iOS says the app is active.
+    func lockIfLeftTooLong() {
+        if screen == .unlocked, let leftAt, Date().timeIntervalSince(leftAt) >= TimeInterval(autoLockSeconds) { lock() }
+    }
+
     func scenePhaseChanged(_ phase: ScenePhase) {
         switch phase {
         case .active:
             hidesContent = false
-            if screen == .unlocked, let leftAt, Date().timeIntervalSince(leftAt) >= TimeInterval(autoLockSeconds) {
-                lock()
-            } else if screen == .unlocked {
+            lockIfLeftTooLong()
+            if screen == .unlocked {
                 reloadIfSavedElsewhere()
                 resendSystemList()
                 scheduleSync()

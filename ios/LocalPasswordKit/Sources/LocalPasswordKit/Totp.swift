@@ -57,12 +57,6 @@ public enum Totp {
         return out
     }
 
-    /// Decodes a query value as Java's URLDecoder does: "+" is a space, then %XX escapes.
-    private static func formDecoded(_ raw: String) throws -> String {
-        guard let decoded = raw.replacingOccurrences(of: "+", with: " ").removingPercentEncoding else { throw invalid() }
-        return decoded
-    }
-
     public static func parse(_ text: String) throws -> TotpConfig {
         let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if value.isEmpty || value.count > maxLength { throw invalid() }
@@ -86,7 +80,7 @@ public enum Totp {
                     raw = ""
                 }
                 if raw.isEmpty { continue }
-                query[name] = try formDecoded(raw)
+                query[name] = WebsiteCodes.unescaped(raw.replacingOccurrences(of: "+", with: " "))
             }
         }
         let algorithm = (query["algorithm"] ?? "SHA1").uppercased()

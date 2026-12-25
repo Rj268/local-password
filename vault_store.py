@@ -28,7 +28,7 @@ from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
 
 import random_password_generator as generator
 from i18n import _, ngettext
-from totp import MAX_TOTP_LENGTH, TOTP_KEY, clean_totp
+from totp import MAX_TOTP_LENGTH, TOTP_KEY, clean_totp, entry_totp
 from vault_model import (
     KNOWN_ENTRY_KEYS,
     MAX_NAME_LENGTH,
@@ -47,7 +47,8 @@ from vault_model import (
     utc_now,
     with_changed_password,
 )
-from passkeys import entry_is_passkey_only, has_passkeys, with_merged
+from passkeys import with_merged
+from sign_in import CODE_ONLY, ORDINARY, PASSKEY_ONLY, file_level, has_code, needs_no_password
 
 MIN_PASSPHRASE_LENGTH = generator.PASSPHRASE_MIN_LENGTH
 RECOVERY_WORD_COUNT = 8
@@ -64,6 +65,14 @@ PLAINTEXT_VERSION = 2
 # Written instead of 2 only when the vault holds a login with a passkey and no
 # password, which 1.37.0 and earlier would read as damaged (docs/PASSKEYS.md).
 PASSKEY_PLAINTEXT_VERSION = 3
+# Written when the vault holds a login with only a website code, which 1.39.0 and
+# earlier would read as damaged (docs/WEBSITE_CODES.md).
+CODE_PLAINTEXT_VERSION = 4
+_VERSIONS = {
+    ORDINARY: PLAINTEXT_VERSION,
+    PASSKEY_ONLY: PASSKEY_PLAINTEXT_VERSION,
+    CODE_ONLY: CODE_PLAINTEXT_VERSION,
+}
 SCRYPT_R = 8
 SCRYPT_P = 1
 VAULT_MAGIC = b"LPV1"
@@ -445,7 +454,7 @@ def _entry_from_json(entry: dict) -> SavedPassword:
         if key not in KNOWN_ENTRY_KEYS
     }
     password = entry["password"]
-    if not (password == "" and has_passkeys(extras)):
+    if not (password == "" and needs_no_password(extras)):
         password = _password_line(password)
     return SavedPassword(
         clean_name(entry["name"]),
@@ -467,7 +476,7 @@ def _entry_from_json(entry: dict) -> SavedPassword:
 def _encode_saved(items: list[SavedPassword]) -> bytes:
     # "meta" is reserved for later releases; they must not rely on this one keeping it.
     entries = [_entry_to_json(item) for item in items]
-    version = PASSKEY_PLAINTEXT_VERSION if any(entry_is_passkey_only(entry) for entry in entries) else PLAINTEXT_VERSION
+    version = _VERSIONS[file_level(entries)]
     payload = {"version": version, "entries": entries, "meta": {}}
     return json.dumps(payload, ensure_ascii=False).encode("utf-8")
 
@@ -511,7 +520,7 @@ def _entries_from_versioned(wrapper: dict) -> object:
     version = wrapper.get("version")
     if not isinstance(version, int) or isinstance(version, bool) or version < PLAINTEXT_VERSION:
         raise ValueError(_("The vault file is damaged."))
-    if version > PASSKEY_PLAINTEXT_VERSION:
+    if version > CODE_PLAINTEXT_VERSION:
         raise ValueError(newer_vault_message())
     meta = wrapper.get("meta", {})
     if not isinstance(meta, dict):
@@ -1117,7 +1126,7 @@ def merge_with_report(
             merged.append(item)
             added += 1
             continue
-        if merged[slot].password == item.password:
+        if merged[slot].password == item.password and not _codes_clash(merged[slot], item):
             merged[slot] = _merge_matching_entry(merged[slot], item)
             matched += 1
             continue
@@ -1127,6 +1136,12 @@ def merge_with_report(
         added += 1
         renamed.append((item.name, name))
     return merged, MergeReport(added, matched, tuple(renamed))
+
+
+def _codes_clash(local: SavedPassword, incoming: SavedPassword) -> bool:
+    """Two logins with no password and different codes are different logins, so neither code is lost."""
+    return (not local.password and has_code(local.extras) and has_code(incoming.extras)
+            and entry_totp_text(local).strip() != entry_totp_text(incoming).strip())
 
 
 def _unique_entry_name(name: str, taken: dict[str, int], suffix: str) -> str:
@@ -1269,11 +1284,12 @@ def read_password_csv(text: str) -> CsvImport:
             continue
         number += 1
         password = _csv_cell(row, CSV_PASSWORD_KEYS)
-        if not password:
+        code = _imported_totp(_csv_cell(row, CSV_TOTP_KEYS))
+        if not password and entry_totp(code) is None:
             skipped.append(SkippedRow(number, SKIP_NO_PASSWORD))
             continue
         try:
-            secret = _password_line(password)
+            secret = _password_line(password) if password else ""
         except ValueError:
             skipped.append(SkippedRow(number, SKIP_MULTILINE_PASSWORD))
             continue
@@ -1297,7 +1313,7 @@ def read_password_csv(text: str) -> CsvImport:
                 category=clean_category(_csv_cell(row, CSV_CATEGORY_KEYS)),
                 created=now,
                 modified=now,
-                extras=_imported_totp(_csv_cell(row, CSV_TOTP_KEYS)),
+                extras=code,
             )
         except ValueError as exc:
             skipped.append(SkippedRow(number, SKIP_INVALID_FIELD, str(exc)))

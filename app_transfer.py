@@ -73,7 +73,7 @@ class AppTransfer:
 
     def __init__(self, library: Any) -> None:
         self._library = library
-        library.lp_transfer_listen.argtypes = [_TOKEN_HANDLER, _QUIT_HANDLER]
+        library.lp_transfer_listen.argtypes = [_TOKEN_HANDLER, _QUIT_HANDLER, _TOKEN_HANDLER]
         library.lp_transfer_listen.restype = ctypes.c_bool
         library.lp_transfer_receive.argtypes = [ctypes.c_char_p, _REPLY_HANDLER]
         library.lp_transfer_receive.restype = None
@@ -103,8 +103,9 @@ class AppTransfer:
         self._waiting[number] = _REPLY_HANDLER(answered)
         return self._waiting[number]
 
-    def listen(self, received: Callable[[str], None], quitting: Callable[[], None]) -> bool:
-        """Have macOS hand over the token of each transfer another app sends here.
+    def listen(self, received: Callable[[str], None], quitting: Callable[[], None],
+               opened: Callable[[str], None]) -> bool:
+        """Have macOS hand over the token of each transfer another app sends here, and opened links.
 
         From then on macOS can also end the app (Quit in the Dock, logging out). It calls
         [quitting] first, and the process ends when that returns.
@@ -114,7 +115,11 @@ class AppTransfer:
             if token:
                 received(token.decode("ascii", "replace"))
 
-        handlers = (_TOKEN_HANDLER(handle), _QUIT_HANDLER(quitting))
+        def handle_link(link: bytes | None) -> None:
+            if link:
+                opened(link.decode("utf-8", "replace"))
+
+        handlers = (_TOKEN_HANDLER(handle), _QUIT_HANDLER(quitting), _TOKEN_HANDLER(handle_link))
         if not self._library.lp_transfer_listen(*handlers):
             return False
         self._listening = handlers
