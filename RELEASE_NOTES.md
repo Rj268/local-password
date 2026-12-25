@@ -4,9 +4,7 @@ All notable changes are listed here, newest first. Headings follow [Keep a Chang
 
 ## [Unreleased]
 
-#### Security
-
-- iPhone: the app switcher's picture now covers open sheets too, such as adding or editing a login, recovery words, a new recovery key or an export. Before, only the screen behind the sheet was covered.
+Nothing yet.
 
 ## [1.40.0] - 2026-12-24
 
@@ -32,6 +30,7 @@ Vaults and sync files keep their format until you save a login that has only a w
 
 - The camera is asked for only when you scan, and is used only to look for a QR code. No picture is saved or sent. The Android app's list of permissions now has **Camera**.
 - A QR code or link that is not for two-factor sign-in is refused and never opened.
+- iPhone: the app switcher's picture now covers open sheets too, such as adding or editing a login, recovery words, a new recovery key or an export. Before, only the screen behind the sheet was covered.
 
 ### Fixes
 
