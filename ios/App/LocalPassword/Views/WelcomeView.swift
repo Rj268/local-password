@@ -72,16 +72,16 @@ struct WelcomeView: View {
             .fileImporter(isPresented: $importing, allowedContentTypes: [.localPasswordVault, .data]) { result in
                 if case .success(let url) = result { fileToOpen = PickedFile(url: url) }
             }
-            .sheet(item: $fileToOpen) { picked in
+            .coveredSheet(item: $fileToOpen) { picked in
                 OpenVaultFileView(url: picked.url)
             }
-            .sheet(isPresented: $receiving) {
+            .coveredSheet(isPresented: $receiving) {
                 ReceiveVaultView()
             }
-            .sheet(isPresented: $joining) {
+            .coveredSheet(isPresented: $joining) {
                 JoinDevicesView()
             }
-            .sheet(isPresented: $joiningWifi) {
+            .coveredSheet(isPresented: $joiningWifi) {
                 JoinWifiView()
             }
         }

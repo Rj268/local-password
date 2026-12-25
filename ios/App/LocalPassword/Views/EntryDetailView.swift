@@ -232,7 +232,7 @@ struct EntryDetailView: View {
                 .disabled(model.isReadOnly)
             }
         }
-        .sheet(isPresented: $editing) {
+        .coveredSheet(isPresented: $editing) {
             if RecoveryWords.isRecoveryWords(item) {
                 RecoveryWordsEditView(original: item) { name = $0 }
             } else {

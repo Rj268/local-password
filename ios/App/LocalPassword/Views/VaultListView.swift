@@ -211,8 +211,8 @@ struct VaultListView: View {
             } message: {
                 Text(importMessage ?? "")
             }
-            .sheet(isPresented: $adding) { EntryEditView(original: nil) }
-            .sheet(isPresented: $addingWords) { RecoveryWordsEditView(original: nil) }
+            .coveredSheet(isPresented: $adding) { EntryEditView(original: nil) }
+            .coveredSheet(isPresented: $addingWords) { RecoveryWordsEditView(original: nil) }
             .confirmationDialog("Check your passwords against known breaches?", isPresented: $confirmBreachCheck,
                                 titleVisibility: .visible) {
                 Button("Check breaches") { Task { await model.checkBreaches() } }

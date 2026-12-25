@@ -30,8 +30,6 @@ struct AddCodeView: View {
                 }
             }
         }
-        // The app switcher's picture shows no codes; the cover on the page behind does not reach a sheet.
-        .overlay { if model.hidesContent { PrivacyCover() } }
         .onChange(of: model.codeStep) { _, next in
             if let next { step = next }
         }

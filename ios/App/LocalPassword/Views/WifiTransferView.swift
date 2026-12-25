@@ -136,7 +136,7 @@ struct ReceiveVaultView: View {
                 }
             }
             .interactiveDismissDisabled(working)
-            .sheet(item: $received, onDismiss: finish) { file in
+            .coveredSheet(item: $received, onDismiss: finish) { file in
                 OpenVaultFileView(url: file.url, replacing: replacing, received: true)
             }
         }
