@@ -69,7 +69,7 @@ struct MainTabView: View {
                 .tabItem { Label("Settings", systemImage: "gear") }
                 .tag(AppModel.Tab.settings)
         }
-        .sheet(isPresented: Binding(
+        .coveredSheet(isPresented: Binding(
             get: { model.codeStep != nil },
             set: { if !$0 { model.cancelAddingCode() } }
         )) {
