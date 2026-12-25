@@ -1726,6 +1726,12 @@ class ClipboardClearWindowTests(unittest.TestCase):
     def test_locking_leaves_text_copied_elsewhere(self) -> None:
         self.window.on_copy_text("copied-by-the-app")
         subprocess.run(["xclip", "-selection", "clipboard", "-in"], input=b"user text", timeout=5, check=True)
+        # xclip returns before its copy has reached the clipboard, so wait for it. Locking sooner
+        # would rightly clear the app's own copy, and on a busy machine this test failed.
+        deadline = time.monotonic() + 5
+        while self._clipboard_text() != "user text" and time.monotonic() < deadline:
+            time.sleep(0.02)
+        self.assertEqual(self._clipboard_text(), "user text")
         self.window._lock_saved()
         self.assertEqual(self._clipboard_text(), "user text")
 
