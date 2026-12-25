@@ -22,7 +22,7 @@ Vaults and sync files keep their format until you save a login that has only a w
 - **Scan a QR code** on Android and iPhone (in **Codes** and under **More**) uses the camera, a picture, or the setup key you type. On the computer, **Add a code** reads a picture or a pasted screenshot, or takes the key.
 - **Add code** shows the current code and suggests the login it belongs to; you can choose another login or a new one, and it says so when a login already has a code. **Save and copy code** saves it and copies the code the site asks for next.
 - Websites' `otpauth://` set-up links open in Local Password on iPhone, Android, Mac, Windows and Linux. Nothing is saved until you unlock the vault and choose where it goes.
-- Android: when your camera or QR scanner shows a site's QR code only as text, choose **Share → Local Password** to add the code.
+- Android: the phone's camera offers Local Password for a site's QR code. When a camera or QR scanner shows a code only as text, choose **Share → Local Password**.
 - Google Authenticator: scan the QR codes from its **Transfer accounts → Export accounts**, look over the list, and add them together. A code you already saved is left alone, and none is replaced. Authy has no export, so set those up again site by site.
 - After Android autofill or the browser extension fills a password, the login's code is copied for the next page and cleared like a copied password. In the browser this needs the desktop app open. The iPhone already offers codes above the keyboard.
 - A login can hold only a website code, with no password.

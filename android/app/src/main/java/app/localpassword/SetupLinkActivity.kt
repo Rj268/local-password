@@ -6,7 +6,7 @@ import android.os.Bundle
 
 /**
  * Opens a website's set-up link for two-factor sign-in (otpauth://...) in the app itself, from a
- * browser or from the Share menu: many QR scanners treat the link as plain text and only share it.
+ * browser or from the Share menu: some cameras and QR scanners show some links as plain text.
  * Other apps start this in their own task; it only passes the link on, so there is one Local
  * Password screen. Shared text without a link is not passed on: the app only says what is wrong.
  */

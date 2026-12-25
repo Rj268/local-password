@@ -23,9 +23,12 @@ changed: the entry's `totp` field holds a base32 key or the site's
   code, which the site asks for next.
 - Local Password is offered for `otpauth://` links: in **Set Up Codes In** on
   iPhone and Mac, and in the list of apps on Android, Windows and Linux.
-- On Android it is also in the Share menu for text, because many cameras and
-  QR scanners show such a link only as text. The link is looked for in the
-  shared text; other text is refused with a message and not kept.
+- On Android it is also in the Share menu for text, because some cameras and
+  QR scanners show some of these links only as text. The link is looked for in
+  the shared text; other text is refused with a message and not kept. Seen on
+  a Samsung phone in December 2026: its camera offers the apps for a link
+  whose account has no `@` or has it written as `%40`, and sends one with a
+  plain `@` to the notes app.
 - Google Authenticator's **Transfer accounts → Export accounts** QR codes can
   be scanned to bring in all its codes at once. Authy has no export.
 - After a password with a code is filled by Android autofill or the browser
