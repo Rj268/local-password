@@ -26,6 +26,7 @@ Vaults and sync files keep their format until you save a login that has only a w
 - Google Authenticator: scan the QR codes from its **Transfer accounts → Export accounts**, look over the list, and add them together. A code you already saved is left alone, and none is replaced. Authy has no export, so set those up again site by site.
 - After Android autofill or the browser extension fills a password, the login's code is copied for the next page and cleared like a copied password. In the browser this needs the desktop app open. The iPhone already offers codes above the keyboard.
 - A login can hold only a website code, with no password.
+- The iPhone app is in the App Store, for iOS 17 or later.
 
 ### Security
 

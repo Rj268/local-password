@@ -6,7 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; img-src 'self'; style-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Local Password — a password manager with no account and no cloud</title>
-<meta name="description" content="Generate passwords and keep logins in an encrypted vault on your own devices. No account, no Local Password server, no tracking. Windows, macOS, Linux and Android.">
+<meta name="description" content="Generate passwords and keep logins in an encrypted vault on your own devices. No account, no Local Password server, no tracking. Windows, macOS, Linux, Android and iPhone.">
 <link rel="alternate" hreflang="en" href="https://localpassword.org/">
 <link rel="alternate" hreflang="es" href="https://localpassword.org/es/">
 <link rel="canonical" href="https://localpassword.org/">
@@ -14,7 +14,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Local Password">
 <meta property="og:title" content="Local Password — a password manager with no account and no cloud">
-<meta property="og:description" content="Generate passwords and keep logins in an encrypted vault on your own devices. No account, no Local Password server, no tracking. Windows, macOS, Linux and Android.">
+<meta property="og:description" content="Generate passwords and keep logins in an encrypted vault on your own devices. No account, no Local Password server, no tracking. Windows, macOS, Linux, Android and iPhone.">
 <meta property="og:url" content="https://localpassword.org/">
 <meta property="og:locale" content="en_US">
 <meta property="og:locale:alternate" content="es_ES">
@@ -33,10 +33,10 @@
   "@type": "SoftwareApplication",
   "name": "Local Password",
   "url": "https://localpassword.org/",
-  "description": "Generate passwords and keep logins in an encrypted vault on your own devices. No account, no Local Password server, no tracking. Windows, macOS, Linux and Android.",
+  "description": "Generate passwords and keep logins in an encrypted vault on your own devices. No account, no Local Password server, no tracking. Windows, macOS, Linux, Android and iPhone.",
   "inLanguage": "en",
   "applicationCategory": "SecurityApplication",
-  "operatingSystem": "Windows, macOS, Linux, Android",
+  "operatingSystem": "Windows, macOS, Linux, Android, iOS",
   "softwareVersion": "1.39.0",
   "license": "https://opensource.org/license/mit",
   "isAccessibleForFree": true,
@@ -49,7 +49,8 @@
   "sameAs": [
     "https://github.com/Rj268/local-password",
     "https://chromewebstore.google.com/detail/local-password/dmadlnapjlnlelfkemhlpomgnifffjkl",
-    "https://addons.mozilla.org/firefox/addon/local-password/"
+    "https://addons.mozilla.org/firefox/addon/local-password/",
+    "https://apps.apple.com/app/id6846853502"
   ],
   "screenshot": [
     "https://localpassword.org/shots/android-vault-en.jpg",
@@ -92,7 +93,7 @@
         <a class="button primary" href="#download">Download</a>
         <a class="button secondary" href="#security">How it protects you</a>
       </div>
-      <p class="fine">Free and open source under the MIT License. For Windows, macOS, Linux and Android, in English and Spanish. The Mac apps are signed and notarized by Apple. The Windows download is not code-signed yet, so Windows warns the first time you open it; its download card says what to do.</p>
+      <p class="fine">Free and open source under the MIT License. For Windows, macOS, Linux, Android and iPhone, in English and Spanish. The Mac apps are signed and notarized by Apple. The Windows download is not code-signed yet, so Windows warns the first time you open it; its download card says what to do.</p>
     </div>
     <figure class="shots" id="shots">
       <div class="stage">
@@ -115,11 +116,11 @@
     <div class="cards">
       <div class="card"><h3>Strong passwords</h3><p>Character passwords or word passphrases, with the length and characters you choose and an honest strength estimate.</p></div>
       <div class="card"><h3>An encrypted vault</h3><p>Usernames, websites, notes, categories, two-factor (TOTP) keys and password history, with search, favorites and archive.</p></div>
-      <div class="card"><h3>Password health</h3><p>Local checks for weak, reused and older passwords. An optional breach check, on the desktop and Android, sends only a short hash prefix.</p></div>
-      <div class="card"><h3>Android Autofill</h3><p>Fill logins in apps and websites. You unlock and choose the entry before anything is filled.</p></div>
+      <div class="card"><h3>Password health</h3><p>Local checks for weak, reused and older passwords. An optional breach check sends only a short hash prefix.</p></div>
+      <div class="card"><h3>Autofill on your phone</h3><p>Fill logins in apps and websites on Android and iPhone. You unlock and choose the entry before anything is filled.</p></div>
       <div class="card"><h3>Browser fill</h3><p>An extension for Chrome, Edge, Brave and Firefox, and for Safari 18.4 or later on a Mac, fills the login you approve in the desktop app, which sets it up in one step. It never submits the form.</p></div>
       <div class="card"><h3>Sync over Wi-Fi or a folder</h3><p>Devices that share a vault keep it in step on your home Wi-Fi, with no other app and no internet. Or point each one at a folder that Syncthing, Dropbox or a similar app shares. A new device joins with a 6-digit code or your passphrase.</p></div>
-      <div class="card"><h3>Fingerprint and face unlock</h3><p>Touch ID on a Mac, Windows Hello on Windows, and fingerprint or face on Android, if you turn it on. Your passphrase still works, and nothing leaves the device.</p></div>
+      <div class="card"><h3>Fingerprint and face unlock</h3><p>Touch ID on a Mac, Windows Hello on Windows, fingerprint or face on Android, and Face ID or Touch ID on iPhone, if you turn it on. Your passphrase still works, and nothing leaves the device.</p></div>
       <div class="card"><h3>Backups and transfer</h3><p>Automatic encrypted backups, encrypted export, and Wi-Fi transfer of the encrypted vault to another device.</p></div>
       <div class="card"><h3>Easy to switch</h3><p>Import the CSV export from your current password manager, and the vault is created around those entries.</p></div>
     </div>
@@ -142,8 +143,8 @@
           <tr><th scope="row">Where the vault lives</th><td class="us">Your devices, and a sync folder if you choose one</td><td>The provider's servers, encrypted, and your devices</td><td>A file you keep</td><td>Your browser profile, and the maker's servers when syncing</td></tr>
           <tr><th scope="row">Syncing devices</th><td class="us">Over your home Wi-Fi, or a folder you already sync</td><td><span class="yes">Built in</span></td><td>You sync the file yourself</td><td><span class="yes">Built in</span></td></tr>
           <tr><th scope="row">Browser fill</th><td class="us">Chrome, Edge, Brave and Firefox, and Safari 18.4 or later, after your approval each time</td><td><span class="yes">Yes</span></td><td>Often through add-ons</td><td><span class="yes">Yes</span></td></tr>
-          <tr><th scope="row">Phones</th><td class="us">Android. <span class="no">No iPhone app.</span></td><td>Usually Android and iPhone</td><td>Through separate apps</td><td>Where the browser runs</td></tr>
-          <tr><th scope="row">Passkeys</th><td class="us"><span class="yes">Yes</span>, offline: Android 14 and later, Chrome, Edge, Brave and Firefox with the desktop app, and Safari on a Mac with macOS 14 or later</td><td>Many support them</td><td>Some do</td><td><span class="yes">Yes</span></td></tr>
+          <tr><th scope="row">Phones</th><td class="us"><span class="yes">Android and iPhone</span></td><td>Usually Android and iPhone</td><td>Through separate apps</td><td>Where the browser runs</td></tr>
+          <tr><th scope="row">Passkeys</th><td class="us"><span class="yes">Yes</span>, offline: Android 14 and later, iPhone, Chrome, Edge, Brave and Firefox with the desktop app, and Safari on a Mac with macOS 14 or later</td><td>Many support them</td><td>Some do</td><td><span class="yes">Yes</span></td></tr>
           <tr><th scope="row">Sharing with others</th><td class="us"><span class="no">No</span></td><td>Usually, often in paid plans</td><td>By sharing the file</td><td>Varies</td></tr>
           <tr><th scope="row">Independent audit</th><td class="us"><span class="no">Not yet</span></td><td>Many publish one</td><td>Some have one</td><td>Varies</td></tr>
           <tr><th scope="row">Cost and source</th><td class="us">Free, open source</td><td>Often a subscription</td><td>Often free and open source</td><td>Free with the browser</td></tr>
@@ -186,12 +187,13 @@
 <section id="download" aria-labelledby="download-title">
   <div class="wrap">
     <h2 id="download-title">Download</h2>
-    <p class="intro">The current release is 1.39.0. Each button downloads one file straight from the GitHub release; check it against <a href="https://github.com/Rj268/local-password/releases/download/v1.39.0/SHA256SUMS.txt" target="_blank" rel="noopener">SHA256SUMS.txt<span class="sr"> (opens in a new tab)</span></a> or its build attestation (<a href="https://github.com/Rj268/local-password/blob/main/SECURITY.md#checking-a-download" target="_blank" rel="noopener">how<span class="sr"> (opens in a new tab)</span></a>).</p>
+    <p class="intro">The current release is 1.39.0. The iPhone app comes from the App Store. The other download buttons get one file straight from the GitHub release; check it against <a href="https://github.com/Rj268/local-password/releases/download/v1.39.0/SHA256SUMS.txt" target="_blank" rel="noopener">SHA256SUMS.txt<span class="sr"> (opens in a new tab)</span></a> or its build attestation (<a href="https://github.com/Rj268/local-password/blob/main/SECURITY.md#checking-a-download" target="_blank" rel="noopener">how<span class="sr"> (opens in a new tab)</span></a>).</p>
     <div class="platforms">
       <div class="card dl"><h3>Windows</h3><p class="req">64-bit Windows</p><p class="get"><a class="button primary" href="https://github.com/Rj268/local-password/releases/download/v1.39.0/LocalPassword-windows.zip">Download (.zip)</a></p><div class="how"><p class="warn"><strong>Expect a warning.</strong> This build is not code-signed yet, so Windows may say “Windows protected your PC”. Choose <strong>More info</strong>, then <strong>Run anyway</strong>.</p><p>Extract the whole ZIP and run <strong>Install Local Password</strong>.</p></div></div>
       <div class="card dl"><h3>macOS</h3><p class="req">macOS 15 or later</p><p class="get"><a class="button primary" href="https://github.com/Rj268/local-password/releases/download/v1.39.0/LocalPassword-1.39.0-macos15-arm64.dmg">Apple silicon</a><a class="button secondary" href="https://github.com/Rj268/local-password/releases/download/v1.39.0/LocalPassword-1.39.0-macos15-x86_64.dmg">Intel</a></p><div class="how"><p>Signed and notarized by Apple. Open the DMG and drag the app into Applications. On older Intel Macs, try the <a href="https://github.com/Rj268/local-password/releases/download/v1.39.0/LocalPassword-1.39.0-macos12-x86_64.dmg">experimental macOS 12 build</a>.</p></div></div>
       <div class="card dl"><h3>Linux</h3><p class="req">64-bit Linux</p><p class="get"><a class="button primary" href="https://github.com/Rj268/local-password/releases/download/v1.39.0/local-password_1.39.0_all.deb">Ubuntu (.deb)</a><a class="button secondary" href="https://github.com/Rj268/local-password/releases/download/v1.39.0/LocalPassword-1.39.0-x86_64.AppImage">AppImage</a></p><p class="how">The .deb installs with apt on Ubuntu 22.04 and 24.04. The AppImage runs on Debian 12, Fedora, Arch, openSUSE and others with glibc 2.35 or newer: make it executable and run it.</p></div>
       <div class="card dl"><h3>Android</h3><p class="req">Android 8.0 or later</p><p class="get"><a class="button primary" href="https://github.com/Rj268/local-password/releases/download/v1.39.0/LocalPassword-1.39.0-android.apk">Download (.apk)</a><a class="button secondary" href="https://zapstore.dev/apps/app.localpassword" target="_blank" rel="noopener">Zapstore<span class="sr"> (opens in a new tab)</span></a></p><p class="how">Get updates through Zapstore, or install the APK directly.</p></div>
+      <div class="card dl"><h3>iPhone</h3><p class="req">iOS 17 or later</p><p class="get"><a class="button primary" href="https://apps.apple.com/app/id6846853502" target="_blank" rel="noopener">App Store<span class="sr"> (opens in a new tab)</span></a></p><p class="how">Opens the same vault as the other apps. The App Store installs updates. Not available in France.</p></div>
     </div>
       <div class="card ext"><div><h3>Browser extension</h3><p>For Chrome, Edge, Brave and Firefox. Chrome, Edge and Brave install it from the Chrome Web Store, and Firefox from Firefox Add-ons. The Mac app also brings it to Safari 18.4 or later: turn it on in <strong>Safari → Settings → Extensions</strong>.</p><ol class="steps"><li>Install the desktop app.</li><li>Add the extension to your browser.</li><li>In the desktop app, open <strong>Settings → Browser fill</strong> and select <strong>Set up browser fill</strong>. The extension can't reach your vault until you do.</li></ol></div><p class="get"><a class="button primary" href="https://chromewebstore.google.com/detail/local-password/dmadlnapjlnlelfkemhlpomgnifffjkl" target="_blank" rel="noopener">Add to Chrome<span class="sr"> (opens in a new tab)</span></a><a class="button primary" href="https://addons.mozilla.org/firefox/addon/local-password/" target="_blank" rel="noopener">Add to Firefox<span class="sr"> (opens in a new tab)</span></a><a class="button secondary" href="https://github.com/Rj268/local-password/blob/main/extensions/README.md" target="_blank" rel="noopener">How to install the extension<span class="sr"> (opens in a new tab)</span></a></p></div>
   </div>
