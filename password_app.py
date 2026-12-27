@@ -1287,7 +1287,13 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, CodesPage, Setting
                 style.add_class("off")
                 style.remove_class("on")
 
+    def _guard_memory(self, locked: bool) -> None:
+        bio = desktop_biometrics.store()
+        if isinstance(bio, desktop_biometrics.LinuxFingerprint):
+            bio.guard(locked)
+
     def _update_lock_button(self) -> None:
+        self._guard_memory(self.vault_key is None)
         style = self.lock_button.get_style_context()
         header = self.header_lock_button.get_style_context()
         status = self.vault_status.get_style_context()
@@ -1350,13 +1356,23 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, CodesPage, Setting
         bio = desktop_biometrics.store()
         if bio is None or not bio.has_item():
             return None
-        secret = self._run_blocking(lambda: bio.read(_("unlock your vault")))
+        if isinstance(bio, desktop_biometrics.LinuxFingerprint):
+            if not bio.ready():
+                return None  # Not typed since the app started.
+            secret = self._ask_for_finger(
+                lambda progress, cancelled: bio.read("", progress, cancelled), _("Use passphrase")
+            )
+        else:
+            secret = self._run_blocking(lambda: bio.read(_("unlock your vault")))
         if secret is None:
             return None  # Cancelled, or no match: the passphrase window opens.
         try:
             attempt(secret)
         except ValueError:
             # The passphrase was changed on another device or by sync.
+            if isinstance(bio, desktop_biometrics.LinuxFingerprint):
+                bio.forget()  # Typing the new one is enough.
+                return None
             bio.remove()
             self.status.set_text(
                 _("{name} unlock was turned off because the passphrase changed. Unlock with the "
@@ -1365,10 +1381,67 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, CodesPage, Setting
             return None
         return secret
 
+    def _ask_for_finger(self, work: Callable, button: str):
+        """What [work] returns, with a window that asks for the finger while it waits.
+
+        Linux shows no window of its own for the reader. [work] runs on a thread and gets a
+        function that changes the window's text and an event that is set when [button], which
+        closes the window, is chosen. None then.
+        """
+        from gi.repository import GLib
+
+        gtk = self.gtk
+        dialog = gtk.Dialog(title=_("Local Password"), transient_for=self.window, modal=True)
+        self._match_dialog(dialog)
+        dialog.add_button(button, gtk.ResponseType.CANCEL)
+        content = dialog.get_content_area()
+        content.set_spacing(12)
+        for side in ("top", "bottom", "start", "end"):
+            getattr(content, f"set_margin_{side}")(16)
+        icon = gtk.Image.new_from_icon_name("auth-fingerprint-symbolic", gtk.IconSize.DIALOG)
+        if gtk.IconTheme.get_default().has_icon("auth-fingerprint-symbolic"):
+            content.pack_start(icon, False, False, 0)
+        label = gtk.Label(label=_("Touch the fingerprint reader."))
+        label.set_line_wrap(True)
+        label.set_max_width_chars(36)
+        label.set_width_chars(36)
+        content.pack_start(label, False, False, 0)
+        dialog.show_all()
+
+        cancelled = threading.Event()
+        result: dict = {}
+
+        def show(text: str) -> bool:
+            if not cancelled.is_set():
+                label.set_text(text)
+            return False
+
+        def finished() -> bool:
+            if not cancelled.is_set():
+                dialog.response(gtk.ResponseType.OK)
+            return False
+
+        def run() -> None:
+            try:
+                result["value"] = work(lambda text: GLib.idle_add(show, text), cancelled)
+            finally:
+                GLib.idle_add(finished)
+
+        reader = threading.Thread(target=run, daemon=True)
+        reader.start()
+        response = dialog.run()
+        cancelled.set()
+        dialog.destroy()
+        reader.join(5)  # The reader is let go before anything else asks for it.
+        return result.get("value") if response == gtk.ResponseType.OK else None
+
     def _offer_biometrics(self, phrase: str) -> None:
-        """Ask once whether to unlock with Touch ID or Windows Hello from now on."""
+        """Ask once whether to unlock with Touch ID or Windows Hello from now on.
+
+        Not on Linux, where a locked vault is less protected with it: there it is only in Settings.
+        """
         bio = desktop_biometrics.store()
-        if bio is None or bio.has_item():
+        if bio is None or bio.has_item() or isinstance(bio, desktop_biometrics.LinuxFingerprint):
             return
         gtk = self.gtk
         dialog = gtk.MessageDialog(
@@ -1396,8 +1469,14 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, CodesPage, Setting
         bio = desktop_biometrics.store()
         if bio is None:
             return False
-        # Windows Hello shows its own window while the key is made, so save off the main loop.
-        if self._run_blocking(lambda: "on" if bio.save(phrase) else None):
+        if isinstance(bio, desktop_biometrics.LinuxFingerprint):
+            saved = self._ask_for_finger(
+                lambda progress, cancelled: bio.save(phrase, progress, cancelled), _("Cancel")
+            )
+        else:
+            # Windows Hello shows its own window while the key is made, so save off the main loop.
+            saved = self._run_blocking(lambda: "on" if bio.save(phrase) else None)
+        if saved:
             self.status.set_text(_("{name} unlock is on.").format(name=bio.name))
             ok = True
         else:
@@ -1409,6 +1488,9 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, CodesPage, Setting
             # Say it where the person is looking: the status line is easy to miss behind the next window.
             self._show_notice(
                 _("{name} unlock is not on").format(name=bio.name),
+                _("Your fingerprint did not match, or this was cancelled. Nothing else changed: your "
+                  "passphrase opens the vault. You can try again in Settings.")
+                if isinstance(bio, desktop_biometrics.LinuxFingerprint) else
                 _("{name} was cancelled or did not match. Nothing else changed: your passphrase opens "
                   "the vault. You can try again in Settings.").format(name=bio.name),
             )
@@ -1499,6 +1581,8 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, CodesPage, Setting
         """After a few typed unlocks with Touch ID off, offer it once more. Never again after that."""
         prefs = self.preferences
         bio = desktop_biometrics.store()
+        if isinstance(bio, desktop_biometrics.LinuxFingerprint):
+            return
         if bio is None or prefs.biometric_reminder_shown or bio.has_item():
             return
         unlocks = prefs.passphrase_unlocks + 1
@@ -1631,6 +1715,9 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, CodesPage, Setting
                     raise
             dialog.destroy()
             if attempt is not None and not confirm:
+                bio = desktop_biometrics.store()
+                if biometrics and isinstance(bio, desktop_biometrics.LinuxFingerprint):
+                    bio.remember(first)
                 self._count_passphrase_unlock(first)
             return first
 
@@ -1810,6 +1897,7 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, CodesPage, Setting
             chooser.add_filter(wanted)
         # Auto-lock waits for this window: it is not a GTK window it can close.
         self._native_choosers.append(chooser)
+        self._guard_memory(False)  # The portal refuses an app with closed memory.
         try:
             if chooser.run() != gtk.ResponseType.ACCEPT:
                 return None
@@ -1817,6 +1905,7 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, CodesPage, Setting
         finally:
             self._native_choosers.remove(chooser)
             chooser.destroy()
+            self._guard_memory(self.vault_key is None)
         return Path(name) if name else None
 
     def _choose_recovery_pdf(self, parent) -> Path | None:

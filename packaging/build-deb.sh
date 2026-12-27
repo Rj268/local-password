@@ -199,6 +199,7 @@ Section: utils
 Priority: optional
 Architecture: all
 Depends: python3 (>= 3.10), python3-gi, python3-gi-cairo, gir1.2-gtk-3.0, python3-cryptography, xclip
+Suggests: fprintd
 Maintainer: Ronnie Samuel <79293620+Rj268@users.noreply.github.com>
 Homepage: https://github.com/Rj268/local-password
 Description: Password manager with an encrypted vault on this computer
