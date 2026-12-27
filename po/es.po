@@ -3115,6 +3115,14 @@ msgstr "No se pudo guardar la llave de acceso, así que se avisó al sitio web d
 msgid "This vault already has a passkey for that account on {site}."
 msgstr "Esta bóveda ya tiene una llave de acceso para esa cuenta en {site}."
 
+#: password_app.py:2156
+msgid "Passkey already saved"
+msgstr "Llave de acceso ya guardada"
+
+#: password_app.py:2156
+msgid "Tell the website"
+msgstr "Decírselo al sitio web"
+
 msgid "OK"
 msgstr "Aceptar"
 

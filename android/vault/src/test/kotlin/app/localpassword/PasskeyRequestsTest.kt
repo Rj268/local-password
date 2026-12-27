@@ -162,6 +162,9 @@ class PasskeyRequestsTest {
         val request = PasskeyRequests.parseCreate(createJson(exclude = listOf(id)), origin, rules)
         assertTrue(PasskeyRequests.alreadySaved(items, request))
         assertFalse(PasskeyRequests.alreadySaved(items, PasskeyRequests.parseCreate(createJson(), origin, rules)))
+        // Another website that lists the same passkey learns nothing.
+        val elsewhere = createJson("example.org", exclude = listOf(id))
+        assertFalse(PasskeyRequests.alreadySaved(items, PasskeyRequests.parseCreate(elsewhere, "https://example.org", rules)))
     }
 
     @Test

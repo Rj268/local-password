@@ -107,7 +107,7 @@ final class AutoFillModel {
     }
 
     private func show(_ vault: OpenVault) {
-        if let create, PasskeyLogins.alreadySaved(vault.items, excluded: create.excluded) {
+        if let create, PasskeyLogins.alreadySaved(vault.items, rpId: create.rpId, excluded: create.excluded) {
             alreadyRegistered()
             return
         }
@@ -214,7 +214,7 @@ final class AutoFillModel {
             rpId: create.rpId, rpName: create.rpId, userHandle: create.userHandle, userName: create.userName,
             userDisplayName: create.userName, now: Edits.utcNow())
         let current = try Vault.open(dataKey: opened.dataKey, file: try VaultFile.read())
-        if PasskeyLogins.alreadySaved(current.items, excluded: create.excluded) {
+        if PasskeyLogins.alreadySaved(current.items, rpId: create.rpId, excluded: create.excluded) {
             forget()
             alreadyRegistered()
             return

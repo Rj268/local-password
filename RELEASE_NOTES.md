@@ -36,6 +36,7 @@ Vaults and sync files keep their format until you save a login that has only a w
 - Changing the passphrase also deletes the copies of your other devices that **Sync over Wi-Fi** keeps on this one. The old passphrase still opened them. Copies that 1.39.0 left behind go the next time you unlock.
 - **Manage devices** also lists files in the sync folder that only another passphrase opens, such as your old one, and can remove them.
 - The strength check knows about 40,000 common passwords, names, places, and English and Spanish words. Before, a passphrase such as `Christopher1985` or `California2023` counted as **Strong**. If yours is a name, a place or a single word with a year, choose a new one with **Change passphrase**: a passphrase you already have is not checked again. **Needs attention** also marks saved passwords like these.
+- A website can no longer find out that this vault has a passkey for it unless you agree: the computer app asks first. A website that lists the passkeys of another site learns nothing, on the phones too.
 
 ### Fixes
 

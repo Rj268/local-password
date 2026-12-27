@@ -2912,7 +2912,20 @@ class BrowserPasskeyWindowTests(unittest.TestCase):
         known = [{"type": "public-key", "id": first["credential"]["id"]}]
         self.assertEqual(self.ask("passkey-create", self.create_options(excludeCredentials=known)),
                          {"ok": False, "error": "passkey_exists"})
+        self.assertEqual(self.approvals, [("Passkey already saved", self.ORIGIN, "synthetic-user", None)])
         self.assertEqual(len(self.saved_passkeys()["Example"]), 1)
+
+    def test_a_site_learns_of_a_saved_passkey_only_if_the_user_agrees(self):
+        first = self.ask("passkey-create", self.create_options(), "browser-passphrase")
+        known = [{"type": "public-key", "id": first["credential"]["id"]}]
+        self.assertEqual(self.ask("passkey-create", self.create_options(excludeCredentials=known), approve=False),
+                         {"ok": False, "error": "cancelled"})
+        self.assertEqual(len(self.approvals), 1)
+        self.assertNotIn("already has", self.window.status.get_text())
+        # Another website that lists the same passkey is asked about a new one, as if it had listed nothing.
+        other = self.create_options(rp={"id": "other.example", "name": "Other"}, excludeCredentials=known)
+        self.assertTrue(self.ask("passkey-create", other, origin="https://other.example")["ok"])
+        self.assertEqual(self.approvals[0][0], "Create a passkey")
 
     def test_another_site_is_refused_before_anything_is_asked(self):
         for origin, options in (("https://evil.example", self.create_options()),

@@ -223,7 +223,8 @@ the AAGUID, "multi-device, backed up", a zero counter, and refusal for another
   user unlocks the vault (passphrase, recovery key or biometrics); the passkey
   is saved in the login for the same site and user name, or in a new login with
   only the passkey, and the website gets the public key. A website that lists a
-  passkey the vault already has gets "already registered" (InvalidStateError).
+  passkey the vault already has for it gets "already registered"
+  (InvalidStateError), after that unlock.
 - **Signing in:** the vault is locked when Android asks, so Local Password
   offers "Unlock Local Password". After the unlock, the matching passkeys appear
   in Android's list. They stay unlocked in the app's memory for one minute and
@@ -291,8 +292,10 @@ Android's `PasskeyRequests.kt`), `browser_bridge.py` and `browser_native.py`:
   verified" flag.
 - Creating shows the site, the account and where the passkey is saved (the
   login for the same site and user name, or a new passkey-only login), and
-  saves the vault before the answer goes back. A passkey the site already lists
-  in `excludeCredentials` gives `passkey_exists`.
+  saves the vault before the answer goes back. When the vault already has a
+  passkey for this site that the site lists in `excludeCredentials`, the user is
+  asked whether to tell the site: yes gives `passkey_exists`, no gives
+  `cancelled`, as for any other request.
 - Signing in lists the site's passkeys (only those in `allowCredentials` when it
   names some), signs with the one chosen and records its last use. No match gives
   `no_matching_passkey`.

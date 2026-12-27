@@ -393,11 +393,13 @@ public enum PasskeyLogins {
         }
     }
 
-    /// True when the vault already has a passkey the website listed as one it knows.
-    public static func alreadySaved(_ items: [SavedPassword], excluded: Set<String>) -> Bool {
+    /// True when the vault already has a passkey for this website that the website listed as one it knows.
+    public static func alreadySaved(_ items: [SavedPassword], rpId: String, excluded: Set<String>) -> Bool {
         guard !excluded.isEmpty else { return false }
         return items.filter { !$0.archived }.contains { item in
-            Passkeys.passkeys(in: item.extras).contains { excluded.contains($0["credential_id"]?.stringValue ?? "") }
+            Passkeys.passkeys(in: item.extras).contains {
+                $0["rp_id"]?.stringValue == rpId && excluded.contains($0["credential_id"]?.stringValue ?? "")
+            }
         }
     }
 

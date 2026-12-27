@@ -165,6 +165,9 @@ class SignInTests(unittest.TestCase):
         known = requests.parse_create(create_options(exclude=(credential,)), ORIGIN, RULES)
         self.assertTrue(requests.already_saved(items, known))
         self.assertFalse(requests.already_saved(items, requests.parse_create(create_options(), ORIGIN, RULES)))
+        # Another website that lists the same passkey learns nothing.
+        elsewhere = create_options("example.org", exclude=(credential,))
+        self.assertFalse(requests.already_saved(items, requests.parse_create(elsewhere, "https://example.org", RULES)))
 
     def test_answers_verify_with_the_public_key(self):
         passkey = new_passkey()

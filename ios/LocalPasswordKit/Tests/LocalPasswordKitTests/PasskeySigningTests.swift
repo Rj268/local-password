@@ -217,8 +217,11 @@ final class PasskeySigningTests: XCTestCase {
         XCTAssertEqual(changed.password, "secret")
         XCTAssertEqual(PasskeyLogins.matches(saved.items, rpId: "forum.example").map(\.login), ["Forum"])
         XCTAssertEqual(PasskeyLogins.matches(saved.items, rpId: "forum.example", allowed: ["other"]).count, 0)
-        XCTAssertTrue(PasskeyLogins.alreadySaved(saved.items, excluded: [try text(passkey, "credential_id")]))
-        XCTAssertFalse(PasskeyLogins.alreadySaved(saved.items, excluded: []))
+        let id = try text(passkey, "credential_id")
+        XCTAssertTrue(PasskeyLogins.alreadySaved(saved.items, rpId: "forum.example", excluded: [id]))
+        XCTAssertFalse(PasskeyLogins.alreadySaved(saved.items, rpId: "forum.example", excluded: []))
+        // Another website that lists the same passkey learns nothing.
+        XCTAssertFalse(PasskeyLogins.alreadySaved(saved.items, rpId: "other.example", excluded: [id]))
     }
 
     func testANewPasskeyWithNoMatchingLoginMakesAPasskeyOnlyLogin() throws {
@@ -243,6 +246,6 @@ final class PasskeySigningTests: XCTestCase {
         login.extras[Passkeys.passkeysKey] = .array([.object(passkey)])
         login.archived = true
         XCTAssertTrue(PasskeyLogins.matches([login], rpId: "forum.example").isEmpty)
-        XCTAssertFalse(PasskeyLogins.alreadySaved([login], excluded: [try text(passkey, "credential_id")]))
+        XCTAssertFalse(PasskeyLogins.alreadySaved([login], rpId: "forum.example", excluded: [try text(passkey, "credential_id")]))
     }
 }

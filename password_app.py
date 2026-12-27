@@ -2146,10 +2146,18 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, CodesPage, Setting
         import passkey_requests
         from passkey_signing import PasskeyError
 
-        if passkey_requests.already_saved(self.saved, create):
-            self.status.set_text(_("This vault already has a passkey for that account on {site}.").format(site=create.rp_id))
-            return {"ok": False, "error": "passkey_exists"}
         account = create.user_name or create.user_display_name or _("no account name")
+        if passkey_requests.already_saved(self.saved, create):
+            # The website learns this only if the user agrees; "cancelled" says nothing about the vault.
+            known = _("This vault already has a passkey for that account on {site}.").format(site=create.rp_id)
+            confirmed = system is not None and self._confirmed_for_system(
+                verified, _("save a passkey for {site}").format(site=create.rp_id))
+            if not confirmed and not self._approve_passkey(
+                _("Passkey already saved"), origin, account, known, _("Tell the website"),
+            ):
+                return {"ok": False, "error": "cancelled"}
+            self.status.set_text(known)
+            return {"ok": False, "error": "passkey_exists"}
         try:
             passkey = passkey_requests.new_passkey(create)
             target = passkey_requests.save_target(self.saved, passkey)
