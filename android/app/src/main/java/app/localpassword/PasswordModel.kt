@@ -332,7 +332,6 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     internal var incomingBlob: ByteArray? = null
     internal var pendingImportBlob: ByteArray? = null
     internal var importGeneration = 0
-    internal var changeItems: List<SavedPassword>? = null
     internal var lastUnlockSecret: String? = null
     private var pendingLockJob: kotlinx.coroutines.Job? = null
     private val words: List<String> by lazy { loadWords() }
@@ -749,8 +748,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                     error = text(R.string.those_passphrases_do_not_match)
                     return@launch
                 }
-                val fallback = changeItems
-                if (fallback == null && opened == null) {
+                if (opened == null) {
                     error = text(R.string.unlock_the_vault_before_changing_the)
                     return@launch
                 }
@@ -764,11 +762,11 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                 }
                 var copiesGone = true
                 val rekeyed = writer.rekey(moveCopies = { old, new -> copiesGone = moveSyncCopies(old, new) }) { latest ->
-                    val items = latest ?: fallback ?: throw VaultException(text(R.string.unlock_the_vault_before_changing_the))
+                    // Null when the app locked before this began: the vault then keeps its passphrase.
+                    val items = latest ?: throw VaultException(text(R.string.unlock_the_vault_before_changing_the))
                     Vault.create(passphrase, recovery, items)
                 }
                 askChangeNew = false
-                changeItems = null
                 // Backups sealed with the old passphrase and recovery key would still open with them.
                 previous?.let { old -> withContext(Dispatchers.IO) { VaultFileStore.removeBackupsSealedLike(getApplication(), old) } }
                 // The file now opens only with the new secrets, even if the app locked meanwhile.

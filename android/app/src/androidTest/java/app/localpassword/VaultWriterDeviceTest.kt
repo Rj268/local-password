@@ -4,8 +4,11 @@ import android.app.Application
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -16,6 +19,7 @@ class VaultWriterDeviceTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
     private val secret = "review-test-passphrase"
+    private val newSecret = "copper meadow drifting anchor"
     private lateinit var model: PasswordModel
 
     @Before fun openSyntheticVault() {
@@ -72,6 +76,64 @@ class VaultWriterDeviceTest {
         }
     }
 
+    /** Leaving the app can lock it at once, also just after "Change passphrase" was tapped. */
+    @Test fun lockingAsAPassphraseChangeBeginsChangesNothing() {
+        onMain { model.confirmChangeCurrent(secret) }
+        waitFor("current passphrase accepted") { onMain { model.askChangeNew && !model.busy } }
+        // Autofill saves a login into the file, which the app has not read yet.
+        val file = Vault.open(secret, VaultFileStore.read(context))
+        VaultFileStore.write(context, Vault.seal(file, file.items + SavedPassword("Shop", "Synthetic-Shop-Password-42!")))
+        val before = VaultFileStore.read(context)
+        onMain {
+            model.confirmChangeNew(newSecret, newSecret)
+            model.lockVault()
+        }
+        waitFor("the change ended") { onMain { !model.busy } }
+        assertArrayEquals("the file is as it was", before, VaultFileStore.read(context))
+        onMain {
+            assertEquals(context.getString(R.string.unlock_the_vault_before_changing_the), model.error)
+            assertNull("no new recovery key", model.recoveryKey)
+        }
+    }
+
+    @Test fun changingThePassphraseKeepsEveryLogin() {
+        onMain { model.confirmChangeCurrent(secret) }
+        waitFor("current passphrase accepted") { onMain { model.askChangeNew && !model.busy } }
+        val file = Vault.open(secret, VaultFileStore.read(context))
+        VaultFileStore.write(context, Vault.seal(file, file.items + SavedPassword("Shop", "Synthetic-Shop-Password-42!")))
+        onMain { model.confirmChangeNew(newSecret, newSecret) }
+        waitFor("passphrase changed") { onMain { !model.busy && model.recoveryKey != null } }
+        assertEquals(setOf("Mail", "Bank", "Shop"), onDisk(newSecret).map { it.name }.toSet())
+        assertThrows(VaultException::class.java) { onDisk(secret) }
+        onMain {
+            model.startRecoveryCheck()
+            val words = model.recoveryKey!!.split(" ")
+            model.confirmRecoveryWords(model.recoveryCheckPositions!!.map { words[it - 1] })
+            assertNull("the recovery key was written down", model.recoveryKey)
+        }
+    }
+
+    @Test fun nothingIsImportedWithoutABackup() {
+        val csv = "name,password\nShop,Synthetic-Shop-Password-42!\n"
+        val backups = VaultBackups.directory(context.filesDir)
+        backups.deleteRecursively()
+        // A file where the folder belongs, so that no copy can be made.
+        assertTrue(backups.createNewFile())
+        try {
+            onMain { model.importCsv(csv) }
+            waitFor("the import ended") { onMain { !model.busy } }
+            assertEquals(context.getString(R.string.could_not_back_up_the_vault), onMain { model.error })
+            assertEquals(2, onDisk().size)
+            onMain { model.toggleFavorite(model.saved.first { it.name == "Mail" }) }
+            waitFor("a change is saved also without the daily copy") { onDisk().first { it.name == "Mail" }.favorite }
+        } finally {
+            backups.delete()
+        }
+        onMain { model.importCsv(csv) }
+        waitFor("imported") { onDisk().size == 3 }
+        assertTrue(VaultBackups.list(backups).isNotEmpty())
+    }
+
     @Test fun deletingTheVaultLeavesNothingBehind() {
         onMain { model.toggleFavorite(model.saved.first { it.name == "Mail" }) }
         waitFor("change written") { onDisk().first { it.name == "Mail" }.favorite }
@@ -93,8 +155,8 @@ class VaultWriterDeviceTest {
         assertTrue(VaultBackups.list(VaultBackups.directory(context.filesDir)).isEmpty())
     }
 
-    private fun onDisk(): List<SavedPassword> {
-        val opened = Vault.open(secret, VaultFileStore.read(context))
+    private fun onDisk(passphrase: String = secret): List<SavedPassword> {
+        val opened = Vault.open(passphrase, VaultFileStore.read(context))
         opened.dek.fill(0)
         return opened.items
     }
