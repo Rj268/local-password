@@ -196,6 +196,11 @@ when 1.39.0 has merged it, so that a `replaced_at` is later than `modified`. The
 password then counts as changed at `modified`, but loses to a version whose
 history has it as an earlier password.
 
+A device dates what changed in a login since its last copy by the login's
+`modified`, and a new password by its time in the history. If it could not write a
+copy between two changes, because the folder was out of reach, the first one
+gets the later time too.
+
 The merge takes each field from the version that changed it last, and so
 settles on the same list on every device. `folder_sync.py` describes the rules,
 and `sync_vectors.json` and `sync_random_vectors.json`, beside the format
