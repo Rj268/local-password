@@ -111,9 +111,10 @@ temporary add-on. Brave has not been tried.
 ## Microsoft Store
 
 Submission 1 (version 1.37.0) went to certification on 10 December 2026 with
-**Private audience** visibility and was refused on 22 December 2026. 1.39.0, with
-the narrower package below and **Public** visibility, was submitted on 23 December
-2026 and is waiting for certification. The name **LocalPassword** is reserved (Store ID `9PNZ4D9WFZRQ`).
+**Private audience** visibility and was approved, so it has no public page.
+Submission 2 first went in with 1.38.0 and was refused on 22 December 2026. It was
+sent again on 23 December 2026 with 1.39.0, the narrower package below and
+**Public** visibility, and is waiting for certification. The name **LocalPassword** is reserved (Store ID `9PNZ4D9WFZRQ`).
 [packaging/windows/msix/README.md](../packaging/windows/msix/README.md) has the
 upload steps.
 
@@ -132,7 +133,7 @@ upload steps.
   location sharing, ads or unrestricted web access; the app reaches the
   internet only for the optional breach and update checks.
 - **Packages:** Windows 11 Desktop only, from 1.39.0 (see
-  [STORE_VIRTUALIZATION.md](STORE_VIRTUALIZATION.md)). Remove the old 1.37.0 package
+  [STORE_VIRTUALIZATION.md](STORE_VIRTUALIZATION.md)). Remove any older package
   from the submission: it still asks for the wider access that was refused.
 - **Screenshots:** PNG only, at least one desktop screenshot of 1366×768 or
   larger per language. Submission 1 used five per language (Dashboard, Vault
@@ -161,7 +162,7 @@ Local Password is a classic Win32 desktop app (Python and GTK 3, built with PyIn
 Changed since the denial: Windows 11 only, no global opt-out, exact exclusions. It covers 2 folders in %LOCALAPPDATA%: local-password (encrypted vault, backups, settings) and LocalPasswordBrowser (browser manifests), plus our own HKCU key app.localpassword.browser under NativeMessagingHosts of 5 browsers. Virtualized, uninstalling deletes the only vault and browsers can't find the helper. No HKLM. Full answers: https://github.com/Rj268/local-password/blob/main/docs/STORE_VIRTUALIZATION.md
 ```
 
-The first submission was refused on 22 December 2026 (policy 10.6.3) for lack of detail
+Submission 2 was refused on 22 December 2026 (policy 10.6.3) for lack of detail
 here. [STORE_VIRTUALIZATION.md](STORE_VIRTUALIZATION.md) answers each of the reviewer's
 questions; it must be on `main` before the package is submitted, since the text links to it.
 
