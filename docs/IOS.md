@@ -105,8 +105,8 @@ All of these stay offline:
   shows its address with the pairing code, and when receiving the person types
   the address the other device shows.
 - **Sync folder:** a folder the user picks in the Files app, with the same
-  `.lpsync` files and merge rules as the other apps (`FolderSync.swift`, a port
-  of `FolderSync.kt`), checked against `sync_vectors.json` and a sync file the
+  `.lpsync` files and merge rules as the other apps (`FolderSync.swift` and
+  `LoginMerge.swift`, ports of the Kotlin files), checked against `sync_vectors.json` and a sync file the
   computer wrote. Which app keeps that folder in step between devices is the
   user's choice, as on the computer: iCloud Drive, or another app that shares
   a folder in Files. The app keeps a bookmark to the folder, reads and

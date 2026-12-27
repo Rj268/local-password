@@ -1833,6 +1833,7 @@ class VaultPage:
             content.pack_start(code_hint, False, False, 0)
         totp_entry = field(_("Two-factor key (TOTP)"), entry_totp_text(item), password=True)
         totp_entry.set_max_length(MAX_TOTP_LENGTH)
+        shown_totp = totp_entry.get_text()
         totp_hint = gtk.Label(
             label=_("Optional. Paste the setup key or otpauth:// link a site shows when you turn on "
             "two-factor sign-in, and this entry shows its one-time codes."),
@@ -1878,11 +1879,13 @@ class VaultPage:
             try:
                 raw_password = password_entry.get_text()
                 extras = dict(item.extras)
-                totp_text = clean_totp(totp_entry.get_text())
-                if totp_text:
-                    extras[TOTP_KEY] = totp_text
-                else:
-                    extras.pop(TOTP_KEY, None)
+                # A key an import could not read stays as it is until it is changed, and holds up no other change.
+                if totp_entry.get_text() != shown_totp:
+                    totp_text = clean_totp(totp_entry.get_text())
+                    if totp_text:
+                        extras[TOTP_KEY] = totp_text
+                    else:
+                        extras.pop(TOTP_KEY, None)
                 if not raw_password.strip() and (require_password or item.password) and not needs_no_password(extras):
                     raise ValueError(_("Enter a password to save."))
                 edited = SavedPassword(

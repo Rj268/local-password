@@ -1542,6 +1542,20 @@ class DesktopMirrorTests(unittest.TestCase):
             cleared = self.window._edit_entry_dialog(edited)
         self.assertEqual(cleared.extras, {"other": 1})
 
+    def test_a_two_factor_key_that_cannot_be_read_holds_up_no_other_change(self):
+        # An import keeps such a key as the file had it.
+        item = password_app.SavedPassword("Site", "secret", extras={"totp": "not-a-key"})
+
+        def rename(dialog):
+            name = next(child for child in _gtk_descendants(dialog)
+                        if isinstance(child, self.gtk.Entry) and child.get_text() == "Site")
+            name.set_text("Shop")
+            return self.gtk.ResponseType.OK
+
+        with patch.object(self.gtk.Dialog, "run", rename):
+            edited = self.window._edit_entry_dialog(item)
+        self.assertEqual((edited.name, edited.extras), ("Shop", {"totp": "not-a-key"}))
+
     def test_details_show_and_copy_the_current_one_time_code(self):
         import totp
 
