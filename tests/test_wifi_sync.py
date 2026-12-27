@@ -245,7 +245,7 @@ class WifiSyncTests(unittest.TestCase):
             with patch.object(Path, "unlink", side_effect=PermissionError):
                 self.assertFalse(wifi_sync.drop_other_key_copies(self.material))
             self.assertTrue(wifi_sync.drop_other_key_copies(self.material))
-            self.assertEqual(list(phone.folder.iterdir()), [own])
+            self.assertEqual([path.name for path in phone.folder.iterdir()], [own.name])
             # A file that cannot be read now is not taken for an old one.
             with patch.object(vault_store, "open", side_effect=PermissionError, create=True):
                 self.assertFalse(wifi_sync.drop_other_key_copies(_material()))
