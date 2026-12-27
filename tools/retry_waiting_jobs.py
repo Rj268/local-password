@@ -19,7 +19,7 @@ import time
 import urllib.parse
 from collections.abc import Callable
 
-ATTEMPTS = 8  # Two hours, at 15 minutes each.
+RESTARTS = 8  # Two hours, at 15 minutes each.
 Api = Callable[..., dict]
 
 
@@ -36,7 +36,6 @@ def got_no_machine(job: dict) -> bool:
 
 def retry(run_id: int, call: Api = api, sleep: Callable[[float], None] = time.sleep) -> str:
     """Start [run_id]'s waiting jobs again until each has a machine. Returns why it stopped."""
-    tries = 0
     while True:
         run = call(f"runs/{run_id}")
         jobs = call(f"runs/{run_id}/jobs?per_page=100")["jobs"]
@@ -55,10 +54,12 @@ def retry(run_id: int, call: Api = api, sleep: Callable[[float], None] = time.sl
         newest = call(f"workflows/{run['workflow_id']}/runs?branch={branch}&per_page=1")["workflow_runs"]
         if newest and newest[0]["id"] != run["id"]:
             return "The branch has a newer run."
-        if tries == ATTEMPTS:
-            raise SystemExit(f"Still no machine after {ATTEMPTS} attempts: " + ", ".join(job["name"] for job in problems))
-        tries += 1
-        print(f"Attempt {tries}: starting again " + ", ".join(job["name"] for job in problems), flush=True)
+        # GitHub's own count: a restarted run that ends like this may start this workflow anew.
+        attempt = run["run_attempt"]
+        names = ", ".join(job["name"] for job in problems)
+        if attempt > RESTARTS:
+            raise SystemExit(f"Still no machine after {attempt} attempts: {names}")
+        print(f"Attempt {attempt + 1}: starting again {names}", flush=True)
         call(f"runs/{run_id}/rerun-failed-jobs", "-X", "POST")
         sleep(60)
 

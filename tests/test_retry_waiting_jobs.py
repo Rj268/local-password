@@ -28,7 +28,7 @@ class GitHub:
             self.starts += 1
             return {}
         if path == "runs/7":
-            return {"id": 7, "status": job["status"], "workflow_id": 3, "head_branch": "main"}
+            return {"id": 7, "status": job["status"], "workflow_id": 3, "head_branch": "main", "run_attempt": self.starts}
         if path == "runs/7/jobs?per_page=100":
             return {"jobs": [LINUX, job]}
         if path == "workflows/3/runs?branch=main&per_page=1":
@@ -75,9 +75,10 @@ class RetryTests(unittest.TestCase):
 
     def test_it_gives_up_in_the_end(self) -> None:
         github = GitHub(NO_MAC)
-        with self.assertRaises(SystemExit):
-            self.retry(github)
-        self.assertEqual(github.starts, 1 + retry_waiting_jobs.ATTEMPTS)
+        for _workflow_run in range(2):  # The last attempt can start the workflow for the same run again.
+            with self.assertRaises(SystemExit):
+                self.retry(github)
+            self.assertEqual(github.starts, 1 + retry_waiting_jobs.RESTARTS)
 
 
 if __name__ == "__main__":
