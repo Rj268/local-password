@@ -157,6 +157,11 @@ final class AutoFillModel {
     var forThisSite: [SavedPassword] { candidates.filter { matchesSite($0) && matchesSearch($0) } }
     var others: [SavedPassword] { candidates.filter { !matchesSite($0) && matchesSearch($0) } }
 
+    /// The website a login is saved for, such as "example.com"; nil without one.
+    func website(of item: SavedPassword) -> String? {
+        SiteMatch.siteHost(item.url) ?? (item.url.isEmpty ? nil : item.url)
+    }
+
     /// The saved passkeys that can answer the sign-in request.
     var passkeys: [PasskeyLogins.Match] {
         guard let signIn, let items else { return [] }

@@ -307,12 +307,14 @@ jobs:
           running=$(xcrun simctl spawn "$device" launchctl list)
           grep -q "app.localpassword" <<<"$running"
       - name: Test the app's own code in the Simulator
-        # These tests run inside the app and see its internals, so this build is kept apart from the
-        # one the walkthroughs use. Release build: a passphrase change runs scrypt at 128 MiB.
+        # These tests run inside the app and see its internals, and the AutoFill extension's, so this
+        # build is kept apart from the one the walkthroughs use. Release build: a passphrase change
+        # runs scrypt at 128 MiB.
         run: |
           set -euo pipefail
           xcrun simctl uninstall "$IOS_DEVICE" app.localpassword
-          xcodebuild test -project ios/App/LocalPassword.xcodeproj -scheme LocalPasswordTests -configuration Release \
+          TEST_RUNNER_SCREENSHOT_DIR="$PWD/build/ios-screens/autofill" xcodebuild test \
+            -project ios/App/LocalPassword.xcodeproj -scheme LocalPasswordTests -configuration Release \
             -destination "platform=iOS Simulator,id=$IOS_DEVICE" -derivedDataPath build/ios-unit \
             -resultBundlePath build/ios-unit/Tests.xcresult \
             ENABLE_TESTABILITY=YES ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO
@@ -349,11 +351,11 @@ jobs:
             -resultBundlePath build/ios-test/Walkthrough-dark.xcresult CODE_SIGNING_ALLOWED=NO
           xcrun simctl ui "$IOS_DEVICE" appearance light
           ls build/ios-screens/walkthrough-dark
-      - name: Show small copies of the walkthrough screenshots in the log
+      - name: Show small copies of the screenshots in the log
         if: always()
         run: |
           shopt -s nullglob
-          for f in build/ios-screens/walkthrough/*.png build/ios-screens/walkthrough-es/*.png build/ios-screens/walkthrough-dark/*.png; do
+          for f in build/ios-screens/{autofill,walkthrough,walkthrough-es,walkthrough-dark}/*.png; do
             name="$(basename "$(dirname "$f")")-$(basename "$f" .png)"
             sips -s format jpeg -s formatOptions 40 -Z 360 "$f" --out "/tmp/$name.jpg" >/dev/null
             echo "SHOT $name $(base64 -i "/tmp/$name.jpg" | tr -d '\n')"

@@ -4039,32 +4039,12 @@
         }
       }
     },
-    "Unlock to choose a login. Nothing is saved or changed." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Desbloquea para elegir un inicio de sesión. No se guarda ni se cambia nada."
-          }
-        }
-      }
-    },
     "Unlock to save a passkey for this website in your vault." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Desbloquea para guardar una llave de acceso para este sitio web en tu bóveda."
-          }
-        }
-      }
-    },
-    "Unlock to sign in with a passkey or choose a login. Nothing is saved or changed." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Desbloquea para iniciar sesión con una llave de acceso o elegir un inicio de sesión. No se guarda ni se cambia nada."
           }
         }
       }
@@ -6677,6 +6657,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No se pudo borrar el archivo de ese dispositivo. Borra tú %@ en la carpeta de sincronización."
+          }
+        }
+      }
+    },
+    "Unlock to choose a login. Local Password only notes when you last used it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desbloquea para elegir un inicio de sesión. Local Password solo anota cuándo lo usaste por última vez."
+          }
+        }
+      }
+    },
+    "Unlock to sign in with a passkey or choose a login. Local Password only notes when you last used it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desbloquea para iniciar sesión con una llave de acceso o elegir un inicio de sesión. Local Password solo anota cuándo lo usaste por última vez."
+          }
+        }
+      }
+    },
+    "These logins do not match this site. Check the saved website before filling." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estos inicios de sesión no coinciden con este sitio. Revisa el sitio web guardado antes de rellenar."
+          }
+        }
+      }
+    },
+    "No website saved" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin sitio web guardado"
           }
         }
       }

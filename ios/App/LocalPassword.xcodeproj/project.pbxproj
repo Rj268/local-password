@@ -57,6 +57,17 @@
 		4C5000000000000000000020 /* AutoFill.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = AutoFill.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		4C500000000000000000003B /* Exceptions for "AutoFill" folder in "LocalPasswordTests" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				AutoFillModel.swift,
+				AutoFillView.swift,
+			);
+			target = 4C5000000000000000000035 /* LocalPasswordTests */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		4C5000000000000000000031 /* LocalPasswordTests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
@@ -75,6 +86,9 @@
 		};
 		4C5000000000000000000021 /* AutoFill */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				4C500000000000000000003B /* Exceptions for "AutoFill" folder in "LocalPasswordTests" target */,
+			);
 			path = AutoFill;
 			sourceTree = "<group>";
 		};
@@ -230,6 +244,7 @@
 				4C5000000000000000000039 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
+				4C5000000000000000000022 /* Shared */,
 				4C5000000000000000000031 /* LocalPasswordTests */,
 			);
 			name = LocalPasswordTests;

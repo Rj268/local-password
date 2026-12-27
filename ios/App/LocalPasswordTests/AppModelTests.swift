@@ -5,30 +5,14 @@ import XCTest
 
 /// The app's own code, run inside the app in a Simulator: what LocalPasswordKit's tests cannot reach.
 @MainActor
-final class AppModelTests: XCTestCase {
-    private let passphrase = "quiet harbor lantern velvet"
+final class AppModelTests: VaultTestCase {
     private let changed = "copper meadow drifting anchor"
-    private let recovery = "one two three four five six seven eight"
     private let other = "0123456789abcdef"
     private var models: [AppModel] = []
-    /// Set once it is certain that there is no vault but the one a test makes.
-    private var mayDelete = false
-
-    override func setUp() async throws {
-        try await super.setUp()
-        #if targetEnvironment(simulator)
-        XCTAssertFalse(VaultFile.exists, "These tests need a simulator without a vault.")
-        try XCTSkipIf(VaultFile.exists)
-        mayDelete = true
-        #else
-        throw XCTSkip("These tests delete the vault they make, so they only run in a Simulator.")
-        #endif
-    }
 
     override func tearDown() async throws {
         if mayDelete {
             models.forEach { $0.lock() }
-            try VaultFile.deleteAll()
             SyncFolder.reset()
         }
         try await super.tearDown()
@@ -56,12 +40,6 @@ final class AppModelTests: XCTestCase {
 
     private func files(_ folder: URL) -> [String] {
         ((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []).sorted()
-    }
-
-    private func until(_ what: String, _ done: () -> Bool) async {
-        let deadline = Date().addingTimeInterval(30)
-        while !done(), Date() < deadline { try? await Task.sleep(nanoseconds: 50_000_000) }
-        XCTAssertTrue(done(), what)
     }
 
     /// Writes the copy of another device whose vault has this key, as a sync folder holds it.

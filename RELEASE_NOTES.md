@@ -53,6 +53,7 @@ Vaults and sync files keep their format until you save a login that has only a w
 - **Edit** saves only what you changed. A password, note or passkey that a sync brings in while the window is open stays, on the phones too.
 - Importing or merging keeps two accounts that share a name and a password but have different usernames: the second is added as "name (imported)". Before, it was dropped, and counted as already saved. Importing the same file again adds no more copies.
 - Android opens vaults with long names or notes that contain emoji. It counted an emoji as two characters, so notes that fit on the computer or iPhone could keep the whole vault from opening. A field that is over a limit no longer keeps a vault closed on any device.
+- iPhone: AutoFill shows the website each login is saved for, and a warning above the logins of other sites, as Android does.
 - iPhone: two logins whose names differ only in how an accent is stored are both kept when the vault opens.
 - iPhone: the password-health line above the logins no longer loses part of a letter when it takes two lines.
 - Desktop: when the disk is full, sync no longer replaces this computer's copy with a cut-off one and says that it worked. The last copy stays, and sync says that it failed.

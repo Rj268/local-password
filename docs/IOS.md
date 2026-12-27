@@ -29,7 +29,7 @@ Password a passkey provider on the Mac (see [PASSKEYS.md](PASSKEYS.md)).
 | `ios/LocalPasswordKit` | Swift package with everything that is not screens: the vault format, entries and their edit rules, passkey records, the generator, the vault passphrase rule and the recovery-key check, sync, Wi-Fi transfer, two-step codes (TOTP) and the site match AutoFill uses, and passkey signing. Its tests read the same vectors as the desktop and Android tests, from `android/vault/src/test/resources`. It carries an unchanged copy of the EFF word list and its licence; `tests/test_ios.py` checks the copy matches. |
 | `ios/App` | The SwiftUI app: `LocalPassword.xcodeproj` and the `LocalPassword` folder, which Xcode reads as a whole, so a new Swift file needs no project change. Bundle ID `app.localpassword`. |
 | `ios/App/AutoFill` | The AutoFill credential provider extension (bundle ID `app.localpassword.autofill`): passwords, two-step codes and passkeys. |
-| `ios/App/LocalPasswordTests` | Tests of the app's own code (`AppModel`), run inside the app in a Simulator: `xcodebuild test -scheme LocalPasswordTests -configuration Release ENABLE_TESTABILITY=YES`. They delete the vault they make, so they refuse to run on a device or beside another vault. |
+| `ios/App/LocalPasswordTests` | Tests of the app's own code (`AppModel`) and of the AutoFill extension's steps and screens, run inside the app in a Simulator: `xcodebuild test -scheme LocalPasswordTests -configuration Release ENABLE_TESTABILITY=YES`. They delete the vault they make, so they refuse to run on a device or beside another vault. |
 | `ios/App/LocalPasswordUITests` | The walkthrough, which taps through the screens and takes pictures of them, and the App Store screenshots. |
 | `ios/App/Shared` | Code and texts both the app and the extension use: where the vault file lives, the Face ID key, the App Group, and the String Catalogs. |
 
@@ -45,7 +45,7 @@ key, so Safari offers them by name above the keyboard and in the passkey sheet.
 Picking one opens the extension, which unlocks and fills that login. Settings →
 AutoFill → **List my logins in Safari and other apps** (on by default) empties
 the list. The person can also tap the key above the keyboard and choose Local
-Password; logins for the site come first. On iOS 18 it also fills two-step codes. A build without the App Group
+Password; logins for the site come first, and every login shows the website it is saved for. On iOS 18 it also fills two-step codes. A build without the App Group
 entitlement (the unsigned Simulator build in CI) keeps the vault in the app's
 own folder.
 
