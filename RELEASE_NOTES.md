@@ -62,6 +62,7 @@ Vaults and sync files keep their format until you save a login that has only a w
 - Desktop: when the disk is full, sync no longer replaces this computer's copy with a cut-off one and says that it worked. The last copy stays, and sync says that it failed.
 - **Send vault** on the computer and Android stays open when a device drops off the network in the middle of an exchange. On the computer, **Sync over Wi-Fi** keeps running too: before, one dropped connection could stop it until the next start.
 - Desktop: a damaged settings file no longer stops the app from starting. Only the settings that cannot be read go back to their defaults.
+- Windows: **Settings → Apps → Installed apps** shows the version you have. It said 1.32.0 for every version since.
 - Importing a CSV file keeps each password exactly as the file has it. Before, spaces at its start or end were dropped, so the saved password did not work.
 - A CSV file that is not UTF-8 text is refused with a message on every app. Before, Android and the computer could change letters such as `é` or `€` in it without saying so. On the computer, one very long cell no longer stops the whole import.
 

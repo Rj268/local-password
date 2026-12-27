@@ -414,6 +414,9 @@ jobs:
           (cd dist/windows && sha256sum LocalPassword-windows.zip > SHA256SUMS-windows.txt)
           # Which MSYS2 packages (GTK, Python, OpenSSL, ...) this ZIP bundles.
           pacman -Q > dist/windows/toolchain-versions.txt
+      - name: "The ZIP: install it as people do, check what Windows lists, and check an uninstall keeps the vault"
+        shell: pwsh
+        run: packaging/windows/test_install.ps1
       - name: "Microsoft Store package: install it, start browser fill, and check an uninstall keeps the vault"
         shell: pwsh
         run: packaging/windows/msix/test_msix.ps1

@@ -25,6 +25,11 @@ ROOT=$(CDPATH= cd -- "$(dirname "$0")/../.." && pwd)
 WINROOT=$(cygpath -m "$ROOT")
 PREFIX="${MINGW_PREFIX:-/ucrt64}"
 DEST="$ROOT/dist/windows/LocalPassword"
+VERSION=$(sed -n 's/^APP_VERSION = "\([0-9.]*\)".*/\1/p' "$ROOT/password_app.py")
+if [ -z "$VERSION" ]; then
+  echo "APP_VERSION not found in password_app.py" >&2
+  exit 1
+fi
 
 missing=0
 for tool in python pyinstaller gdk-pixbuf-query-loaders glib-compile-schemas; do
@@ -174,7 +179,8 @@ python "$WINROOT/tools/third_party_notices.py" "$WINDEST/THIRD_PARTY_NOTICES.txt
 test -s "$DEST/THIRD_PARTY_NOTICES.txt"
 cp "$ROOT/packaging/windows/local-password.ico" "$DEST/local-password.ico"
 cp "$ROOT/packaging/windows/local-password.png" "$DEST/local-password.png"
-cp "$ROOT/packaging/windows/install.ps1" "$ROOT/dist/windows/install.ps1"
+# Settings, Apps in Windows shows the version the installer writes.
+sed "s/@VERSION@/$VERSION/" "$ROOT/packaging/windows/install.ps1" > "$ROOT/dist/windows/install.ps1"
 cp "$ROOT/packaging/windows/Install Local Password.cmd" "$ROOT/dist/windows/Install Local Password.cmd"
 
 # The exe needs the libraries beside it. The zip is the file other people download.
