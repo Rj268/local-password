@@ -432,6 +432,8 @@ class WifiSync:
         while not self._stop.is_set():
             try:
                 sock, address = server.accept()
+            except ConnectionError:
+                continue  # That device left before it was answered.
             except OSError:
                 return
             if not is_local_address(address[0], allow_loopback=self.loopback) or not self._sessions.acquire(

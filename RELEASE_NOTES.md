@@ -56,6 +56,7 @@ Vaults and sync files keep their format until you save a login that has only a w
 - iPhone: two logins whose names differ only in how an accent is stored are both kept when the vault opens.
 - iPhone: the password-health line above the logins no longer loses part of a letter when it takes two lines.
 - Desktop: when the disk is full, sync no longer replaces this computer's copy with a cut-off one and says that it worked. The last copy stays, and sync says that it failed.
+- **Send vault** on the computer and Android stays open when a device drops off the network in the middle of an exchange. On the computer, **Sync over Wi-Fi** keeps running too: before, one dropped connection could stop it until the next start.
 
 ### For developers
 

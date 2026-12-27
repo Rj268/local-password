@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import json
+import os
 import secrets
 import socket
+import struct
 import tempfile
 import threading
 import time
@@ -226,6 +228,24 @@ class PairingAttemptLimitTests(unittest.TestCase):
         self.assertEqual(offer.wrong_codes, 0)
         received = vault_sync.receive_vault("123456", f"127.0.0.1:{offer.port}", timeout=5)
         self.assertEqual(received, self.payload)
+
+    def test_a_dropped_connection_does_not_end_the_offer(self) -> None:
+        offer = self._offer()
+        hello = b"LPS2" + b"\x01" * 16 + vault_sync.x25519(b"\x02" * 32, vault_sync.calculate_generator("000000", b"\x01" * 16))
+        for said, wrong_codes in ((b"", 0), (b"L", 0), (hello[:30], 0), (hello, 1)):
+            with self.subTest(said=len(said)):
+                connection = socket.create_connection(("127.0.0.1", offer.port), timeout=5)
+                connection.sendall(said)
+                if said == hello:
+                    # The sender's proof tells whether the guess was right, so dropping it now counts as one.
+                    self.assertEqual(vault_sync._read_exact(connection, 66)[:2], b"OK")
+                # Close without the normal end, as when a device leaves the Wi-Fi.
+                connection.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii" if os.name == "posix" else "hh", 1, 0))
+                connection.close()
+                _wait_for(lambda: offer.wrong_codes >= wrong_codes)
+        self.assertEqual(vault_sync.receive_vault("123456", f"127.0.0.1:{offer.port}", timeout=5), self.payload)
+        self.assertEqual(offer.wrong_codes, 1)
+        self.assertEqual(offer.error, "")
 
 
 VECTORS = json.loads(

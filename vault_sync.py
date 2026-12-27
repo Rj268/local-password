@@ -380,10 +380,14 @@ class VaultOffer:
                     continue
                 try:
                     connection, _address = tcp.accept()
+                except (BlockingIOError, ConnectionError):
+                    continue  # That device left before it was answered.
                 except OSError:
                     break
                 try:
                     self._handle(connection)
+                except OSError:
+                    pass  # That device dropped the connection. The offer stays open for the right one.
                 finally:
                     _close_politely(connection)
             if not self.sent and not self._stop.is_set() and not self.error and time.monotonic() >= deadline:
@@ -442,8 +446,12 @@ class VaultOffer:
             return
         key = session_key(sid, shared, receiver_point, sender_point)
         connection.sendall(b"OK" + sender_point + _tag(key, _SENDER_CONFIRMS))
-        # Any exchange that does not end with the receiver's confirmation was a guess at the code.
-        confirmation = _read_exact(connection, TAG_BYTES)
+        # Any exchange that does not end with the receiver's confirmation was a guess at the code,
+        # also one that is dropped here: the tag above already told the other side if it was right.
+        try:
+            confirmation = _read_exact(connection, TAG_BYTES)
+        except OSError:
+            confirmation = None
         if confirmation is None or not hmac.compare_digest(confirmation, _tag(key, _RECEIVER_CONFIRMS)):
             self._wrong_code()
             try:

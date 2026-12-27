@@ -192,17 +192,20 @@ object VaultSync {
                         sendBeacon()
                         nextBeacon = now + 400_000_000L
                     }
-                    try {
-                        val connection = server.accept()
-                        try {
-                            handle(connection)
-                        } finally {
-                            closePolitely(connection)
-                        }
+                    val connection = try {
+                        server.accept()
                     } catch (_: SocketTimeoutException) {
+                        continue
                     } catch (_: IOException) {
                         if (!stop.get()) error = VaultText.text("Could not offer the vault on this network.")
                         break
+                    }
+                    try {
+                        handle(connection)
+                    } catch (_: IOException) {
+                        // That device dropped the connection. The offer stays open for the right one.
+                    } finally {
+                        closePolitely(connection)
                     }
                 }
                 if (!sent && !stop.get() && error.isEmpty() && System.nanoTime() >= deadline) {
@@ -277,8 +280,13 @@ object VaultSync {
             val key = TransferPake.sessionKey(sid, shared, receiverPoint, senderPoint)
             output.write(OK + senderPoint + TransferPake.senderTag(key))
             output.flush()
-            // Any exchange that does not end with the receiver's confirmation was a guess at the code.
-            val confirmation = readExact(input, TransferPake.TAG_BYTES)
+            // Any exchange that does not end with the receiver's confirmation was a guess at the code,
+            // also one that is dropped here: the tag above already told the other side if it was right.
+            val confirmation = try {
+                readExact(input, TransferPake.TAG_BYTES)
+            } catch (_: IOException) {
+                null
+            }
             if (confirmation == null || !MessageDigest.isEqual(confirmation, TransferPake.receiverTag(key))) {
                 wrongCode()
                 try {

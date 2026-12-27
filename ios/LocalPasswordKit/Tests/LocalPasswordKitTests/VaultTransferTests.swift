@@ -43,6 +43,40 @@ final class VaultTransferTests: XCTestCase {
         XCTAssertThrowsError(try VaultTransfer.receive(code: "123456", address: "127.0.0.1:\(offer.port)", timeout: 3))
     }
 
+    /// A device that leaves the Wi-Fi in the middle of an exchange, as in VaultSyncTest.kt.
+    func testADroppedConnectionDoesNotEndTheOffer() throws {
+        let offer = try offer()
+        defer { offer.stop() }
+        let sid = [UInt8](repeating: 1, count: TransferPake.sidBytes)
+        let point = TransferPake.x25519([UInt8](repeating: 2, count: 32), TransferPake.generator(code: "000000", sid: sid))
+        let hello = TransferPake.magicV2 + sid + point
+        for count in [0, 1, 30, hello.count] {
+            let fd = socket(AF_INET, SOCK_STREAM, 0)
+            var address = sockaddr_in()
+            address.sin_family = sa_family_t(AF_INET)
+            address.sin_port = offer.port.bigEndian
+            address.sin_addr.s_addr = inet_addr("127.0.0.1")
+            let connected = withUnsafePointer(to: &address) {
+                $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) }
+            }
+            XCTAssertEqual(connected, 0)
+            XCTAssertEqual(send(fd, Array(hello.prefix(count)), count, 0), count)
+            if count == hello.count {
+                // The sender's proof tells whether the guess was right, so dropping it now counts as one.
+                var proof = [UInt8](repeating: 0, count: 2 + TransferPake.pointBytes + TransferPake.tagBytes)
+                XCTAssertEqual(recv(fd, &proof, proof.count, MSG_WAITALL), proof.count)
+            }
+            // Close without the normal end.
+            var abrupt = linger(l_onoff: 1, l_linger: 0)
+            setsockopt(fd, SOL_SOCKET, SO_LINGER, &abrupt, socklen_t(MemoryLayout<linger>.size))
+            close(fd)
+        }
+        let received = try VaultTransfer.receive(code: "123456", address: "127.0.0.1:\(offer.port)", timeout: 10)
+        XCTAssertEqual(received, payload)
+        XCTAssertEqual(offer.wrongCodes, 1)
+        XCTAssertNil(offer.failure)
+    }
+
     func testAnOfferTimesOutClosesItsPortAndItsCodeStopsWorking() throws {
         let offer = try VaultTransfer.Offer(payload: payload, code: "123456", host: "127.0.0.1")
         offer.seconds = 0.6

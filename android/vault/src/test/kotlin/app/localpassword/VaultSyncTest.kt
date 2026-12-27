@@ -166,6 +166,36 @@ class VaultSyncTest {
     }
 
     @Test
+    fun aDroppedConnectionDoesNotEndTheOffer() {
+        val payload = "LPV2".toByteArray(Charsets.US_ASCII) + ByteArray(60)
+        val offer = VaultSync.Offer(payload, "123456", host = "127.0.0.1")
+        offer.start()
+        try {
+            val sid = ByteArray(TransferPake.SID_BYTES) { 1 }
+            val point = TransferPake.x25519(ByteArray(32) { 2 }, TransferPake.calculateGenerator("000000", sid))
+            val hello = TransferPake.MAGIC_V2 + sid + point
+            for (said in listOf(ByteArray(0), hello.copyOf(1), hello.copyOf(30), hello)) {
+                val connection = java.net.Socket("127.0.0.1", offer.port)
+                connection.soTimeout = 5_000
+                connection.getOutputStream().write(said)
+                if (said === hello) {
+                    // The sender's proof tells whether the guess was right, so dropping it now counts as one.
+                    val proof = ByteArray(2 + TransferPake.POINT_BYTES + TransferPake.TAG_BYTES)
+                    java.io.DataInputStream(connection.getInputStream()).readFully(proof)
+                }
+                // Close without the normal end, as when a device leaves the Wi-Fi.
+                connection.setSoLinger(true, 0)
+                connection.close()
+            }
+            assertArrayEquals(payload, VaultSync.receiveVault("123456", "127.0.0.1:${offer.port}", 5_000))
+            assertEquals(1, offer.wrongCodes)
+            assertEquals("", offer.error)
+        } finally {
+            offer.stop()
+        }
+    }
+
+    @Test
     fun connectionsThatAreNotPairingAttemptsDoNotCount() {
         val payload = "LPV2".toByteArray(Charsets.US_ASCII) + ByteArray(60)
         val offer = VaultSync.Offer(payload, "123456", host = "127.0.0.1")
