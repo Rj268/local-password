@@ -1,12 +1,15 @@
 package app.localpassword
 
+import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -103,11 +106,44 @@ class AutofillSaveDeviceTest {
         assertTrue("Every login is listed, as for an unknown app", device.hasObject(By.text("Other login")))
     }
 
+    /** Android 12 and later drop such a tap themselves. Before that the app does, and says why. */
+    @Test
+    fun aTapThroughAnotherAppsWindowOpensNothing() = withAutofill(
+        listOf(SavedPassword("Fixture login", "Synthetic-Password-42!"))
+    ) {
+        openUnlock()
+        device.findObject(By.clazz("android.widget.EditText")).text = secret
+        drawOver(true)
+        try {
+            device.findObject(By.text("Unlock and choose login")).click()
+            if (Build.VERSION.SDK_INT < 31) {
+                val reason = By.textStartsWith("Another app is drawing over this screen")
+                assertTrue("It says why", device.wait(Until.hasObject(reason), 5000))
+            }
+            assertNull("The vault stays closed", device.wait(Until.findObject(By.text("Fixture login")), 8000))
+        } finally {
+            drawOver(false)
+        }
+        device.findObject(By.text("Unlock and choose login")).click()
+        assertTrue("The same tap works without the window", device.wait(Until.hasObject(By.text("Fixture login")), 20000))
+    }
+
+    private fun drawOver(on: Boolean) {
+        shell("appops set $fixture SYSTEM_ALERT_WINDOW ${if (on) "allow" else "default"}")
+        shell("am broadcast -n $fixture/${OverlayFixtureReceiver::class.java.name} --ez on $on")
+        val deadline = SystemClock.uptimeMillis() + 10_000
+        while (OverlayFixtureReceiver.TITLE in shell("dumpsys window windows") != on) {
+            assertTrue("The other app's window", SystemClock.uptimeMillis() < deadline)
+            SystemClock.sleep(200)
+        }
+        SystemClock.sleep(1000)
+    }
+
     private val fixture get() = instrumentation.context.packageName
 
     private fun otherSigner() = listOf(fixture, "$fixture@00:11")
 
-    private fun openChooser() {
+    private fun openUnlock() {
         shell("am start -W -S -n $fixture/${AutofillFixtureActivity::class.java.name}")
         assertTrue(device.wait(Until.hasObject(By.text("Request Autofill")), 15000))
         device.findObject(By.text("Request Autofill")).click()
@@ -115,6 +151,10 @@ class AutofillSaveDeviceTest {
         assertTrue("Autofill suggestion", device.wait(Until.hasObject(suggestion), 15000))
         device.findObject(suggestion).click()
         assertTrue(device.wait(Until.hasObject(By.text("Unlock and choose login")), 15000))
+    }
+
+    private fun openChooser() {
+        openUnlock()
         device.findObject(By.clazz("android.widget.EditText")).text = secret
         device.findObject(By.text("Unlock and choose login")).click()
         assertTrue("Account chooser", device.wait(Until.hasObject(By.text("Fixture login")), 20000))
