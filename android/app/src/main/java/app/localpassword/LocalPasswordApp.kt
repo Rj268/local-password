@@ -1485,7 +1485,7 @@ private fun EditEntryDialog(
                 }, label = { Text(stringResource(R.string.notes)) }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(
                     value = totp,
-                    onValueChange = { totp = it.take(Totp.MAX_LENGTH) },
+                    onValueChange = { totp = it.takeCharacters(Totp.MAX_LENGTH) },
                     label = { Text(stringResource(R.string.two_factor_key_totp)) },
                     supportingText = { Text(stringResource(R.string.two_factor_key_hint)) },
                     singleLine = true,

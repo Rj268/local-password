@@ -977,7 +977,7 @@ class SettingsPage:
         dialog.format_secondary_text(
             summary
             + "\n\n"
-            + _("Merge keeps everything. If a name has a different password, the imported one is kept beside it.")
+            + _("Merge keeps everything. If a name has a different password or username, the imported one is kept beside it.")
             + "\n\n"
             + _("Replace makes the imported file this computer's vault, with its passphrase.")
             + "\n\n"
@@ -1031,8 +1031,8 @@ class SettingsPage:
         added = report.added
         if splits:
             note = ngettext(
-                "Merged {added} new entry ({splits} kept beside an existing name with a different password).",
-                "Merged {added} new entries ({splits} kept beside an existing name with a different password).",
+                "Merged {added} new entry ({splits} kept beside an existing name with a different password or username).",
+                "Merged {added} new entries ({splits} kept beside an existing name with a different password or username).",
                 added,
             ).format(added=added, splits=splits)
         else:

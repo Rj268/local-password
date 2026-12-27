@@ -236,7 +236,7 @@ object CredentialExchange {
         var number = 2
         while (true) {
             val suffix = " ($number)"
-            val fresh = Vault.cleanName(label.take(80 - suffix.length).trimEnd() + suffix)
+            val fresh = Vault.cleanName(label.takeCharacters(80 - suffix.length).trimEnd() + suffix)
             if (Vault.nameKey(fresh) !in used) {
                 renamed += label to fresh
                 return fresh

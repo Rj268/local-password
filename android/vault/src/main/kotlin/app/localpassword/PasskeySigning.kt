@@ -268,11 +268,7 @@ object PasskeySigning {
         false
     }
 
-    private fun oneLine(text: String): String {
-        val line = text.replace('\r', ' ').replace('\n', ' ').trim(' ')
-        if (line.codePointCount(0, line.length) <= MAX_TEXT_LENGTH) return line
-        return line.substring(0, line.offsetByCodePoints(0, MAX_TEXT_LENGTH))
-    }
+    private fun oneLine(text: String): String = text.replace('\r', ' ').replace('\n', ' ').trim(' ').takeCharacters(MAX_TEXT_LENGTH)
 
     /** A new passkey to save with a login: a fresh P-256 key and credential ID. */
     fun newPasskey(

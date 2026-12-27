@@ -42,7 +42,7 @@ object RecoveryWords {
             .filter { it.isNotEmpty() }
         if (words.isEmpty()) throw VaultException(VaultText.text("Enter the recovery words to save."))
         val joined = words.joinToString(" ")
-        if (words.size > MAX_WORDS || joined.codePointCount(0, joined.length) > MAX_LENGTH) {
+        if (words.size > MAX_WORDS || joined.characters > MAX_LENGTH) {
             throw VaultException(
                 VaultText.text("That is more than %1\$s words. Save each set of recovery words as its own entry.", MAX_WORDS)
             )

@@ -122,30 +122,34 @@ def distinct_names(items: list[SavedPassword]) -> list[SavedPassword]:
     return result
 
 
-def clean_username(value: str) -> str:
+# The clean_ functions are for what the user types and imports. A login read from a vault
+# passes any_length=True: one field over a limit must not keep the whole vault closed.
+
+
+def clean_username(value: str, *, any_length: bool = False) -> str:
     text = value.strip()
-    if len(text) > MAX_USERNAME_LENGTH:
+    if len(text) > MAX_USERNAME_LENGTH and not any_length:
         raise ValueError(_("The username must be {MAX_USERNAME_LENGTH} characters or fewer.").format(MAX_USERNAME_LENGTH=MAX_USERNAME_LENGTH))
     return text
 
 
-def clean_url(value: str) -> str:
+def clean_url(value: str, *, any_length: bool = False) -> str:
     text = value.strip()
-    if len(text) > MAX_URL_LENGTH:
+    if len(text) > MAX_URL_LENGTH and not any_length:
         raise ValueError(_("The URL must be {MAX_URL_LENGTH} characters or fewer.").format(MAX_URL_LENGTH=MAX_URL_LENGTH))
     return text
 
 
-def clean_notes(value: str) -> str:
+def clean_notes(value: str, *, any_length: bool = False) -> str:
     text = value.replace("\r\n", "\n").replace("\r", "\n").strip()
-    if len(text) > MAX_NOTES_LENGTH:
+    if len(text) > MAX_NOTES_LENGTH and not any_length:
         raise ValueError(_("Notes must be {MAX_NOTES_LENGTH} characters or fewer.").format(MAX_NOTES_LENGTH=MAX_NOTES_LENGTH))
     return text
 
 
-def clean_category(value: str) -> str:
+def clean_category(value: str, *, any_length: bool = False) -> str:
     text = " ".join(value.strip().split())
-    if len(text) > MAX_CATEGORY_LENGTH:
+    if len(text) > MAX_CATEGORY_LENGTH and not any_length:
         raise ValueError(_("The category must be {MAX_CATEGORY_LENGTH} characters or fewer.").format(MAX_CATEGORY_LENGTH=MAX_CATEGORY_LENGTH))
     return text
 
@@ -193,14 +197,14 @@ def with_changed_password(item: SavedPassword, new_password: str) -> SavedPasswo
     )
 
 
-def clean_name(name: str) -> str:
+def clean_name(name: str, *, any_length: bool = False) -> str:
     """Collapse a purpose label to one short line."""
     if "\n" in name or "\r" in name:
         raise ValueError(_("The name must be a single line."))
     cleaned = " ".join(name.split())
     if not cleaned:
         raise ValueError(_("Name this password so you can recognize it later."))
-    if len(cleaned) > MAX_NAME_LENGTH:
+    if len(cleaned) > MAX_NAME_LENGTH and not any_length:
         raise ValueError(_("The name must be {MAX_NAME_LENGTH} characters or fewer.").format(MAX_NAME_LENGTH=MAX_NAME_LENGTH))
     return cleaned
 

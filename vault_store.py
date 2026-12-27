@@ -16,9 +16,11 @@ import secrets
 import sys
 import tempfile
 import unicodedata
+from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from datetime import date, datetime, timezone
+from itertools import chain, count
 from pathlib import Path
 from typing import IO
 
@@ -200,24 +202,27 @@ def remember_named(
 
 def upsert_entry(existing: list[SavedPassword], item: SavedPassword, *, previous_name: str | None = None) -> list[SavedPassword]:
     """Insert or replace one vault entry. Renames drop the old name."""
-    label = clean_name(item.name)
+    label = clean_name(item.name, any_length=item.name == previous_name)
     if any(name_key(entry.name) == name_key(label) and entry.name != previous_name for entry in existing):
         raise ValueError(_("A login already uses that name. Choose a different name. Nothing was replaced."))
     if previous_name is not None and not any(entry.name == previous_name for entry in existing):
         raise ValueError(_("That login is gone."))
     now = utc_now()
-    drop = {label}
-    if previous_name:
-        drop.add(clean_name(previous_name))
+    drop = {label, previous_name}
     prior = next((entry for entry in existing if entry.name in drop), None)
+
+    def saved_as(field: str) -> bool:
+        """A field that is not being changed may stay as long as it was saved."""
+        return prior is not None and getattr(prior, field) == getattr(item, field)
+
     stamped = replace(
         item,
         name=label,
         password=stored_password(item),
-        username=clean_username(item.username),
-        url=clean_url(item.url),
-        notes=clean_notes(item.notes),
-        category=clean_category(item.category),
+        username=clean_username(item.username, any_length=saved_as("username")),
+        url=clean_url(item.url, any_length=saved_as("url")),
+        notes=clean_notes(item.notes, any_length=saved_as("notes")),
+        category=clean_category(item.category, any_length=saved_as("category")),
         created=prior.created if prior and prior.created else (item.created or now),
         modified=now,
         last_used=item.last_used or (prior.last_used if prior else ""),
@@ -348,17 +353,17 @@ def _derive_key(passphrase: str, salt: bytes, n: int, r: int, p: int) -> bytes:
 
 def _entry_to_json(item: SavedPassword) -> dict[str, object]:
     payload: dict[str, object] = {
-        "name": clean_name(item.name),
+        "name": clean_name(item.name, any_length=True),
         "password": stored_password(item),
     }
     if item.username:
-        payload["username"] = clean_username(item.username)
+        payload["username"] = clean_username(item.username, any_length=True)
     if item.url:
-        payload["url"] = clean_url(item.url)
+        payload["url"] = clean_url(item.url, any_length=True)
     if item.notes:
-        payload["notes"] = clean_notes(item.notes)
+        payload["notes"] = clean_notes(item.notes, any_length=True)
     if item.category:
-        payload["category"] = clean_category(item.category)
+        payload["category"] = clean_category(item.category, any_length=True)
     if item.favorite:
         payload["favorite"] = True
     if item.archived:
@@ -457,12 +462,12 @@ def _entry_from_json(entry: dict) -> SavedPassword:
     if not (password == "" and needs_no_password(extras)):
         password = _password_line(password)
     return SavedPassword(
-        clean_name(entry["name"]),
+        clean_name(entry["name"], any_length=True),
         password,
-        username=clean_username(username),
-        url=clean_url(url),
-        notes=clean_notes(notes),
-        category=clean_category(category),
+        username=clean_username(username, any_length=True),
+        url=clean_url(url, any_length=True),
+        notes=clean_notes(notes, any_length=True),
+        category=clean_category(category, any_length=True),
         favorite=favorite,
         archived=archived,
         created=created.strip(),
@@ -1081,7 +1086,7 @@ def same_key_bytes(blob: bytes, material: VaultKey) -> bytes | None:
 def merge_saved(
     local: list[SavedPassword], incoming: list[SavedPassword]
 ) -> tuple[list[SavedPassword], int]:
-    """Keep every name. A different password for the same name is stored beside it."""
+    """Keep every name. Another password or username for the same name is stored beside it."""
     return merge_entries(local, incoming, conflict_suffix=_(" (other device)"))
 
 
@@ -1100,7 +1105,7 @@ def merge_entries(
     *,
     conflict_suffix: str = " (imported)",
 ) -> tuple[list[SavedPassword], int]:
-    """Merge incoming entries. Same password fills empty fields; a clash gets a new name."""
+    """Merge incoming entries. The same account fills empty fields; a clash gets a new name."""
     merged, report = merge_with_report(local, incoming, conflict_suffix=conflict_suffix)
     return merged, len(report.renamed)
 
@@ -1120,22 +1125,29 @@ def merge_with_report(
         taken[name_key(item.name)] = len(merged)
         merged.append(item)
     for item in incoming:
-        slot = taken.get(name_key(item.name))
-        if slot is None:
-            taken[name_key(item.name)] = len(merged)
-            merged.append(item)
-            added += 1
-            continue
-        if merged[slot].password == item.password and not _codes_clash(merged[slot], item):
+        # The name, then "name (imported)", "name (imported 2)"...: the first that is free or
+        # already holds this account, so importing a file again adds nothing twice.
+        for name in chain((item.name,), _names_with_suffix(item.name, conflict_suffix)):
+            slot = taken.get(name_key(name))
+            if slot is None or _same_account(merged[slot], item):
+                break
+        if slot is not None:
             merged[slot] = _merge_matching_entry(merged[slot], item)
             matched += 1
             continue
-        name = _unique_entry_name(item.name, taken, conflict_suffix)
         taken[name_key(name)] = len(merged)
         merged.append(replace(item, name=name))
         added += 1
-        renamed.append((item.name, name))
+        if name != item.name:
+            renamed.append((item.name, name))
     return merged, MergeReport(added, matched, tuple(renamed))
+
+
+def _same_account(local: SavedPassword, incoming: SavedPassword) -> bool:
+    """Whether two logins with one name are one account: the same password, and no two different usernames."""
+    if local.password != incoming.password or _codes_clash(local, incoming):
+        return False
+    return len({name_key(item.username.strip()) for item in (local, incoming)} - {""}) < 2
 
 
 def _codes_clash(local: SavedPassword, incoming: SavedPassword) -> bool:
@@ -1144,22 +1156,18 @@ def _codes_clash(local: SavedPassword, incoming: SavedPassword) -> bool:
             and entry_totp_text(local).strip() != entry_totp_text(incoming).strip())
 
 
+def _names_with_suffix(name: str, suffix: str) -> Iterator[str]:
+    """"name (copy)", "name (copy 2)", "name (copy 3)"..., each cut to fit MAX_NAME_LENGTH."""
+    for number in count(1):
+        numbered = suffix
+        if number > 1:
+            numbered = f"{suffix[:-1]} {number})" if suffix.endswith(")") else f"{suffix} {number}"
+        yield name[: MAX_NAME_LENGTH - len(numbered)].rstrip() + numbered
+
+
 def _unique_entry_name(name: str, taken: dict[str, int], suffix: str) -> str:
     """name + suffix, numbered until its name_key is not in taken (which holds name keys)."""
-    room = MAX_NAME_LENGTH - len(suffix)
-    base = name[:room].rstrip() if len(name) + len(suffix) > MAX_NAME_LENGTH else name
-    candidate = f"{base}{suffix}"
-    number = 2
-    while name_key(candidate) in taken:
-        if suffix.endswith(")"):
-            numbered = f"{suffix[:-1]} {number})"
-        else:
-            numbered = f"{suffix} {number}"
-        room = MAX_NAME_LENGTH - len(numbered)
-        base = name[:room].rstrip()
-        candidate = f"{base}{numbered}"
-        number += 1
-    return candidate
+    return next(candidate for candidate in _names_with_suffix(name, suffix) if name_key(candidate) not in taken)
 
 
 CSV_NAME_KEYS = ("name", "title", "account", "entry")

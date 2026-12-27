@@ -44,7 +44,7 @@ fun PasswordModel.confirmVaultImportReplacement() {
     askImportPassphrase = true
 }
 
-/** Merge keeps everything: the file's logins are added, and a name with a different password is kept beside it. */
+/** Merge keeps everything: the file's logins are added, and a name with a different password or username is kept beside it. */
 fun PasswordModel.chooseVaultImportMerge() {
     if (pendingImportBlob == null) return
     if (opened == null || !unlocked) {

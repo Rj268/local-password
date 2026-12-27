@@ -49,6 +49,24 @@ class ImportReportTest {
     }
 
     @Test
+    fun twoAccountsUnderOneNameAreBothKept() {
+        val case = vectors.getJSONObject("merge_accounts")
+
+        fun logins(key: String): List<SavedPassword> = case.getJSONArray(key).let { list ->
+            (0 until list.length()).map { list.getJSONArray(it) }.map { row ->
+                SavedPassword(row.getString(0), row.getString(1), username = row.getString(2))
+            }
+        }
+        val (merged, report) = Vault.mergeWithReport(logins("local"), logins("incoming"))
+        assertEquals(logins("expect"), merged)
+        assertEquals(case.getInt("added") to case.getInt("matched"), report.added to report.matched)
+        assertEquals(pairs(case.getJSONArray("renamed")), report.renamed)
+        val (again, second) = Vault.mergeWithReport(merged, logins("incoming"))
+        assertEquals(merged, again)
+        assertEquals(Triple(0, logins("incoming").size, 0), Triple(second.added, second.matched, second.renamed.size))
+    }
+
+    @Test
     fun mergeEntriesStillCountsRenames() {
         val (merged, splits) = Vault.mergeEntries(listOf(SavedPassword("A", "1")), listOf(SavedPassword("a", "2"), SavedPassword("A", "1")))
         assertEquals(listOf("A", "a (imported)") to 1, merged.map { it.name } to splits)

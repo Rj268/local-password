@@ -59,8 +59,8 @@ public enum SavedSort: String, CaseIterable {
 public enum VaultActions {
     // MARK: Merge
 
-    /// Adds `incoming` to `local`. A login with the same name and password fills in what the
-    /// local one lacks; the same name with another password is added as "name (imported)".
+    /// Adds `incoming` to `local`. A login with the same name and account fills in what the local
+    /// one lacks; the same name with another password or username is added as "name (imported)".
     public static func merge(_ local: [SavedPassword], _ incoming: [SavedPassword],
                              conflictSuffix: String = " (imported)") -> ([SavedPassword], MergeReport) {
         var merged: [SavedPassword] = []
@@ -71,26 +71,34 @@ public enum VaultActions {
             merged.append(item)
         }
         for item in incoming {
-            guard let slot = taken[Entries.nameKey(item.name)] else {
-                taken[Entries.nameKey(item.name)] = merged.count
-                merged.append(item)
-                report.added += 1
-                continue
+            // The name, then "name (imported)", "name (imported 2)"...: the first that is free or
+            // already holds this account, so importing a file again adds nothing twice.
+            var name = item.name
+            var number = 0
+            while let slot = taken[Entries.nameKey(name)], !sameAccount(merged[slot], item) {
+                number += 1
+                name = nameWithSuffix(item.name, conflictSuffix, number)
             }
-            if merged[slot].password == item.password && !SignIn.codesClash(merged[slot], item) {
+            if let slot = taken[Entries.nameKey(name)] {
                 merged[slot] = mergeMatching(merged[slot], item)
                 report.matched += 1
                 continue
             }
-            let name = uniqueName(item.name, taken: taken, suffix: conflictSuffix)
             taken[Entries.nameKey(name)] = merged.count
-            var renamed = item
-            renamed.name = name
-            merged.append(renamed)
+            var added = item
+            added.name = name
+            merged.append(added)
             report.added += 1
-            report.renamed.append((item.name, name))
+            if number > 0 { report.renamed.append((item.name, name)) }
         }
         return (merged, report)
+    }
+
+    /// Whether two logins with one name are one account: the same password, and no two different usernames.
+    private static func sameAccount(_ local: SavedPassword, _ incoming: SavedPassword) -> Bool {
+        if local.password != incoming.password || SignIn.codesClash(local, incoming) { return false }
+        let usernames = [local, incoming].map { Entries.nameKey(Entries.trim($0.username)) }.filter { !$0.isEmpty }
+        return Set(usernames).count < 2
     }
 
     static func mergeMatching(_ local: SavedPassword, _ incoming: SavedPassword) -> SavedPassword {
@@ -128,21 +136,20 @@ public enum VaultActions {
         return merged
     }
 
-    /// name + suffix, numbered ("name (imported 2)") until its key is not taken, within 80 characters.
-    static func uniqueName(_ name: String, taken: [String: Int], suffix: String) -> String {
-        let limit = 80
-        let length = { (text: String) in text.unicodeScalars.count }
-        var room = limit - length(suffix)
-        let base = length(name) + length(suffix) > limit ? Entries.trimEnd(Entries.prefix(name, room)) : name
-        var candidate = base + suffix
-        var number = 2
-        while taken[Entries.nameKey(candidate)] != nil {
-            let numbered = suffix.hasSuffix(")") ? String(suffix.dropLast()) + " \(number))" : suffix + " \(number)"
-            room = limit - length(numbered)
-            candidate = Entries.trimEnd(Entries.prefix(name, room)) + numbered
-            number += 1
+    /// "name (copy)", then "name (copy 2)", "name (copy 3)"..., each cut to fit 80 characters.
+    private static func nameWithSuffix(_ name: String, _ suffix: String, _ number: Int) -> String {
+        var numbered = suffix
+        if number > 1 {
+            numbered = suffix.hasSuffix(")") ? String(suffix.dropLast()) + " \(number))" : suffix + " \(number)"
         }
-        return candidate
+        return Entries.trimEnd(Entries.prefix(name, 80 - numbered.unicodeScalars.count)) + numbered
+    }
+
+    /// name + suffix, numbered until its key is not taken.
+    static func uniqueName(_ name: String, taken: [String: Int], suffix: String) -> String {
+        var number = 1
+        while taken[Entries.nameKey(nameWithSuffix(name, suffix, number))] != nil { number += 1 }
+        return nameWithSuffix(name, suffix, number)
     }
 
     // MARK: Duplicate and history
@@ -177,7 +184,7 @@ public enum VaultActions {
         if secret == item.password { throw VaultError.invalid("That is already the current password.") }
         var next = try Edits.withChangedPassword(item, secret, now: now)
         next.history = next.history.filter { $0.password != secret }
-        return [try Entries.normalize(next)] + items.filter { $0.name != item.name }
+        return [try Entries.normalize(next, anyLength: true)] + items.filter { $0.name != item.name }
     }
 
     // MARK: Passkeys

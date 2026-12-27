@@ -223,7 +223,7 @@ public enum FolderSync {
 
     /// An entry as it is published: cleaned, as every device writes it.
     public static func entryJson(_ item: SavedPassword) throws -> [String: JSONValue] {
-        try Entries.json(for: try Entries.normalize(item))
+        try Entries.json(for: try Entries.normalize(item, anyLength: true))
     }
 
     // MARK: The file

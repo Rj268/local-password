@@ -82,9 +82,6 @@ object WebsiteCodes {
         VaultText.text("That Google Authenticator QR code could not be read. Show it again there and scan it once more.")
     )
 
-    private fun cut(text: String, limit: Int): String =
-        if (text.codePointCount(0, text.length) <= limit) text else text.substring(0, text.offsetByCodePoints(0, limit))
-
     /** Text from a QR code made safe to show and save: one line, no control characters, cut to fit. */
     private fun oneLine(text: String, limit: Int): String {
         val kept = StringBuilder()
@@ -96,7 +93,7 @@ object WebsiteCodes {
                 else -> kept.appendCodePoint(point)
             }
         }
-        return cut(kept.split(' ').filter { it.isNotEmpty() }.joinToString(" "), limit).trimEnd()
+        return kept.split(' ').filter { it.isNotEmpty() }.joinToString(" ").takeCharacters(limit).trimEnd()
     }
 
     /**
@@ -387,7 +384,7 @@ object WebsiteCodes {
     }
 
     fun newLoginName(items: List<SavedPassword>, setup: CodeSetup): String {
-        val base = Vault.cleanName(cut(setup.title.ifEmpty { VaultText.text("Website code") }, MAX_NAME_LENGTH))
+        val base = Vault.cleanName(setup.title.ifEmpty { VaultText.text("Website code") }.takeCharacters(MAX_NAME_LENGTH))
         val keys = items.map { Vault.nameKey(it.name) }.toSet()
         return if (Vault.nameKey(base) !in keys) base else Vault.numberedName(base, keys)
     }

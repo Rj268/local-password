@@ -135,7 +135,7 @@
     <string name="the_offer_lasts_two_minutes">La oferta dura dos minutos.</string>
     <string name="replace_this_vault">Reemplazar esta bóveda</string>
     <string name="merge">Combinar</string>
-    <string name="import_merge_keeps_everything">Combinar lo conserva todo. Si un nombre tiene otra contraseña, la importada se guarda al lado.</string>
+    <string name="import_merge_keeps_everything">Combinar lo conserva todo. Si un nombre tiene otra contraseña u otro usuario, la entrada importada se guarda al lado.</string>
     <string name="import_replace_makes_it_this_vault">Reemplazar convierte el archivo importado en la bóveda de este teléfono, con su frase de contraseña. No cambia nada hasta que el archivo se desbloquee.</string>
     <string name="import_backs_up_first">En ambos casos, antes se copia la bóveda actual a Copias de seguridad.</string>
     <string name="unlock_this_vault_to_merge">Primero desbloquea la bóveda de este teléfono y vuelve a importar para combinar. No se cambió nada.</string>

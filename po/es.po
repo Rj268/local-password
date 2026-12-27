@@ -1773,8 +1773,8 @@ msgstr[0] "Esta bóveda tiene {count} entrada."
 msgstr[1] "Esta bóveda tiene {count} entradas."
 
 #: page_settings.py:586
-msgid "Merge keeps everything. If a name has a different password, the imported one is kept beside it."
-msgstr "Combinar lo conserva todo. Si un nombre tiene otra contraseña, la importada se guarda al lado."
+msgid "Merge keeps everything. If a name has a different password or username, the imported one is kept beside it."
+msgstr "Combinar lo conserva todo. Si un nombre tiene otra contraseña u otro usuario, la entrada importada se guarda al lado."
 
 #: page_settings.py:588
 msgid "Replace makes the imported file this computer's vault, with its passphrase."
@@ -1815,10 +1815,10 @@ msgstr "No se pudo guardar la bóveda combinada. La bóveda de este equipo no ca
 
 #: page_settings.py:639
 #, python-brace-format
-msgid "Merged {added} new entry ({splits} kept beside an existing name with a different password)."
-msgid_plural "Merged {added} new entries ({splits} kept beside an existing name with a different password)."
-msgstr[0] "Se combinó {added} entrada nueva ({splits} guardadas junto a un nombre existente con otra contraseña)."
-msgstr[1] "Se combinaron {added} entradas nuevas ({splits} guardadas junto a un nombre existente con otra contraseña)."
+msgid "Merged {added} new entry ({splits} kept beside an existing name with a different password or username)."
+msgid_plural "Merged {added} new entries ({splits} kept beside an existing name with a different password or username)."
+msgstr[0] "Se combinó {added} entrada nueva ({splits} guardadas junto a un nombre existente con otra contraseña u otro usuario)."
+msgstr[1] "Se combinaron {added} entradas nuevas ({splits} guardadas junto a un nombre existente con otra contraseña u otro usuario)."
 
 #: page_settings.py:645
 #, python-brace-format

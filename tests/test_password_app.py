@@ -652,6 +652,23 @@ class VaultTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "already uses that name"):
             edit_entry([now, other], opened, replace(opened, name="mail"))
 
+    def test_a_field_saved_over_its_limit_stays_and_blocks_nothing_else(self) -> None:
+        long = password_app.SavedPassword(
+            "n" * 81, "old", username="u" * 201, url="h" * 501, notes="\N{KEY}" * 2002, category="c" * 41,
+        )
+        self.assertEqual(password_app._decode_saved(password_app._encode_saved([long])), [long])
+        (changed,) = password_app.replace_entry_password([long], long, "new")
+        self.assertEqual((changed.name, changed.password, changed.notes), (long.name, "new", long.notes))
+        (edited,) = edit_entry([changed], changed, replace(changed, url="https://a.example"))
+        self.assertEqual(edited, replace(changed, url="https://a.example", modified=edited.modified))
+
+        for field, limit in {"name": 80, "username": 200, "url": 500, "notes": 2000, "category": 40}.items():
+            with self.subTest(field):
+                (full,) = edit_entry([long], long, replace(long, **{field: "\N{KEY}" * limit}))
+                self.assertEqual(getattr(full, field), "\N{KEY}" * limit, "an emoji is one character")
+                with self.assertRaisesRegex(ValueError, f"{limit} characters or fewer"):
+                    edit_entry([long], long, replace(long, **{field: "\N{KEY}" * (limit + 1)}))
+
     def test_duplicate_entry_copies_fields_and_names_uniquely(self) -> None:
         item = password_app.SavedPassword(
             "Bank",

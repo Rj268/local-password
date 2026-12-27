@@ -66,6 +66,51 @@
   "matched": 1,
   "renamed": []
  },
+ "merge_accounts": {
+  "about": "Rows are name, password, username. One name with one password but two usernames is two accounts, and both are kept. An account already kept beside a name is not added again. Names are cut to 80 characters, an emoji being one.",
+  "local": [
+   ["example.com", "shared", "alice"],
+   ["Mail", "same", ""],
+   ["Bank", "one", "sam"],
+   ["Bank (imported)", "two", "sam"],
+   ["Shop", "s", "Sam@Example.com"],
+   ["😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀", "one", ""]
+  ],
+  "incoming": [
+   ["example.com", "shared", "bob"],
+   ["example.com", "shared", "carol"],
+   ["EXAMPLE.com", "shared", "bob"],
+   ["Mail", "same", "ada"],
+   ["Mail", "same", "ben"],
+   ["Bank", "two", "sam"],
+   ["Bank", "two", "kim"],
+   ["Shop", "s", "sam@example.com"],
+   ["Shop", "s", ""],
+   ["😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀", "two", ""]
+  ],
+  "expect": [
+   ["example.com", "shared", "alice"],
+   ["Mail", "same", "ada"],
+   ["Bank", "one", "sam"],
+   ["Bank (imported)", "two", "sam"],
+   ["Shop", "s", "Sam@Example.com"],
+   ["😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀", "one", ""],
+   ["example.com (imported)", "shared", "bob"],
+   ["example.com (imported 2)", "shared", "carol"],
+   ["Mail (imported)", "same", "ben"],
+   ["Bank (imported 2)", "two", "kim"],
+   ["😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀 (imported)", "two", ""]
+  ],
+  "added": 5,
+  "matched": 5,
+  "renamed": [
+   ["example.com", "example.com (imported)"],
+   ["example.com", "example.com (imported 2)"],
+   ["Mail", "Mail (imported)"],
+   ["Bank", "Bank (imported 2)"],
+   ["😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀", "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀 (imported)"]
+  ]
+ },
  "csv_blank_rows": {
   "text": "name,password\n\n,,\nA,1\n , \nB,\r\nC,2,extra\n",
   "names": [

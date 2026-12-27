@@ -55,7 +55,7 @@ object PassphrasePolicy {
 
     /** Why a new vault passphrase is not acceptable, or null when it is. */
     fun problem(passphrase: String, words: Set<String>): String? {
-        if (passphrase.codePointCount(0, passphrase.length) < MIN_LENGTH) {
+        if (passphrase.characters < MIN_LENGTH) {
             return VaultText.text("Use at least %1\$s characters for the passphrase.", MIN_LENGTH)
         }
         if (asciiLower(passphrase.trim()) in COMMON_PASSWORDS) {
@@ -76,7 +76,7 @@ object PassphrasePolicy {
     fun strengthLabel(passphrase: String, words: Set<String>): String {
         if (passphrase.isEmpty()) return ""
         val bits = estimateBits(passphrase, words)
-        val short = passphrase.codePointCount(0, passphrase.length) < MIN_LENGTH
+        val short = passphrase.characters < MIN_LENGTH
         val tier = when {
             short || bits < MIN_BITS -> VaultText.text("Too weak")
             bits < STRONG_BITS -> VaultText.text("Acceptable")

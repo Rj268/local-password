@@ -82,6 +82,35 @@ final class EditsTests: XCTestCase {
         XCTAssertEqual(typed.extras, latest.extras)
     }
 
+    func testAFieldSavedOverItsLimitStaysAndBlocksNothingElse() throws {
+        let long = SavedPassword(name: String(repeating: "n", count: 81), password: "old",
+                                 username: String(repeating: "u", count: 201), url: String(repeating: "h", count: 501),
+                                 notes: String(repeating: "\u{1F511}", count: 2002),
+                                 category: String(repeating: "c", count: 41))
+        XCTAssertEqual(try Entries.parse(try Entries.encode([long])), [long])
+        XCTAssertEqual(try Entries.entry(from: try FolderSync.entryJson(long)), long)
+        let changed = try Edits.withChangedPassword(long, "new", now: now)
+        XCTAssertEqual([changed.name, changed.password, changed.notes], [long.name, "new", long.notes])
+        var edited = changed
+        edited.url = "https://a.example"
+        let saved = try Edits.update([changed], opened: changed, with: edited, now: now)[0]
+        XCTAssertEqual([saved.url, saved.notes, saved.username], ["https://a.example", long.notes, long.username])
+
+        let fields: [(Int, WritableKeyPath<SavedPassword, String>)] = [
+            (80, \.name), (200, \.username), (500, \.url), (2000, \.notes), (40, \.category),
+        ]
+        for (limit, field) in fields {
+            var full = long
+            full[keyPath: field] = String(repeating: "\u{1F511}", count: limit)
+            XCTAssertEqual(try Edits.update([long], opened: long, with: full, now: now)[0][keyPath: field],
+                           full[keyPath: field], "an emoji is one character")
+            full[keyPath: field] += "\u{1F511}"
+            XCTAssertThrowsError(try Edits.update([long], opened: long, with: full, now: now)) {
+                XCTAssertTrue("\($0)".contains("\(limit) characters or fewer"), "\($0)")
+            }
+        }
+    }
+
     func testRenamingOntoAnotherLoginIsRefused() throws {
         let items = [SavedPassword(name: "Mail", password: "first-password"),
                      SavedPassword(name: "Bank", password: "second-password")]

@@ -43,6 +43,21 @@ final class VaultActionsTests: XCTestCase {
         XCTAssertEqual(report.renamed.map { [$0.0, $0.1] }, pairs(item["renamed"]))
     }
 
+    func testTwoAccountsUnderOneNameAreBothKept() throws {
+        let item = try XCTUnwrap(try SharedFixtures.json("import_vectors.json")["merge_accounts"]?.objectValue)
+        func logins(_ key: String) -> [SavedPassword] {
+            pairs(item[key]).map { SavedPassword(name: $0[0], password: $0[1], username: $0[2]) }
+        }
+        let (merged, report) = VaultActions.merge(logins("local"), logins("incoming"))
+        XCTAssertEqual(merged, logins("expect"))
+        XCTAssertEqual(report.added, Int(item["added"]?.intValue ?? -1))
+        XCTAssertEqual(report.matched, Int(item["matched"]?.intValue ?? -1))
+        XCTAssertEqual(report.renamed.map { [$0.0, $0.1] }, pairs(item["renamed"]))
+        let (again, second) = VaultActions.merge(merged, logins("incoming"))
+        XCTAssertEqual(again, merged)
+        XCTAssertEqual([second.added, second.matched, second.renamed.count], [0, logins("incoming").count, 0])
+    }
+
     func testMergeRenamesEachClash() {
         let (merged, report) = VaultActions.merge(
             [SavedPassword(name: "A", password: "1")],

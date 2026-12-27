@@ -134,7 +134,7 @@
     <string name="the_offer_lasts_two_minutes">The offer lasts two minutes.</string>
     <string name="replace_this_vault">Replace this vault</string>
     <string name="merge">Merge</string>
-    <string name="import_merge_keeps_everything">Merge keeps everything. If a name has a different password, the imported one is kept beside it.</string>
+    <string name="import_merge_keeps_everything">Merge keeps everything. If a name has a different password or username, the imported one is kept beside it.</string>
     <string name="import_replace_makes_it_this_vault">Replace makes the imported file this phone\'s vault, with its passphrase. Nothing changes until the file unlocks.</string>
     <string name="import_backs_up_first">Either way, the current vault is copied to Backups first.</string>
     <string name="unlock_this_vault_to_merge">Unlock this phone\'s vault first, then import again to merge. Nothing was changed.</string>

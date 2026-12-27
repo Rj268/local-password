@@ -59,7 +59,7 @@ object Passkeys {
         for (key in TEXT_FIELDS) {
             if (!passkey.has(key)) continue
             val text = passkey.opt(key) as? String ?: return false
-            if (text.codePointCount(0, text.length) > MAX_TEXT_LENGTH || '\n' in text || '\r' in text) return false
+            if (text.characters > MAX_TEXT_LENGTH || '\n' in text || '\r' in text) return false
         }
         return true
     }

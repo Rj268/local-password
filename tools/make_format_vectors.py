@@ -191,6 +191,9 @@ def plaintext_cases() -> list[dict]:
     )
     passkey_only = f'{{"name": "Forum", "password": "", "passkeys": [{passkey}]}}'
     no_key = '{"name": "Forum", "password": "", "passkeys": [{"credential_id": "x"}]}'
+    emoji = "\N{KEY}"
+    full = f'{{"name": "{emoji * 80}", "password": "p", "username": "{emoji * 200}", "category": "{emoji * 40}"}}'
+    longer = f'{{"name": "{"n" * 81}", "password": "p", "username": "{"u" * 201}", "category": "{"c" * 41}"}}'
     return [
         {"plaintext": f"[{entry}]", "outcome": "opens", "names": ["Email"], "why": "the bare list releases up to 1.36.0 wrote"},
         {"plaintext": f'{{"version": 2, "entries": [{entry}], "meta": {{}}}}', "outcome": "opens",
@@ -206,6 +209,10 @@ def plaintext_cases() -> list[dict]:
         {"plaintext": '{"version": 5, "entries": []}', "outcome": "newer", "why": "a version this reader does not know"},
         {"plaintext": '{"version": 4, "entries": [{"name": "A", "password": "", "totp": "JBSWY3DPEHPK3PXP"}]}',
          "outcome": "opens", "names": ["A"], "why": "version 4, written when a login has only a website code (1.40.0)"},
+        {"plaintext": f'{{"version": 2, "entries": [{full}]}}', "outcome": "opens", "names": [emoji * 80],
+         "why": "fields filled to their limits with emoji, each of which is one character"},
+        {"plaintext": f'{{"version": 2, "entries": [{longer}]}}', "outcome": "opens", "names": ["n" * 81],
+         "why": "a field over its limit does not keep the vault closed"},
         {"plaintext": '{"version": 1, "entries": []}', "outcome": "damaged", "why": "version 1 is the bare list"},
         {"plaintext": '{"entries": []}', "outcome": "damaged", "why": "no version"},
         {"plaintext": '{"version": "2", "entries": []}', "outcome": "damaged", "why": "version is not a number"},

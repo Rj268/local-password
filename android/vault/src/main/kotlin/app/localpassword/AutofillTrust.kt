@@ -68,7 +68,7 @@ object AutofillTrust {
 
     /** [base], or [base] with " 2", " 3"… so it does not clash with a saved name. */
     fun freeName(items: List<SavedPassword>, base: String): String {
-        val label = base.trim().take(70)
+        val label = base.trim().takeCharacters(70)
         val taken = items.map { Vault.nameKey(it.name) }.toSet()
         if (label.isEmpty() || Vault.nameKey(label) !in taken) return label
         return (2..999).map { "$label $it" }.first { Vault.nameKey(it) !in taken }

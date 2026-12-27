@@ -38,6 +38,20 @@ class ImportReportVectorTests(unittest.TestCase):
         self.assertEqual((report.added, report.matched), (case["added"], case["matched"]))
         self.assertEqual([list(pair) for pair in report.renamed], case["renamed"])
 
+    def test_two_accounts_under_one_name_are_both_kept(self) -> None:
+        case = VECTORS["merge_accounts"]
+        local, incoming = (
+            [SavedPassword(name, password, username=username) for name, password, username in case[key]]
+            for key in ("local", "incoming")
+        )
+        merged, report = app.merge_with_report(local, incoming)
+        self.assertEqual([[item.name, item.password, item.username] for item in merged], case["expect"])
+        self.assertEqual((report.added, report.matched), (case["added"], case["matched"]))
+        self.assertEqual([list(pair) for pair in report.renamed], case["renamed"])
+        again, report = app.merge_with_report(merged, incoming)
+        self.assertEqual(again, merged)
+        self.assertEqual((report.added, report.matched, report.renamed), (0, len(incoming), ()))
+
 
 class ImportDetailsTests(unittest.TestCase):
     def test_every_rename_and_skipped_row_gets_a_line(self) -> None:

@@ -33,23 +33,25 @@ public enum Edits {
             throw VaultError.invalid("That login is gone.")
         }
         var changed = latest
-        func take<Value: Equatable>(_ field: WritableKeyPath<SavedPassword, Value>) {
-            if edited[keyPath: field] != opened[keyPath: field] { changed[keyPath: field] = edited[keyPath: field] }
+        func take(_ field: WritableKeyPath<SavedPassword, String>, _ clean: (String) throws -> String) throws {
+            if edited[keyPath: field] != opened[keyPath: field] {
+                changed[keyPath: field] = try clean(edited[keyPath: field])
+            }
         }
-        take(\.name)
-        take(\.username)
-        take(\.url)
-        take(\.notes)
-        take(\.category)
-        take(\.favorite)
-        take(\.archived)
+        try take(\.name) { try Entries.cleanName($0) }
+        try take(\.username) { try Entries.cleanUsername($0) }
+        try take(\.url) { try Entries.cleanUrl($0) }
+        try take(\.notes) { try Entries.cleanNotes($0) }
+        try take(\.category) { try Entries.cleanCategory($0) }
+        if edited.favorite != opened.favorite { changed.favorite = edited.favorite }
+        if edited.archived != opened.archived { changed.archived = edited.archived }
         if let twoStepKey { changed = try Totp.withKey(changed, setupKey: twoStepKey) }
         if changed.created.isEmpty { changed.created = now }
         changed.modified = now
         if edited.password != opened.password {
             changed = try withChangedPassword(changed, edited.password, now: now)
         }
-        let stamped = try Entries.normalize(changed)
+        let stamped = try Entries.normalize(changed, anyLength: true)
         let others = items.filter { $0.name != opened.name }
         if others.contains(where: { Entries.nameKey($0.name) == Entries.nameKey(stamped.name) }) {
             throw VaultError.invalid("Another login already uses that name.")
@@ -75,7 +77,7 @@ public enum Edits {
         if !item.password.isEmpty {
             changed.history = try historyAfterChange(item.password, item.history, replacedAt: now)
         }
-        return try Entries.normalize(changed)
+        return try Entries.normalize(changed, anyLength: true)
     }
 
     public static func historyAfterChange(_ oldPassword: String, _ history: [PasswordRevision],

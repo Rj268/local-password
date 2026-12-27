@@ -134,6 +134,11 @@ Each object in the array:
 | `created`, `modified`, `last_used` | string | UTC times such as `2026-11-30T18:45:00Z`. |
 | `history` | array | Up to 5 earlier passwords, newest first, each `{"password": ..., "replaced_at": ...}`. |
 
+A character is a Unicode code point, so an emoji counts as one. The limits are
+for what someone types or imports. From 1.40.0 a reader accepts a longer field
+and keeps it, so one long field does not keep the whole vault closed; Android up
+to 1.39.0 counted an emoji as two and refused such a vault.
+
 Two names are the same name when their composed (NFC) forms match after
 upper-casing and then lower-casing, so `Gmail`, `GMAIL` and `gmail`, or `STRASSE`
 and `straße`, are one name. Readers drop an exact repeat of a name and, from
