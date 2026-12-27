@@ -121,9 +121,11 @@ section > .wrap > p.intro { color: var(--muted); max-width: 46rem; margin: 0 0 2
 .card .get { margin-top: auto; padding-top: 1.1rem; display: flex; flex-wrap: wrap; gap: .5rem; }
 .card.wide { grid-column: 1 / -1; }
 
-/* Downloads: the rows of every platform card line up (name, needs, buttons, notes). */
-.platforms { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
-.card.dl { display: grid; grid-row: span 4; grid-template-rows: subgrid; row-gap: .7rem; }
+/* Downloads: the rows of every platform card line up (name, needs, buttons, notes).
+   Computers on the first row, phones on the second. */
+.platforms { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1rem; }
+.card.dl { grid-column: span 2; display: grid; grid-row: span 4; grid-template-rows: subgrid; row-gap: .7rem; }
+.card.dl:nth-child(n+4) { grid-column: span 3; }
 .card.dl h3 { margin: 0; }
 .card.dl .req { color: var(--text); font-weight: 600; font-size: .95rem; }
 .card.dl .get { margin: 0; padding: .2rem 0 0; flex-direction: column; flex-wrap: nowrap; align-self: start; }
@@ -216,6 +218,8 @@ footer .brand, footer .brand:hover { color: var(--text); text-decoration: none; 
   .shots { max-width: 640px; }
   section { padding: 3.25rem 0; }
   .platforms { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .card.dl, .card.dl:nth-child(n+4) { grid-column: auto; }
+  .card.dl:last-child { grid-column: 1 / -1; }
   .foot-grid { grid-template-columns: 1fr; }
 }
 
@@ -240,6 +244,7 @@ footer .brand, footer .brand:hover { color: var(--text); text-decoration: none; 
 
 @media (max-width: 560px) {
   .platforms, .give, .foot-links { grid-template-columns: 1fr; }
+  .card.dl:last-child { grid-column: auto; }
   .card.ext { flex-direction: column; align-items: stretch; }
 }
 

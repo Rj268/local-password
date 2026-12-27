@@ -1,8 +1,9 @@
 # Store packages and listings
 
 The browser extension is published on the Chrome Web Store and Firefox
-Add-ons. The other packages and texts are ready for the project owner to upload
-from their own developer accounts; each store then runs its own review.
+Add-ons, and the iPhone app in the App Store. The other packages and texts are
+ready for the project owner to upload from their own developer accounts; each
+store then runs its own review.
 Search engines, directories and announcement posts are in
 [Getting found](PROMOTION.md).
 
@@ -235,7 +236,8 @@ Local Password es gratis y de código abierto con licencia MIT. El código fuent
 
 ## App Store (iPhone)
 
-Version 1.39.0 was submitted for review on 24 December 2026. The texts below describe
+Version 1.39.0 was submitted on 24 December 2026 and approved two days later:
+<https://apps.apple.com/app/id6846853502>. The texts below describe
 only what the iPhone app does today (the two-factor codes line is for 1.40.0); recheck
 them against [docs/IOS.md](IOS.md) before each submission. `tests/test_store_packages.py`
 checks the App Store length limits.

@@ -896,8 +896,9 @@
     <string name="code_for_copied_paste_it">Código de %1$s copiado. Pégalo cuando el sitio web lo pida.</string>
     <string name="code_for_saved_and_copied">Código de %1$s guardado y copiado.</string>
     <string name="unlock_to_save_the_code">Un sitio web está configurando el inicio de sesión en dos pasos. Escribe la frase de contraseña o la clave de recuperación para guardar su código.</string>
-    <string name="the_code_was_not_saved">No se guardó el código. Desbloquea la bóveda y abre el enlace de nuevo.</string>
-    <string name="create_a_vault_then_open_the_link_again">Para guardar aquí códigos de sitios web, guarda tu primera contraseña para crear una bóveda. Luego abre de nuevo el enlace del sitio.</string>
+    <string name="the_code_was_not_saved">No se guardó el código. Desbloquea la bóveda e inténtalo de nuevo.</string>
+    <string name="shared_text_is_not_a_code">Ese texto no es un código de configuración para el inicio de sesión en dos pasos. No se guardó nada.</string>
+    <string name="create_a_vault_then_open_the_link_again">Para guardar aquí códigos de sitios web, guarda tu primera contraseña para crear una bóveda. Luego agrega el código de nuevo.</string>
     <string name="point_the_camera_at_the_qr_code">Activa el inicio de sesión en dos pasos en los ajustes de seguridad del sitio web y apunta la cámara al código QR que muestra.</string>
     <string name="choose_next_in_google_authenticator">Elige Siguiente en Google Authenticator y escanea el próximo.</string>
     <string name="camera_picture">Imagen de la cámara</string>

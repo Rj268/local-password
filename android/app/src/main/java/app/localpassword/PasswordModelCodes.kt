@@ -32,9 +32,12 @@ fun PasswordModel.cancelAddingCode() {
     codeProblem = ""
 }
 
-/** A website's set-up link, opened with this app from a browser. */
+/** A website's set-up link, opened with this app or shared to it. It is empty when shared text held none. */
 fun PasswordModel.openCodeLink(link: String) {
-    if (!WebsiteCodes.isSetupLink(link)) return
+    if (!WebsiteCodes.isSetupLink(link)) {
+        error = text(R.string.shared_text_is_not_a_code)
+        return
+    }
     closeEntry()
     section = "saved"
     error = ""

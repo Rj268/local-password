@@ -102,7 +102,8 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <!-- Websites' set-up links for two-factor sign-in, offered in Android's "Open with" list. -->
+        <!-- Websites' set-up links for two-factor sign-in, offered in Android's "Open with" list,
+             and in its Share menu for QR scanners that only treat the link as text. -->
         <activity
             android:name=".SetupLinkActivity"
             android:theme="@android:style/Theme.NoDisplay"
@@ -114,6 +115,11 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="otpauth" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
         <activity

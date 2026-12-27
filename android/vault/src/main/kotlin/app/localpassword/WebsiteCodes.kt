@@ -46,6 +46,7 @@ data class ExportProgress(val parts: Map<Int, CodeExport> = emptyMap()) {
 object WebsiteCodes {
     private const val LINK_PREFIX = "otpauth://"
     private const val EXPORT_PREFIX = "otpauth-migration://"
+    private val LINK_START = Regex("$LINK_PREFIX|$EXPORT_PREFIX", RegexOption.IGNORE_CASE)
     private const val MAX_SCAN_LENGTH = 8000
     private const val MAX_EXPORT_CODES = 200
     private const val MAX_NAME_LENGTH = 80
@@ -60,6 +61,17 @@ object WebsiteCodes {
     /** True for a link this app offers to open from other apps. */
     fun isSetupLink(text: String): Boolean = text.trim().lowercase(Locale.ROOT).let {
         it.startsWith(LINK_PREFIX) || it.startsWith(EXPORT_PREFIX)
+    }
+
+    /**
+     * The set-up link in text shared from another app, such as a QR scanner, or null. Text that
+     * is only a link is taken as scanned, spaces and all; among other words it ends at a space.
+     */
+    fun linkIn(text: String): String? {
+        if (text.length > MAX_SCAN_LENGTH) return null
+        val start = LINK_START.find(text)?.range?.first ?: return null
+        val link = text.substring(start).lineSequence().first().trim()
+        return if (text.substring(0, start).isBlank()) link else link.split(Regex("\\s")).first()
     }
 
     private fun notACode() = VaultException(

@@ -60,7 +60,7 @@ ranks well in search. Create an account, then **Add application**:
 
 - **Name:** Local Password
 - **Website:** https://localpassword.org
-- **Platforms:** Windows, Mac, Linux, Android, Chrome, Firefox
+- **Platforms:** Windows, Mac, Linux, Android, iPhone, Chrome, Firefox
 - **License:** Free, Open Source (MIT)
 - **Categories / tags:** Password Manager, Security, Privacy, Offline
 - **Alternative to:** KeePassXC, Bitwarden, 1Password, LastPass
@@ -106,8 +106,8 @@ readers. Link the website.
 > I built Local Password because I wanted a password manager where the vault
 > is a file on my own devices and nothing depends on a company's server.
 >
-> It runs on Windows, macOS, Linux and Android. The vault is encrypted with
-> scrypt and AES-256-GCM. Browser fill works in Chrome, Edge, Brave and
+> It runs on Windows, macOS, Linux, Android and iPhone. The vault is encrypted
+> with scrypt and AES-256-GCM. Browser fill works in Chrome, Edge, Brave and
 > Firefox through an extension, and each fill is approved in the desktop app.
 > Devices sync through a folder you choose (any sync tool, or a USB stick), or
 > by a direct Wi-Fi transfer protected by a pairing code.

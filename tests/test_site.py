@@ -258,9 +258,9 @@ class SiteTests(unittest.TestCase):
 
     def test_honest_limits_stay_on_the_page(self) -> None:
         required = {
-            "en": ["Not yet", "No iPhone app.", "not code-signed", "There is no backdoor", "more than 180 days",
+            "en": ["Not yet", "Not available in France", "not code-signed", "There is no backdoor", "more than 180 days",
                    "no paid features", "Donors get the same app as everyone else"],
-            "es": ["Todavía no", "No hay app para iPhone.", "todavía no está firmada", "No hay puerta trasera", "más de 180 días",
+            "es": ["Todavía no", "No está disponible en Francia", "todavía no está firmada", "No hay puerta trasera", "más de 180 días",
                    "sin funciones de pago", "Quien dona recibe la misma app que todos"],
         }
         for lang, phrases in required.items():

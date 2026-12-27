@@ -1,6 +1,6 @@
 # Local Password
 
-Generate passwords and passphrases, manage logins in an encrypted local vault, and fill logins using Android Autofill. Desktop apps share a Create, Vault, and Settings flow across Windows, macOS, and Linux.
+Generate passwords and passphrases, manage logins in an encrypted local vault, and fill logins on Android and iPhone. Desktop apps share a Create, Vault, and Settings flow across Windows, macOS, and Linux.
 
 Website: **https://localpassword.org/** (also [in Spanish](https://localpassword.org/es/)).
 
@@ -8,9 +8,10 @@ Website: **https://localpassword.org/** (also [in Spanish](https://localpassword
 
 - **Desktop:** [Download v1.39.0](https://github.com/Rj268/local-password/releases/tag/v1.39.0). Choose your operating system and read that release's notes.
 - **Android:** [Local Password on Zapstore](https://zapstore.dev/apps/app.localpassword).
+- **iPhone:** [Local Password: Offline Vault in the App Store](https://apps.apple.com/app/id6846853502), for iOS 17 or later. Not available in France.
 - **Browser extension:** [Chrome Web Store](https://chromewebstore.google.com/detail/local-password/dmadlnapjlnlelfkemhlpomgnifffjkl) for Chrome, Brave and Edge, and [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/local-password/) for Firefox. It needs the desktop app ([how it works](extensions/README.md)).
 
-Published release: **1.39.0** (Android version code **13116**). GitHub downloads include Windows, macOS, Linux (Debian package and AppImage), and the Android APK, plus SHA-256 checksums. Android **1.31.10** is also available on Zapstore.
+Published release: **1.39.0** (Android version code **13116**). GitHub downloads include Windows, macOS, Linux (Debian package and AppImage), and the Android APK, plus SHA-256 checksums. Android **1.39.0** is also on Zapstore, and iPhone **1.39.0** is in the App Store.
 
 Google Play and the GitHub or Zapstore APK are signed with different keys, so one cannot update the other. To switch, use **Export vault** first, then import the vault into the new install ([details](SECURITY.md#checking-a-download)).
 
@@ -22,6 +23,7 @@ Google Play and the GitHub or Zapstore APK are signed with different keys, so on
 | Linux | Debian package validated on Ubuntu 22.04 and 24.04. APT installs system dependencies. |
 | Other Linux | From 1.36.0, an AppImage for any 64-bit distribution with glibc 2.35 or newer (Debian 12+, Fedora 36+, Arch, openSUSE Tumbleweed, Mint 21+). Nothing to install; Python and GTK are inside. |
 | Android | Android 8.0+ (API 26), with biometric unlock, passphrase fallback, and Autofill. |
+| iPhone | iOS 17+, from the App Store, with Face ID or Touch ID, AutoFill for passwords, two-factor codes and passkeys. |
 
 On Linux, run `sudo apt install ./local-password_VERSION_all.deb` from the download folder, replacing `VERSION` with the downloaded version. Launch **Local Password** from the application menu or run `local-password`.
 
@@ -31,10 +33,10 @@ On other distributions, make the AppImage executable and run it: `chmod +x Local
 
 - Character passwords and word passphrases with configurable length and exclusions.
 - Search, categories, favorites, and archived logins.
-- Passphrase or recovery-key unlock, with optional Touch ID on a Mac, Windows Hello on Windows, and fingerprint or face on Android.
+- Passphrase or recovery-key unlock, with optional Touch ID on a Mac, Windows Hello on Windows, fingerprint or face on Android, and Face ID or Touch ID on iPhone.
 - Encrypted backups, sync over your home Wi-Fi or through a sync folder, joining a new device with a 6-digit code or your passphrase, and vault transfers between devices.
 - Local password-health estimates and optional breach checks.
-- Passkeys on Android 14 and later, in Chrome, Edge, Brave and Firefox with the desktop app, and in Safari and other Mac apps on macOS 14 and later. Every sign-in waits for your approval, and nothing goes online.
+- Passkeys on Android 14 and later, on iPhone, in Chrome, Edge, Brave and Firefox with the desktop app, and in Safari and other Mac apps on macOS 14 and later. Every sign-in waits for your approval, and nothing goes online.
 - Light, dark, and system appearance, auto-lock, and clipboard-clearing preferences.
 - Measured with up to 10,000 logins, far more than most people keep: on the desktop such a vault saves in under a tenth of a second. [Size limits](docs/VAULT_FORMAT.md#size-limits) gives the measurements.
 
@@ -42,8 +44,7 @@ Version 1.39.0 adds **Sync over Wi-Fi**, which keeps your devices in step on you
 
 ## Not supported yet
 
-- **Passkeys on Windows outside the browser, and on Android before 14.** Passkeys work on Android 14 and later, in Chrome, Edge, Brave and Firefox with the desktop app open, and from 1.39.0 in Safari and other apps on macOS 14 and later ([docs/PASSKEYS.md](docs/PASSKEYS.md)). Windows apps other than the browser, and Android before 14, are not supported yet.
-- **iPhone in the App Store.** The iPhone app ([docs/IOS.md](docs/IOS.md)) is being tested through TestFlight and is not in the App Store yet. It opens the same vault files and sync folder as the other apps.
+- **Passkeys on Windows outside the browser, and on Android before 14.** Passkeys work on Android 14 and later, on iPhone, in Chrome, Edge, Brave and Firefox with the desktop app open, and from 1.39.0 in Safari and other apps on macOS 14 and later ([docs/PASSKEYS.md](docs/PASSKEYS.md)). Windows apps other than the browser, and Android before 14, are not supported yet.
 - **Safari before 18.4.** The Mac app carries the browser extension for Safari 18.4 or later (macOS 13 Ventura or later). Older Safari versions accept extensions from outside the Mac App Store only with a developer setting that switches off each time Safari quits.
 
 ## Browser integration
