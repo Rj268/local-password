@@ -9,6 +9,7 @@ import stat
 import string
 import subprocess
 import tempfile
+import threading
 import time
 import unicodedata
 import unittest
@@ -1781,22 +1782,45 @@ class ClipboardClearWindowTests(unittest.TestCase):
         result = subprocess.run(["xclip", "-selection", "clipboard", "-out"], capture_output=True, timeout=5)
         return result.stdout.decode("utf-8", "replace")
 
+    def _wait_for_clipboard(self, text: str) -> None:
+        """xclip returns before its copy has reached the clipboard, and a busy machine takes longer."""
+        deadline = time.monotonic() + 5
+        while self._clipboard_text() != text and time.monotonic() < deadline:
+            time.sleep(0.02)
+        self.assertEqual(self._clipboard_text(), text)
+
     def test_locking_clears_what_the_app_copied(self) -> None:
         self.window.on_copy_text("copied-then-locked")
-        self.assertEqual(self._clipboard_text(), "copied-then-locked")
+        self._wait_for_clipboard("copied-then-locked")
         self.window._lock_saved()
-        self.assertEqual(self._clipboard_text(), "")
+        self._wait_for_clipboard("")
+
+    def test_locking_at_once_clears_a_copy_that_is_still_on_its_way(self) -> None:
+        copy = password_app.copy_with_xclip
+        late = threading.Timer(0.2, copy, ["copied-while-locking"])
+
+        def slowly(text: str) -> bool:
+            if text:
+                late.start()
+                return True
+            return copy(text)
+
+        with patch.object(password_app, "copy_with_xclip", slowly):
+            self.window.on_copy_text("copied-while-locking")
+            self.window._lock_saved()
+        late.join()
+        self._wait_for_clipboard("")
+        for _ in range(10):
+            time.sleep(0.05)
+            self.assertEqual(self._clipboard_text(), "")
 
     def test_locking_leaves_text_copied_elsewhere(self) -> None:
         self.window.on_copy_text("copied-by-the-app")
+        self._wait_for_clipboard("copied-by-the-app")
         subprocess.run(["xclip", "-selection", "clipboard", "-in"], input=b"user text", timeout=5, check=True)
-        # xclip returns before its copy has reached the clipboard, so wait for it. Locking sooner
-        # would rightly clear the app's own copy, and on a busy machine this test failed.
-        deadline = time.monotonic() + 5
-        while self._clipboard_text() != "user text" and time.monotonic() < deadline:
-            time.sleep(0.02)
-        self.assertEqual(self._clipboard_text(), "user text")
+        self._wait_for_clipboard("user text")
         self.window._lock_saved()
+        time.sleep(0.2)
         self.assertEqual(self._clipboard_text(), "user text")
 
 

@@ -698,6 +698,7 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, CodesPage, Setting
         self._latest_release: UpdateResult | None = None
         self._clipboard_generation = 0
         self._clipboard_value = ""
+        self._clipboard_arrives_by = 0.0
         self._clipboard_clear_source = 0
         self._last_activity = time.monotonic()
         self._auto_lock_source = 0
@@ -1088,6 +1089,9 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, CodesPage, Setting
         try:
             clipboard = self.gtk.Clipboard.get(self.gdk.SELECTION_CLIPBOARD)
             current = clipboard.wait_for_text()
+            while current != expected and time.monotonic() < self._clipboard_arrives_by:
+                time.sleep(0.01)
+                current = clipboard.wait_for_text()
         except Exception:
             clipboard, current = None, read_xclip()
         if current != expected:
@@ -2451,6 +2455,8 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, CodesPage, Setting
             copied = generator.copy_with_windows(text)
         if not copied and copy_with_xclip(text):
             copied = True
+            # xclip returns before the text is on the clipboard. Locking just then has to wait for it.
+            self._clipboard_arrives_by = time.monotonic() + 1
         if not copied:
             try:
                 clipboard = self.gtk.Clipboard.get(self.gdk.SELECTION_CLIPBOARD)
