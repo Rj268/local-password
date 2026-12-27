@@ -10,6 +10,7 @@ version = next(node.value.value for node in tree.body if isinstance(node, ast.As
                and any(isinstance(t, ast.Name) and t.id == 'APP_VERSION' for t in node.targets))
 datas = [(str(root / name), '.') for name in (
     'eff_large_wordlist.txt', 'eff_large_wordlist.LICENSE.txt',
+    'common_words.txt', 'common_words.LICENSE.txt',
     'public_suffixes.txt', 'public_suffixes.LICENSE.txt',
     'LICENSE', 'PRIVACY.md', 'SECURITY.md', 'USER_GUIDE.md',
 )]

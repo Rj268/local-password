@@ -35,6 +35,7 @@ Vaults and sync files keep their format until you save a login that has only a w
 - iPhone: the app switcher's picture now covers open sheets too, such as adding or editing a login, recovery words, a new recovery key or an export. Before, only the screen behind the sheet was covered.
 - Changing the passphrase also deletes the copies of your other devices that **Sync over Wi-Fi** keeps on this one. The old passphrase still opened them. Copies that 1.39.0 left behind go the next time you unlock.
 - **Manage devices** also lists files in the sync folder that only another passphrase opens, such as your old one, and can remove them.
+- The strength check knows about 40,000 common passwords, names, places, and English and Spanish words. Before, a passphrase such as `Christopher1985` or `California2023` counted as **Strong**. If yours is a name, a place or a single word with a year, choose a new one with **Change passphrase**: a passphrase you already have is not checked again. **Needs attention** also marks saved passwords like these.
 
 ### Fixes
 
@@ -55,6 +56,7 @@ Vaults and sync files keep their format until you save a login that has only a w
 ### For developers
 
 - Sync files say when each field of a login changed (`docs/VAULT_FORMAT.md`). Older versions ignore the new fields. `sync_vectors.json` and `sync_random_vectors.json` have the cases that the desktop, Android and iPhone merges all pass.
+- `common_words.txt` has the words for the strength check, the same in every app. `tools/make_common_words.py` makes it, and `common_words.LICENSE.txt` names its sources.
 - `ios/App/LocalPasswordTests` runs the iPhone app's own code in the Simulator, next to the walkthrough (`docs/IOS.md`).
 - `docs/WEBSITE_CODES.md` has the rules, and `code_vectors.json` the shared cases for `website_codes.py`, `WebsiteCodes.kt` and `WebsiteCodes.swift`. Android and the desktop read QR codes with ZXing, the iPhone with Apple's frameworks.
 

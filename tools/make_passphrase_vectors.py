@@ -2,9 +2,10 @@
 """Regenerate passphrase_policy_vectors.json and the bits in strength_corpus.json.
 
 Both files live in android/vault/src/test/resources. The expected estimates come
-from random_password_generator.py and vault_health.py, and the desktop and
-Android tests check them, so the two platforms agree. When the rules change,
-change both implementations, rerun this, and review the printed changes by hand.
+from random_password_generator.py and vault_health.py, and the desktop, Android
+and iPhone tests check them, so the platforms agree. When the rules or
+common_words.txt change, change every implementation, rerun this, and review the
+printed changes by hand.
 The corpus passwords themselves are chosen by hand and are kept as they are.
 """
 
@@ -24,8 +25,8 @@ OUT = ROOT / "android/vault/src/test/resources/passphrase_policy_vectors.json"
 CORPUS = ROOT / "android/vault/src/test/resources/strength_corpus.json"
 CORPUS_GROUPS = ("weak", "strong", "known_misses")
 ABOUT = (
-    "Shared vectors for random_password_generator.py and PassphrasePolicy.kt. "
-    "Regenerate with python3 tools/make_passphrase_vectors.py when the rules change on both platforms."
+    "Shared vectors for random_password_generator.py, PassphrasePolicy.kt and PassphrasePolicy.swift. "
+    "Regenerate with python3 tools/make_passphrase_vectors.py when the rules change on every platform."
 )
 PASSPHRASES = (
     "",
@@ -82,6 +83,27 @@ PASSPHRASES = (
     "zebra-quartz-mango-violin-cactus zebra-quartz-mango-violin-cactus",
     "frequent spring king theater",
     "deputize sake walrus quarry",
+    # Names, places and everyday words, alone or with a year.
+    "Christopher1985",
+    "California2023",
+    "Jonathan&Rebecca",
+    "Manchester2024!",
+    "Butterfly2023",
+    "Government1985",
+    "TomAna1985!",
+    "JonathanRebeccaManchesterCalifornia1985",
+    "J0n@th4n&R3becca",
+    "my dog is called rex",
+    "purple tiger orange summer",
+    # Accents, composed and decomposed, in lower and upper case.
+    "Contraseña2024",
+    "Sebastián2023",
+    "Sebastia\u0301n2023",
+    "ÁNGELES&JOSÉ",
+    "mørk Ærø 1985",
+    # The longest words the list has, and one letter more.
+    "Christopherson",
+    "Westminsterabbey",
 )
 
 
@@ -93,8 +115,12 @@ def build() -> dict:
         "min_bits": generator.PASSPHRASE_MIN_BITS,
         "max_pattern_length": generator.MAX_PATTERN_LENGTH,
         "max_estimate_length": generator.MAX_ESTIMATE_LENGTH,
+        "max_word_length": generator.MAX_WORD_LENGTH,
+        "accented_letters": generator.ACCENTED_LETTERS,
+        "plain_letters": generator.PLAIN_LETTERS,
         "keyboard_rows": list(generator.KEYBOARD_ROWS),
         "common_passwords": sorted(generator.COMMON_PASSWORDS),
+        "common_words": len(generator.common_word_lines()),
         "cases": [
             {
                 "passphrase": passphrase,

@@ -6,6 +6,7 @@ from PyInstaller.utils.hooks import copy_metadata
 root = Path(SPECPATH).resolve().parents[1]
 datas = [(str(root / name), '.') for name in (
     'eff_large_wordlist.txt', 'eff_large_wordlist.LICENSE.txt',
+    'common_words.txt', 'common_words.LICENSE.txt',
     'public_suffixes.txt', 'public_suffixes.LICENSE.txt',
     'LICENSE', 'PRIVACY.md', 'SECURITY.md', 'USER_GUIDE.md',
 )]

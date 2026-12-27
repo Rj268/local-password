@@ -208,8 +208,8 @@ class VaultTest {
         val recent = "2024-11-15T00:00:00Z"
         val weak = SavedPassword("Old", "abc123", modified = recent)
         val strong = SavedPassword("Bank", "correct-horse-battery-staple-extra", modified = recent)
-        val reusedA = SavedPassword("Email", "shared-secret-value", modified = recent)
-        val reusedB = SavedPassword("Shop", "shared-secret-value", modified = recent)
+        val reusedA = SavedPassword("Email", "kV7#pQ2!xR9m", modified = recent)
+        val reusedB = SavedPassword("Shop", "kV7#pQ2!xR9m", modified = recent)
         val items = listOf(weak, strong, reusedA, reusedB)
         assert(Generator.isWeakPassword(weak.password))
         assert(!Generator.isWeakPassword(strong.password))

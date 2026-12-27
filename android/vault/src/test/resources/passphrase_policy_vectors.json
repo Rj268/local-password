@@ -1,9 +1,12 @@
 {
-  "about": "Shared vectors for random_password_generator.py and PassphrasePolicy.kt. Regenerate with python3 tools/make_passphrase_vectors.py when the rules change on both platforms.",
+  "about": "Shared vectors for random_password_generator.py, PassphrasePolicy.kt and PassphrasePolicy.swift. Regenerate with python3 tools/make_passphrase_vectors.py when the rules change on every platform.",
   "min_length": 8,
   "min_bits": 50,
   "max_pattern_length": 24,
   "max_estimate_length": 256,
+  "max_word_length": 14,
+  "accented_letters": "àáâãäåçèéêëìíîïñòóôõöøùúûüýÿÀÁÂÃÄÅÇÈÉÊËÌÍÎÏÑÒÓÔÕÖØÙÚÛÜÝ",
+  "plain_letters": "aaaaaaceeeeiiiinoooooouuuuyyaaaaaaceeeeiiiinoooooouuuuy",
   "keyboard_rows": [
     "1234567890",
     "qwertyuiop",
@@ -194,6 +197,7 @@
     "zaq12wsx",
     "zxcvbnm"
   ],
+  "common_words": 40479,
   "cases": [
     {
       "passphrase": "",
@@ -202,7 +206,7 @@
     },
     {
       "passphrase": "short",
-      "bits": 23.502198590705458,
+      "bits": 11.222191138456333,
       "accepted": false
     },
     {
@@ -307,22 +311,22 @@
     },
     {
       "passphrase": "correct battery staple tiger",
-      "bits": 57.69925001442312,
+      "bits": 55.458309379439946,
       "accepted": true
     },
     {
       "passphrase": "correct horse battery staple",
-      "bits": 68.54887502163469,
+      "bits": 57.21348919140907,
       "accepted": true
     },
     {
       "passphrase": "CorrectHorseBatteryStaple",
-      "bits": 70.2766361015228,
+      "bits": 55.21348919140907,
       "accepted": true
     },
     {
       "passphrase": "zebra-quartz-mango-violin-cactus",
-      "bits": 90.19800550341161,
+      "bits": 73.76138049807838,
       "accepted": true
     },
     {
@@ -362,12 +366,12 @@
     },
     {
       "passphrase": "1qaz2wsx3edc",
-      "bits": 19.955173107387765,
+      "bits": 12.957102041562287,
       "accepted": false
     },
     {
       "passphrase": "contraseña-café-sol",
-      "bits": 104.41714012534479,
+      "bits": 50.869233308658835,
       "accepted": true
     },
     {
@@ -377,23 +381,23 @@
     },
     {
       "passphrase": "🔒🔒🔒 secret words here",
-      "bits": 56.85375042375577,
-      "accepted": true
+      "bits": 39.63689205211172,
+      "accepted": false
     },
     {
       "passphrase": "naïve résumé déjà vu",
-      "bits": 89.4171401253448,
+      "bits": 60.935437868196814,
       "accepted": true
     },
     {
       "passphrase": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word ",
-      "bits": 25.352125347740742,
+      "bits": 23.664522804889984,
       "accepted": false
     },
     {
       "passphrase": "a1b2c3d4e5f6g7h8",
-      "bits": 82.71880002307697,
-      "accepted": true
+      "bits": 46.01633241148785,
+      "accepted": false
     },
     {
       "passphrase": "Localpassword2026",
@@ -437,28 +441,118 @@
     },
     {
       "passphrase": "deputize sake sake walrus",
-      "bits": 43.77443751081734,
+      "bits": 43.256095775740846,
       "accepted": false
     },
     {
       "passphrase": "correct horse battery staple correct horse battery staple correct horse battery staple ",
-      "bits": 72.13383752235585,
+      "bits": 60.79845169213022,
       "accepted": true
     },
     {
       "passphrase": "zebra-quartz-mango-violin-cactus zebra-quartz-mango-violin-cactus",
-      "bits": 110.25890029081211,
+      "bits": 93.74828912277607,
       "accepted": true
     },
     {
       "passphrase": "frequent spring king theater",
-      "bits": 48.19182123770857,
+      "bits": 47.04295785179409,
       "accepted": false
     },
     {
       "passphrase": "deputize sake walrus quarry",
-      "bits": 57.69925001442312,
+      "bits": 57.180908279346625,
       "accepted": true
+    },
+    {
+      "passphrase": "Christopher1985",
+      "bits": 16.14370207685793,
+      "accepted": false
+    },
+    {
+      "passphrase": "California2023",
+      "bits": 19.9470661387195,
+      "accepted": false
+    },
+    {
+      "passphrase": "Jonathan&Rebecca",
+      "bits": 25.054930172029565,
+      "accepted": false
+    },
+    {
+      "passphrase": "Manchester2024!",
+      "bits": 28.13784060163392,
+      "accepted": false
+    },
+    {
+      "passphrase": "Butterfly2023",
+      "bits": 21.41740753620323,
+      "accepted": false
+    },
+    {
+      "passphrase": "Government1985",
+      "bits": 18.583435404089418,
+      "accepted": false
+    },
+    {
+      "passphrase": "TomAna1985!",
+      "bits": 38.325556495209675,
+      "accepted": false
+    },
+    {
+      "passphrase": "JonathanRebeccaManchesterCalifornia1985",
+      "bits": 52.54907444815186,
+      "accepted": true
+    },
+    {
+      "passphrase": "J0n@th4n&R3becca",
+      "bits": 29.21720160092844,
+      "accepted": false
+    },
+    {
+      "passphrase": "my dog is called rex",
+      "bits": 65.40840980801734,
+      "accepted": true
+    },
+    {
+      "passphrase": "purple tiger orange summer",
+      "bits": 43.78850985056827,
+      "accepted": false
+    },
+    {
+      "passphrase": "Contraseña2024",
+      "bits": 24.489493246990058,
+      "accepted": false
+    },
+    {
+      "passphrase": "Sebastián2023",
+      "bits": 18.770560662617914,
+      "accepted": false
+    },
+    {
+      "passphrase": "Sebastián2023",
+      "bits": 18.770560662617914,
+      "accepted": false
+    },
+    {
+      "passphrase": "ÁNGELES&JOSÉ",
+      "bits": 29.819306329496932,
+      "accepted": false
+    },
+    {
+      "passphrase": "mørk Ærø 1985",
+      "bits": 48.64167172181047,
+      "accepted": false
+    },
+    {
+      "passphrase": "Christopherson",
+      "bits": 17.75014430498954,
+      "accepted": false
+    },
+    {
+      "passphrase": "Westminsterabbey",
+      "bits": 28.63995714218222,
+      "accepted": false
     }
   ]
 }

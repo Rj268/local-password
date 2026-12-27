@@ -59,8 +59,10 @@ final class DiagnosticsTests: XCTestCase {
         }
     }
 
-    func testTheWordListCreditNamesItsSourceAndLicence() {
+    func testTheWordListCreditsNameTheirSourcesAndLicences() {
         XCTAssertTrue(Generator.wordlistNotice.contains("https://www.eff.org/dice"))
         XCTAssertTrue(Generator.wordlistNotice.contains("https://creativecommons.org/licenses/by/3.0/us/"))
+        XCTAssertTrue(PassphrasePolicy.commonWordsNotice.contains("Dan Wheeler and Dropbox, Inc."))
+        XCTAssertTrue(PassphrasePolicy.commonWordsNotice.contains("https://opendatacommons.org/licenses/by/1-0/"))
     }
 }

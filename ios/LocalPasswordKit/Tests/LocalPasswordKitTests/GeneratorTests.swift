@@ -18,6 +18,10 @@ final class GeneratorTests: XCTestCase {
         XCTAssertEqual(vectors["min_bits"]?.intValue, Int64(PassphrasePolicy.minBits))
         XCTAssertEqual(vectors["max_pattern_length"]?.intValue, Int64(PassphrasePolicy.maxPatternLength))
         XCTAssertEqual(vectors["max_estimate_length"]?.intValue, Int64(PassphrasePolicy.maxEstimateLength))
+        XCTAssertEqual(vectors["max_word_length"]?.intValue, Int64(PassphrasePolicy.maxWordLength))
+        XCTAssertEqual(vectors["accented_letters"]?.stringValue, PassphrasePolicy.accentedLetters)
+        XCTAssertEqual(vectors["plain_letters"]?.stringValue, PassphrasePolicy.plainLetters)
+        XCTAssertEqual(vectors["common_words"]?.intValue, Int64(PassphrasePolicy.commonWordLines.count))
         XCTAssertEqual(vectors["keyboard_rows"]?.arrayValue?.strings, PassphrasePolicy.keyboardRows)
         XCTAssertEqual(Set(vectors["common_passwords"]?.arrayValue?.strings ?? []), PassphrasePolicy.commonPasswords)
     }
@@ -31,6 +35,13 @@ final class GeneratorTests: XCTestCase {
             XCTAssertEqual(PassphrasePolicy.estimateBits(passphrase), item["bits"]?.doubleValue ?? -1,
                            accuracy: 1e-9, label)
             XCTAssertEqual(PassphrasePolicy.problem(passphrase) == nil, item["accepted"]?.boolValue, label)
+        }
+    }
+
+    func testNamesAndPlacesAreEasyToGuess() {
+        for weak in ["Christopher1985", "California2023", "Jonathan&Rebecca", "Manchester2024!", "Contraseña2024"] {
+            XCTAssertNotNil(PassphrasePolicy.problem(weak), weak)
+            XCTAssertEqual(PassphrasePolicy.rating(weak)?.rating, .tooWeak, weak)
         }
     }
 

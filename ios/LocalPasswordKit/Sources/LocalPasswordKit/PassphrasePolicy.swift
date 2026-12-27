@@ -10,8 +10,12 @@ public enum PassphrasePolicy {
     public static let strongBits = 65
     public static let veryStrongBits = 80
     public static let maxPatternLength = 24
+    public static let maxWordLength = 14
     public static let maxEstimateLength = 256
     public static let keyboardRows = ["1234567890", "qwertyuiop", "asdfghjkl", "zxcvbnm", "!@#$%^&*()"]
+    /// Letters with an accent, and the plain letter a word list has instead.
+    public static let accentedLetters = "àáâãäåçèéêëìíîïñòóôõöøùúûüýÿÀÁÂÃÄÅÇÈÉÊËÌÍÎÏÑÒÓÔÕÖØÙÚÛÜÝ"
+    public static let plainLetters = "aaaaaaceeeeiiiinoooooouuuuyyaaaaaaceeeeiiiinoooooouuuuy"
     static let punctuation: [UInt32] = "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~".unicodeScalars.map(\.value)
     static let separators: [UInt32] = " -_.".unicodeScalars.map(\.value)
     static let separatorCount = 4
@@ -40,10 +44,30 @@ public enum PassphrasePolicy {
         "winter", "zaq12wsx", "zxcvbnm",
     ]
 
-    static let leetTables: [[Character: Character]] = [
-        ["0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "@": "a", "$": "s", "!": "i"],
-        ["0": "o", "1": "l", "3": "e", "4": "a", "5": "s", "7": "t", "@": "a", "$": "s", "!": "i"],
-    ]
+    /// The line each word has in common_words.txt, the most common first: names, places, everyday words and
+    /// known passwords. The file is a copy of the one at the repository root; its sources are in
+    /// common_words.LICENSE.txt.
+    public static let commonWordLines: [String: Int] = {
+        guard let url = Bundle.module.url(forResource: "common_words", withExtension: "txt"),
+              let text = try? String(contentsOf: url, encoding: .utf8) else { return [:] }
+        let words = text.split(whereSeparator: \.isNewline)
+        return Dictionary(words.enumerated().map { (String($1), $0 + 1) }, uniquingKeysWith: { first, _ in first })
+    }()
+
+    /// That list's sources and licences, to show in the app.
+    public static let commonWordsNotice: String = {
+        guard let url = Bundle.module.url(forResource: "common_words.LICENSE", withExtension: "txt"),
+              let text = try? String(contentsOf: url, encoding: .utf8) else { return "" }
+        return text
+    }()
+
+    static let accents = table(accentedLetters, plainLetters)
+    static let leetTables = [table("013457@$!", "oieastasi"), table("013457@$!", "oleastasi")]
+
+    /// One scalar to another, in the order the two texts give them.
+    static func table(_ from: String, _ to: String) -> [UInt32: UInt32] {
+        Dictionary(zip(from.unicodeScalars, to.unicodeScalars).map { ($0.value, $1.value) }, uniquingKeysWith: { first, _ in first })
+    }
 
     /// Why a new vault passphrase is not acceptable, or nil when it is.
     public static func problem(_ passphrase: String, words: Set<String> = Generator.vocabulary) -> String? {
@@ -77,11 +101,13 @@ public enum PassphrasePolicy {
     }
 
     /// Pattern-aware strength estimate in bits for a human-chosen secret: the cheapest way
-    /// to build the text from common passwords, list words (with capitals and l33t
-    /// substitutions), keyboard runs, sequences, years and repeats, charging every other
-    /// character as a random pick from the alphabet in use. An estimate, not a guarantee.
+    /// to build the text from common passwords, names, places, everyday words and list words
+    /// (with capitals, accents and l33t substitutions), keyboard runs, sequences, years and
+    /// repeats, charging every other character as a random pick from the alphabet in use. An
+    /// estimate, not a guarantee.
     public static func estimateBits(_ password: String, words: Set<String> = Generator.vocabulary) -> Double {
-        let text: [UInt32] = password.unicodeScalars.prefix(maxEstimateLength).map(\.value)
+        let text: [UInt32] = password.precomposedStringWithCanonicalMapping.unicodeScalars
+            .prefix(maxEstimateLength).map(\.value)
         if text.isEmpty { return 0 }
         let pool = poolSize(text)
         let charBits = pool > 1 ? log2(Double(pool)) : 0
@@ -144,8 +170,6 @@ public enum PassphrasePolicy {
         return costs.compactMap { $0 }.min()
     }
 
-    static func isAscii(_ token: [UInt32]) -> Bool { token.allSatisfy { $0 < 128 } }
-
     static func asString(_ token: [UInt32]) -> String {
         var view = String.UnicodeScalarView()
         for value in token { if let scalar = Unicode.Scalar(value) { view.append(scalar) } }
@@ -168,23 +192,25 @@ public enum PassphrasePolicy {
         return Double(min(upper, lower)) + 1
     }
 
-    /// Only ASCII tokens get here, so working on Characters matches the other apps.
     static func dictionaryCost(_ token: [UInt32], _ words: Set<String>) -> Double? {
-        if token.count < 3 || !isAscii(token) { return nil }
-        let lowered = Array(asciiLower(asString(token)))
-        var vocabularies: [(Set<String>, Double)] = [(commonPasswords, log2(Double(commonPasswords.count)))]
-        if words.count > 1 { vocabularies.append((words, log2(Double(words.count)))) }
+        if token.count < 3 || token.count > maxWordLength { return nil }
+        let lowered = token.map { isUpper($0) ? $0 + 32 : $0 }
+        let plain = lowered.map { accents[$0] ?? $0 }
+        if plain.contains(where: { $0 >= 128 }) { return nil }
         var best: Double?
-        let tables: [[Character: Character]?] = [nil] + leetTables.map { Optional($0) }
-        for table in tables {
-            let candidate: [Character] = table.map { map in lowered.map { map[$0] ?? $0 } } ?? lowered
-            let substitutions = zip(lowered, candidate).filter { $0 != $1 }.count
-            if table != nil && substitutions == 0 { continue }
-            let word = String(candidate)
-            for (vocabulary, base) in vocabularies where vocabulary.contains(word) {
-                let cost = base + caseBits(token) + Double(substitutions)
-                if best == nil || cost < best! { best = cost }
-            }
+        for table in [nil] + leetTables.map({ Optional($0) }) {
+            let candidate = table.map { table in plain.map { table[$0] ?? $0 } } ?? plain
+            if table != nil && candidate == plain { continue }
+            let word = asString(candidate)
+            // How many guesses reach the word: the size of its list, or its line in the ranked one.
+            var guesses = Int.max
+            if commonPasswords.contains(word) { guesses = commonPasswords.count }
+            if let line = commonWordLines[word] { guesses = min(guesses, max(line, commonPasswords.count)) }
+            if words.count > 1 && words.contains(word) { guesses = min(guesses, words.count) }
+            if guesses == Int.max { continue }
+            let changed = zip(lowered, candidate).filter { $0 != $1 }.count
+            let cost = log2(Double(guesses)) + caseBits(token) + Double(changed)
+            if best == nil || cost < best! { best = cost }
         }
         return best
     }

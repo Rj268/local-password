@@ -19,6 +19,7 @@ import string
 import subprocess
 import sys
 import time
+import unicodedata
 from pathlib import Path
 
 from i18n import _
@@ -54,6 +55,9 @@ def app_root() -> Path:
 
 
 WORDLIST_PATH = app_root() / "eff_large_wordlist.txt"
+# Names, places, everyday words and known passwords, the most common first. The sources are
+# in common_words.LICENSE.txt; tools/make_common_words.py makes the file.
+COMMON_WORDS_PATH = app_root() / "common_words.txt"
 _WORDLIST: tuple[str, ...] | None = None
 
 
@@ -358,16 +362,17 @@ def strong_line_message() -> str:
 
 # Vault passphrases protect a file that can be attacked offline, so new ones
 # must clear a pattern-aware estimate rather than length alone. The same rules
-# are implemented in android/vault/.../PassphrasePolicy.kt and checked against
+# are implemented in PassphrasePolicy.kt and PassphrasePolicy.swift and checked against
 # shared vectors in android/vault/src/test/resources/passphrase_policy_vectors.json.
 PASSPHRASE_MIN_LENGTH = 8
 PASSPHRASE_MIN_BITS = 50
-# Rejected draws are about 1 in 2,000 at four words, so 100 tries never run out in practice.
+# Rejected draws are about 1 in 600 at four words, so 100 tries never run out in practice.
 PASSPHRASE_DRAW_ATTEMPTS = 100
 PASSPHRASE_CHECK_BELOW_BITS = 80
 PASSPHRASE_STRONG_BITS = 65
 PASSPHRASE_VERY_STRONG_BITS = 80
 MAX_PATTERN_LENGTH = 24
+MAX_WORD_LENGTH = 14
 MAX_ESTIMATE_LENGTH = 256
 COMMON_PASSWORDS = frozenset((
     "000000", "00000000", "1111", "111111", "11111111", "112233", "121212", "123123",
@@ -398,28 +403,24 @@ _LEET_TABLES = (
     {"0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "@": "a", "$": "s", "!": "i"},
     {"0": "o", "1": "l", "3": "e", "4": "a", "5": "s", "7": "t", "@": "a", "$": "s", "!": "i"},
 )
+# Letters with an accent, and the plain letter a word list has instead.
+ACCENTED_LETTERS = "àáâãäåçèéêëìíîïñòóôõöøùúûüýÿÀÁÂÃÄÅÇÈÉÊËÌÍÎÏÑÒÓÔÕÖØÙÚÛÜÝ"
+PLAIN_LETTERS = "aaaaaaceeeeiiiinoooooouuuuyyaaaaaaceeeeiiiinoooooouuuuy"
 KEYBOARD_ROWS = ("1234567890", "qwertyuiop", "asdfghjkl", "zxcvbnm", "!@#$%^&*()")
 _ASCII_LOWER = "abcdefghijklmnopqrstuvwxyz"
 _ASCII_UPPER = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 _ASCII_DIGITS = "0123456789"
 _WORD_VOCABULARY: frozenset[str] | None = None
+_COMMON_WORD_LINES: dict[str, int] | None = None
 
 
 _ASCII_LOWER_TABLE = str.maketrans(_ASCII_UPPER, _ASCII_LOWER)
 _LEET_TRANSLATIONS = tuple(str.maketrans(table) for table in _LEET_TABLES)
-_COMMON_LONGEST = max(len(word) for word in COMMON_PASSWORDS)
-_longest_word_cache: tuple[frozenset[str], int] | None = None
+_ACCENT_TABLE = str.maketrans(ACCENTED_LETTERS, PLAIN_LETTERS)
 
 
 def _ascii_lower(text: str) -> str:
     return text.translate(_ASCII_LOWER_TABLE)
-
-
-def _longest_word(words: frozenset[str]) -> int:
-    global _longest_word_cache
-    if _longest_word_cache is None or _longest_word_cache[0] is not words:
-        _longest_word_cache = (words, max((len(word) for word in words), default=0))
-    return _longest_word_cache[1]
 
 
 def wordlist_vocabulary() -> frozenset[str]:
@@ -431,6 +432,18 @@ def wordlist_vocabulary() -> frozenset[str]:
         except ValueError:
             return frozenset()
     return _WORD_VOCABULARY
+
+
+def common_word_lines() -> dict[str, int]:
+    """The line each word has in common_words.txt, the most common first. Empty if the list is unavailable."""
+    global _COMMON_WORD_LINES
+    if _COMMON_WORD_LINES is None:
+        try:
+            words = COMMON_WORDS_PATH.read_text(encoding="ascii").split()
+        except (OSError, ValueError):
+            return {}
+        _COMMON_WORD_LINES = {word: line for line, word in enumerate(words, start=1)}
+    return _COMMON_WORD_LINES
 
 
 def guess_pool_size(password: str) -> int:
@@ -459,27 +472,31 @@ def _case_bits(token: str) -> float:
 
 
 def _dictionary_cost(token: str, words: frozenset[str]) -> float | None:
-    if len(token) < 3 or not token.isascii():
-        return None
-    vocabularies = ((COMMON_PASSWORDS, math.log2(len(COMMON_PASSWORDS))),)
-    longest = _COMMON_LONGEST
-    if len(words) > 1:
-        vocabularies += ((words, math.log2(len(words))),)
-        longest = max(longest, _longest_word(words))
-    if len(token) > longest:
+    if not 3 <= len(token) <= MAX_WORD_LENGTH:
         return None
     lowered = _ascii_lower(token)
+    plain = lowered.translate(_ACCENT_TABLE)
+    if not plain.isascii():
+        return None
+    lines = common_word_lines()
     best: float | None = None
     for translation in (None,) + _LEET_TRANSLATIONS:
-        candidate = lowered if translation is None else lowered.translate(translation)
-        if translation is not None and candidate == lowered:
+        candidate = plain if translation is None else plain.translate(translation)
+        if translation is not None and candidate == plain:
             continue
-        for vocabulary, base in vocabularies:
-            if candidate in vocabulary:
-                substitutions = sum(1 for left, right in zip(lowered, candidate) if left != right)
-                cost = base + _case_bits(token) + substitutions
-                if best is None or cost < best:
-                    best = cost
+        # How many guesses reach the word: the size of its list, or its line in the ranked one.
+        guesses = []
+        if candidate in COMMON_PASSWORDS:
+            guesses.append(len(COMMON_PASSWORDS))
+        if candidate in lines:
+            guesses.append(max(lines[candidate], len(COMMON_PASSWORDS)))
+        if len(words) > 1 and candidate in words:
+            guesses.append(len(words))
+        if guesses:
+            changed = sum(1 for left, right in zip(lowered, candidate) if left != right)
+            cost = math.log2(min(guesses)) + _case_bits(token) + changed
+            if best is None or cost < best:
+                best = cost
     return best
 
 
@@ -541,12 +558,13 @@ def _pattern_cost(token: str, text: str, start: int, words: frozenset[str], char
 def estimate_guess_bits(password: str, words: frozenset[str] | None = None) -> float:
     """Pattern-aware strength estimate in bits for a human-chosen secret.
 
-    Finds the cheapest way to build the text from common passwords, EFF words
-    (with capitals and l33t substitutions), keyboard runs, alphabet or digit
-    sequences, years, and repeats, charging every other character as a random
-    pick from the alphabet in use. An estimate, not a guarantee.
+    Finds the cheapest way to build the text from common passwords, names, places,
+    everyday words and EFF words (with capitals, accents and l33t substitutions),
+    keyboard runs, alphabet or digit sequences, years, and repeats, charging every
+    other character as a random pick from the alphabet in use. An estimate, not a
+    guarantee.
     """
-    text = password[:MAX_ESTIMATE_LENGTH]
+    text = unicodedata.normalize("NFC", password)[:MAX_ESTIMATE_LENGTH]
     if not text:
         return 0.0
     vocabulary = wordlist_vocabulary() if words is None else words

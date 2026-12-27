@@ -12,7 +12,7 @@ object Generator {
     const val VERY_STRONG_ENTROPY_BITS = 100.0
     const val METER_CAP_BITS = 256.0
 
-    // Rejected draws are about 1 in 2,000 at four words, so 100 tries never run out in practice.
+    // Rejected draws are about 1 in 600 at four words, so 100 tries never run out in practice.
     const val PASSPHRASE_DRAW_ATTEMPTS = 100
     const val PASSPHRASE_CHECK_BELOW_BITS = 80.0
     private const val PUNCTUATION = "!\"#\$%&'()*+,-./:;<=>?@[\\]^_`{|}~"

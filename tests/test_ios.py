@@ -18,7 +18,8 @@ PROJECT = (APP / "LocalPassword.xcodeproj/project.pbxproj").read_text(encoding="
 
 class IosTests(unittest.TestCase):
     def test_word_list_copy_matches_the_root(self) -> None:
-        for name in ("eff_large_wordlist.txt", "eff_large_wordlist.LICENSE.txt"):
+        for name in ("eff_large_wordlist.txt", "eff_large_wordlist.LICENSE.txt", "common_words.txt",
+                     "common_words.LICENSE.txt"):
             with self.subTest(name=name):
                 self.assertEqual(
                     (ROOT / name).read_bytes(), (KIT / "Sources/LocalPasswordKit/Resources" / name).read_bytes()

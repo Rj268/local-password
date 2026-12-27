@@ -5,7 +5,7 @@
 1. Open Local Password.
 2. Skim or skip the short welcome.
 3. Open **Create**, choose **Generate password**, then **Save to Vault** and give it a name.
-4. Choose a passphrase. It must pass a strength check: common passwords, keyboard runs, and short patterns are refused. Four random words (the Words mode in **Create** makes them) pass; five or more are stronger. Write down the recovery key shown once.
+4. Choose a passphrase. It must pass a strength check: common passwords, a name or place with a year, keyboard runs, and short patterns are refused. Four random words (the Words mode in **Create** makes them) pass; five or more are stronger. Write down the recovery key shown once.
 5. Next, type the two words of the recovery key that the app asks for. This checks you wrote it down; **Back** (desktop) or **Show key again** (Android) shows the key again. On the desktop, **Print recovery sheet** prints it instead.
 
 After the first save, **Get set up** (on the **Checkup** page on the desktop, and the **Checkup** tab on Android and iPhone) lists three steps: the recovery key, a copy of the vault off this device (**Export vault** or a sync folder), and on Android **Autofill**, on the desktop **Check for updates once a week**. On a Mac it also offers **Fill passwords in Safari and other apps**. It goes away when they are done, or choose **Hide**. The desktop welcome also offers the weekly update check; it stays off unless you tick it.

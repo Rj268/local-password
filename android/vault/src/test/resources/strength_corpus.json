@@ -1,5 +1,5 @@
 {
-  "_comment": "Synthetic examples for the saved-password health check, shared by tests/test_strength_corpus.py and HealthStrengthTest.kt. Bits come from the desktop implementation; refresh them with python3 tools/make_passphrase_vectors.py. 'weak' must be flagged and 'strong' must not; 'known_misses' are human patterns the estimator does not model yet (keyboard zig-zags).",
+  "_comment": "Synthetic examples for the saved-password health check, shared by tests/test_strength_corpus.py, HealthStrengthTest.kt and HealthTests.swift. Bits come from the desktop implementation; refresh them with python3 tools/make_passphrase_vectors.py. 'weak' must be flagged and 'strong' must not; 'known_misses' are human patterns the estimator does not model yet (keyboard zig-zags).",
   "pattern_weak_bits": 50,
   "strong_bits": 75,
   "weak": [
@@ -86,6 +86,30 @@
     {
       "password": "Princess2025!Princess",
       "bits": 29.39873064667666
+    },
+    {
+      "password": "Christopher1985",
+      "bits": 16.14370207685793
+    },
+    {
+      "password": "California2023",
+      "bits": 19.9470661387195
+    },
+    {
+      "password": "Jonathan&Rebecca",
+      "bits": 25.054930172029565
+    },
+    {
+      "password": "Manchester2024!",
+      "bits": 28.13784060163392
+    },
+    {
+      "password": "Contraseña2024!",
+      "bits": 31.059348855321005
+    },
+    {
+      "password": "Butterfly2023Butterfly",
+      "bits": 28.287772255786635
     }
   ],
   "strong": [

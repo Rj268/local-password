@@ -53,7 +53,7 @@ def _reuse_message(others: list[str]) -> str:
 
 
 # Random passwords can contain short words or runs by chance, which costs a
-# 12-character one up to about 20 of its 79 bits, so the pattern estimate only
+# 12-character one up to about 28 of its 79 bits, so the pattern estimate only
 # overrides the character-class one when it finds the password easy to guess.
 # The line is the one a new vault passphrase must clear.
 PATTERN_WEAK_BITS = generator.PASSPHRASE_MIN_BITS

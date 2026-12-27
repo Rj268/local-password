@@ -111,6 +111,8 @@ MSYS2_ARG_CONV_EXCL='*' python -m PyInstaller --noconfirm --windowed --onedir --
   --hidden-import theme \
   --add-data "$WINROOT/eff_large_wordlist.txt;." \
   --add-data "$WINROOT/eff_large_wordlist.LICENSE.txt;." \
+  --add-data "$WINROOT/common_words.txt;." \
+  --add-data "$WINROOT/common_words.LICENSE.txt;." \
   --add-data "$WINROOT/public_suffixes.txt;." \
   --add-data "$WINROOT/public_suffixes.LICENSE.txt;." \
   --add-data "$WINROOT/locale;locale" \
