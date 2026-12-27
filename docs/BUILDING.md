@@ -166,7 +166,7 @@ EOF
 ./gradlew -I /tmp/reviewtest.init.gradle :app:connectedDebugAndroidTest
 ```
 
-`.github/workflows/android-device.yml` runs these every night on emulators with Android 8, 11 and 15 (API 26, 30 and 35; and on demand, and on pull requests that change the device tests or `proguard-rules.pro`), leaving out `BiometricDeviceTest` and `SecurityDeviceTest`'s biometric case. Run those two by hand before a release.
+`.github/workflows/android-device.yml` runs these on emulators with Android 8, 11 and 15 (API 26, 30 and 35): every night, on demand, and on pull requests that change the device tests or `proguard-rules.pro`. It leaves out `BiometricDeviceTest` and `SecurityDeviceTest`'s biometric case. Run those two by hand before a release.
 
 Release builds are shrunk by R8 (`isMinifyEnabled` and `isShrinkResources`) but not renamed, so crash diagnostics keep readable names; the rules are in `android/app/proguard-rules.pro`. The Tests workflow builds the shrunk release on every pull request.
 
