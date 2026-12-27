@@ -83,10 +83,8 @@ def append_record(path: Path, record: dict, limit: int = MAX_RECORDS) -> None:
         payload = "".join(json.dumps(item, ensure_ascii=False, separators=(",", ":")) + "\n" for item in records)
         temporary = path.with_name(path.name + ".tmp")
         descriptor = _open_private(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC)
-        try:
-            os.write(descriptor, payload.encode("utf-8"))
-        finally:
-            os.close(descriptor)
+        with os.fdopen(descriptor, "wb") as stream:
+            stream.write(payload.encode("utf-8"))
         os.replace(temporary, path)
         os.chmod(path, 0o600)
 

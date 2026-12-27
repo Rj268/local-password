@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import random
@@ -86,6 +87,19 @@ def _view(device: Device) -> list[tuple]:
     )
 
 
+@contextlib.contextmanager
+def file_size_limit(size: int):
+    """No file can grow past this size, as on a full disk: a write stops partway, and the next one fails."""
+    import resource
+
+    before = resource.getrlimit(resource.RLIMIT_FSIZE)
+    resource.setrlimit(resource.RLIMIT_FSIZE, (size, before[1]))
+    try:
+        yield
+    finally:
+        resource.setrlimit(resource.RLIMIT_FSIZE, before)
+
+
 class FolderSyncTests(unittest.TestCase):
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
@@ -134,7 +148,6 @@ class FolderSyncTests(unittest.TestCase):
 
         with patch.object(sync, "_BINARY", marker), patch.object(sync.os, "open", recording_open):
             self.settle(10)
-            sync.store_settings(self.a.settings, self.folder.parent / "settings.json")
         self.assertTrue(opened)
         self.assertEqual([name for name, flags in opened if not flags & marker], [])
         self.assertEqual(sync._BINARY, getattr(os, "O_BINARY", 0))
@@ -508,6 +521,24 @@ class FolderSyncTests(unittest.TestCase):
             self.assertEqual(stat.S_IMODE(os.stat(path).st_mode), 0o600)
         path.write_text("not json", encoding="utf-8")
         self.assertEqual(sync.load_settings(path), sync.SyncSettings())
+
+    @unittest.skipUnless(os.name == "posix", "needs a file size limit")
+    def test_a_full_disk_keeps_the_last_copy_and_settings(self):
+        self.settle(10)
+        own, settings = self.folder / sync.file_name(self.a.settings.device), Path(self.directory.name) / "sync.json"
+        sync.store_settings(self.a.settings, settings)
+        before = own.read_bytes()
+        self.a.put(replace(_login("Notes", "x", 20), notes="n" * 5000))
+        with file_size_limit(len(before) + 100), self.assertRaises(OSError):
+            self.a.sync(21)
+        with file_size_limit(20), self.assertRaises(OSError):
+            sync.store_settings(replace(self.a.settings, written=""), settings)
+        self.assertEqual(own.read_bytes(), before)
+        self.assertEqual(sync.load_settings(settings), self.a.settings)
+        self.assertEqual([path.name for path in [*self.folder.iterdir(), *settings.parent.iterdir()] if path.suffix == ".tmp"], [])
+        self.a.sync(22)
+        self.b.sync(23)
+        self.assertIn("Notes", [item.name for item in self.b.items])
 
     def test_random_edits_on_three_devices_converge(self):
         rng = random.Random(20261201)

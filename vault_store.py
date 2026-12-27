@@ -1598,10 +1598,8 @@ def erase_saved_file(path: Path) -> None:
     flags = os.O_WRONLY
     if hasattr(os, "O_NOFOLLOW"):
         flags |= os.O_NOFOLLOW
-    descriptor = os.open(path, flags)
-    try:
-        os.write(descriptor, b"\0" * size)
-        os.fsync(descriptor)
-    finally:
-        os.close(descriptor)
+    with os.fdopen(os.open(path, flags), "wb") as stream:
+        stream.write(b"\0" * size)
+        stream.flush()
+        os.fsync(stream.fileno())
     path.unlink()

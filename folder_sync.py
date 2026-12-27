@@ -45,6 +45,7 @@ from typing import NamedTuple
 from i18n import _
 from vault_model import SavedPassword, name_key, numbered_name, utc_now
 from passkeys import DELETED_KEY, PASSKEYS_KEY, passkeys_of, with_merged
+from preferences import write_private_setting
 from sign_in import CODE_ONLY, ORDINARY, PASSKEY_ONLY, file_level, needs_no_password
 from totp import TOTP_KEY
 from vault_store import (
@@ -314,21 +315,10 @@ def load_settings(path: Path | None = None) -> SyncSettings:
 
 def store_settings(settings: SyncSettings, path: Path | None = None) -> None:
     path = settings_path() if path is None else path
-    if path.is_symlink():
-        raise ValueError(_("The sync settings file is a link."))
-    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     payload = json.dumps(
         {"folder": settings.folder, "device": settings.device, "written": settings.written}
     ).encode("utf-8")
-    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | _BINARY
-    if hasattr(os, "O_NOFOLLOW"):
-        flags |= os.O_NOFOLLOW
-    descriptor = os.open(path, flags, 0o600)
-    try:
-        os.write(descriptor, payload)
-    finally:
-        os.close(descriptor)
-    os.chmod(path, 0o600)
+    write_private_setting(path, payload, _("The sync settings file is a link."))
 
 
 def forget_base(settings: SyncSettings) -> SyncSettings:
@@ -1043,11 +1033,14 @@ def _write_atomic(path: Path, blob: bytes) -> None:
         flags |= os.O_NOFOLLOW
     descriptor = os.open(temporary, flags, 0o600)
     try:
-        os.write(descriptor, blob)
-        os.fsync(descriptor)
+        # A file object writes everything or fails. os.write alone can stop partway on a full disk.
+        with os.fdopen(descriptor, "wb") as stream:
+            stream.write(blob)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, path)
     finally:
-        os.close(descriptor)
-    os.replace(temporary, path)
+        temporary.unlink(missing_ok=True)
     fsync_directory(path.parent)
 
 

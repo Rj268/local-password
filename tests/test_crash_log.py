@@ -13,6 +13,7 @@ from unittest.mock import patch
 
 import crash_log
 import password_app
+from tests.test_folder_sync import file_size_limit
 
 SECRET = "hunter2-vault-passphrase"
 
@@ -75,6 +76,15 @@ class RecordTests(unittest.TestCase):
         with self.assertRaises(OSError):
             crash_log.append_record(self.path, crash_log.describe(exc_type, tb, version="1"))
         self.assertEqual(target.read_text(encoding="utf-8"), "keep\n")
+
+    @unittest.skipUnless(os.name == "posix", "needs a file size limit")
+    def test_a_full_disk_keeps_the_older_records(self) -> None:
+        exc_type, _exc, tb = captured()
+        crash_log.append_record(self.path, crash_log.describe(exc_type, tb, version="1"))
+        before = self.path.read_bytes()
+        with file_size_limit(len(before) + 10), self.assertRaises(OSError):
+            crash_log.append_record(self.path, crash_log.describe(exc_type, tb, version="2"))
+        self.assertEqual(self.path.read_bytes(), before)
 
     def test_clear_and_export(self) -> None:
         exc_type, _exc, tb = captured()

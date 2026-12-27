@@ -53,6 +53,7 @@ Vaults and sync files keep their format until you save a login that has only a w
 - Android opens vaults with long names or notes that contain emoji. It counted an emoji as two characters, so notes that fit on the computer or iPhone could keep the whole vault from opening. A field that is over a limit no longer keeps a vault closed on any device.
 - iPhone: two logins whose names differ only in how an accent is stored are both kept when the vault opens.
 - iPhone: the password-health line above the logins no longer loses part of a letter when it takes two lines.
+- Desktop: when the disk is full, sync no longer replaces this computer's copy with a cut-off one and says that it worked. The last copy stays, and sync says that it failed.
 
 ### For developers
 
