@@ -17,13 +17,15 @@ BUILD="$ROOT/build/macos"
 mkdir -p "$OUT" "$BUILD"
 export MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-15.0}"
 
-# Generate only the Mac icon. Do not regenerate Android or Windows assets.
-$PYTHON - "$ROOT/packaging/branding/app-icon.png" "$BUILD/LocalPassword.icns" <<'PY'
-from PIL import Image
-import sys
-image = Image.open(sys.argv[1]).convert('RGBA')
-image.save(sys.argv[2], format='ICNS')
-PY
+# Generate only the Mac icon, with macOS's own tools. Do not regenerate Android or Windows assets.
+ICONS="$BUILD/LocalPassword.iconset"
+rm -rf "$ICONS"
+mkdir "$ICONS"
+for size in 16 32 128 256 512; do
+  /usr/bin/sips -z "$size" "$size" packaging/branding/app-icon.png --out "$ICONS/icon_${size}x$size.png" > /dev/null
+  /usr/bin/sips -z $((size * 2)) $((size * 2)) packaging/branding/app-icon.png --out "$ICONS/icon_${size}x$size@2x.png" > /dev/null
+done
+/usr/bin/iconutil --convert icns "$ICONS" --output "$BUILD/LocalPassword.icns"
 # The licences of the Python runtime, Python packages and native libraries the app bundles.
 if [ -n "${CONDA_PREFIX:-}" ]; then
   $PYTHON tools/third_party_notices.py "$BUILD/THIRD_PARTY_NOTICES.txt" --conda "$CONDA_PREFIX"

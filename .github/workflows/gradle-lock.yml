@@ -1,0 +1,61 @@
+name: Gradle package lock
+
+# Gradle refuses an Android plugin or library that differs from the list in
+# android/gradle/verification-metadata.xml. Dependabot updates versions but not that list, so its
+# pull requests fail here first: commit this run's gradle-package-lock artifact as that file.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'android/**/*.gradle.kts'
+      - android/gradle.properties
+      - 'android/gradle/**'
+      - tools/lock_gradle_packages.py
+      - .github/workflows/gradle-lock.yml
+
+permissions:
+  contents: read
+
+jobs:
+  refresh:
+    name: Check the Gradle package lock
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          # Everything is fetched again, as a release build does it.
+          cache-disabled: true
+      - name: Install Android platform 37.1
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;37.0.0" > /dev/null
+      - name: List every plugin and library again
+        run: |
+          mirror=(-I "$PWD/.github/gradle/maven-central-mirror.gradle")
+          for attempt in 1 2 3; do
+            python3 tools/lock_gradle_packages.py "${mirror[@]}" && exit 0
+            echo "Attempt $attempt failed; retrying in 60 seconds."
+            sleep 60
+          done
+          exit 1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gradle-package-lock
+          path: android/gradle/verification-metadata.xml
+          retention-days: 14
+      - name: Compare with the committed list
+        run: |
+          if git diff --exit-code -- android/gradle/verification-metadata.xml; then
+            echo "The list is current." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "The Android build uses files that android/gradle/verification-metadata.xml does not list, or no longer uses some it lists. Commit the gradle-package-lock artifact of this run as that file." >> "$GITHUB_STEP_SUMMARY"
+          echo "::error::android/gradle/verification-metadata.xml is out of date; see the run summary."
+          exit 1

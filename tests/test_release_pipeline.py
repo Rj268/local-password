@@ -16,6 +16,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 
 import draft_release  # noqa: E402
+import lock_build_requirements  # noqa: E402
+import lock_conda_packages  # noqa: E402
 
 WORKFLOWS = (
     {path.name: yaml.safe_load(path.read_text(encoding="utf-8")) for path in (ROOT / ".github/workflows").glob("*.yml")}
@@ -206,6 +208,55 @@ class ReleasePipelineTests(unittest.TestCase):
                     self.assertIn(package, names)
         self.assertIn("schedule", triggers("msys2-lock.yml"))
 
+    def test_intel_mac_builds_bundle_the_pinned_conda_packages(self) -> None:
+        for workflow, job in (("macos-dmg.yml", "intel"), ("macos-intel-monterey.yml", "build")):
+            with self.subTest(workflow=workflow):
+                setup = [s for s in steps(workflow, job) if s.get("uses", "").startswith("mamba-org/setup-micromamba@")]
+                self.assertEqual([s["with"]["environment-file"] for s in setup], ["packaging/macos/intel-monterey.lock"])
+                self.assertRegex(setup[0]["with"]["micromamba-version"], r"^\d")
+                installs = [line for s in steps(workflow, job) for line in s.get("run", "").splitlines() if "pip install" in line]
+                self.assertEqual(len(installs), 1)
+                self.assertIn("--require-hashes", installs[0])
+        lock = (ROOT / "packaging/macos/intel-monterey.lock").read_text(encoding="utf-8").splitlines()
+        files = [line for line in lock if not line.startswith(("#", "@EXPLICIT"))]
+        for line in files:
+            self.assertRegex(line, r"^https://conda\.anaconda\.org/conda-forge/(osx-64|noarch)/[\w.+-]+\.(conda|tar\.bz2)#sha256:[0-9a-f]{64}$")
+        names = {line.split("#")[0].rsplit("/", 1)[1].rsplit("-", 2)[0] for line in files}
+        listed = yaml.safe_load((ROOT / "packaging/macos/intel-monterey.yml").read_text(encoding="utf-8"))["dependencies"]
+        for package in listed:
+            self.assertIn(re.split("[<>=]", package)[0], names)
+        self.assertIn("schedule", triggers("conda-lock.yml"))
+
+    def test_the_conda_lock_keeps_the_order_and_refuses_other_channels(self) -> None:
+        package = {"name": "python", "url": lock_conda_packages.CHANNEL + "osx-64/python-3.12.16-0.conda", "sha256": "0" * 64}
+        other = {"name": "cffi", "url": lock_conda_packages.CHANNEL + "osx-64/cffi-2.1.1-0.conda", "sha256": "1" * 64}
+        lines = lock_conda_packages.lock_text([package, other]).splitlines()
+        self.assertEqual(lines[2:], ["@EXPLICIT", f"{package['url']}#sha256:{'0' * 64}", f"{other['url']}#sha256:{'1' * 64}"])
+        for broken in ({**package, "url": "https://example.com/python.conda"}, {**package, "sha256": ""}):
+            with self.assertRaises(SystemExit):
+                lock_conda_packages.lock_text([broken])
+
+    def test_the_intel_mac_builds_take_pyinstaller_from_the_hash_lock(self) -> None:
+        text = lock_build_requirements.pinned("macos", ["PyInstaller", "altgraph"])
+        self.assertRegex(text, r"^PyInstaller==[\d.]+ \\\n    --hash=sha256:")
+        self.assertRegex(text, r"\naltgraph==[\d.]+ \\\n    --hash=sha256:")
+        self.assertEqual(text.count("=="), 2)
+        self.assertTrue(text.endswith("\n"))
+        with self.assertRaises(KeyError):
+            lock_build_requirements.pinned("macos", ["not-listed"])
+
+    def test_jobs_that_got_no_machine_are_started_again(self) -> None:
+        macs = {name for name in WORKFLOWS if "pull_request" in triggers(name) or "push" in triggers(name)
+                for job in WORKFLOWS[name]["jobs"].values() if "macos" in str(job.get("runs-on")) + str(job.get("strategy"))}
+        self.assertEqual({WORKFLOWS[name]["name"] for name in macs} - {"iPhone store screenshots"},
+                         set(triggers("retry-waiting-jobs.yml")["workflow_run"]["workflows"]))
+        job = WORKFLOWS["retry-waiting-jobs.yml"]["jobs"]["retry"]
+        self.assertEqual(job["permissions"], {"contents": "read", "actions": "write"})
+        for condition in ("workflow_run.conclusion == 'failure'", "head_repository.full_name == github.repository",
+                          "!startsWith(github.event.workflow_run.head_branch, 'v')"):
+            self.assertIn(condition, job["if"])
+        self.assertNotIn("ref", job["steps"][0]["with"], "it must run the default branch's copy")
+
     def test_draft_release_only_drafts(self) -> None:
         draft = [s for s in WORKFLOWS["draft-release.yml"]["jobs"]["draft"]["steps"] if "run" in s]
         self.assertEqual(len(draft), 1)
@@ -233,7 +284,7 @@ class ReleasePipelineTests(unittest.TestCase):
         self.assertEqual(secrets, ["PLAY_SERVICE_ACCOUNT_JSON"])
 
     def test_build_requirements_are_pinned_with_hashes(self) -> None:
-        for target, workflow, least in (("macos", "macos-dmg.yml", 13), ("appimage", "linux-appimage.yml", 10)):
+        for target, workflow, least in (("macos", "macos-dmg.yml", 12), ("appimage", "linux-appimage.yml", 10)):
             lock = f"packaging/{target}/build-requirements.txt"
             text = (ROOT / lock).read_text(encoding="utf-8")
             requirements = re.split(r"\n(?=\S)", "\n".join(line for line in text.splitlines() if not line.startswith("#")).strip())

@@ -1,0 +1,40 @@
+name: Retry jobs that got no machine
+
+# GitHub gives up on a job when no machine is free for 15 minutes, which happens with its Macs.
+# The run then shows as failed although nothing was tested. This starts those jobs again, on main
+# and for pull requests from this repository. Release tags are left to the maintainer: a build that
+# this restarts may not start Draft release when it ends.
+on:
+  workflow_run:
+    workflows: [Tests, Build macOS DMGs, Build Intel Mac Monterey DMG]
+    types: [completed]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: retry-${{ github.event.workflow_run.id }}
+  cancel-in-progress: false
+
+jobs:
+  retry:
+    name: Start them again
+    if: >-
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      !startsWith(github.event.workflow_run.head_branch, 'v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      # The default branch's copy, not the code of the run that failed.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Start the jobs that never ran again, until each gets a machine
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: python3 tools/retry_waiting_jobs.py "$RUN_ID"

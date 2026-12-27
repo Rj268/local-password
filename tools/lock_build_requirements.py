@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 """Refresh the hashes in a build-requirements.txt lock file from PyPI.
 
-Usage: lock_build_requirements.py macos|appimage
+Usage: lock_build_requirements.py macos|appimage [--only NAME...]
 
 Edit a `name==version` line to change a version, then run this. It keeps every
 pin and replaces each package's hashes with those of the sdist, the pure-Python
 wheels and the platform wheels PyPI lists for that exact version: macOS wheels for
 packaging/macos, x86_64 manylinux wheels for packaging/appimage. Dependabot does
 the same in its weekly pull requests; this is for changes made by hand.
+
+--only prints the pins of the named packages, unchanged. The Intel Mac builds install
+PyInstaller that way, because their other packages come from conda-forge.
 """
 
 from __future__ import annotations
@@ -44,7 +47,17 @@ def hashes(name: str, version: str, target: str = "macos") -> list[str]:
     return found
 
 
+def pinned(target: str, names: list[str]) -> str:
+    """The lines of [target]'s lock file for [names]."""
+    blocks = re.split(r"\n(?=[A-Za-z])", lock_file(target).read_text(encoding="utf-8").rstrip("\n"))
+    found = {match[1].lower(): block for block in blocks if (match := PIN.match(block))}
+    return "\n".join(found[name.lower()] for name in names) + "\n"
+
+
 def main(arguments: list[str]) -> None:
+    if len(arguments) > 2 and arguments[0] in TARGETS and arguments[1] == "--only":
+        print(pinned(arguments[0], arguments[2:]), end="")
+        return
     if len(arguments) != 1 or arguments[0] not in TARGETS:
         raise SystemExit(__doc__)
     target = arguments[0]

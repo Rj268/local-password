@@ -20,7 +20,16 @@ Build each architecture on a Mac of that architecture. GitHub Actions uses separ
 
 **Apple Silicon:** install Homebrew's `python@3.14`, `gtk+3`, `gobject-introspection`, `cairo`, `pkgconf`, `adwaita-icon-theme`, and `librsvg`. Create a Python 3.14 virtual environment, run `python -m pip install --require-hashes -r packaging/macos/build-requirements.txt`, and run `bash packaging/macos/build.sh` with that environment active. Every Python package in that file is pinned to an exact version and hash, so pip refuses anything else; Dependabot proposes updates weekly.
 
-**Intel:** Homebrew no longer publishes Intel macOS packages, and building GTK from source fails on GitHub's Intel runners, so both Intel builds use conda-forge instead. Create the environment in `packaging/macos/intel-monterey.yml` (Python 3.12), install `PyInstaller==6.22.3` into it, and run `bash packaging/macos/build.sh` inside it. The macOS 15 Intel DMG is the **intel** job of **Build macOS DMGs**; the Monterey DMG below uses the same environment with a macOS 12 target.
+**Intel:** Homebrew no longer publishes Intel macOS packages, and building GTK from source fails on GitHub's Intel runners, so both Intel builds use conda-forge instead. Create the environment from `packaging/macos/intel-monterey.lock` (Python 3.12), which names every package file with its SHA-256, and install PyInstaller into it:
+
+```bash
+micromamba create -n local-password-monterey -f packaging/macos/intel-monterey.lock
+micromamba activate local-password-monterey
+python tools/lock_build_requirements.py macos --only PyInstaller altgraph macholib pyinstaller-hooks-contrib > build-tools.txt
+python -m pip install --require-hashes --no-deps -r build-tools.txt
+```
+
+Then run `bash packaging/macos/build.sh` inside it. To change a package, edit `intel-monterey.yml` and run `python3 tools/lock_conda_packages.py`, which writes the lock again. The macOS 15 Intel DMG is the **intel** job of **Build macOS DMGs**; the Monterey DMG below uses the same environment with a macOS 12 target.
 
 The workflow tests the shared desktop code, creates an `.app`, checks native-library architecture and portability, verifies bundle integrity, creates and mounts the DMG read-only, and runs a synthetic save/unlock and UI smoke test from the mounted application. It then records a signed GitHub attestation of where the DMG was built (see [Checking a download](../../SECURITY.md#checking-a-download)). Build artifacts include the DMG, checksum, and verification reports. It does not publish a GitHub release automatically.
 
@@ -55,8 +64,9 @@ CI builds it on macOS 26 too and calls it with `tools/check_mac_transfer.py`.
 ### Intel Monterey candidate
 
 The separate **Build Intel Mac Monterey DMG** workflow uses conda-forge's native
-Quartz GTK runtime with Python 3.12. The solver sees `CONDA_OVERRIDE_OSX=12.0`,
-and the app sets `MACOSX_DEPLOYMENT_TARGET=12.0`. This avoids using the macOS 15
+Quartz GTK runtime with Python 3.12. `tools/lock_conda_packages.py` chooses the
+packages with `CONDA_OVERRIDE_OSX=12.0`, and the app sets
+`MACOSX_DEPLOYMENT_TARGET=12.0`. This avoids using the macOS 15
 Homebrew runtime for the older target. Merely changing Info.plist is insufficient.
 
 `verify_bundle.py` reads each Intel Mach-O binary's load commands and rejects

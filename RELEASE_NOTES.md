@@ -71,6 +71,8 @@ Vaults and sync files keep their format until you save a login that has only a w
 - Sync files say when each field of a login changed (`docs/VAULT_FORMAT.md`). Older versions ignore the new fields. `sync_vectors.json` and `sync_random_vectors.json` have the cases that the desktop, Android and iPhone merges all pass.
 - `common_words.txt` has the words for the strength check, the same in every app. `tools/make_common_words.py` makes it, and `common_words.LICENSE.txt` names its sources.
 - `ios/App/LocalPasswordTests` runs the iPhone app's own code in the Simulator, next to the walkthrough (`docs/IOS.md`).
+- The Windows, Intel Mac and Android builds use only downloaded files whose SHA-256 is listed in the repository, and a workflow offers the new list when one is out of date (`docs/RELEASING.md`, **Keeping dependencies current**). The Mac icon is made with macOS's own tools instead of Pillow.
+- Jobs that GitHub had no free Mac for are started again by themselves.
 - `docs/WEBSITE_CODES.md` has the rules, and `code_vectors.json` the shared cases for `website_codes.py`, `WebsiteCodes.kt` and `WebsiteCodes.swift`. Android and the desktop read QR codes with ZXing, the iPhone with Apple's frameworks.
 
 ## [1.39.0] - 2026-12-23
