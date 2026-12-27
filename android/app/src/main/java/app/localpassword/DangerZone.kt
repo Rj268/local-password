@@ -63,6 +63,7 @@ fun PasswordModel.deleteVault() {
     wifiSyncStatus = ""
     syncOtherPassphrase = false
     syncPeers = null
+    syncLocked = emptyList()
     showDevices = false
     pendingForget.clear()
     viewModelScope.launch {

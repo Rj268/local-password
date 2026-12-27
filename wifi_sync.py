@@ -24,6 +24,7 @@ from pathlib import Path
 
 import folder_sync
 import wifi_sync_protocol as protocol
+from vault_store import file_sealed_with
 from vault_sync import lan_addresses
 
 # A round with every known device every 30 seconds, and straight after a change.
@@ -65,6 +66,34 @@ def clear_wifi_folder() -> None:
             copy.unlink()
 
 
+def drop_other_key_copies(material) -> bool:
+    """Delete the copies in the private folder that this vault's key did not seal.
+
+    They are from before a passphrase change: the old passphrase still opens them, and
+    this vault can no longer read them. Each device keeps its own vault and sends its copy
+    again once it uses the new passphrase. Returns False when one could not be deleted.
+    """
+    folder = wifi_folder()
+    if not material.recovery_wrap or folder.is_symlink() or not folder.is_dir():
+        return True
+    clean = True
+    try:
+        for copy in folder.iterdir():
+            if not copy.is_file() or copy.is_symlink():
+                continue
+            ours = file_sealed_with(copy, material)
+            if ours is None:
+                clean = False
+            elif not ours:
+                try:
+                    copy.unlink()
+                except OSError:
+                    clean = False
+    except OSError:
+        return False
+    return clean
+
+
 @dataclass(frozen=True)
 class Peer:
     """Another device's announcement: where it listens, and its beacon."""
@@ -94,6 +123,12 @@ class CopyStore:
         self.forgotten: dict[str, str] = {}
         self._lock = threading.Lock()
         self._write_lock = threading.Lock()
+        self._closed = False
+
+    def close(self) -> None:
+        """Keep no more copies. An exchange still running when sync stops then saves nothing."""
+        with self._write_lock:
+            self._closed = True
 
     def _path(self, device: str) -> Path:
         return self.folder / folder_sync.file_name(device)
@@ -161,6 +196,8 @@ class CopyStore:
         if copy is None or self.is_forgotten(device, copy.written):
             return False
         with self._write_lock:
+            if self._closed:
+                return False
             self.folder.mkdir(parents=True, exist_ok=True)
             folder_sync._write_atomic(self._path(device), blob)
         return True
@@ -346,6 +383,7 @@ class WifiSync:
     def stop(self) -> None:
         self._stop.set()
         self._wake.set()
+        self.store.close()
         try:
             self.discovery.stop()
         except OSError:

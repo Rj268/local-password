@@ -33,13 +33,18 @@ Vaults and sync files keep their format until you save a login that has only a w
 - The camera is asked for only when you scan, and is used only to look for a QR code. No picture is saved or sent. The Android app's list of permissions now has **Camera**.
 - A QR code or link that is not for two-factor sign-in is refused and never opened.
 - iPhone: the app switcher's picture now covers open sheets too, such as adding or editing a login, recovery words, a new recovery key or an export. Before, only the screen behind the sheet was covered.
+- Changing the passphrase also deletes the copies of your other devices that **Sync over Wi-Fi** keeps on this one. The old passphrase still opened them. Copies that 1.39.0 left behind go the next time you unlock.
+- **Manage devices** also lists files in the sync folder that only another passphrase opens, such as your old one, and can remove them.
 
 ### Fixes
 
+- iPhone: changing the passphrase can no longer lose your logins when the app locks at that moment. With **Lock after leaving the app** set to **Immediately**, leaving the app within about a second of tapping **Change passphrase** replaced the vault with an empty one and deleted its backups. Now nothing changes, and the lock screen says so.
 - Sync, over Wi-Fi and through a folder: a star, a note, a new name or a passkey sign-in on one device no longer brings back a password that another device had just replaced. Each part of a login now keeps its newest value. **Update every device**: 1.39.0 and earlier still keep the whole login that changed last, so an old version on one device can still do this.
 - Sync: when two devices save different accounts under one name before they sync, both are kept, the second as "name (2)". Before, one of them was lost.
 - Sync: **Undo** brings a removed login back for good, also when the removal had already reached your other devices.
 - Sync: a login you removed on one device is kept when another device gave it a new password, passkey or website code that the first had not received yet. The sync status says so, and you can remove it again.
+- After a passphrase change, **Receive vault** on a computer or Android phone offers to use the new passphrase, so that **Sync over Wi-Fi** goes on. Before, the passwords were merged but the old passphrase stayed, and the two devices no longer found each other. On the iPhone, **Use the other device's passphrase** now makes a backup first, as on the other apps.
+- Sync: a login you removed just before a passphrase change no longer comes back.
 - Desktop: a passkey that a website saves for a login while its **Edit**, **Replace password** or **Remove** window is open is no longer lost.
 - **Edit** saves only what you changed. A password, note or passkey that a sync brings in while the window is open stays, on the phones too.
 - Importing or merging keeps two accounts that share a name and a password but have different usernames: the second is added as "name (imported)". Before, it was dropped, and counted as already saved. Importing the same file again adds no more copies.
@@ -50,6 +55,7 @@ Vaults and sync files keep their format until you save a login that has only a w
 ### For developers
 
 - Sync files say when each field of a login changed (`docs/VAULT_FORMAT.md`). Older versions ignore the new fields. `sync_vectors.json` and `sync_random_vectors.json` have the cases that the desktop, Android and iPhone merges all pass.
+- `ios/App/LocalPasswordTests` runs the iPhone app's own code in the Simulator, next to the walkthrough (`docs/IOS.md`).
 - `docs/WEBSITE_CODES.md` has the rules, and `code_vectors.json` the shared cases for `website_codes.py`, `WebsiteCodes.kt` and `WebsiteCodes.swift`. Android and the desktop read QR codes with ZXing, the iPhone with Apple's frameworks.
 
 ## [1.39.0] - 2026-12-23

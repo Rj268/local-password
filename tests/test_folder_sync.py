@@ -68,6 +68,11 @@ class Device:
         self.items = [entry for entry in self.items if entry is not gone]
         return gone
 
+    def change_key(self, new) -> None:
+        """What the app does with this device's copy when its passphrase changes."""
+        self.settings = sync.reseal_own_copy(self.settings, self.material, new)
+        self.material = new
+
 
 def _login(name: str, password: str, second: int = 0, **fields) -> SavedPassword:
     return SavedPassword(name, password, created=_stamp(second), modified=_stamp(second), **fields)
@@ -392,6 +397,58 @@ class FolderSyncTests(unittest.TestCase):
         self.assertEqual(outcome.removed, 0)
         self.assertEqual(self.a.entry("Only on clone").password, "c")
         self.assertNotIn(sync.file_name("a" * 16), self.files())
+
+    def test_a_login_removed_before_a_passphrase_change_stays_removed(self):
+        old, changed = _material(), _material("changed-passphrase")
+        start = [_login("Email", "email-one"), _login("Bank", "bank-one")]
+        a, b = (Device(self.folder, old, start, letter * 16) for letter in "ab")
+        for second in range(10, 14):
+            (a, b)[second % 2].sync(second)
+        a.remove("Bank")
+        a.sync(20)
+        # b has not synced since. a changes its passphrase, and b takes the new one over.
+        a.change_key(changed)
+        own = (self.folder / sync.file_name("a" * 16)).read_bytes()
+        self.assertIsNone(sync.same_key_bytes(own, old))
+        self.assertEqual(a.sync(30).other_passphrase, 1)
+        b.change_key(sync.unlock_other_copy(self.folder, b.settings, old, "changed-passphrase"))
+        for second in range(40, 46):
+            (a, b)[second % 2].sync(second)
+        self.assertEqual([a.names(), b.names()], [["Email"], ["Email"]])
+        self.assertEqual([a.settings.device, b.settings.device], ["a" * 16, "b" * 16])
+        self.assertEqual(a.last.other_passphrase, 0)
+
+    def test_a_copy_that_is_not_this_devices_last_one_is_not_sealed_again(self):
+        old, changed = _material(), _material("changed-passphrase")
+        a = Device(self.folder, old, [_login("Email", "email-one")], "a" * 16)
+        a.sync(1)
+        path = self.folder / sync.file_name("a" * 16)
+        before = path.read_bytes()
+        for settings in (replace(a.settings, written=""), replace(a.settings, written="0" * 64),
+                         replace(a.settings, device=""), sync.SyncSettings()):
+            self.assertEqual(sync.reseal_own_copy(settings, old, changed), settings)
+        self.assertEqual(sync.reseal_own_copy(a.settings, changed, changed), a.settings, "sealed with another key")
+        self.assertEqual(path.read_bytes(), before)
+        with patch.object(sync, "_write_atomic", side_effect=OSError):
+            self.assertEqual(sync.reseal_own_copy(a.settings, old, changed), a.settings)
+
+    def test_a_file_only_the_old_passphrase_opens_is_listed_and_can_be_removed(self):
+        old, changed = _material(), _material("changed-passphrase")
+        Device(self.folder, old, [_login("Lost", "x")], "d" * 16).sync(1)
+        lost = self.folder / sync.file_name("d" * 16)
+        shutil.copy(lost, self.folder / f"local-password-{'d' * 16}.sync-conflict-1.lpsync")
+        a, b = (Device(self.folder, changed, [_login("Email", "email-one")], letter * 16) for letter in "ab")
+        for second in range(10, 14):
+            (a, b)[second % 2].sync(second)
+        self.assertEqual(a.last.other_passphrase, 2)
+        self.assertEqual(a.last.locked, ("d" * 16,))
+        self.assertTrue(sync.remove_locked_files(self.folder, "b" * 16, changed), "a file this vault opens stays")
+        with patch.object(Path, "unlink", side_effect=PermissionError):
+            self.assertFalse(sync.remove_locked_files(self.folder, "d" * 16, changed))
+        self.assertTrue(sync.remove_locked_files(self.folder, "d" * 16, changed))
+        self.assertEqual({path.name for path in self.folder.glob("*.lpsync")},
+                         {sync.file_name(letter * 16) for letter in "ab"})
+        self.assertEqual(a.sync(20).locked, ())
 
     def test_a_replaced_vault_merges_instead_of_deleting(self):
         self.settle(10)

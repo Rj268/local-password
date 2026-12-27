@@ -51,6 +51,7 @@ from vault_store import (
     MAX_VAULT_BACKUPS,
     VaultChangedError,
     backup_vault_file,
+    backups_sealed_like,
     change_vault_credentials,
     delete_vault,
     format_password_csv,
@@ -564,7 +565,7 @@ class SettingsPage:
             return
         try:
             blob = read_vault_blob()
-            _material, items = open_vault_bytes(current, blob)
+            old_material, items = open_vault_bytes(current, blob)
         except ValueError as exc:
             self._sync_note(str(exc))
             return
@@ -607,7 +608,7 @@ class SettingsPage:
         except OSError:
             self._sync_note(_("Could not rewrite the vault with the new passphrase."))
             return
-        self.vault_key = material
+        self._switch_vault_key(old_material, material)
         self.saved = items
         self.locked = False
         bio = desktop_biometrics.store()
@@ -618,10 +619,31 @@ class SettingsPage:
         self._refresh_saved_rows()
         if self.section == "dashboard":
             self._refresh_dashboard()
-        self._sync_note(
-            _("Passphrase changed. The old passphrase and recovery key no longer open this vault, "
-            "and its backups sealed with them were removed. Backups of other vaults were kept.")
-        )
+        self._sync_note(self._passphrase_changed_note(blob, material))
+
+    def _passphrase_changed_note(self, previous: bytes, material) -> str:
+        """What a passphrase change did, and what the other devices need. [previous] is the old vault file."""
+        if backups_sealed_like(previous) or not wifi_sync.drop_other_key_copies(material):
+            parts = [
+                _("Passphrase changed, but some encrypted copies that the old passphrase opens could not be "
+                  "deleted. Delete them yourself in {folder}.").format(folder=vault_path().parent)
+            ]
+        else:
+            parts = [
+                _("Passphrase changed. The old passphrase and recovery key no longer open this vault, and the "
+                  "backups and synced copies here that they opened were deleted. Backups of other vaults were kept.")
+            ]
+        if self._wifi_sync_on():
+            parts.append(
+                _("Your other devices sync again once they use the new passphrase: choose Send vault here and "
+                  "Receive vault on each of them.")
+            )
+        elif self.folder_settings.folder:
+            parts.append(
+                _("In the sync folder, the old passphrase still opens each other device's file until that device "
+                  "uses the new one. Remove the file of a device you no longer have with Manage devices.")
+            )
+        return " ".join(parts)
 
     def on_export_vault(self, *_args) -> None:
         note = self._export_vault()

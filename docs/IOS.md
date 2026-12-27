@@ -29,6 +29,8 @@ Password a passkey provider on the Mac (see [PASSKEYS.md](PASSKEYS.md)).
 | `ios/LocalPasswordKit` | Swift package with everything that is not screens: the vault format, entries and their edit rules, passkey records, the generator, the vault passphrase rule and the recovery-key check, sync, Wi-Fi transfer, two-step codes (TOTP) and the site match AutoFill uses, and passkey signing. Its tests read the same vectors as the desktop and Android tests, from `android/vault/src/test/resources`. It carries an unchanged copy of the EFF word list and its licence; `tests/test_ios.py` checks the copy matches. |
 | `ios/App` | The SwiftUI app: `LocalPassword.xcodeproj` and the `LocalPassword` folder, which Xcode reads as a whole, so a new Swift file needs no project change. Bundle ID `app.localpassword`. |
 | `ios/App/AutoFill` | The AutoFill credential provider extension (bundle ID `app.localpassword.autofill`): passwords, two-step codes and passkeys. |
+| `ios/App/LocalPasswordTests` | Tests of the app's own code (`AppModel`), run inside the app in a Simulator: `xcodebuild test -scheme LocalPasswordTests -configuration Release ENABLE_TESTABILITY=YES`. They delete the vault they make, so they refuse to run on a device or beside another vault. |
+| `ios/App/LocalPasswordUITests` | The walkthrough, which taps through the screens and takes pictures of them, and the App Store screenshots. |
 | `ios/App/Shared` | Code and texts both the app and the extension use: where the vault file lives, the Face ID key, the App Group, and the String Catalogs. |
 
 The app and its extension share the vault through an App Group container
@@ -71,8 +73,9 @@ own folder.
   another passphrase asks for that passphrase or its recovery key.
 - **Change passphrase** (Settings) checks the current passphrase or recovery key, then seals
   the logins with a new passphrase, a new recovery key and a new data key, as on the other
-  apps. Backups sealed like the old file are deleted so the old passphrase opens nothing, and
-  Face ID unlock is turned off because it held the old data key.
+  apps. The backups and Wi-Fi sync copies on this iPhone that the old passphrase opens are
+  deleted, and Face ID unlock is turned off because it held the old data key. If the app locks
+  while the keys are made, nothing changes and the lock screen says so.
 
 - **Last used:** copying from a login, filling it with AutoFill or signing in with its passkey
   stamps the time (`LastUse.swift`), never the modified time. Copies are saved with the next
@@ -110,7 +113,7 @@ All of these stay offline:
   writes through `NSFileCoordinator`, asks iCloud for files it has not
   downloaded yet, and syncs after an unlock, after each change and every 45
   seconds while unlocked, like Android. When another device uses a different
-  passphrase, Settings offers to switch this iPhone to it.
+  passphrase, Settings offers to switch this iPhone to it, after a backup.
 
 ## Phases
 

@@ -1668,9 +1668,22 @@ msgstr " La bóveda se bloqueó; desbloquéala para cargar la versión más reci
 msgid "Could not rewrite the vault with the new passphrase."
 msgstr "No se pudo reescribir la bóveda con la nueva frase de contraseña."
 
-#: page_settings.py:381
-msgid "Passphrase changed. The old passphrase and recovery key no longer open this vault, and its backups sealed with them were removed. Backups of other vaults were kept."
-msgstr "Frase de contraseña cambiada. La frase y la clave de recuperación antiguas ya no abren esta bóveda, y se eliminaron sus copias de seguridad selladas con ellas. Se conservaron las copias de otras bóvedas."
+#: page_settings.py:633
+msgid "Passphrase changed. The old passphrase and recovery key no longer open this vault, and the backups and synced copies here that they opened were deleted. Backups of other vaults were kept."
+msgstr "Frase de contraseña cambiada. La frase y la clave de recuperación antiguas ya no abren esta bóveda, y se borraron las copias de seguridad y las copias sincronizadas de aquí que abrían. Se conservaron las copias de otras bóvedas."
+
+#: page_settings.py:628
+#, python-brace-format
+msgid "Passphrase changed, but some encrypted copies that the old passphrase opens could not be deleted. Delete them yourself in {folder}."
+msgstr "Frase de contraseña cambiada, pero no se pudieron borrar algunas copias cifradas que la frase antigua abre. Bórralas tú en {folder}."
+
+#: page_settings.py:638
+msgid "Your other devices sync again once they use the new passphrase: choose Send vault here and Receive vault on each of them."
+msgstr "Tus otros dispositivos se sincronizan de nuevo cuando usen la frase de contraseña nueva: elige Enviar bóveda aquí y Recibir bóveda en cada uno de ellos."
+
+#: page_settings.py:643
+msgid "In the sync folder, the old passphrase still opens each other device's file until that device uses the new one. Remove the file of a device you no longer have with Manage devices."
+msgstr "En la carpeta de sincronización, la frase de contraseña anterior aún abre el archivo de cada uno de los otros dispositivos hasta que ese dispositivo use la nueva. Elimina el archivo de un dispositivo que ya no tengas con Administrar dispositivos."
 
 #: page_settings.py:396 page_settings.py:956
 msgid "Export vault"
@@ -2190,9 +2203,35 @@ msgstr "Esa frase de contraseña o clave de recuperación no abrió el archivo d
 msgid "Use the other device's passphrase on this computer?"
 msgstr "¿Usar en este equipo la frase de contraseña del otro dispositivo?"
 
-#: page_sync.py:385
-msgid "Your passwords here are kept and merged with that device's. Afterwards this vault opens only with the other device's passphrase or its recovery key, not the current ones. The current vault is copied to Backups first; that copy still opens with the current passphrase."
-msgstr "Tus contraseñas de aquí se conservan y se combinan con las de ese dispositivo. Después, esta bóveda solo se abre con la frase de contraseña del otro dispositivo o su clave de recuperación, no con las actuales. Antes se copia la bóveda actual a Copias de seguridad; esa copia sigue abriéndose con la frase de contraseña actual."
+#: page_sync.py:1009
+msgid "Your passwords here are kept and merged with that device's. Afterwards this vault opens only with the other device's passphrase or its recovery key, not the current ones. The current vault is copied to Backups first. Backups made until now still open with the current passphrase."
+msgstr "Tus contraseñas de aquí se conservan y se combinan con las de ese dispositivo. Después, esta bóveda solo se abre con la frase de contraseña del otro dispositivo o su clave de recuperación, no con las actuales. Antes se copia la bóveda actual a Copias de seguridad. Las copias hechas hasta ahora aún se abren con la frase de contraseña actual."
+
+#: page_sync.py:1384
+msgid "The passwords were merged. If you changed the passphrase on the other device, choose OK so that both use the same one and can sync. This vault then opens only with the other device's passphrase or its recovery key. The current vault is copied to Backups first. Backups made until now still open with the current passphrase."
+msgstr "Las contraseñas se combinaron. Si cambiaste la frase de contraseña en el otro dispositivo, elige Aceptar para que ambos usen la misma y puedan sincronizarse. Después, esta bóveda solo se abre con la frase de contraseña del otro dispositivo o su clave de recuperación. Antes se copia la bóveda actual a Copias de seguridad. Las copias hechas hasta ahora aún se abren con la frase de contraseña actual."
+
+#: page_sync.py:1394
+msgid "This vault now opens with the other device's passphrase and recovery key."
+msgstr "Esta bóveda ahora se abre con la frase de contraseña y la clave de recuperación del otro dispositivo."
+
+#: page_sync.py:702
+msgid "Uses another passphrase, so its passwords are not read."
+msgstr "Usa otra frase de contraseña, así que sus contraseñas no se leen."
+
+#: page_sync.py:766
+msgid "Its file in the sync folder opens with another passphrase, such as the one this vault had before. Remove deletes that file. Your passwords here stay. If that device is still in use, it writes its file again the next time it syncs."
+msgstr "Su archivo en la carpeta de sincronización se abre con otra frase de contraseña, como la que tenía antes esta bóveda. Eliminar borra ese archivo. Tus contraseñas de aquí se quedan. Si ese dispositivo aún se usa, vuelve a escribir su archivo la próxima vez que se sincronice."
+
+#: page_sync.py:777
+#, python-brace-format
+msgid "Could not delete that device's file. Delete {name} in the sync folder yourself."
+msgstr "No se pudo borrar el archivo de ese dispositivo. Borra tú {name} en la carpeta de sincronización."
+
+#: page_sync.py:781
+#, python-brace-format
+msgid "{device} was removed: its file is no longer in the sync folder."
+msgstr "Se eliminó {device}: su archivo ya no está en la carpeta de sincronización."
 
 #: page_sync.py:394
 msgid "Nothing was changed."

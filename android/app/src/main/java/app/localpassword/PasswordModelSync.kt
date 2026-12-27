@@ -145,6 +145,12 @@ fun PasswordModel.mergeWithIncomingPassphrase(secret: String) {
             incomingBlob = null
             askIncomingPassphrase = false
             finishMerge(foreign.items)
+            // Devices sync only while they share a passphrase, so offer to use that one here too:
+            // this is how a phone follows a passphrase that was changed on another device.
+            if (foreign.recoveryWrap.isNotEmpty() && opened != null) {
+                pendingJoinReceived = true
+                pendingJoin = foreign.copy(items = emptyList())
+            }
         } catch (exc: VaultException) {
             error = exc.message ?: text(R.string.that_passphrase_or_recovery_key_did)
         } finally {
@@ -308,7 +314,9 @@ private suspend fun PasswordModel.syncFolder() {
         val store = folderStore(settings)
         val forget = pendingForget.toMap()
         val outcome = writer.sync { open ->
-            val result = FolderSync.sync(store, settings, open, open.items, forget = forget)
+            // Read again: a passphrase change this waited for moved this phone's copy to the new key.
+            val latest = folderSettings.takeIf { it.folder == settings.folder } ?: settings
+            val result = FolderSync.sync(store, latest, open, open.items, forget = forget)
             result.items to result
         } ?: return
         if (folderSettings.folder != settings.folder) return
@@ -316,6 +324,7 @@ private suspend fun PasswordModel.syncFolder() {
         // The removals are now in this phone's published copy.
         for ((device, removed) in forget) if (pendingForget[device] == removed) pendingForget.remove(device)
         syncPeers = outcome.peers
+        syncLocked = if (wifiSyncEnabled) emptyList() else outcome.locked
         // The first sync makes this phone's device ID, which Sync over Wi-Fi needs to start.
         startWifiSyncIfOn()
         if (outcome.wrote) pokeWifiSync()
@@ -452,6 +461,52 @@ fun PasswordModel.removeDevice(peer: PeerDevice) {
     syncNow()
 }
 
+/** Deletes the file of a device that never took over the new passphrase; the old one still opens it. */
+fun PasswordModel.removeLockedDevice(device: String) {
+    removingLockedDevice = null
+    val open = opened ?: return
+    val settings = folderSettings
+    if (settings.folder.isEmpty() || wifiSyncEnabled) return
+    viewModelScope.launch {
+        val gone = withContext(Dispatchers.IO) {
+            try {
+                FolderSync.removeLockedFiles(folderStore(settings), device, open)
+            } catch (_: SecurityException) {
+                false
+            }
+        }
+        if (!gone) {
+            devicesNote = text(R.string.locked_device_not_removed, FolderSync.fileName(device))
+            return@launch
+        }
+        syncLocked = syncLocked - device
+        devicesNote = text(R.string.locked_device_removed, deviceTitle(device, ""))
+        syncNow()
+    }
+}
+
+/**
+ * After a passphrase change, moves this phone's sync copy to the new key and deletes the other
+ * devices' copies from Sync over Wi-Fi, which the old passphrase still opens. Returns false when
+ * one could not be deleted. Runs inside [VaultWriter.rekey], so no sync is reading them.
+ */
+internal suspend fun PasswordModel.moveSyncCopies(old: OpenVault?, new: OpenVault): Boolean {
+    val wifi = wifiService
+    stopWifiSync()
+    val settings = folderSettings
+    val (moved, gone) = withContext(Dispatchers.IO) {
+        wifi?.stop() // Again, and waited for: it must not store another device's copy after this.
+        val moved = try {
+            if (old == null || settings.folder.isEmpty()) settings else FolderSync.resealOwnCopy(folderStore(settings), settings, old, new)
+        } catch (_: SecurityException) {
+            settings
+        }
+        moved to DirectorySyncStore(wifiFolder()).deleteOtherKeys(new)
+    }
+    if (moved != settings) storeFolderSettings(moved)
+    return gone
+}
+
 fun PasswordModel.turnOffSync() {
     val settings = folderSettings
     if (settings.folder.isEmpty()) return
@@ -511,6 +566,7 @@ fun PasswordModel.joinOtherDevice(secret: String) {
                 return@launch
             }
             askJoinPassphrase = false
+            pendingJoinReceived = false
             pendingJoin = other
         } catch (_: SecurityException) {
             error = text(R.string.sync_folder_access_lost)
@@ -535,7 +591,7 @@ fun PasswordModel.confirmJoin() {
         try {
             // As on the desktop, the vault as it was is kept in Backups; that copy opens with the current passphrase.
             withContext(Dispatchers.IO) { VaultFileStore.backup(getApplication(), VaultBackups.BEFORE_MERGE) }
-            val rekeyed = writer.rekey { latest ->
+            val rekeyed = writer.rekey(moveCopies = { old, new -> moveSyncCopies(old, new) }) { latest ->
                 val items = latest ?: throw VaultException(text(R.string.unlock_to_start_syncing))
                 Vault.seal(other, items) to other.copy(items = items)
             }

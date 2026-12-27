@@ -49,6 +49,9 @@
     <string name="unlock_the_vault_before_changing_the">Desbloquea la bóveda antes de cambiar la frase de contraseña.</string>
     <string name="passphrase_changed_write_down_the_new">Frase de contraseña cambiada. Anota la nueva clave de recuperación: la anterior ya no funciona.</string>
     <string name="enable_biometric_unlock_again_in_settings"> Vuelve a activar el desbloqueo biométrico en Ajustes.</string>
+    <string name="passphrase_changed_wifi_devices">Tus otros dispositivos se sincronizan de nuevo cuando usen la frase de contraseña nueva: elige Enviar bóveda aquí y Recibir bóveda en cada uno de ellos.</string>
+    <string name="passphrase_changed_folder_devices">En la carpeta de sincronización, la frase de contraseña anterior aún abre el archivo de cada uno de los otros dispositivos hasta que ese dispositivo use la nueva. Elimina el archivo de un dispositivo que ya no tengas con Administrar dispositivos.</string>
+    <string name="passphrase_changed_copies_left">No se pudieron borrar algunas copias de tus otros dispositivos, y la frase de contraseña anterior aún las abre. Local Password lo intenta otra vez la próxima vez que desbloquees.</string>
     <string name="could_not_rewrite_the_vault_with">No se pudo reescribir la bóveda con la nueva frase de contraseña.</string>
     <string name="removed_undo_to_put_it_back">Se eliminó «%1$s». Puedes deshacerlo.</string>
     <string name="could_not_remove_the_saved_password">No se pudo eliminar el inicio de sesión.</string>
@@ -291,7 +294,8 @@
     <string name="other_device_passphrase_body">Escribe la frase de contraseña o la clave de recuperación que usa el otro dispositivo. Se comprueba aquí y no se envía a ningún sitio.</string>
     <string name="other_passphrase_did_not_open">Esa frase de contraseña o clave de recuperación no abrió el archivo de ningún otro dispositivo en la carpeta de sincronización.</string>
     <string name="use_other_passphrase_confirm_title">¿Usar la frase de contraseña del otro dispositivo en este teléfono?</string>
-    <string name="use_other_passphrase_confirm_body">Tus contraseñas de aquí se conservan y se combinan con las de ese dispositivo. Después, esta bóveda solo se abre con la frase de contraseña o la clave de recuperación del otro dispositivo, no con las actuales. El desbloqueo biométrico se desactiva hasta que lo vuelvas a activar.</string>
+    <string name="use_other_passphrase_confirm_body">Tus contraseñas de aquí se conservan y se combinan con las de ese dispositivo. Después, esta bóveda solo se abre con la frase de contraseña o la clave de recuperación del otro dispositivo, no con las actuales. Antes se copia la bóveda actual a Copias de seguridad. Las copias de seguridad hechas hasta ahora aún se abren con la frase de contraseña actual. El desbloqueo biométrico se desactiva hasta que lo vuelvas a activar.</string>
+    <string name="use_received_passphrase_confirm_body">Las contraseñas se combinaron. Si cambiaste la frase de contraseña en el otro dispositivo, elige Continuar para que ambos usen la misma y puedan sincronizarse. Después, esta bóveda solo se abre con la frase de contraseña o la clave de recuperación del otro dispositivo. Antes se copia la bóveda actual a Copias de seguridad. Las copias de seguridad hechas hasta ahora aún se abren con la frase de contraseña actual. El desbloqueo biométrico se desactiva hasta que lo vuelvas a activar.</string>
     <string name="switched_to_other_passphrase">Esta bóveda ahora se abre con la frase de contraseña y la clave de recuperación del otro dispositivo.</string>
     <plurals name="sync_conflicts">
         <item quantity="one">%1$d entrada cambiada aquí también se cambió o eliminó en otro dispositivo. Se conservó el cambio más reciente; la contraseña que reemplazó está en Anteriores.</item>
@@ -813,6 +817,10 @@
     <string name="remove_device_title">¿Eliminar %1$s?</string>
     <string name="remove_device_body">Su copia se borra de este dispositivo y tus otros dispositivos la quitan la próxima vez que se sincronicen. Tus contraseñas se quedan. Si ese dispositivo aún se usa, vuelve a aparecer después de su próximo cambio. Para que un dispositivo perdido deje de sincronizarse, cambia tu frase de contraseña.</string>
     <string name="device_removed">Se eliminó %1$s. Tus otros dispositivos lo quitan la próxima vez que se sincronicen.</string>
+    <string name="device_other_passphrase">Usa otra frase de contraseña, así que sus contraseñas no se leen.</string>
+    <string name="remove_locked_device_body">Su archivo en la carpeta de sincronización se abre con otra frase de contraseña, como la que tenía antes esta bóveda. Eliminar borra ese archivo. Tus contraseñas de aquí se quedan. Si ese dispositivo aún se usa, vuelve a escribir su archivo la próxima vez que se sincronice.</string>
+    <string name="locked_device_removed">Se eliminó %1$s: su archivo ya no está en la carpeta de sincronización.</string>
+    <string name="locked_device_not_removed">No se pudo borrar el archivo de ese dispositivo. Borra tú %1$s en la carpeta de sincronización.</string>
 
     <!-- Moving logins and passkeys to and from other password managers on the phone. -->
     <string name="import_from_app">Importar de otra app</string>

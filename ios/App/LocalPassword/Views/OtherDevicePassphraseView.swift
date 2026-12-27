@@ -49,7 +49,7 @@ struct OtherDevicePassphraseView: View {
                 Button("Cancel", role: .cancel) { found = nil }
                 Button("Use it") { switchKeys() }
             } message: {
-                Text("Your passwords here are kept and merged with that device's. Afterwards this vault opens only with the other device's passphrase or its recovery key, not the current ones. Face ID unlock turns off until you turn it on again.")
+                Text("Your passwords here are kept and merged with that device's. Afterwards this vault opens only with the other device's passphrase or its recovery key, not the current ones. The current vault is copied to Backups first. Backups made until now still open with the current passphrase. Face ID unlock turns off until you turn it on again.")
             }
         }
     }
@@ -72,11 +72,15 @@ struct OtherDevicePassphraseView: View {
     private func switchKeys() {
         guard let other = found else { return }
         found = nil
-        do {
-            try model.useOtherDevicePassphrase(other)
-            dismiss()
-        } catch {
-            self.error = error.displayText
+        working = true
+        Task {
+            do {
+                try await model.useOtherDevicePassphrase(other)
+                dismiss()
+            } catch {
+                self.error = error.displayText
+            }
+            working = false
         }
     }
 }

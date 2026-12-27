@@ -50,6 +50,7 @@ from totp import TOTP_KEY
 from vault_store import (
     _entry_from_json,
     _entry_to_json,
+    file_sealed_with,
     fsync_directory,
     open_sealed_bytes,
     same_key_bytes,
@@ -212,6 +213,8 @@ class SyncOutcome:
     # Device files iCloud Drive has not downloaded yet (asked to download; read next time).
     waiting: int = 0
     peers: tuple[PeerDevice, ...] = ()
+    # IDs of the devices whose files another passphrase sealed, for Manage devices.
+    locked: tuple[str, ...] = ()
 
 
 @dataclass
@@ -1057,6 +1060,12 @@ def peer_files(folder: Path, device: str) -> list[Path]:
     return [folder / name for name in names if FILE_PATTERN.match(name) and name != own]
 
 
+def _device_of(path: Path) -> str:
+    """The device ID in a device file's name (see peer_files)."""
+    match = FILE_PATTERN.match(path.name)
+    return match.group(1) if match else ""
+
+
 def cloud_placeholders(folder: Path) -> list[Path]:
     """Device files in [folder] that iCloud Drive lists but has not downloaded, by their real path."""
     try:
@@ -1166,14 +1175,15 @@ def plan_sync(
     seen: set[str] = set()
     peers: list[DeviceCopy] = []
     paths: list[Path] = []
-    other_passphrase = unreadable = 0
+    unreadable = 0
+    locked: list[str] = []  # One for each file, so a device can be in it twice.
     for path in peer_files(folder, device):
         stamp = _file_stamp(path)
         known = cache.files.get(str(path)) if cache is not None else None
         if known is not None and stamp is not None and known[0] == stamp:
             seen.add(str(path))
             if known[1] is None:
-                other_passphrase += 1
+                locked.append(_device_of(path))
                 continue
             peers.append(known[1])
             paths.append(path)
@@ -1189,7 +1199,7 @@ def plan_sync(
             unreadable += 1
             continue
         if raw is None:
-            other_passphrase += 1
+            locked.append(_device_of(path))
             if cache is not None and stamp is not None:
                 cache.files[str(path)] = (stamp, None)
                 seen.add(str(path))
@@ -1226,7 +1236,7 @@ def plan_sync(
         updated=result.updated,
         removed=result.removed,
         devices=len({peer.device for peer in kept_peers}),
-        other_passphrase=other_passphrase,
+        other_passphrase=len(locked),
         unreadable=unreadable,
         wrote=publish,
         conflicts=result.conflicts,
@@ -1234,6 +1244,7 @@ def plan_sync(
         kept=result.kept,
         waiting=waiting,
         peers=_peer_devices(kept_peers),
+        locked=tuple(dict.fromkeys(locked)),
     )
     blob = seal_bytes(material, encode_copy(result.copy)) if publish else None
     return SyncPlan(outcome, own_path, blob, stale if stale is not None and stale_merged else None, dropped)
@@ -1265,6 +1276,48 @@ def publish_sync(plan: SyncPlan) -> SyncOutcome:
         except OSError:
             pass
     return replace(plan.outcome, settings=replace(plan.outcome.settings, written=written))
+
+
+def reseal_own_copy(settings: SyncSettings, old, new) -> SyncSettings:
+    """Seal this device's copy with the vault's new key. Returns the settings to store.
+
+    For a passphrase change: the old passphrase then no longer opens the copy, and the next
+    sync still knows what this device last published, so a login removed here before the
+    change stays removed. When it cannot be done the settings come back unchanged, and the
+    next sync writes the copy again from the vault.
+    """
+    if not (settings.folder and settings.device and settings.written):
+        return settings
+    path = Path(settings.folder) / file_name(settings.device)
+    blob = _read(path)
+    if blob is None or hashlib.sha256(blob).hexdigest() != settings.written:
+        return settings
+    try:
+        raw = same_key_bytes(blob, old)
+        if raw is None:
+            return settings
+        sealed = seal_bytes(new, raw)
+        _write_atomic(path, sealed)
+    except (OSError, ValueError):
+        return settings
+    return replace(settings, written=hashlib.sha256(sealed).hexdigest())
+
+
+def remove_locked_files(folder: Path, device: str, material) -> bool:
+    """Delete [device]'s files in the folder that this vault's key does not open.
+
+    For Manage devices: after a passphrase change, a device no longer in use leaves a file
+    that the old passphrase still opens. Returns False when one could not be deleted.
+    """
+    clean = True
+    for path in peer_files(folder, ""):
+        if _device_of(path) != device or file_sealed_with(path, material) is not False:
+            continue
+        try:
+            path.unlink(missing_ok=True)
+        except OSError:
+            clean = False
+    return clean
 
 
 def unlock_other_copy(folder: Path, settings: SyncSettings, material, secret: str):

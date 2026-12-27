@@ -21,6 +21,7 @@ import password_app
 from tools.legacy_vault import legacy_key, write_legacy
 from browser_bridge import BrowserSession
 from vault_entries import edit_entry
+from vault_store import VaultKey
 
 
 class GenerateTests(unittest.TestCase):
@@ -1595,7 +1596,7 @@ class DesktopMirrorTests(unittest.TestCase):
     def test_save_name_dialog_uses_existing_encrypted_save_flow(self):
         w = self.window
         w.on_generate(None)
-        w.vault_key = b"x" * 32
+        w.vault_key = VaultKey(b"x" * 32, b"", 0, 0, 0)
         def name_and_accept(dialog):
             entry = next(child for child in _gtk_descendants(dialog) if isinstance(child, self.gtk.Entry))
             entry.set_text("Test mail")
@@ -1613,7 +1614,7 @@ class DesktopMirrorTests(unittest.TestCase):
         other = password_app.SavedPassword(name="Test bank", password="Synthetic-only-456!")
         w.saved = [entry, other]
         w.locked = False
-        w.vault_key = b"x" * 32
+        w.vault_key = VaultKey(b"x" * 32, b"", 0, 0, 0)
         w.show_section("saved")
         w._choose_saved(entry)
         w.revealed_names.add(entry.name)

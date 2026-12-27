@@ -21,11 +21,20 @@ enum SyncFolder {
         set { defaults.set(newValue, forKey: wifiKey) }
     }
 
+    private static var wifiFolderURL: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("wifi-sync", isDirectory: true)
+    }
+
+    /// The private folder if Sync over Wi-Fi was ever on, without making it.
+    static var existingWifiFolder: URL? {
+        FileManager.default.fileExists(atPath: wifiFolderURL.path) ? wifiFolderURL : nil
+    }
+
     /// The private folder, made on first use and left out of device backups (it holds
     /// copies the other devices send again).
     static var wifiFolder: URL {
-        var url = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("wifi-sync", isDirectory: true)
+        var url = wifiFolderURL
         try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         var values = URLResourceValues()
         values.isExcludedFromBackup = true

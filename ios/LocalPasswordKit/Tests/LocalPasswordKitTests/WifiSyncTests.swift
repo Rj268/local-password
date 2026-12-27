@@ -126,6 +126,50 @@ final class WifiSyncTests: XCTestCase {
         XCTAssertTrue(running.allSatisfy { $0.status().devices == 1 && $0.status().running })
     }
 
+    func testAfterAPassphraseChangeNoCopyOpensWithTheOldOne() throws {
+        let phone = try device("phone", [SavedPassword(name: "Bank", password: "bank-secret")])
+        let laptop = try device("laptop", [SavedPassword(name: "Mail", password: "mail-secret")])
+        try phone.merge(1)
+        try laptop.merge(1)
+        let theirs = FolderSync.fileName(laptop.settings.device)
+        try FileManager.default.copyItem(at: laptop.folder.appendingPathComponent(theirs),
+                                         to: phone.folder.appendingPathComponent(theirs))
+        try phone.merge(2)
+        XCTAssertTrue(FolderSync.deleteOtherKeys(folder: phone.folder, opened: shared))
+        XCTAssertEqual(phone.copies, 2, "copies this vault's key opens stay")
+
+        try Data([1, 2, 3]).write(to: phone.folder.appendingPathComponent(FolderSync.fileName("0123456789abcdef")))
+        let changed = try vault("changed passphrase")
+        let store = DirectorySyncStore(folder: phone.folder)
+        let moved = FolderSync.resealOwnCopy(store: store, settings: phone.settings, old: shared, new: changed)
+        XCTAssertTrue(FolderSync.deleteOtherKeys(folder: phone.folder, opened: changed))
+        let own = FolderSync.fileName(phone.settings.device)
+        XCTAssertEqual(store.names(), [own])
+        let blob = try XCTUnwrap(store.read(own, limit: FolderSync.maxSyncFile))
+        XCTAssertThrowsError(try Vault.openSealed(secret: "shared passphrase", blob: blob))
+
+        // The next sync goes on from this phone's own copy, under the same name.
+        let next = try FolderSync.sync(store: store, settings: moved, opened: changed, local: phone.items,
+                                       now: "2026-12-01T01:00:09Z")
+        XCTAssertEqual(next.settings.device, phone.settings.device)
+        XCTAssertFalse(next.wrote, "nothing changed, so the resealed copy stands")
+    }
+
+    func testAnExchangeStillRunningWhenSyncStopsSavesNothing() throws {
+        let phone = try device("phone", [])
+        let laptop = try device("laptop", [SavedPassword(name: "Mail", password: "mail-secret")])
+        try laptop.merge(1)
+        let name = laptop.settings.device
+        let blob = try XCTUnwrap(DirectorySyncStore(folder: laptop.folder).read(FolderSync.fileName(name),
+                                                                               limit: FolderSync.maxSyncFile))
+        let running = try service(phone, Bus())
+        running.start()
+        running.stop()
+        XCTAssertFalse(running.store.take(name, blob))
+        XCTAssertEqual(phone.copies, 0)
+        XCTAssertTrue(WifiCopyStore(folder: phone.folder, opened: shared, device: phone.settings.device).take(name, blob))
+    }
+
     func testADeviceRelaysAnotherDevicesCopy() throws {
         let first = try device("first", [SavedPassword(name: "Bank", password: "bank-secret")])
         let hub = try device("hub", [])

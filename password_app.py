@@ -34,6 +34,7 @@ import system_logins
 import random_password_generator as generator
 from theme import app_stylesheet, high_contrast_active
 import vault_sync
+import wifi_sync
 from browser_bridge import (
     BridgeServer,
     BrowserSession,
@@ -580,8 +581,10 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, CodesPage, Setting
             except OSError:
                 pass
         if unlocking or rekeyed:
-            # A new key (a passphrase change) means a new sync key: start again with it.
+            # A new key (a passphrase change) means a new sync key: start again with it, and keep
+            # no copy from another device that only the old passphrase opens.
             self._stop_wifi_sync()
+            wifi_sync.drop_other_key_copies(material)
             self._start_wifi_sync()
         if unlocking:
             self._schedule_folder_sync()

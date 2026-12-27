@@ -133,7 +133,7 @@ final class FolderSyncTests: XCTestCase {
     private final class Device {
         var items: [SavedPassword]
         var settings: SyncSettings
-        let opened: OpenVault
+        var opened: OpenVault
         let store: SyncStore
 
         init(_ items: [SavedPassword], _ device: String, _ opened: OpenVault, _ folder: URL,
@@ -175,6 +175,12 @@ final class FolderSyncTests: XCTestCase {
         @discardableResult
         func remove(_ name: String) throws -> SavedPassword {
             items.remove(at: try XCTUnwrap(items.firstIndex { $0.name == name }))
+        }
+
+        /// What the app does with this device's copy when its passphrase changes.
+        func changeKey(_ new: OpenVault) {
+            settings = FolderSync.resealOwnCopy(store: store, settings: settings, old: opened, new: new)
+            opened = new
         }
     }
 
@@ -451,6 +457,62 @@ final class FolderSyncTests: XCTestCase {
         XCTAssertEqual(try c.sync(11).removed, 0)
         try a.sync(12)
         XCTAssertEqual(a.items.map(\.name).sorted(), ["Bank", "Email", "Shop"])
+    }
+
+    func testALoginRemovedBeforeAPassphraseChangeStaysRemoved() throws {
+        let old = try opened()
+        let start = [login("Email", "email-one"), login("Bank", "bank-one")]
+        let a = Device(start, id("a"), old, folder), b = Device(start, id("b"), old, folder, coordinated: true)
+        try settle(10, a, b)
+        try a.remove("Bank")
+        try a.sync(20)
+        // b has not synced since. a changes its passphrase, and b takes the new one over.
+        let changed = try opened("changed passphrase")
+        a.changeKey(changed)
+        let own = try XCTUnwrap(a.store.read(FolderSync.fileName(id("a")), limit: FolderSync.maxSyncFile))
+        XCTAssertNil(try Vault.sameKeyBytes(own, old))
+        XCTAssertEqual(try a.sync(30).otherPassphrase, 1)
+        b.changeKey(try XCTUnwrap(FolderSync.unlockOtherCopy(store: b.store, settings: b.settings, opened: old,
+                                                             secret: "changed passphrase")))
+        try settle(40, a, b)
+        for device in [a, b] { XCTAssertEqual(device.items.map(\.name), ["Email"]) }
+        XCTAssertEqual([a, b].map(\.settings.device), [id("a"), id("b")])
+        XCTAssertEqual(try a.sync(60).otherPassphrase, 0)
+    }
+
+    func testACopyThatIsNotThisDevicesLastOneIsNotSealedAgain() throws {
+        let old = try opened(), changed = try opened("changed passphrase")
+        let a = Device([login("Email", "email-one")], id("a"), old, folder)
+        try a.sync(1)
+        let file = folder.appendingPathComponent(FolderSync.fileName(id("a")))
+        let before = try Data(contentsOf: file)
+        for settings in [SyncSettings(device: id("a")), SyncSettings(device: id("a"), written: String(repeating: "0", count: 64)),
+                         SyncSettings(written: a.settings.written)] {
+            XCTAssertEqual(FolderSync.resealOwnCopy(store: a.store, settings: settings, old: old, new: changed), settings)
+        }
+        XCTAssertEqual(FolderSync.resealOwnCopy(store: a.store, settings: a.settings, old: changed, new: changed), a.settings,
+                       "sealed with another key")
+        XCTAssertEqual(try Data(contentsOf: file), before)
+    }
+
+    func testAFileOnlyTheOldPassphraseOpensIsListedAndCanBeRemoved() throws {
+        let old = try opened(), changed = try opened("changed passphrase")
+        try Device([login("Lost", "x")], id("d"), old, folder).sync(1)
+        try FileManager.default.copyItem(at: folder.appendingPathComponent(FolderSync.fileName(id("d"))),
+                                         to: folder.appendingPathComponent("local-password-\(id("d")).sync-conflict-1.lpsync"))
+        let a = Device([login("Email", "email-one")], id("a"), changed, folder, coordinated: true)
+        let b = Device([login("Email", "email-one")], id("b"), changed, folder)
+        try settle(10, a, b)
+        var outcome = try a.sync(20)
+        XCTAssertEqual(outcome.otherPassphrase, 2)
+        XCTAssertEqual(outcome.locked, [id("d")])
+
+        XCTAssertTrue(FolderSync.removeLockedFiles(store: a.store, device: id("b"), opened: changed),
+                      "a file this vault opens is never removed")
+        XCTAssertTrue(FolderSync.removeLockedFiles(store: a.store, device: id("d"), opened: changed))
+        XCTAssertEqual(Set(a.store.names()), [FolderSync.fileName(id("a")), FolderSync.fileName(id("b"))])
+        outcome = try a.sync(30)
+        XCTAssertEqual(outcome.locked, [])
     }
 
     func testAReplacedVaultMergesAndASharedDeviceNameSplits() throws {

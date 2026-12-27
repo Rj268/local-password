@@ -208,6 +208,11 @@ public enum Vault {
         magicV2 + intBytes(n) + intBytes(scryptR) + intBytes(scryptP) + passphraseSalt + recoverySalt
     }
 
+    /// Whether `blob` starts as every file sealed with this vault's key does. Its contents are not checked.
+    static func sealed(with opened: OpenVault, _ blob: [UInt8]) -> Bool {
+        !opened.recoveryWrap.isEmpty && blob.starts(with: sealedPrefix(opened))
+    }
+
     static func sealedPrefix(_ opened: OpenVault) -> [UInt8] {
         magicV2 + intBytes(opened.n) + intBytes(opened.r) + intBytes(opened.p) + opened.passphraseSalt
             + opened.recoverySalt + opened.passphraseWrap + opened.recoveryWrap

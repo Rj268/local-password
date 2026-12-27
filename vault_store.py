@@ -882,6 +882,23 @@ def _vault_key_section(blob: bytes) -> bytes | None:
     return blob[:size] if len(blob) > size else None
 
 
+def backups_sealed_like(blob: bytes, path: Path | None = None) -> list[Path]:
+    """The automatic backups that open with the same passphrase and recovery key as the vault file [blob]."""
+    section = _vault_key_section(blob)
+    if section is None:
+        return []
+    return [backup for backup in list_vault_backups(path) if _starts_with(backup, section)]
+
+
+def _starts_with(path: Path, start: bytes) -> bool | None:
+    """Whether the file starts with these bytes; None when it cannot be read."""
+    try:
+        with open(path, "rb") as stream:
+            return stream.read(len(start)) == start
+    except OSError:
+        return None
+
+
 def remove_vault_backups(path: Path | None = None, *, sealed_like: bytes | None = None) -> int:
     """Delete automatic backups. Used after the passphrase changes.
 
@@ -890,18 +907,8 @@ def remove_vault_backups(path: Path | None = None, *, sealed_like: bytes | None 
     passphrase and recovery key would still open. Backups of other vaults, such
     as the one an import replaced, are kept.
     """
-    section = None if sealed_like is None else _vault_key_section(sealed_like)
-    if sealed_like is not None and section is None:
-        return 0
     removed = 0
-    for backup in list_vault_backups(path):
-        if section is not None:
-            try:
-                with open(backup, "rb") as stream:
-                    if stream.read(len(section)) != section:
-                        continue
-            except OSError:
-                continue
+    for backup in list_vault_backups(path) if sealed_like is None else backups_sealed_like(sealed_like, path):
         try:
             backup.unlink()
             removed += 1
@@ -1052,6 +1059,14 @@ def items_from_same_vault(blob: bytes, material: VaultKey) -> list[SavedPassword
 def _sealed_prefix(material: VaultKey) -> bytes:
     header = _v2_header(material.n, material.r, material.p, material.salt, material.recovery_salt)
     return header + material.passphrase_wrap + material.recovery_wrap
+
+
+def file_sealed_with(path: Path, material: VaultKey) -> bool | None:
+    """Whether the file at [path] starts as every file sealed with this key does; None when it cannot be read.
+
+    Its contents are not checked. Needs a key with a recovery wrap, as every synced vault has.
+    """
+    return _starts_with(path, _sealed_prefix(material))
 
 
 def seal_bytes(material: VaultKey, raw: bytes) -> bytes:

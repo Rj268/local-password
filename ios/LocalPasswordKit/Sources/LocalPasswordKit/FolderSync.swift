@@ -78,6 +78,8 @@ public struct SyncOutcome {
     public var clamped = 0
     public var kept = 0
     public var peers: [PeerDevice] = []
+    /// IDs of the devices whose files another passphrase sealed, for Manage devices.
+    public var locked: [String] = []
 }
 
 /// A new device's vault, made from the device copies in a sync folder.
@@ -164,6 +166,11 @@ public enum FolderSync {
 
     public static func isDeviceFile(_ name: String) -> Bool {
         name.range(of: #"^local-password-[0-9a-f]{16}[^/\\]*\.lpsync$"#, options: .regularExpression) != nil
+    }
+
+    /// The device ID in a device file's name.
+    private static func deviceId(in name: String) -> String {
+        String(name.dropFirst("local-password-".count).prefix(16))
     }
 
     public static func newDeviceId() -> String {
@@ -379,7 +386,7 @@ public enum FolderSync {
 
         var peers: [DeviceCopy] = []
         var peerNames: [String] = []
-        var otherPassphrase = 0
+        var locked: [String] = [] // One for each file, so a device can be in it twice.
         var unreadable = 0
         for name in names where isDeviceFile(name) && name != ownName {
             guard let blob = store.read(name, limit: maxSyncFile) else {
@@ -394,7 +401,7 @@ public enum FolderSync {
                 continue
             }
             guard let raw else {
-                otherPassphrase += 1
+                locked.append(deviceId(in: name))
                 continue
             }
             guard let copy = try? decode(raw) else {
@@ -436,7 +443,8 @@ public enum FolderSync {
         outcome.updated = result.updated
         outcome.removed = result.removed
         outcome.devices = Set(keptPeers.map(\.device)).count
-        outcome.otherPassphrase = otherPassphrase
+        outcome.otherPassphrase = locked.count
+        outcome.locked = Set(locked).sorted()
         outcome.unreadable = unreadable
         outcome.wrote = publish
         outcome.conflicts = result.conflicts
@@ -503,6 +511,60 @@ public enum FolderSync {
     /// After the vault is replaced on purpose, merge without treating missing names as deleted.
     public static func forgetBase(_ settings: SyncSettings) -> SyncSettings {
         SyncSettings(device: settings.device, written: "")
+    }
+
+    /// Seals this device's copy with the vault's new key, and returns the settings to store. For a
+    /// passphrase change: the old passphrase then no longer opens the copy, and the next sync still
+    /// knows what this device last published, so a login removed here before the change stays
+    /// removed. When it cannot be done the settings come back unchanged, and the next sync writes
+    /// the copy again from the vault. folder_sync.reseal_own_copy does the same.
+    public static func resealOwnCopy(store: SyncStore, settings: SyncSettings, old: OpenVault,
+                                     new: OpenVault) -> SyncSettings {
+        let name = fileName(settings.device)
+        guard !settings.device.isEmpty, !settings.written.isEmpty,
+              let blob = store.read(name, limit: maxSyncFile), sha256(blob) == settings.written,
+              let raw = try? Vault.sameKeyBytes(blob, old),
+              let sealed = try? Vault.sealBytes(new, plaintext: raw),
+              (try? store.write(name, sealed)) != nil else { return settings }
+        return SyncSettings(device: settings.device, written: sha256(sealed))
+    }
+
+    /// Deletes `device`'s files in the folder that this vault's key does not open. For Manage
+    /// devices: after a passphrase change, a device no longer in use leaves a file that the old
+    /// passphrase still opens. Returns false when one could not be deleted.
+    public static func removeLockedFiles(store: SyncStore, device: String, opened: OpenVault) -> Bool {
+        var clean = true
+        for name in store.names() where isDeviceFile(name) && deviceId(in: name) == device {
+            guard let blob = store.read(name, limit: maxSyncFile), !Vault.sealed(with: opened, blob) else { continue }
+            if (try? store.delete(name)) == nil { clean = false }
+        }
+        return clean
+    }
+
+    /// Deletes every device copy in `folder` that this vault's key did not seal. For the private
+    /// folder of Sync over Wi-Fi, which only this app writes: such a copy is from before a
+    /// passphrase change, so the old passphrase still opens it and this vault can no longer read
+    /// it. Each device keeps its own vault and sends its copy again once it uses the new
+    /// passphrase. Returns false when one could not be deleted.
+    public static func deleteOtherKeys(folder: URL, opened: OpenVault) -> Bool {
+        guard !opened.recoveryWrap.isEmpty else { return true }
+        let store = DirectorySyncStore(folder: folder)
+        var clean = true
+        for name in store.names() where isDeviceFile(name) {
+            guard let start = try? firstBytes(of: folder.appendingPathComponent(name),
+                                              count: Vault.sealedPrefix(opened).count) else {
+                clean = false
+                continue
+            }
+            if !Vault.sealed(with: opened, start), (try? store.delete(name)) == nil { clean = false }
+        }
+        return clean
+    }
+
+    private static func firstBytes(of url: URL, count: Int) throws -> [UInt8] {
+        let handle = try FileHandle(forReadingFrom: url)
+        defer { try? handle.close() }
+        return Array(try handle.read(upToCount: count) ?? Data())
     }
 
     /// The keys of a device copy that `secret` opens but this vault's key does not, so this

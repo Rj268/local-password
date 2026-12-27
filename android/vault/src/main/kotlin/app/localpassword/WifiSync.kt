@@ -78,6 +78,10 @@ class WifiCopyStore(val directory: File, private val opened: OpenVault, val devi
 
     private val cache = ConcurrentHashMap<String, Cached>()
     private val writeLock = Any()
+    private var closed = false
+
+    /** Keeps no more copies. An exchange still running when sync stops then saves nothing. */
+    fun close() = synchronized(writeLock) { closed = true }
 
     /** Devices removed with Manage devices, from this device's own copy. */
     @Volatile
@@ -131,6 +135,7 @@ class WifiCopyStore(val directory: File, private val opened: OpenVault, val devi
         val copy = WifiSyncProtocol.acceptCopy(blob, opened, device, current) ?: return false
         if (isForgotten(device, copy.written)) return false
         synchronized(writeLock) {
+            if (closed) return false
             directory.mkdirs()
             DirectorySyncStore(directory).write(FolderSync.fileName(device), blob)
         }
@@ -295,6 +300,7 @@ class WifiSync(
     fun stop() {
         stopped = true
         wake.offer(true)
+        store.close()
         try {
             discovery.stop()
         } catch (_: IOException) {

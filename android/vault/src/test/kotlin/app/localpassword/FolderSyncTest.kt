@@ -158,7 +158,7 @@ class FolderSyncTest {
         assertTrue(File(folder, FolderSync.fileName("a".repeat(16))).isFile)
     }
 
-    private inner class Device(var items: List<SavedPassword>, device: String, val opened: OpenVault, val shared: File = folder) {
+    private inner class Device(var items: List<SavedPassword>, device: String, var opened: OpenVault, val shared: File = folder) {
         var settings = SyncSettings(device = device)
         var last: SyncOutcome? = null
 
@@ -186,6 +186,12 @@ class FolderSyncTest {
         }
 
         fun remove(name: String): SavedPassword = entry(name)!!.also { gone -> items = items - gone }
+
+        /** What the app does with this device's copy when its passphrase changes. */
+        fun changeKey(new: OpenVault) {
+            settings = FolderSync.resealOwnCopy(DirectorySyncStore(shared), settings, opened, new)
+            opened = new
+        }
     }
 
     /** Enough syncs for every change to reach every device. */
@@ -374,6 +380,64 @@ class FolderSyncTest {
         val found = FolderSync.unlockOtherCopy(DirectorySyncStore(folder), a.settings, key, "another passphrase")
         assertTrue(found!!.dek.contentEquals(other.dek))
         assertNull(FolderSync.unlockOtherCopy(DirectorySyncStore(folder), a.settings, key, "wrong passphrase"))
+    }
+
+    @Test
+    fun aLoginRemovedBeforeAPassphraseChangeStaysRemoved() {
+        val old = opened()
+        val start = listOf(login("Email", "email-one"), login("Bank", "bank-one"))
+        val a = Device(start, "a".repeat(16), old)
+        val b = Device(start, "b".repeat(16), old)
+        settle(10, a, b)
+        a.remove("Bank")
+        a.sync(20)
+        // b has not synced since. a changes its passphrase, and b takes the new one over.
+        val changed = opened("changed passphrase")
+        a.changeKey(changed)
+        assertNull(Vault.sameKeyBytes(File(folder, FolderSync.fileName("a".repeat(16))).readBytes(), old))
+        assertEquals(1, a.sync(30).otherPassphrase)
+        b.changeKey(FolderSync.unlockOtherCopy(DirectorySyncStore(folder), b.settings, old, "changed passphrase")!!)
+        settle(40, a, b)
+        for (device in listOf(a, b)) assertEquals(listOf("Email"), device.items.map { it.name })
+        assertEquals(listOf("a".repeat(16), "b".repeat(16)), listOf(a, b).map { it.settings.device })
+        assertEquals(0, a.last!!.otherPassphrase)
+    }
+
+    @Test
+    fun aCopyThatIsNotThisDevicesLastOneIsNotSealedAgain() {
+        val old = opened()
+        val a = Device(listOf(login("Email", "email-one")), "a".repeat(16), old)
+        a.sync(1)
+        val file = File(folder, FolderSync.fileName("a".repeat(16)))
+        val before = file.readBytes()
+        val store = DirectorySyncStore(folder)
+        val changed = opened("changed passphrase")
+        for (settings in listOf(a.settings.copy(written = ""), a.settings.copy(written = "0".repeat(64)), a.settings.copy(device = ""))) {
+            assertEquals(settings, FolderSync.resealOwnCopy(store, settings, old, changed))
+        }
+        assertEquals(a.settings, FolderSync.resealOwnCopy(store, a.settings, changed, changed), "sealed with another key")
+        assertTrue(before.contentEquals(file.readBytes()))
+    }
+
+    @Test
+    fun aFileOnlyTheOldPassphraseOpensIsListedAndCanBeRemoved() {
+        val old = opened()
+        val changed = opened("changed passphrase")
+        Device(listOf(login("Lost", "x")), "d".repeat(16), old).sync(1)
+        val conflicted = File(folder, "local-password-${"d".repeat(16)}.sync-conflict-1.lpsync")
+        File(folder, FolderSync.fileName("d".repeat(16))).copyTo(conflicted)
+        val a = Device(listOf(login("Email", "email-one")), "a".repeat(16), changed)
+        val b = Device(listOf(login("Email", "email-one")), "b".repeat(16), changed)
+        settle(10, a, b)
+        assertEquals(2, a.last!!.otherPassphrase)
+        assertEquals(listOf("d".repeat(16)), a.last!!.locked)
+
+        val store = DirectorySyncStore(folder)
+        assertTrue(FolderSync.removeLockedFiles(store, "b".repeat(16), changed), "a file this vault opens is never removed")
+        assertTrue(FolderSync.removeLockedFiles(store, "d".repeat(16), changed))
+        assertEquals(setOf("a", "b").map { FolderSync.fileName(it.repeat(16)) }.toSet(), store.names().toSet())
+        a.sync(20)
+        assertEquals(emptyList<String>(), a.last!!.locked)
     }
 
     @Test

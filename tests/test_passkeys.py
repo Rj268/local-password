@@ -195,7 +195,7 @@ class PasskeyWindowTests(unittest.TestCase):
         self.environment = patch.dict(os.environ, {"XDG_DATA_HOME": str(Path(self.directory.name))})
         self.environment.start()
         self.window = password_app.PasswordWindow(Gtk, Gdk)
-        self.window.vault_key = b"k"
+        self.window.vault_key = vault_store.VaultKey(b"k", b"", 0, 0, 0)
         self.written: list[list[SavedPassword]] = []
         self.commit = patch.object(self.window, "_commit_vault", side_effect=self.written.append)
         self.commit.start()

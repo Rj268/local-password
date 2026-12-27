@@ -4449,16 +4449,6 @@
         }
       }
     },
-    "Your passwords here are kept and merged with that device's. Afterwards this vault opens only with the other device's passphrase or its recovery key, not the current ones. Face ID unlock turns off until you turn it on again." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tus contraseñas de aquí se conservan y se combinan con las de ese dispositivo. Después, esta bóveda solo se abre con la frase de contraseña o la clave de recuperación del otro dispositivo, no con las actuales. El desbloqueo con Face ID se desactiva hasta que lo vuelvas a activar."
-          }
-        }
-      }
-    },
     "Sync over Wi-Fi" : {
       "localizations" : {
         "es" : {
@@ -6587,6 +6577,106 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "Your passwords here are kept and merged with that device's. Afterwards this vault opens only with the other device's passphrase or its recovery key, not the current ones. The current vault is copied to Backups first. Backups made until now still open with the current passphrase. Face ID unlock turns off until you turn it on again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tus contraseñas de aquí se conservan y se combinan con las de ese dispositivo. Después, esta bóveda solo se abre con la frase de contraseña o la clave de recuperación del otro dispositivo, no con las actuales. Antes se copia la bóveda actual a Copias de seguridad. Las copias de seguridad hechas hasta ahora aún se abren con la frase de contraseña actual. El desbloqueo con Face ID se desactiva hasta que lo vuelvas a activar."
+          }
+        }
+      }
+    },
+    "The app locked before that was done, so your vault did not change. It still opens with the passphrase it had." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La app se bloqueó antes de terminar, así que tu bóveda no cambió. Aún se abre con la frase de contraseña que tenía."
+          }
+        }
+      }
+    },
+    "A sync is still running. Try again in a moment." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún hay una sincronización en curso. Vuelve a intentarlo en un momento."
+          }
+        }
+      }
+    },
+    "Some copies from your other devices could not be deleted, and the old passphrase still opens them. Local Password tries again the next time you unlock." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudieron borrar algunas copias de tus otros dispositivos, y la frase de contraseña anterior aún las abre. Local Password lo intenta otra vez la próxima vez que desbloquees."
+          }
+        }
+      }
+    },
+    "Your other devices sync again once they use the new passphrase: choose Send vault here and Receive vault on each of them." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tus otros dispositivos se sincronizan de nuevo cuando usen la frase de contraseña nueva: elige Enviar bóveda aquí y Recibir bóveda en cada uno de ellos."
+          }
+        }
+      }
+    },
+    "In the sync folder, the old passphrase still opens each other device's file until that device uses the new one. Remove the file of a device you no longer have with Manage devices." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En la carpeta de sincronización, la frase de contraseña anterior aún abre el archivo de cada uno de los otros dispositivos hasta que ese dispositivo use la nueva. Elimina el archivo de un dispositivo que ya no tengas con Administrar dispositivos."
+          }
+        }
+      }
+    },
+    "Uses another passphrase, so its passwords are not read." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa otra frase de contraseña, así que sus contraseñas no se leen."
+          }
+        }
+      }
+    },
+    "Its file in the sync folder opens with another passphrase, such as the one this vault had before. Remove deletes that file. Your passwords here stay. If that device is still in use, it writes its file again the next time it syncs." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Su archivo en la carpeta de sincronización se abre con otra frase de contraseña, como la que tenía antes esta bóveda. Eliminar borra ese archivo. Tus contraseñas de aquí se quedan. Si ese dispositivo aún se usa, vuelve a escribir su archivo la próxima vez que se sincronice."
+          }
+        }
+      }
+    },
+    "%@ was removed: its file is no longer in the sync folder." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se eliminó %@: su archivo ya no está en la carpeta de sincronización."
+          }
+        }
+      }
+    },
+    "Could not delete that device's file. Delete %@ in the sync folder yourself." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo borrar el archivo de ese dispositivo. Borra tú %@ en la carpeta de sincronización."
           }
         }
       }

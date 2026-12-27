@@ -88,15 +88,20 @@ internal class VaultWriter(
     /**
      * Writes a vault with new keys, built by [build] from the latest open items (null
      * when locked). Publishes it unless the open vault changed meanwhile, and returns
-     * it either way so the caller can finish or wipe it.
+     * it either way so the caller can finish or wipe it. [moveCopies] gets the old vault
+     * (null when locked) and the new one once the file is written, before a sync can run.
      */
-    suspend fun rekey(build: (List<SavedPassword>?) -> Pair<ByteArray, OpenVault>): Rekeyed = mutex.withLock {
+    suspend fun rekey(
+        moveCopies: suspend (OpenVault?, OpenVault) -> Unit = { _, _ -> },
+        build: (List<SavedPassword>?) -> Pair<ByteArray, OpenVault>
+    ): Rekeyed = mutex.withLock {
         val before = current()
         val stamps = pendingStamps()
         val base = before?.let { fromFile(it) }
         val (blob, fresh) = withContext(compute) { build(base?.items?.let { withStamps(it, stamps) }) }
         withContext(io) { write(blob) }
         if (base != null) saved(stamps)
+        moveCopies(before, fresh)
         val published = current() === before
         if (published) publish(fresh)
         Rekeyed(fresh, published)

@@ -11,6 +11,7 @@ from datetime import date
 from unittest.mock import patch
 
 import password_app
+from vault_store import VaultKey
 
 TODAY = date(2026, 6, 1)
 
@@ -137,7 +138,7 @@ class SavedListWindowTests(unittest.TestCase):
         self.environment.start()
         password_app.install_styles(Gtk, Gdk)
         self.window = password_app.PasswordWindow(Gtk, Gdk)
-        self.window.vault_key = b"x" * 32
+        self.window.vault_key = VaultKey(b"x" * 32, b"", 0, 0, 0)
         self.window.locked = False
 
     def tearDown(self) -> None:

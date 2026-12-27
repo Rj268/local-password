@@ -2,15 +2,18 @@
 
 from __future__ import annotations
 
+import shutil
 import socket
 import tempfile
 import threading
 import time
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import folder_sync
 import password_app
+import vault_store
 import wifi_sync
 import wifi_sync_protocol as protocol
 from vault_model import SavedPassword
@@ -218,6 +221,38 @@ class WifiSyncTests(unittest.TestCase):
         service.start()
         self.assertEqual(service.problem, "no-network")
         self.assertEqual(service.port, 0)
+
+    def test_an_exchange_still_running_when_sync_stops_saves_nothing(self) -> None:
+        phone = Device(self.root, "phone", self.material, [], "a" * 16)
+        laptop = Device(self.root, "laptop", self.material, [SavedPassword("Mail", "mail-secret")], "b" * 16)
+        laptop.merge(1)
+        blob = (laptop.folder / folder_sync.file_name("b" * 16)).read_bytes()
+        service = self.start(phone, Bus().member())
+        service.stop()
+        self.assertFalse(service.store.take("b" * 16, blob))
+        self.assertEqual(list(phone.folder.iterdir()), [])
+        self.assertTrue(wifi_sync.CopyStore(phone.folder, self.material, "a" * 16).take("b" * 16, blob))
+
+    def test_only_copies_this_vault_opens_are_kept(self) -> None:
+        phone = Device(self.root, "phone", self.material, [SavedPassword("Bank", "bank-secret")], "a" * 16)
+        phone.merge(1)
+        own = phone.folder / folder_sync.file_name("a" * 16)
+        old = Device(self.root, "old", _material(), [SavedPassword("Mail", "mail-secret")], "b" * 16)
+        old.merge(1)
+        with patch.object(wifi_sync, "wifi_folder", return_value=phone.folder):
+            for name in (folder_sync.file_name("b" * 16), ".half-written.tmp"):
+                shutil.copy(old.folder / folder_sync.file_name("b" * 16), phone.folder / name)
+            with patch.object(Path, "unlink", side_effect=PermissionError):
+                self.assertFalse(wifi_sync.drop_other_key_copies(self.material))
+            self.assertTrue(wifi_sync.drop_other_key_copies(self.material))
+            self.assertEqual(list(phone.folder.iterdir()), [own])
+            # A file that cannot be read now is not taken for an old one.
+            with patch.object(vault_store, "open", side_effect=PermissionError, create=True):
+                self.assertFalse(wifi_sync.drop_other_key_copies(_material()))
+            self.assertTrue(own.exists())
+        with patch.object(wifi_sync, "wifi_folder", return_value=self.root / "never-made"):
+            self.assertTrue(wifi_sync.drop_other_key_copies(self.material))
+        self.assertFalse((self.root / "never-made").exists())
 
     def test_stop_wipes_the_key(self) -> None:
         a = Device(self.root, "a", self.material, [], "a" * 16)

@@ -221,6 +221,10 @@ object Vault {
         return openV2Raw(secret, blob)
     }
 
+    /** Whether [blob] starts as every file sealed with this vault's key does. Its contents are not checked. */
+    internal fun sealedWith(opened: OpenVault, blob: ByteArray): Boolean =
+        opened.recoveryWrap.isNotEmpty() && blob.startsWith(sealedPrefix(opened))
+
     internal fun sealedPrefix(opened: OpenVault): ByteArray =
         headerV2(opened.n, opened.r, opened.p, opened.passphraseSalt, opened.recoverySalt) +
             opened.passphraseWrap + opened.recoveryWrap

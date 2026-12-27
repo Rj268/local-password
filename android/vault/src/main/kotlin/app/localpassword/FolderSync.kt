@@ -53,7 +53,9 @@ data class SyncOutcome(
     val conflicts: Int = 0,
     val clamped: Int = 0,
     val kept: Int = 0,
-    val peers: List<PeerDevice> = emptyList()
+    val peers: List<PeerDevice> = emptyList(),
+    /** IDs of the devices whose files another passphrase sealed, for Manage devices. */
+    val locked: List<String> = emptyList()
 )
 
 /** A new device's vault, made from the device copies in a sync folder. */
@@ -94,7 +96,7 @@ class DirectorySyncStore(private val directory: File) : SyncStore {
         }
     }
 
-    override fun write(name: String, blob: ByteArray) {
+    override fun write(name: String, blob: ByteArray): Unit = synchronized(writing) {
         val temporary = File(directory, ".$name.tmp")
         temporary.outputStream().use { stream ->
             stream.write(blob)
@@ -108,6 +110,48 @@ class DirectorySyncStore(private val directory: File) : SyncStore {
 
     override fun delete(name: String) {
         File(directory, name).delete()
+    }
+
+    /**
+     * Deletes every file here that [opened]'s key did not seal. For the private folder of Sync
+     * over Wi-Fi, which only this app writes: such a file is from before a passphrase change, so
+     * the old passphrase still opens it and this vault can no longer read it. Each device keeps
+     * its own vault and sends its copy again once it uses the new passphrase. Returns false when
+     * one could not be deleted.
+     */
+    fun deleteOtherKeys(opened: OpenVault): Boolean = synchronized(writing) {
+        if (opened.recoveryWrap.isEmpty()) return true
+        val files = directory.listFiles().orEmpty().filter { it.isFile }
+        files.count { file ->
+            when (startsLikeThisVault(file, opened)) {
+                true -> false
+                false -> !file.delete()
+                null -> true
+            }
+        } == 0
+    }
+
+    /** Null when the file cannot be read. */
+    private fun startsLikeThisVault(file: File, opened: OpenVault): Boolean? {
+        val start = ByteArray(Vault.sealedPrefix(opened).size)
+        return try {
+            file.inputStream().use { stream ->
+                var have = 0
+                while (have < start.size) {
+                    val got = stream.read(start, have, start.size - have)
+                    if (got < 0) return false
+                    have += got
+                }
+            }
+            Vault.sealedWith(opened, start)
+        } catch (_: java.io.IOException) {
+            null
+        }
+    }
+
+    private companion object {
+        /** A file half written is not recognizable yet, so nothing is deleted meanwhile. */
+        val writing = Any()
     }
 }
 
@@ -143,6 +187,9 @@ object FolderSync {
     fun fileName(device: String): String = "local-password-$device.lpsync"
 
     fun isDeviceFile(name: String): Boolean = FILE_PATTERN.matches(name)
+
+    /** The device ID in a device file's name. */
+    private fun deviceOf(name: String): String = name.removePrefix("local-password-").take(16)
 
     /** True when another device has written its file to the folder, so a new phone can join it. */
     fun hasDeviceFiles(store: SyncStore): Boolean = store.available && store.names().any { isDeviceFile(it) }
@@ -368,7 +415,7 @@ object FolderSync {
 
         val peers = mutableListOf<DeviceCopy>()
         val peerNames = mutableListOf<String>()
-        var otherPassphrase = 0
+        val locked = mutableListOf<String>() // One for each file, so a device can be in it twice.
         var unreadable = 0
         for (name in names) {
             if (!isDeviceFile(name) || name == ownName) continue
@@ -384,7 +431,7 @@ object FolderSync {
                 continue
             }
             if (raw == null) {
-                otherPassphrase++
+                locked += deviceOf(name)
                 continue
             }
             try {
@@ -423,13 +470,14 @@ object FolderSync {
             updated = result.updated,
             removed = result.removed,
             devices = keptPeers.map { it.device }.toSet().size,
-            otherPassphrase = otherPassphrase,
+            otherPassphrase = locked.size,
             unreadable = unreadable,
             wrote = publish,
             conflicts = result.conflicts,
             clamped = result.clamped,
             kept = result.kept,
-            peers = peerDevices(keptPeers)
+            peers = peerDevices(keptPeers),
+            locked = locked.distinct()
         )
     }
 
@@ -509,6 +557,45 @@ object FolderSync {
             peers.size,
             otherPassphrase
         )
+    }
+
+    /**
+     * Seals this device's copy with the vault's new key, and returns the settings to store. For a
+     * passphrase change: the old passphrase then no longer opens the copy, and the next sync still
+     * knows what this device last published, so a login removed here before the change stays
+     * removed. When it cannot be done the settings come back unchanged, and the next sync writes
+     * the copy again from the vault. folder_sync.reseal_own_copy does the same.
+     */
+    fun resealOwnCopy(store: SyncStore, settings: SyncSettings, old: OpenVault, new: OpenVault): SyncSettings {
+        if (settings.device.isEmpty() || settings.written.isEmpty()) return settings
+        val name = fileName(settings.device)
+        val blob = store.read(name, MAX_SYNC_FILE) ?: return settings
+        if (sha256(blob) != settings.written) return settings
+        return try {
+            val raw = Vault.sameKeyBytes(blob, old) ?: return settings
+            val sealed = Vault.sealBytes(new, raw)
+            store.write(name, sealed)
+            settings.copy(written = sha256(sealed))
+        } catch (_: VaultException) {
+            settings
+        } catch (_: java.io.IOException) {
+            settings
+        }
+    }
+
+    /**
+     * Deletes [device]'s files in the folder that this vault's key does not open. For Manage
+     * devices: after a passphrase change, a device no longer in use leaves a file that the old
+     * passphrase still opens. Returns false when one could not be deleted.
+     */
+    fun removeLockedFiles(store: SyncStore, device: String, opened: OpenVault): Boolean {
+        val locked = store.names().filter { name ->
+            isDeviceFile(name) && deviceOf(name) == device &&
+                store.read(name, MAX_SYNC_FILE)?.let { !Vault.sealedWith(opened, it) } == true
+        }
+        for (name in locked) store.delete(name)
+        val left = store.names()
+        return locked.none { it in left }
     }
 
     /** Key material of a device copy that [secret] opens but this vault's key does not. */

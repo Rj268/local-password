@@ -48,6 +48,9 @@
     <string name="unlock_the_vault_before_changing_the">Unlock the vault before changing the passphrase.</string>
     <string name="passphrase_changed_write_down_the_new">Passphrase changed. Write down the new recovery key — the old one no longer works.</string>
     <string name="enable_biometric_unlock_again_in_settings"> Enable biometric unlock again in Settings.</string>
+    <string name="passphrase_changed_wifi_devices">Your other devices sync again once they use the new passphrase: choose Send vault here and Receive vault on each of them.</string>
+    <string name="passphrase_changed_folder_devices">In the sync folder, the old passphrase still opens each other device\'s file until that device uses the new one. Remove the file of a device you no longer have with Manage devices.</string>
+    <string name="passphrase_changed_copies_left">Some copies from your other devices could not be deleted, and the old passphrase still opens them. Local Password tries again the next time you unlock.</string>
     <string name="could_not_rewrite_the_vault_with">Could not rewrite the vault with the new passphrase.</string>
     <string name="removed_undo_to_put_it_back">Removed \"%1$s\". Undo to put it back.</string>
     <string name="could_not_remove_the_saved_password">Could not remove the login.</string>
@@ -288,7 +291,8 @@
     <string name="other_device_passphrase_body">Enter the passphrase or recovery key that the other device uses. It is checked here and not sent anywhere.</string>
     <string name="other_passphrase_did_not_open">That passphrase or recovery key did not open any other device\'s file in the sync folder.</string>
     <string name="use_other_passphrase_confirm_title">Use the other device\'s passphrase on this phone?</string>
-    <string name="use_other_passphrase_confirm_body">Your passwords here are kept and merged with that device\'s. Afterwards this vault opens only with the other device\'s passphrase or its recovery key, not the current ones. Biometric unlock turns off until you enable it again.</string>
+    <string name="use_other_passphrase_confirm_body">Your passwords here are kept and merged with that device\'s. Afterwards this vault opens only with the other device\'s passphrase or its recovery key, not the current ones. The current vault is copied to Backups first. Backups made until now still open with the current passphrase. Biometric unlock turns off until you enable it again.</string>
+    <string name="use_received_passphrase_confirm_body">The passwords were merged. If you changed the passphrase on the other device, choose Continue so that both use the same one and can sync. This vault then opens only with the other device\'s passphrase or its recovery key. The current vault is copied to Backups first. Backups made until now still open with the current passphrase. Biometric unlock turns off until you enable it again.</string>
     <string name="switched_to_other_passphrase">This vault now opens with the other device\'s passphrase and recovery key.</string>
     <plurals name="sync_conflicts">
         <item quantity="one">%1$d entry changed here was also changed or removed on another device. The newer change was kept; a password it replaced is under Previous.</item>
@@ -795,6 +799,10 @@
     <string name="remove_device_title">Remove %1$s?</string>
     <string name="remove_device_body">Its copy is deleted from this device, and your other devices drop it the next time they sync. Your passwords stay. If that device is still in use, it comes back after its next change. To stop a lost device from syncing, change your passphrase.</string>
     <string name="device_removed">%1$s was removed. Your other devices drop it the next time they sync.</string>
+    <string name="device_other_passphrase">Uses another passphrase, so its passwords are not read.</string>
+    <string name="remove_locked_device_body">Its file in the sync folder opens with another passphrase, such as the one this vault had before. Remove deletes that file. Your passwords here stay. If that device is still in use, it writes its file again the next time it syncs.</string>
+    <string name="locked_device_removed">%1$s was removed: its file is no longer in the sync folder.</string>
+    <string name="locked_device_not_removed">Could not delete that device\'s file. Delete %1$s in the sync folder yourself.</string>
     <string name="device_kind_mac" translatable="false">Mac</string>
     <string name="device_kind_iphone" translatable="false">iPhone</string>
     <string name="device_kind_ipad" translatable="false">iPad</string>
