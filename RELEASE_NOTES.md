@@ -59,13 +59,14 @@ Vaults and sync files keep their format until you save a login that has only a w
 - **Edit** saves only what you changed. A password, note or passkey that a sync brings in while the window is open stays, on the phones too. On the computer, a two-factor key that cannot be read no longer stops you from saving other changes.
 - Importing or merging keeps two accounts that share a name and a password but have different usernames: the second is added as "name (imported)". Before, it was dropped, and counted as already saved. Importing the same file again adds no more copies.
 - Android opens vaults with long names or notes that contain emoji. It counted an emoji as two characters, so notes that fit on the computer or iPhone could keep the whole vault from opening. A field that is over a limit no longer keeps a vault closed on any device.
-- Android: when the app locks just as a passphrase change begins, nothing changes and the app says so. Before, the change went on with the list from when the current passphrase was typed, so a login that autofill or a sync had saved since then could be lost.
+- Android: when the app locks just as a passphrase change begins, no login is lost. Before, the change went on with the list from when the current passphrase was typed, so a login that autofill or a sync had saved since then could be lost.
 - An import, a merge or **Use the other device's passphrase** stops with a message when the vault cannot be copied to **Backups** first, for example on a full disk. So does **Restore** on the iPhone. Before, some of them went on without a copy and did not say so.
 - iPhone: AutoFill shows the website each login is saved for, and a warning above the logins of other sites, as Android does.
 - iPhone: two logins whose names differ only in how an accent is stored are both kept when the vault opens. A password that differs only in that way counts as a new password, as on the other apps.
 - iPhone: the password-health line above the logins no longer loses part of a letter when it takes two lines.
 - Desktop: when the disk is full, sync no longer replaces this computer's copy with a cut-off one and says that it worked. The last copy stays, and sync says that it failed.
 - **Send vault** on the computer and Android stays open when a device drops off the network in the middle of an exchange. On the computer, **Sync over Wi-Fi** keeps running too: before, one dropped connection could stop it until the next start.
+- iPhone: a device that drops its connection at the wrong moment no longer closes the app during **Send vault** or **Sync over Wi-Fi**.
 - Desktop: a damaged settings file no longer stops the app from starting. Only the settings that cannot be read go back to their defaults.
 - Windows: **Settings → Apps → Installed apps** shows the version you have. It said 1.32.0 for every version since.
 - Importing a CSV file keeps each password exactly as the file has it. Before, spaces at its start or end were dropped, so the saved password did not work.
