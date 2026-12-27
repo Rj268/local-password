@@ -7,7 +7,7 @@ on:
     tags: ['v*']
     paths:
       - '.github/workflows/macos-intel-monterey.yml'
-      - 'packaging/macos/intel-monterey.yml'
+      - 'packaging/macos/intel-monterey.*'
 
 permissions:
   contents: read

@@ -86,14 +86,17 @@ without this switch.
 2. In Chrome, Chromium, Brave or Edge, turn on developer mode on the extensions
    page, choose **Load unpacked** and select `dist/extensions/chromium`. Its
    manifest carries a public key, so the ID is always
-   `cnkniohdnbolmkjadoefbbbpdbbajdip`, the one the app registers. The store
-   ZIPs leave the key out; each store assigns its own ID, which goes in
-   `CHROMIUM_STORE_IDS` in `browser_setup.py`. The Chrome Web Store ID is
+   `cnkniohdnbolmkjadoefbbbpdbbajdip`. Only an app that runs from source
+   (`python password_app.py`) or `register_host.py` below allows it; an
+   installed app allows only the store's extension. The store ZIPs leave the
+   key out; each store assigns its own ID, which goes in `CHROMIUM_STORE_IDS`
+   in `browser_setup.py`. The Chrome Web Store ID is
    `dmadlnapjlnlelfkemhlpomgnifffjkl`.
 3. In Firefox, use `about:debugging`, **This Firefox**, **Load Temporary
    Add-on**, and select `dist/extensions/firefox/manifest.json`. Temporary
    loading ends on browser restart. The ID is `browser@localpassword.app`.
-4. Set up browser fill from the app's Settings, or from the command line:
+4. Set up browser fill from the Settings of the app you started from source, or
+   from the command line:
 
 ```text
 python extensions/register_host.py --browser chrome

@@ -21,6 +21,7 @@ import store_package
 NAME = "app.localpassword.browser"
 FIREFOX_ID = "browser@localpassword.app"
 # The development build's ID, fixed by the public key extensions/build.py puts in its manifest.
+# Only an app that runs from source allows it.
 CHROMIUM_DEVELOPMENT_ID = "cnkniohdnbolmkjadoefbbbpdbbajdip"
 # IDs the Chrome Web Store and Edge Add-ons assign. Chrome, Brave and Edge users who
 # install from the Chrome Web Store get the first. Add an Edge Add-ons ID if one is made.
@@ -29,6 +30,7 @@ CHROMIUM_STORE_IDS: tuple[str, ...] = ("dmadlnapjlnlelfkemhlpomgnifffjkl",)
 HOST_NAMES = {"win32": "LocalPasswordBrowser.exe"}
 DEFAULT_HOST_NAME = "LocalPasswordBrowser"
 LINUX_HOST = Path("/usr/lib/local-password/local-password-browser-host")
+LINUX_APP = "/usr/share/local-password"
 
 
 @dataclass(frozen=True)
@@ -84,8 +86,15 @@ class Places:
         )
 
 
+def runs_from_source() -> bool:
+    """False for every packaged copy of the app: a PyInstaller build or the Linux package."""
+    return not getattr(sys, "frozen", False) and not str(Path(__file__).resolve().parent).startswith(LINUX_APP)
+
+
 def extension_ids(browser: Browser) -> list[str]:
-    return [FIREFOX_ID] if browser.firefox else [CHROMIUM_DEVELOPMENT_ID, *CHROMIUM_STORE_IDS]
+    if browser.firefox:
+        return [FIREFOX_ID]
+    return [*CHROMIUM_STORE_IDS, *([CHROMIUM_DEVELOPMENT_ID] if runs_from_source() else [])]
 
 
 def valid_chromium_id(value: str) -> bool:
@@ -188,7 +197,7 @@ def bundled_host(*, frozen: bool | None = None, executable: str | None = None) -
         candidates.append(Path(executable).resolve().parent / name)
     else:
         here = Path(__file__).resolve().parent
-        if str(here).startswith("/usr/share/local-password"):
+        if str(here).startswith(LINUX_APP):
             candidates.append(LINUX_HOST)
         # A host built from source with python3 extensions/build_native_host.py.
         candidates.append(here / "dist" / "browser-host" / "LocalPasswordBrowser" / name)

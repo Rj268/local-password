@@ -226,6 +226,9 @@ class ReleasePipelineTests(unittest.TestCase):
         for package in listed:
             self.assertIn(re.split("[<>=]", package)[0], names)
         self.assertIn("schedule", triggers("conda-lock.yml"))
+        # A new lock is built with, too.
+        self.assertIn("packaging/macos/intel-monterey.*", triggers("macos-intel-monterey.yml")["push"]["paths"])
+        self.assertIn("packaging/macos/**", triggers("macos-dmg.yml")["pull_request"]["paths"])
 
     def test_the_conda_lock_keeps_the_order_and_refuses_other_channels(self) -> None:
         package = {"name": "python", "url": lock_conda_packages.CHANNEL + "osx-64/python-3.12.16-0.conda", "sha256": "0" * 64}

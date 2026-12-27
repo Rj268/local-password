@@ -148,11 +148,17 @@ def export_cases() -> list[dict]:
                           "last_used": ""}]}),
         SavedPassword("Mail", "pw-1", extras={"totp": "otpauth://totp/?secret=JBSWY3DPEHPK3PXP&digits=8"},
                       archived=True),
+        # A passkey needs only its ID, website, algorithm and key (passkeys.is_valid).
+        SavedPassword("No user handle", "", url="https://bare.example.com",
+                      created="2026-01-01T00:00:00Z", modified="2026-01-01T00:00:00Z",
+                      extras={passkeys.PASSKEYS_KEY: [{
+                          "credential_id": "Y3JlZC00", "rp_id": "bare.example.com",
+                          "algorithm": passkeys.ES256, "private_key": key}]}),
     ]
     out = cx.export_header(entries, b"local-account-01", NOW)
     back = cx.read_exchange(json.dumps(out), NOW)
     return [{
-        "name": "every entry, archived ones too, with passkeys and two-step codes",
+        "name": "every entry, archived ones too, with passkeys and two-step codes, also a passkey without a user handle",
         "account_id": cx.b64url(b"local-account-01"),
         "entries": [{**entry_json(e), "archived": e.archived} for e in entries],
         "header": out,

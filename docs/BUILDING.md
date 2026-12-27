@@ -182,7 +182,7 @@ The script also rewrites the matching `<queries>` block in `AndroidManifest.xml`
 
 ## Store packages and website
 
-- `python3 extensions/build.py` writes the unpacked extension folders and development ZIPs to `dist/extensions/`, and store ZIPs to `dist/extensions/store/`. They are identical except that the development Chromium manifest carries a public key, which fixes its ID to the one **Settings → Browser fill** allows. Pass `--output DIR` to build elsewhere. The version is the app's `APP_VERSION`, so each release bumps both.
+- `python3 extensions/build.py` writes the unpacked extension folders and development ZIPs to `dist/extensions/`, and store ZIPs to `dist/extensions/store/`. They are identical except that the development Chromium manifest carries a public key, which fixes its ID to the one that `password_app.py` and `extensions/register_host.py` allow when they run from source. An installed app allows only the store's extension. Pass `--output DIR` to build elsewhere. The version is the app's `APP_VERSION`, so each release bumps both.
 - `site/` is the static project website (English and Spanish). Preview it with `python3 -m http.server 8000 --bind 127.0.0.1 --directory site`.
 - `tests/test_store_packages.py` and `tests/test_site.py` run with the desktop tests and check package contents, store length limits, store image sizes, and that the site loads only its own files.
 - Store screenshots and the Play feature graphic are committed; [STORE_LISTINGS.md](STORE_LISTINGS.md) says how they were made and how to redo them.

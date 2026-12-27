@@ -111,7 +111,7 @@ object CredentialExchange {
                     .put("rpId", passkey.getString("rp_id"))
                     .put("username", passkey.optString("user_name", ""))
                     .put("userDisplayName", passkey.optString("user_display_name", ""))
-                    .put("userHandle", passkey.getString("user_handle"))
+                    .put("userHandle", passkey.optString("user_handle", ""))
                     .put("key", passkey.getString("private_key"))
             )
         }

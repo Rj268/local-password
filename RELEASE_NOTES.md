@@ -38,6 +38,7 @@ Vaults and sync files keep their format until you save a login that has only a w
 - The strength check knows about 40,000 common passwords, names, places, and English and Spanish words. Before, a passphrase such as `Christopher1985` or `California2023` counted as **Strong**. If yours is a name, a place or a single word with a year, choose a new one with **Change passphrase**: a passphrase you already have is not checked again. **Needs attention** also marks saved passwords like these.
 - A website can no longer find out that this vault has a passkey for it unless you agree: the computer app asks first. A website that lists the passkeys of another site learns nothing, on the phones too.
 - Linux: the app goes on locking together with the screen. Before, one slow answer from the desktop (0.3 seconds) turned that off until the next start, and only the inactivity lock was left.
+- **Settings → Browser fill** allows only the extension from the Chrome Web Store or Firefox Add-ons. Before, it also allowed the one developers build themselves. To drop that one on a computer already set up, choose **Set up browser fill** again.
 - International website addresses are compared as browsers do. A login saved for `straße.example` is offered there, and no longer on `strasse.example`, which is another site. The iPhone already did this.
 
 ### Fixes
@@ -70,6 +71,8 @@ Vaults and sync files keep their format until you save a login that has only a w
 
 - Sync files say when each field of a login changed (`docs/VAULT_FORMAT.md`). Older versions ignore the new fields. `sync_vectors.json` and `sync_random_vectors.json` have the cases that the desktop, Android and iPhone merges all pass.
 - `common_words.txt` has the words for the strength check, the same in every app. `tools/make_common_words.py` makes it, and `common_words.LICENSE.txt` names its sources.
+- The Windows, Intel Mac and Android builds use only downloaded files whose SHA-256 is listed in the repository, and a workflow offers the new list when one is out of date (`docs/RELEASING.md`, **Keeping dependencies current**). The Mac icon is made with macOS's own tools instead of Pillow.
+- Jobs that GitHub had no free Mac for are started again by themselves.
 - `ios/App/LocalPasswordTests` runs the iPhone app's own code in the Simulator, next to the walkthrough (`docs/IOS.md`).
 - The Windows, Intel Mac and Android builds use only downloaded files whose SHA-256 is listed in the repository, and a workflow offers the new list when one is out of date (`docs/RELEASING.md`, **Keeping dependencies current**). The Mac icon is made with macOS's own tools instead of Pillow.
 - Jobs that GitHub had no free Mac for are started again by themselves.
