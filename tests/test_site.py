@@ -219,15 +219,14 @@ class SiteTests(unittest.TestCase):
     def test_each_screenshot_opens_over_the_page_with_a_way_back(self) -> None:
         for lang, page in self.pages.items():
             ids = {tag.get("id") for tag in page.all("div") + page.all("figure")}
-            self.assertIn("shots", ids)
             shots = [a for a in page.all("a") if a.get("class", "").split()[:1] in (["desk"], ["phone"])]
-            self.assertEqual(len(shots), 3, lang)
-            for anchor in shots:
-                with self.subTest(lang=lang, href=anchor["href"]):
-                    self.assertRegex(anchor["href"], r"^#view-(desk|left|right)$")
-                    self.assertIn(anchor["href"][1:], ids)
-            closes = [a for a in page.all("a") if a.get("class") == "lb-close"]
-            self.assertEqual([a["href"] for a in closes], ["#shots"] * 3, lang)
+            self.assertEqual([a["href"] for a in shots],
+                             ["#view-vault", "#view-login", "#view-create", "#view-fill", "#view-android", "#view-iphone"], lang)
+            self.assertTrue({a["href"][1:] for a in shots} <= ids, lang)
+            # Closing goes back to the picture it came from.
+            closes = [a["href"] for a in page.all("a") if a.get("class") == "lb-close"]
+            self.assertEqual(closes, ["#shots", "#shots", "#shot-create", "#shot-fill", "#shot-sync", "#shot-sync"], lang)
+            self.assertTrue({href[1:] for href in closes} <= ids, lang)
 
     def test_donations_go_to_one_real_paypal_page_bitcoin_and_lightning_address(self) -> None:
         found = {}

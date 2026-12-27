@@ -25,8 +25,8 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://localpassword.org/es/og.png">
 <meta name="twitter:image:alt" content="Logotipo de Local Password y el texto: Una bóveda cifrada en tu dispositivo. Sin cuenta, sin rastreo, sin anuncios.">
-<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#151f1c" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#0e4f3c" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f5341" media="(prefers-color-scheme: dark)">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -53,9 +53,9 @@
     "https://apps.apple.com/app/id6846853502"
   ],
   "screenshot": [
-    "https://localpassword.org/shots/android-vault-es.jpg",
-    "https://localpassword.org/shots/android-generator-es.jpg",
-    "https://localpassword.org/shots/browser-fill-approval.jpg"
+    "https://localpassword.org/shots/desktop-vault-es.jpg",
+    "https://localpassword.org/shots/iphone-vault-es.jpg",
+    "https://localpassword.org/shots/android-vault-es.jpg"
   ],
   "image": "https://localpassword.org/es/og.png"
 }
@@ -64,7 +64,7 @@
 <link rel="icon" href="../favicon-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
 <link rel="manifest" href="site.webmanifest">
-<link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="../style.css?v=2">
 </head>
 <body id="top">
 <a class="skip" href="#main">Ir al contenido</a>
@@ -86,26 +86,26 @@
 <main id="main">
 <div class="hero">
   <div class="wrap">
-    <div>
-      <h1>Tus contraseñas, en tus dispositivos. En ningún otro lugar.</h1>
+    <div class="pitch">
+      <h1>Tus contraseñas, en&nbsp;tus dispositivos. En&nbsp;ningún otro lugar.</h1>
+      <div>
       <p class="lead">Local Password genera contraseñas seguras y guarda tus inicios de sesión en una bóveda cifrada en tu computadora y tu teléfono. No hay que crear una cuenta, no hay servidor de Local Password y no hay rastreo.</p>
       <div class="actions">
         <a class="button primary" href="#download">Descargar</a>
         <a class="button secondary" href="#security">Cómo te protege</a>
       </div>
-      <p class="fine">Gratis y de código abierto con licencia MIT. Para Windows, macOS, Linux, Android y iPhone, en español e inglés. Las apps para Mac están firmadas y notarizadas por Apple. La descarga para Windows todavía no está firmada, así que Windows muestra una advertencia la primera vez que la abres; su tarjeta de descarga dice qué hacer.</p>
+      <p class="fine">Gratis y de código abierto con licencia MIT. Para Windows, macOS, Linux, Android y iPhone, en español e inglés.</p>
+      </div>
     </div>
     <figure class="shots" id="shots">
       <div class="stage">
-        <a class="desk" href="#view-desk"><picture><source srcset="../shots/browser-fill-approval.webp" type="image/webp"><img src="../shots/browser-fill-approval.jpg" width="1280" height="800" alt="La app de escritorio Local Password pregunta qué inicio de sesión guardado rellenar en accounts.example.test en el navegador, con los botones Cancel y Fill selected login (captura en inglés)"></picture><span class="sr"> (abre la captura a tamaño completo)</span></a>
-        <a class="phone left" href="#view-left"><picture><source srcset="../shots/android-generator-es.webp" type="image/webp"><img src="../shots/android-generator-es.jpg" width="540" height="960" alt="Local Password en Android: la pantalla Crear con una contraseña generada calificada como fuerte"></picture><span class="sr"> (abre la captura a tamaño completo)</span></a>
-        <a class="phone right" href="#view-right"><picture><source srcset="../shots/android-vault-es.webp" type="image/webp"><img src="../shots/android-vault-es.jpg" width="540" height="960" alt="Local Password en Android: la lista de la bóveda con entradas de ejemplo"></picture><span class="sr"> (abre la captura a tamaño completo)</span></a>
+        <a class="desk" href="#view-vault"><picture><source srcset="../shots/desktop-vault-es.webp" type="image/webp"><img src="../shots/desktop-vault-es.jpg" width="1800" height="1125" alt="La bóveda de Local Password en una computadora: una lista de inicios de sesión de ejemplo a la izquierda y, al lado, el de Correo abierto con los botones Copiar contraseña, Mostrar y Editar"></picture><span class="sr"> (abre la captura a tamaño completo)</span></a>
+        <a class="phone" href="#view-login"><picture><source srcset="../shots/iphone-login-es.webp" type="image/webp"><img src="../shots/iphone-login-es.jpg" width="640" height="1391" alt="Local Password en iPhone: un inicio de sesión de correo de ejemplo abierto, con su usuario, la contraseña oculta, su fuerza y el sitio web"></picture><span class="sr"> (abre la captura a tamaño completo)</span></a>
       </div>
-      <figcaption>Las apps reales, con entradas de ejemplo: el relleno en el navegador esperando tu aprobación en la app de escritorio (en inglés), y el generador de contraseñas y la bóveda en Android.</figcaption>
+      <figcaption>Las apps reales, con inicios de sesión de ejemplo: la bóveda en una computadora y un inicio de sesión abierto en un iPhone.</figcaption>
     </figure>
-      <div class="lightbox" id="view-desk" role="group" aria-label="Captura a tamaño completo"><a class="lb-backdrop" href="#shots" tabindex="-1" aria-hidden="true"></a><picture><source srcset="../shots/browser-fill-approval.webp" type="image/webp"><img loading="lazy" src="../shots/browser-fill-approval.jpg" width="1280" height="800" alt="La app de escritorio Local Password pregunta qué inicio de sesión guardado rellenar en accounts.example.test en el navegador, con los botones Cancel y Fill selected login (captura en inglés)"></picture><a class="lb-close" href="#shots">✕ Cerrar<span class="sr"> la captura</span></a></div>
-      <div class="lightbox" id="view-left" role="group" aria-label="Captura a tamaño completo"><a class="lb-backdrop" href="#shots" tabindex="-1" aria-hidden="true"></a><picture><source srcset="../shots/android-generator-es.webp" type="image/webp"><img loading="lazy" src="../shots/android-generator-es.jpg" width="540" height="960" alt="Local Password en Android: la pantalla Crear con una contraseña generada calificada como fuerte"></picture><a class="lb-close" href="#shots">✕ Cerrar<span class="sr"> la captura</span></a></div>
-      <div class="lightbox" id="view-right" role="group" aria-label="Captura a tamaño completo"><a class="lb-backdrop" href="#shots" tabindex="-1" aria-hidden="true"></a><picture><source srcset="../shots/android-vault-es.webp" type="image/webp"><img loading="lazy" src="../shots/android-vault-es.jpg" width="540" height="960" alt="Local Password en Android: la lista de la bóveda con entradas de ejemplo"></picture><a class="lb-close" href="#shots">✕ Cerrar<span class="sr"> la captura</span></a></div>
+    <div class="lightbox" id="view-vault" role="group" aria-label="Captura a tamaño completo"><a class="lb-backdrop" href="#shots" tabindex="-1" aria-hidden="true"></a><picture><source srcset="../shots/desktop-vault-es.webp" type="image/webp"><img loading="lazy" src="../shots/desktop-vault-es.jpg" width="1800" height="1125" alt="La bóveda de Local Password en una computadora: una lista de inicios de sesión de ejemplo a la izquierda y, al lado, el de Correo abierto con los botones Copiar contraseña, Mostrar y Editar"></picture><a class="lb-close" href="#shots">✕ Cerrar<span class="sr"> la captura</span></a></div>
+    <div class="lightbox" id="view-login" role="group" aria-label="Captura a tamaño completo"><a class="lb-backdrop" href="#shots" tabindex="-1" aria-hidden="true"></a><picture><source srcset="../shots/iphone-login-es.webp" type="image/webp"><img loading="lazy" src="../shots/iphone-login-es.jpg" width="640" height="1391" alt="Local Password en iPhone: un inicio de sesión de correo de ejemplo abierto, con su usuario, la contraseña oculta, su fuerza y el sitio web"></picture><a class="lb-close" href="#shots">✕ Cerrar<span class="sr"> la captura</span></a></div>
   </div>
 </div>
 
@@ -113,16 +113,34 @@
   <div class="wrap">
     <h2 id="features-title">Qué hace</h2>
     <p class="intro">Todo funciona sin conexión. La bóveda se abre con tu frase de contraseña o con la clave de recuperación que anotas al crearla.</p>
-    <div class="cards">
-      <div class="card"><h3>Contraseñas seguras</h3><p>Contraseñas de caracteres o frases de contraseña con palabras, con la longitud y los caracteres que elijas y una estimación honesta de su fuerza.</p></div>
-      <div class="card"><h3>Una bóveda cifrada</h3><p>Usuarios, sitios web, notas, categorías, claves de verificación en dos pasos (TOTP) e historial de contraseñas, con búsqueda, favoritos y archivo.</p></div>
-      <div class="card"><h3>Salud de las contraseñas</h3><p>Revisiones locales de contraseñas débiles, repetidas y antiguas. Una revisión opcional de filtraciones envía solo un prefijo corto del hash.</p></div>
-      <div class="card"><h3>Autocompletar en tu teléfono</h3><p>Rellena inicios de sesión en apps y sitios web en Android y iPhone. Desbloqueas y eliges la entrada antes de que se rellene nada.</p></div>
-      <div class="card"><h3>Relleno en el navegador</h3><p>Una extensión para Chrome, Edge, Brave y Firefox, y para Safari 18.4 o posterior en un Mac, rellena el inicio de sesión que apruebas en la app de escritorio, que la configura en un paso. Nunca envía el formulario.</p></div>
-      <div class="card"><h3>Sincronización por Wi-Fi o carpeta</h3><p>Los dispositivos que comparten una bóveda se mantienen al día en tu Wi-Fi de casa, sin otra app y sin internet. O elige en cada uno una carpeta que Syncthing, Dropbox o una app similar comparta. Un dispositivo nuevo se une con un código de 6 dígitos o tu frase de contraseña.</p></div>
-      <div class="card"><h3>Desbloqueo con huella o rostro</h3><p>Touch ID en un Mac, Windows Hello en Windows, huella o rostro en Android, y Face ID o Touch ID en el iPhone, si lo activas. Tu frase de contraseña sigue funcionando y nada sale del dispositivo.</p></div>
-      <div class="card"><h3>Copias y transferencias</h3><p>Copias de seguridad cifradas automáticas, exportación cifrada y transferencia por Wi-Fi de la bóveda cifrada a otro dispositivo.</p></div>
-      <div class="card"><h3>Fácil de cambiar</h3><p>Importa el archivo CSV que exporta tu gestor de contraseñas actual, y la bóveda se crea con esas entradas.</p></div>
+    <div class="groups">
+      <div class="group">
+        <div class="says">
+        <h3>Crear y guardar</h3>
+        <div><h4>Contraseñas seguras</h4><p>Contraseñas de caracteres o frases de contraseña con palabras, con la longitud y los caracteres que elijas y una estimación honesta de su fuerza.</p></div>
+        <div><h4>Una bóveda cifrada</h4><p>Usuarios, sitios web, notas, categorías, claves de verificación en dos pasos (TOTP) e historial de contraseñas, con búsqueda, favoritos y archivo.</p></div>
+        <div><h4>Salud de las contraseñas</h4><p>Revisiones locales de contraseñas débiles, repetidas y antiguas. Una revisión opcional de filtraciones envía solo un prefijo corto del hash.</p></div>
+        </div>
+        <figure class="screen" id="shot-create"><a class="desk" href="#view-create"><picture><source srcset="../shots/desktop-create-es.webp" type="image/webp"><img loading="lazy" src="../shots/desktop-create-es.jpg" width="1600" height="1000" alt="La página Crear en una computadora: una contraseña generada junto a su fuerza, su longitud y las opciones de caracteres"></picture><span class="sr"> (abre la captura a tamaño completo)</span></a></figure><div class="lightbox" id="view-create" role="group" aria-label="Captura a tamaño completo"><a class="lb-backdrop" href="#shot-create" tabindex="-1" aria-hidden="true"></a><picture><source srcset="../shots/desktop-create-es.webp" type="image/webp"><img loading="lazy" src="../shots/desktop-create-es.jpg" width="1600" height="1000" alt="La página Crear en una computadora: una contraseña generada junto a su fuerza, su longitud y las opciones de caracteres"></picture><a class="lb-close" href="#shot-create">✕ Cerrar<span class="sr"> la captura</span></a></div>
+      </div>
+      <div class="group">
+        <div class="says">
+        <h3>Desbloquear y rellenar</h3>
+        <div><h4>Desbloqueo con huella o rostro</h4><p>Touch ID en un Mac, Windows Hello en Windows, huella o rostro en Android, y Face ID o Touch ID en el iPhone, si lo activas. Tu frase de contraseña sigue funcionando y nada sale del dispositivo.</p></div>
+        <div><h4>Autocompletar en tu teléfono</h4><p>Rellena inicios de sesión en apps y sitios web en Android y iPhone. Desbloqueas y eliges la entrada antes de que se rellene nada.</p></div>
+        <div><h4>Relleno en el navegador</h4><p>Una extensión para Chrome, Edge, Brave y Firefox, y para Safari 18.4 o posterior en un Mac, rellena el inicio de sesión que apruebas en la app de escritorio, que la configura en un paso. Nunca envía el formulario.</p></div>
+        </div>
+        <figure class="screen" id="shot-fill"><a class="desk" href="#view-fill"><picture><source srcset="../shots/browser-fill-approval.webp" type="image/webp"><img loading="lazy" src="../shots/browser-fill-approval.jpg" width="1280" height="800" alt="La app de escritorio de Local Password pregunta qué inicio de sesión rellenar en accounts.example.test en el navegador, con los botones Cancel y Fill selected login"></picture><span class="sr"> (abre la captura a tamaño completo)</span></a><figcaption>No se rellena nada hasta que eliges el inicio de sesión en la app de escritorio (captura en inglés).</figcaption></figure><div class="lightbox" id="view-fill" role="group" aria-label="Captura a tamaño completo"><a class="lb-backdrop" href="#shot-fill" tabindex="-1" aria-hidden="true"></a><picture><source srcset="../shots/browser-fill-approval.webp" type="image/webp"><img loading="lazy" src="../shots/browser-fill-approval.jpg" width="1280" height="800" alt="La app de escritorio de Local Password pregunta qué inicio de sesión rellenar en accounts.example.test en el navegador, con los botones Cancel y Fill selected login"></picture><a class="lb-close" href="#shot-fill">✕ Cerrar<span class="sr"> la captura</span></a></div>
+      </div>
+      <div class="group">
+        <div class="says">
+        <h3>Sincronizar y mover</h3>
+        <div><h4>Sincronización por Wi-Fi o carpeta</h4><p>Los dispositivos que comparten una bóveda se mantienen al día en tu Wi-Fi de casa, sin otra app y sin internet. O elige en cada uno una carpeta que Syncthing, Dropbox o una app similar comparta. Un dispositivo nuevo se une con un código de 6 dígitos o tu frase de contraseña.</p></div>
+        <div><h4>Copias y transferencias</h4><p>Copias de seguridad cifradas automáticas, exportación cifrada y transferencia por Wi-Fi de la bóveda cifrada a otro dispositivo.</p></div>
+        <div><h4>Fácil de cambiar</h4><p>Importa el archivo CSV que exporta tu gestor de contraseñas actual, y la bóveda se crea con esas entradas.</p></div>
+        </div>
+        <figure class="screen pair" id="shot-sync"><div><a class="phone" href="#view-android"><picture><source srcset="../shots/android-vault-es.webp" type="image/webp"><img loading="lazy" src="../shots/android-vault-es.jpg" width="540" height="960" alt="Local Password en Android: la lista de la bóveda con entradas de ejemplo"></picture><span class="sr"> (abre la captura a tamaño completo)</span></a><a class="phone" href="#view-iphone"><picture><source srcset="../shots/iphone-vault-es.webp" type="image/webp"><img loading="lazy" src="../shots/iphone-vault-es.jpg" width="640" height="1391" alt="Local Password en iPhone: la lista de la bóveda con entradas de ejemplo del mismo tipo"></picture><span class="sr"> (abre la captura a tamaño completo)</span></a></div><figcaption>La misma bóveda en un teléfono Android y en un iPhone.</figcaption></figure><div class="lightbox" id="view-android" role="group" aria-label="Captura a tamaño completo"><a class="lb-backdrop" href="#shot-sync" tabindex="-1" aria-hidden="true"></a><picture><source srcset="../shots/android-vault-es.webp" type="image/webp"><img loading="lazy" src="../shots/android-vault-es.jpg" width="540" height="960" alt="Local Password en Android: la lista de la bóveda con entradas de ejemplo"></picture><a class="lb-close" href="#shot-sync">✕ Cerrar<span class="sr"> la captura</span></a></div><div class="lightbox" id="view-iphone" role="group" aria-label="Captura a tamaño completo"><a class="lb-backdrop" href="#shot-sync" tabindex="-1" aria-hidden="true"></a><picture><source srcset="../shots/iphone-vault-es.webp" type="image/webp"><img loading="lazy" src="../shots/iphone-vault-es.jpg" width="640" height="1391" alt="Local Password en iPhone: la lista de la bóveda con entradas de ejemplo del mismo tipo"></picture><a class="lb-close" href="#shot-sync">✕ Cerrar<span class="sr"> la captura</span></a></div>
+      </div>
     </div>
   </div>
 </section>
@@ -159,7 +177,7 @@
     <h2 id="security-title">Modelo de seguridad</h2>
     <p class="intro">Qué protege Local Password y qué no puede proteger. Las notas completas, en inglés, están en <a href="https://github.com/Rj268/local-password/blob/main/SECURITY.md" target="_blank" rel="noopener">SECURITY.md<span class="sr"> (se abre en una pestaña nueva)</span></a>.</p>
     <div class="model">
-      <div class="card">
+      <div>
         <h3>Qué está protegido</h3>
         <ul>
           <li>La bóveda se cifra con AES-GCM, que además detecta manipulaciones. Tu frase de contraseña o tu clave de recuperación pasan por scrypt antes de poder abrirla, lo que hace lento adivinarlas.</li>
@@ -169,7 +187,7 @@
           <li>El relleno en el navegador busca el sitio HTTPS y el puerto guardados, necesita tu aprobación en la app de escritorio y nunca envía el formulario.</li>
         </ul>
       </div>
-      <div class="card">
+      <div>
         <h3>Qué no está garantizado</h3>
         <ul>
           <li>Si pierdes la frase de contraseña y la clave de recuperación, la bóveda no se puede abrir. No hay puerta trasera ni restablecimiento.</li>
@@ -186,29 +204,35 @@
 
 <section id="download" aria-labelledby="download-title">
   <div class="wrap">
-    <h2 id="download-title">Descargar</h2>
-    <p class="intro">La versión actual es la 1.39.0. La app para iPhone viene de App Store. Los demás botones de descarga obtienen un archivo directamente de la versión en GitHub; compruébalo con <a href="https://github.com/Rj268/local-password/releases/download/v1.39.0/SHA256SUMS.txt" target="_blank" rel="noopener">SHA256SUMS.txt<span class="sr"> (se abre en una pestaña nueva)</span></a> o con su atestación de compilación (<a href="https://github.com/Rj268/local-password/blob/main/SECURITY.md#checking-a-download" target="_blank" rel="noopener">cómo<span class="sr"> (se abre en una pestaña nueva)</span></a>, en inglés).</p>
-    <div class="platforms">
-      <div class="card dl"><h3>Windows</h3><p class="req">Windows de 64 bits</p><p class="get"><a class="button primary" href="https://github.com/Rj268/local-password/releases/download/v1.39.0/LocalPassword-windows.zip">Descargar (.zip)</a></p><div class="how"><p class="warn"><strong>Verás una advertencia.</strong> Esta versión todavía no está firmada, así que Windows puede decir «Windows protegió su PC». Elige <strong>Más información</strong> y luego <strong>Ejecutar de todas formas</strong>.</p><p>Extrae todo el ZIP y ejecuta <strong>Install Local Password</strong>.</p></div></div>
-      <div class="card dl"><h3>macOS</h3><p class="req">macOS 15 o posterior</p><p class="get"><a class="button primary" href="https://github.com/Rj268/local-password/releases/download/v1.39.0/LocalPassword-1.39.0-macos15-arm64.dmg">Apple silicon</a><a class="button secondary" href="https://github.com/Rj268/local-password/releases/download/v1.39.0/LocalPassword-1.39.0-macos15-x86_64.dmg">Intel</a></p><div class="how"><p>Firmada y notarizada por Apple. Abre el DMG y arrastra la app a Aplicaciones. En Mac Intel más antiguos, prueba la <a href="https://github.com/Rj268/local-password/releases/download/v1.39.0/LocalPassword-1.39.0-macos12-x86_64.dmg">versión experimental para macOS 12</a>.</p></div></div>
-      <div class="card dl"><h3>Linux</h3><p class="req">Linux de 64 bits</p><p class="get"><a class="button primary" href="https://github.com/Rj268/local-password/releases/download/v1.39.0/local-password_1.39.0_all.deb">Ubuntu (.deb)</a><a class="button secondary" href="https://github.com/Rj268/local-password/releases/download/v1.39.0/LocalPassword-1.39.0-x86_64.AppImage">AppImage</a></p><p class="how">El .deb se instala con apt en Ubuntu 22.04 y 24.04. El AppImage funciona en Debian 12, Fedora, Arch, openSUSE y otras con glibc 2.35 o posterior: hazlo ejecutable y ábrelo.</p></div>
-      <div class="card dl"><h3>Android</h3><p class="req">Android 8.0 o posterior</p><p class="get"><a class="button primary" href="https://github.com/Rj268/local-password/releases/download/v1.39.0/LocalPassword-1.39.0-android.apk">Descargar (.apk)</a><a class="button secondary" href="https://zapstore.dev/apps/app.localpassword" target="_blank" rel="noopener">Zapstore<span class="sr"> (se abre en una pestaña nueva)</span></a></p><p class="how">Recibe actualizaciones con Zapstore o instala el APK directamente.</p></div>
-      <div class="card dl"><h3>iPhone</h3><p class="req">iOS 17 o posterior</p><p class="get"><a class="button primary" href="https://apps.apple.com/app/id6846853502" target="_blank" rel="noopener">App Store<span class="sr"> (se abre en una pestaña nueva)</span></a></p><p class="how">Abre la misma bóveda que las demás apps. App Store instala las actualizaciones. No está disponible en Francia.</p></div>
+    <div class="window">
+      <div class="strip"><div>
+        <h2 id="download-title">Descargar</h2>
+        <p class="intro">La versión actual es la 1.39.0. La app para iPhone viene de App Store. Los demás botones de descarga obtienen un archivo directamente de la versión en GitHub; compruébalo con <a href="https://github.com/Rj268/local-password/releases/download/v1.39.0/SHA256SUMS.txt" target="_blank" rel="noopener">SHA256SUMS.txt<span class="sr"> (se abre en una pestaña nueva)</span></a> o con su atestación de compilación (<a href="https://github.com/Rj268/local-password/blob/main/SECURITY.md#checking-a-download" target="_blank" rel="noopener">cómo<span class="sr"> (se abre en una pestaña nueva)</span></a>, en inglés).</p>
+      </div></div>
+      <div class="list">
+        <div class="row" data-letter="W"><div class="what"><h3>Windows</h3><p class="req">Windows de 64 bits</p><p class="warn"><strong>Verás una advertencia.</strong> Esta versión todavía no está firmada, así que Windows puede decir «Windows protegió su PC». Elige <strong>Más información</strong> y luego <strong>Ejecutar de todas formas</strong>.</p><p>Extrae todo el ZIP y ejecuta <strong>Install Local Password</strong>.</p></div><p class="get"><a class="button primary" href="https://github.com/Rj268/local-password/releases/download/v1.39.0/LocalPassword-windows.zip">Descargar (.zip)</a></p></div>
+        <div class="row" data-letter="M"><div class="what"><h3>macOS</h3><p class="req">macOS 15 o posterior</p><p>Firmada y notarizada por Apple. Abre el DMG y arrastra la app a Aplicaciones. En Mac Intel más antiguos, prueba la <a href="https://github.com/Rj268/local-password/releases/download/v1.39.0/LocalPassword-1.39.0-macos12-x86_64.dmg">versión experimental para macOS 12</a>.</p></div><p class="get"><a class="button primary" href="https://github.com/Rj268/local-password/releases/download/v1.39.0/LocalPassword-1.39.0-macos15-arm64.dmg">Apple silicon</a><a class="button secondary" href="https://github.com/Rj268/local-password/releases/download/v1.39.0/LocalPassword-1.39.0-macos15-x86_64.dmg">Intel</a></p></div>
+        <div class="row" data-letter="L"><div class="what"><h3>Linux</h3><p class="req">Linux de 64 bits</p><p>El .deb se instala con apt en Ubuntu 22.04 y 24.04. El AppImage funciona en Debian 12, Fedora, Arch, openSUSE y otras con glibc 2.35 o posterior: hazlo ejecutable y ábrelo.</p></div><p class="get"><a class="button primary" href="https://github.com/Rj268/local-password/releases/download/v1.39.0/local-password_1.39.0_all.deb">Ubuntu (.deb)</a><a class="button secondary" href="https://github.com/Rj268/local-password/releases/download/v1.39.0/LocalPassword-1.39.0-x86_64.AppImage">AppImage</a></p></div>
+        <div class="row" data-letter="A"><div class="what"><h3>Android</h3><p class="req">Android 8.0 o posterior</p><p>Recibe actualizaciones con Zapstore o instala el APK directamente.</p></div><p class="get"><a class="button primary" href="https://github.com/Rj268/local-password/releases/download/v1.39.0/LocalPassword-1.39.0-android.apk">Descargar (.apk)</a><a class="button secondary" href="https://zapstore.dev/apps/app.localpassword" target="_blank" rel="noopener">Zapstore<span class="sr"> (se abre en una pestaña nueva)</span></a></p></div>
+        <div class="row" data-letter="I"><div class="what"><h3>iPhone</h3><p class="req">iOS 17 o posterior</p><p>Abre la misma bóveda que las demás apps. App Store instala las actualizaciones. No está disponible en Francia.</p></div><p class="get"><a class="button primary" href="https://apps.apple.com/app/id6846853502" target="_blank" rel="noopener">App Store<span class="sr"> (se abre en una pestaña nueva)</span></a></p></div>
+        <div class="row" data-letter="E"><div class="what"><h3>Extensión del navegador</h3><p>Para Chrome, Edge, Brave y Firefox. En Chrome, Edge y Brave se instala desde Chrome Web Store, y en Firefox desde Complementos para Firefox. La app para Mac también la lleva a Safari 18.4 o posterior: actívala en <strong>Safari → Ajustes → Extensiones</strong>.</p><ol class="steps"><li>Instala la app de escritorio.</li><li>Añade la extensión a tu navegador.</li><li>En la app de escritorio, abre <strong>Ajustes → Relleno en el navegador</strong> y selecciona <strong>Configurar el relleno en el navegador</strong>. Hasta que lo hagas, la extensión no puede llegar a tu bóveda.</li></ol></div><p class="get"><a class="button primary" href="https://chromewebstore.google.com/detail/local-password/dmadlnapjlnlelfkemhlpomgnifffjkl?hl=es" target="_blank" rel="noopener">Añadir a Chrome<span class="sr"> (se abre en una pestaña nueva)</span></a><a class="button primary" href="https://addons.mozilla.org/firefox/addon/local-password/" target="_blank" rel="noopener">Añadir a Firefox<span class="sr"> (se abre en una pestaña nueva)</span></a><a class="button secondary" href="https://github.com/Rj268/local-password/blob/main/extensions/README.md" target="_blank" rel="noopener">Cómo instalar la extensión (en inglés)<span class="sr"> (se abre en una pestaña nueva)</span></a></p></div>
+      </div>
     </div>
-      <div class="card ext"><div><h3>Extensión del navegador</h3><p>Para Chrome, Edge, Brave y Firefox. En Chrome, Edge y Brave se instala desde Chrome Web Store, y en Firefox desde Complementos para Firefox. La app para Mac también la lleva a Safari 18.4 o posterior: actívala en <strong>Safari → Ajustes → Extensiones</strong>.</p><ol class="steps"><li>Instala la app de escritorio.</li><li>Añade la extensión a tu navegador.</li><li>En la app de escritorio, abre <strong>Ajustes → Relleno en el navegador</strong> y selecciona <strong>Configurar el relleno en el navegador</strong>. Hasta que lo hagas, la extensión no puede llegar a tu bóveda.</li></ol></div><p class="get"><a class="button primary" href="https://chromewebstore.google.com/detail/local-password/dmadlnapjlnlelfkemhlpomgnifffjkl?hl=es" target="_blank" rel="noopener">Añadir a Chrome<span class="sr"> (se abre en una pestaña nueva)</span></a><a class="button primary" href="https://addons.mozilla.org/firefox/addon/local-password/" target="_blank" rel="noopener">Añadir a Firefox<span class="sr"> (se abre en una pestaña nueva)</span></a><a class="button secondary" href="https://github.com/Rj268/local-password/blob/main/extensions/README.md" target="_blank" rel="noopener">Cómo instalar la extensión (en inglés)<span class="sr"> (se abre en una pestaña nueva)</span></a></p></div>
   </div>
 </section>
 
 <section id="support" aria-labelledby="support-title">
-  <div class="wrap">
+  <div class="wrap split">
+    <div>
     <h2 id="support-title">Apoya el proyecto</h2>
     <p class="intro">Local Password es gratis para todos, sin anuncios, sin rastreo y sin funciones de pago. Las donaciones pagan la firma de código, las cuentas en las tiendas y una revisión de seguridad independiente. Quien dona recibe la misma app que todos, y las apps nunca comprueban quién dona.</p>
-    <div class="give">
-      <div class="card"><h3>PayPal</h3><p>Dona la cantidad que quieras con PayPal.</p><p class="get"><a class="button primary" href="https://paypal.me/rjsamuelii" target="_blank" rel="noopener">Donar con PayPal<span class="sr"> (se abre en una pestaña nueva)</span></a></p></div>
-      <div class="card"><h3>Bitcoin</h3><p>Envía a esta dirección. Comprueba la dirección completa en tu cartera antes de enviar.</p><p class="address"><code id="btc-address" aria-label="Dirección de Bitcoin">1JfEq76mTfXX1JNNqjntmn74WQFYCfviUD</code></p><p class="get"><button class="button secondary" type="button" data-copy="btc-address" data-done="Copiada" data-fail="Selecciónala y cópiala" hidden>Copiar dirección</button></p></div>
-      <div class="card"><h3>Lightning</h3><p>Envía la cantidad que quieras desde una cartera Lightning a esta dirección Lightning.</p><p class="address"><code id="ln-address" aria-label="Dirección Lightning">preciseoath789@<wbr>walletofsatoshi.com</code></p><p class="get"><button class="button secondary" type="button" data-copy="ln-address" data-done="Copiada" data-fail="Selecciónala y cópiala" hidden>Copiar dirección</button></p></div>
-    </div>
     <p class="actions more"><a class="button secondary" href="https://github.com/Rj268/local-password/blob/main/docs/SUSTAINABILITY.md" target="_blank" rel="noopener">En qué se usa el dinero (en inglés)<span class="sr"> (se abre en una pestaña nueva)</span></a></p>
+    </div>
+    <div class="give">
+      <div class="row"><div class="what"><h3>PayPal</h3><p>Dona la cantidad que quieras con PayPal.</p></div><p class="get"><a class="button primary" href="https://paypal.me/rjsamuelii" target="_blank" rel="noopener">Donar con PayPal<span class="sr"> (se abre en una pestaña nueva)</span></a></p></div>
+      <div class="row"><div class="what"><h3>Bitcoin</h3><p>Envía a esta dirección. Comprueba la dirección completa en tu cartera antes de enviar.</p><p class="address"><code id="btc-address" aria-label="Dirección de Bitcoin">1JfEq76mTfXX1JNNqjntmn74WQFYCfviUD</code></p></div><p class="get"><button class="button secondary" type="button" data-copy="btc-address" data-done="Copiada" data-fail="Selecciónala y cópiala" hidden>Copiar dirección</button></p></div>
+      <div class="row"><div class="what"><h3>Lightning</h3><p>Envía la cantidad que quieras desde una cartera Lightning a esta dirección Lightning.</p><p class="address"><code id="ln-address" aria-label="Dirección Lightning">preciseoath789@<wbr>walletofsatoshi.com</code></p></div><p class="get"><button class="button secondary" type="button" data-copy="ln-address" data-done="Copiada" data-fail="Selecciónala y cópiala" hidden>Copiar dirección</button></p></div>
+    </div>
   </div>
 </section>
 <div class="to-top-track"><a class="to-top" href="#top" aria-label="Volver arriba" title="Volver arriba"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a></div>

@@ -42,11 +42,27 @@ canonical, `og:` and JSON-LD addresses in both pages, `sitemap.xml`, `robots.txt
 `website_address` in both Android `strings.xml` files, `homepage_url` in
 `extensions/build.py`, the README and `docs/STORE_LISTINGS.md`.
 
-`shots/` holds the screenshots in the hero, as WebP with a JPEG fallback. They
-come from real screens with sample entries only:
-`extensions/store/screenshots/2-choose-login-in-desktop-app.png` and the Android
-phone screenshots 1 and 4 under `android/fastlane/metadata/android/` (English
-and Spanish), scaled to 540 × 960. Make them again when those screens change.
+`shots/` holds the pictures on the page, as WebP with a JPEG fallback, all from
+real screens with sample entries only. Make them again when those screens change:
+
+- `desktop-vault` (1800 × 1125) and `desktop-create` (1600 × 1000): the desktop
+  pictures made for the Microsoft Store, English and Spanish.
+- `iphone-login` and `iphone-vault` (640 × 1391): pictures 2 and 1 from the
+  **iPhone store screenshots** workflow, English and Spanish.
+- `android-vault` (540 × 960): phone screenshot 1 under
+  `android/fastlane/metadata/android/`, English and Spanish.
+- `browser-fill-approval` (1280 × 800, English only):
+  `extensions/store/screenshots/2-choose-login-in-desktop-app.png`.
+
+Each picture opens at full size over the page, and closing it goes back to the
+picture (`:target` in `style.css`, no script).
+
+The colors follow the apps: `--strip` is the deep green of the desktop app's side
+strip, used for the header, the hero, the Download strip and the footer.
+
+The server lets browsers keep `style.css` for a day, so both pages load it as
+`style.css?v=2`. Raise that number in both pages whenever the pages and the styles
+change together; otherwise returning visitors see the new page with the old styles.
 
 The logo is the official app artwork, `packaging/branding/app-icon.png`.
 `python3 tools/make_site_icons.py` makes every size the site uses from it:
