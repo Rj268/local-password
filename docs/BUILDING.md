@@ -11,7 +11,7 @@ Run commands from the repository root unless stated otherwise.
 - **desktop-macos** (macOS 15, Apple Silicon): the desktop tests with Homebrew GTK and the hash-locked Python packages the Mac build uses.
 - **desktop-windows** (MSYS2 UCRT64, with the packages pinned in `packaging/windows/msys2-packages.lock`): the same desktop tests against the Windows clipboard and file locks, then `packaging/windows/build.sh`, checking the zip exists and the desktop modules were bundled. The artifact includes `toolchain-versions.txt`, the MSYS2 packages that build bundled; the macOS DMG builds keep the same file for Homebrew and pip.
 
-GitHub gives up on a job when no Mac is free for 15 minutes. `retry-waiting-jobs.yml` starts those jobs again, so a red run means that something failed.
+GitHub gives up on a job when no Mac is free for 15 minutes. `retry-waiting-jobs.yml` starts those jobs again for up to two hours, so a red run means that something failed, or that no Mac was free in all that time.
 
 A ruleset on `main` requires a pull request and makes four checks required: both desktop-linux runs, android, and desktop-windows. Device tests (`connectedDebugAndroidTest`) run nightly on emulators with Android 8, 11 and 15 in `android-device.yml`, which also installs the R8-shrunk release APK and checks that it starts; the two tests that need a fingerprint confirmation are run by hand. See [Device tests](#device-tests).
 
