@@ -214,9 +214,10 @@ Set up once, by the maintainer:
    Manager cannot). Download the `.p8` file once; Apple does not offer it again. Use a separate
    key from the Mac notarization key, so each can be revoked on its own.
 4. **GitHub → Settings → Environments → New environment** `ios-release`, limited to the `main`
-   branch, with these secrets: `APPSTORE_KEY` (the whole text of the `.p8` file),
-   `APPSTORE_KEY_ID`, `APPSTORE_ISSUER_ID` and `APPLE_TEAM_ID`. Enter them there yourself;
-   never paste them into an issue, a chat or a commit.
+   branch, with **Required reviewers** ticked and yourself added, so an upload waits for your
+   approval before it can read the key. Add these secrets: `APPSTORE_KEY` (the whole text of the
+   `.p8` file), `APPSTORE_KEY_ID`, `APPSTORE_ISSUER_ID` and `APPLE_TEAM_ID`. Enter them there
+   yourself; never paste them into an issue, a chat or a commit.
 
 The key is written to the runner's temporary folder for the upload and removed at the end.
 
