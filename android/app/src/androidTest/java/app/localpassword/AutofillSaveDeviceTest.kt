@@ -51,17 +51,17 @@ class AutofillSaveDeviceTest {
     fun signingUpOffersToSaveAndStoresTheLoginForTheApp() = withAutofill(emptyList()) {
         shell("am start -W -n $fixture/${SignupFixtureActivity::class.java.name}")
         assertTrue(device.wait(Until.hasObject(By.text("Create account")), 15000))
-        device.findObject(By.text("Signup username")).text = "new@example.test"
-        device.findObject(By.text("Signup password")).text = "Synthetic-Signup-42!"
-        device.findObject(By.text("Create account")).click()
+        device.find(By.text("Signup username")).text = "new@example.test"
+        device.find(By.text("Signup password")).text = "Synthetic-Signup-42!"
+        device.find(By.text("Create account")).click()
         val accept = By.res("android", "autofill_save_yes")
         assertTrue("Android offers to save", device.wait(Until.hasObject(accept), 15000))
-        device.findObject(accept).click()
+        device.find(accept).click()
         assertTrue("Save screen", device.wait(Until.hasObject(By.text("Unlock and save")), 15000))
         assertTrue("Username carried over", device.hasObject(By.text("new@example.test")))
         assertTrue("Password stays masked", device.hasObject(By.desc("Password hidden")))
-        device.findObject(By.clazz("android.widget.EditText").hasDescendant(By.text("Passphrase or recovery key"))).text = secret
-        device.findObject(By.text("Unlock and save")).click()
+        device.find(By.clazz("android.widget.EditText").hasDescendant(By.text("Passphrase or recovery key"))).text = secret
+        device.find(By.text("Unlock and save")).click()
         assertTrue("Save screen closes", device.wait(Until.gone(By.text("Save login")), 30000))
         val entry = saved().single()
         assertEquals("new@example.test", entry.username)
@@ -79,9 +79,9 @@ class AutofillSaveDeviceTest {
     ) {
         openChooser()
         assertTrue("An app sees every login until one is linked", device.hasObject(By.text("Other login")))
-        device.findObject(By.text("Fixture login")).click()
+        device.find(By.text("Fixture login")).click()
         device.wait(Until.hasObject(By.text("Fill login").enabled(true)), 15000)
-        device.findObject(By.text("Fill login")).click()
+        device.find(By.text("Fill login")).click()
         assertTrue("Password filled", device.wait(Until.hasObject(By.pkg(fixture).text("Synthetic-Password-42!")), 15000))
         assertEquals(listOf(fixture), AutofillTrust.linkedApps(saved().first { it.name == "Fixture login" }))
 
@@ -110,17 +110,17 @@ class AutofillSaveDeviceTest {
         listOf(SavedPassword("Fixture login", "Synthetic-Password-42!"))
     ) {
         openUnlock()
-        device.findObject(By.clazz("android.widget.EditText")).text = secret
+        device.find(By.clazz("android.widget.EditText")).text = secret
         drawOver(true)
         try {
-            device.findObject(By.text("Unlock and choose login")).click()
+            device.find(By.text("Unlock and choose login")).click()
             val reason = By.textStartsWith("Another app is drawing over this screen")
             assertTrue("It says why", device.wait(Until.hasObject(reason), 5000))
             assertNull("The vault stays closed", device.wait(Until.findObject(By.text("Fixture login")), 8000))
         } finally {
             drawOver(false)
         }
-        device.findObject(By.text("Unlock and choose login")).click()
+        device.find(By.text("Unlock and choose login")).click()
         assertTrue("The same tap works without the window", device.wait(Until.hasObject(By.text("Fixture login")), 20000))
     }
 
@@ -142,17 +142,17 @@ class AutofillSaveDeviceTest {
     private fun openUnlock() {
         shell("am start -W -S -n $fixture/${AutofillFixtureActivity::class.java.name}")
         assertTrue(device.wait(Until.hasObject(By.text("Request Autofill")), 15000))
-        device.findObject(By.text("Request Autofill")).click()
+        device.find(By.text("Request Autofill")).click()
         val suggestion = By.textStartsWith("Use saved login")
         assertTrue("Autofill suggestion", device.wait(Until.hasObject(suggestion), 15000))
-        device.findObject(suggestion).click()
+        device.find(suggestion).click()
         assertTrue(device.wait(Until.hasObject(By.text("Unlock and choose login")), 15000))
     }
 
     private fun openChooser() {
         openUnlock()
-        device.findObject(By.clazz("android.widget.EditText")).text = secret
-        device.findObject(By.text("Unlock and choose login")).click()
+        device.find(By.clazz("android.widget.EditText")).text = secret
+        device.find(By.text("Unlock and choose login")).click()
         assertTrue("Account chooser", device.wait(Until.hasObject(By.text("Fixture login")), 20000))
     }
 }
