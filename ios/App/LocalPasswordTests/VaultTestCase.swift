@@ -25,7 +25,8 @@ class VaultTestCase: XCTestCase {
         try await super.tearDown()
     }
 
-    func until(_ what: String, _ done: () -> Bool) async {
+    // XCTest offers a test class's methods to Objective-C, where an async one would have to keep [done].
+    @nonobjc func until(_ what: String, _ done: () -> Bool) async {
         let deadline = Date().addingTimeInterval(30)
         while !done(), Date() < deadline { try? await Task.sleep(nanoseconds: 50_000_000) }
         XCTAssertTrue(done(), what)
