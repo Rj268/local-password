@@ -116,6 +116,22 @@ class ReleasePipelineTests(unittest.TestCase):
         for condition in ("github.ref == 'refs/heads/main'", "workflow_run.event == 'push'", "workflow_run.conclusion == 'success'"):
             self.assertIn(condition, ready["if"])
 
+    def test_signing_builds_refuse_a_tag_that_is_not_on_main(self) -> None:
+        for workflow, job in (("macos-dmg.yml", "build"), ("macos-dmg.yml", "intel"), ("macos-intel-monterey.yml", "build")):
+            with self.subTest(workflow=workflow, job=job):
+                checkout, check = steps(workflow, job)[:2]
+                self.assertTrue(checkout["uses"].startswith("actions/checkout@"))
+                self.assertEqual(check["if"], "startsWith(github.ref, 'refs/tags/')")
+                self.assertIn("git fetch --quiet origin main\n", check["run"])
+                self.assertIn("git merge-base --is-ancestor HEAD FETCH_HEAD || {", check["run"])
+                self.assertIn("exit 1;", check["run"])
+        # The Android key signs the commit that was checked, even if the tag moves meanwhile.
+        jobs = WORKFLOWS["draft-release.yml"]["jobs"]
+        self.assertEqual(jobs["ready"]["outputs"]["commit"], "${{ steps.check.outputs.commit }}")
+        sources = [s["with"]["ref"] for s in jobs["android"]["steps"] if "ref" in s.get("with", {})]
+        self.assertEqual(sources, ["${{ needs.ready.outputs.commit }}"])
+        self.assertIn('--commit "$COMMIT"', "".join(s.get("run", "") for s in jobs["draft"]["steps"]))
+
     def test_draft_release_keeps_the_signing_key_in_one_job(self) -> None:
         jobs = WORKFLOWS["draft-release.yml"]["jobs"]
         self.assertEqual(jobs["ready"]["permissions"], {"contents": "read", "actions": "read"})

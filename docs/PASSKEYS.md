@@ -378,7 +378,7 @@ and in other apps' sign-in forms. Its code is in `packaging/macos/autofill/`.
   another in the app (`app.localpassword.desktop`, secret `MACOS_APP_PROFILE`),
   and both carry the entitlement: System Settings lists the extension only when
   its app has it too (see
-  [CODE_SIGNING.md](CODE_SIGNING.md#6-the-autofill-provisioning-profiles)).
+  [CODE_SIGNING.md](CODE_SIGNING.md#7-the-autofill-provisioning-profiles)).
   The browser helper is signed without it. Without both profiles, `sign.sh`
   leaves the extension out, and tag builds fail instead.
 - **Tests.** `tests/test_macos_autofill.py` checks the message keys, texts,

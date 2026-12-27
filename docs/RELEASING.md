@@ -38,7 +38,7 @@ Until that lands, say clearly that the project has not had a formal audit. [Supp
 
 Until signed, keep the “More info → Run anyway” note in `SHARE.txt`. The costs and free signing options are in [Supporting Local Password](SUSTAINABILITY.md); update its **Paid yet** column when one is paid. Signing steps go in the build workflows, after the build and before the attestation step, so the attestation covers the signed file. Keep the certificates in repository secrets, never in the repository.
 
-**Android, once:** the Draft release workflow signs the APK and app bundle with the release key, which it reads from secrets in the `android-release` environment. In **Settings → Environments → New environment**, name it `android-release`, set **Deployment branches and tags** to **Selected branches and tags** with only `main`, and add four environment secrets. On a Mac, use `base64 -i` instead of `base64 -w0`:
+**Android, once:** the Draft release workflow signs the APK and app bundle with the release key, which it reads from secrets in the `android-release` environment. In **Settings → Environments → New environment**, name it `android-release`, set **Deployment branches and tags** to **Selected branches and tags** with only `main`, tick **Required reviewers** and add yourself, and add four environment secrets. A release then waits for your approval before it can read the key. Protect the release tags too: [CODE_SIGNING.md](CODE_SIGNING.md#5-protect-the-release-tags) has the steps. On a Mac, use `base64 -i` instead of `base64 -w0`:
 
 | Secret | Value |
 | --- | --- |
@@ -112,7 +112,7 @@ git tag v1.32.0
 git push origin v1.32.0
 ```
 
-The tag push runs **Tests** (Windows ZIP), **Build Linux .deb** (one package each on Ubuntu 22.04 and 24.04, with the same files inside), **Build Linux AppImage** (built on Ubuntu 22.04, then started on Debian, Fedora, Arch and openSUSE), **Build macOS DMGs** (Apple Silicon and Intel), and **Build Intel Mac Monterey DMG**. Each build signs an attestation of what it built. If one did not start, run it on the tag with **Actions → (workflow) → Run workflow**, choosing the tag. Never move or reuse a published tag: attestations name the tag and the commit.
+The tag push runs **Tests** (Windows ZIP), **Build Linux .deb** (one package each on Ubuntu 22.04 and 24.04, with the same files inside), **Build Linux AppImage** (built on Ubuntu 22.04, then started on Debian, Fedora, Arch and openSUSE), **Build macOS DMGs** (Apple Silicon and Intel), and **Build Intel Mac Monterey DMG**. Each build signs an attestation of what it built. If one did not start, run it on the tag with **Actions → (workflow) → Run workflow**, choosing the tag. Tag only a commit on `main`: the Mac builds and the draft refuse any other. The Mac builds wait until you approve them on their run page, when the `macos-release` environment asks for it. Never move or reuse a published tag: attestations name the tag and the commit.
 
 Release only files built this way. Files built on a personal computer have no attestation, and `gh attestation verify` rejects them.
 
@@ -120,6 +120,7 @@ Release only files built this way. Files built on a personal computer have no at
 
 Nothing to do: **Draft release** starts by itself whenever one of the five builds finishes on a tag, and drafts once all five have passed. To start it by hand, for example after rerunning a build, use **Actions → Draft release → Run workflow** on `main` with the tag (`v1.32.0`). It runs `tools/draft_release.py`, which stops without drafting if anything below fails:
 
+- The tag's commit is on `main`. The Android app is built from that commit, and a tag that moves meanwhile is refused.
 - The tag holds the same version in `password_app.py` and `android/app/build.gradle.kts`, and `RELEASE_NOTES.md` has a section for it.
 - The newest push run of each build on the tag finished successfully. It downloads those runs.
 - Every `smoke-test.json`, `bundle-verification.json`, and `package-verification.json` names this version, and every check in them passed.

@@ -2,7 +2,7 @@
 """Collect a tag's CI builds, check them, and create a draft GitHub release.
 
     draft_release.py ready v1.32.0 [--automatic] [--github-output FILE]
-    draft_release.py draft v1.32.0 --out DIR [--apk APK] [--create]
+    draft_release.py draft v1.32.0 --out DIR [--apk APK --commit COMMIT] [--create]
     draft_release.py add-apk v1.32.0 LocalPassword-1.32.0-android.apk
     draft_release.py check-apk APK
     draft_release.py check-bundle [--upload] AAB
@@ -10,7 +10,10 @@
 
 ``ready`` reports whether every build on the tag has passed and no release
 exists yet; with ``--automatic`` it says so instead of failing, because the
-Draft release workflow runs after each build finishes.
+Draft release workflow runs after each build finishes. A tag that is not on
+``main`` always fails: only reviewed code may reach the signing keys. It gives
+the workflow the tag's commit, and the APK is built from that commit even if
+the tag moves later; ``draft --commit`` then refuses a tag that moved.
 
 ``draft`` finds the tag's Tests, Linux, macOS, and Monterey builds, downloads
 their files, and checks each one: the build finished, its reports passed, its
@@ -248,6 +251,15 @@ def tag_commit(tag: str, git: Run = run) -> str:
         raise NotReady(f"There is no tag {tag}.") from None
 
 
+def require_on_main(tag: str, commit: str, git: Run = run) -> None:
+    """Refuse a tag whose commit was never merged to main (docs/CODE_SIGNING.md)."""
+    if git("git", "merge-base", commit, "origin/main").strip() != commit:
+        raise ReleaseError(
+            f"{tag} is at {commit[:7]}, which is not on main. Only code merged to main is signed and released. "
+            "If you merged it just now, run git fetch origin first."
+        )
+
+
 def release_exists(tag: str, gh: Run = run) -> bool:
     try:
         gh("gh", "release", "view", tag, "--repo", REPO, "--json", "tagName")
@@ -258,18 +270,21 @@ def release_exists(tag: str, gh: Run = run) -> bool:
     return True
 
 
-def ready(tag: str, automatic: bool, gh: Run = run) -> bool:
+def ready(tag: str, automatic: bool, gh: Run = run) -> str:
+    """The tag's commit when it can be released, or "" when an automatic run has to wait."""
     try:
-        tag_runs(tag, tag_commit(tag, gh), gh)
+        commit = tag_commit(tag, gh)
+        require_on_main(tag, commit, gh)
+        tag_runs(tag, commit, gh)
         if release_exists(tag, gh):
             raise NotReady(f"A release for {tag} already exists.")
     except NotReady as exc:
         if not automatic:
             raise
         print(f"Not drafting: {exc}")
-        return False
-    print(f"Every build for {tag} passed and it has no release yet.")
-    return True
+        return ""
+    print(f"{tag} is on main, every build for it passed and it has no release yet.")
+    return commit
 
 
 def check_apk(apk: Path, gh: Run = run) -> None:
@@ -345,10 +360,14 @@ def signing_config(
 
 
 def draft(
-    tag: str, out: Path, create: bool, apk: Path | None = None, automatic: bool = False, gh: Run = run
+    tag: str, out: Path, create: bool, apk: Path | None = None, automatic: bool = False, gh: Run = run,
+    built_from: str = "",
 ) -> Path | None:
     version = version_of(tag)
     commit = tag_commit(tag, gh)
+    require_on_main(tag, commit, gh)
+    if built_from and built_from != commit:
+        raise ReleaseError(f"The Android app was built from {built_from[:7]}, but {tag} is now at {commit[:7]}.")
     _, version_code = tag_versions(tag, gh)
     section = notes_section(gh("git", "show", f"{tag}:RELEASE_NOTES.md"), version)
     if create and release_exists(tag, gh):
@@ -430,11 +449,12 @@ def main(argv: list[str] | None = None) -> int:
     ready_parser = commands.add_parser("ready", help="check that the tag's builds passed and it has no release")
     ready_parser.add_argument("tag")
     ready_parser.add_argument("--automatic", action="store_true", help="report not-ready instead of failing")
-    ready_parser.add_argument("--github-output", type=Path, help="append ready=true|false and tag= to this file")
+    ready_parser.add_argument("--github-output", type=Path, help="append ready=true|false, tag= and commit= to this file")
     draft_parser = commands.add_parser("draft", help="collect, check, and optionally create the draft release")
     draft_parser.add_argument("tag")
     draft_parser.add_argument("--out", type=Path, required=True)
     draft_parser.add_argument("--apk", type=Path, help="signed Android APK to include")
+    draft_parser.add_argument("--commit", default="", help="the commit that APK was built from; the tag must still be there")
     draft_parser.add_argument("--create", action="store_true", help="create the draft release on GitHub")
     draft_parser.add_argument("--automatic", action="store_true", help="skip quietly if the release already exists")
     apk_parser = commands.add_parser("add-apk", help="attach the signed Android APK to the draft release")
@@ -452,14 +472,14 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         if args.command == "ready":
-            is_ready = ready(args.tag, args.automatic)
+            commit = ready(args.tag, args.automatic)
             if args.github_output:
                 with args.github_output.open("a", encoding="utf-8") as output:
-                    output.write(f"ready={'true' if is_ready else 'false'}\n")
-                    if is_ready:
-                        output.write(f"tag={args.tag}\n")
+                    output.write(f"ready={'true' if commit else 'false'}\n")
+                    if commit:
+                        output.write(f"tag={args.tag}\ncommit={commit}\n")
         elif args.command == "draft":
-            draft(args.tag, args.out, args.create, args.apk, args.automatic)
+            draft(args.tag, args.out, args.create, args.apk, args.automatic, built_from=args.commit)
         elif args.command == "check-apk":
             check_apk(args.apk)
             print(f"{args.apk.name} is signed with the release key.")

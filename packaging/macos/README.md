@@ -37,7 +37,7 @@ the extension with `pluginkit`. Release signing needs two Developer ID
 provisioning profiles, for `app.localpassword.desktop.autofill` and for the app
 `app.localpassword.desktop`, because System Settings lists the extension only
 when the app holding it carries the AutoFill entitlement too
-([CODE_SIGNING.md](../../docs/CODE_SIGNING.md#6-the-autofill-provisioning-profiles));
+([CODE_SIGNING.md](../../docs/CODE_SIGNING.md#7-the-autofill-provisioning-profiles));
 without both the signed app leaves the extension out. The extension's own
 minimum (14.0) is checked separately from the app's, so the Monterey build can
 carry it.

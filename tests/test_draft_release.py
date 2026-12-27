@@ -139,8 +139,11 @@ class BuildRunTests(unittest.TestCase):
 
 
 class ReadyTests(unittest.TestCase):
-    def gh(self, release: str = "missing", builds: str = "success", tag_exists: bool = True):
+    def gh(self, release: str = "missing", builds: str = "success", tag_exists: bool = True, merged: bool = True):
         def run(*command):
+            if command[:2] == ("git", "merge-base"):
+                self.assertEqual(command[2:], (COMMIT, "origin/main"))
+                return (COMMIT if merged else "0" * 40) + "\n"
             if command[:2] == ("git", "rev-parse"):
                 self.assertEqual(command[-1], "refs/tags/v1.32.0^{commit}")
                 if not tag_exists:
@@ -174,7 +177,38 @@ class ReadyTests(unittest.TestCase):
     def test_a_tag_whose_builds_passed_and_has_no_release_is_ready(self) -> None:
         for automatic in (False, True):
             with self.subTest(automatic=automatic):
-                self.assertTrue(self.quietly(lambda: dr.ready("v1.32.0", automatic, self.gh()))[0])
+                self.assertEqual(self.quietly(lambda: dr.ready("v1.32.0", automatic, self.gh()))[0], COMMIT)
+
+    def test_the_workflow_gets_the_commit_that_was_checked(self) -> None:
+        output = Path(tempfile.mkdtemp()) / "output"
+        self.addCleanup(shutil.rmtree, output.parent)
+        with patch.object(dr, "ready", return_value=COMMIT):
+            dr.main(["ready", "v1.32.0", "--github-output", str(output)])
+        self.assertEqual(output.read_text(encoding="utf-8"), f"ready=true\ntag=v1.32.0\ncommit={COMMIT}\n")
+        output.unlink()
+        with patch.object(dr, "ready", return_value=""):
+            dr.main(["ready", "v1.32.0", "--automatic", "--github-output", str(output)])
+        self.assertEqual(output.read_text(encoding="utf-8"), "ready=false\n")
+
+    def test_a_tag_that_is_not_on_main_always_fails(self) -> None:
+        out = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, out)
+        gh = self.gh(merged=False)
+        for automatic in (False, True):
+            for call in (lambda: dr.ready("v1.32.0", automatic, gh), lambda: dr.draft("v1.32.0", out, True, None, automatic, gh)):
+                with self.subTest(automatic=automatic), self.assertRaises(dr.ReleaseError) as caught:
+                    call()
+                self.assertIn("not on main", str(caught.exception))
+                self.assertNotIsInstance(caught.exception, dr.NotReady)
+        self.assertEqual(list(out.iterdir()), [])
+
+    def test_a_tag_that_moved_after_the_android_build_is_refused(self) -> None:
+        out = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, out)
+        with self.assertRaises(dr.ReleaseError) as caught:
+            dr.draft("v1.32.0", out, True, gh=self.gh(), built_from="f" * 40)
+        self.assertIn("built from fffffff", str(caught.exception))
+        self.assertEqual(list(out.iterdir()), [])
 
     def test_automatic_runs_wait_quietly(self) -> None:
         cases = {
@@ -186,7 +220,7 @@ class ReadyTests(unittest.TestCase):
         for case, (tag, gh) in cases.items():
             with self.subTest(case=case):
                 ready, printed = self.quietly(lambda: dr.ready(tag, True, gh))
-                self.assertFalse(ready)
+                self.assertEqual(ready, "")
                 self.assertTrue(printed.startswith("Not drafting: "))
                 with self.assertRaises(dr.NotReady):
                     dr.ready(tag, False, gh)
