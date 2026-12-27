@@ -9,8 +9,10 @@ from __future__ import annotations
 import json
 import re
 from contextlib import redirect_stdout
+import os
 import struct
 import sys
+import threading
 import unicodedata
 from urllib.parse import urlsplit
 
@@ -251,6 +253,28 @@ def let_app_come_forward():
         pass
 
 
+def leave_with_browser(stream):
+    """End this helper when the browser closes its side: at its time limit, or when the page or the browser is gone.
+
+    The app then sees that nobody waits for the answer, and saves no passkey that a website never gets.
+    """
+    try:
+        descriptor = stream.fileno()
+    except (AttributeError, OSError):
+        return
+
+    def watch():
+        # os.read, because a thread that waits inside sys.stdin can keep Python from exiting.
+        try:
+            while os.read(descriptor, 1024):
+                pass
+        except OSError:
+            pass
+        os._exit(0)
+
+    threading.Thread(target=watch, daemon=True).start()
+
+
 def answer(request):
     """The running app's reply, or this host's own unlock window when no app is listening.
 
@@ -274,12 +298,12 @@ def main():
     # Browser pipes must be binary on Windows. Never log secrets or raw requests.
     if sys.platform == 'win32':
         import msvcrt
-        import os
         msvcrt.setmode(sys.stdin.fileno(), os.O_BINARY)
         msvcrt.setmode(sys.stdout.fileno(), os.O_BINARY)
     output = sys.stdout.buffer
     try:
         request = read_message(sys.stdin.buffer)
+        leave_with_browser(sys.stdin.buffer)
         with redirect_stdout(sys.stderr):
             response = answer(request)
     except Exception:

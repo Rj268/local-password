@@ -50,7 +50,8 @@ the vault.
 If a request window is stuck or missing, reopen the popup and select **Cancel
 pending request**. Native connections also expire after two minutes. Cancelling
 disconnects the native port, clears the pending state, and prevents a late reply
-from filling a page or interfering with a newer request.
+from filling a page or interfering with a newer request. The app sees that the
+browser no longer waits: it closes its approval window and saves no passkey.
 
 Only exact HTTPS origins match, including nondefault ports. Subdomains are
 separate sites. Save the full HTTPS website URL in each desktop entry. Archived

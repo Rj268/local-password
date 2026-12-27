@@ -3,6 +3,7 @@ import Foundation
 // Build check for the AutoFill extension's bridge code, run by tools/check_autofill_bridge.py
 // against the real Python bridge. Usage:
 //   check FOLDER get|create      (the request's fields as JSON on stdin)
+//   check FOLDER leave           (like create, but the connection ends after a second)
 //   check - origin url|domain IDENTIFIER
 //   check - texts
 // Prints the reply, or the origin, as JSON. "texts" exits non-zero if a text lacks Spanish.
@@ -12,7 +13,7 @@ func output(_ value: Any) {
     FileHandle.standardOutput.write(data + Data("\n".utf8))
 }
 guard arguments.count >= 3 else {
-    FileHandle.standardError.write(Data("usage: check FOLDER get|create | check - origin url|domain ID | check - texts\n".utf8))
+    FileHandle.standardError.write(Data("usage: check FOLDER get|create|leave | check - origin url|domain ID | check - texts\n".utf8))
     exit(2)
 }
 switch arguments[2] {
@@ -22,13 +23,16 @@ case "texts":
     exit(Texts.missing.isEmpty ? 0 : 1)
 case "origin":
     output(SystemRequests.origin(forServiceIdentifier: arguments[4], isURL: arguments[3] == "url") ?? NSNull())
-case "get", "create":
+case "get", "create", "leave":
     let input = FileHandle.standardInput.readDataToEndOfFile()
     let fields = (try? JSONSerialization.jsonObject(with: input)) as? [String: Any] ?? [:]
     func bytes(_ key: String) -> Data { Data(base64Encoded: fields[key] as? String ?? "") ?? Data() }
     func list(_ key: String) -> [Data] { (fields[key] as? [String] ?? []).compactMap { Data(base64Encoded: $0) } }
     let rpId = fields["rp_id"] as? String ?? ""
-    let client = BridgeClient(folder: URL(fileURLWithPath: arguments[1]))
+    let client = BridgeClient(folder: URL(fileURLWithPath: arguments[1]), opened: { connection in
+        guard arguments[2] == "leave" else { return }
+        DispatchQueue.global().asyncAfter(deadline: .now() + 1) { connection.stop() }
+    })
     if arguments[2] == "get" {
         let message = SystemRequests.signIn(rpId: rpId, clientDataHash: bytes("client_data_hash"), allowed: list("allow"),
                                             userVerification: fields["user_verification"] as? String ?? "")

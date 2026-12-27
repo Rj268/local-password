@@ -1,14 +1,19 @@
 import json
 import os
 import plistlib
+import struct
+import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
 
 import browser_bridge as bridge
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 class BrowserSessionTests(unittest.TestCase):
@@ -186,8 +191,8 @@ class ProtocolTests(unittest.TestCase):
 
 class BridgeRoundTripTests(unittest.TestCase):
     def setUp(self):
-        self.folder = Path(tempfile.mkdtemp())
-        self.addCleanup(lambda: __import__("shutil").rmtree(self.folder, ignore_errors=True))
+        self.folder = Path(tempfile.mkdtemp()) / "local-password"
+        self.addCleanup(lambda: __import__("shutil").rmtree(self.folder.parent, ignore_errors=True))
         self.calls = []
 
     def serve(self, handle):
@@ -212,6 +217,38 @@ class BridgeRoundTripTests(unittest.TestCase):
         self.assertEqual(first["password"], "pw-1")
         self.assertEqual(second["password"], "pw-2")
         self.assertEqual(self.calls, ["https://example.com"] * 2)
+
+    def test_the_app_sees_when_the_browser_stops_waiting(self):
+        seen = []
+
+        def handle(_request):
+            seen.append(server.waiting())
+            left.set()
+            deadline = time.monotonic() + 10
+            while server.waiting() and time.monotonic() < deadline:
+                time.sleep(0.02)
+            seen.append(server.waiting())
+            answered.set()
+            return {"ok": False, "error": "timed_out"}
+
+        left, answered = threading.Event(), threading.Event()
+        server = self.serve(handle)
+        self.assertTrue(server.waiting(), "nobody asked, so nobody left")
+        helper = subprocess.Popen([sys.executable, str(ROOT / "browser_native.py")], stdin=subprocess.PIPE,
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                  env={**os.environ, "XDG_DATA_HOME": str(self.folder.parent)})
+        self.addCleanup(helper.wait)
+        self.addCleanup(helper.kill)
+        message = json.dumps({"version": 2, "action": "passkey-create", "origin": "https://example.com",
+                              "options": {"challenge": "AAEC"}}).encode()
+        assert helper.stdin is not None
+        helper.stdin.write(struct.pack("=I", len(message)) + message)
+        helper.stdin.flush()
+        self.assertTrue(left.wait(20), "the helper did not reach the app")
+        # The browser closes the connection at its time limit, or when the page or the browser goes away.
+        helper.stdin.close()
+        self.assertTrue(answered.wait(20))
+        self.assertEqual(seen, [True, False])
 
     def test_a_passkey_request_reaches_the_running_app(self):
         credential = {"id": "AQID", "rawId": "AQID", "type": "public-key", "response": {"clientDataJSON": "e30"}}

@@ -2843,6 +2843,8 @@ class BrowserPasskeyWindowTests(unittest.TestCase):
 
         def approve_passkey(title, site, account, note, action_label, *, choices=None):
             self.approvals.append((title, site, account, choices))
+            if callable(approve):
+                approve()
             if not approve:
                 return None if choices else False
             return 0 if choices else True
@@ -2855,6 +2857,31 @@ class BrowserPasskeyWindowTests(unittest.TestCase):
 
         _key, items = password_app.open_vault("browser-passphrase")
         return {item.name: passkeys.passkeys_of(item.extras) for item in items if passkeys.has_passkeys(item.extras)}
+
+    def test_a_passkey_approved_after_the_browser_left_is_not_saved(self):
+        waits = [True]
+        self.window._browser_waits = lambda: waits[0]
+        reply = self.ask("passkey-create", self.create_options(), "browser-passphrase", approve=lambda: waits.clear() or waits.append(False))
+        self.assertEqual(reply, {"ok": False, "error": "timed_out"})
+        self.assertEqual(self.saved_passkeys(), {})
+        self.assertEqual(self.window.saved, self.items)
+        # The passphrase can come too late as well: then nothing is asked any more.
+        self.window._browser_session.end()
+        self.assertEqual(self.ask("passkey-create", self.create_options(), "browser-passphrase"), {"ok": False, "error": "timed_out"})
+        self.assertEqual(self.approvals, [])
+
+    def test_the_approval_window_closes_when_the_browser_leaves(self):
+        from gi.repository import GLib
+
+        waits = [True]
+        self.window._browser_waits = lambda: waits[0]
+        GLib.timeout_add(700, lambda: waits.__setitem__(0, False))
+        # Were the window still open after 10 seconds, this would approve it, and the test would fail instead of hang.
+        late = GLib.timeout_add_seconds(10, lambda: [dialog.response(self.gtk.ResponseType.OK)
+                                                     for dialog in self.window._open_modal_windows()] and False)
+        self.addCleanup(GLib.source_remove, late)
+        self.assertFalse(self.window._approve_passkey("Create a passkey", self.ORIGIN, "ana", "", "Create passkey"))
+        self.assertEqual(self.window._open_modal_windows(), [])
 
     def test_a_passkey_is_created_saved_and_then_used_to_sign_in(self):
         import hashlib

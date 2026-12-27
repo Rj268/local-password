@@ -14,6 +14,7 @@ import json
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -101,6 +102,26 @@ def main(binary: Path) -> None:
             expect("a public suffix is refused by the app",
                    run(binary, folder, "create", fields=dict(create, rp_id="co.uk")), REFUSED)
             expect("the app was not asked for it", len(calls), 1)
+        finally:
+            server.stop()
+        waits: list = []
+
+        def watch(_request) -> dict:
+            waits.append(server.waiting())
+            deadline = time.monotonic() + 20
+            while server.waiting() and time.monotonic() < deadline:
+                time.sleep(0.05)
+            waits.append(server.waiting())
+            return {"ok": False, "error": "timed_out"}
+
+        server = serve(folder, watch)
+        try:
+            expect("a request the person cancelled", run(binary, folder, "leave", fields=create), REFUSED)
+            for _ in range(200):  # The app's side ends a moment after the extension's.
+                if len(waits) == 2:
+                    break
+                time.sleep(0.05)
+            expect("the app saw that nobody waits any more", waits, [True, False])
         finally:
             server.stop()
 

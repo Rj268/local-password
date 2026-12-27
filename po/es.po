@@ -301,6 +301,10 @@ msgstr "No se pudo desbloquear la bóveda para el navegador. Revisa tu frase de 
 msgid "No saved login matches {origin}. Add its full HTTPS URL to the entry."
 msgstr "Ningún inicio de sesión guardado coincide con {origin}. Añade su URL HTTPS completa a la entrada."
 
+#: password_app.py:2006
+msgid "The browser stopped waiting, so nothing was saved or filled. Try again in the browser."
+msgstr "El navegador dejó de esperar, así que no se guardó ni se rellenó nada. Vuelve a intentarlo en el navegador."
+
 #: password_app.py:1578 browser_native.py:197
 msgid "Fill selected login"
 msgstr "Rellenar el inicio de sesión elegido"

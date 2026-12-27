@@ -14,6 +14,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
     private let button = NSButton(title: Texts.text("cancel"), target: nil, action: nil)
     private var onButton: () -> Void = {}
     private var finished = false
+    private var connection: Connection?
 
     override func loadView() {
         label.preferredMaxLayoutWidth = 320
@@ -167,7 +168,13 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
             return
         }
         DispatchQueue.global(qos: .userInitiated).async {
-            let reply = BridgeClient(folder: folder).ask(message, check: check)
+            let client = BridgeClient(folder: folder, opened: { connection in
+                DispatchQueue.main.async { [weak self] in
+                    guard let self, !self.finished else { connection.stop(); return }
+                    self.connection = connection
+                }
+            })
+            let reply = client.ask(message, check: check)
             DispatchQueue.main.async { [weak self] in
                 guard let self, !self.finished else { return }
                 if reply["ok"] as? Bool == true {
@@ -198,6 +205,8 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
     private func finish(_ complete: (ASCredentialProviderExtensionContext) -> Void) {
         guard !finished else { return }
         finished = true
+        // After Cancel, the app must not go on asking, or save a passkey the website never gets.
+        connection?.stop()
         complete(extensionContext)
     }
 
