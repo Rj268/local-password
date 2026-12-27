@@ -54,12 +54,17 @@ internal object VaultFileStore {
         }
     }
 
-    /** Keeps a copy of the vault as it is now, before an import, merge or CSV import replaces or changes it. */
+    /**
+     * Keeps a copy of the vault as it is now, before an import, merge or CSV import replaces or changes it.
+     * Without that copy nothing may be changed, so a failure is an error to show.
+     */
+    @Throws(VaultException::class)
     fun backup(context: Context, reason: String) = synchronized(lock) {
-        if (!file(context).isFile) return@synchronized
+        if (!exists(context)) return@synchronized
         try {
             VaultBackups.save(VaultBackups.directory(context.filesDir), AtomicFile(file(context)).openRead().use { it.readBytes() }, reason)
         } catch (_: IOException) {
+            throw VaultException(context.getString(R.string.could_not_back_up_the_vault))
         }
     }
 

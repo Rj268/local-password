@@ -11,6 +11,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import folder_sync
+import page_sync
 import password_app
 import wifi_discovery
 import wifi_sync
@@ -70,6 +71,19 @@ class WifiSyncWindowTests(unittest.TestCase):
     def on(self, name: str):
         with patch.dict(os.environ, {"XDG_DATA_HOME": str(self.homes[name])}):
             yield
+
+    def test_nothing_is_merged_without_a_backup(self) -> None:
+        with self.on("laptop"):
+            sent = password_app.vault_path().read_bytes()
+        other = password_app.new_vault_key(NEW_PASSPHRASE, password_app.new_recovery_key(), n=FAST_N)
+        desktop = self.windows["desktop"]
+        with self.on("desktop"), patch.object(page_sync, "backup_vault_file", side_effect=OSError("disk full")):
+            before = password_app.vault_path().read_bytes()
+            desktop._apply_received(sent)
+            self.assertIn("so nothing was changed", desktop.sync_status.get_text())
+            self.assertIn("so nothing was changed", desktop._use_other_passphrase(other))
+            self.assertEqual(password_app.vault_path().read_bytes(), before)
+        self.assertEqual([item.name for item in desktop.saved], ["Bank"])
 
     def turn_on(self, name: str) -> None:
         window = self.windows[name]

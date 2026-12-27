@@ -1037,7 +1037,10 @@ class SyncPage:
 
     def _use_other_passphrase(self, other) -> str:
         """Seal this vault with another device's key. Returns what went wrong, or "" when it is done."""
-        self._backup_before("before-merge")
+        try:
+            self._backup_before("before-merge")
+        except ValueError as exc:
+            return str(exc)
         try:
             write_vault(other, self.saved, expect_fingerprint=self._vault_fingerprint)
         except VaultChangedError:
@@ -1395,10 +1398,12 @@ class SyncPage:
         )
 
     def _backup_before(self, reason: str) -> None:
+        """Copy the vault to Backups before it is changed. Without that copy nothing may be changed."""
         try:
             backup_vault_file(reason=reason)
-        except (OSError, ValueError):
-            pass
+        except (OSError, ValueError) as exc:
+            raise ValueError(_("Could not back up the current vault, so nothing was changed. "
+                               "Check the free disk space and try again.")) from exc
 
     def _finish_merge(self, incoming: list[SavedPassword]) -> None:
         merged, splits = merge_saved(self.saved, incoming)

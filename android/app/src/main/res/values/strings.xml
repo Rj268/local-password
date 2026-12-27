@@ -454,6 +454,7 @@
     <string name="says_this_is_but_it_is_not_a_browser">%1$s says this is %2$s, but it is not a browser Local Password can check. Choose a login only if you trust this app.</string>
     <string name="saved_for_the_app_not_for_the_site">%1$s is not a browser Local Password can check, so this login is saved for the app, not for %2$s.</string>
     <string name="the_login_you_fill_is_remembered">The login you fill is remembered for this app.</string>
+    <string name="could_not_back_up_the_vault">Could not back up the current vault, so nothing was changed. Free some space on this phone and try again.</string>
     <string name="could_not_read_the_saved_vault_file">Could not read the saved vault file.</string>
     <string name="could_not_confirm_the_vault_was_saved">Could not confirm the vault was saved. Reopen the vault before making further changes.</string>
     <string name="setting_value">%1$s: %2$s</string>

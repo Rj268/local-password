@@ -66,7 +66,7 @@ final class AppModelTests: VaultTestCase {
     /// while the slow key derivation of a passphrase change runs.
     func testLeavingTheAppDuringAPassphraseChangeKeepsTheLogins() async throws {
         let model = try await unlocked("Bank", "Mail")
-        VaultBackups.make(.beforeImport)
+        try VaultBackups.make(.beforeImport)
         let backups = VaultBackups.list().count
         let change = Task { try await model.changePassphrase(current: passphrase, passphrase: changed, recoveryKey: recovery) }
         await Task.yield() // The change has started and waits for the key derivation.
@@ -124,6 +124,28 @@ final class AppModelTests: VaultTestCase {
         await until("only this vault's copy is left") {
             files(SyncFolder.wifiFolder) == [FolderSync.fileName("fedcba9876543210")]
         }
+    }
+
+    // MARK: Backups
+
+    func testNothingIsImportedWithoutABackup() async throws {
+        let model = try await unlocked("Bank")
+        let csv = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).csv")
+        try Data("name,password\nMail,two\n".utf8).write(to: csv)
+        defer { try? FileManager.default.removeItem(at: csv) }
+        // A file where the folder belongs, so that no copy can be made.
+        try FileManager.default.removeItem(at: VaultBackups.folder)
+        try Data().write(to: VaultBackups.folder)
+        XCTAssertThrowsError(try model.importCsv(from: csv))
+        XCTAssertEqual(names(model), ["Bank"])
+        XCTAssertEqual(try inTheFile(passphrase), ["Bank"])
+        try model.add(SavedPassword(name: "Shop", password: "x"))
+        XCTAssertEqual(try inTheFile(passphrase), ["Bank", "Shop"], "a login is saved also without the daily copy")
+
+        try FileManager.default.removeItem(at: VaultBackups.folder)
+        _ = try model.importCsv(from: csv)
+        XCTAssertEqual(names(model), ["Bank", "Mail", "Shop"])
+        XCTAssertTrue(VaultBackups.list().contains { $0.tag == "before-csv-import" })
     }
 
     // MARK: Following a passphrase changed on another device

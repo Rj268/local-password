@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+import page_sync
 import password_app
 
 # Header rows as each manager writes them; the data rows are synthetic.
@@ -165,6 +166,19 @@ class ImportEntryPointTests(unittest.TestCase):
         self.assertEqual([(item.name, item.username) for item in items], [("Example", "ada@example.com")])
         self.assertEqual(self.window.section, "saved")
         self.assertIn("Imported 1 new entry", self.window.sync_status.get_text())
+
+    def test_nothing_is_imported_without_a_backup(self) -> None:
+        source = Path(self.directory.name) / "bitwarden.csv"
+        source.write_text(MANAGER_EXPORTS["Bitwarden"], encoding="utf-8")
+        phrase = "correct horse battery staple orbit"
+        run, filename = self.choose_file(self.gtk.ResponseType.ACCEPT, source)
+        with run, filename, patch.object(self.window, "_prompt_passphrase", return_value=phrase), patch.object(
+            self.window, "_confirm_recovery_key", return_value=True
+        ), patch.object(page_sync, "backup_vault_file", side_effect=OSError("disk full")):
+            self.window.on_import_csv()
+        _material, items = password_app.open_vault_bytes(phrase, password_app.read_vault_blob())
+        self.assertEqual((items, self.window.saved), ([], []))
+        self.assertIn("so nothing was changed", self.window.sync_status.get_text())
 
     def test_export_steps_link_to_each_makers_help(self) -> None:
         help_box = self.window._csv_export_help()

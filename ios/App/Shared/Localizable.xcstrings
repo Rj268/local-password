@@ -6700,6 +6700,16 @@
           }
         }
       }
+    },
+    "Could not back up the current vault, so nothing was changed. Free some space on this iPhone and try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo hacer una copia de la bóveda actual, así que no se cambió nada. Libera espacio en este iPhone e inténtalo de nuevo."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

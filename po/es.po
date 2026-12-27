@@ -1821,6 +1821,10 @@ msgstr "Desbloquea la bóveda de este equipo para combinar. No se cambió nada."
 msgid "Could not back up the current vault, so nothing was merged."
 msgstr "No se pudo hacer copia de la bóveda actual, así que no se combinó nada."
 
+#: page_sync.py:1405
+msgid "Could not back up the current vault, so nothing was changed. Check the free disk space and try again."
+msgstr "No se pudo hacer copia de la bóveda actual, así que no se cambió nada. Comprueba el espacio libre en disco e inténtalo de nuevo."
+
 #: page_settings.py:624
 #, python-brace-format
 msgid "{problem} Nothing was merged."

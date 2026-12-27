@@ -202,7 +202,7 @@ final class AppModel {
             try Vault.open(secret: secret, file: file)
         }.value
         guard screen == before else { throw lockedMeanwhile() }
-        VaultBackups.make(.beforeImport)
+        try VaultBackups.make(.beforeImport)
         try VaultFile.write(file)
         turnOffBiometrics()
         // Replaced on purpose: the next sync merges it instead of deleting what it lacks.
@@ -411,7 +411,7 @@ final class AppModel {
             try Vault.open(secret: secret, file: file)
         }.value
         let (merged, report) = VaultActions.merge(items, other.items)
-        VaultBackups.make(.beforeMerge)
+        try VaultBackups.make(.beforeMerge)
         try save(merged)
         Diagnostics.shared.note(.importVault, [.added: report.added, .matched: report.matched,
                                                .renamed: report.renamed.count])
@@ -429,7 +429,7 @@ final class AppModel {
         }
         let parsed = try VaultActions.readCsv(text)
         let (merged, report) = VaultActions.merge(items, parsed.items)
-        VaultBackups.make(.beforeCsvImport)
+        try VaultBackups.make(.beforeCsvImport)
         try save(merged)
         Diagnostics.shared.note(.importCsv, [.added: report.added, .matched: report.matched,
                                              .renamed: report.renamed.count, .skipped: parsed.skipped.count])
@@ -439,7 +439,7 @@ final class AppModel {
     /// Adds logins another password manager sent with Apple's credential exchange.
     func addImported(_ incoming: [SavedPassword]) throws -> MergeReport {
         let (merged, report) = VaultActions.merge(items, incoming)
-        VaultBackups.make(.beforeAppImport)
+        try VaultBackups.make(.beforeAppImport)
         try save(merged)
         return report
     }
@@ -545,7 +545,7 @@ final class AppModel {
             restored = try Vault.open(dataKey: opened.dataKey, file: file)
         }
         guard vault != nil else { throw lockedMeanwhile() }
-        VaultBackups.make(.beforeRestore)
+        try VaultBackups.make(.beforeRestore)
         try VaultFile.write(file)
         if restored.dataKey != opened.dataKey { turnOffBiometrics() }
         // Restored on purpose: the next sync merges it instead of deleting what it lacks.
@@ -1032,7 +1032,7 @@ final class AppModel {
     /// then syncs so the two merge.
     func useOtherDevicePassphrase(_ other: OpenVault) async throws {
         guard let opened = vault else { return }
-        VaultBackups.make(.beforeMerge)
+        try VaultBackups.make(.beforeMerge)
         _ = try await moveVault(from: opened, to: other)
         syncOtherPassphrase = false
         syncStatus = String(localized: "This vault now opens with the other device's passphrase and recovery key.")

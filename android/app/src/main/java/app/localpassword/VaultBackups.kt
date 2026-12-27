@@ -65,10 +65,11 @@ object VaultBackups {
         if (!directory.isDirectory && !directory.mkdirs()) throw IOException(directory.path)
         val target = File(directory, "$PREFIX${stamp.format(Instant.ofEpochMilli(nowMillis))}-$tag$SUFFIX")
         val temporary = File(directory, target.name + ".tmp")
-        temporary.writeBytes(blob)
-        if (!temporary.renameTo(target)) {
-            temporary.delete()
-            throw IOException(target.path)
+        try {
+            temporary.writeBytes(blob)
+            if (!temporary.renameTo(target)) throw IOException(target.path)
+        } finally {
+            temporary.delete() // Still there only when the copy failed.
         }
         list(directory).filter { it.daily == daily }.drop(MAX_BACKUPS).forEach { it.file.delete() }
         return target
