@@ -108,7 +108,7 @@ class VaultWriterDeviceTest {
         onMain {
             model.startRecoveryCheck()
             val words = model.recoveryKey!!.split(" ")
-            model.confirmRecoveryWords(model.recoveryCheckPositions!!.map { words[it - 1] })
+            model.confirmRecoveryWords(model.recoveryCheckPositions!!.map { words[it] })
             assertNull("the recovery key was written down", model.recoveryKey)
         }
     }
