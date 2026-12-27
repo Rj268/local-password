@@ -1,6 +1,5 @@
 package app.localpassword
 
-import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -106,7 +105,6 @@ class AutofillSaveDeviceTest {
         assertTrue("Every login is listed, as for an unknown app", device.hasObject(By.text("Other login")))
     }
 
-    /** Android 12 and later drop such a tap themselves. Before that the app does, and says why. */
     @Test
     fun aTapThroughAnotherAppsWindowOpensNothing() = withAutofill(
         listOf(SavedPassword("Fixture login", "Synthetic-Password-42!"))
@@ -116,10 +114,8 @@ class AutofillSaveDeviceTest {
         drawOver(true)
         try {
             device.findObject(By.text("Unlock and choose login")).click()
-            if (Build.VERSION.SDK_INT < 31) {
-                val reason = By.textStartsWith("Another app is drawing over this screen")
-                assertTrue("It says why", device.wait(Until.hasObject(reason), 5000))
-            }
+            val reason = By.textStartsWith("Another app is drawing over this screen")
+            assertTrue("It says why", device.wait(Until.hasObject(reason), 5000))
             assertNull("The vault stays closed", device.wait(Until.findObject(By.text("Fixture login")), 8000))
         } finally {
             drawOver(false)

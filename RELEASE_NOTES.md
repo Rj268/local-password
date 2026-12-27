@@ -41,7 +41,7 @@ Vaults and sync files keep their format until you save a login that has only a w
 - **Settings → Browser fill** allows only the extension from the Chrome Web Store or Firefox Add-ons. Before, it also allowed the one developers build themselves. To drop that one on a computer already set up, choose **Set up browser fill** again.
 - Android: autofill remembers who signed the app you filled a login into. An app with the same name that someone else signed is not offered that login first, and the screen warns you that it may be a copy. To check this, the app can now look up the apps on your phone that have an icon; it looks up only the one that asks.
 - Android: autofill fills and saves only the fields of one website. Before, a username field that a page took from another website could be filled too.
-- Android 8 to 11: the screens that give a login to another app ignore taps while another app draws over them. Newer versions of Android already do this.
+- Android: the screens that give a login to another app ignore taps while another app, such as a screen filter, draws over them, and say so.
 - International website addresses are compared as browsers do. A login saved for `straße.example` is offered there, and no longer on `strasse.example`, which is another site. The iPhone already did this.
 
 ### Fixes
