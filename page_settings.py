@@ -1573,13 +1573,20 @@ class SettingsPage:
         bio = desktop_biometrics.store()
         if bio is not None:
             self.biometric_button = self._switch_row(
-                security, _("Unlock with {name}").format(name=bio.name), bio.has_item()
+                security,
+                _("Unlock with your fingerprint") if isinstance(bio, desktop_biometrics.LinuxFingerprint)
+                else _("Unlock with {name}").format(name=bio.name),
+                bio.has_item(),
             )
             self.biometric_button.connect("notify::active", lambda button, _: self._on_biometric_toggled(button))
             if sys.platform == "win32":
                 hint_text = _("The passphrase is saved on this computer, locked with a key that only "
                               "{name} can use: your face, fingerprint or {name} PIN. Resetting {name} "
                               "turns it off.").format(name=bio.name)
+            elif isinstance(bio, desktop_biometrics.LinuxFingerprint):
+                hint_text = _("Type the passphrase once after the app starts. From then on your fingerprint "
+                              "opens the vault when it locks. Until you quit, the passphrase stays in this "
+                              "computer's memory, so a locked vault is a little less protected.")
             else:
                 hint_text = _("Your Mac keeps the passphrase in its keychain, released only after a {name} "
                               "match. Adding a new fingerprint turns it off.").format(name=bio.name)

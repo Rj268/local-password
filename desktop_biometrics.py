@@ -1,6 +1,6 @@
-"""Unlock the vault with the computer's fingerprint, face or PIN: Touch ID and Windows Hello.
+"""Unlock the vault with the computer's fingerprint, face or PIN: Touch ID, Windows Hello and fprintd.
 
-The passphrase is kept by the operating system, readable only after a fingerprint or face
+On a Mac and Windows the passphrase is kept by the operating system, readable only after a fingerprint or face
 match on this computer, as the phone apps do with Face ID and Android's biometric unlock:
 
 - Mac: a keychain item in the data protection keychain, with an access control that needs
@@ -16,9 +16,13 @@ match on this computer, as the phone apps do with Face ID and Android's biometri
   back to the passphrase. Windows Hello is called through its WinRT interfaces with ctypes,
   so no extra library is needed.
 
+- Linux: nothing is saved. Linux has no store that releases a secret only after a fingerprint
+  match: its fingerprint service (fprintd) only answers match or no match, and any program
+  running as the user could read a passphrase kept in a file. So the passphrase typed since
+  the app started stays in the app's memory, and a match opens the vault again after it
+  locked. Quitting forgets it. See LinuxFingerprint.
+
 Local Password never sees the fingerprint, face or PIN, only whether the system said yes.
-There is no Linux version: Linux has no store that releases a secret only after a
-fingerprint match, so any program running as the user could read one kept there.
 """
 
 from __future__ import annotations
@@ -56,7 +60,8 @@ _LA_POLICY_BIOMETRICS = 1  # LAPolicyDeviceOwnerAuthenticationWithBiometrics
 
 
 class BiometricStore(Protocol):
-    name: str
+    @property
+    def name(self) -> str: ...
 
     def available(self) -> bool: ...
 
@@ -630,6 +635,215 @@ class WindowsHello:
                 pass
 
 
+# Linux: fprintd's D-Bus service (net.reactivated.Fprint.Manager and .Device).
+_FPRINT = "net.reactivated.Fprint"
+_FPRINT_MANAGER_PATH = "/net/reactivated/Fprint/Manager"
+_FPRINT_CALL_MS = 10_000
+_FPRINT_TRIES = 3
+_PR_SET_DUMPABLE = 4
+
+
+def _set_memory_readable(readable: bool) -> None:
+    """Whether the user's other programs may read this app's memory, and a crash may save a copy."""
+    zero = ctypes.c_ulong(0)
+    try:
+        ctypes.CDLL(None).prctl(_PR_SET_DUMPABLE, ctypes.c_ulong(1 if readable else 0), zero, zero, zero)
+    except (AttributeError, OSError, TypeError):
+        pass
+
+
+class LinuxFingerprint:
+    """The passphrase in this app's memory, handed back after a match by the fingerprint reader.
+
+    [path] only says that the switch is on; the passphrase is never written. It is forgotten
+    when the app quits, after three fingers that do not match, and when a finger was added or
+    removed since it was typed.
+    """
+
+    def __init__(self, path: Path | None = None, connection: Any = None) -> None:
+        self.path = path if path is not None else data_directory() / "fingerprint-unlock"
+        self._connection = connection
+        self._secret: str | None = None
+        self._fingers: tuple[str, ...] = ()
+
+    @property
+    def name(self) -> str:
+        return _("Fingerprint")
+
+    def _call(self, path: str, interface: str, method: str, arguments: Any = None, timeout: int = _FPRINT_CALL_MS) -> Any:
+        """The answer of one fprintd method. GLib.Error when it refuses or there is no such service."""
+        from gi.repository import Gio
+
+        if self._connection is None:
+            self._connection = Gio.bus_get_sync(Gio.BusType.SYSTEM, None)
+        reply = self._connection.call_sync(_FPRINT, path, f"{_FPRINT}.{interface}", method, arguments, None,
+                                           Gio.DBusCallFlags.NONE, timeout, None)
+        return reply.unpack()
+
+    def _device(self, timeout: int = _FPRINT_CALL_MS) -> str:
+        return self._call(_FPRINT_MANAGER_PATH, "Manager", "GetDefaultDevice", timeout=timeout)[0]
+
+    def _enrolled(self, timeout: int = _FPRINT_CALL_MS) -> tuple[str, ...]:
+        """The fingers this user has set up, or none when there is no reader or no service."""
+        try:
+            from gi.repository import GLib
+        except ImportError:
+            return ()
+        try:
+            device = self._device(timeout)
+            names = self._call(device, "Device", "ListEnrolledFingers", GLib.Variant("(s)", ("",)), timeout)[0]
+        except GLib.Error:
+            return ()
+        return tuple(sorted(names))
+
+    def available(self) -> bool:
+        return bool(self._enrolled(timeout=3_000))
+
+    def has_item(self) -> bool:
+        """Whether the switch is on. The passphrase may still have to be typed once: see ready()."""
+        return self.path.is_file()
+
+    def ready(self) -> bool:
+        return self._secret is not None and self.has_item()
+
+    def remember(self, secret: str) -> None:
+        """Keep a passphrase that just opened the vault, when the switch is on."""
+        if not self.has_item():
+            return
+        fingers = self._enrolled()
+        if not fingers:
+            self.forget()
+            return
+        self._secret, self._fingers = secret, fingers
+
+    def guard(self, locked: bool) -> None:
+        """While the vault is locked and the passphrase is kept, close this app's memory to other programs.
+
+        Not all the time: the desktop portal, which shows the file windows, refuses an app it
+        cannot look into. An open vault is in memory anyway.
+        """
+        _set_memory_readable(not (locked and self._secret is not None))
+
+    def forget(self) -> None:
+        """Ask for the passphrase next time. The switch stays on."""
+        self._secret, self._fingers = None, ()
+
+    def save(self, secret: str, progress: Callable[[str], None] | None = None,
+             cancelled: threading.Event | None = None) -> bool:
+        """Turn the switch on after a match. When it is on already, only keep the new passphrase."""
+        if not self.has_item():
+            if self.verify(progress, cancelled) != "match":
+                return False
+            try:
+                self.path.parent.mkdir(parents=True, exist_ok=True)
+                self.path.write_text("on\n", encoding="utf-8")
+            except OSError:
+                return False
+        self.remember(secret)
+        return True
+
+    def read(self, reason: str, progress: Callable[[str], None] | None = None,
+             cancelled: threading.Event | None = None) -> str | None:
+        """The passphrase after a match, or None. Blocks: call it off the GTK loop.
+
+        The app shows its own window while this waits, so [reason] is not used here.
+        """
+        if not self.ready():
+            return None
+        if self._enrolled() != self._fingers:
+            self.forget()
+            return None
+        result = self.verify(progress, cancelled)
+        if result == "no-match":
+            self.forget()
+        return self._secret if result == "match" else None
+
+    def verify(self, progress: Callable[[str], None] | None = None,
+               cancelled: threading.Event | None = None) -> str:
+        """Wait for a finger: "match", "no-match" after three tries, "cancelled" or "unavailable"."""
+        from gi.repository import GLib
+
+        say = progress or (lambda text: None)
+        stop = cancelled or threading.Event()
+        # The reader answers with signals. They arrive in the loop of the thread that asked.
+        context = GLib.MainContext.new()
+        context.push_thread_default()
+        try:
+            return self._verify(context, say, stop)
+        except GLib.Error:
+            return "unavailable"
+        finally:
+            context.pop_thread_default()
+
+    def _verify(self, context: Any, say: Callable[[str], None], stop: threading.Event) -> str:
+        from gi.repository import Gio, GLib
+
+        device = self._device()
+        bus = self._connection
+        # Any program may send a signal that says "match". Only the bus's own word on who sent it
+        # counts, so listen to the address of the service, which only the system can own.
+        owner = bus.call_sync("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus",
+                              "GetNameOwner", GLib.Variant("(s)", (_FPRINT,)), None,
+                              Gio.DBusCallFlags.NONE, _FPRINT_CALL_MS, None).unpack()[0]
+        answers: list[tuple[str, bool]] = []
+
+        def on_status(_bus, sender, _path, _interface, _signal, parameters) -> None:
+            if sender == owner:
+                answers.append(parameters.unpack())
+
+        subscription = bus.signal_subscribe(owner, f"{_FPRINT}.Device", "VerifyStatus", device, None,
+                                            Gio.DBusSignalFlags.NONE, on_status)
+        ticks = GLib.timeout_source_new(100)  # Wakes the loop to notice Cancel.
+        ticks.set_callback(lambda *_args: True)
+        ticks.attach(context)
+        try:
+            self._call(device, "Device", "Claim", GLib.Variant("(s)", ("",)))
+            try:
+                for left in reversed(range(_FPRINT_TRIES)):
+                    result = self._one_finger(context, device, answers, say, stop)
+                    if result != "verify-no-match":
+                        return {"verify-match": "match", "cancelled": "cancelled"}.get(result, "unavailable")
+                    if left:
+                        say(_("That finger did not match. Try again."))
+                return "no-match"
+            finally:
+                self._quietly(device, "Release")
+        finally:
+            ticks.destroy()
+            bus.signal_unsubscribe(subscription)
+
+    def _one_finger(self, context: Any, device: str, answers: list[tuple[str, bool]],
+                    say: Callable[[str], None], stop: threading.Event) -> str:
+        """fprintd's result for one VerifyStart, or "cancelled"."""
+        from gi.repository import GLib
+
+        answers.clear()
+        self._call(device, "Device", "VerifyStart", GLib.Variant("(s)", ("any",)))
+        try:
+            while not stop.is_set():
+                context.iteration(True)
+                while answers:
+                    result, done = answers.pop(0)
+                    if done or result in ("verify-match", "verify-no-match", "verify-disconnected"):
+                        return result
+                    say(_("The reader could not see your finger well. Try again."))
+            return "cancelled"
+        finally:
+            self._quietly(device, "VerifyStop")
+
+    def _quietly(self, device: str, method: str) -> None:
+        from gi.repository import GLib
+
+        try:
+            self._call(device, "Device", method)
+        except GLib.Error:
+            pass  # The reader is gone, or had already stopped.
+
+    def remove(self) -> None:
+        self.forget()
+        self.path.unlink(missing_ok=True)
+
+
 _store: BiometricStore | None = None
 _checked = False
 
@@ -644,5 +858,7 @@ def store() -> BiometricStore | None:
             candidate = MacTouchID()
         elif sys.platform == "win32":
             candidate = WindowsHello()
+        elif sys.platform.startswith("linux"):
+            candidate = LinuxFingerprint()
         _store = candidate if candidate is not None and candidate.available() else None
     return _store

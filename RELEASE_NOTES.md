@@ -26,6 +26,7 @@ Vaults and sync files keep their format until you save a login that has only a w
 - Google Authenticator: scan the QR codes from its **Transfer accounts → Export accounts**, look over the list, and add them together. A code you already saved is left alone, and none is replaced. Authy has no export, so set those up again site by site.
 - After Android autofill or the browser extension fills a password, the login's code is copied for the next page and cleared like a copied password. In the browser this needs the desktop app open. The iPhone already offers codes above the keyboard.
 - A login can hold only a website code, with no password.
+- Linux: **Settings → Unlock with your fingerprint**, off until you turn it on, for computers with a fingerprint reader. Type the passphrase once after the app starts, and your fingerprint opens the vault whenever it locks. Linux cannot guard a saved passphrase with a fingerprint, so nothing is saved: it stays in the computer's memory until you quit.
 - The iPhone app is in the App Store, for iOS 17 or later.
 
 ### Security
@@ -79,6 +80,7 @@ Vaults and sync files keep their format until you save a login that has only a w
 - `common_words.txt` has the words for the strength check, the same in every app. `tools/make_common_words.py` makes it, and `common_words.LICENSE.txt` names its sources.
 - The Windows, Intel Mac and Android builds use only downloaded files whose SHA-256 is listed in the repository, and a workflow offers the new list when one is out of date (`docs/RELEASING.md`, **Keeping dependencies current**). The Mac icon is made with macOS's own tools instead of Pillow.
 - Jobs that GitHub had no free Mac for are started again by themselves.
+- Updated build tools and libraries: Gradle 9.9.4, AndroidX Fragment 1.9.2, PyGObject 3.58.2 in the Mac app, PyInstaller hooks 2026.11 and Playwright 1.66.1.
 - `ios/App/LocalPasswordTests` runs the iPhone app's own code in the Simulator, next to the walkthrough (`docs/IOS.md`).
 - `docs/WEBSITE_CODES.md` has the rules, and `code_vectors.json` the shared cases for `website_codes.py`, `WebsiteCodes.kt` and `WebsiteCodes.swift`. Android and the desktop read QR codes with ZXing, the iPhone with Apple's frameworks.
 

@@ -4002,3 +4002,27 @@ msgstr "Este sitio usa códigos basados en contador, que Local Password no admit
 
 msgid "That Google Authenticator QR code could not be read. Show it again there and scan it once more."
 msgstr "No se pudo leer ese código QR de Google Authenticator. Muéstralo de nuevo allí y escanéalo otra vez."
+
+msgid "Fingerprint"
+msgstr "huella"
+
+msgid "That finger did not match. Try again."
+msgstr "Ese dedo no coincide. Inténtalo de nuevo."
+
+msgid "The reader could not see your finger well. Try again."
+msgstr "El lector no pudo ver bien tu dedo. Inténtalo de nuevo."
+
+msgid "Touch the fingerprint reader."
+msgstr "Toca el lector de huellas."
+
+msgid "Use passphrase"
+msgstr "Usar frase de contraseña"
+
+msgid "Your fingerprint did not match, or this was cancelled. Nothing else changed: your passphrase opens the vault. You can try again in Settings."
+msgstr "Tu huella no coincidió, o se canceló. No cambió nada más: tu frase de contraseña abre la bóveda. Puedes intentarlo de nuevo en Ajustes."
+
+msgid "Unlock with your fingerprint"
+msgstr "Desbloquear con tu huella"
+
+msgid "Type the passphrase once after the app starts. From then on your fingerprint opens the vault when it locks. Until you quit, the passphrase stays in this computer's memory, so a locked vault is a little less protected."
+msgstr "Escribe la frase de contraseña una vez después de abrir la app. A partir de ahí, tu huella abre la bóveda cuando se bloquea. Hasta que cierres la app, la frase de contraseña queda en la memoria de este equipo, así que una bóveda bloqueada está un poco menos protegida."

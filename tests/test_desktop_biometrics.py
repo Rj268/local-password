@@ -15,8 +15,9 @@ class StoreTests(unittest.TestCase):
         desktop_biometrics._checked = False
         desktop_biometrics._store = None
 
-    def test_linux_has_no_biometric_store(self):
-        with mock.patch.object(sys, "platform", "linux"):
+    def test_linux_without_a_reader_has_no_biometric_store(self):
+        with mock.patch.object(sys, "platform", "linux"), \
+             mock.patch.object(desktop_biometrics.LinuxFingerprint, "_enrolled", return_value=()):
             self.assertIsNone(desktop_biometrics.store())
 
     @unittest.skipUnless(sys.platform == "darwin", "macOS only")
