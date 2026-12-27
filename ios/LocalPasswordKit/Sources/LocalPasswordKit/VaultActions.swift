@@ -96,7 +96,7 @@ public enum VaultActions {
 
     /// Whether two logins with one name are one account: the same password, and no two different usernames.
     private static func sameAccount(_ local: SavedPassword, _ incoming: SavedPassword) -> Bool {
-        if local.password != incoming.password || SignIn.codesClash(local, incoming) { return false }
+        if !Entries.same(local.password, incoming.password) || SignIn.codesClash(local, incoming) { return false }
         let usernames = [local, incoming].map { Entries.nameKey(Entries.trim($0.username)) }.filter { !$0.isEmpty }
         return Set(usernames).count < 2
     }
@@ -129,7 +129,7 @@ public enum VaultActions {
         var merged: [PasswordRevision] = []
         for revision in left + right {
             guard let secret = try? Entries.passwordLine(revision.password) else { continue }
-            if secret == current || merged.contains(where: { $0.password == secret }) { continue }
+            if Entries.same(secret, current) || merged.contains(where: { Entries.same($0.password, secret) }) { continue }
             merged.append(PasswordRevision(password: secret, replacedAt: revision.replacedAt))
             if merged.count >= Entries.maxPasswordHistory { break }
         }
@@ -181,9 +181,9 @@ public enum VaultActions {
                                        now: String = Edits.utcNow()) throws -> [SavedPassword] {
         guard item.history.contains(revision) else { throw VaultError.invalid("That previous password is gone.") }
         let secret = try Entries.passwordLine(revision.password)
-        if secret == item.password { throw VaultError.invalid("That is already the current password.") }
+        if Entries.same(secret, item.password) { throw VaultError.invalid("That is already the current password.") }
         var next = try Edits.withChangedPassword(item, secret, now: now)
-        next.history = next.history.filter { $0.password != secret }
+        next.history = next.history.filter { !Entries.same($0.password, secret) }
         return [try Entries.normalize(next, anyLength: true)] + items.filter { $0.name != item.name }
     }
 

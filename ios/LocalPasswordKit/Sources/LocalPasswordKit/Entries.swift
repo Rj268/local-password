@@ -185,9 +185,10 @@ public enum Entries {
         result.created = trim(item.created)
         result.modified = trim(item.modified)
         result.lastUsed = trim(item.lastUsed)
-        var seen = Set<String>()
+        var seen = Set<ExactText>()
         result.history = item.history.compactMap { revision -> PasswordRevision? in
-            guard let password = try? passwordLine(revision.password), seen.insert(password).inserted else { return nil }
+            guard let password = try? passwordLine(revision.password),
+                  seen.insert(ExactText(password)).inserted else { return nil }
             return PasswordRevision(password: password, replacedAt: trim(revision.replacedAt))
         }
         result.history = Array(result.history.prefix(maxPasswordHistory))
@@ -241,7 +242,7 @@ public enum Entries {
         var history: [PasswordRevision] = []
         for row in object["history"]?.arrayValue ?? [] {
             guard let revision = row.objectValue, let old = revision["password"]?.stringValue, !old.isEmpty,
-                  let secret = try? passwordLine(old), !history.contains(where: { $0.password == secret }) else { continue }
+                  let secret = try? passwordLine(old), !history.contains(where: { same($0.password, secret) }) else { continue }
             history.append(PasswordRevision(password: secret, replacedAt: trim(revision["replaced_at"]?.stringValue ?? "")))
             if history.count >= maxPasswordHistory { break }
         }
@@ -296,6 +297,10 @@ public enum Entries {
     }
 
     // MARK: Text helpers
+
+    /// Whether two texts are the same letter by letter. Swift's == also accepts another spelling of
+    /// an accented letter, which is a different password to a website and to the other apps.
+    static func same(_ left: String, _ right: String) -> Bool { ExactText(left) == ExactText(right) }
 
     static func hasLineBreak(_ text: String) -> Bool {
         text.unicodeScalars.contains { $0 == "\n" || $0 == "\r" }

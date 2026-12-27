@@ -34,7 +34,7 @@ public enum Edits {
         }
         var changed = latest
         func take(_ field: WritableKeyPath<SavedPassword, String>, _ clean: (String) throws -> String) throws {
-            if edited[keyPath: field] != opened[keyPath: field] {
+            if !Entries.same(edited[keyPath: field], opened[keyPath: field]) {
                 changed[keyPath: field] = try clean(edited[keyPath: field])
             }
         }
@@ -48,7 +48,7 @@ public enum Edits {
         if let twoStepKey { changed = try Totp.withKey(changed, setupKey: twoStepKey) }
         if changed.created.isEmpty { changed.created = now }
         changed.modified = now
-        if edited.password != opened.password {
+        if !Entries.same(edited.password, opened.password) {
             changed = try withChangedPassword(changed, edited.password, now: now)
         }
         let stamped = try Entries.normalize(changed, anyLength: true)
@@ -70,7 +70,7 @@ public enum Edits {
         var candidate = item
         candidate.password = newPassword
         let secret = try Entries.storedPassword(candidate)
-        if secret == item.password { return item }
+        if Entries.same(secret, item.password) { return item }
         var changed = item
         changed.password = secret
         changed.modified = now
@@ -85,8 +85,8 @@ public enum Edits {
         let secret = try Entries.passwordLine(oldPassword)
         var revisions = [PasswordRevision(password: secret, replacedAt: replacedAt)]
         for item in history {
-            guard let previous = try? Entries.passwordLine(item.password), previous != secret,
-                  !revisions.contains(where: { $0.password == previous }) else { continue }
+            guard let previous = try? Entries.passwordLine(item.password),
+                  !revisions.contains(where: { Entries.same($0.password, previous) }) else { continue }
             revisions.append(PasswordRevision(password: previous, replacedAt: item.replacedAt))
             if revisions.count >= Entries.maxPasswordHistory { break }
         }

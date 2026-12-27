@@ -36,6 +36,28 @@ final class EditsTests: XCTestCase {
         XCTAssertEqual(items[0].history.first?.password, "password-number-8")
     }
 
+    /// "é" can be one letter, or an "e" and an accent. To a website and the other apps these are two passwords.
+    func testTwoSpellingsOfAnAccentAreTwoPasswords() throws {
+        let one = "caf\u{E9}-caf\u{E9}"
+        let other = "cafe\u{301}-cafe\u{301}"
+        XCTAssertEqual(one, other, "Swift's == does not tell them apart")
+        func bytes(_ items: [SavedPassword]) -> [[UInt8]] { items.map { Array($0.password.utf8) } }
+        func history(_ item: SavedPassword) -> [[UInt8]] { item.history.map { Array($0.password.utf8) } }
+        let opened = SavedPassword(name: "Mail", password: one)
+        var edited = opened
+        edited.password = other
+        let saved = try Edits.update([opened], opened: opened, with: edited, now: now)
+        XCTAssertEqual(bytes(saved), [Array(other.utf8)])
+        XCTAssertEqual(history(saved[0]), [Array(one.utf8)])
+        let third = try Edits.withChangedPassword(saved[0], "third", now: now)
+        XCTAssertEqual(history(try Entries.parse(Entries.encode([third]))[0]), [Array(other.utf8), Array(one.utf8)])
+        let restored = try VaultActions.restorePassword(saved, saved[0], saved[0].history[0], now: now)
+        XCTAssertEqual(bytes(restored), [Array(one.utf8)])
+        XCTAssertEqual(history(restored[0]), [Array(other.utf8)])
+        let merged = VaultActions.merge([opened], [SavedPassword(name: "Mail", password: other)]).0
+        XCTAssertEqual(bytes(merged), [Array(one.utf8), Array(other.utf8)])
+    }
+
     func testEditingKeepsFieldsTheEditorDoesNotShow() throws {
         var saved = SavedPassword(name: "Mail", password: "first-password")
         saved.extras = ["totp": .object(["secret": .string("JBSWY3DPEHPK3PXP")])]
