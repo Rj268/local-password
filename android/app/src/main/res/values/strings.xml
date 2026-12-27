@@ -294,6 +294,10 @@
         <item quantity="one">%1$d entry changed here was also changed or removed on another device. The newer change was kept; a password it replaced is under Previous.</item>
         <item quantity="other">%1$d entries changed here were also changed or removed on another device. The newer changes were kept; passwords they replaced are under Previous.</item>
     </plurals>
+    <plurals name="sync_kept">
+        <item quantity="one">%1$d entry removed on one device was changed on another, so it was kept. Remove it again if you do not need it.</item>
+        <item quantity="other">%1$d entries removed on one device were changed on another, so they were kept. Remove them again if you do not need them.</item>
+    </plurals>
     <string name="sync_clock_ahead">A device\'s clock is ahead, so its changes were dated 10 minutes from now. Check the date and time on your devices.</string>
     <plurals name="synced_with_devices">
         <item quantity="one">Synced with %1$d other device at %2$s.</item>

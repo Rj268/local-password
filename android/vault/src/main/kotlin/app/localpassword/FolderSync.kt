@@ -3,20 +3,18 @@ package app.localpassword
 import java.io.File
 import java.security.MessageDigest
 import java.security.SecureRandom
-import java.time.Instant
-import java.time.temporal.ChronoUnit
 import org.json.JSONArray
 import org.json.JSONObject
 
 /** Where this device syncs. Holds no passwords. */
 data class SyncSettings(val folder: String = "", val device: String = "", val written: String = "")
 
-/** One device's published state: name to (entry JSON, stamp), and deletions. */
+/** One device's published state: its logins by name, and the ones removed recently. */
 data class DeviceCopy(
     val device: String,
     val written: String,
-    val entries: Map<String, Pair<JSONObject, String>>,
-    val deleted: Map<String, String>,
+    val entries: Map<String, StampedEntry>,
+    val deleted: Map<RemovedLogin, Removal>,
     /** What kind of device wrote it ("android", "windows", ...; "" from older versions). */
     val kind: String = "",
     /** Devices removed with Manage devices: device ID to when it was removed. */
@@ -27,8 +25,9 @@ data class DeviceCopy(
 data class PeerDevice(val device: String, val kind: String, val written: String)
 
 /**
- * A merge's result. [conflicts] counts names edited here since the last sync that a newer
- * edit or deletion elsewhere replaced; [clamped] counts stamps lowered to now + MAX_CLOCK_SKEW.
+ * A merge's result. [conflicts] counts logins changed here that a change or removal elsewhere
+ * replaced; [clamped] counts rows whose times were lowered to now + MAX_CLOCK_SKEW; [kept]
+ * counts logins removed on one device and changed on another, so they were kept.
  */
 data class SyncMerge(
     val items: List<SavedPassword>,
@@ -37,7 +36,8 @@ data class SyncMerge(
     val updated: Int,
     val removed: Int,
     val conflicts: Int = 0,
-    val clamped: Int = 0
+    val clamped: Int = 0,
+    val kept: Int = 0
 )
 
 data class SyncOutcome(
@@ -52,6 +52,7 @@ data class SyncOutcome(
     val wrote: Boolean = false,
     val conflicts: Int = 0,
     val clamped: Int = 0,
+    val kept: Int = 0,
     val peers: List<PeerDevice> = emptyList()
 )
 
@@ -113,8 +114,9 @@ class DirectorySyncStore(private val directory: File) : SyncStore {
 /**
  * Keeps the vault in step on several devices through a folder a sync app shares.
  * Each device writes only its own file; the one it wrote last time is the base
- * of a three-way merge. These are the same rules as folder_sync.py on the
- * computer, checked against the same cases in sync_vectors.json.
+ * of the merge, in which each field of a login takes its newest value on its own.
+ * These are the same rules as folder_sync.py on the computer, checked against the
+ * same cases in sync_vectors.json. [LoginMerge] has the merge itself.
  */
 object FolderSync {
     const val FORMAT = "local-password-sync"
@@ -135,12 +137,7 @@ object FolderSync {
     val DEVICE_KINDS = setOf("windows", "mac", "linux", "android", "iphone", "ipad")
     private val DEVICE_ID = Regex("[0-9a-f]{16}")
     private val STAMP = Regex("\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z")
-    private const val MAX_HISTORY = 5
     private val FILE_PATTERN = Regex("^local-password-([0-9a-f]{16})[^/\\\\]*\\.lpsync$")
-    private val KNOWN = setOf(
-        "name", "password", "username", "url", "notes", "category", "favorite", "archived",
-        "created", "modified", "last_used", "history"
-    )
     private val random = SecureRandom()
 
     fun fileName(device: String): String = "local-password-$device.lpsync"
@@ -163,8 +160,8 @@ object FolderSync {
         now: String,
         forget: Map<String, String> = emptyMap()
     ): Map<String, String> {
-        val ceiling = Instant.parse(now).plus(MAX_CLOCK_SKEW_MINUTES, ChronoUnit.MINUTES).toString()
-        val floor = Instant.parse(now).minus(DELETION_DAYS, ChronoUnit.DAYS).toString()
+        val ceiling = LoginMerge.ceiling(now)
+        val floor = LoginMerge.floor(now)
         val merged = mutableMapOf<String, String>()
         for (source in listOf(base?.forgotten.orEmpty()) + peers.map { it.forgotten } + listOf(forget)) {
             for ((other, stamp) in source) {
@@ -197,123 +194,42 @@ object FolderSync {
         now: String,
         kind: String = "",
         forget: Map<String, String> = emptyMap()
-    ): SyncMerge {
-        val forgotten = forgottenDevices(base, peers, device, now, forget)
-        val baseEntries = base?.entries.orEmpty()
-        // A stamp later than this clock plus MAX_CLOCK_SKEW is read, and published, as that
-        // bound, so a device whose clock runs ahead cannot win every later edit.
-        val ceiling = Instant.parse(now).plus(MAX_CLOCK_SKEW_MINUTES, ChronoUnit.MINUTES).toString()
-        var clamped = 0
+    ): SyncMerge = LoginMerge.merge(local, base, peers, device, now, kind, forgottenDevices(base, peers, device, now, forget))
 
-        fun bound(stamp: String): String {
-            if (stamp <= ceiling) return stamp
-            clamped += 1
-            return ceiling
-        }
-
-        val deleted = base?.deleted.orEmpty().mapValues { bound(it.value) }.toMutableMap()
-        val ours = linkedMapOf<String, Pair<JSONObject, String>>()
-        val localJson = linkedMapOf<String, JSONObject>()
-        val edited = mutableSetOf<String>()
-        for (item in local) {
-            val entry = Vault.entryJson(item)
-            val name = entry.getString("name")
-            localJson[name] = entry
-            val previous = baseEntries[name]
-            val stamp = if (previous != null && same(previous.first, entry)) {
-                bound(previous.second)
-            } else {
-                edited.add(name)
-                if (previous != null) now else bound(item.modified.ifEmpty { item.created })
-            }
-            ours[name] = entry to stamp
-        }
-        for (name in baseEntries.keys) {
-            if (name !in ours) deleted[name] = maxOf(deleted[name].orEmpty(), now)
-        }
-
-        val versions = linkedMapOf<String, MutableList<Pair<JSONObject, String>>>()
-        for ((name, version) in ours) versions.getOrPut(name) { mutableListOf() }.add(version)
-        for (peer in peers) {
-            for ((name, version) in peer.entries) {
-                versions.getOrPut(name) { mutableListOf() }.add(version.first to bound(version.second))
-            }
-            for ((name, stamped) in peer.deleted) {
-                val whenDeleted = bound(stamped)
-                if (whenDeleted > deleted[name].orEmpty()) deleted[name] = whenDeleted
-            }
-        }
-
-        val items = mutableListOf<SavedPassword>()
-        val published = linkedMapOf<String, Pair<JSONObject, String>>()
-        val ranking = compareByDescending<Pair<JSONObject, String>> { it.second }
-            .then { left, right -> compareBytes(tiebreak(right.first), tiebreak(left.first)) }
-        var conflicts = 0
-        for ((name, found) in versions) {
-            val ranked = found.sortedWith(ranking)
-            val (winnerJson, stamp) = ranked.first()
-            val deletedAt = deleted[name]
-            if (deletedAt != null && deletedAt >= stamp) {
-                if (name in edited) conflicts += 1
-                continue
-            }
-            if (name in edited && !same(winnerJson, localJson.getValue(name))) conflicts += 1
-            val winner = Vault.entryOf(winnerJson)
-            val losers = ranked.drop(1).map { Vault.entryOf(it.first) }
-            val lastUsed = (listOf(winner.lastUsed) + losers.map { it.lastUsed }).max()
-            val extras = Passkeys.withMerged(winner.extras, ranked.map { Passkeys.extrasOf(it.first) })
-            // Its last passkeys were deleted on different devices: nothing is left to sign in with.
-            if (winner.password.isEmpty() && !SignIn.needsNoPassword(extras)) continue
-            val merged = winner.copy(history = mergeHistory(winner, losers, stamp), lastUsed = lastUsed, extras = extras)
-            items.add(merged)
-            published[name] = Vault.entryJson(merged) to stamp
-        }
-
-        // Two devices can each create a name that differs only in letter case. Rename the same
-        // one every device would, publish it under the new name, and mark the old name deleted
-        // so the other devices drop it instead of renaming again.
-        val unique = Vault.distinctNames(items)
-        for ((before, after) in items.zip(unique)) {
-            if (before.name != after.name) {
-                published.remove(before.name)
-                published[after.name] = Vault.entryJson(after) to now
-                deleted[before.name] = maxOf(deleted[before.name].orEmpty(), now)
-            }
-        }
-        items.clear()
-        items.addAll(unique)
-
-        val floor = Instant.parse(now).minus(DELETION_DAYS, ChronoUnit.DAYS).toString()
-        val kept = deleted.entries
-            .filter { it.value >= floor && it.key !in published }
-            .sortedWith(compareByDescending<Map.Entry<String, String>> { it.value }.thenByDescending { it.key })
-            .take(MAX_DELETIONS)
-            .associate { it.key to it.value }
-
-        val names = published.keys
-        val added = names.count { it !in localJson }
-        val removed = localJson.keys.count { it !in names }
-        val updated = published.count { (name, version) ->
-            val mine = localJson[name] ?: return@count false
-            !same(version.first, mine) || version.first.optString("last_used") != mine.optString("last_used")
-        }
-        return SyncMerge(items, DeviceCopy(device, now, published, kept, kind, forgotten), added, updated, removed, conflicts, clamped)
-    }
-
-    private fun versionFor(copy: DeviceCopy): Int = when (SignIn.fileLevel(copy.entries.values.map { it.first })) {
+    private fun versionFor(copy: DeviceCopy): Int = when (SignIn.fileLevel(copy.entries.values.map { it.entry })) {
         SignIn.CODE_ONLY -> CODE_VERSION
         SignIn.PASSKEY_ONLY -> PASSKEY_VERSION
         else -> VERSION
     }
 
+    private fun putTimes(row: JSONObject, times: FieldTimes?) {
+        if (times == null) return
+        row.put("others", times.others)
+        if (times.known.isEmpty()) return
+        row.put("fields", JSONObject().also { fields -> times.known.toSortedMap().forEach { (name, time) -> fields.put(name, time) } })
+    }
+
+    /** The ids, unless they are only the one that the name and creation time give. */
+    private fun putIds(row: JSONObject, name: String, created: String, ids: List<String>) {
+        if (ids.any { it != LoginMerge.defaultId(name, created) }) row.put("ids", JSONArray(ids))
+    }
+
     fun encode(copy: DeviceCopy): ByteArray {
         val entries = JSONArray()
-        for ((entry, stamp) in copy.entries.values) {
-            entries.put(JSONObject().put("changed", stamp).put("entry", entry))
+        for ((entry, changed, times, ids) in copy.entries.values) {
+            val row = JSONObject().put("changed", changed).put("entry", entry)
+            putTimes(row, times)
+            putIds(row, entry.getString("name"), entry.optString("created"), ids)
+            entries.put(row)
         }
         val deleted = JSONArray()
-        for ((name, whenDeleted) in copy.deleted) {
-            deleted.put(JSONObject().put("name", name).put("deleted", whenDeleted))
+        for ((login, removal) in copy.deleted) {
+            val row = JSONObject().put("name", login.name).put("deleted", removal.time)
+            if (login.created.isNotEmpty()) row.put("created", login.created)
+            if (removal.renamed) row.put("renamed", true)
+            putTimes(row, removal.seen)
+            putIds(row, login.name, login.created, removal.ids)
+            deleted.put(row)
         }
         val payload = JSONObject()
             .put("format", FORMAT)
@@ -322,7 +238,7 @@ object FolderSync {
             .put("written", copy.written)
             .put("entries", entries)
             .put("deleted", deleted)
-        // Optional fields: older versions ignore them.
+        // Optional fields, like the times and ids above: older versions ignore them.
         if (copy.kind.isNotEmpty()) payload.put("kind", copy.kind)
         if (copy.forgotten.isNotEmpty()) {
             val forgotten = JSONArray()
@@ -330,6 +246,25 @@ object FolderSync {
             payload.put("forgotten", forgotten)
         }
         return payload.toString().toByteArray(Charsets.UTF_8)
+    }
+
+    /** The times in a stored row; null in a row from 1.39.0 or earlier. */
+    private fun timesOf(row: JSONObject): FieldTimes? {
+        if (!row.has("others")) return null
+        val damaged = VaultText.text("A synced copy is damaged.")
+        val others = row.opt("others") as? String ?: throw VaultException(damaged)
+        val fields = (if (row.has("fields")) row.opt("fields") else JSONObject()) as? JSONObject ?: throw VaultException(damaged)
+        return FieldTimes(
+            others,
+            fields.keys().asSequence().associateWith { fields.opt(it) as? String ?: throw VaultException(damaged) }
+        )
+    }
+
+    private fun idsOf(row: JSONObject): List<String> {
+        if (!row.has("ids")) return emptyList()
+        val damaged = VaultText.text("A synced copy is damaged.")
+        val ids = row.opt("ids") as? JSONArray ?: throw VaultException(damaged)
+        return LoginMerge.sortedIds((0 until ids.length()).map { ids.opt(it) as? String ?: throw VaultException(damaged) })
     }
 
     fun decode(raw: ByteArray): DeviceCopy {
@@ -347,7 +282,7 @@ object FolderSync {
         val written = data.opt("written") as? String ?: throw VaultException(damaged)
         val rows = data.opt("entries") as? JSONArray ?: throw VaultException(damaged)
         val gone = data.opt("deleted") as? JSONArray ?: throw VaultException(damaged)
-        val entries = linkedMapOf<String, Pair<JSONObject, String>>()
+        val entries = linkedMapOf<String, StampedEntry>()
         for (index in 0 until rows.length()) {
             val row = rows.opt(index) as? JSONObject ?: throw VaultException(damaged)
             val changed = row.opt("changed") as? String ?: throw VaultException(damaged)
@@ -357,14 +292,19 @@ object FolderSync {
             } catch (_: Exception) {
                 throw VaultException(damaged)
             }
-            if (item.name !in entries) entries[item.name] = Vault.entryJson(item) to changed
+            val stored = StampedEntry(Vault.entryJson(item), changed, timesOf(row), idsOf(row))
+            if (item.name !in entries) entries[item.name] = stored
         }
-        val deleted = mutableMapOf<String, String>()
+        val deleted = linkedMapOf<RemovedLogin, Removal>()
         for (index in 0 until gone.length()) {
             val row = gone.opt(index) as? JSONObject ?: throw VaultException(damaged)
             val name = row.opt("name") as? String ?: throw VaultException(damaged)
-            val whenDeleted = row.opt("deleted") as? String ?: throw VaultException(damaged)
-            deleted[name] = maxOf(deleted[name].orEmpty(), whenDeleted)
+            val time = row.opt("deleted") as? String ?: throw VaultException(damaged)
+            val created = (if (row.has("created")) row.opt("created") else "") as? String ?: throw VaultException(damaged)
+            val login = RemovedLogin(name, created)
+            val seen = timesOf(row)
+            val ids = idsOf(row).ifEmpty { if (seen == null) emptyList() else listOf(LoginMerge.defaultId(name, created)) }
+            deleted[login] = LoginMerge.newerRemoval(deleted[login], Removal(time, seen, ids, row.opt("renamed") == true))
         }
         val kind = (data.opt("kind") as? String)?.takeIf { it in DEVICE_KINDS }.orEmpty()
         val forgotten = mutableMapOf<String, String>()
@@ -488,6 +428,7 @@ object FolderSync {
             wrote = publish,
             conflicts = result.conflicts,
             clamped = result.clamped,
+            kept = result.kept,
             peers = peerDevices(keptPeers)
         )
     }
@@ -590,89 +531,6 @@ object FolderSync {
             }
         }
         return null
-    }
-
-    fun tiebreak(entry: JSONObject): ByteArray {
-        val parts = mutableListOf(
-            entry.optString("password"),
-            entry.optString("username"),
-            entry.optString("url"),
-            entry.optString("notes"),
-            entry.optString("category"),
-            if (entry.optBoolean("favorite")) "1" else "0",
-            if (entry.optBoolean("archived")) "1" else "0",
-            entry.optString("created"),
-            entry.optString("modified")
-        )
-        for (key in entry.keys().asSequence().filter { it !in KNOWN }.sorted()) {
-            parts.add("$key=${extraText(entry.opt(key))}")
-        }
-        val history = entry.optJSONArray("history")
-        if (history != null) {
-            for (index in 0 until history.length()) {
-                val revision = history.optJSONObject(index) ?: continue
-                parts.add("${revision.optString("password")}\u0001${revision.optString("replaced_at")}")
-            }
-        }
-        return parts.joinToString("\u0000").toByteArray(Charsets.UTF_8)
-    }
-
-    private fun extraText(value: Any?): String = when (value) {
-        is String -> value
-
-        is JSONArray -> {
-            val parts = (0 until value.length()).map { value.opt(it) }
-            if (parts.all { it is String }) parts.joinToString("\u0001") { it as String } else ""
-        }
-
-        is Iterable<*> -> if (value.all { it is String }) value.joinToString("\u0001") { it as String } else ""
-
-        is Boolean -> if (value) "true" else "false"
-
-        else -> ""
-    }
-
-    private fun compareBytes(left: ByteArray, right: ByteArray): Int {
-        for (index in 0 until minOf(left.size, right.size)) {
-            val difference = (left[index].toInt() and 0xff) - (right[index].toInt() and 0xff)
-            if (difference != 0) return difference
-        }
-        return left.size - right.size
-    }
-
-    internal fun mergeHistory(winner: SavedPassword, losers: List<SavedPassword>, replacedAt: String): List<PasswordRevision> {
-        val revisions = mutableListOf<PasswordRevision>()
-        val seen = mutableSetOf(winner.password)
-        fun keep(password: String, at: String) {
-            // A passkey-only version has no password to remember.
-            if (password.isEmpty() || password in seen || revisions.size >= MAX_HISTORY) return
-            seen.add(password)
-            revisions.add(PasswordRevision(password, at))
-        }
-        for (loser in losers) keep(loser.password, replacedAt)
-        for (revision in winner.history) keep(revision.password, revision.replacedAt)
-        for (loser in losers) {
-            for (revision in loser.history) keep(revision.password, revision.replacedAt)
-        }
-        return revisions
-    }
-
-    private fun same(left: JSONObject, right: JSONObject): Boolean =
-        canonical(left, skipLastUsed = true) == canonical(right, skipLastUsed = true)
-
-    private fun canonical(value: Any?, skipLastUsed: Boolean = false): String = when (value) {
-        is JSONObject -> value.keys().asSequence()
-            .filter { !(skipLastUsed && it == "last_used") }
-            .sorted()
-            .joinToString(",", "{", "}") { JSONObject.quote(it) + ":" + canonical(value.opt(it)) }
-
-        is JSONArray -> (0 until value.length()).joinToString(",", "[", "]") { canonical(value.opt(it)) }
-
-        is String -> JSONObject.quote(value)
-
-        null, JSONObject.NULL -> "null"
-
-        else -> value.toString()
     }
 
     private fun sha256(blob: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(blob).joinToString("") { "%02x".format(it) }

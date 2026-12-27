@@ -862,12 +862,13 @@ final class AppModel {
 
     /// Quiet syncs that changed nothing are not logged; they run all the time.
     private func noteSync(_ outcome: SyncOutcome) {
-        let changes = [outcome.added, outcome.updated, outcome.removed, outcome.conflicts, outcome.otherPassphrase,
-                       outcome.unreadable]
+        let changes = [outcome.added, outcome.updated, outcome.removed, outcome.conflicts, outcome.kept,
+                       outcome.otherPassphrase, outcome.unreadable]
         guard changes.contains(where: { $0 > 0 }) else { return }
         Diagnostics.shared.note(.sync, [
             .added: outcome.added, .updated: outcome.updated, .removed: outcome.removed, .conflicts: outcome.conflicts,
-            .devices: outcome.devices, .otherPassphrase: outcome.otherPassphrase, .unreadable: outcome.unreadable,
+            .kept: outcome.kept, .devices: outcome.devices, .otherPassphrase: outcome.otherPassphrase,
+            .unreadable: outcome.unreadable,
         ])
     }
 
@@ -918,6 +919,9 @@ final class AppModel {
         }
         if outcome.conflicts > 0 {
             parts.append(String(localized: "\(outcome.conflicts) logins changed here were also changed or removed on another device. The newer changes were kept; passwords they replaced are under Previous."))
+        }
+        if outcome.kept > 0 {
+            parts.append(String(localized: "\(outcome.kept) logins removed on one device were changed on another, so they were kept. Remove them again if you do not need them."))
         }
         if outcome.clamped > 0 {
             parts.append(String(localized: "A device's clock is ahead, so its changes were dated 10 minutes from now. Check the date and time on your devices."))

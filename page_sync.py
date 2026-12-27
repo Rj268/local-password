@@ -280,6 +280,16 @@ class SyncPage:
                     outcome.conflicts,
                 ).format(count=outcome.conflicts)
             )
+        if outcome.kept:
+            parts.append(
+                ngettext(
+                    "{count} entry removed on one device was changed on another, so it was kept. "
+                    "Remove it again if you do not need it.",
+                    "{count} entries removed on one device were changed on another, so they were kept. "
+                    "Remove them again if you do not need them.",
+                    outcome.kept,
+                ).format(count=outcome.kept)
+            )
         if outcome.clamped:
             parts.append(
                 _("A device's clock is ahead, so its changes were dated 10 minutes from now. "
@@ -427,12 +437,12 @@ class SyncPage:
         if outcome.settings.written:
             # This computer's encrypted copy is in the sync folder.
             self._note_copy_left_computer()
-        if any((outcome.added, outcome.updated, outcome.removed, outcome.conflicts,
+        if any((outcome.added, outcome.updated, outcome.removed, outcome.conflicts, outcome.kept,
                 outcome.other_passphrase, outcome.unreadable)):
             # Quiet syncs that changed nothing are not logged; they run every few minutes.
             self._log_activity(
                 "sync", added=outcome.added, updated=outcome.updated, removed=outcome.removed,
-                conflicts=outcome.conflicts, devices=outcome.devices,
+                conflicts=outcome.conflicts, kept=outcome.kept, devices=outcome.devices,
                 other_passphrase=outcome.other_passphrase, unreadable=outcome.unreadable,
             )
         self._folder_note(self._folder_summary(outcome))

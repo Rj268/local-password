@@ -2,8 +2,9 @@ import Foundation
 import LocalPasswordKit
 import XCTest
 
-/// Sync folder merges, checked against sync_vectors.json and computer.lpsync, which the
-/// desktop and Android tests use too, and two devices syncing through a real folder.
+/// Sync folder merges, checked against sync_vectors.json, sync_random_vectors.json and
+/// computer.lpsync, which the desktop and Android tests use too, and two devices syncing
+/// through a real folder.
 final class FolderSyncTests: XCTestCase {
     private var folder: URL!
 
@@ -19,13 +20,13 @@ final class FolderSyncTests: XCTestCase {
     private func copy(of data: [String: JSONValue]) throws -> DeviceCopy {
         var object = data
         object["format"] = .string(FolderSync.format)
-        object["version"] = .int(FolderSync.version)
+        object["version"] = .int(FolderSync.codeVersion)
         return try FolderSync.decode(Array(try JSONValue.object(object).encoded()))
     }
 
-    func testMergeMatchesTheSharedVectors() throws {
-        let cases = try XCTUnwrap(SharedFixtures.json("sync_vectors.json")["cases"]?.arrayValue).objects
-        XCTAssertGreaterThanOrEqual(cases.count, 10)
+    private func checkVectors(_ file: String, atLeast: Int) throws {
+        let cases = try XCTUnwrap(SharedFixtures.json(file)["cases"]?.arrayValue).objects
+        XCTAssertGreaterThanOrEqual(cases.count, atLeast)
         for vector in cases {
             let name = vector["name"]?.stringValue ?? "?"
             let local = try (vector["local"]?.arrayValue ?? []).objects.map { try Entries.entry(from: $0) }
@@ -36,17 +37,25 @@ final class FolderSyncTests: XCTestCase {
                                               device: vector["device"]!.stringValue!, now: vector["now"]!.stringValue!,
                                               forget: forget)
             let expect = try XCTUnwrap(vector["expect"]?.objectValue)
+            let written = try XCTUnwrap(JSONValue.parse(Data(try FolderSync.encode(result.copy))).objectValue)
+            XCTAssertEqual(written["entries"], expect["entries"], name)
+            XCTAssertEqual(written["deleted"], expect["deleted"], name)
             let items = try result.items.map { JSONValue.object(try FolderSync.entryJson($0)) }
-            XCTAssertEqual(items, expect["items"]?.arrayValue, name)
-            let stamps = Dictionary(uniqueKeysWithValues: result.copy.entries.map { ($0.name, JSONValue.string($0.stamp)) })
-            XCTAssertEqual(JSONValue.object(stamps), expect["stamps"], name)
-            XCTAssertEqual(JSONValue.object(result.copy.deleted.mapValues { .string($0) }), expect["deleted"], name)
+            XCTAssertEqual(items, expect["entries"]?.arrayValue?.objects.compactMap { $0["entry"] }, name)
             XCTAssertEqual(
-                [result.added, result.updated, result.removed, result.conflicts, result.clamped].map(Int64.init),
-                ["added", "updated", "removed", "conflicts", "clamped"].map { expect[$0]?.intValue ?? -1 },
+                [result.added, result.updated, result.removed, result.conflicts, result.clamped, result.kept].map(Int64.init),
+                ["added", "updated", "removed", "conflicts", "clamped", "kept"].map { expect[$0]?.intValue ?? -1 },
                 name)
             XCTAssertEqual(JSONValue.object(result.copy.forgotten.mapValues { .string($0) }), expect["forgotten"], name)
         }
+    }
+
+    func testMergeMatchesTheSharedVectors() throws {
+        try checkVectors("sync_vectors.json", atLeast: 50)
+    }
+
+    func testMergeMatchesTheRandomVectors() throws {
+        try checkVectors("sync_random_vectors.json", atLeast: 40)
     }
 
     // MARK: Manage devices
@@ -99,8 +108,8 @@ final class FolderSyncTests: XCTestCase {
         let copy = try FolderSync.decode(raw)
         XCTAssertEqual(copy.device, "c0ffee00c0ffee00")
         XCTAssertEqual(copy.entries.map(\.name), ["Email", "Router"])
-        XCTAssertEqual(copy.deleted, ["Old site": "2026-11-25T09:00:00Z"])
-        XCTAssertEqual(copy.entries.first?.stamp, "2026-11-20T10:00:00Z")
+        XCTAssertEqual(copy.deleted, [RemovedLogin("Old site"): Removal("2026-11-25T09:00:00Z")])
+        XCTAssertEqual(copy.entries.first?.changed, "2026-11-20T10:00:00Z")
         XCTAssertEqual(try Vault.sameKeyBytes(blob, opened), raw)
         XCTAssertNoThrow(try Vault.openSealed(secret: "ONE two three four five six seven eight", blob: blob))
 
@@ -147,6 +156,37 @@ final class FolderSyncTests: XCTestCase {
         func entry(_ name: String) -> SavedPassword? {
             items.first { $0.name == name }
         }
+
+        /// Like the app's screens: an edit moves modified, and a new password puts the old one in the history.
+        func edit(_ name: String, _ second: Int, _ change: (inout SavedPassword) -> Void) {
+            items = items.map { item in
+                guard item.name == name else { return item }
+                var next = item
+                change(&next)
+                next.modified = FolderSyncTests.stamp(second)
+                if next.password != item.password {
+                    let old = PasswordRevision(password: item.password, replacedAt: next.modified)
+                    next.history = Array(([old] + item.history).prefix(5))
+                }
+                return next
+            }
+        }
+
+        @discardableResult
+        func remove(_ name: String) throws -> SavedPassword {
+            items.remove(at: try XCTUnwrap(items.firstIndex { $0.name == name }))
+        }
+    }
+
+    /// Enough syncs for every change to reach every device.
+    private func settle(_ second: Int, _ devices: Device...) throws {
+        for round in 0..<3 {
+            for (index, device) in devices.enumerated() { try device.sync(second + round * devices.count + index) }
+        }
+    }
+
+    private func login(_ name: String, _ password: String, _ second: Int = 0, username: String = "") -> SavedPassword {
+        SavedPassword(name: name, password: password, username: username, created: stamp(second), modified: stamp(second))
     }
 
     private static func stamp(_ second: Int) -> String {
@@ -213,6 +253,132 @@ final class FolderSyncTests: XCTestCase {
         XCTAssertFalse(try b.sync(51).wrote)
         XCTAssertEqual(a.items.map { "\($0.name)=\($0.password)" }.sorted(),
                        b.items.map { "\($0.name)=\($0.password)" }.sorted())
+    }
+
+    /// The password changed on one device, and then something else on one that had not synced yet.
+    func testAnotherChangeNeverBringsAnOldPasswordBack() throws {
+        let key = try opened()
+        func passkeys(lastUsed: String?) -> [String: JSONValue] {
+            var passkey: [String: JSONValue] = [
+                "credential_id": .string("YQ"), "rp_id": .string("bank.example"), "algorithm": .int(-7), "private_key": .string("eA"),
+            ]
+            passkey["last_used"] = lastUsed.map { .string($0) }
+            return ["passkeys": .array([.object(passkey)])]
+        }
+        let used = passkeys(lastUsed: stamp(40))
+        let changes: [(String, (Device) -> Void)] = [
+            ("a star", { $0.items[0].favorite = true }),
+            ("the archive", { $0.items[0].archived = true }),
+            ("a note", { $0.edit("Bank", 40) { $0.notes = "n" } }),
+            ("a website code", { $0.edit("Bank", 40) { $0.extras["totp"] = .string("JBSWY3DPEHPK3PXP") } }),
+            ("a new name", { $0.edit("Bank", 40) { $0.name = "Credit union" } }),
+            ("a passkey sign-in", { $0.items[0].extras = used }),
+        ]
+        for (what, change) in changes {
+            let shared = folder.appendingPathComponent(what)
+            try FileManager.default.createDirectory(at: shared, withIntermediateDirectories: true)
+            var start = login("Bank", "bank-one", username: "me")
+            start.extras = passkeys(lastUsed: nil)
+            let here = Device([start], id("a"), key, shared), there = Device([start], id("b"), key, shared)
+            try settle(10, here, there)
+            there.edit("Bank", 30) { $0.password = "bank-two" }
+            try there.sync(31)
+            change(here)
+            let changed = here.items[0]
+            try settle(50, here, there)
+            for device in [here, there] {
+                XCTAssertEqual(device.items.count, 1, what)
+                let item = device.items[0]
+                XCTAssertEqual(item.password, "bank-two", what)
+                XCTAssertEqual(item.history.map(\.password), ["bank-one"], what)
+                XCTAssertEqual([item.name, item.notes], [changed.name, changed.notes], what)
+                XCTAssertEqual([item.favorite, item.archived], [changed.favorite, changed.archived], what)
+                XCTAssertEqual(item.extras, changed.extras, what)
+            }
+        }
+    }
+
+    func testADeletionDoesNotTakeAnUnseenPasswordAlong() throws {
+        let key = try opened()
+        let start = [login("Email", "email-one"), login("Bank", "bank-one")]
+        let a = Device(start, id("a"), key, folder), b = Device(start, id("b"), key, folder)
+        try settle(10, a, b)
+        b.edit("Bank", 30) { $0.password = "bank-two" }
+        try b.sync(31)
+        try a.remove("Bank")
+        XCTAssertEqual(try a.sync(40).kept, 1)
+        try settle(50, a, b)
+        for device in [a, b] { XCTAssertEqual(device.entry("Bank")?.password, "bank-two") }
+        // Removed again, now that this device has the new password.
+        let gone = try a.remove("Bank")
+        XCTAssertEqual(try a.sync(60).kept, 0)
+        try settle(70, a, b)
+        for device in [a, b] { XCTAssertEqual(device.items.map(\.name), ["Email"]) }
+        // Undo after the removal has synced.
+        a.items.append(gone)
+        XCTAssertEqual(try a.sync(80).removed, 0)
+        try settle(90, a, b)
+        for device in [a, b] { XCTAssertEqual(Set(device.items.map(\.name)), ["Email", "Bank"]) }
+    }
+
+    func testRenamesAndTwoAccountsUnderOneNameLoseNothing() throws {
+        let key = try opened()
+        let start = [login("Bank", "bank-one")]
+        let a = Device(start, id("a"), key, folder), b = Device(start, id("b"), key, folder)
+        try settle(10, a, b)
+        a.edit("Bank", 20) { $0.name = "Credit union" }
+        b.edit("Bank", 25) { $0.name = "My bank" }
+        a.items.append(login("Shop", "for-ann", 20, username: "ann"))
+        b.items.append(login("Shop", "for-bob", 25, username: "bob"))
+        try a.sync(30)
+        try settle(40, a, b)
+        for device in [a, b] {
+            XCTAssertEqual(device.items.map { "\($0.name)=\($0.password)" }.sorted(),
+                           ["My bank=bank-one", "Shop (2)=for-bob", "Shop=for-ann"])
+        }
+    }
+
+    /// Swift finds an accent typed as one character or as two equal, so it needs its own care to keep both logins.
+    func testNamesThatOnlyLookTheSameAreBothKept() throws {
+        let key = try opened()
+        let composed = "Caf\u{e9}", decomposed = "Cafe\u{301}"
+        XCTAssertEqual(composed, decomposed)
+        let a = Device([login(composed, "one", 1, username: "ann")], id("a"), key, folder)
+        let b = Device([login(decomposed, "two", 2, username: "bob")], id("b"), key, folder)
+        try settle(10, a, b)
+        for device in [a, b] {
+            XCTAssertEqual(Set(device.items.map(\.password)), ["one", "two"])
+            XCTAssertEqual(Set(device.items.map { Entries.nameKey($0.name) }).count, 2)
+        }
+        let stored = #"{"version": 2, "entries": [{"name": "Caf\u00e9", "password": "one"}, {"name": "Cafe\u0301", "password": "two"}]}"#
+        XCTAssertEqual(try Entries.parse(stored).map(\.password).sorted(), ["one", "two"])
+    }
+
+    func testACopyWithMalformedTimesIsDamaged() throws {
+        let copy = try FolderSync.merge(local: [login("Email", "email-one")], base: nil, peers: [], device: id("e"),
+                                        now: stamp(1)).copy
+        var good = try XCTUnwrap(JSONValue.parse(Data(try FolderSync.encode(copy))).objectValue)
+        good["deleted"] = .array([.object([
+            "name": .string("Bank"), "deleted": .string(stamp(1)), "created": .string(stamp(0)), "others": .string(stamp(0)),
+        ])])
+        let back = try FolderSync.decode(Array(try JSONValue.object(good).encoded()))
+        XCTAssertEqual(back.entries.map(\.times), copy.entries.map(\.times))
+        XCTAssertEqual(back.deleted[RemovedLogin("Bank", created: stamp(0))]?.ids, ["\(stamp(0)) Bank"])
+        let broken: [(String, String, JSONValue)] = [
+            ("entries", "others", .int(5)), ("entries", "fields", .array([])),
+            ("entries", "fields", .object(["url": .int(5)])), ("entries", "ids", .string("x")),
+            ("entries", "ids", .array([.int(5)])), ("deleted", "created", .int(5)), ("deleted", "others", .null),
+            ("deleted", "ids", .object([:])),
+        ]
+        for (part, name, value) in broken {
+            var bad = good
+            var row = try XCTUnwrap(good[part]?.arrayValue?.objects.first)
+            row[name] = value
+            bad[part] = .array([.object(row)])
+            XCTAssertThrowsError(try FolderSync.decode(Array(try JSONValue.object(bad).encoded())), "\(part) \(name)") {
+                XCTAssertEqual(($0 as? VaultError)?.message, "A synced copy is damaged.")
+            }
+        }
     }
 
     func testCopiesWithAnotherPassphraseOrHalfCopiedAreSkipped() throws {

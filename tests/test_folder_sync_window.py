@@ -14,7 +14,7 @@ from unittest.mock import patch
 import folder_sync as sync
 import password_app
 from tests.test_folder_sync import Device
-from vault_model import SavedPassword
+from vault_model import SavedPassword, with_changed_password
 
 FAST_N = 2**14
 PASSPHRASE = "correct horse battery"
@@ -103,6 +103,24 @@ class FolderSyncWindowTests(unittest.TestCase):
         self.assertEqual(sorted(item.name for item in laptop.saved), ["Mail"])
         self.assertEqual(sorted(self.stored("laptop")), ["Mail"])
         self.assertIn("removed 1", laptop.folder_status.get_text())
+
+    def test_a_login_removed_there_and_changed_here_is_kept_and_both_windows_say_so(self) -> None:
+        self.start_syncing("laptop", "desktop")
+        laptop, desktop = self.windows["laptop"], self.windows["desktop"]
+        with self.on("desktop"):
+            desktop.saved = [with_changed_password(item, "New-Bank-Value-42!") if item.name == "Bank" else item
+                             for item in desktop.saved]
+            desktop._commit_vault(desktop.saved)
+        with self.on("laptop"), patch.object(laptop, "_confirm_remove", return_value=True):
+            laptop.on_remove("Bank")
+        self.sync("laptop")
+        for window, name in ((desktop, "desktop"), (laptop, "laptop")):
+            self.sync(name)
+            self.assertEqual(self.stored(name)["Bank"].password, "New-Bank-Value-42!")
+            self.assertIn("1 entry removed on one device was changed on another, so it was kept.",
+                          window.folder_status.get_text())
+        self.sync("desktop")
+        self.assertNotIn("so it was kept", desktop.folder_status.get_text())
 
     def test_settings_live_beside_the_vault_and_survive_a_restart(self) -> None:
         self.start_syncing("laptop")

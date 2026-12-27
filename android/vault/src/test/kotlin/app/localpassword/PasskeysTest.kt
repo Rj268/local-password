@@ -107,13 +107,15 @@ class PasskeysTest {
     @Test
     fun aSyncCopyIsVersion2OnlyWithAPasskeyOnlyLogin() {
         val email = Vault.entryJson(SavedPassword("Email", "x"))
-        val plain = DeviceCopy("e".repeat(16), "2026-12-01T00:00:00Z", mapOf("Email" to (email to "2026-12-01T00:00:00Z")), emptyMap())
+        val plain =
+            DeviceCopy("e".repeat(16), "2026-12-01T00:00:00Z", mapOf("Email" to StampedEntry(email, "2026-12-01T00:00:00Z")), emptyMap())
         assertEquals(1, JSONObject(String(FolderSync.encode(plain))).getInt("version"))
         val entry = Vault.entryJson(passkeyOnly())
-        val withKey = DeviceCopy("e".repeat(16), "2026-12-01T00:00:00Z", mapOf("Forum" to (entry to "2026-12-01T00:00:00Z")), emptyMap())
+        val withKey =
+            DeviceCopy("e".repeat(16), "2026-12-01T00:00:00Z", mapOf("Forum" to StampedEntry(entry, "2026-12-01T00:00:00Z")), emptyMap())
         val raw = FolderSync.encode(withKey)
         assertEquals(2, JSONObject(String(raw)).getInt("version"))
-        assertEquals(canonical(entry), canonical(FolderSync.decode(raw).entries.getValue("Forum").first))
+        assertEquals(canonical(entry), canonical(FolderSync.decode(raw).entries.getValue("Forum").entry))
     }
 
     @Test
@@ -162,8 +164,20 @@ class PasskeysTest {
 
     @Test
     fun syncDoesNotRememberAnEmptyPassword() {
-        val winner = passkeyOnly().copy(password = "new-secret")
-        assertTrue(FolderSync.mergeHistory(winner, listOf(passkeyOnly()), "2026-12-12T00:00:00Z").isEmpty())
+        val before = passkeyOnly().copy(created = "2026-12-01T00:00:00Z", modified = "2026-12-01T00:00:00Z")
+        val device = "a".repeat(16)
+        val base = FolderSync.merge(listOf(before), null, emptyList(), device, "2026-12-02T00:00:00Z").copy
+        val withPassword = before.copy(password = "new-secret", modified = "2026-12-12T00:00:00Z")
+        val merged = FolderSync.merge(
+            listOf(withPassword),
+            base,
+            listOf(base.copy(device = "b".repeat(16))),
+            device,
+            "2026-12-13T00:00:00Z"
+        )
+        val item = merged.items.single()
+        assertEquals("new-secret", item.password)
+        assertTrue(item.history.isEmpty())
     }
 
     @Test

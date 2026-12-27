@@ -104,9 +104,10 @@ password, so from 1.38.0:
 
 ### Sync and merge
 
-Folder sync today keeps the newest version of an entry whole. That would lose
-a passkey created on the phone if the desktop edited the same login's password
-a moment later, so passkeys merge on their own (`passkeys.py`, `Passkeys.kt`):
+Folder sync takes each field of a login from the device that changed it last.
+Taking the whole list of passkeys that way would lose one when two devices each
+create a passkey for the login, so passkeys merge one by one (`passkeys.py`,
+`Passkeys.kt`, `Passkeys.swift`):
 
 - The passkeys of a login are the union, by `credential_id`, of every
   version's passkeys, each taken from the best version that has it, with the
@@ -118,16 +119,18 @@ a moment later, so passkeys merge on their own (`passkeys.py`, `Passkeys.kt`):
   still has the passkey. Credential IDs are random, so a record never blocks a
   new passkey. Keeping the records on the login means the sync file's layout
   does not change, and 1.37.0 carries them along as unknown fields.
-- A deleted login still removes all its passkeys, as now. If a login with no
-  password loses its last passkeys to deletions made on different devices,
-  every device drops the login.
+- A deleted login still removes all its passkeys. From 1.40.0 the login is kept
+  when it got a new passkey, password or website code on another device that the
+  deleting device had not seen yet. If a login with no password loses its last
+  passkeys to deletions made on different devices, every device drops the login.
 - If two devices create a passkey for the same site and user at the same time,
   both are kept; the site accepts only the one it registered, and the user can
   delete the other.
 - When an import or a Wi-Fi transfer meets the same login with the same
   password, the two copies' passkeys merge the same way.
 
-The other parts of the entry merge as today. Shared cases are in
+The other parts of the entry merge as
+[VAULT_FORMAT.md](VAULT_FORMAT.md#sync-folder-files) says. Shared cases are in
 `passkey_format_vectors.json` and `sync_vectors.json`.
 
 ### Health checks and browser fill

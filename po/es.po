@@ -2117,6 +2117,13 @@ msgstr[0] "{count} entrada cambiada aquí también se cambió o eliminó en otro
 msgstr[1] "{count} entradas cambiadas aquí también se cambiaron o eliminaron en otro dispositivo. Se conservaron los cambios más recientes; las contraseñas que reemplazaron están en Anteriores."
 
 #: page_sync.py:138
+#, python-brace-format
+msgid "{count} entry removed on one device was changed on another, so it was kept. Remove it again if you do not need it."
+msgid_plural "{count} entries removed on one device were changed on another, so they were kept. Remove them again if you do not need them."
+msgstr[0] "{count} entrada eliminada en un dispositivo se cambió en otro, así que se conservó. Elimínala otra vez si no la necesitas."
+msgstr[1] "{count} entradas eliminadas en un dispositivo se cambiaron en otro, así que se conservaron. Elimínalas otra vez si no las necesitas."
+
+#: page_sync.py:138
 msgid "A device's clock is ahead, so its changes were dated 10 minutes from now. Check the date and time on your devices."
 msgstr "El reloj de un dispositivo va adelantado, así que sus cambios se fecharon dentro de 10 minutos. Revisa la fecha y la hora de tus dispositivos."
 

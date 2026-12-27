@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import json
 import os
 import random
+import shutil
 import stat
 import tempfile
 import unittest
@@ -13,7 +15,7 @@ from unittest.mock import patch
 
 import folder_sync as sync
 import password_app
-from vault_model import SavedPassword
+from vault_model import PasswordRevision, SavedPassword
 
 
 def _material(passphrase: str = "shared-passphrase"):
@@ -53,12 +55,18 @@ class Device:
     def put(self, item: SavedPassword) -> None:
         self.items = [entry for entry in self.items if entry.name != item.name] + [item]
 
-    def edit(self, name: str, second: int, **changes) -> None:
+    def edit(self, name: str, second: int, /, **changes) -> None:
+        """Like the app's windows: an edit moves modified, and a new password puts the old one in the history."""
         current = self.entry(name)
-        self.put(replace(current, modified=_stamp(second), **changes))
+        if "password" in changes:
+            changes["history"] = (PasswordRevision(current.password, _stamp(second)), *current.history)[:5]
+        self.items = [replace(entry, modified=_stamp(second), **changes) if entry is current else entry
+                      for entry in self.items]
 
-    def remove(self, name: str) -> None:
-        self.items = [entry for entry in self.items if entry.name != name]
+    def remove(self, name: str) -> SavedPassword:
+        gone = self.entry(name)
+        self.items = [entry for entry in self.items if entry is not gone]
+        return gone
 
 
 def _login(name: str, password: str, second: int = 0, **fields) -> SavedPassword:
@@ -162,7 +170,7 @@ class FolderSyncTests(unittest.TestCase):
         self.a.remove("Bank")
         self.a.sync(40)
         self.b.edit("Bank", 45, password="bank-two")
-        self.b.sync(46)
+        self.assertEqual(self.b.sync(46).kept, 1)
         self.a.sync(47)
         self.assertEqual(self.a.entry("Bank").password, "bank-two")
         self.settle(50)
@@ -172,10 +180,68 @@ class FolderSyncTests(unittest.TestCase):
         self.settle(10)
         self.b.edit("Bank", 30, password="bank-two")
         self.b.sync(31)
+        self.a.sync(35)
         self.a.remove("Bank")
         self.a.sync(40)
         self.b.sync(41)
         self.assertIsNone(self.b.entry("Bank"))
+
+    def test_a_deletion_does_not_take_an_unseen_password_along(self):
+        self.settle(10)
+        self.b.edit("Bank", 30, password="bank-two")
+        self.b.sync(31)
+        self.a.remove("Bank")
+        self.assertEqual(self.a.sync(40).kept, 1)
+        self.settle(50)
+        for device in (self.a, self.b):
+            self.assertEqual(device.entry("Bank").password, "bank-two")
+        # Removed again, now that this device has the new password.
+        self.a.remove("Bank")
+        self.assertEqual(self.a.sync(60).kept, 0)
+        self.settle(70)
+        self.assertEqual([self.a.names(), self.b.names()], [["Email"], ["Email"]])
+
+    def test_undo_after_a_sync_keeps_the_login(self):
+        self.settle(10)
+        gone = self.a.remove("Bank")
+        self.a.sync(20)
+        self.a.items.append(gone)
+        self.assertEqual(self.a.sync(25).removed, 0)
+        self.settle(30)
+        self.assertEqual([self.a.names(), self.b.names()], [["Bank", "Email"], ["Bank", "Email"]])
+
+    def test_another_change_never_brings_an_old_password_back(self):
+        """The password changed on one device, and then something else on one that had not synced yet."""
+        used = {"credential_id": "YQ", "rp_id": "bank.example", "algorithm": -7, "private_key": "eA"}
+        changes = {
+            "a star": lambda device: device.put(replace(device.entry("Bank"), favorite=True)),
+            "the archive": lambda device: device.put(replace(device.entry("Bank"), archived=True)),
+            "a note": lambda device: device.edit("Bank", 40, notes="n"),
+            "a website code": lambda device: device.edit(
+                "Bank", 40, extras={**device.entry("Bank").extras, "totp": "JBSWY3DPEHPK3PXP"}),
+            "a new name": lambda device: device.edit("Bank", 40, name="Credit union"),
+            "a passkey sign-in": lambda device: device.put(replace(
+                device.entry("Bank"), extras={"passkeys": [{**used, "last_used": _stamp(40)}]})),
+        }
+        for index, (what, change) in enumerate(changes.items()):
+            with self.subTest(what):
+                folder = Path(self.directory.name) / f"change-{index}"
+                folder.mkdir()
+                start = [_login("Bank", "bank-one", username="me", extras={"passkeys": [used]})]
+                here, there = (Device(folder, self.material, start, letter * 16) for letter in "ab")
+                self.settle(10, here, there)
+                there.edit("Bank", 30, password="bank-two")
+                there.sync(31)
+                change(here)
+                changed = here.items[0]
+                self.settle(50, here, there)
+                self.assertEqual(_view(here), _view(there))
+                for device in (here, there):
+                    (login,) = device.items
+                    self.assertEqual(login.password, "bank-two")
+                    self.assertEqual([revision.password for revision in login.history], ["bank-one"])
+                    self.assertEqual((login.name, login.favorite, login.archived, login.notes, login.extras),
+                                     (changed.name, changed.favorite, changed.archived, changed.notes, changed.extras))
 
     def test_edits_on_both_devices_keep_the_newer_and_save_the_other(self):
         self.settle(10)
@@ -199,6 +265,27 @@ class FolderSyncTests(unittest.TestCase):
         self.assertEqual(self.b.names(), ["Credit union", "Email"])
         self.assertEqual(self.b.entry("Credit union").username, "me")
 
+    def test_a_login_renamed_on_both_devices_stays_one_login(self):
+        self.settle(10)
+        self.a.edit("Bank", 20, name="Credit union")
+        self.b.edit("Bank", 25, name="My bank")
+        self.a.sync(30)
+        self.settle(40)
+        self.assertEqual(self.a.names(), ["Email", "My bank"])
+        self.a.edit("My bank", 50, name="Bank")
+        self.settle(60)
+        self.assertEqual([self.a.names(), self.b.names()], [["Bank", "Email"], ["Bank", "Email"]])
+
+    def test_two_accounts_saved_under_one_name_are_both_kept(self):
+        self.settle(10)
+        self.a.put(_login("Shop", "for-ann", 20, username="ann"))
+        self.b.put(_login("Shop", "for-bob", 25, username="bob"))
+        self.a.sync(30)
+        self.settle(40)
+        for device in (self.a, self.b):
+            self.assertEqual({item.username: (item.name, item.password) for item in device.items if "Shop" in item.name},
+                             {"ann": ("Shop", "for-ann"), "bob": ("Shop (2)", "for-bob")})
+
     def test_favorite_and_archive_changes_sync_without_a_new_modified_time(self):
         self.settle(10)
         self.a.put(replace(self.a.entry("Email"), favorite=True))
@@ -217,6 +304,33 @@ class FolderSyncTests(unittest.TestCase):
         for device in (self.a, self.b):
             self.assertEqual(device.entry("Email").password, "email-two")
             self.assertEqual(device.entry("Email").last_used, _stamp(25))
+
+    def test_the_first_sync_after_an_update_changes_nothing(self):
+        """The copies are from 1.39.0: one time for a whole login, and removals with only a name."""
+        self.settle(10)
+        self.b.edit("Email", 20, password="email-two")
+        gone = self.a.remove("Bank")
+        self.settle(30)
+        for device in (self.a, self.b):
+            path = self.folder / sync.file_name(device.settings.device)
+            data = json.loads(password_app.same_key_bytes(path.read_bytes(), self.material))
+            for row in data["entries"]:
+                del row["others"], row["fields"]
+            data["deleted"] = [{"name": row["name"], "deleted": row["deleted"]} for row in data["deleted"]]
+            blob = password_app.seal_bytes(self.material, json.dumps(data).encode())
+            path.write_bytes(blob)
+            device.settings = replace(device.settings, written=sync.hashlib.sha256(blob).hexdigest())
+        before = _view(self.a)
+        for device in (self.a, self.b):
+            outcome = device.sync(100)
+            self.assertTrue(outcome.wrote)  # In the new format, from now on.
+            self.assertIsNone(outcome.items)
+        self.settle(110)
+        self.assertEqual([_view(self.a), _view(self.b)], [before, before])
+        # A device that was off, with the login that was removed and the old password.
+        stale = Device(self.folder, self.material, [_login("Email", "email-one"), gone], "c" * 16)
+        stale.sync(120)
+        self.assertEqual([(item.name, item.password) for item in stale.items], [("Email", "email-two")])
 
     def test_nothing_is_written_when_nothing_changed(self):
         self.settle(10)
@@ -295,9 +409,9 @@ class FolderSyncTests(unittest.TestCase):
         self.a.remove("Bank")
         self.a.sync(20)
         base = sync.decode_copy(password_app.same_key_bytes((self.folder / sync.file_name("a" * 16)).read_bytes(), self.material))
-        self.assertIn("Bank", base.deleted)
+        self.assertEqual(list(base.deleted), [("Bank", _stamp(0))])
         later = sync.merge(self.a.items, base, [], "a" * 16, "2027-07-01T00:00:00Z")
-        self.assertNotIn("Bank", later.copy.deleted)
+        self.assertEqual(later.copy.deleted, {})
 
     def test_a_copy_from_a_newer_version_is_not_read(self):
         raw = sync.encode_copy(sync.DeviceCopy("e" * 16, _stamp(1), {}, {})).replace(b'"version": 1', b'"version": 4')
@@ -305,6 +419,22 @@ class FolderSyncTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "newer version"):
             sync.decode_copy(raw)
         self.assertEqual(self.a.sync(10).unreadable, 1)
+
+    def test_a_copy_with_malformed_times_is_not_read(self):
+        self.a.remove("Bank")
+        self.settle(10, self.a)
+        copy = sync.merge([_login("Email", "email-one")], None, [], "e" * 16, _stamp(1)).copy
+        good = json.loads(sync.encode_copy(copy))
+        good["deleted"] = [{"name": "Bank", "deleted": _stamp(1), "created": _stamp(0), "others": _stamp(0)}]
+        self.assertEqual(sync.decode_copy(json.dumps(good).encode()).deleted["Bank", _stamp(0)].ids, (f"{_stamp(0)} Bank",))
+        for part, key, value in (("entries", "others", 5), ("entries", "fields", []), ("entries", "fields", {"url": 5}),
+                                 ("entries", "ids", "x"), ("entries", "ids", [5]), ("deleted", "created", 5),
+                                 ("deleted", "others", None), ("deleted", "ids", {})):
+            with self.subTest(f"{part} {key} {value}"):
+                bad = json.loads(json.dumps(good))
+                bad[part][0][key] = value
+                with self.assertRaisesRegex(ValueError, "damaged"):
+                    sync.decode_copy(json.dumps(bad).encode())
 
     def test_a_missing_folder_or_locked_vault_is_refused(self):
         with self.assertRaisesRegex(ValueError, "missing"):
@@ -330,6 +460,7 @@ class FolderSyncTests(unittest.TestCase):
             folder.mkdir()
             start = [_login(name, f"{name}-0") for name in names[:3]]
             devices = [Device(folder, self.material, start, f"{index:x}" * 16) for index in range(3)]
+            gone: dict[str, SavedPassword] = {}
             second = 100
             for step in range(30):
                 second += rng.choice((0, 1, 2))
@@ -342,8 +473,14 @@ class FolderSyncTests(unittest.TestCase):
                         device.put(_login(name, f"{name}-{step}", second))
                     else:
                         device.edit(name, second, password=f"{name}-{step}")
-                elif action < 0.45 and current is not None:
-                    device.remove(name)
+                elif action < 0.4 and current is not None:
+                    gone[device.settings.device] = device.remove(name)
+                elif action < 0.45 and current is not None and device.entry(f"{name}!") is None:
+                    device.edit(name, second, name=f"{name}!")
+                elif action < 0.5 and current is None and gone.get(device.settings.device, current) is not None:
+                    back = gone.pop(device.settings.device)
+                    if device.entry(back.name) is None:
+                        device.items.append(back)
                 elif action < 0.55 and current is not None:
                     device.put(replace(current, favorite=not current.favorite))
                 elif action < 0.6 and current is not None:
@@ -360,6 +497,44 @@ class FolderSyncTests(unittest.TestCase):
             for device in devices:
                 self.assertFalse(device.sync(second + 10).wrote, f"trial {trial} keeps rewriting")
 
+    def test_random_edits_end_with_the_newest_password_and_notes(self):
+        """The devices sync after every change, as the apps do, but swap their copies only now and then."""
+        rng = random.Random(20261227)
+        for trial in range(40):
+            folders = [Path(self.directory.name) / f"newest-{trial}-{index}" for index in range(3)]
+            for folder in folders:
+                folder.mkdir()
+            devices = [Device(folder, self.material, [_login("Site", "0")], f"{index:x}" * 16)
+                       for index, folder in enumerate(folders)]
+
+            def meet(second: int, *indexes: int) -> None:
+                for index in indexes:
+                    devices[index].sync(second)
+                    for other in indexes:
+                        if other != index:
+                            shutil.copy(folders[index] / sync.file_name(devices[index].settings.device), folders[other])
+
+            meet(10, 0, 1, 2)
+            newest = {"password": "0", "notes": ""}
+            second = 100
+            for step in range(20):
+                second += rng.randint(2, 5)
+                index, action = rng.randrange(3), rng.random()
+                device = devices[index]
+                if action < 0.5:
+                    field = rng.choice(("password", "notes"))
+                    device.edit("Site", second, **{field: f"{field}-{step}"})
+                    newest[field] = f"{field}-{step}"
+                elif action < 0.75:
+                    device.put(replace(device.entry("Site"), favorite=not device.entry("Site").favorite))
+                else:
+                    meet(second, index, (index + 1) % 3)
+                device.sync(second + 1)
+            for round_ in range(3):
+                meet(second + 10 + round_, 0, 1, 2)
+            for device in devices:
+                (login,) = device.items
+                self.assertEqual((login.password, login.notes), (newest["password"], newest["notes"]), f"trial {trial}")
 
 
 class ManageDevicesTests(unittest.TestCase):
@@ -542,17 +717,15 @@ class CloudPlaceholderTests(unittest.TestCase):
                 sync.join_folder(only, "shared-passphrase")
 
 class SharedVectorTests(unittest.TestCase):
-    """The same cases FolderSyncTest.kt checks on Android."""
+    """The same cases FolderSyncTest.kt checks on Android and FolderSyncTests.swift on the iPhone."""
 
-    def test_merge_matches_the_shared_vectors(self):
-        import json
-
-        source = Path(__file__).resolve().parents[1] / "android/vault/src/test/resources/sync_vectors.json"
+    def check(self, name: str, at_least: int) -> None:
+        source = Path(__file__).resolve().parents[1] / "android/vault/src/test/resources" / name
         cases = json.loads(source.read_text(encoding="utf-8"))["cases"]
-        self.assertGreaterEqual(len(cases), 10)
+        self.assertGreaterEqual(len(cases), at_least)
 
         def as_copy(data):
-            raw = {"format": sync.SYNC_FORMAT, "version": sync.PASSKEY_SYNC_VERSION, **data}
+            raw = {"format": sync.SYNC_FORMAT, "version": sync.CODE_SYNC_VERSION, **data}
             return sync.decode_copy(json.dumps(raw).encode())
 
         for case in cases:
@@ -566,13 +739,20 @@ class SharedVectorTests(unittest.TestCase):
                     forget=case.get("forget"),
                 )
                 expect = case["expect"]
-                self.assertEqual([password_app._entry_to_json(item) for item in result.items], expect["items"])
-                self.assertEqual({name: stamp for name, (_e, stamp) in result.copy.entries.items()}, expect["stamps"])
-                self.assertEqual(result.copy.deleted, expect["deleted"])
-                self.assertEqual((result.added, result.updated, result.removed),
-                                 (expect["added"], expect["updated"], expect["removed"]))
-                self.assertEqual((result.conflicts, result.clamped), (expect["conflicts"], expect["clamped"]))
+                written = json.loads(sync.encode_copy(result.copy))
+                self.assertEqual(written["entries"], expect["entries"])
+                self.assertEqual(written["deleted"], expect["deleted"])
+                self.assertEqual([password_app._entry_to_json(item) for item in result.items],
+                                 [row["entry"] for row in expect["entries"]])
+                for count in ("added", "updated", "removed", "conflicts", "clamped", "kept"):
+                    self.assertEqual(getattr(result, count), expect[count], count)
                 self.assertEqual(result.copy.forgotten, expect["forgotten"])
+
+    def test_merge_matches_the_shared_vectors(self):
+        self.check("sync_vectors.json", 50)
+
+    def test_merge_matches_the_random_vectors(self):
+        self.check("sync_random_vectors.json", 40)
 
 
 if __name__ == "__main__":

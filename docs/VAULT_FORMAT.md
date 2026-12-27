@@ -161,8 +161,37 @@ data key; only the plaintext differs. It is a JSON object with
 `"format": "local-password-sync"`, `"version": 1` (or 2, from 1.38.0, when
 the copy holds a login with a passkey and no password, or 3, from 1.40.0, when it
 holds one with only a website code), the device ID, the time it
-was written, the device's entries (each with the time this vault first saw
-that version), and recent deletions. `folder_sync.py` describes the merge.
+was written, the device's entries, and recent deletions.
+
+Each row of `"entries"` holds the entry and when it changed. Each row of
+`"deleted"` holds the name of a login that was removed or renamed, and when. A
+time in either is a UTC time such as `2026-11-30T18:45:00Z`:
+
+| Key | In | Notes |
+| --- | --- | --- |
+| `entry` | `entries` | The login, as in a vault. |
+| `changed` | `entries` | When the login last changed. |
+| `name`, `deleted` | `deleted` | The name, and when it was removed or renamed. |
+| `created` | `deleted` | The removed login's own `created`, left out when it had none. |
+| `renamed` | `deleted` | `true` when the login has another name now. |
+| `others` | both | No field changed later than this, except the ones in `fields`. |
+| `fields` | both | `{<field>: <time>}` for each change a device saw. `name` is when the login got its name, and `created` when it was put back, or kept, after a removal. In `deleted`, the times are those of the version that was removed. |
+| `ids` | both | Which login this is, a list of `"<created> <name>"` with the values from its first copy. Left out while that is still its name. It has several when devices had saved the login separately. |
+
+The last five are new in 1.40.0. 1.39.0 and earlier ignore them, and take the
+login with the latest `changed` whole; an entry row without `others`, or a
+deletion without it, was written by one of those. Local Password then uses
+`changed` as the time of every field except the password. The password's time
+comes from the entry: the latest `replaced_at` in its `history`, or its
+`created`. That is not certain when the entry was edited but has no history, or
+when 1.39.0 has merged it, so that a `replaced_at` is later than `modified`. The
+password then counts as changed at `modified`, but loses to a version whose
+history has it as an earlier password.
+
+The merge takes each field from the version that changed it last, and so
+settles on the same list on every device. `folder_sync.py` describes the rules,
+and `sync_vectors.json` and `sync_random_vectors.json`, beside the format
+vectors, hold cases that all three apps check.
 
 From 1.36.0 a reader treats any entry or deletion time later than its own
 clock plus 10 minutes as that bound, and writes the lowered time, so a device

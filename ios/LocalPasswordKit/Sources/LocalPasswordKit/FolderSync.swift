@@ -13,25 +13,18 @@ public struct SyncSettings: Equatable {
     }
 }
 
-/// One login as a device published it, with when it last changed.
-public struct StampedEntry: Equatable {
-    public var name: String
-    public var entry: [String: JSONValue]
-    public var stamp: String
-}
-
-/// One device's published state: its logins in order, and names deleted with when.
+/// One device's published state: its logins in order, and the ones removed recently.
 public struct DeviceCopy: Equatable {
     public var device: String
     public var written: String
     public var entries: [StampedEntry]
-    public var deleted: [String: String]
+    public var deleted: [RemovedLogin: Removal]
     /// What kind of device wrote it ("iphone", "windows", ...; "" from older versions).
     public var kind: String
     /// Devices removed with Manage devices: device ID to when it was removed.
     public var forgotten: [String: String]
 
-    public init(device: String, written: String, entries: [StampedEntry], deleted: [String: String],
+    public init(device: String, written: String, entries: [StampedEntry], deleted: [RemovedLogin: Removal],
                 kind: String = "", forgotten: [String: String] = [:]) {
         self.device = device
         self.written = written
@@ -39,10 +32,6 @@ public struct DeviceCopy: Equatable {
         self.deleted = deleted
         self.kind = kind
         self.forgotten = forgotten
-    }
-
-    func entry(named name: String) -> StampedEntry? {
-        entries.first { $0.name == name }
     }
 }
 
@@ -60,8 +49,9 @@ public struct PeerDevice: Equatable, Identifiable {
     }
 }
 
-/// A merge's result. `conflicts` counts names edited here since the last sync that a newer
-/// edit or deletion elsewhere replaced; `clamped` counts stamps lowered to now + the clock limit.
+/// A merge's result. `conflicts` counts logins changed here that a change or removal elsewhere
+/// replaced; `clamped` counts rows whose times were lowered to now + the clock limit; `kept`
+/// counts logins removed on one device and changed on another, so they were kept.
 public struct SyncMerge {
     public var items: [SavedPassword]
     public var copy: DeviceCopy
@@ -70,6 +60,7 @@ public struct SyncMerge {
     public var removed = 0
     public var conflicts = 0
     public var clamped = 0
+    public var kept = 0
 }
 
 public struct SyncOutcome {
@@ -85,6 +76,7 @@ public struct SyncOutcome {
     public var wrote = false
     public var conflicts = 0
     public var clamped = 0
+    public var kept = 0
     public var peers: [PeerDevice] = []
 }
 
@@ -142,9 +134,10 @@ public struct DirectorySyncStore: SyncStore {
 }
 
 /// Keeps the vault in step on several devices through a folder a sync app shares.
-/// Each device writes only its own file; the one it wrote last time is the base of a
-/// three-way merge. The same rules as folder_sync.py and FolderSync.kt, checked against
-/// the same cases in sync_vectors.json.
+/// Each device writes only its own file; the one it wrote last time is the base of the
+/// merge, in which each field of a login takes its newest value on its own. The same rules
+/// as folder_sync.py and FolderSync.kt, checked against the same cases in sync_vectors.json.
+/// `LoginMerge` has the merge itself.
 public enum FolderSync {
     public static let format = "local-password-sync"
     public static let version: Int64 = 1
@@ -159,11 +152,6 @@ public enum FolderSync {
     /// Devices removed with Manage devices, kept in each copy so every device drops them.
     public static let maxForgotten = 256
     public static let deviceKinds: Set<String> = ["windows", "mac", "linux", "android", "iphone", "ipad"]
-    static let maxHistory = 5
-    static let known: Set<String> = [
-        "name", "password", "username", "url", "notes", "category", "favorite", "archived",
-        "created", "modified", "last_used", "history",
-    ]
 
     public static func fileName(_ device: String) -> String {
         "local-password-\(device).lpsync"
@@ -187,9 +175,7 @@ public enum FolderSync {
     /// The removed devices every copy lists, with this device's new removals; never this device.
     public static func forgottenDevices(base: DeviceCopy?, peers: [DeviceCopy], device: String, now: String,
                                         forget: [String: String] = [:]) throws -> [String: String] {
-        guard let nowDate = parseStamp(now) else { throw VaultError.invalid("The clock time is not valid.") }
-        let ceiling = formatStamp(nowDate.addingTimeInterval(TimeInterval(maxClockSkewMinutes * 60)))
-        let floor = formatStamp(nowDate.addingTimeInterval(-TimeInterval(deletionDays * 24 * 3600)))
+        let ceiling = try LoginMerge.ceiling(now), floor = try LoginMerge.floor(now)
         var merged: [String: String] = [:]
         for source in [base?.forgotten ?? [:]] + peers.map(\.forgotten) + [forget] {
             for (other, stamp) in source {
@@ -230,183 +216,9 @@ public enum FolderSync {
     /// still merged this once, so nothing only they held is lost.
     public static func merge(local: [SavedPassword], base: DeviceCopy?, peers: [DeviceCopy], device: String,
                              now: String, kind: String = "", forget: [String: String] = [:]) throws -> SyncMerge {
-        guard let nowDate = parseStamp(now) else { throw VaultError.invalid("The clock time is not valid.") }
-        let forgotten = try forgottenDevices(base: base, peers: peers, device: device, now: now, forget: forget)
-        // A stamp later than this clock plus the limit is read, and published, as that bound,
-        // so a device whose clock runs ahead cannot win every later edit.
-        let ceiling = formatStamp(nowDate.addingTimeInterval(TimeInterval(maxClockSkewMinutes * 60)))
-        var clamped = 0
-        func bound(_ stamp: String) -> String {
-            if !Ordering.less(ceiling, stamp) { return stamp }
-            clamped += 1
-            return ceiling
-        }
-
-        var baseEntries: [String: StampedEntry] = [:]
-        for stamped in base?.entries ?? [] where baseEntries[stamped.name] == nil {
-            baseEntries[stamped.name] = stamped
-        }
-        var deleted = (base?.deleted ?? [:]).mapValues { bound($0) }
-        var ours = OrderedMap<(entry: [String: JSONValue], stamp: String)>()
-        var localJson = OrderedMap<[String: JSONValue]>()
-        var edited = Set<String>()
-        for item in local {
-            let entry = try entryJson(item)
-            let name = entry["name"]?.stringValue ?? item.name
-            localJson[name] = entry
-            let stamp: String
-            if let previous = baseEntries[name], same(previous.entry, entry) {
-                stamp = bound(previous.stamp)
-            } else {
-                edited.insert(name)
-                stamp = baseEntries[name] != nil ? now : bound(item.modified.isEmpty ? item.created : item.modified)
-            }
-            ours[name] = (entry, stamp)
-        }
-        for name in baseEntries.keys where ours[name] == nil {
-            deleted[name] = Ordering.later(deleted[name] ?? "", now)
-        }
-
-        var versions = OrderedMap<[(entry: [String: JSONValue], stamp: String)]>()
-        for (name, version) in ours.pairs {
-            versions[name, default: []].append(version)
-        }
-        for peer in peers {
-            for stamped in peer.entries {
-                versions[stamped.name, default: []].append((stamped.entry, bound(stamped.stamp)))
-            }
-            for (name, stamp) in peer.deleted {
-                let when = bound(stamp)
-                if Ordering.less(deleted[name] ?? "", when) { deleted[name] = when }
-            }
-        }
-
-        var items: [SavedPassword] = []
-        var published = OrderedMap<(entry: [String: JSONValue], stamp: String)>()
-        var conflicts = 0
-        for (name, found) in versions.pairs {
-            let ranked = rank(found)
-            let (winnerJson, stamp) = ranked[0]
-            if let deletedAt = deleted[name], !Ordering.less(deletedAt, stamp) {
-                if edited.contains(name) { conflicts += 1 }
-                continue
-            }
-            if edited.contains(name), let mine = localJson[name], !same(winnerJson, mine) { conflicts += 1 }
-            let winner = try Entries.entry(from: winnerJson)
-            let losers = try ranked.dropFirst().map { try Entries.entry(from: $0.entry) }
-            let lastUsed = ([winner.lastUsed] + losers.map(\.lastUsed)).reduce("") { Ordering.later($0, $1) }
-            let extras = Passkeys.withMerged(winner.extras, versions: ranked.map(\.entry))
-            // Its last passkeys were deleted on different devices: nothing is left to sign in with.
-            if winner.password.isEmpty && !SignIn.needsNoPassword(extras) { continue }
-            var merged = winner
-            merged.history = mergeHistory(winner: winner, losers: losers, replacedAt: stamp)
-            merged.lastUsed = lastUsed
-            merged.extras = extras
-            items.append(merged)
-            published[name] = (try entryJson(merged), stamp)
-        }
-
-        // Two devices can each create a name that differs only in letter case. Rename the same
-        // one every device would, publish it under the new name, and mark the old name deleted
-        // so the other devices drop it instead of renaming again.
-        let unique = Entries.distinctNames(items)
-        for (before, after) in zip(items, unique) where before.name != after.name {
-            published.remove(before.name)
-            published[after.name] = (try entryJson(after), now)
-            deleted[before.name] = Ordering.later(deleted[before.name] ?? "", now)
-        }
-        items = unique
-
-        let floor = formatStamp(nowDate.addingTimeInterval(-TimeInterval(deletionDays * 24 * 3600)))
-        let kept = deleted
-            .filter { !Ordering.less($0.value, floor) && published[$0.key] == nil }
-            .sorted { left, right in
-                left.value != right.value ? Ordering.less(right.value, left.value) : Ordering.less(right.key, left.key)
-            }
-            .prefix(maxDeletions)
-        let keptDeleted = Dictionary(uniqueKeysWithValues: kept.map { ($0.key, $0.value) })
-
-        let names = Set(published.keys)
-        var result = SyncMerge(
-            items: items,
-            copy: DeviceCopy(device: device, written: now,
-                             entries: published.pairs.map { StampedEntry(name: $0.0, entry: $0.1.entry, stamp: $0.1.stamp) },
-                             deleted: keptDeleted, kind: kind, forgotten: forgotten)
-        )
-        result.added = names.filter { localJson[$0] == nil }.count
-        result.removed = localJson.keys.filter { !names.contains($0) }.count
-        result.updated = published.pairs.filter { name, version in
-            guard let mine = localJson[name] else { return false }
-            return !same(version.entry, mine)
-                || (version.entry["last_used"]?.stringValue ?? "") != (mine["last_used"]?.stringValue ?? "")
-        }.count
-        result.conflicts = conflicts
-        result.clamped = clamped
-        return result
-    }
-
-    /// Best first: the latest stamp, then the larger tiebreak, so every device picks the same.
-    static func rank(_ found: [(entry: [String: JSONValue], stamp: String)])
-        -> [(entry: [String: JSONValue], stamp: String)] {
-        found.enumerated().sorted { left, right in
-            if left.element.stamp != right.element.stamp {
-                return Ordering.less(right.element.stamp, left.element.stamp)
-            }
-            let leftBytes = tiebreak(left.element.entry), rightBytes = tiebreak(right.element.entry)
-            if leftBytes != rightBytes { return rightBytes.lexicographicallyPrecedes(leftBytes) }
-            return left.offset < right.offset
-        }.map(\.element)
-    }
-
-    static func mergeHistory(winner: SavedPassword, losers: [SavedPassword], replacedAt: String) -> [PasswordRevision] {
-        var revisions: [PasswordRevision] = []
-        var seen: Set<String> = [winner.password]
-        func keep(_ password: String, _ at: String) {
-            // A passkey-only version has no password to remember.
-            if password.isEmpty || seen.contains(password) || revisions.count >= maxHistory { return }
-            seen.insert(password)
-            revisions.append(PasswordRevision(password: password, replacedAt: at))
-        }
-        for loser in losers { keep(loser.password, replacedAt) }
-        for revision in winner.history { keep(revision.password, revision.replacedAt) }
-        for loser in losers {
-            for revision in loser.history { keep(revision.password, revision.replacedAt) }
-        }
-        return revisions
-    }
-
-    static func tiebreak(_ entry: [String: JSONValue]) -> [UInt8] {
-        func text(_ key: String) -> String { entry[key]?.stringValue ?? "" }
-        func flag(_ key: String) -> String { entry[key] == .bool(true) ? "1" : "0" }
-        var parts = [text("password"), text("username"), text("url"), text("notes"), text("category"),
-                     flag("favorite"), flag("archived"), text("created"), text("modified")]
-        for key in entry.keys.filter({ !known.contains($0) }).sorted(by: Ordering.less) {
-            parts.append("\(key)=\(extraText(entry[key]))")
-        }
-        for row in entry["history"]?.arrayValue ?? [] {
-            guard let revision = row.objectValue else { continue }
-            parts.append("\(revision["password"]?.stringValue ?? "")\u{1}\(revision["replaced_at"]?.stringValue ?? "")")
-        }
-        return Array(parts.joined(separator: "\u{0}").utf8)
-    }
-
-    static func extraText(_ value: JSONValue?) -> String {
-        switch value {
-        case .string(let text)?: return text
-        case .array(let list)?:
-            let texts = list.compactMap(\.stringValue)
-            return texts.count == list.count ? texts.joined(separator: "\u{1}") : ""
-        case .bool(let flag)?: return flag ? "true" : "false"
-        default: return ""
-        }
-    }
-
-    /// Equal apart from last_used, which changes on every fill and is merged on its own.
-    static func same(_ left: [String: JSONValue], _ right: [String: JSONValue]) -> Bool {
-        var left = left, right = right
-        left["last_used"] = nil
-        right["last_used"] = nil
-        return left == right
+        try LoginMerge.merge(
+            local: local, base: base, peers: peers, device: device, now: now, kind: kind,
+            forgotten: try forgottenDevices(base: base, peers: peers, device: device, now: now, forget: forget))
     }
 
     /// An entry as it is published: cleaned, as every device writes it.
@@ -416,20 +228,46 @@ public enum FolderSync {
 
     // MARK: The file
 
+    private static func timesJson(_ times: FieldTimes?) -> [String: JSONValue] {
+        guard let times else { return [:] }
+        var row: [String: JSONValue] = ["others": .string(times.others)]
+        if !times.known.isEmpty { row["fields"] = .object(times.known.mapValues { .string($0) }) }
+        return row
+    }
+
+    /// The ids, unless they are only the one that the name and creation time give.
+    private static func idsJson(_ ids: [String], name: String, created: String) -> [String: JSONValue] {
+        let plain = ExactText(LoginMerge.defaultId(name, created))
+        return ids.allSatisfy { ExactText($0) == plain } ? [:] : ["ids": .array(ids.map { .string($0) })]
+    }
+
+    private static func json(_ stamped: StampedEntry) -> JSONValue {
+        var row: [String: JSONValue] = ["changed": .string(stamped.changed), "entry": .object(stamped.entry)]
+        row.merge(timesJson(stamped.times)) { $1 }
+        row.merge(idsJson(stamped.ids, name: stamped.name, created: stamped.entry["created"]?.stringValue ?? "")) { $1 }
+        return .object(row)
+    }
+
+    private static func json(_ login: RemovedLogin, _ removal: Removal) -> JSONValue {
+        var row: [String: JSONValue] = ["name": .string(login.name), "deleted": .string(removal.time)]
+        if !login.created.isEmpty { row["created"] = .string(login.created) }
+        if removal.renamed { row["renamed"] = .bool(true) }
+        row.merge(timesJson(removal.seen)) { $1 }
+        row.merge(idsJson(removal.ids, name: login.name, created: login.created)) { $1 }
+        return .object(row)
+    }
+
     public static func encode(_ copy: DeviceCopy) throws -> [UInt8] {
         let written = [version, passkeyVersion, codeVersion][SignIn.fileLevel(copy.entries.map { $0.entry })]
-        let deleted = copy.deleted.sorted { left, right in
-            left.value != right.value ? Ordering.less(right.value, left.value) : Ordering.less(right.key, left.key)
-        }
         var fields: [String: JSONValue] = [
             "format": .string(format),
             "version": .int(written),
             "device": .string(copy.device),
             "written": .string(copy.written),
-            "entries": .array(copy.entries.map { .object(["changed": .string($0.stamp), "entry": .object($0.entry)]) }),
-            "deleted": .array(deleted.map { .object(["name": .string($0.key), "deleted": .string($0.value)]) }),
+            "entries": .array(copy.entries.map { json($0) }),
+            "deleted": .array(LoginMerge.newestFirst(copy.deleted).map { json($0.key, $0.value) }),
         ]
-        // Optional fields: older versions ignore them.
+        // Optional fields, like the times and ids above: older versions ignore them.
         if !copy.kind.isEmpty { fields["kind"] = .string(copy.kind) }
         if !copy.forgotten.isEmpty {
             let removed = copy.forgotten.sorted { Ordering.less($0.key, $1.key) }
@@ -438,8 +276,26 @@ public enum FolderSync {
         return Array(try JSONSerialization.data(withJSONObject: JSONValue.object(fields).any, options: [.sortedKeys]))
     }
 
+    private static let damaged = VaultError.invalid("A synced copy is damaged.")
+
+    /// The times in a stored row; nil in a row from 1.39.0 or earlier.
+    private static func times(in row: [String: JSONValue]) throws -> FieldTimes? {
+        guard let stored = row["others"] else { return nil }
+        guard let others = stored.stringValue,
+              let fields = (row["fields"] ?? .object([:])).objectValue else { throw damaged }
+        return FieldTimes(others: others, known: try fields.mapValues { value in
+            guard let time = value.stringValue else { throw damaged }
+            return time
+        })
+    }
+
+    private static func ids(in row: [String: JSONValue]) throws -> [String] {
+        guard let stored = row["ids"] else { return [] }
+        guard let list = stored.arrayValue, list.allSatisfy({ $0.stringValue != nil }) else { throw damaged }
+        return LoginMerge.sorted(LoginMerge.exact(list.compactMap(\.stringValue)))
+    }
+
     public static func decode(_ raw: [UInt8]) throws -> DeviceCopy {
-        let damaged = VaultError.invalid("A synced copy is damaged.")
         guard let data = try? JSONValue.parse(Data(raw)).objectValue else { throw damaged }
         guard data["format"] == .string(format) else { throw damaged }
         guard [version, passkeyVersion, codeVersion].contains(where: { data["version"] == .int($0) }) else {
@@ -448,20 +304,26 @@ public enum FolderSync {
         guard let device = data["device"]?.stringValue, let written = data["written"]?.stringValue,
               let rows = data["entries"]?.arrayValue, let gone = data["deleted"]?.arrayValue else { throw damaged }
         var entries: [StampedEntry] = []
-        var seen = Set<String>()
+        var seen = Set<ExactText>()
         for row in rows {
             guard let object = row.objectValue, let changed = object["changed"]?.stringValue,
                   let entry = object["entry"]?.objectValue,
                   let item = try? Entries.entry(from: entry) else { throw damaged }
-            if seen.insert(item.name).inserted {
-                entries.append(StampedEntry(name: item.name, entry: try entryJson(item), stamp: changed))
-            }
+            let stored = StampedEntry(entry: try entryJson(item), changed: changed, times: try times(in: object),
+                                      ids: try ids(in: object))
+            if seen.insert(ExactText(item.name)).inserted { entries.append(stored) }
         }
-        var deleted: [String: String] = [:]
+        var deleted: [RemovedLogin: Removal] = [:]
         for row in gone {
             guard let object = row.objectValue, let name = object["name"]?.stringValue,
-                  let when = object["deleted"]?.stringValue else { throw damaged }
-            deleted[name] = Ordering.later(deleted[name] ?? "", when)
+                  let time = object["deleted"]?.stringValue,
+                  let created = (object["created"] ?? .string("")).stringValue else { throw damaged }
+            let login = RemovedLogin(name, created: created)
+            let seen = try times(in: object)
+            var ids = try ids(in: object)
+            if ids.isEmpty && seen != nil { ids = [LoginMerge.defaultId(name, created)] }
+            let removal = Removal(time, seen: seen, ids: ids, renamed: object["renamed"] == .bool(true))
+            deleted[login] = LoginMerge.newer(deleted[login], removal)
         }
         let kind = data["kind"]?.stringValue.flatMap { deviceKinds.contains($0) ? $0 : nil } ?? ""
         var forgotten: [String: String] = [:]
@@ -579,6 +441,7 @@ public enum FolderSync {
         outcome.wrote = publish
         outcome.conflicts = result.conflicts
         outcome.clamped = result.clamped
+        outcome.kept = result.kept
         outcome.peers = peerDevices(keptPeers)
         return outcome
     }
@@ -677,37 +540,5 @@ public enum FolderSync {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime]
         return formatter.string(from: date)
-    }
-}
-
-/// A dictionary that remembers the order keys were first added, as Kotlin's LinkedHashMap.
-struct OrderedMap<Value> {
-    private(set) var keys: [String] = []
-    private var values: [String: Value] = [:]
-
-    subscript(key: String) -> Value? {
-        get { values[key] }
-        set {
-            if let newValue {
-                if values[key] == nil { keys.append(key) }
-                values[key] = newValue
-            } else {
-                remove(key)
-            }
-        }
-    }
-
-    subscript(key: String, default fallback: @autoclosure () -> Value) -> Value {
-        get { values[key] ?? fallback() }
-        set { self[key] = newValue }
-    }
-
-    mutating func remove(_ key: String) {
-        guard values.removeValue(forKey: key) != nil else { return }
-        keys.removeAll { $0 == key }
-    }
-
-    var pairs: [(String, Value)] {
-        keys.map { ($0, values[$0]!) }
     }
 }

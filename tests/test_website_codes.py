@@ -146,9 +146,9 @@ class CodeOnlyLoginTests(unittest.TestCase):
 
     def test_the_sync_version_rises_only_when_needed(self) -> None:
         def version(entry: SavedPassword) -> int:
-            copy = sync.DeviceCopy("e" * 16, NOW, {entry.name: (vault_store._entry_to_json(entry), NOW)}, {})
+            copy = sync.DeviceCopy("e" * 16, NOW, {entry.name: sync.StampedEntry(vault_store._entry_to_json(entry), NOW)}, {})
             raw = sync.encode_copy(copy)
-            self.assertEqual(sync.decode_copy(raw).entries[entry.name][0]["name"], entry.name)
+            self.assertEqual(sync.decode_copy(raw).entries[entry.name].entry["name"], entry.name)
             return json.loads(raw)["version"]
 
         self.assertEqual(version(SavedPassword("Forum", "secret", extras={"totp": KEY})), 1)

@@ -207,11 +207,11 @@ public enum Entries {
     public static func parse(_ data: Data) throws -> [SavedPassword] {
         let list = try entriesArray(try JSONValue.parse(data))
         var saved: [SavedPassword] = []
-        var used = Set<String>()
+        var used = Set<ExactText>()
         for value in list {
             guard let object = value.objectValue else { throw VaultError.damaged }
             let item = try entry(from: object)
-            if used.insert(item.name).inserted { saved.append(item) }
+            if used.insert(ExactText(item.name)).inserted { saved.append(item) }
         }
         return distinctNames(saved)
     }
@@ -263,7 +263,7 @@ public enum Entries {
                 return .object(row)
             })
         }
-        for (key, value) in item.extras where !knownKeys.contains(key) && value != .null {
+        for (key, value) in item.extras where !knownKeys.contains(key) {
             object[key] = value
         }
         return object

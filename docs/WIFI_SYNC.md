@@ -184,7 +184,7 @@ Phase 1 ships Wi-Fi sync on its own; using both together is phase 2.
 | A lost or old device | Like the sync folder, any device with this vault can sync. Changing the passphrase changes the sync key, so a lost device that never unlocks the new vault cannot take part. The data that device already holds cannot be taken back. |
 | The app reaching the internet | Only private and link-local addresses; listening only on local network addresses; a test fails if Wi-Fi sync code names a host or an internet address. |
 | Join over Wi-Fi announces a waiting device | The `_lpjoin._tcp` announcement holds only a random name, port and value. The new device only listens. The code is checked with CPace, as in Wi-Fi transfer: it never crosses the network, an impostor offer gets one guess at most, three wrong codes end the offer, and a received vault is kept only once the person's own passphrase opens it. |
-| Clocks | Same rule as the folder: the newer change wins, the other password stays in history. A copy dated more than a day ahead is not trusted to win. |
+| Clocks | Same rule as the folder: each field keeps its newest value, and a password that loses stays in history. A copy dated more than a day ahead is not trusted to win. |
 
 ## What changes outside the code
 

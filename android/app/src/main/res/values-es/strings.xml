@@ -298,6 +298,11 @@
         <item quantity="many">%1$d entradas cambiadas aquí también se cambiaron o eliminaron en otro dispositivo. Se conservaron los cambios más recientes; las contraseñas que reemplazaron están en Anteriores.</item>
         <item quantity="other">%1$d entradas cambiadas aquí también se cambiaron o eliminaron en otro dispositivo. Se conservaron los cambios más recientes; las contraseñas que reemplazaron están en Anteriores.</item>
     </plurals>
+    <plurals name="sync_kept">
+        <item quantity="one">%1$d entrada eliminada en un dispositivo se cambió en otro, así que se conservó. Elimínala otra vez si no la necesitas.</item>
+        <item quantity="many">%1$d entradas eliminadas en un dispositivo se cambiaron en otro, así que se conservaron. Elimínalas otra vez si no las necesitas.</item>
+        <item quantity="other">%1$d entradas eliminadas en un dispositivo se cambiaron en otro, así que se conservaron. Elimínalas otra vez si no las necesitas.</item>
+    </plurals>
     <string name="sync_clock_ahead">El reloj de un dispositivo va adelantado, así que sus cambios se fecharon dentro de 10 minutos. Revisa la fecha y la hora de tus dispositivos.</string>
     <plurals name="synced_with_devices">
         <item quantity="one">Sincronizado con %1$d dispositivo más a las %2$s.</item>

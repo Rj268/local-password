@@ -22,7 +22,7 @@ MAX_RECORDS = 200
 # What can happen, and the counts each event may carry. Nothing else is written.
 EVENTS = frozenset({"sync", "import_vault", "import_csv", "receive_vault", "send_vault", "import_app", "export_app"})
 COUNTS = frozenset({
-    "added", "updated", "removed", "matched", "renamed", "skipped", "conflicts",
+    "added", "updated", "removed", "matched", "renamed", "skipped", "conflicts", "kept",
     "devices", "other_passphrase", "unreadable", "entries",
 })
 

@@ -41,7 +41,7 @@ coverage run -m unittest discover -s tests -t . && coverage report
 - `activity_log.py` — opt-in local activity log: what each sync, import and transfer did, as counts and times only, never sent.
 - `vault_checkup.py` — the dashboard's Get set up steps and Security checkup lines, worked out offline from the last copy date, sync and password health.
 - `vault_sync.py` — Send vault / Receive vault.
-- `folder_sync.py` — the sync folder: per-device files, the three-way merge with deletion records, and settings. Android's copy is `FolderSync.kt` in the `vault` module; both are checked against the shared cases in `android/vault/src/test/resources/sync_vectors.json` (regenerate with `python3 tools/make_sync_vectors.py`).
+- `folder_sync.py` — the sync folder: per-device files, the merge of each login's fields with deletion records, and settings. Android has the same in `FolderSync.kt` and `LoginMerge.kt` in the `vault` module, and the iPhone in `FolderSync.swift` and `LoginMerge.swift`; all are checked against the shared cases in `sync_vectors.json` and `sync_random_vectors.json` in `android/vault/src/test/resources` (regenerate with `python3 tools/make_sync_vectors.py`).
 - `browser_native.py` and `browser_bridge.py` — browser fill: the helper a browser starts for the extension, and the local socket it uses to ask the open app.
 - `browser_setup.py` — registers that helper with Chrome, Chromium, Brave, Edge and Firefox for this user (**Settings → Browser fill**, or `extensions/register_host.py`), and finds the helper bundled with each package.
 - `i18n.py` — looks up translations of on-screen text; see [Translations](#translations).

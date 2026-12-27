@@ -321,8 +321,8 @@ private suspend fun PasswordModel.syncFolder() {
         if (outcome.wrote) pokeWifiSync()
         // This device's encrypted copy is in the sync folder.
         if (outcome.settings.written.isNotEmpty()) noteCopyLeftDevice()
-        val counts = listOf(outcome.added, outcome.updated, outcome.removed, outcome.conflicts, outcome.otherPassphrase, outcome.unreadable)
-        if (counts.any { it > 0 }) {
+        val counts = listOf(outcome.added, outcome.updated, outcome.removed, outcome.conflicts, outcome.kept)
+        if (counts.any { it > 0 } || outcome.otherPassphrase > 0 || outcome.unreadable > 0) {
             // Quiet syncs that changed nothing are not logged; they run every few minutes.
             logActivity(
                 "sync",
@@ -331,6 +331,7 @@ private suspend fun PasswordModel.syncFolder() {
                     "updated" to outcome.updated,
                     "removed" to outcome.removed,
                     "conflicts" to outcome.conflicts,
+                    "kept" to outcome.kept,
                     "devices" to outcome.devices,
                     "other_passphrase" to outcome.otherPassphrase,
                     "unreadable" to outcome.unreadable
@@ -367,6 +368,7 @@ private fun PasswordModel.folderSummary(outcome: SyncOutcome): String {
         parts += text(R.string.sync_changes_here, outcome.added, outcome.updated, outcome.removed)
     }
     if (outcome.conflicts > 0) parts += plural(R.plurals.sync_conflicts, outcome.conflicts)
+    if (outcome.kept > 0) parts += plural(R.plurals.sync_kept, outcome.kept)
     if (outcome.clamped > 0) parts += text(R.string.sync_clock_ahead)
     if (outcome.otherPassphrase > 0) parts += plural(R.plurals.sync_other_passphrase, outcome.otherPassphrase)
     if (outcome.unreadable > 0) parts += plural(R.plurals.sync_unreadable, outcome.unreadable)

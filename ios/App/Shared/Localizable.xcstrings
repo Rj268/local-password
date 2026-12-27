@@ -189,6 +189,52 @@
         }
       }
     },
+    "%lld logins removed on one device were changed on another, so they were kept. Remove them again if you do not need them." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld login removed on one device was changed on another, so it was kept. Remove it again if you do not need it."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld logins removed on one device were changed on another, so they were kept. Remove them again if you do not need them."
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld inicio de sesión eliminado en un dispositivo se cambió en otro, así que se conservó. Elimínalo otra vez si no lo necesitas."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld inicios de sesión eliminados en un dispositivo se cambiaron en otro, así que se conservaron. Elimínalos otra vez si no los necesitas."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld inicios de sesión eliminados en un dispositivo se cambiaron en otro, así que se conservaron. Elimínalos otra vez si no los necesitas."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld passwords could not be checked. Check your connection and try again." : {
       "localizations" : {
         "en" : {

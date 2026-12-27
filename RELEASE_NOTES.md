@@ -36,10 +36,16 @@ Vaults and sync files keep their format until you save a login that has only a w
 
 ### Fixes
 
+- Sync, over Wi-Fi and through a folder: a star, a note, a new name or a passkey sign-in on one device no longer brings back a password that another device had just replaced. Each part of a login now keeps its newest value. **Update every device**: 1.39.0 and earlier still keep the whole login that changed last, so an old version on one device can still do this.
+- Sync: when two devices save different accounts under one name before they sync, both are kept, the second as "name (2)". Before, one of them was lost.
+- Sync: **Undo** brings a removed login back for good, also when the removal had already reached your other devices.
+- Sync: a login you removed on one device is kept when another device gave it a new password, passkey or website code that the first had not received yet. The sync status says so, and you can remove it again.
+- iPhone: two logins whose names differ only in how an accent is stored are both kept when the vault opens.
 - iPhone: the password-health line above the logins no longer loses part of a letter when it takes two lines.
 
 ### For developers
 
+- Sync files say when each field of a login changed (`docs/VAULT_FORMAT.md`). Older versions ignore the new fields. `sync_vectors.json` and `sync_random_vectors.json` have the cases that the desktop, Android and iPhone merges all pass.
 - `docs/WEBSITE_CODES.md` has the rules, and `code_vectors.json` the shared cases for `website_codes.py`, `WebsiteCodes.kt` and `WebsiteCodes.swift`. Android and the desktop read QR codes with ZXing, the iPhone with Apple's frameworks.
 
 ## [1.39.0] - 2026-12-23

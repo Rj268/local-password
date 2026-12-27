@@ -99,13 +99,14 @@ class VaultVersionTests(unittest.TestCase):
 
     def test_a_sync_copy_is_version_2_only_with_a_passkey_only_login(self) -> None:
         plain = sync.DeviceCopy("e" * 16, "2026-12-01T00:00:00Z",
-                                {"Email": ({"name": "Email", "password": "x"}, "2026-12-01T00:00:00Z")}, {})
+                                {"Email": sync.StampedEntry({"name": "Email", "password": "x"}, "2026-12-01T00:00:00Z")}, {})
         self.assertEqual(json.loads(sync.encode_copy(plain))["version"], 1)
         entry = vault_store._entry_to_json(passkey_only())
-        with_key = sync.DeviceCopy("e" * 16, "2026-12-01T00:00:00Z", {"Forum": (entry, "2026-12-01T00:00:00Z")}, {})
+        with_key = sync.DeviceCopy("e" * 16, "2026-12-01T00:00:00Z",
+                                   {"Forum": sync.StampedEntry(entry, "2026-12-01T00:00:00Z")}, {})
         raw = sync.encode_copy(with_key)
         self.assertEqual(json.loads(raw)["version"], 2)
-        self.assertEqual(sync.decode_copy(raw).entries["Forum"][0], entry)
+        self.assertEqual(sync.decode_copy(raw).entries["Forum"].entry, entry)
 
     def test_import_merge_keeps_the_passkeys_of_both_copies(self) -> None:
         here = SavedPassword("Forum", "secret", extras={"passkeys": [synthetic_key("YQ")]})
@@ -163,9 +164,10 @@ class PasskeyEditingTests(unittest.TestCase):
             duplicate_entry([passkey_only()], passkey_only())
 
     def test_sync_does_not_remember_an_empty_password(self) -> None:
-        winner = replace(passkey_only(), password="new-secret")
-        history = sync._merge_history(winner, [passkey_only()], "2026-12-12T00:00:00Z")
-        self.assertEqual(history, ())
+        there = sync.merge([replace(passkey_only(), password="new-secret", modified="2026-12-12T00:00:00Z")], None, [],
+                           "b" * 16, "2026-12-13T00:00:00Z").copy
+        (merged,) = sync.merge([passkey_only()], None, [there], "a" * 16, "2026-12-13T00:00:00Z").items
+        self.assertEqual((merged.password, merged.history), ("new-secret", ()))
 
     def test_passkey_rows_name_the_account_site_and_dates(self) -> None:
         key = {**synthetic_key(), "user_name": "sam", "last_used": "2026-12-05T08:00:00Z"}
