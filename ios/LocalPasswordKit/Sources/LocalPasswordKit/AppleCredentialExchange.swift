@@ -152,7 +152,8 @@ public enum AppleCredentialExchange {
                 relyingPartyIdentifier: raw["rpId"]?.stringValue ?? "",
                 userName: raw["username"]?.stringValue ?? "",
                 userDisplayName: raw["userDisplayName"]?.stringValue ?? "",
-                userHandle: try data(raw["userHandle"]),
+                // Empty for a passkey saved without one, as in the JSON.
+                userHandle: raw["userHandle"]?.stringValue == "" ? Data() : try data(raw["userHandle"]),
                 key: try data(raw["key"])))
         default:
             return nil
