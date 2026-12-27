@@ -490,6 +490,10 @@ msgstr "Si un menú ha cambiado de sitio, busca Exportar en los ajustes de esa a
 msgid "That CSV file is empty."
 msgstr "Ese archivo CSV está vacío."
 
+#: page_settings.py:1090
+msgid "That CSV file is not UTF-8 text. Export it again as UTF-8."
+msgstr "Ese archivo CSV no es texto UTF-8. Expórtalo de nuevo como UTF-8."
+
 #: vault_store.py:1182 vault_store.py:1185
 msgid "That CSV file has no header row."
 msgstr "Ese archivo CSV no tiene fila de encabezado."

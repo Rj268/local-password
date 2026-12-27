@@ -129,5 +129,21 @@
   ],
   "renamed": [],
   "why": "rows with every cell empty are not counted; a row of spaces is"
+ },
+ "csv_exact_passwords": {
+  "why": "a password is kept as the file has it, with the spaces at its ends; a file that pads its headers pads its cells too",
+  "text": "name,password\nSpaces,\" two words \"\nTab,\tx\nLine break at the end,\"secret\r\n\"\nOnly spaces,   \n",
+  "passwords": [
+   ["Spaces", " two words "],
+   ["Tab", "\tx"],
+   ["Line break at the end", "secret"]
+  ],
+  "skipped": [
+   [5, "no_password"]
+  ],
+  "padded_text": "name, password , url\nBank, secret , https://bank.example\n",
+  "padded_passwords": [
+   ["Bank", "secret"]
+  ]
  }
 }

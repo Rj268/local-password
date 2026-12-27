@@ -4,6 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 
 /** Imports say what was added, matched, renamed and skipped, the same way on Android and desktop. */
 class ImportReportTest {
@@ -28,6 +29,23 @@ class ImportReportTest {
             assertEquals(pairs(case.getJSONArray("renamed")), parsed.renamed, key)
             assertEquals(parsed.items.map { it.name to it.password }, Vault.parsePasswordCsv(text).map { it.name to it.password }, key)
         }
+    }
+
+    @Test
+    fun passwordsAreKeptExactlyAsTheFileHasThem() {
+        val case = vectors.getJSONObject("csv_exact_passwords")
+        val parsed = Vault.readPasswordCsv(case.getString("text"))
+        assertEquals(pairs(case.getJSONArray("passwords")), parsed.items.map { it.name to it.password })
+        assertEquals(rows(case.getJSONArray("skipped")), parsed.skipped.map { it.row to it.reason })
+        val padded = Vault.parsePasswordCsv(case.getString("padded_text"))
+        assertEquals(pairs(case.getJSONArray("padded_passwords")), padded.map { it.name to it.password })
+    }
+
+    @Test
+    fun aFileInAnotherEncodingIsNotGuessedAt() {
+        val text = "\uFEFFname,password\nTienda,contraseña€\n"
+        assertEquals(text, Vault.csvText(text.toByteArray()))
+        assertThrows<VaultException> { Vault.csvText("contraseña".toByteArray(Charsets.ISO_8859_1)) }
     }
 
     @Test

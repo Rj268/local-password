@@ -60,6 +60,7 @@ internal val VAULT_TEXT: Map<String, Int> = mapOf(
     "A login already uses that name. Choose a different name, or use Edit in Vault to update it. Nothing was replaced." to
         R.string.vault_a_saved_password_already_uses_that,
     "Another login already uses that name." to R.string.vault_another_saved_password_already_uses_that,
+    "That CSV file is not UTF-8 text. Export it again as UTF-8." to R.string.vault_that_csv_file_is_not_utf8,
     "That CSV file is empty." to R.string.vault_that_csv_file_is_empty,
     "Those logins could not be read. Try the transfer again." to R.string.vault_those_logins_could_not_be_read,
     "That transfer is too large to import." to R.string.vault_that_transfer_is_too_large,

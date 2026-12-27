@@ -23,6 +23,16 @@ final class VaultActionsTests: XCTestCase {
         }
     }
 
+    func testPasswordsAreKeptExactlyAsTheFileHasThem() throws {
+        let item = try XCTUnwrap(try SharedFixtures.json("import_vectors.json")["csv_exact_passwords"]?.objectValue)
+        let parsed = try VaultActions.readCsv(try XCTUnwrap(item["text"]?.stringValue))
+        XCTAssertEqual(parsed.items.map { [$0.name, $0.password] }, pairs(item["passwords"]))
+        XCTAssertEqual(parsed.skipped.map(\.row), [5])
+        XCTAssertEqual(parsed.skipped.map(\.reason), [SkippedRow.noPassword])
+        let padded = try VaultActions.readCsv(try XCTUnwrap(item["padded_text"]?.stringValue))
+        XCTAssertEqual(padded.items.map { [$0.name, $0.password] }, pairs(item["padded_passwords"]))
+    }
+
     func testInvalidFieldsSayWhatWasWrong() throws {
         let vectors = try SharedFixtures.json("import_vectors.json")
         let parsed = try VaultActions.readCsv(try XCTUnwrap(vectors["csv"]?.objectValue?["text"]?.stringValue))

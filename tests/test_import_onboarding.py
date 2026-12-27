@@ -142,6 +142,16 @@ class ImportEntryPointTests(unittest.TestCase):
         ensure.assert_not_called()
         self.assertEqual(self.window.sync_status.get_text(), "That CSV file needs a password column.")
 
+    def test_a_file_in_another_encoding_is_not_guessed_at(self) -> None:
+        source = Path(self.directory.name) / "excel.csv"
+        source.write_bytes("name,password\nTienda,contraseña€\n".encode("cp1252"))
+        run, filename = self.choose_file(self.gtk.ResponseType.ACCEPT, source)
+        with run, filename, patch.object(self.window, "_ensure_vault_key") as ensure:
+            self.window.on_import_csv()
+        ensure.assert_not_called()
+        self.assertEqual(self.window.sync_status.get_text(),
+                         "That CSV file is not UTF-8 text. Export it again as UTF-8.")
+
     def test_first_import_creates_the_vault_with_the_entries(self) -> None:
         source = Path(self.directory.name) / "bitwarden.csv"
         source.write_text(MANAGER_EXPORTS["Bitwarden"], encoding="utf-8")

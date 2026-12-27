@@ -293,6 +293,7 @@ public enum VaultActions {
         if !headers.contains(where: { passwordKeys.contains($0) }) {
             throw VaultError.invalid("That CSV file needs a password column.")
         }
+        let padded = Set(header.filter { $0 != Entries.trim($0) }.map { Entries.trim($0).lowercased() })
         var items: [SavedPassword] = []
         var skipped: [SkippedRow] = []
         var renamed: [(String, String)] = []
@@ -304,7 +305,7 @@ public enum VaultActions {
             for (index, key) in headers.enumerated() where !key.isEmpty {
                 row[key] = index < cells.count ? cells[index] : ""
             }
-            let password = cell(row, passwordKeys)
+            let password = cell(row, passwordKeys, padded: padded)
             let code = importedTotp(cell(row, totpKeys))
             if password.isEmpty && (code[Totp.key]?.stringValue).flatMap({ try? Totp.parse($0) }) == nil {
                 skipped.append(SkippedRow(row: number, reason: SkippedRow.noPassword))
@@ -386,10 +387,15 @@ public enum VaultActions {
         }.joined(separator: ",") + "\n"
     }
 
-    private static func cell(_ row: [String: String], _ keys: [String]) -> String {
+    /// The first of these columns that has text. With `padded`, the spaces at its ends are kept, since they
+    /// belong to a password, unless the column is one of those: its header has spaces around it too, as in a
+    /// file written by hand ("name, password").
+    private static func cell(_ row: [String: String], _ keys: [String], padded: Set<String>? = nil) -> String {
         for key in keys {
-            let value = Entries.trim(row[key] ?? "")
-            if !value.isEmpty { return value }
+            let value = row[key] ?? "", trimmed = Entries.trim(value)
+            if trimmed.isEmpty { continue }
+            guard let padded, !padded.contains(key) else { return trimmed }
+            return value.trimmingCharacters(in: CharacterSet(charactersIn: "\r\n"))
         }
         return ""
     }

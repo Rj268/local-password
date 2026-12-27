@@ -208,10 +208,10 @@ private fun LocalPasswordContent(model: PasswordModel) {
     val importCsv = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
         try {
-            val text = context.contentResolver.openInputStream(uri)?.use { stream ->
-                stream.bufferedReader().readText()
-            } ?: throw java.io.IOException(resources.getString(R.string.could_not_open_that_csv_file))
-            model.importCsv(text)
+            val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                ?: throw java.io.IOException(resources.getString(R.string.could_not_open_that_csv_file))
+            model.importCsv(Vault.csvText(bytes))
+            bytes.fill(0)
         } catch (exc: Exception) {
             model.error = exc.message ?: resources.getString(R.string.could_not_read_that_csv_file)
         }

@@ -1086,11 +1086,9 @@ class SettingsPage:
         try:
             text = Path(source).read_text(encoding="utf-8-sig")
         except UnicodeDecodeError:
-            try:
-                text = Path(source).read_text(encoding="latin-1")
-            except OSError:
-                self._sync_note(_("Could not read that CSV file."))
-                return
+            # Guessing another encoding could change a password without anyone noticing.
+            self._sync_note(_("That CSV file is not UTF-8 text. Export it again as UTF-8."))
+            return
         except OSError:
             self._sync_note(_("Could not read that CSV file."))
             return

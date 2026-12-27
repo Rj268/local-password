@@ -1241,15 +1241,22 @@ CSV_EXPORT_NOTE = (
 )
 
 
-def _csv_cell(row: dict[str, str], keys: tuple[str, ...]) -> str:
-    lowered = {str(key).strip().casefold(): value for key, value in row.items() if key is not None}
+# The csv module refuses a cell over 128 KiB, and with it the whole file. The file is in memory already.
+csv.field_size_limit(2**31 - 1)
+
+
+def _csv_cell(row: dict[str, str], keys: tuple[str, ...], *, exact: bool = False) -> str:
+    """The first of these columns that has text.
+
+    exact keeps the spaces at its ends, which belong to a password, unless the header has them
+    too, as in a file written by hand: "name, password".
+    """
+    lowered = {str(key).strip().casefold(): (str(key), value) for key, value in row.items() if key is not None}
     for key in keys:
-        value = lowered.get(key)
-        if value is None:
-            continue
-        text = str(value).strip()
-        if text:
-            return text
+        header, value = lowered.get(key, ("", None))
+        text = "" if value is None else str(value)
+        if text.strip():
+            return text.strip("\r\n") if exact and header == header.strip() else text.strip()
     return ""
 
 
@@ -1285,7 +1292,13 @@ def read_password_csv(text: str) -> CsvImport:
     raw = text.lstrip("\ufeff")
     if not raw.strip():
         raise ValueError(_("That CSV file is empty."))
-    reader = csv.DictReader(io.StringIO(raw))
+    try:
+        return _csv_logins(csv.DictReader(io.StringIO(raw, newline="")))
+    except csv.Error as exc:
+        raise ValueError(_("Could not read that CSV file.")) from exc
+
+
+def _csv_logins(reader: csv.DictReader) -> CsvImport:
     if reader.fieldnames is None:
         raise ValueError(_("That CSV file has no header row."))
     headers = {str(name).strip().casefold() for name in reader.fieldnames if name}
@@ -1306,7 +1319,7 @@ def read_password_csv(text: str) -> CsvImport:
         if row is None or not any(_row_cells(row)):
             continue
         number += 1
-        password = _csv_cell(row, CSV_PASSWORD_KEYS)
+        password = _csv_cell(row, CSV_PASSWORD_KEYS, exact=True)
         code = _imported_totp(_csv_cell(row, CSV_TOTP_KEYS))
         if not password and entry_totp(code) is None:
             skipped.append(SkippedRow(number, SKIP_NO_PASSWORD))

@@ -1,5 +1,6 @@
 package app.localpassword
 
+import java.nio.ByteBuffer
 import java.security.GeneralSecurityException
 import java.security.SecureRandom
 import java.text.Normalizer
@@ -626,6 +627,13 @@ object Vault {
     private fun uniqueEntryName(name: String, taken: Map<String, Int>, suffix: String): String =
         namesWithSuffix(name, suffix).first { nameKey(it) !in taken }
 
+    /** A CSV file's text. Guessing another encoding could change a password without anyone noticing. */
+    fun csvText(bytes: ByteArray): String = try {
+        Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString()
+    } catch (_: CharacterCodingException) {
+        throw VaultException(VaultText.text("That CSV file is not UTF-8 text. Export it again as UTF-8."))
+    }
+
     fun parsePasswordCsv(text: String): List<SavedPassword> = readPasswordCsv(text).items
 
     /**
@@ -642,6 +650,7 @@ object Vault {
         if (headers.none { it in CSV_PASSWORD_KEYS }) {
             throw VaultException(VaultText.text("That CSV file needs a password column."))
         }
+        val padded = rows.first().filter { it != it.trim() }.map { it.trim().lowercase(Locale.ROOT) }.toSet()
         val now = utcNow()
         val items = mutableListOf<SavedPassword>()
         val skipped = mutableListOf<SkippedRow>()
@@ -656,7 +665,7 @@ object Vault {
                 if (key.isEmpty()) continue
                 row[key] = cells.getOrElse(index) { "" }
             }
-            val password = csvCell(row, CSV_PASSWORD_KEYS)
+            val password = csvCell(row, CSV_PASSWORD_KEYS, padded)
             val code = Totp.imported(csvCell(row, CSV_TOTP_KEYS))
             if (password.isEmpty() && !Totp.isUsable(code)) {
                 skipped.add(SkippedRow(number, SKIP_NO_PASSWORD))
@@ -748,10 +757,15 @@ object Vault {
         value
     }
 
-    private fun csvCell(row: Map<String, String>, keys: Set<String>): String {
+    /**
+     * The first of these columns that has text. With [padded], the spaces at its ends are kept, since they
+     * belong to a password, unless the column is one of those: its header has spaces around it too, as in a
+     * file written by hand ("name, password").
+     */
+    private fun csvCell(row: Map<String, String>, keys: Set<String>, padded: Set<String>? = null): String {
         for (key in keys) {
-            val value = row[key]?.trim().orEmpty()
-            if (value.isNotEmpty()) return value
+            val value = row[key].orEmpty()
+            if (value.isNotBlank()) return if (padded == null || key in padded) value.trim() else value.trim('\r', '\n')
         }
         return ""
     }

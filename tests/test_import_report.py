@@ -30,6 +30,19 @@ class ImportReportVectorTests(unittest.TestCase):
                     [(i.name, i.password) for i in parsed.items],
                 )
 
+    def test_passwords_are_kept_exactly_as_the_file_has_them(self) -> None:
+        case = VECTORS["csv_exact_passwords"]
+        parsed = app.read_password_csv(case["text"])
+        self.assertEqual([[item.name, item.password] for item in parsed.items], case["passwords"])
+        self.assertEqual([[row.row, row.reason] for row in parsed.skipped], case["skipped"])
+        padded = app.parse_password_csv(case["padded_text"])
+        self.assertEqual([[item.name, item.password] for item in padded], case["padded_passwords"])
+
+    def test_one_very_long_cell_costs_only_its_row(self) -> None:
+        parsed = app.read_password_csv(f"name,password,notes\nLong,one,{'x' * 200_000}\nMail,two,\n")
+        self.assertEqual([item.name for item in parsed.items], ["Mail"])
+        self.assertEqual([(row.row, row.reason) for row in parsed.skipped], [(2, "invalid_field")])
+
     def test_merge_report(self) -> None:
         case = VECTORS["merge"]
         incoming = app.read_password_csv(VECTORS["csv"]["text"]).items
