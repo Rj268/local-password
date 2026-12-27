@@ -218,6 +218,25 @@ class BridgeRoundTripTests(unittest.TestCase):
         self.assertEqual(second["password"], "pw-2")
         self.assertEqual(self.calls, ["https://example.com"] * 2)
 
+    def test_a_request_right_after_an_answer_is_not_told_the_app_is_busy(self):
+        class SlowToFree:
+            def __init__(self):
+                self.lock = threading.Lock()
+
+            def acquire(self, blocking=True):
+                return self.lock.acquire(blocking)
+
+            def release(self):
+                time.sleep(0.3)
+                self.lock.release()
+
+        server = bridge.BridgeServer(
+            self.folder, lambda origin: {"ok": True, "origin": origin, "username": "ana", "password": "pw"}, SlowToFree())
+        self.assertTrue(server.start())
+        self.addCleanup(server.stop)
+        for _ in range(3):
+            self.assertEqual(bridge.request_fill(self.folder, "https://example.com").get("password"), "pw")
+
     def test_the_app_sees_when_the_browser_stops_waiting(self):
         seen = []
 

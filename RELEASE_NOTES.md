@@ -55,6 +55,7 @@ Vaults and sync files keep their format until you save a login that has only a w
 - Sync: a login you removed just before a passphrase change no longer comes back.
 - Desktop: a passkey that a website saves for a login while its **Edit**, **Replace password** or **Remove** window is open is no longer lost.
 - Desktop: a passkey approved after the browser stopped waiting (two minutes, or the page was closed) is no longer saved, because the website never gets it. The approval window now closes by itself, and the app says that nothing was saved. **Cancel** in the Mac's own passkey window counts too.
+- Desktop: a request from the browser right after a filled login is no longer refused because the app was still finishing the first one.
 - **Edit** saves only what you changed. A password, note or passkey that a sync brings in while the window is open stays, on the phones too.
 - Importing or merging keeps two accounts that share a name and a password but have different usernames: the second is added as "name (imported)". Before, it was dropped, and counted as already saved. Importing the same file again adds no more copies.
 - Android opens vaults with long names or notes that contain emoji. It counted an emoji as two characters, so notes that fit on the computer or iPhone could keep the whole vault from opening. A field that is over a limit no longer keeps a vault closed on any device.

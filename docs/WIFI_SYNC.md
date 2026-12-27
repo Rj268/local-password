@@ -93,9 +93,9 @@ not tell them which vault it is.
 
 It does not stop someone from following the device from one network to another:
 
-- The Bonjour service of Windows, macOS, iOS and Linux adds the device's own
-  network name, such as `anas-laptop.local`, as it does for every app. Android
-  adds a general or random one.
+- On Windows, macOS, iOS and Linux it also carries the device's own network
+  name, such as `anas-laptop.local`, as every app's Bonjour announcement does.
+  Android puts a general or random name there.
 - An announcement does not expire. Someone who recorded one can send it again
   on another network, and a device with the same vault answers it. That shows
   that such a device is there and nothing else: the connection ends in step 3,

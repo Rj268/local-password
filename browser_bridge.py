@@ -583,14 +583,14 @@ class BridgeServer:
                 return
             self._caller = connection
             try:
-                try:
-                    reply = check_response(self.handle(request), request)
-                except Exception:
-                    reply = {"ok": False, "error": "request_failed"}
-                self._send(connection, reply)
+                reply = check_response(self.handle(request), request)
+            except Exception:
+                reply = {"ok": False, "error": "request_failed"}
             finally:
+                # Before the answer goes out: whoever gets it may ask again at once.
                 self._caller = None
                 self._busy.release()
+            self._send(connection, reply)
 
     def waiting(self) -> bool:
         """Whether the caller of the request now being handled still waits for the answer.
