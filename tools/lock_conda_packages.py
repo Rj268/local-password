@@ -27,10 +27,15 @@ CHANNEL = "https://conda.anaconda.org/conda-forge/"
 
 def resolve() -> list[dict]:
     """The packages micromamba would install, without installing them."""
+    # GitHub's setup step names a settings file in CONDARC, which micromamba refuses together with --no-rc.
+    environment = {key: value for key, value in os.environ.items() if key not in ("CONDARC", "MAMBARC")}
     result = subprocess.run(
         ["micromamba", "create", "--dry-run", "--json", "--yes", "--no-rc", "--name", "lock", "--platform", "osx-64",
          "--channel", "conda-forge", "--strict-channel-priority", "--file", str(ENVIRONMENT)],
-        env={**os.environ, "CONDA_OVERRIDE_OSX": "12.0"}, stdout=subprocess.PIPE, text=True, check=True)
+        env={**environment, "CONDA_OVERRIDE_OSX": "12.0"}, stdout=subprocess.PIPE, text=True, check=False)
+    if result.returncode:
+        # With --json, the reason is at the end of the output.
+        raise SystemExit(f"micromamba could not resolve the packages:\n{result.stdout[-2000:]}")
     return json.loads(result.stdout)["actions"]["LINK"]
 
 

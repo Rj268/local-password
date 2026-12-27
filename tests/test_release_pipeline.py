@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import os
 import re
 import sys
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
 try:
     import yaml
@@ -238,6 +241,16 @@ class ReleasePipelineTests(unittest.TestCase):
         for broken in ({**package, "url": "https://example.com/python.conda"}, {**package, "sha256": ""}):
             with self.assertRaises(SystemExit):
                 lock_conda_packages.lock_text([broken])
+
+    def test_the_conda_lock_ignores_other_settings_and_says_why_it_failed(self) -> None:
+        answers = [SimpleNamespace(returncode=0, stdout='{"actions": {"LINK": []}}'),
+                   SimpleNamespace(returncode=1, stdout='{"log_history": [{"message": "No such package"}]}')]
+        with mock.patch.dict(os.environ, {"CONDARC": "one", "MAMBARC": "two"}), \
+                mock.patch.object(lock_conda_packages.subprocess, "run", side_effect=answers) as run:
+            self.assertEqual(lock_conda_packages.resolve(), [])
+            self.assertTrue(run.call_args.kwargs["env"].keys().isdisjoint({"CONDARC", "MAMBARC"}))
+            with self.assertRaisesRegex(SystemExit, "No such package"):
+                lock_conda_packages.resolve()
 
     def test_the_intel_mac_builds_take_pyinstaller_from_the_hash_lock(self) -> None:
         text = lock_build_requirements.pinned("macos", ["PyInstaller", "altgraph"])
