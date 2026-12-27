@@ -115,10 +115,11 @@ final class VaultActionsTests: XCTestCase {
     func testRestorePassword() throws {
         let item = SavedPassword(name: "Mail", password: "new",
                                  history: [PasswordRevision(password: "old", replacedAt: "2026-01-01T00:00:00Z")])
-        let items = try VaultActions.restorePassword([item], item, index: 0, now: "2026-04-01T00:00:00Z")
+        let items = try VaultActions.restorePassword([item], item, item.history[0], now: "2026-04-01T00:00:00Z")
         XCTAssertEqual(items[0].password, "old")
         XCTAssertEqual(items[0].history.map(\.password), ["new"])
-        XCTAssertThrowsError(try VaultActions.restorePassword([item], item, index: 3))
+        let other = PasswordRevision(password: "older", replacedAt: "2025-01-01T00:00:00Z")
+        XCTAssertThrowsError(try VaultActions.restorePassword([item], item, other))
     }
 
     func testSorting() {

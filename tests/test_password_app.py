@@ -12,6 +12,7 @@ import tempfile
 import time
 import unicodedata
 import unittest
+from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -19,6 +20,7 @@ from unittest.mock import MagicMock, patch
 import password_app
 from tools.legacy_vault import legacy_key, write_legacy
 from browser_bridge import BrowserSession
+from vault_entries import edit_entry
 
 
 class GenerateTests(unittest.TestCase):
@@ -619,6 +621,36 @@ class VaultTests(unittest.TestCase):
         self.assertNotEqual(updated[0].modified, item.modified)
         self.assertEqual(len(updated[0].history), 1)
         self.assertEqual(updated[0].history[0].password, "abc123")
+
+    def test_edit_entry_writes_only_what_changed_in_the_window(self) -> None:
+        opened = password_app.SavedPassword(
+            "Shop", "old", username="sam", url="https://shop.example", notes="note", category="Shopping",
+            created="2024-01-01T00:00:00Z", extras={"totp": "GEZDGNBVGY3TQOJQ", "future": 1},
+        )
+        now = replace(
+            password_app.replace_entry_password([opened], opened, "newer")[0], notes="note from the phone",
+            url="https://shop.example/login", archived=True, extras={**opened.extras, "future": 2},
+        )
+        other = password_app.SavedPassword("Mail", "secret")
+
+        edited = replace(opened, name="Shop 2", username="sam@shop.example", favorite=True, extras={"future": 1})
+        first, second = edit_entry([other, now], opened, edited)
+        self.assertEqual(second, other)
+        self.assertEqual((first.name, first.username, first.favorite), ("Shop 2", "sam@shop.example", True))
+        self.assertEqual((first.password, first.notes, first.url), ("newer", "note from the phone", "https://shop.example/login"))
+        self.assertEqual((first.archived, first.category, first.created), (True, "Shopping", "2024-01-01T00:00:00Z"))
+        self.assertEqual(first.extras, {"future": 2}, "the two-factor key was removed in the window")
+        self.assertEqual([revision.password for revision in first.history], ["old"])
+
+        typed = replace(opened, password="typed", extras={**opened.extras, "totp": "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"})
+        (saved, _other) = edit_entry([now, other], opened, typed)
+        self.assertEqual([saved.password, *(revision.password for revision in saved.history)], ["typed", "newer", "old"])
+        self.assertEqual(saved.extras, {"totp": "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", "future": 2})
+
+        with self.assertRaisesRegex(ValueError, "gone"):
+            edit_entry([other], opened, edited)
+        with self.assertRaisesRegex(ValueError, "already uses that name"):
+            edit_entry([now, other], opened, replace(opened, name="mail"))
 
     def test_duplicate_entry_copies_fields_and_names_uniquely(self) -> None:
         item = password_app.SavedPassword(

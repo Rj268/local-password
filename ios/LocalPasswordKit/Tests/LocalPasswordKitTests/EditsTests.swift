@@ -21,7 +21,7 @@ final class EditsTests: XCTestCase {
         var edited = items[0]
         edited.password = "second-password"
         edited.username = "me@example.com"
-        items = try Edits.update(items, previousName: "Mail", with: edited, now: now)
+        items = try Edits.update(items, opened: items[0], with: edited, now: now)
         XCTAssertEqual(items[0].password, "second-password")
         XCTAssertEqual(items[0].username, "me@example.com")
         XCTAssertEqual(items[0].history, [PasswordRevision(password: "first-password", replacedAt: now)])
@@ -30,7 +30,7 @@ final class EditsTests: XCTestCase {
         for number in 3...9 {
             edited = items[0]
             edited.password = "password-number-\(number)"
-            items = try Edits.update(items, previousName: "Mail", with: edited, now: now)
+            items = try Edits.update(items, opened: items[0], with: edited, now: now)
         }
         XCTAssertEqual(items[0].history.count, Entries.maxPasswordHistory)
         XCTAssertEqual(items[0].history.first?.password, "password-number-8")
@@ -42,11 +42,44 @@ final class EditsTests: XCTestCase {
         var items = [saved]
         var edited = SavedPassword(name: "Mail (work)", password: "first-password")
         edited.notes = "work account"
-        items = try Edits.update(items, previousName: "Mail", with: edited, now: now)
+        items = try Edits.update(items, opened: items[0], with: edited, now: now)
         XCTAssertEqual(items.count, 1)
         XCTAssertEqual(items[0].name, "Mail (work)")
         XCTAssertEqual(items[0].extras["totp"], saved.extras["totp"])
         XCTAssertTrue(items[0].history.isEmpty)
+    }
+
+    func testAnEditWritesOnlyWhatChangedInTheForm() throws {
+        let opened = SavedPassword(name: "Shop", password: "old", username: "sam", url: "https://shop.example",
+                                   notes: "note", category: "Shopping", created: "2024-01-01T00:00:00Z",
+                                   extras: ["totp": .string("GEZDGNBVGY3TQOJQ"), "future": .string("1")])
+        // What a sync saved while the form was open.
+        var latest = try Edits.withChangedPassword(opened, "newer", now: "2026-12-13T09:00:00Z")
+        latest.notes = "note from the laptop"
+        latest.url = "https://shop.example/login"
+        latest.archived = true
+        latest.extras["future"] = .string("2")
+        let other = SavedPassword(name: "Mail", password: "secret")
+
+        var edited = opened
+        edited.name = "Shop 2"
+        edited.username = "sam@shop.example"
+        edited.favorite = true
+        let saved = try Edits.update([other, latest], opened: opened, with: edited, twoStepKey: "", now: now)
+        XCTAssertEqual(saved.count, 2)
+        XCTAssertEqual(saved[1], other)
+        XCTAssertEqual([saved[0].name, saved[0].username, saved[0].password], ["Shop 2", "sam@shop.example", "newer"])
+        XCTAssertEqual([saved[0].notes, saved[0].url], ["note from the laptop", "https://shop.example/login"])
+        XCTAssertEqual([saved[0].favorite, saved[0].archived], [true, true])
+        XCTAssertEqual([saved[0].category, saved[0].created], ["Shopping", "2024-01-01T00:00:00Z"])
+        XCTAssertEqual(saved[0].extras, ["future": .string("2")], "the two-step key was removed in the form")
+        XCTAssertEqual(saved[0].history.map(\.password), ["old"])
+
+        edited = opened
+        edited.password = "typed"
+        let typed = try Edits.update([latest, other], opened: opened, with: edited, now: now)[0]
+        XCTAssertEqual([typed.password] + typed.history.map(\.password), ["typed", "newer", "old"])
+        XCTAssertEqual(typed.extras, latest.extras)
     }
 
     func testRenamingOntoAnotherLoginIsRefused() throws {
@@ -54,8 +87,9 @@ final class EditsTests: XCTestCase {
                      SavedPassword(name: "Bank", password: "second-password")]
         var edited = items[0]
         edited.name = "bank"
-        XCTAssertThrowsError(try Edits.update(items, previousName: "Mail", with: edited, now: now))
-        XCTAssertThrowsError(try Edits.update(items, previousName: "Gone", with: edited, now: now))
+        XCTAssertThrowsError(try Edits.update(items, opened: items[0], with: edited, now: now))
+        let gone = SavedPassword(name: "Gone", password: "first-password")
+        XCTAssertThrowsError(try Edits.update(items, opened: gone, with: edited, now: now))
         XCTAssertEqual(Edits.remove(items, name: "Mail").map(\.name), ["Bank"])
     }
 }

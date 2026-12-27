@@ -170,10 +170,10 @@ public enum VaultActions {
     }
 
     /// Makes the previous password at `index` the current one again; the current one moves into history.
-    public static func restorePassword(_ items: [SavedPassword], _ item: SavedPassword, index: Int,
+    public static func restorePassword(_ items: [SavedPassword], _ item: SavedPassword, _ revision: PasswordRevision,
                                        now: String = Edits.utcNow()) throws -> [SavedPassword] {
-        guard item.history.indices.contains(index) else { throw VaultError.invalid("That previous password is gone.") }
-        let secret = try Entries.passwordLine(item.history[index].password)
+        guard item.history.contains(revision) else { throw VaultError.invalid("That previous password is gone.") }
+        let secret = try Entries.passwordLine(revision.password)
         if secret == item.password { throw VaultError.invalid("That is already the current password.") }
         var next = try Edits.withChangedPassword(item, secret, now: now)
         next.history = next.history.filter { $0.password != secret }

@@ -266,6 +266,55 @@ class VaultTest {
     }
 
     @Test
+    fun editWritesOnlyWhatChangedInTheForm() {
+        val opened = SavedPassword(
+            "Shop",
+            "old",
+            username = "sam",
+            url = "https://shop.example",
+            notes = "note",
+            category = "Shopping",
+            created = "2024-01-01T00:00:00Z",
+            extras = mapOf("totp" to "GEZDGNBVGY3TQOJQ", "future" to 1)
+        )
+        // What a sync or Autofill saved while the form was open.
+        val now = Vault.withChangedPassword(opened, "newer").copy(
+            notes = "note from the laptop",
+            url = "https://shop.example/login",
+            archived = true,
+            extras = opened.extras + ("future" to 2)
+        )
+        val other = SavedPassword("Mail", "secret")
+
+        val edited = opened.copy(name = "Shop 2", username = "sam@shop.example", favorite = true, extras = mapOf("totp" to ""))
+        val (first, second) = Vault.editEntry(listOf(other, now), opened, edited)
+        assertEquals(other, second)
+        assertEquals(Triple("Shop 2", "sam@shop.example", true), Triple(first.name, first.username, first.favorite))
+        assertEquals(Triple("newer", "note from the laptop", "https://shop.example/login"), Triple(first.password, first.notes, first.url))
+        assertEquals(Triple(true, "Shopping", "2024-01-01T00:00:00Z"), Triple(first.archived, first.category, first.created))
+        assertEquals(mapOf<String, Any?>("future" to 2), first.extras) // The two-factor key was removed in the form.
+        assertEquals(listOf("old"), first.history.map { it.password })
+
+        val typed = Vault.editEntry(listOf(now, other), opened, opened.copy(password = "typed")).first()
+        assertEquals(listOf("typed", "newer", "old"), listOf(typed.password) + typed.history.map { it.password })
+        assertEquals(now.extras, typed.extras)
+
+        assertEquals("That login is gone.", assertThrows<VaultException> { Vault.editEntry(listOf(other), opened, edited) }.message)
+        assertEquals(
+            "Another login already uses that name.",
+            assertThrows<VaultException> { Vault.editEntry(listOf(now, other), opened, opened.copy(name = "mail")) }.message
+        )
+    }
+
+    @Test
+    fun editKeepsAnUnreadableTwoFactorKeyUntilItIsChanged() {
+        val opened = SavedPassword("Shop", "secret", extras = Totp.imported("not a key"))
+        val renamed = Vault.editEntry(listOf(opened), opened, opened.copy(name = "Shop 2")).single()
+        assertEquals("not a key", Totp.text(renamed))
+        assertThrows<VaultException> { Vault.editEntry(listOf(opened), opened, opened.copy(extras = mapOf("totp" to "still not"))) }
+    }
+
+    @Test
     fun replaceEntryPasswordKeepsFieldsAndIsStrong() {
         val item = SavedPassword(
             name = "Old",

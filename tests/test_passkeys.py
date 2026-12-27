@@ -309,6 +309,96 @@ class PasskeyWindowTests(unittest.TestCase):
         self.assertEqual((saved.name, saved.password), ("Forum account", ""))
         self.assertEqual(passkeys.passkeys_of(saved.extras), passkeys.passkeys_of(item.extras))
 
+    def press_ok(self, action, change, press=None) -> None:
+        """Answer the window [action] opens with OK, after [change] was saved to the login behind it."""
+
+        def run(dialog):
+            if press is not None:
+                press(dialog)
+            self.window.saved = [change(entry) if entry.name == "Forum" else entry for entry in self.window.saved]
+            return self.gtk.ResponseType.OK
+
+        with patch.object(self.gtk.Dialog, "run", run), patch.object(self.window, "on_copy_text"):
+            action()
+
+    def with_new_passkey(self, item: SavedPassword) -> SavedPassword:
+        keys = [*passkeys.passkeys_of(item.extras), synthetic_key("bmV3")]
+        return replace(item, extras={**item.extras, "passkeys": keys}, last_used="2026-12-20T08:00:00Z")
+
+    def credentials(self, item: SavedPassword) -> list[str]:
+        return [key["credential_id"] for key in passkeys.passkeys_of(item.extras)]
+
+    def test_edit_keeps_a_passkey_a_website_saved_while_the_window_was_open(self) -> None:
+        item = SavedPassword("Forum", "secret", username="sam", extras={"future": 1})
+        self.window.saved = [item, SavedPassword("Mail", "secret")]
+
+        def type_username(dialog):
+            next(entry for entry in self.widgets(dialog, self.gtk.Entry) if entry.get_text() == "sam").set_text("sam2")
+
+        self.press_ok(lambda: self.window.on_edit_entry(item), self.with_new_passkey, type_username)
+        saved = next(entry for entry in self.window.saved if entry.name == "Forum")
+        self.assertEqual((saved.username, saved.password, saved.last_used), ("sam2", "secret", "2026-12-20T08:00:00Z"))
+        self.assertEqual((self.credentials(saved), saved.extras["future"]), (["bmV3"], 1))
+        self.assertEqual(self.window.saved, self.written[-1])
+
+    def test_edit_keeps_a_password_saved_while_the_window_was_open(self) -> None:
+        item = SavedPassword("Forum", "old", username="sam")
+        self.window.saved = [item]
+
+        def star(dialog):
+            next(box for box in self.widgets(dialog, self.gtk.CheckButton) if box.get_label() == "Favorite").set_active(True)
+
+        self.press_ok(lambda: self.window.on_edit_entry(item), lambda entry: with_changed_password(entry, "newer"), star)
+        (saved,) = self.window.saved
+        self.assertEqual((saved.password, saved.favorite), ("newer", True))
+        self.assertEqual([revision.password for revision in saved.history], ["old"])
+
+    def test_replace_keeps_a_passkey_saved_while_it_asked(self) -> None:
+        item = SavedPassword("Forum", "secret")
+        self.window.saved = [item]
+        self.press_ok(lambda: self.window.on_replace_password(item), self.with_new_passkey)
+        (saved,) = self.window.saved
+        self.assertNotEqual(saved.password, "secret")
+        self.assertEqual(([revision.password for revision in saved.history], self.credentials(saved)), (["secret"], ["bmV3"]))
+
+    def test_undo_brings_back_a_passkey_saved_while_remove_asked(self) -> None:
+        self.window.saved = [SavedPassword("Forum", "secret")]
+        self.press_ok(lambda: self.window.on_remove("Forum"), self.with_new_passkey)
+        self.assertEqual(self.window.saved, [])
+        self.window.on_undo_remove()
+        self.assertEqual(self.credentials(self.window.saved[0]), ["bmV3"])
+
+    def test_deleting_a_passkey_keeps_one_saved_while_it_asked(self) -> None:
+        item = passkey_only()
+        self.window.saved = [item]
+        self.press_ok(lambda: self.window.on_delete_passkey(item, "Y3JlZC0x"), self.with_new_passkey)
+        (saved,) = self.window.saved
+        self.assertEqual(self.credentials(saved), ["bmV3"])
+        self.assertIn("Y3JlZC0x", passkeys.deletions_of(saved.extras))
+
+    def test_restore_takes_the_password_chosen_when_the_list_moved(self) -> None:
+        item = with_changed_password(with_changed_password(SavedPassword("Forum", "first"), "second"), "third")
+        self.window.saved = [with_changed_password(item, "fourth")]
+        self.assertEqual([revision.password for revision in item.history], ["second", "first"])
+        with patch.object(self.window, "on_copy_text"):
+            self.window._restore_previous(item, 1)
+        (saved,) = self.window.saved
+        self.assertEqual(saved.password, "first")
+        self.assertEqual([revision.password for revision in saved.history], ["fourth", "third", "second"])
+
+    def test_windows_for_a_login_that_is_gone_change_nothing(self) -> None:
+        item = SavedPassword("Forum", "secret")
+        for action in (
+            lambda: self.window.on_edit_entry(item),
+            lambda: self.window.on_replace_password(item),
+            lambda: self.window._restore_previous(with_changed_password(item, "new"), 0),
+        ):
+            self.window.saved = [SavedPassword("Mail", "secret")]
+            with patch.object(self.gtk.Dialog, "run", return_value=self.gtk.ResponseType.OK):
+                action()
+            self.assertEqual(self.window.status.get_text(), "That login is gone.")
+        self.assertEqual(self.written, [])
+
 
 class OfflineTests(unittest.TestCase):
     def test_the_passkey_module_does_not_use_the_network(self) -> None:

@@ -257,8 +257,9 @@ final class AppModel {
         return items.first { Entries.nameKey($0.name) == key }?.name ?? name
     }
 
-    func update(previousName: String, with item: SavedPassword, twoStepKey: String? = nil) throws {
-        try save(Edits.update(items, previousName: previousName, with: item, twoStepKey: twoStepKey))
+    /// Saves an edit. `opened` is the login as the form showed it.
+    func update(_ opened: SavedPassword, with item: SavedPassword, twoStepKey: String? = nil) throws {
+        try save(Edits.update(items, opened: opened, with: item, twoStepKey: twoStepKey))
     }
 
     func delete(name: String) throws {
@@ -266,9 +267,10 @@ final class AppModel {
     }
 
     func toggleFavorite(name: String) throws {
-        guard var item = items.first(where: { $0.name == name }) else { return }
-        item.favorite.toggle()
-        try update(previousName: name, with: item)
+        guard let item = item(named: name) else { return }
+        var changed = item
+        changed.favorite.toggle()
+        try update(item, with: changed)
     }
 
     func item(named name: String) -> SavedPassword? {
@@ -296,9 +298,9 @@ final class AppModel {
         return next[0].name
     }
 
-    func restorePassword(name: String, index: Int) throws {
+    func restorePassword(name: String, _ revision: PasswordRevision) throws {
         guard let item = item(named: name) else { throw VaultError.invalid("That login is gone.") }
-        try save(VaultActions.restorePassword(items, item, index: index))
+        try save(VaultActions.restorePassword(items, item, revision))
     }
 
     func deletePasskey(loginName: String, credentialId: String) throws {

@@ -984,6 +984,36 @@ object Vault {
         )
     }
 
+    /**
+     * Saves what the user changed in an edit form that showed [opened]. A sync, or a login saved from
+     * Autofill, can change the login while the form is open, so only the changed fields are written, to
+     * the login as it is now. Passkeys, history and anything else the form does not show stay as saved.
+     */
+    fun editEntry(items: List<SavedPassword>, opened: SavedPassword, edited: SavedPassword): List<SavedPassword> {
+        val latest = items.firstOrNull { it.name == opened.name } ?: throw VaultException(VaultText.text("That login is gone."))
+        fun <T> pick(field: (SavedPassword) -> T): T = field(if (field(edited) != field(opened)) edited else latest)
+        val now = utcNow()
+        var changed = latest.copy(
+            name = pick { it.name },
+            username = pick { it.username },
+            url = pick { it.url },
+            notes = pick { it.notes },
+            category = pick { it.category },
+            favorite = pick { it.favorite },
+            archived = pick { it.archived },
+            created = latest.created.ifEmpty { now },
+            modified = now
+        )
+        if (Totp.text(edited) != Totp.text(opened)) changed = Totp.withKey(changed, Totp.text(edited))
+        if (edited.password != opened.password) changed = withChangedPassword(changed, edited.password)
+        val stamped = normalizeEntry(changed)
+        val others = items.filter { it.name != opened.name }
+        if (others.any { nameKey(it.name) == nameKey(stamped.name) }) {
+            throw VaultException(VaultText.text("Another login already uses that name."))
+        }
+        return listOf(stamped) + others
+    }
+
     fun replaceEntryPassword(items: List<SavedPassword>, item: SavedPassword, newPassword: String): List<SavedPassword> {
         val stamped = withChangedPassword(item, newPassword)
         return listOf(stamped) + items.filter { it.name != item.name }

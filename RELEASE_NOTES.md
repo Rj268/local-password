@@ -40,6 +40,8 @@ Vaults and sync files keep their format until you save a login that has only a w
 - Sync: when two devices save different accounts under one name before they sync, both are kept, the second as "name (2)". Before, one of them was lost.
 - Sync: **Undo** brings a removed login back for good, also when the removal had already reached your other devices.
 - Sync: a login you removed on one device is kept when another device gave it a new password, passkey or website code that the first had not received yet. The sync status says so, and you can remove it again.
+- Desktop: a passkey that a website saves for a login while its **Edit**, **Replace password** or **Remove** window is open is no longer lost.
+- **Edit** saves only what you changed. A password, note or passkey that a sync brings in while the window is open stays, on the phones too.
 - iPhone: two logins whose names differ only in how an accent is stored are both kept when the vault opens.
 - iPhone: the password-health line above the logins no longer loses part of a letter when it takes two lines.
 

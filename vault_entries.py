@@ -12,6 +12,8 @@ from dataclasses import replace
 
 from i18n import _, ngettext
 from passkeys import DELETED_KEY, PASSKEYS_KEY, is_passkey_only
+from recovery_words import KIND_KEY
+from totp import TOTP_KEY
 from vault_model import (
     SavedPassword,
     _password_line,
@@ -343,6 +345,39 @@ def open_entry_url(url: str) -> bool:
     if target is None:
         return False
     return bool(webbrowser.open(target))
+
+
+# What an Edit window shows. Passkeys, history and the rest stay as they are saved.
+_EDITED_FIELDS = ("name", "username", "url", "notes", "category", "favorite", "archived")
+_EDITED_EXTRAS = (TOTP_KEY, KIND_KEY)
+
+
+def edit_entry(
+    existing: list[SavedPassword],
+    opened: SavedPassword,
+    edited: SavedPassword,
+) -> list[SavedPassword]:
+    """Save what the user changed in an Edit window that showed [opened].
+
+    A website can save a passkey or a password for the login while the window is open,
+    so only the changed fields are written, to the login as it is now.
+    """
+    current = next((entry for entry in existing if entry.name == opened.name), None)
+    if current is None:
+        raise ValueError(_("That login is gone."))
+    extras = dict(current.extras)
+    for key in _EDITED_EXTRAS:
+        if edited.extras.get(key) != opened.extras.get(key):
+            extras.pop(key, None)
+            if key in edited.extras:
+                extras[key] = edited.extras[key]
+    fields = {
+        name: getattr(edited, name) for name in _EDITED_FIELDS if getattr(edited, name) != getattr(opened, name)
+    }
+    changed = replace(current, extras=extras, **fields)
+    if edited.password != opened.password:
+        changed = with_changed_password(changed, edited.password)
+    return upsert_entry(existing, changed, previous_name=current.name)
 
 
 def replace_entry_password(

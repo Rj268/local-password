@@ -23,37 +23,38 @@ public enum Edits {
         return [fresh] + items
     }
 
-    /// Saves an edit of the login called `previousName`. Fields the editor does not show,
-    /// such as two-step keys and passkeys, are kept from the saved login.
+    /// Saves what the user changed in an edit form that showed `opened`. A sync can change the
+    /// login while the form is open, so only the changed fields are written, to the login as it
+    /// is now. Fields the form does not show, such as passkeys, stay as they are saved.
     /// A `twoStepKey` replaces the login's two-step setup key ("" removes it); nil keeps it.
-    public static func update(_ items: [SavedPassword], previousName: String, with updated: SavedPassword,
+    public static func update(_ items: [SavedPassword], opened: SavedPassword, with edited: SavedPassword,
                               twoStepKey: String? = nil, now: String = utcNow()) throws -> [SavedPassword] {
-        guard let latest = items.first(where: { $0.name == previousName }) else {
+        guard let latest = items.first(where: { $0.name == opened.name }) else {
             throw VaultError.invalid("That login is gone.")
         }
-        var base = latest
-        base.name = updated.name
-        base.username = updated.username
-        base.url = updated.url
-        base.notes = updated.notes
-        base.category = updated.category
-        base.favorite = updated.favorite
-        base.archived = updated.archived
-        if let twoStepKey { base = try Totp.withKey(base, setupKey: twoStepKey) }
-        if base.created.isEmpty { base.created = now }
-        let stamped: SavedPassword
-        if updated.password != latest.password {
-            stamped = try withChangedPassword(base, updated.password, now: now)
-        } else {
-            base.modified = now
-            stamped = try Entries.normalize(base)
+        var changed = latest
+        func take<Value: Equatable>(_ field: WritableKeyPath<SavedPassword, Value>) {
+            if edited[keyPath: field] != opened[keyPath: field] { changed[keyPath: field] = edited[keyPath: field] }
         }
-        if stamped.name != previousName && items.contains(where: {
-            $0.name != previousName && Entries.nameKey($0.name) == Entries.nameKey(stamped.name)
-        }) {
+        take(\.name)
+        take(\.username)
+        take(\.url)
+        take(\.notes)
+        take(\.category)
+        take(\.favorite)
+        take(\.archived)
+        if let twoStepKey { changed = try Totp.withKey(changed, setupKey: twoStepKey) }
+        if changed.created.isEmpty { changed.created = now }
+        changed.modified = now
+        if edited.password != opened.password {
+            changed = try withChangedPassword(changed, edited.password, now: now)
+        }
+        let stamped = try Entries.normalize(changed)
+        let others = items.filter { $0.name != opened.name }
+        if others.contains(where: { Entries.nameKey($0.name) == Entries.nameKey(stamped.name) }) {
             throw VaultError.invalid("Another login already uses that name.")
         }
-        return [stamped] + items.filter { $0.name != previousName }
+        return [stamped] + others
     }
 
     public static func remove(_ items: [SavedPassword], name: String) -> [SavedPassword] {

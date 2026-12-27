@@ -6,7 +6,8 @@ import SwiftUI
 struct RecoveryWordsEditView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    let original: SavedPassword?
+    /// The login as the form opened with it. A sync can change the saved one while the form is open.
+    @State private var original: SavedPassword?
     var onSaved: (String) -> Void = { _ in }
     @State private var name: String
     @State private var words: String
@@ -16,7 +17,7 @@ struct RecoveryWordsEditView: View {
     @State private var error: String?
 
     init(original: SavedPassword?, onSaved: @escaping (String) -> Void = { _ in }) {
-        self.original = original
+        _original = State(initialValue: original)
         self.onSaved = onSaved
         _name = State(initialValue: original?.name ?? "")
         _words = State(initialValue: original?.password ?? "")
@@ -87,7 +88,7 @@ struct RecoveryWordsEditView: View {
                 changed.category = category
                 changed.notes = notes
                 changed.favorite = favorite
-                try model.update(previousName: original.name, with: changed)
+                try model.update(original, with: changed)
             } else {
                 try model.add(SavedPassword(name: name, password: cleaned, notes: notes, category: category,
                                             favorite: favorite, extras: RecoveryWords.marked([:])))
