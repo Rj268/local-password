@@ -3,7 +3,7 @@ name: Build macOS DMGs
 on:
   workflow_dispatch:
   push:
-    branches: [main, claude/busy-wozniak-rpxmq0]
+    branches: [main]
     tags: ['v*']
     paths:
       - '.github/workflows/macos-dmg.yml'
@@ -105,13 +105,8 @@ jobs:
         if: always()
         run: |
           if [ -n "${MACOS_KEYCHAIN:-}" ]; then security delete-keychain "$MACOS_KEYCHAIN"; fi
-      - name: Show the app icon (temporary)
-        run: |
-          /usr/bin/iconutil --convert iconset build/macos/LocalPassword.icns --output "$RUNNER_TEMP/check.iconset"
-          for file in "$RUNNER_TEMP"/check.iconset/*.png; do /usr/bin/sips -g pixelWidth -g pixelHeight -g hasAlpha "$file"; done
-          echo "SHOT icon $(base64 -i "$RUNNER_TEMP/check.iconset/icon_128x128.png" | tr -d '\n')"
       - name: Sign where the disk image was built
-        if: false
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: dist/macos-${{ matrix.architecture }}/*.dmg
@@ -203,13 +198,8 @@ jobs:
         if: always()
         run: |
           if [ -n "${MACOS_KEYCHAIN:-}" ]; then security delete-keychain "$MACOS_KEYCHAIN"; fi
-      - name: Show the app icon (temporary)
-        run: |
-          /usr/bin/iconutil --convert iconset build/macos/LocalPassword.icns --output "$RUNNER_TEMP/check.iconset"
-          for file in "$RUNNER_TEMP"/check.iconset/*.png; do /usr/bin/sips -g pixelWidth -g pixelHeight -g hasAlpha "$file"; done
-          echo "SHOT icon $(base64 -i "$RUNNER_TEMP/check.iconset/icon_128x128.png" | tr -d '\n')"
       - name: Sign where the disk image was built
-        if: false
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: dist/macos-x86_64/*macos15-x86_64.dmg
