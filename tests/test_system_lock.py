@@ -54,9 +54,26 @@ class ScreenLockTests(unittest.TestCase):
 
     def test_no_screen_saver_service_is_not_locked(self):
         saver = system_lock._LinuxScreenSaver()
-        saver._services = []
+        saver._services = ()
         saver._bus = object()
         self.assertFalse(saver.locked())
+
+    @unittest.skipUnless(sys.platform == "linux", "Linux only")
+    def test_one_late_answer_does_not_stop_the_watch(self):
+        # GNOME answers "unlocked", then too late, then "locked"; the other service starts only later.
+        gnome = iter([False, TimeoutError(), True, TimeoutError()])
+        other = iter([RuntimeError("no such name"), True])
+
+        class Bus:
+            def call_sync(self, name, *_args):
+                answer = next(gnome if name == "org.gnome.ScreenSaver" else other)
+                if isinstance(answer, Exception):
+                    raise answer
+                return mock.Mock(unpack=lambda: (answer,))
+
+        saver = system_lock._LinuxScreenSaver()
+        saver._bus = Bus()
+        self.assertEqual([saver.locked() for _ in range(4)], [False, False, True, True])
 
     @unittest.skipUnless(sys.platform in ("darwin", "win32"), "macOS and Windows only")
     def test_the_system_call_answers_without_error(self):

@@ -37,6 +37,7 @@ Vaults and sync files keep their format until you save a login that has only a w
 - **Manage devices** also lists files in the sync folder that only another passphrase opens, such as your old one, and can remove them.
 - The strength check knows about 40,000 common passwords, names, places, and English and Spanish words. Before, a passphrase such as `Christopher1985` or `California2023` counted as **Strong**. If yours is a name, a place or a single word with a year, choose a new one with **Change passphrase**: a passphrase you already have is not checked again. **Needs attention** also marks saved passwords like these.
 - A website can no longer find out that this vault has a passkey for it unless you agree: the computer app asks first. A website that lists the passkeys of another site learns nothing, on the phones too.
+- Linux: the app goes on locking together with the screen. Before, one slow answer from the desktop (0.3 seconds) turned that off until the next start, and only the inactivity lock was left.
 
 ### Fixes
 
