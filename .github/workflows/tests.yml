@@ -306,6 +306,16 @@ jobs:
           # fail the step with SIGPIPE (exit 141) even when the app is running.
           running=$(xcrun simctl spawn "$device" launchctl list)
           grep -q "app.localpassword" <<<"$running"
+      - name: Test the app's own code in the Simulator
+        # These tests run inside the app and see its internals, so this build is kept apart from the
+        # one the walkthroughs use. Release build: a passphrase change runs scrypt at 128 MiB.
+        run: |
+          set -euo pipefail
+          xcrun simctl uninstall "$IOS_DEVICE" app.localpassword
+          xcodebuild test -project ios/App/LocalPassword.xcodeproj -scheme LocalPasswordTests -configuration Release \
+            -destination "platform=iOS Simulator,id=$IOS_DEVICE" -derivedDataPath build/ios-unit \
+            -resultBundlePath build/ios-unit/Tests.xcresult \
+            ENABLE_TESTABILITY=YES ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO
       - name: Walk through the app (UI test with screenshots)
         # Release build: creating and unlocking a vault runs scrypt at 128 MiB.
         run: |
