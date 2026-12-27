@@ -1,8 +1,8 @@
 # Passkeys (design)
 
-Status: proposal, not built. This document is for review before any code is
-written. It says how Local Password would create and use passkeys while staying
-offline, how passkeys are stored in the vault, and what ships in which release.
+Status: built, except system-wide passkeys on Windows. [Phases](#phases) says
+which release brought what. This document says how Local Password creates and
+uses passkeys while staying offline, and how passkeys are stored in the vault.
 
 ## What stays the same
 

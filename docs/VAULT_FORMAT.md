@@ -157,7 +157,10 @@ both apps leave it out of browser fill, autofill, the breach check and the
 weak, reused and old checks (`recovery_words.py`, `RecoveryWords.kt`). From
 1.38.0 a login's passkeys are stored in `passkeys` and the ones deleted in
 `passkeys_deleted`, as described in [PASSKEYS.md](PASSKEYS.md#in-the-vault);
-releases before 1.38.0 keep them as unknown keys.
+releases before 1.38.0 keep them as unknown keys. Android keeps the apps a login
+was filled into in `android_apps`, a list of text: each app's package name and,
+from 1.40.0, `package@fingerprint` for each certificate the app is signed with
+(SHA-256, written as `AB:CD:...`; `AutofillTrust.kt`).
 
 ## Sync-folder files
 

@@ -9,8 +9,16 @@ import org.json.JSONObject
  * Who is asking Autofill for a login. Any app can label its fields with any web
  * domain, so [webDomain] is only believed when [trustedBrowser] is true: the app is
  * a browser on the allowlist and signed with that browser's certificate.
+ *
+ * [signers] are the SHA-256 fingerprints of the certificates the app is signed with, or proves it was signed with
+ * before. They are empty when Android does not say.
  */
-data class AutofillOrigin(val packageName: String, val webDomain: String?, val trustedBrowser: Boolean) {
+data class AutofillOrigin(
+    val packageName: String,
+    val webDomain: String?,
+    val trustedBrowser: Boolean,
+    val signers: List<String> = emptyList()
+) {
     /** The site to match saved URLs against, or null when only the app can be identified. */
     val site: String? get() = webDomain?.takeIf { trustedBrowser }
 
@@ -18,10 +26,26 @@ data class AutofillOrigin(val packageName: String, val webDomain: String?, val t
     val unverifiedDomain: String? get() = webDomain?.takeIf { !trustedBrowser }
 }
 
+/** What a login knows about the app that asks for it. */
+enum class AppLink {
+    NONE,
+
+    /** It was used in this app before. */
+    SAME,
+
+    /** It was used in an app with this package name that someone else signed. */
+    OTHER_SIGNER
+}
+
 object AutofillTrust {
-    /** Extra holding the Android package names a login was filled into or saved from. */
+    /**
+     * Extra holding the Android apps a login was filled into or saved from: each package name, and
+     * "package@fingerprint" for its signers. 1.39.0 and earlier know only the names.
+     */
     const val APPS_KEY = "android_apps"
-    private const val MAX_APPS = 20
+    private const val SIGNED_BY = "@"
+    private const val MAX_ENTRIES = 60
+    private const val MAX_SIGNERS = 5
 
     /** Package name to SHA-256 certificate fingerprints, from the bundled allowlist. */
     fun parseBrowsers(json: String): Map<String, Set<String>> {
@@ -44,22 +68,38 @@ object AutofillTrust {
         return signers.isNotEmpty() && signers.all { normalizeFingerprint(it) in known }
     }
 
-    fun linkedApps(item: SavedPassword): List<String> = when (val value = item.extras[APPS_KEY]) {
+    /** The package names of the apps [item] was used in. */
+    fun linkedApps(item: SavedPassword): List<String> = appEntries(item).filter { SIGNED_BY !in it }
+
+    private fun appEntries(item: SavedPassword): List<String> = when (val value = item.extras[APPS_KEY]) {
         is JSONArray -> (0 until value.length()).mapNotNull { value.optString(it).takeIf(String::isNotBlank) }
         is Iterable<*> -> value.mapNotNull { (it as? String)?.takeIf(String::isNotBlank) }
         is String -> listOf(value).filter { it.isNotBlank() }
         else -> emptyList()
     }
 
-    fun withLinkedApp(item: SavedPassword, packageName: String): SavedPassword {
-        val apps = linkedApps(item)
-        if (packageName.isBlank() || packageName in apps) return item
-        return item.copy(extras = item.extras + (APPS_KEY to (apps + packageName).takeLast(MAX_APPS)))
+    /** [item] remembering the app in [origin] and who signed it. */
+    fun withLinkedApp(item: SavedPassword, origin: AutofillOrigin): SavedPassword {
+        if (origin.packageName.isBlank()) return item
+        val known = appEntries(item)
+        val entries = listOf(origin.packageName) + origin.signers.take(MAX_SIGNERS).map { origin.packageName + SIGNED_BY + it }
+        val added = entries.filter { it !in known }
+        if (added.isEmpty()) return item
+        return item.copy(extras = item.extras + (APPS_KEY to (known + added).takeLast(MAX_ENTRIES)))
+    }
+
+    /** A link made before signers were remembered, or an app whose signers Android does not say, goes by the name alone. */
+    fun appLink(item: SavedPassword, origin: AutofillOrigin): AppLink {
+        val known = appEntries(item)
+        if (origin.packageName !in known) return AppLink.NONE
+        val signers = known.filter { it.startsWith(origin.packageName + SIGNED_BY) }.map { it.substringAfter(SIGNED_BY) }
+        val same = signers.isEmpty() || origin.signers.isEmpty() || origin.signers.any { it in signers }
+        return if (same) AppLink.SAME else AppLink.OTHER_SIGNER
     }
 
     fun matches(item: SavedPassword, origin: AutofillOrigin): Boolean {
         val site = origin.site
-        return if (site != null) SiteMatch.sameSite(item.url, site) else origin.packageName in linkedApps(item)
+        return if (site != null) SiteMatch.sameSite(item.url, site) else appLink(item, origin) == AppLink.SAME
     }
 
     /** A login already saved for this site or app under [username], ignoring case. */
@@ -92,7 +132,7 @@ object AutofillTrust {
             created = now,
             modified = now
         )
-        return Vault.addEntry(items, if (site == null) withLinkedApp(entry, origin.packageName) else entry)
+        return Vault.addEntry(items, if (site == null) withLinkedApp(entry, origin) else entry)
     }
 
     /** Items with [name]'s password changed; the old one moves to its history. */

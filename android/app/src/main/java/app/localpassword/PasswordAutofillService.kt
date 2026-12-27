@@ -13,7 +13,6 @@ import android.service.autofill.SaveInfo
 import android.service.autofill.SaveRequest
 import android.view.autofill.AutofillId
 import android.widget.RemoteViews
-import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
 
 class PasswordAutofillService : AutofillService() {
@@ -76,10 +75,9 @@ class PasswordAutofillService : AutofillService() {
     override fun onSaveRequest(request: SaveRequest, callback: SaveCallback) {
         try {
             val structures = request.fillContexts.map { it.structure }
-            val fields = structures.map { AutofillTargetFields.from(it) }
-            val password = fields.lastOrNull { it.newPasswordValue.isNotEmpty() }?.newPasswordValue
-                ?: fields.lastOrNull { it.passwordValue.isNotEmpty() }?.passwordValue
-            if (password.isNullOrEmpty()) {
+            val forms = structures.map { AutofillTargetFields.from(it) }
+            val form = forms.lastOrNull { it.newPasswordValue.isNotEmpty() } ?: forms.lastOrNull { it.passwordValue.isNotEmpty() }
+            if (form == null) {
                 callback.onFailure(getString(R.string.there_was_no_password_to_save))
                 return
             }
@@ -88,9 +86,13 @@ class PasswordAutofillService : AutofillService() {
                 callback.onFailure(getString(R.string.there_was_no_password_to_save))
                 return
             }
-            val domain = fields.lastOrNull { it.webDomain != null }?.webDomain
-            val origin = BrowserTrust.origin(this, requester, domain)
-            val username = fields.lastOrNull { it.usernameValue.isNotBlank() }?.usernameValue.orEmpty()
+            val origin = BrowserTrust.origin(this, requester, form.webDomain)
+            // Some sign-ins ask for the username on a page before the password.
+            val username = form.usernameValue.ifBlank {
+                forms.lastOrNull { it.usernameValue.isNotBlank() && it.webDomain.equals(form.webDomain, ignoreCase = true) }
+                    ?.usernameValue.orEmpty()
+            }
+            val password = form.newPasswordValue.ifEmpty { form.passwordValue }
             val token = PendingAutofillSaves.put(PendingAutofillSave(origin, username, password))
             val intent = Intent(this, AutofillAuthenticationActivity::class.java)
                 .putExtra(AutofillAuthenticationActivity.EXTRA_SAVE_TOKEN, token)
@@ -134,53 +136,31 @@ internal data class AutofillTargetFields(
 
     companion object {
         fun from(structure: AssistStructure): AutofillTargetFields {
-            var username: AutofillId? = null
-            var saveUsername: AutofillId? = null
-            var password: AutofillId? = null
-            var newPassword: AutofillId? = null
-            var domain: String? = null
-            var usernameValue = ""
-            var passwordValue = ""
-            var newPasswordValue = ""
-
-            fun text(node: AssistStructure.ViewNode): String = node.autofillValue?.takeIf { it.isText }?.textValue?.toString().orEmpty()
+            val fields = mutableListOf<ScreenField<AutofillId>>()
 
             fun visit(node: AssistStructure.ViewNode, inheritedDomain: String?) {
-                val nodeDomain = node.webDomain?.trim()?.takeIf { it.isNotEmpty() } ?: inheritedDomain
-                val id = node.autofillId
-                val hints = node.autofillHints.orEmpty().map { it.lowercase(Locale.ROOT) }
-                if (id != null) {
-                    if (password == null && AutofillFieldRules.isPassword(node.inputType, hints)) {
-                        password = id
-                        passwordValue = text(node)
-                        domain = nodeDomain
-                    } else if (newPassword == null && AutofillFieldRules.isNewPassword(hints)) {
-                        newPassword = id
-                        newPasswordValue = text(node)
-                        if (domain == null) domain = nodeDomain
-                    }
-                    if (username == null && AutofillFieldRules.isUsername(node.inputType, hints)) username = id
-                    if (saveUsername == null && AutofillFieldRules.isSaveUsername(node.inputType, hints)) {
-                        saveUsername = id
-                        usernameValue = text(node)
-                    }
+                val domain = node.webDomain?.trim()?.takeIf { it.isNotEmpty() } ?: inheritedDomain
+                node.autofillId?.let { id ->
+                    val value = node.autofillValue?.takeIf { it.isText }?.textValue?.toString().orEmpty()
+                    val field = ScreenField(id, node.inputType, node.autofillHints.orEmpty().toList(), domain, value)
+                    if (AutofillFieldRules.isLoginField(field)) fields += field
                 }
-
-                for (index in 0 until node.childCount) visit(node.getChildAt(index), nodeDomain)
+                for (index in 0 until node.childCount) visit(node.getChildAt(index), domain)
             }
 
             for (index in 0 until structure.windowNodeCount) {
                 visit(structure.getWindowNodeAt(index).rootViewNode, null)
             }
+            val form = AutofillFieldRules.signInForm(fields)
             return AutofillTargetFields(
-                username,
-                password,
-                domain,
-                newPassword,
-                saveUsername,
-                usernameValue,
-                passwordValue,
-                newPasswordValue
+                form.username?.id,
+                form.password?.id,
+                form.domain,
+                form.newPassword?.id,
+                form.saveUsername?.id,
+                form.saveUsername?.value.orEmpty(),
+                form.password?.value.orEmpty(),
+                form.newPassword?.value.orEmpty()
             )
         }
     }

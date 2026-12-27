@@ -39,6 +39,9 @@ Vaults and sync files keep their format until you save a login that has only a w
 - A website can no longer find out that this vault has a passkey for it unless you agree: the computer app asks first. A website that lists the passkeys of another site learns nothing, on the phones too.
 - Linux: the app goes on locking together with the screen. Before, one slow answer from the desktop (0.3 seconds) turned that off until the next start, and only the inactivity lock was left.
 - **Settings → Browser fill** allows only the extension from the Chrome Web Store or Firefox Add-ons. Before, it also allowed the one developers build themselves. To drop that one on a computer already set up, choose **Set up browser fill** again.
+- Android: autofill remembers who signed the app you filled a login into. An app with the same name that someone else signed is not offered that login first, and the screen warns you that it may be a copy. To check this, the app can now look up the apps on your phone that have an icon; it looks up only the one that asks.
+- Android: autofill fills and saves only the fields of one website. Before, a username field that a page took from another website could be filled too.
+- Android 8 to 11: the screens that give a login to another app ignore taps while another app draws over them. Newer versions of Android already do this.
 - International website addresses are compared as browsers do. A login saved for `straße.example` is offered there, and no longer on `strasse.example`, which is another site. The iPhone already did this.
 
 ### Fixes
@@ -58,7 +61,7 @@ Vaults and sync files keep their format until you save a login that has only a w
 - Android: when the app locks just as a passphrase change begins, nothing changes and the app says so. Before, the change went on with the list from when the current passphrase was typed, so a login that autofill or a sync had saved since then could be lost.
 - An import, a merge or **Use the other device's passphrase** stops with a message when the vault cannot be copied to **Backups** first, for example on a full disk. So does **Restore** on the iPhone. Before, some of them went on without a copy and did not say so.
 - iPhone: AutoFill shows the website each login is saved for, and a warning above the logins of other sites, as Android does.
-- iPhone: two logins whose names differ only in how an accent is stored are both kept when the vault opens.
+- iPhone: two logins whose names differ only in how an accent is stored are both kept when the vault opens. A password that differs only in that way counts as a new password, as on the other apps.
 - iPhone: the password-health line above the logins no longer loses part of a letter when it takes two lines.
 - Desktop: when the disk is full, sync no longer replaces this computer's copy with a cut-off one and says that it worked. The last copy stays, and sync says that it failed.
 - **Send vault** on the computer and Android stays open when a device drops off the network in the middle of an exchange. On the computer, **Sync over Wi-Fi** keeps running too: before, one dropped connection could stop it until the next start.
@@ -74,8 +77,6 @@ Vaults and sync files keep their format until you save a login that has only a w
 - The Windows, Intel Mac and Android builds use only downloaded files whose SHA-256 is listed in the repository, and a workflow offers the new list when one is out of date (`docs/RELEASING.md`, **Keeping dependencies current**). The Mac icon is made with macOS's own tools instead of Pillow.
 - Jobs that GitHub had no free Mac for are started again by themselves.
 - `ios/App/LocalPasswordTests` runs the iPhone app's own code in the Simulator, next to the walkthrough (`docs/IOS.md`).
-- The Windows, Intel Mac and Android builds use only downloaded files whose SHA-256 is listed in the repository, and a workflow offers the new list when one is out of date (`docs/RELEASING.md`, **Keeping dependencies current**). The Mac icon is made with macOS's own tools instead of Pillow.
-- Jobs that GitHub had no free Mac for are started again by themselves.
 - `docs/WEBSITE_CODES.md` has the rules, and `code_vectors.json` the shared cases for `website_codes.py`, `WebsiteCodes.kt` and `WebsiteCodes.swift`. Android and the desktop read QR codes with ZXing, the iPhone with Apple's frameworks.
 
 ## [1.39.0] - 2026-12-23

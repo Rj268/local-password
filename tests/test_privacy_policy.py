@@ -52,6 +52,8 @@ class PrivacyPolicyTests(unittest.TestCase):
         )
         for policy in ("PRIVACY.md", "android/app/src/main/assets/privacy-android.txt"):
             self.assertIn("camera is used only while", text(policy))
+            # The manifest's <queries> for the launcher intent.
+            self.assertIn("It looks up only the app that asks for a login", text(policy))
         sources = [
             *(ROOT / "android/app/src/main/java").rglob("*.kt"),
             *(ROOT / "android/vault/src/main/kotlin").rglob("*.kt"),

@@ -2,6 +2,7 @@ package app.localpassword
 
 import android.content.Intent
 import android.os.Bundle
+import android.view.MotionEvent
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
@@ -74,6 +75,7 @@ class CredentialExportActivity : FragmentActivity() {
     private var appName by mutableStateOf("")
     private var enteredSecret by mutableStateOf("")
     private var error by mutableStateOf("")
+    private var covered by mutableStateOf(false)
     private var status by mutableStateOf("")
     private var busy by mutableStateOf(false)
     private var done = false
@@ -125,7 +127,7 @@ class CredentialExportActivity : FragmentActivity() {
                         ExportScreen(
                             appName = appName,
                             secret = enteredSecret,
-                            error = error,
+                            error = if (covered) stringResource(R.string.another_app_covers_this_screen) else error,
                             status = status,
                             busy = busy,
                             biometricAvailable = biometricAvailable,
@@ -138,6 +140,11 @@ class CredentialExportActivity : FragmentActivity() {
                 }
             }
         }
+    }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        covered = CoveredScreen.refuses(event.flags)
+        return covered || super.dispatchTouchEvent(event)
     }
 
     override fun onResume() {

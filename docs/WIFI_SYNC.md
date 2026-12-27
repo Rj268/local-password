@@ -89,8 +89,20 @@ listens for the others. Its announcement holds:
 
 Only a device with the same vault can check the tag. To anyone else on the
 network the announcement is random bytes that change every time, so it does
-not tell them which vault it is, or let them follow the device from one
-network to another.
+not tell them which vault it is.
+
+It does not stop someone from following the device from one network to another:
+
+- The Bonjour service of Windows, macOS, iOS and Linux adds the device's own
+  network name, such as `anas-laptop.local`, as it does for every app. Android
+  adds a general or random one.
+- An announcement does not expire. Someone who recorded one can send it again
+  on another network, and a device with the same vault answers it. That shows
+  that such a device is there and nothing else: the connection ends in step 3,
+  before any copy is sent.
+
+Stopping this needs a different announcement, which 1.39.0 would not
+understand.
 
 The announcement travels by Bonjour (DNS-SD), service type
 `_localpassword._tcp`, with a random instance name and the tag in its TXT
@@ -187,6 +199,7 @@ Phase 1 ships Wi-Fi sync on its own; using both together is phase 2.
 | --- | --- |
 | A stranger on the same Wi-Fi connects | The handshake needs the sync key; without it the connection closes before any copy is sent. |
 | Someone on the network watches | The announcements are random per message; the connection is encrypted with fresh keys; copies are encrypted with the vault key as well. |
+| Someone follows a device from one network to another | Not stopped: see step 2, [Finding the other devices](#2-finding-the-other-devices). They learn that the device is there, and nothing from the vault. |
 | Guessing, as with a 6-digit code | Nothing to guess: the key is 256 random bits. |
 | A device with the vault sends junk or a huge file | Copies must open with the vault key; 16 MB limit; time limits; one connection per device at a time. |
 | A lost or old device | Like the sync folder, any device with this vault can sync. Changing the passphrase changes the sync key, so a lost device that never unlocks the new vault cannot take part, and the copies other devices sent are deleted here. The data that device already holds cannot be taken back. |

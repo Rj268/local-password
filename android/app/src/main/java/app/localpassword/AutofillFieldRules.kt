@@ -3,8 +3,48 @@ package app.localpassword
 import android.text.InputType
 import java.util.Locale
 
+/** A field of the screen that asks for a login. [domain] is the website its part of the screen belongs to. */
+internal data class ScreenField<Id>(
+    val id: Id,
+    val inputType: Int,
+    val hints: List<String>,
+    val domain: String? = null,
+    val value: String = ""
+)
+
+/** The fields of one sign-in form, all of the website [domain], or of the app when it is null. */
+internal data class SignInForm<Id>(
+    val domain: String?,
+    val username: ScreenField<Id>?,
+    val password: ScreenField<Id>?,
+    val newPassword: ScreenField<Id>?,
+    val saveUsername: ScreenField<Id>?
+)
+
 /** Pure classification so overlapping numeric/text variation constants cannot cross-match. */
 internal object AutofillFieldRules {
+    /**
+     * The form to fill or save, from the screen's fields in order. A page can hold parts of other websites, and the
+     * user approves only the website of the password field, so the other fields must belong to that one too.
+     */
+    fun <Id> signInForm(fields: List<ScreenField<Id>>): SignInForm<Id> {
+        val password = fields.firstOrNull { isPassword(it.inputType, it.hints) }
+        val main = password
+            ?: fields.firstOrNull { isNewPassword(it.hints) }
+            ?: fields.firstOrNull { isSaveUsername(it.inputType, it.hints) }
+        val form = fields.filter { it.domain.equals(main?.domain, ignoreCase = true) }
+        return SignInForm(
+            domain = main?.domain,
+            username = form.firstOrNull { isUsername(it.inputType, it.hints) },
+            password = password,
+            newPassword = form.firstOrNull { isNewPassword(it.hints) },
+            saveUsername = form.firstOrNull { isSaveUsername(it.inputType, it.hints) }
+        )
+    }
+
+    fun isLoginField(field: ScreenField<*>): Boolean = isPassword(field.inputType, field.hints) ||
+        isNewPassword(field.hints) || isSaveUsername(field.inputType, field.hints)
+
     fun isPassword(inputType: Int, hints: List<String>): Boolean {
         val normalized = hints.map { it.lowercase(Locale.ROOT) }
         if (normalized.any { it == "newpassword" || it == "new-password" }) return false

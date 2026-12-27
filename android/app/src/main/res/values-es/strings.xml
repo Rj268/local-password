@@ -461,6 +461,8 @@
     <string name="create_a_vault_before_saving_logins">Abre Local Password y crea una bóveda antes de guardar inicios de sesión aquí.</string>
     <string name="says_this_is_but_it_is_not_a_browser">%1$s dice que esto es %2$s, pero no es un navegador que Local Password pueda comprobar. Elige un inicio de sesión solo si confías en esta app.</string>
     <string name="saved_for_the_app_not_for_the_site">%1$s no es un navegador que Local Password pueda comprobar, así que este inicio de sesión se guarda para la app, no para %2$s.</string>
+    <string name="linked_app_has_another_signer">Ya usaste %1$s en una app con este nombre, pero la firmó otra persona. Esta app podría ser una copia. Elige un inicio de sesión solo si confías en el lugar donde la conseguiste.</string>
+    <string name="another_app_covers_this_screen">Otra app está dibujando sobre esta pantalla, así que aquí se ignoran los toques. Cierra su burbuja, filtro de pantalla o superposición e inténtalo de nuevo.</string>
     <string name="the_login_you_fill_is_remembered">El inicio de sesión que rellenes se recordará para esta app.</string>
     <string name="could_not_back_up_the_vault">No se pudo hacer una copia de la bóveda actual, así que no se cambió nada. Libera espacio en este teléfono e inténtalo de nuevo.</string>
     <string name="could_not_read_the_saved_vault_file">No se pudo leer el archivo de la bóveda guardada.</string>

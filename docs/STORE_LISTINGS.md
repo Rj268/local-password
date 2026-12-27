@@ -438,6 +438,10 @@ programs → App content → Data safety**), as submitted in December 2026 for
   saved or sent, so nothing is collected and the answers above stay the same.
 - **Autofill:** Android passes form details to the app on the device; the chosen
   login goes only to that form.
+- **1.40.0 app lookups:** the manifest lets the app see other apps that have an icon
+  (a `<queries>` entry for the launcher intent, not the `QUERY_ALL_PACKAGES`
+  permission). Autofill looks up only the app that asks for a login, to show its
+  name and check who signed it. Nothing is sent, so the answers above stay the same.
 - **Ads:** none. **Account required:** no, so reviewers need no login details.
 - **In-app purchases:** none. The app and this listing have no donation
   link, because Play's payments policy allows outside payment links only in

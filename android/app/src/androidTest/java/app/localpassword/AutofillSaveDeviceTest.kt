@@ -47,7 +47,6 @@ class AutofillSaveDeviceTest {
 
     @Test
     fun signingUpOffersToSaveAndStoresTheLoginForTheApp() = withAutofill(emptyList()) {
-        val fixture = instrumentation.context.packageName
         shell("am start -W -n $fixture/${SignupFixtureActivity::class.java.name}")
         assertTrue(device.wait(Until.hasObject(By.text("Create account")), 15000))
         device.findObject(By.text("Signup username")).text = "new@example.test"
@@ -76,19 +75,6 @@ class AutofillSaveDeviceTest {
             SavedPassword("Other login", "Synthetic-Other-42!", username = "other@example.test")
         )
     ) {
-        val fixture = instrumentation.context.packageName
-        fun openChooser() {
-            shell("am start -W -S -n $fixture/${AutofillFixtureActivity::class.java.name}")
-            assertTrue(device.wait(Until.hasObject(By.text("Request Autofill")), 15000))
-            device.findObject(By.text("Request Autofill")).click()
-            val suggestion = By.textStartsWith("Use saved login")
-            assertTrue("Autofill suggestion", device.wait(Until.hasObject(suggestion), 15000))
-            device.findObject(suggestion).click()
-            assertTrue(device.wait(Until.hasObject(By.text("Unlock and choose login")), 15000))
-            device.findObject(By.clazz("android.widget.EditText")).text = secret
-            device.findObject(By.text("Unlock and choose login")).click()
-            assertTrue("Account chooser", device.wait(Until.hasObject(By.text("Fixture login")), 20000))
-        }
         openChooser()
         assertTrue("An app sees every login until one is linked", device.hasObject(By.text("Other login")))
         device.findObject(By.text("Fixture login")).click()
@@ -100,5 +86,37 @@ class AutofillSaveDeviceTest {
         openChooser()
         assertTrue("Only the linked login is offered", device.wait(Until.gone(By.text("Other login")), 5000))
         assertTrue("Other logins stay one tap away", device.hasObject(By.text("Show all saved logins")))
+        val entry = saved().first { it.name == "Fixture login" }
+        val signedBySomeoneElse = AutofillOrigin(fixture, null, trustedBrowser = false, signers = listOf("00:11"))
+        assertEquals("Its signer is remembered", AppLink.OTHER_SIGNER, AutofillTrust.appLink(entry, signedBySomeoneElse))
+    }
+
+    @Test
+    fun anAppSignedBySomeoneElseIsNotOfferedTheLoginAndTheUserIsWarned() = withAutofill(
+        listOf(
+            SavedPassword("Fixture login", "Synthetic-Password-42!", extras = mapOf(AutofillTrust.APPS_KEY to otherSigner())),
+            SavedPassword("Other login", "Synthetic-Other-42!")
+        )
+    ) {
+        openChooser()
+        assertTrue("Warning", device.hasObject(By.textStartsWith("You used Fixture login in an app with this name before")))
+        assertTrue("Every login is listed, as for an unknown app", device.hasObject(By.text("Other login")))
+    }
+
+    private val fixture get() = instrumentation.context.packageName
+
+    private fun otherSigner() = listOf(fixture, "$fixture@00:11")
+
+    private fun openChooser() {
+        shell("am start -W -S -n $fixture/${AutofillFixtureActivity::class.java.name}")
+        assertTrue(device.wait(Until.hasObject(By.text("Request Autofill")), 15000))
+        device.findObject(By.text("Request Autofill")).click()
+        val suggestion = By.textStartsWith("Use saved login")
+        assertTrue("Autofill suggestion", device.wait(Until.hasObject(suggestion), 15000))
+        device.findObject(suggestion).click()
+        assertTrue(device.wait(Until.hasObject(By.text("Unlock and choose login")), 15000))
+        device.findObject(By.clazz("android.widget.EditText")).text = secret
+        device.findObject(By.text("Unlock and choose login")).click()
+        assertTrue("Account chooser", device.wait(Until.hasObject(By.text("Fixture login")), 20000))
     }
 }

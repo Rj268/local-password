@@ -2,6 +2,7 @@ package app.localpassword
 
 import android.content.Context
 import android.content.pm.PackageManager
+import android.content.pm.Signature
 import android.os.Build
 
 /** Decides whether the app asking Autofill is a browser whose reported web domain can be believed. */
@@ -16,24 +17,27 @@ internal object BrowserTrust {
         }.also { browsers = it }
     }
 
-    private fun signers(context: Context, packageName: String): List<String> = try {
+    /** The app's certificates in use now, then those it proves it was signed with before. */
+    private fun signers(context: Context, packageName: String): Pair<List<String>, List<String>> = try {
         val manager = context.packageManager
-        val certificates = if (Build.VERSION.SDK_INT >= 28) {
+        val (current, earlier) = if (Build.VERSION.SDK_INT >= 28) {
             val info = manager.getPackageInfo(packageName, PackageManager.GET_SIGNING_CERTIFICATES).signingInfo
-            info?.apkContentsSigners.orEmpty().toList()
+            val history = info?.takeIf { !it.hasMultipleSigners() }?.signingCertificateHistory
+            info?.apkContentsSigners.orEmpty().toList() to history.orEmpty().toList()
         } else {
             @Suppress("DEPRECATION")
-            manager.getPackageInfo(packageName, PackageManager.GET_SIGNATURES).signatures.orEmpty().toList()
+            manager.getPackageInfo(packageName, PackageManager.GET_SIGNATURES).signatures.orEmpty().toList() to emptyList()
         }
-        certificates.map { AutofillTrust.fingerprint(it.toByteArray()) }
+        fun prints(certificates: List<Signature>) = certificates.map { AutofillTrust.fingerprint(it.toByteArray()) }
+        prints(current) to prints(earlier) - prints(current).toSet()
     } catch (_: Exception) {
-        emptyList()
+        emptyList<String>() to emptyList()
     }
 
     fun origin(context: Context, packageName: String?, webDomain: String?): AutofillOrigin {
         val name = packageName.orEmpty()
-        val trusted = webDomain != null && name.isNotEmpty() &&
-            AutofillTrust.isTrustedBrowser(browsers(context), name, signers(context, name))
-        return AutofillOrigin(name, webDomain, trusted)
+        val (current, earlier) = signers(context, name)
+        val trusted = webDomain != null && AutofillTrust.isTrustedBrowser(browsers(context), name, current)
+        return AutofillOrigin(name, webDomain, trusted, current + earlier)
     }
 }
