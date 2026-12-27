@@ -7,7 +7,7 @@ on:
     tags: ['v*']
     paths:
       - '.github/workflows/macos-intel-monterey.yml'
-      - 'packaging/macos/intel-monterey.yml'
+      - 'packaging/macos/intel-monterey.*'
 
 permissions:
   contents: read
@@ -32,20 +32,26 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Refuse a release tag that is not on main
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          git fetch --quiet origin main
+          git merge-base --is-ancestor HEAD FETCH_HEAD || { echo "::error::$GITHUB_REF_NAME is not on main, and only code merged to main is signed."; exit 1; }
       - uses: mamba-org/setup-micromamba@f457c30a868e4760d3a6fcea5f25dc655b8edf39 # v3.2.1
         with:
-          environment-file: packaging/macos/intel-monterey.yml
+          micromamba-version: '2.10.0-1'
+          # Exactly these files, each checked against its SHA-256 (tools/lock_conda_packages.py).
+          environment-file: packaging/macos/intel-monterey.lock
+          environment-name: local-password-monterey
           init-shell: none
           post-cleanup: all
-          condarc: |
-            channels:
-              - conda-forge
-            channel_priority: strict
       - name: Install packager and check native Quartz display
         shell: micromamba-shell {0}
         run: |
           set -eo pipefail
-          python -m pip install PyInstaller==6.22.3
+          python tools/lock_build_requirements.py macos --only PyInstaller altgraph macholib pyinstaller-hooks-contrib > "$RUNNER_TEMP/pyinstaller.txt"
+          python -m pip install --require-hashes --no-deps -r "$RUNNER_TEMP/pyinstaller.txt"
+          python -m pip check
           command -v g-ir-compiler
           g-ir-compiler --version
           python -c "import gi; gi.require_version('Gtk', '3.0'); gi.require_version('Gdk', '3.0'); from gi.repository import Gtk, Gdk; assert Gtk.init_check([])[0]; display = Gdk.Display.get_default(); assert display is not None and 'Quartz' in type(display).__name__, type(display).__name__"

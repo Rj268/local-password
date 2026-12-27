@@ -36,14 +36,24 @@ def places(root: Path, platform: str = "linux") -> browser_setup.Places:
 
 
 class ManifestTests(unittest.TestCase):
-    def test_chromium_browsers_allow_the_development_and_store_ids(self) -> None:
+    def test_a_released_app_allows_only_the_store_extension(self) -> None:
+        chrome, firefox = browser_setup.BY_KEY["chrome"], browser_setup.BY_KEY["firefox"]
+        for packaged in (patch.object(sys, "frozen", True, create=True),
+                         patch.object(browser_setup, "LINUX_APP", str(ROOT))):
+            with packaged:
+                self.assertEqual(browser_setup.manifest(chrome, Path("/opt/host"))["allowed_origins"],
+                                 ["chrome-extension://dmadlnapjlnlelfkemhlpomgnifffjkl/"])
+                self.assertEqual(browser_setup.extension_ids(firefox), ["browser@localpassword.app"])
+        self.assertIn(browser_setup.CHROMIUM_DEVELOPMENT_ID, browser_setup.extension_ids(chrome))
+
+    def test_from_source_chromium_browsers_also_allow_the_development_extension(self) -> None:
         data = browser_setup.manifest(browser_setup.BY_KEY["chrome"], Path("/opt/host"))
         self.assertEqual(data["name"], "app.localpassword.browser")
         self.assertEqual(data["type"], "stdio")
         self.assertEqual(data["path"], "/opt/host")
         self.assertEqual(data["allowed_origins"], [
-            f"chrome-extension://{browser_setup.CHROMIUM_DEVELOPMENT_ID}/",
             "chrome-extension://dmadlnapjlnlelfkemhlpomgnifffjkl/",
+            f"chrome-extension://{browser_setup.CHROMIUM_DEVELOPMENT_ID}/",
         ])
         self.assertNotIn("allowed_extensions", data)
 

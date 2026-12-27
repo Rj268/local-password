@@ -50,7 +50,7 @@ object Totp {
 
     fun parse(text: String): TotpConfig {
         val value = text.trim()
-        if (value.isEmpty() || value.length > MAX_LENGTH) throw invalid()
+        if (value.isEmpty() || value.characters > MAX_LENGTH) throw invalid()
         if (!value.lowercase(Locale.ROOT).startsWith("otpauth:")) return TotpConfig(decodeSecret(value))
         if (!value.lowercase(Locale.ROOT).startsWith("otpauth://")) throw invalid()
         val rest = value.substring("otpauth://".length).substringBefore('#')
@@ -122,7 +122,7 @@ object Totp {
         return try {
             mapOf(KEY to clean(text))
         } catch (_: VaultException) {
-            mapOf(KEY to text.take(MAX_LENGTH))
+            mapOf(KEY to text.takeCharacters(MAX_LENGTH))
         }
     }
 }

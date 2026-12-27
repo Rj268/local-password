@@ -20,7 +20,7 @@ LANGUAGES = ("es",)
 def found_keys(build: Path) -> set[str]:
     keys: set[str] = set()
     for path in build.rglob("*.stringsdata"):
-        if "LocalPasswordUITests" in str(path):
+        if "LocalPasswordUITests" in str(path) or "LocalPasswordTests" in str(path):
             continue
         data = json.loads(path.read_text(encoding="utf-8"))
         for table, entries in data.get("tables", {}).items():

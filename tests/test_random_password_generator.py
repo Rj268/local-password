@@ -482,13 +482,20 @@ class PassphrasePolicyTests(unittest.TestCase):
             "Summer2026!Summer2026!",
             "monkeymonkeymonkey",
             "correct-battery-staple",
+            "Christopher1985",
+            "California2023",
+            "Jonathan&Rebecca",
+            "Manchester2024!",
+            "Butterfly2023",
+            "TomAna1985!",
+            "purple tiger orange summer",
         ):
             with self.subTest(weak=weak):
                 self.assertIsNotNone(generator.passphrase_problem(weak, self.words))
 
     def test_random_words_and_random_characters_are_accepted(self) -> None:
         for strong in (
-            "correct battery staple tiger",
+            "deputize sake walrus quarry",
             "zebra-quartz-mango-violin-cactus",
             "xK9#mQ2$vL",
             generator.generate_passphrase(4, wordlist=generator.load_wordlist()),
@@ -496,6 +503,34 @@ class PassphrasePolicyTests(unittest.TestCase):
         ):
             with self.subTest(strong=strong):
                 self.assertIsNone(generator.passphrase_problem(strong, self.words))
+
+    def test_common_words_cost_their_place_in_the_list(self) -> None:
+        lines = generator.common_word_lines()
+        text = generator.COMMON_WORDS_PATH.read_text(encoding="ascii")
+        words = text.splitlines()
+        self.assertEqual(len(lines), len(words))
+        self.assertGreater(len(words), 40_000)
+        for line, word in enumerate(words, start=1):
+            if not (3 <= len(word) <= generator.MAX_WORD_LENGTH and word.isalnum() and word == word.lower()):
+                self.fail(f"line {line}: {word}")
+        self.assertAlmostEqual(generator.estimate_guess_bits(words[-1], self.words), math.log2(len(words)), places=9)
+        # The most common ones cost what a common password does.
+        self.assertAlmostEqual(
+            generator.estimate_guess_bits("christopher", self.words), math.log2(len(generator.COMMON_PASSWORDS)), places=9
+        )
+
+    def test_accents_do_not_hide_a_word(self) -> None:
+        plain = generator.estimate_guess_bits("sebastian2023", self.words)
+        composed = generator.estimate_guess_bits("sebasti\u00e1n2023", self.words)
+        self.assertAlmostEqual(composed, plain + 1, places=9)
+        self.assertEqual(generator.estimate_guess_bits("sebastia\u0301n2023", self.words), composed)
+
+    def test_without_the_word_file_the_estimate_still_works(self) -> None:
+        with patch.object(generator, "_COMMON_WORD_LINES", None), patch.object(
+            generator, "COMMON_WORDS_PATH", Path("no-such-file.txt")
+        ):
+            self.assertEqual(generator.common_word_lines(), {})
+            self.assertIsNotNone(generator.passphrase_problem("Password1", self.words))
 
     def test_messages_explain_what_to_do(self) -> None:
         self.assertIn("at least 8", generator.passphrase_problem("short", self.words))
@@ -522,7 +557,9 @@ class PassphrasePolicyTests(unittest.TestCase):
         self.assertEqual(generator.passphrase_strength_label(""), "")
         self.assertTrue(generator.passphrase_strength_label("password", self.words).startswith("Too weak"))
         self.assertTrue(
-            generator.passphrase_strength_label("zebra-quartz-mango-violin-cactus", self.words).startswith("Very strong")
+            generator.passphrase_strength_label("deputize sake walrus quarry unflawed overact", self.words).startswith(
+                "Very strong"
+            )
         )
 
     def test_back_to_back_repeats_cost_one_copy_at_any_length(self) -> None:
@@ -557,6 +594,10 @@ class PassphrasePolicyTests(unittest.TestCase):
         self.assertEqual(vectors["min_bits"], generator.PASSPHRASE_MIN_BITS)
         self.assertEqual(vectors["max_pattern_length"], generator.MAX_PATTERN_LENGTH)
         self.assertEqual(vectors["max_estimate_length"], generator.MAX_ESTIMATE_LENGTH)
+        self.assertEqual(vectors["max_word_length"], generator.MAX_WORD_LENGTH)
+        self.assertEqual(vectors["accented_letters"], generator.ACCENTED_LETTERS)
+        self.assertEqual(vectors["plain_letters"], generator.PLAIN_LETTERS)
+        self.assertEqual(vectors["common_words"], len(generator.common_word_lines()))
         self.assertEqual(vectors["keyboard_rows"], list(generator.KEYBOARD_ROWS))
         self.assertEqual(set(vectors["common_passwords"]), set(generator.COMMON_PASSWORDS))
         for case in vectors["cases"]:

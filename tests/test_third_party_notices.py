@@ -87,6 +87,7 @@ class NoticesToolTests(unittest.TestCase):
         self.assertIn("Python runtime", text)
         self.assertIn("MIT License (LICENSE)", text)
         self.assertIn("CC BY 3.0 US", text)
+        self.assertIn("common_words.LICENSE.txt", text)
 
 
 class BuildsShipNoticesTests(unittest.TestCase):
@@ -110,6 +111,17 @@ class BuildsShipNoticesTests(unittest.TestCase):
                 self.assertIn(f"{group}:{artifact}", text)
         for licence in ("Apache License", "Version 2.0", "Bouncy Castle", "Public Domain", "CC BY 3.0", "Mozilla Public License"):
             self.assertIn(licence, text)
+        self.assertIn((ROOT / "common_words.LICENSE.txt").read_text(encoding="utf-8"), text)
+
+    def test_the_common_words_and_their_notice_ship_in_every_build(self) -> None:
+        for name in ("common_words.txt", "common_words.LICENSE.txt"):
+            with self.subTest(name=name):
+                self.assertEqual((ROOT / name).read_bytes(),
+                                 (ROOT / "android/vault/src/main/resources" / name).read_bytes())
+                for build in ("packaging/build-deb.sh", "packaging/linux/verify-package.py", "packaging/windows/build.sh",
+                              "packaging/macos/LocalPassword.spec", "packaging/appimage/LocalPassword.spec",
+                              "extensions/build_native_host.py", "ios/LocalPasswordKit/Package.swift"):
+                    self.assertIn(name, (ROOT / build).read_text(encoding="utf-8"), build)
 
 
 if __name__ == "__main__":

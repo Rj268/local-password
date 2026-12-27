@@ -1,5 +1,6 @@
 package app.localpassword
 
+import java.nio.ByteBuffer
 import java.security.GeneralSecurityException
 import java.security.SecureRandom
 import java.text.Normalizer
@@ -110,7 +111,7 @@ object Vault {
     private val random = SecureRandom()
 
     fun requirePassphrase(passphrase: String): String {
-        if (passphrase.length < MIN_PASSPHRASE_LENGTH) {
+        if (passphrase.characters < MIN_PASSPHRASE_LENGTH) {
             throw VaultException(VaultText.text("Use at least %1\$s characters for the passphrase.", MIN_PASSPHRASE_LENGTH))
         }
         return passphrase
@@ -221,11 +222,15 @@ object Vault {
         return openV2Raw(secret, blob)
     }
 
+    /** Whether [blob] starts as every file sealed with this vault's key does. Its contents are not checked. */
+    internal fun sealedWith(opened: OpenVault, blob: ByteArray): Boolean =
+        opened.recoveryWrap.isNotEmpty() && blob.startsWith(sealedPrefix(opened))
+
     internal fun sealedPrefix(opened: OpenVault): ByteArray =
         headerV2(opened.n, opened.r, opened.p, opened.passphraseSalt, opened.recoverySalt) +
             opened.passphraseWrap + opened.recoveryWrap
 
-    internal fun entryJson(item: SavedPassword): JSONObject = entryToJson(normalizeEntry(item))
+    internal fun entryJson(item: SavedPassword): JSONObject = entryToJson(normalizeEntry(item, anyLength = true))
 
     internal fun entryOf(obj: JSONObject): SavedPassword = entryFromJson(obj)
 
@@ -242,8 +247,7 @@ object Vault {
         var number = 2
         while (true) {
             val suffix = " ($number)"
-            val base = if (name.length + suffix.length > 80) name.take(80 - suffix.length).trimEnd() else name
-            val candidate = base + suffix
+            val candidate = name.takeCharacters(80 - suffix.length).trimEnd() + suffix
             if (nameKey(candidate) !in keys) return candidate
             number += 1
         }
@@ -313,25 +317,31 @@ object Vault {
             merged.add(item)
         }
         for (item in incoming) {
-            val slot = taken[nameKey(item.name)]
-            if (slot == null) {
-                taken[nameKey(item.name)] = merged.size
-                merged.add(item)
-                added += 1
-                continue
+            // The name, then "name (imported)", "name (imported 2)"...: the first that is free or
+            // already holds this account, so importing a file again adds nothing twice.
+            val name = (sequenceOf(item.name) + namesWithSuffix(item.name, conflictSuffix)).first { name ->
+                val slot = taken[nameKey(name)]
+                slot == null || sameAccount(merged[slot], item)
             }
-            if (merged[slot].password == item.password && !SignIn.codesClash(merged[slot], item)) {
+            val slot = taken[nameKey(name)]
+            if (slot != null) {
                 merged[slot] = mergeMatching(merged[slot], item)
                 matched += 1
                 continue
             }
-            val name = uniqueEntryName(item.name, taken, conflictSuffix)
             taken[nameKey(name)] = merged.size
             merged.add(item.copy(name = name))
             added += 1
-            renamed.add(item.name to name)
+            if (name != item.name) renamed.add(item.name to name)
         }
         return merged to MergeReport(added, matched, renamed)
+    }
+
+    /** Whether two logins with one name are one account: the same password, and no two different usernames. */
+    private fun sameAccount(local: SavedPassword, incoming: SavedPassword): Boolean {
+        if (local.password != incoming.password || SignIn.codesClash(local, incoming)) return false
+        val usernames = listOf(local, incoming).map { nameKey(it.username.trim()) }.filter { it.isNotEmpty() }
+        return usernames.distinct().size < 2
     }
 
     private fun mergeMatching(local: SavedPassword, incoming: SavedPassword): SavedPassword {
@@ -603,24 +613,25 @@ object Vault {
         return merged
     }
 
-    /** [name] + [suffix], numbered until its [nameKey] is not in [taken], which holds name keys. */
-    private fun uniqueEntryName(name: String, taken: Map<String, Int>, suffix: String): String {
-        val limit = 80
-        var room = limit - suffix.length
-        val base = if (name.length + suffix.length > limit) name.take(room).trimEnd() else name
-        var candidate = base + suffix
-        var number = 2
-        while (nameKey(candidate) in taken) {
-            val numbered = if (suffix.endsWith(")")) {
-                "${suffix.dropLast(1)} $number)"
-            } else {
-                "$suffix $number"
-            }
-            room = limit - numbered.length
-            candidate = name.take(room).trimEnd() + numbered
-            number += 1
+    /** "name (copy)", "name (copy 2)", "name (copy 3)"..., each cut to fit 80 characters. */
+    private fun namesWithSuffix(name: String, suffix: String): Sequence<String> = generateSequence(1) { it + 1 }.map { number ->
+        val numbered = when {
+            number == 1 -> suffix
+            suffix.endsWith(")") -> "${suffix.dropLast(1)} $number)"
+            else -> "$suffix $number"
         }
-        return candidate
+        name.takeCharacters(80 - numbered.characters).trimEnd() + numbered
+    }
+
+    /** [name] + [suffix], numbered until its [nameKey] is not in [taken], which holds name keys. */
+    private fun uniqueEntryName(name: String, taken: Map<String, Int>, suffix: String): String =
+        namesWithSuffix(name, suffix).first { nameKey(it) !in taken }
+
+    /** A CSV file's text. Guessing another encoding could change a password without anyone noticing. */
+    fun csvText(bytes: ByteArray): String = try {
+        Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString()
+    } catch (_: CharacterCodingException) {
+        throw VaultException(VaultText.text("That CSV file is not UTF-8 text. Export it again as UTF-8."))
     }
 
     fun parsePasswordCsv(text: String): List<SavedPassword> = readPasswordCsv(text).items
@@ -639,6 +650,7 @@ object Vault {
         if (headers.none { it in CSV_PASSWORD_KEYS }) {
             throw VaultException(VaultText.text("That CSV file needs a password column."))
         }
+        val padded = rows.first().filter { it != it.trim() }.map { it.trim().lowercase(Locale.ROOT) }.toSet()
         val now = utcNow()
         val items = mutableListOf<SavedPassword>()
         val skipped = mutableListOf<SkippedRow>()
@@ -653,7 +665,7 @@ object Vault {
                 if (key.isEmpty()) continue
                 row[key] = cells.getOrElse(index) { "" }
             }
-            val password = csvCell(row, CSV_PASSWORD_KEYS)
+            val password = csvCell(row, CSV_PASSWORD_KEYS, padded)
             val code = Totp.imported(csvCell(row, CSV_TOTP_KEYS))
             if (password.isEmpty() && !Totp.isUsable(code)) {
                 skipped.add(SkippedRow(number, SKIP_NO_PASSWORD))
@@ -745,10 +757,15 @@ object Vault {
         value
     }
 
-    private fun csvCell(row: Map<String, String>, keys: Set<String>): String {
+    /**
+     * The first of these columns that has text. With [padded], the spaces at its ends are kept, since they
+     * belong to a password, unless the column is one of those: its header has spaces around it too, as in a
+     * file written by hand ("name, password").
+     */
+    private fun csvCell(row: Map<String, String>, keys: Set<String>, padded: Set<String>? = null): String {
         for (key in keys) {
-            val value = row[key]?.trim().orEmpty()
-            if (value.isNotEmpty()) return value
+            val value = row[key].orEmpty()
+            if (value.isNotBlank()) return if (padded == null || key in padded) value.trim() else value.trim('\r', '\n')
         }
         return ""
     }
@@ -814,7 +831,7 @@ object Vault {
     /** Seals [items] as LPV2. A key opened from an LPV1 file has no recovery key and is refused: LPV1 is read only. */
     fun seal(opened: OpenVault, items: List<SavedPassword>): ByteArray {
         if (opened.recoveryWrap.isEmpty()) throw VaultException(LEGACY_READ_ONLY)
-        val checked = items.map { normalizeEntry(it) }
+        val checked = items.map { normalizeEntry(it, anyLength = true) }
         val header = headerV2(opened.n, opened.r, opened.p, opened.passphraseSalt, opened.recoverySalt)
         val associated = header + opened.passphraseWrap + opened.recoveryWrap
         val (nonce, ciphertext) = encrypt(opened.dek, encodeSaved(checked), associated)
@@ -980,8 +997,42 @@ object Vault {
                 password = secret,
                 modified = utcNow(),
                 history = if (item.password.isEmpty()) item.history else historyAfterChange(item.password, item.history)
-            )
+            ),
+            anyLength = true
         )
+    }
+
+    /**
+     * Saves what the user changed in an edit form that showed [opened]. A sync, or a login saved from
+     * Autofill, can change the login while the form is open, so only the changed fields are written, to
+     * the login as it is now. Passkeys, history and anything else the form does not show stay as saved.
+     */
+    fun editEntry(items: List<SavedPassword>, opened: SavedPassword, edited: SavedPassword): List<SavedPassword> {
+        val latest = items.firstOrNull { it.name == opened.name } ?: throw VaultException(VaultText.text("That login is gone."))
+        fun pick(field: (SavedPassword) -> String, clean: (String) -> String): String =
+            if (field(edited) != field(opened)) clean(field(edited)) else field(latest)
+
+        fun pick(field: (SavedPassword) -> Boolean): Boolean = field(if (field(edited) != field(opened)) edited else latest)
+        val now = utcNow()
+        var changed = latest.copy(
+            name = pick({ it.name }, ::cleanName),
+            username = pick({ it.username }, ::cleanUsername),
+            url = pick({ it.url }, ::cleanUrl),
+            notes = pick({ it.notes }, ::cleanNotes),
+            category = pick({ it.category }, ::cleanCategory),
+            favorite = pick { it.favorite },
+            archived = pick { it.archived },
+            created = latest.created.ifEmpty { now },
+            modified = now
+        )
+        if (Totp.text(edited) != Totp.text(opened)) changed = Totp.withKey(changed, Totp.text(edited))
+        if (edited.password != opened.password) changed = withChangedPassword(changed, edited.password)
+        val stamped = normalizeEntry(changed, anyLength = true)
+        val others = items.filter { it.name != opened.name }
+        if (others.any { nameKey(it.name) == nameKey(stamped.name) }) {
+            throw VaultException(VaultText.text("Another login already uses that name."))
+        }
+        return listOf(stamped) + others
     }
 
     fun replaceEntryPassword(items: List<SavedPassword>, item: SavedPassword, newPassword: String): List<SavedPassword> {
@@ -1001,16 +1052,21 @@ object Vault {
         val stamped = withChangedPassword(item, secret).let { next ->
             next.copy(history = next.history.filter { it.password != secret })
         }
-        return listOf(normalizeEntry(stamped)) + items.filter { it.name != item.name }
+        return listOf(normalizeEntry(stamped, anyLength = true)) + items.filter { it.name != item.name }
     }
 
-    fun normalizeEntry(item: SavedPassword): SavedPassword = item.copy(
-        name = cleanName(item.name),
+    /**
+     * The login with its fields cleaned as every device stores them. The length limits are for what
+     * the user types and imports; a login read from a vault passes [anyLength], because one field
+     * over a limit must not keep the whole vault closed.
+     */
+    fun normalizeEntry(item: SavedPassword, anyLength: Boolean = false): SavedPassword = item.copy(
+        name = cleanName(item.name, anyLength),
         password = storedPassword(item),
-        username = cleanUsername(item.username),
-        url = cleanUrl(item.url),
-        notes = cleanNotes(item.notes),
-        category = cleanCategory(item.category),
+        username = cleanUsername(item.username, anyLength),
+        url = cleanUrl(item.url, anyLength),
+        notes = cleanNotes(item.notes, anyLength),
+        category = cleanCategory(item.category, anyLength),
         created = item.created.trim(),
         modified = item.modified.trim(),
         lastUsed = item.lastUsed.trim(),
@@ -1024,27 +1080,27 @@ object Vault {
         extras = item.extras.filterKeys { it !in KNOWN_ENTRY_KEYS }
     )
 
-    fun cleanUsername(value: String): String {
+    fun cleanUsername(value: String, anyLength: Boolean = false): String {
         val text = value.trim()
-        if (text.length > 200) throw VaultException(VaultText.text("The username must be 200 characters or fewer."))
+        if (text.characters > 200 && !anyLength) throw VaultException(VaultText.text("The username must be 200 characters or fewer."))
         return text
     }
 
-    fun cleanUrl(value: String): String {
+    fun cleanUrl(value: String, anyLength: Boolean = false): String {
         val text = value.trim()
-        if (text.length > 500) throw VaultException(VaultText.text("The URL must be 500 characters or fewer."))
+        if (text.characters > 500 && !anyLength) throw VaultException(VaultText.text("The URL must be 500 characters or fewer."))
         return text
     }
 
-    fun cleanNotes(value: String): String {
+    fun cleanNotes(value: String, anyLength: Boolean = false): String {
         val text = value.replace("\r\n", "\n").replace("\r", "\n").trim()
-        if (text.length > 2000) throw VaultException(VaultText.text("Notes must be 2000 characters or fewer."))
+        if (text.characters > 2000 && !anyLength) throw VaultException(VaultText.text("Notes must be 2000 characters or fewer."))
         return text
     }
 
-    fun cleanCategory(value: String): String {
+    fun cleanCategory(value: String, anyLength: Boolean = false): String {
         val text = value.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ")
-        if (text.length > 40) throw VaultException(VaultText.text("The category must be 40 characters or fewer."))
+        if (text.characters > 40 && !anyLength) throw VaultException(VaultText.text("The category must be 40 characters or fewer."))
         return text
     }
 
@@ -1207,7 +1263,7 @@ object Vault {
         return normalized
     }
 
-    fun cleanName(name: String): String {
+    fun cleanName(name: String, anyLength: Boolean = false): String {
         if ('\n' in name || '\r' in name) {
             throw VaultException(VaultText.text("The name must be a single line."))
         }
@@ -1215,7 +1271,7 @@ object Vault {
         if (cleaned.isEmpty()) {
             throw VaultException(VaultText.text("Name this password so you can recognize it later."))
         }
-        if (cleaned.length > 80) {
+        if (cleaned.characters > 80 && !anyLength) {
             throw VaultException(VaultText.text("The name must be 80 characters or fewer."))
         }
         return cleaned
@@ -1251,12 +1307,12 @@ object Vault {
 
     private fun entryToJson(item: SavedPassword): JSONObject {
         val obj = JSONObject()
-        obj.put("name", cleanName(item.name))
+        obj.put("name", cleanName(item.name, anyLength = true))
         obj.put("password", storedPassword(item))
-        if (item.username.isNotEmpty()) obj.put("username", cleanUsername(item.username))
-        if (item.url.isNotEmpty()) obj.put("url", cleanUrl(item.url))
-        if (item.notes.isNotEmpty()) obj.put("notes", cleanNotes(item.notes))
-        if (item.category.isNotEmpty()) obj.put("category", cleanCategory(item.category))
+        if (item.username.isNotEmpty()) obj.put("username", cleanUsername(item.username, anyLength = true))
+        if (item.url.isNotEmpty()) obj.put("url", cleanUrl(item.url, anyLength = true))
+        if (item.notes.isNotEmpty()) obj.put("notes", cleanNotes(item.notes, anyLength = true))
+        if (item.category.isNotEmpty()) obj.put("category", cleanCategory(item.category, anyLength = true))
         if (item.favorite) obj.put("favorite", true)
         if (item.archived) obj.put("archived", true)
         if (item.created.isNotEmpty()) obj.put("created", item.created)
@@ -1373,7 +1429,8 @@ object Vault {
                 lastUsed = obj.optString("last_used", ""),
                 history = historyFromJson(obj.optJSONArray("history")),
                 extras = extras
-            )
+            ),
+            anyLength = true
         )
     }
 

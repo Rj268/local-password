@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import replace
+from functools import partial
 from pathlib import Path
 
 import folder_sync
@@ -204,6 +206,15 @@ class SyncPage:
         self.run_folder_sync(manual=True)
         self._start_wifi_sync()
 
+    def _switch_vault_key(self, old, new) -> None:
+        """Unlock with the key that replaced [old] in the vault file, and move this computer's sync copy to it."""
+        self._stop_wifi_sync()
+        settings = folder_sync.reseal_own_copy(self.folder_settings, old, new)
+        if settings != self.folder_settings:
+            self._store_folder_settings(settings)
+        self.vault_key = new
+        self._schedule_folder_sync()
+
     def _store_folder_settings(self, settings: folder_sync.SyncSettings) -> None:
         self.folder_settings = settings
         try:
@@ -279,6 +290,16 @@ class SyncPage:
                     "The newer changes were kept; passwords they replaced are under Previous.",
                     outcome.conflicts,
                 ).format(count=outcome.conflicts)
+            )
+        if outcome.kept:
+            parts.append(
+                ngettext(
+                    "{count} entry removed on one device was changed on another, so it was kept. "
+                    "Remove it again if you do not need it.",
+                    "{count} entries removed on one device were changed on another, so they were kept. "
+                    "Remove them again if you do not need them.",
+                    outcome.kept,
+                ).format(count=outcome.kept)
             )
         if outcome.clamped:
             parts.append(
@@ -427,12 +448,12 @@ class SyncPage:
         if outcome.settings.written:
             # This computer's encrypted copy is in the sync folder.
             self._note_copy_left_computer()
-        if any((outcome.added, outcome.updated, outcome.removed, outcome.conflicts,
+        if any((outcome.added, outcome.updated, outcome.removed, outcome.conflicts, outcome.kept,
                 outcome.other_passphrase, outcome.unreadable)):
             # Quiet syncs that changed nothing are not logged; they run every few minutes.
             self._log_activity(
                 "sync", added=outcome.added, updated=outcome.updated, removed=outcome.removed,
-                conflicts=outcome.conflicts, devices=outcome.devices,
+                conflicts=outcome.conflicts, kept=outcome.kept, devices=outcome.devices,
                 other_passphrase=outcome.other_passphrase, unreadable=outcome.unreadable,
             )
         self._folder_note(self._folder_summary(outcome))
@@ -598,6 +619,11 @@ class SyncPage:
             return []
         return [peer for peer in outcome.peers if peer.device not in self._pending_forget]
 
+    def _locked_devices(self) -> tuple[str, ...]:
+        """Devices whose files in a shared sync folder another passphrase sealed."""
+        outcome = self.folder_outcome
+        return () if outcome is None or self._wifi_sync_on() else outcome.locked
+
     def on_manage_devices(self, *_args) -> None:
         """List the other devices this vault syncs with, each with Remove."""
         self._note_activity()
@@ -631,7 +657,7 @@ class SyncPage:
         note.get_style_context().add_class("hint")
         content.pack_start(note, False, False, 0)
 
-        def row(title: str, detail: str, device: folder_sync.PeerDevice | None):
+        def row(title: str, detail: str, on_remove: Callable[[], None] | None) -> None:
             line = gtk.Box(orientation=gtk.Orientation.HORIZONTAL, spacing=12)
             text = gtk.Box(orientation=gtk.Orientation.VERTICAL, spacing=2)
             name = gtk.Label(xalign=0)
@@ -643,12 +669,12 @@ class SyncPage:
             when.get_style_context().add_class("hint")
             text.pack_start(when, False, False, 0)
             line.pack_start(text, True, True, 0)
-            if device is not None:
+            if on_remove is not None:
                 remove = gtk.Button(label=_("Remove"))
                 remove.get_style_context().add_class("secondary")
                 remove.set_valign(gtk.Align.CENTER)
                 remove.set_tooltip_text(_("Remove {device} from this vault's devices").format(device=title))
-                remove.connect("clicked", lambda _button: self._remove_device(dialog, device, note))
+                remove.connect("clicked", lambda _button: on_remove())
                 line.pack_end(remove, False, False, 0)
             rows.pack_start(line, False, False, 0)
 
@@ -664,12 +690,23 @@ class SyncPage:
             )
             others = self._known_devices()
             for peer in others:
-                row(self.device_title(peer.device, peer.kind), self._last_change(peer.written), peer)
+                row(
+                    self.device_title(peer.device, peer.kind),
+                    self._last_change(peer.written),
+                    partial(self._remove_device, dialog, peer, note),
+                )
+            locked = self._locked_devices()
+            for name in locked:
+                row(
+                    self.device_title(name, ""),
+                    _("Uses another passphrase, so its passwords are not read."),
+                    partial(self._remove_locked_device, dialog, name, note),
+                )
             if not self.folder_settings.folder:
                 empty = _("Sync is off. Turn on Sync over Wi-Fi or choose a sync folder to sync with your other devices.")
             elif self.folder_outcome is None:
                 empty = _("Sync has not run yet since this vault was unlocked. Check again in a moment.")
-            elif not others:
+            elif not others and not locked:
                 empty = _("No other device has synced with this vault yet.")
             else:
                 empty = ""
@@ -701,9 +738,8 @@ class SyncPage:
         local = time.localtime(calendar.timegm(moment))
         return _("Last change {date}").format(date=time.strftime("%d %b %Y, %H:%M", local))
 
-    def _remove_device(self, parent, device: folder_sync.PeerDevice, note) -> None:
+    def _confirm_remove_device(self, parent, title: str, text: str) -> bool:
         gtk = self.gtk
-        title = self.device_title(device.device, device.kind)
         dialog = gtk.MessageDialog(
             transient_for=parent,
             modal=True,
@@ -711,13 +747,7 @@ class SyncPage:
             buttons=gtk.ButtonsType.NONE,
             text=_("Remove {device}?").format(device=title),
         )
-        dialog.format_secondary_text(
-            _(
-                "Its copy is deleted from this computer, and your other devices drop it the next time they sync. "
-                "Your passwords stay. If that device is still in use, it comes back after its next change. "
-                "To stop a lost device from syncing, change your passphrase."
-            )
-        )
+        dialog.format_secondary_text(text)
         dialog.add_button(_("Cancel"), gtk.ResponseType.CANCEL)
         remove = dialog.add_button(_("Remove"), gtk.ResponseType.OK)
         remove.get_style_context().add_class("primary")
@@ -725,7 +755,45 @@ class SyncPage:
         self._match_dialog(dialog)
         answer = dialog.run()
         dialog.destroy()
-        if answer != gtk.ResponseType.OK:
+        return answer == gtk.ResponseType.OK
+
+    def _remove_locked_device(self, parent, device: str, note) -> None:
+        """Delete the file of a device that never took over the new passphrase; the old one still opens it."""
+        title = self.device_title(device, "")
+        if not self._confirm_remove_device(
+            parent,
+            title,
+            _(
+                "Its file in the sync folder opens with another passphrase, such as the one this vault had before. "
+                "Remove deletes that file. Your passwords here stay. If that device is still in use, it writes its "
+                "file again the next time it syncs."
+            ),
+        ):
+            return
+        settings, outcome = self.folder_settings, self.folder_outcome
+        if self.vault_key is None or outcome is None or not settings.folder:
+            return
+        if not folder_sync.remove_locked_files(Path(settings.folder), device, self.vault_key):
+            note.set_text(_("Could not delete that device's file. Delete {name} in the sync folder yourself.").format(
+                name=folder_sync.file_name(device)))
+            return
+        self.folder_outcome = replace(outcome, locked=tuple(name for name in outcome.locked if name != device))
+        note.set_text(_("{device} was removed: its file is no longer in the sync folder.").format(device=title))
+        if self._devices_refresh is not None:
+            self._devices_refresh()
+        self.run_folder_sync(manual=True)
+
+    def _remove_device(self, parent, device: folder_sync.PeerDevice, note) -> None:
+        title = self.device_title(device.device, device.kind)
+        if not self._confirm_remove_device(
+            parent,
+            title,
+            _(
+                "Its copy is deleted from this computer, and your other devices drop it the next time they sync. "
+                "Your passwords stay. If that device is still in use, it comes back after its next change. "
+                "To stop a lost device from syncing, change your passphrase."
+            ),
+        ):
             return
         from vault_model import utc_now
 
@@ -917,7 +985,6 @@ class SyncPage:
 
     def on_join_other_device(self, *_args) -> None:
         """Switch this vault to the passphrase another device in the folder uses."""
-        gtk = self.gtk
         self._note_activity()
         settings = self.folder_settings
         if not settings.folder or not self._ensure_vault_key():
@@ -938,6 +1005,24 @@ class SyncPage:
         if other is None:
             self._folder_note(_("That passphrase or recovery key did not open any other device's file in the sync folder."))
             return
+        if not self._confirm_other_passphrase(
+            _(
+                "Your passwords here are kept and merged with that device's. Afterwards this vault "
+                "opens only with the other device's passphrase or its recovery key, not the current ones. "
+                "The current vault is copied to Backups first. Backups made until now still open with the current "
+                "passphrase."
+            )
+        ):
+            self._folder_note(_("Nothing was changed."))
+            return
+        problem = self._use_other_passphrase(other)
+        if problem:
+            self._folder_note(problem)
+            return
+        self.run_folder_sync(manual=True)
+
+    def _confirm_other_passphrase(self, text: str) -> bool:
+        gtk = self.gtk
         confirm = gtk.MessageDialog(
             transient_for=self.window,
             modal=True,
@@ -945,32 +1030,26 @@ class SyncPage:
             buttons=gtk.ButtonsType.OK_CANCEL,
             text=_("Use the other device's passphrase on this computer?"),
         )
-        confirm.format_secondary_text(
-            _(
-                "Your passwords here are kept and merged with that device's. Afterwards this vault "
-                "opens only with the other device's passphrase or its recovery key, not the current ones. "
-                "The current vault is copied to Backups first; that copy still opens with the current passphrase."
-            )
-        )
+        confirm.format_secondary_text(text)
         answer = confirm.run()
         confirm.destroy()
-        if answer != gtk.ResponseType.OK:
-            self._folder_note(_("Nothing was changed."))
-            return
-        self._backup_before("before-merge")
+        return answer == gtk.ResponseType.OK
+
+    def _use_other_passphrase(self, other) -> str:
+        """Seal this vault with another device's key. Returns what went wrong, or "" when it is done."""
+        try:
+            self._backup_before("before-merge")
+        except ValueError as exc:
+            return str(exc)
         try:
             write_vault(other, self.saved, expect_fingerprint=self._vault_fingerprint)
         except VaultChangedError:
-            self._folder_note(
-                _("The vault was changed by another Local Password window or another app, so the passphrase "
-                "was not switched. Try again.")
-            )
-            return
+            return _("The vault was changed by another Local Password window or another app, so the passphrase "
+                     "was not switched. Try again.")
         except (OSError, ValueError):
-            self._folder_note(_("Could not rewrite the vault with the other device's passphrase."))
-            return
-        self.vault_key = other
-        self.run_folder_sync(manual=True)
+            return _("Could not rewrite the vault with the other device's passphrase.")
+        self._switch_vault_key(self.vault_key, other)
+        return ""
 
     def on_send_vault(self, *_args) -> None:
         """Offer the encrypted vault until another device presents the pairing code."""
@@ -1289,18 +1368,42 @@ class SyncPage:
                 self._sync_note(_("Nothing was merged."))
                 return
             try:
-                _material, incoming = open_vault_bytes(secret, blob)
+                material, incoming = open_vault_bytes(secret, blob)
             except ValueError as exc:
                 self._sync_note(str(exc))
                 continue
             self._finish_merge(incoming)
+            if material.recovery_wrap:
+                self._offer_received_passphrase(material)
             return
 
+    def _offer_received_passphrase(self, material) -> None:
+        """After merging a vault with another passphrase: offer to use that one here too.
+
+        Devices sync only while they share a passphrase, so this is how a computer follows
+        a passphrase that was changed on another device.
+        """
+        if not self._confirm_other_passphrase(
+            _(
+                "The passwords were merged. If you changed the passphrase on the other device, choose OK so that "
+                "both use the same one and can sync. This vault then opens only with the other device's passphrase "
+                "or its recovery key. The current vault is copied to Backups first. Backups made until now still "
+                "open with the current passphrase."
+            )
+        ):
+            return
+        self._sync_note(
+            self._use_other_passphrase(material)
+            or _("This vault now opens with the other device's passphrase and recovery key.")
+        )
+
     def _backup_before(self, reason: str) -> None:
+        """Copy the vault to Backups before it is changed. Without that copy nothing may be changed."""
         try:
             backup_vault_file(reason=reason)
-        except (OSError, ValueError):
-            pass
+        except (OSError, ValueError) as exc:
+            raise ValueError(_("Could not back up the current vault, so nothing was changed. "
+                               "Check the free disk space and try again.")) from exc
 
     def _finish_merge(self, incoming: list[SavedPassword]) -> None:
         merged, splits = merge_saved(self.saved, incoming)

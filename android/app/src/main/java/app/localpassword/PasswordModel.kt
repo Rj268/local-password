@@ -307,6 +307,8 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
             field = value
             if (opening) {
                 scheduleFolderSync()
+                // Copies from before a passphrase change, which an earlier version left here.
+                viewModelScope.launch(Dispatchers.IO) { DirectorySyncStore(wifiFolder()).deleteOtherKeys(value) }
                 // Lists Local Password as a source in other apps' "import from another
                 // password manager" screens, however the vault was opened (created, unlocked,
                 // imported). Before this ran only on unlock, so a new vault never showed up.
@@ -330,7 +332,6 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     internal var incomingBlob: ByteArray? = null
     internal var pendingImportBlob: ByteArray? = null
     internal var importGeneration = 0
-    internal var changeItems: List<SavedPassword>? = null
     internal var lastUnlockSecret: String? = null
     private var pendingLockJob: kotlinx.coroutines.Job? = null
     private val words: List<String> by lazy { loadWords() }
@@ -747,8 +748,7 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                     error = text(R.string.those_passphrases_do_not_match)
                     return@launch
                 }
-                val fallback = changeItems
-                if (fallback == null && opened == null) {
+                if (opened == null) {
                     error = text(R.string.unlock_the_vault_before_changing_the)
                     return@launch
                 }
@@ -760,12 +760,13 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                         null
                     }
                 }
-                val rekeyed = writer.rekey { latest ->
-                    val items = latest ?: fallback ?: throw VaultException(text(R.string.unlock_the_vault_before_changing_the))
+                var copiesGone = true
+                val rekeyed = writer.rekey(moveCopies = { old, new -> copiesGone = moveSyncCopies(old, new) }) { latest ->
+                    // Null when the app locked before this began: the vault then keeps its passphrase.
+                    val items = latest ?: throw VaultException(text(R.string.unlock_the_vault_before_changing_the))
                     Vault.create(passphrase, recovery, items)
                 }
                 askChangeNew = false
-                changeItems = null
                 // Backups sealed with the old passphrase and recovery key would still open with them.
                 previous?.let { old -> withContext(Dispatchers.IO) { VaultFileStore.removeBackupsSealedLike(getApplication(), old) } }
                 // The file now opens only with the new secrets, even if the app locked meanwhile.
@@ -775,6 +776,12 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
                 showRecoveryKey(recovery)
                 status = text(R.string.passphrase_changed_write_down_the_new)
                 if (hadBiometrics) status += text(R.string.enable_biometric_unlock_again_in_settings)
+                if (!copiesGone) status += " " + text(R.string.passphrase_changed_copies_left)
+                if (wifiSyncEnabled) {
+                    status += " " + text(R.string.passphrase_changed_wifi_devices)
+                } else if (syncing) {
+                    status += " " + text(R.string.passphrase_changed_folder_devices)
+                }
                 if (rekeyed.published) {
                     appLocked = false
                     rememberUnlockSecret(passphrase)
@@ -859,8 +866,13 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     /** The other devices the last sync read, for Manage devices; null before a sync has run. */
     var syncPeers by mutableStateOf<List<PeerDevice>?>(null)
         internal set
+
+    /** Devices whose files in a shared sync folder another passphrase sealed. */
+    var syncLocked by mutableStateOf<List<String>>(emptyList())
+        internal set
     var showDevices by mutableStateOf(false)
     var removingDevice by mutableStateOf<PeerDevice?>(null)
+    var removingLockedDevice by mutableStateOf<String?>(null)
     var devicesNote by mutableStateOf("")
         internal set
 
@@ -868,6 +880,10 @@ class PasswordModel(app: Application) : AndroidViewModel(app) {
     internal val pendingForget = mutableMapOf<String, String>()
     var askJoinPassphrase by mutableStateOf(false)
     var pendingJoin by mutableStateOf<OpenVault?>(null)
+
+    /** [pendingJoin] came with Receive vault, whose logins are already merged. */
+    var pendingJoinReceived by mutableStateOf(false)
+        internal set
 
     /** The sync folder a phone with no vault is joining, while its passphrase is asked. */
     var joiningFolder by mutableStateOf("")

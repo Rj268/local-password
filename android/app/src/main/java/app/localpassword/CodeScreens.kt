@@ -248,7 +248,7 @@ private fun ScanScreen(model: PasswordModel, progress: ExportProgress, onPicture
         if (!collecting) {
             OutlinedTextField(
                 value = typed,
-                onValueChange = { typed = it.take(Totp.MAX_LENGTH) },
+                onValueChange = { typed = it.takeCharacters(Totp.MAX_LENGTH) },
                 label = { Text(stringResource(R.string.or_type_the_setup_key)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(

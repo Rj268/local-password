@@ -1,5 +1,6 @@
 package app.localpassword
 
+import android.os.ParcelFileDescriptor
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
@@ -30,5 +31,20 @@ class BrowserTrustDeviceTest {
         assertFalse(origin.trustedBrowser)
         assertNull(origin.site)
         assertEquals("bank.example", origin.unverifiedDomain)
+        assertTrue("Its signer is known", origin.signers.isNotEmpty())
+    }
+
+    @Test
+    fun theSignersOfOtherAppsCanBeRead() {
+        // Android 11 and later hide other apps unless the manifest asks to see them.
+        val query = "cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER"
+        val lines = ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(query))
+            .bufferedReader().use { it.readLines() }
+        val apps = lines.map { it.trim() }.filter { '/' in it }.map { it.substringBefore('/') }.toSet() - context.packageName
+        assertTrue("Apps with an icon: $apps", apps.size >= 3)
+        for (app in apps) {
+            assertTrue(app, BrowserTrust.origin(context, app, null).signers.isNotEmpty())
+            assertTrue(app, context.packageManager.getApplicationInfo(app, 0).loadLabel(context.packageManager).isNotEmpty())
+        }
     }
 }

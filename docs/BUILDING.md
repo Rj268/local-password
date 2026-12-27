@@ -7,11 +7,13 @@ Run commands from the repository root unless stated otherwise.
 `.github/workflows/tests.yml` runs on every pull request and on pushes to `main`:
 
 - **desktop-linux** (Ubuntu 22.04 and 24.04): shell syntax checks, the desktop unit and GUI tests under Xvfb with an isolated data folder, and the browser extension tests (`node --test extensions/test-background.cjs extensions/test-passkeys.cjs`). On 24.04 it also loads the built extension in a real Chromium with Playwright (`extensions/e2e/fill.test.cjs` and `passkeys.test.cjs`, pinned by its `package-lock.json`): the toolbar popup fills a local HTTPS login page, and a page creates a passkey and signs in with it, through stand-in native hosts (the passkey one answers with `passkey_requests.py`), so no vault is involved. Run them yourself with `python3 extensions/build.py`, `npm ci --prefix extensions/e2e` and `node --test extensions/e2e/fill.test.cjs extensions/e2e/passkeys.test.cjs`. On 24.04 it also runs `ruff check` and `mypy` with the settings in `pyproject.toml`, runs the tests under `coverage`, fails below 70% line and branch coverage (72% when this was set), and keeps the HTML report as the `desktop-coverage` artifact.
-- **android**: checks the Gradle wrapper JAR against Gradle's published checksums, then `./gradlew --continue :vault:test :app:testDebugUnitTest :app:lintDebug` with JDK 21 and Android API 37.1, then a Kover line coverage report for `vault` (which must stay at 90% or more; 92.7% when this was set) and the app's unit tests (reported only), kept as the `android-coverage` artifact, and `./gradlew ktlintCheck` for Kotlin style (Android Studio style, 140 columns, set in `.editorconfig`). When ktlint fails, the `ktlint-fixes` artifact has a patch with every fix ktlint can make. The wrapper also checks the Gradle download against `distributionSha256Sum`.
+- **android**: checks the Gradle wrapper JAR against Gradle's published checksums, then `./gradlew --continue :vault:test :app:testDebugUnitTest :app:lintDebug` with JDK 21 and Android API 37.1, then a Kover line coverage report for `vault` (which must stay at 90% or more; 92.7% when this was set) and the app's unit tests (reported only), kept as the `android-coverage` artifact, and `./gradlew ktlintCheck` for Kotlin style (Android Studio style, 140 columns, set in `.editorconfig`). When ktlint fails, the `ktlint-fixes` artifact has a patch with every fix ktlint can make. The wrapper also checks the Gradle download against `distributionSha256Sum`, and Gradle checks every plugin and library against `android/gradle/verification-metadata.xml` ([Android](#android)).
 - **desktop-macos** (macOS 15, Apple Silicon): the desktop tests with Homebrew GTK and the hash-locked Python packages the Mac build uses.
 - **desktop-windows** (MSYS2 UCRT64, with the packages pinned in `packaging/windows/msys2-packages.lock`): the same desktop tests against the Windows clipboard and file locks, then `packaging/windows/build.sh`, checking the zip exists and the desktop modules were bundled. The artifact includes `toolchain-versions.txt`, the MSYS2 packages that build bundled; the macOS DMG builds keep the same file for Homebrew and pip.
 
-A ruleset on `main` requires a pull request and makes four checks required: both desktop-linux runs, android, and desktop-windows. Device tests (`connectedDebugAndroidTest`) run nightly on an emulator in `android-device.yml`, which also installs the R8-shrunk release APK and checks that it starts; the two tests that need a fingerprint confirmation are run by hand. See [Device tests](#device-tests).
+GitHub gives up on a job when no Mac is free for 15 minutes. `retry-waiting-jobs.yml` starts those jobs again for up to two hours, so a red run means that something failed, or that no Mac was free in all that time.
+
+A ruleset on `main` requires a pull request and makes four checks required: both desktop-linux runs, android, and desktop-windows. Device tests (`connectedDebugAndroidTest`) run nightly on emulators with Android 8, 11 and 15 in `android-device.yml`, which also installs the R8-shrunk release APK and checks that it starts; the two tests that need a fingerprint confirmation are run by hand. See [Device tests](#device-tests).
 
 ### Lint, type check, and coverage on your computer
 
@@ -41,7 +43,7 @@ coverage run -m unittest discover -s tests -t . && coverage report
 - `activity_log.py` — opt-in local activity log: what each sync, import and transfer did, as counts and times only, never sent.
 - `vault_checkup.py` — the dashboard's Get set up steps and Security checkup lines, worked out offline from the last copy date, sync and password health.
 - `vault_sync.py` — Send vault / Receive vault.
-- `folder_sync.py` — the sync folder: per-device files, the three-way merge with deletion records, and settings. Android's copy is `FolderSync.kt` in the `vault` module; both are checked against the shared cases in `android/vault/src/test/resources/sync_vectors.json` (regenerate with `python3 tools/make_sync_vectors.py`).
+- `folder_sync.py` — the sync folder: per-device files, the merge of each login's fields with deletion records, and settings. Android has the same in `FolderSync.kt` and `LoginMerge.kt` in the `vault` module, and the iPhone in `FolderSync.swift` and `LoginMerge.swift`; all are checked against the shared cases in `sync_vectors.json` and `sync_random_vectors.json` in `android/vault/src/test/resources` (regenerate with `python3 tools/make_sync_vectors.py`).
 - `browser_native.py` and `browser_bridge.py` — browser fill: the helper a browser starts for the extension, and the local socket it uses to ask the open app.
 - `browser_setup.py` — registers that helper with Chrome, Chromium, Brave, Edge and Firefox for this user (**Settings → Browser fill**, or `extensions/register_host.py`), and finds the helper bundled with each package.
 - `i18n.py` — looks up translations of on-screen text; see [Translations](#translations).
@@ -132,7 +134,11 @@ export ANDROID_HOME=/path/to/android-sdk
 ./gradlew :vault:test :app:assembleDebug
 ```
 
-Unit tests and lint, as CI runs them: `./gradlew --continue :vault:test :app:testDebugUnitTest :app:lintDebug ktlintCheck`; `./gradlew ktlintFormat` fixes most style findings. Every vault change in `PasswordModel` goes through `VaultWriter`, which applies changes one at a time to the latest list, encrypts off the main thread, and only publishes the result while the vault is still open.
+Unit tests and lint, as CI runs them: `./gradlew --continue :vault:test :app:testDebugUnitTest :app:lintDebug ktlintCheck`; `./gradlew ktlintFormat` fixes most style findings.
+
+Gradle refuses a plugin or library that differs from its SHA-256 in `android/gradle/verification-metadata.xml` ("Dependency verification failed"). After changing a version, run `python3 tools/lock_gradle_packages.py`, which writes that list again, and commit it with the change.
+
+Every vault change in `PasswordModel` goes through `VaultWriter`, which applies changes one at a time to the latest list, encrypts off the main thread, and only publishes the result while the vault is still open.
 
 For Google Play, create an upload keystore with `bash scripts/create-release-keystore.sh` in `android/` (keep `release.keystore` and `keystore.properties` offline — never commit them), then build the App Bundle with `./gradlew :app:bundleRelease`. Without `keystore.properties`, release builds stop instead of producing an unsigned file; add `-PallowUnsigned` to build one anyway for local inspection. Upload `app/build/outputs/bundle/release/app-release.aab` in Play Console. Privacy policy URL: this repo’s `PRIVACY.md`. The listing text and icon are in `android/fastlane/metadata/android/`; [STORE_LISTINGS.md](STORE_LISTINGS.md) has the data safety answers and what is still missing.
 
@@ -160,7 +166,7 @@ EOF
 ./gradlew -I /tmp/reviewtest.init.gradle :app:connectedDebugAndroidTest
 ```
 
-`.github/workflows/android-device.yml` runs these every night on an API 35 emulator (and on demand, and on pull requests that change the device tests or `proguard-rules.pro`), leaving out `BiometricDeviceTest` and `SecurityDeviceTest`'s biometric case. Run those two by hand before a release.
+`.github/workflows/android-device.yml` runs these on emulators with Android 8, 11 and 15 (API 26, 30 and 35): every night, on demand, and on pull requests that change the device tests or `proguard-rules.pro`. It leaves out `BiometricDeviceTest` and `SecurityDeviceTest`'s biometric case. Run those two by hand before a release.
 
 Release builds are shrunk by R8 (`isMinifyEnabled` and `isShrinkResources`) but not renamed, so crash diagnostics keep readable names; the rules are in `android/app/proguard-rules.pro`. The Tests workflow builds the shrunk release on every pull request.
 
@@ -176,7 +182,7 @@ The script also rewrites the matching `<queries>` block in `AndroidManifest.xml`
 
 ## Store packages and website
 
-- `python3 extensions/build.py` writes the unpacked extension folders and development ZIPs to `dist/extensions/`, and store ZIPs to `dist/extensions/store/`. They are identical except that the development Chromium manifest carries a public key, which fixes its ID to the one **Settings → Browser fill** allows. Pass `--output DIR` to build elsewhere. The version is the app's `APP_VERSION`, so each release bumps both.
+- `python3 extensions/build.py` writes the unpacked extension folders and development ZIPs to `dist/extensions/`, and store ZIPs to `dist/extensions/store/`. They are identical except that the development Chromium manifest carries a public key, which fixes its ID to the one that `password_app.py` and `extensions/register_host.py` allow when they run from source. An installed app allows only the store's extension. Pass `--output DIR` to build elsewhere. The version is the app's `APP_VERSION`, so each release bumps both.
 - `site/` is the static project website (English and Spanish). Preview it with `python3 -m http.server 8000 --bind 127.0.0.1 --directory site`.
 - `tests/test_store_packages.py` and `tests/test_site.py` run with the desktop tests and check package contents, store length limits, store image sizes, and that the site loads only its own files.
 - Store screenshots and the Play feature graphic are committed; [STORE_LISTINGS.md](STORE_LISTINGS.md) says how they were made and how to redo them.

@@ -59,8 +59,8 @@ public enum SavedSort: String, CaseIterable {
 public enum VaultActions {
     // MARK: Merge
 
-    /// Adds `incoming` to `local`. A login with the same name and password fills in what the
-    /// local one lacks; the same name with another password is added as "name (imported)".
+    /// Adds `incoming` to `local`. A login with the same name and account fills in what the local
+    /// one lacks; the same name with another password or username is added as "name (imported)".
     public static func merge(_ local: [SavedPassword], _ incoming: [SavedPassword],
                              conflictSuffix: String = " (imported)") -> ([SavedPassword], MergeReport) {
         var merged: [SavedPassword] = []
@@ -71,26 +71,34 @@ public enum VaultActions {
             merged.append(item)
         }
         for item in incoming {
-            guard let slot = taken[Entries.nameKey(item.name)] else {
-                taken[Entries.nameKey(item.name)] = merged.count
-                merged.append(item)
-                report.added += 1
-                continue
+            // The name, then "name (imported)", "name (imported 2)"...: the first that is free or
+            // already holds this account, so importing a file again adds nothing twice.
+            var name = item.name
+            var number = 0
+            while let slot = taken[Entries.nameKey(name)], !sameAccount(merged[slot], item) {
+                number += 1
+                name = nameWithSuffix(item.name, conflictSuffix, number)
             }
-            if merged[slot].password == item.password && !SignIn.codesClash(merged[slot], item) {
+            if let slot = taken[Entries.nameKey(name)] {
                 merged[slot] = mergeMatching(merged[slot], item)
                 report.matched += 1
                 continue
             }
-            let name = uniqueName(item.name, taken: taken, suffix: conflictSuffix)
             taken[Entries.nameKey(name)] = merged.count
-            var renamed = item
-            renamed.name = name
-            merged.append(renamed)
+            var added = item
+            added.name = name
+            merged.append(added)
             report.added += 1
-            report.renamed.append((item.name, name))
+            if number > 0 { report.renamed.append((item.name, name)) }
         }
         return (merged, report)
+    }
+
+    /// Whether two logins with one name are one account: the same password, and no two different usernames.
+    private static func sameAccount(_ local: SavedPassword, _ incoming: SavedPassword) -> Bool {
+        if !Entries.same(local.password, incoming.password) || SignIn.codesClash(local, incoming) { return false }
+        let usernames = [local, incoming].map { Entries.nameKey(Entries.trim($0.username)) }.filter { !$0.isEmpty }
+        return Set(usernames).count < 2
     }
 
     static func mergeMatching(_ local: SavedPassword, _ incoming: SavedPassword) -> SavedPassword {
@@ -121,28 +129,27 @@ public enum VaultActions {
         var merged: [PasswordRevision] = []
         for revision in left + right {
             guard let secret = try? Entries.passwordLine(revision.password) else { continue }
-            if secret == current || merged.contains(where: { $0.password == secret }) { continue }
+            if Entries.same(secret, current) || merged.contains(where: { Entries.same($0.password, secret) }) { continue }
             merged.append(PasswordRevision(password: secret, replacedAt: revision.replacedAt))
             if merged.count >= Entries.maxPasswordHistory { break }
         }
         return merged
     }
 
-    /// name + suffix, numbered ("name (imported 2)") until its key is not taken, within 80 characters.
-    static func uniqueName(_ name: String, taken: [String: Int], suffix: String) -> String {
-        let limit = 80
-        let length = { (text: String) in text.unicodeScalars.count }
-        var room = limit - length(suffix)
-        let base = length(name) + length(suffix) > limit ? Entries.trimEnd(Entries.prefix(name, room)) : name
-        var candidate = base + suffix
-        var number = 2
-        while taken[Entries.nameKey(candidate)] != nil {
-            let numbered = suffix.hasSuffix(")") ? String(suffix.dropLast()) + " \(number))" : suffix + " \(number)"
-            room = limit - length(numbered)
-            candidate = Entries.trimEnd(Entries.prefix(name, room)) + numbered
-            number += 1
+    /// "name (copy)", then "name (copy 2)", "name (copy 3)"..., each cut to fit 80 characters.
+    private static func nameWithSuffix(_ name: String, _ suffix: String, _ number: Int) -> String {
+        var numbered = suffix
+        if number > 1 {
+            numbered = suffix.hasSuffix(")") ? String(suffix.dropLast()) + " \(number))" : suffix + " \(number)"
         }
-        return candidate
+        return Entries.trimEnd(Entries.prefix(name, 80 - numbered.unicodeScalars.count)) + numbered
+    }
+
+    /// name + suffix, numbered until its key is not taken.
+    static func uniqueName(_ name: String, taken: [String: Int], suffix: String) -> String {
+        var number = 1
+        while taken[Entries.nameKey(nameWithSuffix(name, suffix, number))] != nil { number += 1 }
+        return nameWithSuffix(name, suffix, number)
     }
 
     // MARK: Duplicate and history
@@ -170,14 +177,14 @@ public enum VaultActions {
     }
 
     /// Makes the previous password at `index` the current one again; the current one moves into history.
-    public static func restorePassword(_ items: [SavedPassword], _ item: SavedPassword, index: Int,
+    public static func restorePassword(_ items: [SavedPassword], _ item: SavedPassword, _ revision: PasswordRevision,
                                        now: String = Edits.utcNow()) throws -> [SavedPassword] {
-        guard item.history.indices.contains(index) else { throw VaultError.invalid("That previous password is gone.") }
-        let secret = try Entries.passwordLine(item.history[index].password)
-        if secret == item.password { throw VaultError.invalid("That is already the current password.") }
+        guard item.history.contains(revision) else { throw VaultError.invalid("That previous password is gone.") }
+        let secret = try Entries.passwordLine(revision.password)
+        if Entries.same(secret, item.password) { throw VaultError.invalid("That is already the current password.") }
         var next = try Edits.withChangedPassword(item, secret, now: now)
-        next.history = next.history.filter { $0.password != secret }
-        return [try Entries.normalize(next)] + items.filter { $0.name != item.name }
+        next.history = next.history.filter { !Entries.same($0.password, secret) }
+        return [try Entries.normalize(next, anyLength: true)] + items.filter { $0.name != item.name }
     }
 
     // MARK: Passkeys
@@ -286,6 +293,7 @@ public enum VaultActions {
         if !headers.contains(where: { passwordKeys.contains($0) }) {
             throw VaultError.invalid("That CSV file needs a password column.")
         }
+        let padded = Set(header.filter { $0 != Entries.trim($0) }.map { Entries.trim($0).lowercased() })
         var items: [SavedPassword] = []
         var skipped: [SkippedRow] = []
         var renamed: [(String, String)] = []
@@ -297,7 +305,7 @@ public enum VaultActions {
             for (index, key) in headers.enumerated() where !key.isEmpty {
                 row[key] = index < cells.count ? cells[index] : ""
             }
-            let password = cell(row, passwordKeys)
+            let password = cell(row, passwordKeys, padded: padded)
             let code = importedTotp(cell(row, totpKeys))
             if password.isEmpty && (code[Totp.key]?.stringValue).flatMap({ try? Totp.parse($0) }) == nil {
                 skipped.append(SkippedRow(row: number, reason: SkippedRow.noPassword))
@@ -379,10 +387,15 @@ public enum VaultActions {
         }.joined(separator: ",") + "\n"
     }
 
-    private static func cell(_ row: [String: String], _ keys: [String]) -> String {
+    /// The first of these columns that has text. With `padded`, the spaces at its ends are kept, since they
+    /// belong to a password, unless the column is one of those: its header has spaces around it too, as in a
+    /// file written by hand ("name, password").
+    private static func cell(_ row: [String: String], _ keys: [String], padded: Set<String>? = nil) -> String {
         for key in keys {
-            let value = Entries.trim(row[key] ?? "")
-            if !value.isEmpty { return value }
+            let value = row[key] ?? "", trimmed = Entries.trim(value)
+            if trimmed.isEmpty { continue }
+            guard let padded, !padded.contains(key) else { return trimmed }
+            return value.trimmingCharacters(in: CharacterSet(charactersIn: "\r\n"))
         }
         return ""
     }

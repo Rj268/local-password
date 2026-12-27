@@ -8,7 +8,7 @@ import java.util.WeakHashMap
  * built from a common password, word, keyboard run, sequence, year or repeat.
  *
  * Random passwords can contain short words or runs by chance, which costs a 12-character
- * one up to about 20 of its 79 bits, so the pattern estimate only overrides the
+ * one up to about 28 of its 79 bits, so the pattern estimate only overrides the
  * character-class one under [PATTERN_WEAK_BITS], the line a new vault passphrase must clear.
  */
 class StrengthCheck(private val words: Set<String> = emptySet()) {

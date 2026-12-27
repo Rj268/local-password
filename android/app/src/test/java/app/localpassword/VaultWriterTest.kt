@@ -168,6 +168,24 @@ class VaultWriterTest {
     }
 
     @Test
+    fun rekeyMovesTheSyncCopiesBeforeAnyoneSeesTheNewKey() = runBlocking {
+        val before = open
+        var moved: Pair<OpenVault?, OpenVault>? = null
+        val move: suspend (OpenVault?, OpenVault) -> Unit = { old, new ->
+            assertEquals("rekeyed", written.last(), "the vault file comes first")
+            assertSame(before, open, "not published yet, so no sync uses the new key")
+            moved = old to new
+        }
+        val result = writer.rekey(moveCopies = move) { items -> "rekeyed".toByteArray() to vault(items!!) }
+        assertSame(before, moved!!.first)
+        assertSame(result.vault, moved!!.second)
+        assertSame(result.vault, open)
+        open = null
+        writer.rekey(moveCopies = { old, _ -> assertNull(old, "locked") }) { "rekeyed".toByteArray() to vault(emptyList()) }
+        Unit
+    }
+
+    @Test
     fun rekeyIsNotPublishedWhenLockedMeanwhile() = runBlocking {
         onWrite = { open = null }
         val result = writer.rekey { items -> ByteArray(0) to vault(items!!) }

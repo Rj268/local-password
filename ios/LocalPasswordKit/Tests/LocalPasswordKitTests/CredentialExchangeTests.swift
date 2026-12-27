@@ -89,7 +89,10 @@ final class CredentialExchangeTests: XCTestCase {
             XCTAssertEqual(apple.exporterRelyingPartyIdentifier, CredentialExchange.exporterRpId, name)
             let back = try CredentialExchange.read(try AppleCredentialExchange.json(from: apple), now: now)
             XCTAssertEqual(.array(back.items.map(entryJson)), testCase["read_back"], name)
-            XCTAssertEqual(back.notKept, [:], name)
+            let plain = try CredentialExchange.read(
+                String(decoding: try XCTUnwrap(testCase["header"]).encoded(), as: UTF8.self), now: now)
+            XCTAssertEqual(back.notKept, plain.notKept, name)
+            XCTAssertEqual(back.skipped.map(\.title), plain.skipped.map(\.title), name)
         }
         #else
         throw XCTSkip("AuthenticationServices is not available")

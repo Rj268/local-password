@@ -111,7 +111,7 @@ object CredentialExchange {
                     .put("rpId", passkey.getString("rp_id"))
                     .put("username", passkey.optString("user_name", ""))
                     .put("userDisplayName", passkey.optString("user_display_name", ""))
-                    .put("userHandle", passkey.getString("user_handle"))
+                    .put("userHandle", passkey.optString("user_handle", ""))
                     .put("key", passkey.getString("private_key"))
             )
         }
@@ -236,7 +236,7 @@ object CredentialExchange {
         var number = 2
         while (true) {
             val suffix = " ($number)"
-            val fresh = Vault.cleanName(label.take(80 - suffix.length).trimEnd() + suffix)
+            val fresh = Vault.cleanName(label.takeCharacters(80 - suffix.length).trimEnd() + suffix)
             if (Vault.nameKey(fresh) !in used) {
                 renamed += label to fresh
                 return fresh

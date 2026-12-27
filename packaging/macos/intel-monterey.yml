@@ -1,5 +1,7 @@
-# conda-forge environment for both Intel Mac builds: macOS 15 (macos-dmg.yml, intel job)
+# conda-forge packages for both Intel Mac builds: macOS 15 (macos-dmg.yml, intel job)
 # and Monterey (macos-intel-monterey.yml). Homebrew no longer ships Intel bottles.
+# intel-monterey.lock pins these and all they need; after changing this list, run
+# python3 tools/lock_conda_packages.py.
 name: local-password-monterey
 channels:
   - conda-forge
@@ -13,6 +15,5 @@ dependencies:
   - pycairo
   - cryptography>=46,<51
   - pyperclip
-  - pillow
   - adwaita-icon-theme
   - librsvg

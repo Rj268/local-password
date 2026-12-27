@@ -173,7 +173,7 @@ def _export_item(item: SavedPassword) -> dict:
                 "rpId": passkey["rp_id"],
                 "username": passkey.get("user_name", ""),
                 "userDisplayName": passkey.get("user_display_name", ""),
-                "userHandle": passkey["user_handle"],
+                "userHandle": passkey.get("user_handle", ""),
                 "key": passkey["private_key"],
             }
         )

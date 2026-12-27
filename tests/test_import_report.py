@@ -30,6 +30,19 @@ class ImportReportVectorTests(unittest.TestCase):
                     [(i.name, i.password) for i in parsed.items],
                 )
 
+    def test_passwords_are_kept_exactly_as_the_file_has_them(self) -> None:
+        case = VECTORS["csv_exact_passwords"]
+        parsed = app.read_password_csv(case["text"])
+        self.assertEqual([[item.name, item.password] for item in parsed.items], case["passwords"])
+        self.assertEqual([[row.row, row.reason] for row in parsed.skipped], case["skipped"])
+        padded = app.parse_password_csv(case["padded_text"])
+        self.assertEqual([[item.name, item.password] for item in padded], case["padded_passwords"])
+
+    def test_one_very_long_cell_costs_only_its_row(self) -> None:
+        parsed = app.read_password_csv(f"name,password,notes\nLong,one,{'x' * 200_000}\nMail,two,\n")
+        self.assertEqual([item.name for item in parsed.items], ["Mail"])
+        self.assertEqual([(row.row, row.reason) for row in parsed.skipped], [(2, "invalid_field")])
+
     def test_merge_report(self) -> None:
         case = VECTORS["merge"]
         incoming = app.read_password_csv(VECTORS["csv"]["text"]).items
@@ -37,6 +50,20 @@ class ImportReportVectorTests(unittest.TestCase):
         self.assertEqual([[item.name, item.password] for item in merged], case["expect"])
         self.assertEqual((report.added, report.matched), (case["added"], case["matched"]))
         self.assertEqual([list(pair) for pair in report.renamed], case["renamed"])
+
+    def test_two_accounts_under_one_name_are_both_kept(self) -> None:
+        case = VECTORS["merge_accounts"]
+        local, incoming = (
+            [SavedPassword(name, password, username=username) for name, password, username in case[key]]
+            for key in ("local", "incoming")
+        )
+        merged, report = app.merge_with_report(local, incoming)
+        self.assertEqual([[item.name, item.password, item.username] for item in merged], case["expect"])
+        self.assertEqual((report.added, report.matched), (case["added"], case["matched"]))
+        self.assertEqual([list(pair) for pair in report.renamed], case["renamed"])
+        again, report = app.merge_with_report(merged, incoming)
+        self.assertEqual(again, merged)
+        self.assertEqual((report.added, report.matched, report.renamed), (0, len(incoming), ()))
 
 
 class ImportDetailsTests(unittest.TestCase):

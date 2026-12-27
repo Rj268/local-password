@@ -1,0 +1,61 @@
+name: Conda package lock
+
+# Both Intel Mac builds install exactly the conda-forge files pinned in
+# packaging/macos/intel-monterey.lock. Every week this resolves the newest versions; when
+# conda-forge has updates (GTK, Python, OpenSSL, ...), the run fails and its
+# intel-monterey-lock artifact holds the new lock to commit.
+on:
+  schedule:
+    - cron: '27 6 * * 1'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - packaging/macos/intel-monterey.*
+      - tools/lock_conda_packages.py
+      - .github/workflows/conda-lock.yml
+
+permissions:
+  contents: read
+
+jobs:
+  refresh:
+    name: Check the conda package lock
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: mamba-org/setup-micromamba@f457c30a868e4760d3a6fcea5f25dc655b8edf39 # v3.2.1
+        with:
+          micromamba-version: '2.10.0-1'
+          init-shell: none
+          post-cleanup: all
+      - name: Resolve the newest packages
+        run: |
+          python3 tools/lock_conda_packages.py "$RUNNER_TEMP/intel-monterey.lock"
+          echo "::group::New intel-monterey.lock"
+          cat "$RUNNER_TEMP/intel-monterey.lock"
+          echo "::endgroup::"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: intel-monterey-lock
+          path: ${{ runner.temp }}/intel-monterey.lock
+          retention-days: 14
+      - name: Compare with the committed lock
+        run: |
+          committed=packaging/macos/intel-monterey.lock
+          fresh="$RUNNER_TEMP/intel-monterey.lock"
+          # The order can change between runs without a new version, so compare the sorted files.
+          if changes=$(diff <(grep ^https "$committed" | sort) <(grep ^https "$fresh" | sort)); then
+            echo "The lock is current." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "Pinned now (<) and newest (>):"
+          echo "$changes" | grep '^[<>]'
+          {
+            echo "conda-forge has newer packages than packaging/macos/intel-monterey.lock."
+            echo "Commit the intel-monterey-lock artifact of this run as that file, and check the Intel Mac builds with it."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::error::packaging/macos/intel-monterey.lock is out of date; see the run summary."
+          exit 1

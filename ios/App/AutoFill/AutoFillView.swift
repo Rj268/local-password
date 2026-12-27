@@ -78,8 +78,8 @@ private struct AutoFillUnlockView: View {
     private var unlockHint: LocalizedStringKey {
         switch model.wants {
         case .newPasskey: "Unlock to save a passkey for this website in your vault."
-        case .passkey: "Unlock to sign in with a passkey or choose a login. Nothing is saved or changed."
-        default: "Unlock to choose a login. Nothing is saved or changed."
+        case .passkey: "Unlock to sign in with a passkey or choose a login. Local Password only notes when you last used it."
+        default: "Unlock to choose a login. Local Password only notes when you last used it."
         }
     }
 
@@ -154,6 +154,7 @@ private struct ChooseLoginView: View {
             }
             if !others.isEmpty {
                 Section(matching.isEmpty ? "Your logins" : "Other logins") {
+                    MessageText(text: String(localized: "These logins do not match this site. Check the saved website before filling."))
                     ForEach(others, id: \.name) { row($0) }
                 }
             }
@@ -194,6 +195,9 @@ private struct ChooseLoginView: View {
                 if !item.username.isEmpty {
                     Text(item.username).font(.footnote).foregroundStyle(.secondary)
                 }
+                // A login for another site can be chosen too, so every row says where it belongs.
+                Text(model.website(of: item) ?? String(localized: "No website saved"))
+                    .font(.footnote).foregroundStyle(.secondary)
             }
         }
     }

@@ -65,22 +65,22 @@ class SecurityDeviceTest {
             // -S starts a fresh fixture, so no answer left over from an earlier test arrives first.
             shell("am start -W -S -n ${instrumentation.context.packageName}/${AutofillFixtureActivity::class.java.name}")
             assertTrue(device.wait(Until.hasObject(By.text("Request Autofill")), 15000))
-            device.findObject(By.text("Request Autofill")).click()
+            device.find(By.text("Request Autofill")).click()
             val suggestion = By.textStartsWith("Use saved login")
             assertTrue("Autofill suggestion", device.wait(Until.hasObject(suggestion), 15000))
-            device.findObject(suggestion).click()
+            device.find(suggestion).click()
             assertTrue("Authentication activity", device.wait(Until.hasObject(By.text("Unlock and choose login")), 15000))
-            device.findObject(By.clazz("android.widget.EditText")).text = secret
-            device.findObject(By.text("Unlock and choose login")).click()
+            device.find(By.clazz("android.widget.EditText")).text = secret
+            device.find(By.text("Unlock and choose login")).click()
             assertTrue("Account chooser", device.wait(Until.hasObject(By.text("Fixture login")), 20000))
             assertTrue("Masked password is spoken as hidden", device.hasObject(By.desc("Password hidden")))
-            device.findObject(By.text("Fixture login")).click()
+            device.find(By.text("Fixture login")).click()
             assertTrue(
                 "Account row is one selectable radio option",
                 device.wait(Until.hasObject(By.checkable(true).checked(true).hasDescendant(By.text("Fixture login"))), 5000)
             )
             assertTrue("Fill button", device.wait(Until.hasObject(By.text("Fill login").enabled(true)), 15000))
-            device.findObject(By.text("Fill login")).click()
+            device.find(By.text("Fill login")).click()
             val fixture = instrumentation.context.packageName
             assertTrue("Username filled", device.wait(Until.hasObject(By.pkg(fixture).text("fixture@example.test")), 15000))
             assertTrue("Password filled", device.wait(Until.hasObject(By.pkg(fixture).text("Synthetic-Password-42!")), 15000))

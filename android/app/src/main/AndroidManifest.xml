@@ -84,6 +84,13 @@
         <package android:name="org.mozilla.rocket" />
     </queries>
     <!-- End of trusted browsers -->
+    <!-- Autofill names the app that asks for a login and checks who signed it, so it must see that app. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
     <application
         android:allowBackup="false"
         android:fullBackupContent="@xml/backup_rules"

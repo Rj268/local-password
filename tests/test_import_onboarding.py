@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+import page_sync
 import password_app
 
 # Header rows as each manager writes them; the data rows are synthetic.
@@ -142,6 +143,16 @@ class ImportEntryPointTests(unittest.TestCase):
         ensure.assert_not_called()
         self.assertEqual(self.window.sync_status.get_text(), "That CSV file needs a password column.")
 
+    def test_a_file_in_another_encoding_is_not_guessed_at(self) -> None:
+        source = Path(self.directory.name) / "excel.csv"
+        source.write_bytes("name,password\nTienda,contraseña€\n".encode("cp1252"))
+        run, filename = self.choose_file(self.gtk.ResponseType.ACCEPT, source)
+        with run, filename, patch.object(self.window, "_ensure_vault_key") as ensure:
+            self.window.on_import_csv()
+        ensure.assert_not_called()
+        self.assertEqual(self.window.sync_status.get_text(),
+                         "That CSV file is not UTF-8 text. Export it again as UTF-8.")
+
     def test_first_import_creates_the_vault_with_the_entries(self) -> None:
         source = Path(self.directory.name) / "bitwarden.csv"
         source.write_text(MANAGER_EXPORTS["Bitwarden"], encoding="utf-8")
@@ -155,6 +166,19 @@ class ImportEntryPointTests(unittest.TestCase):
         self.assertEqual([(item.name, item.username) for item in items], [("Example", "ada@example.com")])
         self.assertEqual(self.window.section, "saved")
         self.assertIn("Imported 1 new entry", self.window.sync_status.get_text())
+
+    def test_nothing_is_imported_without_a_backup(self) -> None:
+        source = Path(self.directory.name) / "bitwarden.csv"
+        source.write_text(MANAGER_EXPORTS["Bitwarden"], encoding="utf-8")
+        phrase = "correct horse battery staple orbit"
+        run, filename = self.choose_file(self.gtk.ResponseType.ACCEPT, source)
+        with run, filename, patch.object(self.window, "_prompt_passphrase", return_value=phrase), patch.object(
+            self.window, "_confirm_recovery_key", return_value=True
+        ), patch.object(page_sync, "backup_vault_file", side_effect=OSError("disk full")):
+            self.window.on_import_csv()
+        _material, items = password_app.open_vault_bytes(phrase, password_app.read_vault_blob())
+        self.assertEqual((items, self.window.saved), ([], []))
+        self.assertIn("so nothing was changed", self.window.sync_status.get_text())
 
     def test_export_steps_link_to_each_makers_help(self) -> None:
         help_box = self.window._csv_export_help()

@@ -23,6 +23,7 @@ from vault_entries import (
     category_choices,
     display_date,
     duplicate_entry,
+    edit_entry,
     entry_matches,
     login_copy_text,
     open_entry_url,
@@ -58,7 +59,6 @@ from vault_model import (
     clean_username,
     name_key,
     utc_now,
-    with_changed_password,
 )
 from vault_store import entry_totp_text, saved_passwords_path, upsert_entry, vault_path
 
@@ -979,18 +979,18 @@ class VaultPage:
         if self.vault_key is None:
             self.status.set_text(_("The vault is locked."))
             return
-        current = next((entry for entry in self.saved if entry.name == item.name), None)
-        passkey = None if current is None else next(
-            (key for key in passkeys_of(current.extras) if key["credential_id"] == credential_id), None
-        )
+        current = self._login_named(item.name)
+        passkey = self._passkey_in(current, credential_id)
         if current is None or passkey is None:
-            self.status.set_text(_("That passkey is gone."))
-            self._refresh_saved_rows()
+            self._say_passkey_gone()
             return
-        last = not current.password and not has_code(current.extras) and len(passkeys_of(current.extras)) == 1
-        if not self._confirm_delete_passkey(current, passkey, removes_login=last):
+        if not self._confirm_delete_passkey(current, passkey, removes_login=self._is_only_passkey(current)):
             return
-        if last:
+        current = self._login_named(item.name)
+        if current is None or self._passkey_in(current, credential_id) is None:
+            self._say_passkey_gone()
+            return
+        if self._is_only_passkey(current):
             self._remove_login(current)
             return
         changed = replace(current, extras=without_passkey(current.extras, credential_id, utc_now()))
@@ -1008,6 +1008,24 @@ class VaultPage:
         self._say(_("Deleted the passkey for {site} from {name}.").format(site=passkey["rp_id"], name=current.name))
         if self.section == "dashboard":
             self._refresh_dashboard()
+
+    def _login_named(self, name: str) -> SavedPassword | None:
+        """The login as it is now. Ask again after a window: a website may have saved to it meanwhile."""
+        return next((entry for entry in self.saved if entry.name == name), None)
+
+    @staticmethod
+    def _passkey_in(item: SavedPassword | None, credential_id: str) -> dict | None:
+        keys = passkeys_of(item.extras) if item is not None else []
+        return next((key for key in keys if key["credential_id"] == credential_id), None)
+
+    @staticmethod
+    def _is_only_passkey(item: SavedPassword) -> bool:
+        """True when a login with a passkey has nothing else to sign in with."""
+        return not item.password and not has_code(item.extras) and len(passkeys_of(item.extras)) == 1
+
+    def _say_passkey_gone(self) -> None:
+        self.status.set_text(_("That passkey is gone."))
+        self._refresh_saved_rows()
 
     def _confirm_delete_passkey(self, item: SavedPassword, passkey: dict, *, removes_login: bool) -> bool:
         gtk = self.gtk
@@ -1322,10 +1340,14 @@ class VaultPage:
             return
         if not self._confirm_replace_password(item):
             return
-        old_digest = password_sha1_hex(item.password)
+        current = self._login_named(item.name)
+        if current is None:
+            self._say(_("That login is gone."))
+            return
+        old_digest = password_sha1_hex(current.password)
         fresh = strong_replacement_password()
         try:
-            updated = replace_entry_password(self.saved, item, fresh)
+            updated = replace_entry_password(self.saved, current, fresh)
             self._commit_vault(updated)
         except ValueError as exc:
             self._say(str(exc))
@@ -1438,15 +1460,19 @@ class VaultPage:
             self._restore_previous(item, int(action[1]))
 
     def _restore_previous(self, item: SavedPassword, index: int) -> None:
+        """Restore the password in row [index] of the window that showed [item]."""
         if self.vault_key is None:
             self.status.set_text(_("The vault is locked."))
             return
-        current = next((entry for entry in self.saved if entry.name == item.name), None)
+        current = self._login_named(item.name)
         if current is None:
             self.status.set_text(_("That login is gone."))
             return
+        chosen = item.history[index]
         try:
-            updated = restore_entry_password(self.saved, current, index)
+            # A password saved while the window was open moved the rows down.
+            place = current.history.index(chosen) if chosen in current.history else -1
+            updated = restore_entry_password(self.saved, current, place)
             self._commit_vault(updated)
         except ValueError as exc:
             self._say(str(exc))
@@ -1560,11 +1586,14 @@ class VaultPage:
         if self.vault_key is None:
             self.status.set_text(_("The vault is locked."))
             return
-        current = next((entry for entry in self.saved if entry.name == name), None)
-        if current is None:
+        if self._login_named(name) is None:
             self.status.set_text(_("That login is gone."))
             return
         if not self._confirm_remove(name):
+            return
+        current = self._login_named(name)
+        if current is None:
+            self.status.set_text(_("That login is gone."))
             return
         self._remove_login(current)
 
@@ -1703,24 +1732,8 @@ class VaultPage:
             edited = self._edit_entry_dialog(item)
         if edited is None:
             return
-        if edited.password != item.password:
-            edited = with_changed_password(
-                replace(
-                    item,
-                    name=edited.name,
-                    username=edited.username,
-                    url=edited.url,
-                    notes=edited.notes,
-                    category=edited.category,
-                    favorite=edited.favorite,
-                    archived=edited.archived,
-                    last_used=edited.last_used,
-                    extras=dict(edited.extras),
-                ),
-                edited.password,
-            )
         try:
-            updated = upsert_entry(self.saved, edited, previous_name=item.name)
+            updated = edit_entry(self.saved, item, edited)
             self._commit_vault(updated)
         except ValueError as exc:
             self.status.set_text(str(exc))
@@ -1820,6 +1833,7 @@ class VaultPage:
             content.pack_start(code_hint, False, False, 0)
         totp_entry = field(_("Two-factor key (TOTP)"), entry_totp_text(item), password=True)
         totp_entry.set_max_length(MAX_TOTP_LENGTH)
+        shown_totp = totp_entry.get_text()
         totp_hint = gtk.Label(
             label=_("Optional. Paste the setup key or otpauth:// link a site shows when you turn on "
             "two-factor sign-in, and this entry shows its one-time codes."),
@@ -1865,11 +1879,13 @@ class VaultPage:
             try:
                 raw_password = password_entry.get_text()
                 extras = dict(item.extras)
-                totp_text = clean_totp(totp_entry.get_text())
-                if totp_text:
-                    extras[TOTP_KEY] = totp_text
-                else:
-                    extras.pop(TOTP_KEY, None)
+                # A key an import could not read stays as it is until it is changed, and holds up no other change.
+                if totp_entry.get_text() != shown_totp:
+                    totp_text = clean_totp(totp_entry.get_text())
+                    if totp_text:
+                        extras[TOTP_KEY] = totp_text
+                    else:
+                        extras.pop(TOTP_KEY, None)
                 if not raw_password.strip() and (require_password or item.password) and not needs_no_password(extras):
                     raise ValueError(_("Enter a password to save."))
                 edited = SavedPassword(

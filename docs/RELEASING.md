@@ -12,7 +12,7 @@ Use this checklist from the repository root when preparing a public release. See
 - [x] Windows share text covers SmartScreen, vault path, and uninstall
 - [x] Recovery / import overwrite warnings remain in the UI
 - [x] Vault format written down with shared test vectors ([VAULT_FORMAT.md](VAULT_FORMAT.md))
-- [x] Desktop downloads built in CI with checksums and signed attestations; actions pinned; macOS packages hash-locked; Dependabot weekly
+- [x] Desktop downloads built in CI with checksums and signed attestations; actions pinned; downloaded packages hash-locked, except Homebrew's and Ubuntu's; Dependabot weekly
 - [x] Data from the previous release opens in this one (`tests/test_upgrade_path.py`), and the rollback check (`tools/upgrade_check.py rollback`)
 - [ ] Independent security review
 - [ ] Windows and macOS code signing ([CODE_SIGNING.md](CODE_SIGNING.md))
@@ -38,7 +38,7 @@ Until that lands, say clearly that the project has not had a formal audit. [Supp
 
 Until signed, keep the “More info → Run anyway” note in `SHARE.txt`. The costs and free signing options are in [Supporting Local Password](SUSTAINABILITY.md); update its **Paid yet** column when one is paid. Signing steps go in the build workflows, after the build and before the attestation step, so the attestation covers the signed file. Keep the certificates in repository secrets, never in the repository.
 
-**Android, once:** the Draft release workflow signs the APK and app bundle with the release key, which it reads from secrets in the `android-release` environment. In **Settings → Environments → New environment**, name it `android-release`, set **Deployment branches and tags** to **Selected branches and tags** with only `main`, and add four environment secrets. On a Mac, use `base64 -i` instead of `base64 -w0`:
+**Android, once:** the Draft release workflow signs the APK and app bundle with the release key, which it reads from secrets in the `android-release` environment. In **Settings → Environments → New environment**, name it `android-release`, set **Deployment branches and tags** to **Selected branches and tags** with only `main`, tick **Required reviewers** and add yourself, and add four environment secrets. A release then waits for your approval before it can read the key. Protect the release tags too: [CODE_SIGNING.md](CODE_SIGNING.md#5-protect-the-release-tags) has the steps. On a Mac, use `base64 -i` instead of `base64 -w0`:
 
 | Secret | Value |
 | --- | --- |
@@ -85,7 +85,7 @@ What every release already has: SHA-256 checksums and a signed GitHub artifact a
 
 ### 3. Prepare the release
 
-1. `main` is green, and the week's Dependabot pull requests are merged or deliberately left for later ([Keeping dependencies current](#keeping-dependencies-current)).
+1. `main` is green, the week's Dependabot pull requests are merged or deliberately left for later, and the newest runs of **MSYS2 package lock** and **Conda package lock** passed, so the release carries the current GTK, Python and OpenSSL ([Keeping dependencies current](#keeping-dependencies-current)).
 2. Rollback check against the release now on GitHub. Unpack it without installing it, and run the check with this checkout:
 
    ```bash
@@ -112,7 +112,7 @@ git tag v1.32.0
 git push origin v1.32.0
 ```
 
-The tag push runs **Tests** (Windows ZIP), **Build Linux .deb** (one package each on Ubuntu 22.04 and 24.04, with the same files inside), **Build Linux AppImage** (built on Ubuntu 22.04, then started on Debian, Fedora, Arch and openSUSE), **Build macOS DMGs** (Apple Silicon and Intel), and **Build Intel Mac Monterey DMG**. Each build signs an attestation of what it built. If one did not start, run it on the tag with **Actions → (workflow) → Run workflow**, choosing the tag. Never move or reuse a published tag: attestations name the tag and the commit.
+The tag push runs **Tests** (Windows ZIP), **Build Linux .deb** (one package each on Ubuntu 22.04 and 24.04, with the same files inside), **Build Linux AppImage** (built on Ubuntu 22.04, then started on Debian, Fedora, Arch and openSUSE), **Build macOS DMGs** (Apple Silicon and Intel), and **Build Intel Mac Monterey DMG**. Each build signs an attestation of what it built. If one did not start, run it on the tag with **Actions → (workflow) → Run workflow**, choosing the tag. Tag only a commit on `main`: the Mac builds and the draft refuse any other. The Mac builds wait until you approve them on their run page, when the `macos-release` environment asks for it. Never move or reuse a published tag: attestations name the tag and the commit.
 
 Release only files built this way. Files built on a personal computer have no attestation, and `gh attestation verify` rejects them.
 
@@ -120,6 +120,7 @@ Release only files built this way. Files built on a personal computer have no at
 
 Nothing to do: **Draft release** starts by itself whenever one of the five builds finishes on a tag, and drafts once all five have passed. To start it by hand, for example after rerunning a build, use **Actions → Draft release → Run workflow** on `main` with the tag (`v1.32.0`). It runs `tools/draft_release.py`, which stops without drafting if anything below fails:
 
+- The tag's commit is on `main`. The Android app is built from that commit, and a tag that moves meanwhile is refused.
 - The tag holds the same version in `password_app.py` and `android/app/build.gradle.kts`, and `RELEASE_NOTES.md` has a section for it.
 - The newest push run of each build on the tag finished successfully. It downloads those runs.
 - Every `smoke-test.json`, `bundle-verification.json`, and `package-verification.json` names this version, and every check in them passed.
@@ -228,6 +229,16 @@ Prefer a fixed release with a higher version over a rollback. When people need t
 
 ## Keeping dependencies current
 
-- Every workflow action is pinned to a full commit SHA with its version in a comment; `tests/test_release_pipeline.py` fails on an unpinned action. Dependabot opens one grouped pull request a week for actions, one for the macOS build's Python packages, and one for the Android Gradle build ([.github/dependabot.yml](../.github/dependabot.yml)). Read the upstream release notes before merging, and check a new action SHA belongs to its tag: `gh api repos/OWNER/ACTION/git/ref/tags/vX.Y.Z`.
+- Every workflow action is pinned to a full commit SHA with its version in a comment; `tests/test_release_pipeline.py` fails on an unpinned action. Dependabot opens one grouped pull request a week for actions, one each for the macOS and the AppImage build's Python packages, one for the browser extension test, and one for the Android Gradle build ([.github/dependabot.yml](../.github/dependabot.yml)). Read the upstream release notes before merging, and check a new action SHA belongs to its tag: `gh api repos/OWNER/ACTION/git/ref/tags/vX.Y.Z`.
 - The macOS build installs `packaging/macos/build-requirements.txt` with `pip install --require-hashes`, so any file whose hash is not listed is refused. To change a version by hand, edit its `name==version` line and run `python3 tools/lock_build_requirements.py macos` (or `appimage`), which rewrites the hashes from PyPI.
-- Homebrew packages on Apple Silicon, the conda-forge environment of both Intel Mac builds (`packaging/macos/intel-monterey.yml`), MSYS2 packages on Windows, and Ubuntu packages are not hash-pinned. Each comes from its distribution's signed repository. The macOS 15 builds record the exact packages in `toolchain-versions.txt` beside each DMG, and the Monterey build in `conda-packages.txt`.
+- Three more lists name every file a build may use, with its SHA-256. When one is out of date, a workflow fails and has the new list as an artifact; commit it as that file, after a look at what changed.
+
+  | Build | List | Workflow | By hand |
+  | --- | --- | --- | --- |
+  | Windows (MSYS2) | `packaging/windows/msys2-packages.lock` | **MSYS2 package lock**, every Monday | `bash packaging/windows/msys2-packages.sh refresh` in MSYS2 |
+  | Both Intel Mac builds (conda-forge) | `packaging/macos/intel-monterey.lock` | **Conda package lock**, every Monday | `python3 tools/lock_conda_packages.py` |
+  | Android (Gradle) | `android/gradle/verification-metadata.xml` | **Gradle package lock**, on pull requests that change the Android build | `python3 tools/lock_gradle_packages.py` |
+
+  Dependabot changes Android versions but not that list, so its Android pull requests fail until the new list is committed to their branch.
+- Homebrew packages on Apple Silicon and Ubuntu packages are not pinned; `brew` installs only the newest version of each. They come from their distribution's signed repository, and `toolchain-versions.txt` beside each DMG names the versions it has. The Monterey build lists its packages in `conda-packages.txt`.
+- GitHub gives up on a job that waits 15 minutes for a free Mac, and the run then counts as failed. **Retry jobs that got no machine** starts such jobs again by itself, on `main` and for pull requests. On a release tag, open the run and choose **Re-run failed jobs**.

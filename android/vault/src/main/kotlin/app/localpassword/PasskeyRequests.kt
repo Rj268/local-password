@@ -135,9 +135,11 @@ object PasskeyRequests {
     fun find(items: List<SavedPassword>, rpId: String, credentialId: String): Match? =
         matches(items, Get(rpId, ByteArray(0), setOf(credentialId))).firstOrNull()
 
-    /** True when the vault already has a passkey the website listed as one it knows. */
-    fun alreadySaved(items: List<SavedPassword>, request: Create): Boolean =
-        active(items).any { item -> Passkeys.passkeysOf(item.extras).any { it.getString("credential_id") in request.excluded } }
+    /** True when the vault already has a passkey for this website that the website listed as one it knows. */
+    fun alreadySaved(items: List<SavedPassword>, request: Create): Boolean = active(items).any { item ->
+        Passkeys.passkeysOf(item.extras)
+            .any { it.getString("rp_id") == request.rpId && it.getString("credential_id") in request.excluded }
+    }
 
     /**
      * Items with [passkey] saved, and the name of the login it went into: the login for the

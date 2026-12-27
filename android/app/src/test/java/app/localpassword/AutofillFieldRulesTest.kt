@@ -28,6 +28,40 @@ class AutofillFieldRulesTest {
         assertFalse(AutofillFieldRules.isUsername(1, listOf("userAddress")))
     }
 
+    private fun username(id: String, domain: String?) = ScreenField(id, 0x21, emptyList(), domain)
+
+    private fun password(id: String, domain: String?) = ScreenField(id, 0x81, emptyList(), domain)
+
+    private fun newPassword(id: String, domain: String?) = ScreenField(id, 0x81, listOf("newPassword"), domain)
+
+    @Test fun onlyTheUsernameFieldOfThePasswordsWebsiteIsUsed() {
+        val page = listOf(username("other", "evil.example"), username("own", "bank.example"), password("pw", "Bank.example"))
+        val form = AutofillFieldRules.signInForm(page)
+        assertEquals("Bank.example", form.domain)
+        assertEquals(listOf("own", "own", "pw"), listOf(form.username?.id, form.saveUsername?.id, form.password?.id))
+        val framed = AutofillFieldRules.signInForm(listOf(username("other", "evil.example"), password("pw", "bank.example")))
+        assertNull(framed.username)
+        assertNull(framed.saveUsername)
+        assertEquals("bank.example", framed.domain)
+    }
+
+    @Test fun aNewPasswordOfAnotherWebsiteIsNotSavedForThisOne() {
+        val form = AutofillFieldRules.signInForm(listOf(newPassword("other", "evil.example"), password("pw", "bank.example")))
+        assertEquals("pw", form.password?.id)
+        assertNull(form.newPassword)
+        val signUp = AutofillFieldRules.signInForm(listOf(username("name", "shop.example"), newPassword("new", "shop.example")))
+        assertEquals(listOf("name", "new", "shop.example"), listOf(signUp.saveUsername?.id, signUp.newPassword?.id, signUp.domain))
+        assertNull(signUp.password)
+    }
+
+    @Test fun appsWithoutAWebsiteAndPagesWithOnlyAUsernameStillWork() {
+        val app = AutofillFieldRules.signInForm(listOf(username("name", null), password("pw", null)))
+        assertEquals(listOf("name", "pw", null), listOf(app.username?.id, app.password?.id, app.domain))
+        val first = AutofillFieldRules.signInForm(listOf(username("name", "shop.example")))
+        assertEquals(listOf("name", null, "shop.example"), listOf(first.username?.id, first.password?.id, first.domain))
+        assertEquals(SignInForm<String>(null, null, null, null, null), AutofillFieldRules.signInForm(emptyList<ScreenField<String>>()))
+    }
+
     @Test fun signUpFieldsAreSavedButNotFilled() {
         assertTrue(AutofillFieldRules.isNewPassword(listOf("newPassword")))
         assertTrue(AutofillFieldRules.isNewPassword(listOf("new-password")))

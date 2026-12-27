@@ -65,7 +65,15 @@ sync_key = HKDF-SHA256(ikm = vault key,
 
 The salt is the same envelope prefix that marks a sync-folder file as "sealed
 with this key". After a passphrase change, the sync key changes too, just as
-the folder files then need **Use the other device's passphrase**.
+the folder files then need **Use the other device's passphrase**. Over Wi-Fi the
+other devices take the new passphrase over with **Send vault** and **Receive
+vault**.
+
+The private folder only ever keeps copies this vault's key opens. A passphrase
+change stops the exchange, seals this device's own copy with the new key, so the
+next sync still knows what it last published, and deletes every other copy: the
+old passphrase would still open it. The same clean-up runs at each unlock, for
+copies that 1.39.0 left there.
 
 The sync key exists only while the vault is unlocked. Locking the vault stops
 Wi-Fi sync and wipes the key.
@@ -81,8 +89,20 @@ listens for the others. Its announcement holds:
 
 Only a device with the same vault can check the tag. To anyone else on the
 network the announcement is random bytes that change every time, so it does
-not tell them which vault it is, or let them follow the device from one
-network to another.
+not tell them which vault it is.
+
+It does not stop someone from following the device from one network to another:
+
+- On Windows, macOS, iOS and Linux it also carries the device's own network
+  name, such as `anas-laptop.local`, as every app's Bonjour announcement does.
+  Android puts a general or random name there.
+- An announcement does not expire. Someone who recorded one can send it again
+  on another network, and a device with the same vault answers it. That shows
+  that such a device is there and nothing else: the connection ends in step 3,
+  before any copy is sent.
+
+Stopping this needs a different announcement, which 1.39.0 would not
+understand.
 
 The announcement travels by Bonjour (DNS-SD), service type
 `_localpassword._tcp`, with a random instance name and the tag in its TXT
@@ -179,12 +199,13 @@ Phase 1 ships Wi-Fi sync on its own; using both together is phase 2.
 | --- | --- |
 | A stranger on the same Wi-Fi connects | The handshake needs the sync key; without it the connection closes before any copy is sent. |
 | Someone on the network watches | The announcements are random per message; the connection is encrypted with fresh keys; copies are encrypted with the vault key as well. |
+| Someone follows a device from one network to another | Not stopped: see step 2, [Finding the other devices](#2-finding-the-other-devices). They learn that the device is there, and nothing from the vault. |
 | Guessing, as with a 6-digit code | Nothing to guess: the key is 256 random bits. |
 | A device with the vault sends junk or a huge file | Copies must open with the vault key; 16 MB limit; time limits; one connection per device at a time. |
-| A lost or old device | Like the sync folder, any device with this vault can sync. Changing the passphrase changes the sync key, so a lost device that never unlocks the new vault cannot take part. The data that device already holds cannot be taken back. |
+| A lost or old device | Like the sync folder, any device with this vault can sync. Changing the passphrase changes the sync key, so a lost device that never unlocks the new vault cannot take part, and the copies other devices sent are deleted here. The data that device already holds cannot be taken back. |
 | The app reaching the internet | Only private and link-local addresses; listening only on local network addresses; a test fails if Wi-Fi sync code names a host or an internet address. |
 | Join over Wi-Fi announces a waiting device | The `_lpjoin._tcp` announcement holds only a random name, port and value. The new device only listens. The code is checked with CPace, as in Wi-Fi transfer: it never crosses the network, an impostor offer gets one guess at most, three wrong codes end the offer, and a received vault is kept only once the person's own passphrase opens it. |
-| Clocks | Same rule as the folder: the newer change wins, the other password stays in history. A copy dated more than a day ahead is not trusted to win. |
+| Clocks | Same rule as the folder: each field keeps its newest value, and a password that loses stays in history. A copy dated more than a day ahead is not trusted to win. |
 
 ## What changes outside the code
 

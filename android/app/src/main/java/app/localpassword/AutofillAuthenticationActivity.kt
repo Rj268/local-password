@@ -4,6 +4,7 @@ import android.app.assist.AssistStructure
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.view.MotionEvent
 import android.view.WindowManager
 import android.view.autofill.AutofillManager
 import android.view.autofill.AutofillValue
@@ -76,6 +77,8 @@ class AutofillAuthenticationActivity : FragmentActivity() {
     private var opened: OpenVault? = null
     private var enteredSecret by mutableStateOf("")
     private var error by mutableStateOf("")
+    private var warning by mutableStateOf("")
+    private var covered by mutableStateOf(false)
     private var status by mutableStateOf("")
     private var busy by mutableStateOf(false)
     private var accounts by mutableStateOf<List<SavedPassword>?>(null)
@@ -114,6 +117,11 @@ class AutofillAuthenticationActivity : FragmentActivity() {
             BiometricManager.from(this).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) ==
             BiometricManager.BIOMETRIC_SUCCESS
         maybePromptBiometric()
+    }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        covered = CoveredScreen.refuses(event.flags)
+        return covered || super.dispatchTouchEvent(event)
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -254,6 +262,7 @@ class AutofillAuthenticationActivity : FragmentActivity() {
                     contentAlignment = Alignment.BottomCenter
                 ) {
                     val panelMaxHeight = maxHeight
+                    val problem = if (covered) stringResource(R.string.another_app_covers_this_screen) else error
                     Surface(
                         modifier = Modifier.fillMaxWidth().heightIn(max = panelMaxHeight),
                         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
@@ -268,7 +277,7 @@ class AutofillAuthenticationActivity : FragmentActivity() {
                                 existingName = existingName,
                                 vaultMissing = vaultMissing,
                                 secret = enteredSecret,
-                                error = error,
+                                error = problem,
                                 status = status,
                                 busy = busy,
                                 biometricAvailable = biometricAvailable,
@@ -290,7 +299,8 @@ class AutofillAuthenticationActivity : FragmentActivity() {
                                 showAccountFallback = showAccountFallback,
                                 remembersApp = siteName == null && origin.packageName.isNotEmpty(),
                                 secret = enteredSecret,
-                                error = error,
+                                error = problem,
+                                warning = warning,
                                 status = status,
                                 busy = busy,
                                 onSecretChange = { enteredSecret = it },
@@ -322,6 +332,7 @@ class AutofillAuthenticationActivity : FragmentActivity() {
         allAccounts = emptyList()
         showAllAccounts = false
         showAccountFallback = false
+        warning = ""
         existingName = null
         status = ""
         if (!busy) forgetVault()
@@ -366,6 +377,10 @@ class AutofillAuthenticationActivity : FragmentActivity() {
                 } else {
                     accounts = matches.ifEmpty { active }
                     showAccountFallback = matches.isNotEmpty() && active.size > matches.size
+                    val used = active.firstOrNull { AutofillTrust.appLink(it, origin) == AppLink.OTHER_SIGNER }
+                    if (matches.isEmpty() && used != null) {
+                        warning = getString(R.string.linked_app_has_another_signer, used.name)
+                    }
                 }
                 val passkeyOnly = siteName != null && accounts.isNullOrEmpty() &&
                     vault.items.any { !it.archived && Passkeys.isPasskeyOnly(it) && AutofillTrust.matches(it, origin) }
@@ -479,11 +494,11 @@ class AutofillAuthenticationActivity : FragmentActivity() {
             return
         }
         lifecycleScope.launch {
-            if (siteName == null && origin.packageName.isNotEmpty() && origin.packageName !in AutofillTrust.linkedApps(item)) {
+            if (siteName == null && AutofillTrust.withLinkedApp(item, origin) != item) {
                 busy = true
                 try {
                     writer.update { items ->
-                        items.map { if (it.name == item.name) AutofillTrust.withLinkedApp(it, origin.packageName) else it }
+                        items.map { if (it.name == item.name) AutofillTrust.withLinkedApp(it, origin) else it }
                     }
                 } catch (exc: CancellationException) {
                     throw exc
@@ -533,6 +548,7 @@ private fun AutofillAuthenticationScreen(
     remembersApp: Boolean,
     secret: String,
     error: String,
+    warning: String,
     status: String,
     busy: Boolean,
     onSecretChange: (String) -> Unit,
@@ -595,6 +611,7 @@ private fun AutofillAuthenticationScreen(
             }
         } else {
             item {
+                if (warning.isNotEmpty()) Text(warning, color = MaterialTheme.colorScheme.error)
                 Text(status, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
                 if (showAccountFallback && !showAllAccounts) {

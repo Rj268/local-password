@@ -9,9 +9,11 @@ import stat
 import string
 import subprocess
 import tempfile
+import threading
 import time
 import unicodedata
 import unittest
+from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -19,6 +21,8 @@ from unittest.mock import MagicMock, patch
 import password_app
 from tools.legacy_vault import legacy_key, write_legacy
 from browser_bridge import BrowserSession
+from vault_entries import edit_entry
+from vault_store import VaultKey
 
 
 class GenerateTests(unittest.TestCase):
@@ -619,6 +623,53 @@ class VaultTests(unittest.TestCase):
         self.assertNotEqual(updated[0].modified, item.modified)
         self.assertEqual(len(updated[0].history), 1)
         self.assertEqual(updated[0].history[0].password, "abc123")
+
+    def test_edit_entry_writes_only_what_changed_in_the_window(self) -> None:
+        opened = password_app.SavedPassword(
+            "Shop", "old", username="sam", url="https://shop.example", notes="note", category="Shopping",
+            created="2024-01-01T00:00:00Z", extras={"totp": "GEZDGNBVGY3TQOJQ", "future": 1},
+        )
+        now = replace(
+            password_app.replace_entry_password([opened], opened, "newer")[0], notes="note from the phone",
+            url="https://shop.example/login", archived=True, extras={**opened.extras, "future": 2},
+        )
+        other = password_app.SavedPassword("Mail", "secret")
+
+        edited = replace(opened, name="Shop 2", username="sam@shop.example", favorite=True, extras={"future": 1})
+        first, second = edit_entry([other, now], opened, edited)
+        self.assertEqual(second, other)
+        self.assertEqual((first.name, first.username, first.favorite), ("Shop 2", "sam@shop.example", True))
+        self.assertEqual((first.password, first.notes, first.url), ("newer", "note from the phone", "https://shop.example/login"))
+        self.assertEqual((first.archived, first.category, first.created), (True, "Shopping", "2024-01-01T00:00:00Z"))
+        self.assertEqual(first.extras, {"future": 2}, "the two-factor key was removed in the window")
+        self.assertEqual([revision.password for revision in first.history], ["old"])
+
+        typed = replace(opened, password="typed", extras={**opened.extras, "totp": "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"})
+        (saved, _other) = edit_entry([now, other], opened, typed)
+        self.assertEqual([saved.password, *(revision.password for revision in saved.history)], ["typed", "newer", "old"])
+        self.assertEqual(saved.extras, {"totp": "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", "future": 2})
+
+        with self.assertRaisesRegex(ValueError, "gone"):
+            edit_entry([other], opened, edited)
+        with self.assertRaisesRegex(ValueError, "already uses that name"):
+            edit_entry([now, other], opened, replace(opened, name="mail"))
+
+    def test_a_field_saved_over_its_limit_stays_and_blocks_nothing_else(self) -> None:
+        long = password_app.SavedPassword(
+            "n" * 81, "old", username="u" * 201, url="h" * 501, notes="\N{KEY}" * 2002, category="c" * 41,
+        )
+        self.assertEqual(password_app._decode_saved(password_app._encode_saved([long])), [long])
+        (changed,) = password_app.replace_entry_password([long], long, "new")
+        self.assertEqual((changed.name, changed.password, changed.notes), (long.name, "new", long.notes))
+        (edited,) = edit_entry([changed], changed, replace(changed, url="https://a.example"))
+        self.assertEqual(edited, replace(changed, url="https://a.example", modified=edited.modified))
+
+        for field, limit in {"name": 80, "username": 200, "url": 500, "notes": 2000, "category": 40}.items():
+            with self.subTest(field):
+                (full,) = edit_entry([long], long, replace(long, **{field: "\N{KEY}" * limit}))
+                self.assertEqual(getattr(full, field), "\N{KEY}" * limit, "an emoji is one character")
+                with self.assertRaisesRegex(ValueError, f"{limit} characters or fewer"):
+                    edit_entry([long], long, replace(long, **{field: "\N{KEY}" * (limit + 1)}))
 
     def test_duplicate_entry_copies_fields_and_names_uniquely(self) -> None:
         item = password_app.SavedPassword(
@@ -1492,6 +1543,20 @@ class DesktopMirrorTests(unittest.TestCase):
             cleared = self.window._edit_entry_dialog(edited)
         self.assertEqual(cleared.extras, {"other": 1})
 
+    def test_a_two_factor_key_that_cannot_be_read_holds_up_no_other_change(self):
+        # An import keeps such a key as the file had it.
+        item = password_app.SavedPassword("Site", "secret", extras={"totp": "not-a-key"})
+
+        def rename(dialog):
+            name = next(child for child in _gtk_descendants(dialog)
+                        if isinstance(child, self.gtk.Entry) and child.get_text() == "Site")
+            name.set_text("Shop")
+            return self.gtk.ResponseType.OK
+
+        with patch.object(self.gtk.Dialog, "run", rename):
+            edited = self.window._edit_entry_dialog(item)
+        self.assertEqual((edited.name, edited.extras), ("Shop", {"totp": "not-a-key"}))
+
     def test_details_show_and_copy_the_current_one_time_code(self):
         import totp
 
@@ -1546,7 +1611,7 @@ class DesktopMirrorTests(unittest.TestCase):
     def test_save_name_dialog_uses_existing_encrypted_save_flow(self):
         w = self.window
         w.on_generate(None)
-        w.vault_key = b"x" * 32
+        w.vault_key = VaultKey(b"x" * 32, b"", 0, 0, 0)
         def name_and_accept(dialog):
             entry = next(child for child in _gtk_descendants(dialog) if isinstance(child, self.gtk.Entry))
             entry.set_text("Test mail")
@@ -1564,7 +1629,7 @@ class DesktopMirrorTests(unittest.TestCase):
         other = password_app.SavedPassword(name="Test bank", password="Synthetic-only-456!")
         w.saved = [entry, other]
         w.locked = False
-        w.vault_key = b"x" * 32
+        w.vault_key = VaultKey(b"x" * 32, b"", 0, 0, 0)
         w.show_section("saved")
         w._choose_saved(entry)
         w.revealed_names.add(entry.name)
@@ -1717,22 +1782,45 @@ class ClipboardClearWindowTests(unittest.TestCase):
         result = subprocess.run(["xclip", "-selection", "clipboard", "-out"], capture_output=True, timeout=5)
         return result.stdout.decode("utf-8", "replace")
 
+    def _wait_for_clipboard(self, text: str) -> None:
+        """xclip returns before its copy has reached the clipboard, and a busy machine takes longer."""
+        deadline = time.monotonic() + 5
+        while self._clipboard_text() != text and time.monotonic() < deadline:
+            time.sleep(0.02)
+        self.assertEqual(self._clipboard_text(), text)
+
     def test_locking_clears_what_the_app_copied(self) -> None:
         self.window.on_copy_text("copied-then-locked")
-        self.assertEqual(self._clipboard_text(), "copied-then-locked")
+        self._wait_for_clipboard("copied-then-locked")
         self.window._lock_saved()
-        self.assertEqual(self._clipboard_text(), "")
+        self._wait_for_clipboard("")
+
+    def test_locking_at_once_clears_a_copy_that_is_still_on_its_way(self) -> None:
+        copy = password_app.copy_with_xclip
+        late = threading.Timer(0.2, copy, ["copied-while-locking"])
+
+        def slowly(text: str) -> bool:
+            if text:
+                late.start()
+                return True
+            return copy(text)
+
+        with patch.object(password_app, "copy_with_xclip", slowly):
+            self.window.on_copy_text("copied-while-locking")
+            self.window._lock_saved()
+        late.join()
+        self._wait_for_clipboard("")
+        for _ in range(10):
+            time.sleep(0.05)
+            self.assertEqual(self._clipboard_text(), "")
 
     def test_locking_leaves_text_copied_elsewhere(self) -> None:
         self.window.on_copy_text("copied-by-the-app")
+        self._wait_for_clipboard("copied-by-the-app")
         subprocess.run(["xclip", "-selection", "clipboard", "-in"], input=b"user text", timeout=5, check=True)
-        # xclip returns before its copy has reached the clipboard, so wait for it. Locking sooner
-        # would rightly clear the app's own copy, and on a busy machine this test failed.
-        deadline = time.monotonic() + 5
-        while self._clipboard_text() != "user text" and time.monotonic() < deadline:
-            time.sleep(0.02)
-        self.assertEqual(self._clipboard_text(), "user text")
+        self._wait_for_clipboard("user text")
         self.window._lock_saved()
+        time.sleep(0.2)
         self.assertEqual(self._clipboard_text(), "user text")
 
 
@@ -2793,6 +2881,8 @@ class BrowserPasskeyWindowTests(unittest.TestCase):
 
         def approve_passkey(title, site, account, note, action_label, *, choices=None):
             self.approvals.append((title, site, account, choices))
+            if callable(approve):
+                approve()
             if not approve:
                 return None if choices else False
             return 0 if choices else True
@@ -2805,6 +2895,31 @@ class BrowserPasskeyWindowTests(unittest.TestCase):
 
         _key, items = password_app.open_vault("browser-passphrase")
         return {item.name: passkeys.passkeys_of(item.extras) for item in items if passkeys.has_passkeys(item.extras)}
+
+    def test_a_passkey_approved_after_the_browser_left_is_not_saved(self):
+        waits = [True]
+        self.window._browser_waits = lambda: waits[0]
+        reply = self.ask("passkey-create", self.create_options(), "browser-passphrase", approve=lambda: waits.clear() or waits.append(False))
+        self.assertEqual(reply, {"ok": False, "error": "timed_out"})
+        self.assertEqual(self.saved_passkeys(), {})
+        self.assertEqual(self.window.saved, self.items)
+        # The passphrase can come too late as well: then nothing is asked any more.
+        self.window._browser_session.end()
+        self.assertEqual(self.ask("passkey-create", self.create_options(), "browser-passphrase"), {"ok": False, "error": "timed_out"})
+        self.assertEqual(self.approvals, [])
+
+    def test_the_approval_window_closes_when_the_browser_leaves(self):
+        from gi.repository import GLib
+
+        waits = [True]
+        self.window._browser_waits = lambda: waits[0]
+        GLib.timeout_add(700, lambda: waits.__setitem__(0, False))
+        # Were the window still open after 10 seconds, this would approve it, and the test would fail instead of hang.
+        late = GLib.timeout_add_seconds(10, lambda: [dialog.response(self.gtk.ResponseType.OK)
+                                                     for dialog in self.window._open_modal_windows()] and False)
+        self.addCleanup(GLib.source_remove, late)
+        self.assertFalse(self.window._approve_passkey("Create a passkey", self.ORIGIN, "ana", "", "Create passkey"))
+        self.assertEqual(self.window._open_modal_windows(), [])
 
     def test_a_passkey_is_created_saved_and_then_used_to_sign_in(self):
         import hashlib
@@ -2862,7 +2977,20 @@ class BrowserPasskeyWindowTests(unittest.TestCase):
         known = [{"type": "public-key", "id": first["credential"]["id"]}]
         self.assertEqual(self.ask("passkey-create", self.create_options(excludeCredentials=known)),
                          {"ok": False, "error": "passkey_exists"})
+        self.assertEqual(self.approvals, [("Passkey already saved", self.ORIGIN, "synthetic-user", None)])
         self.assertEqual(len(self.saved_passkeys()["Example"]), 1)
+
+    def test_a_site_learns_of_a_saved_passkey_only_if_the_user_agrees(self):
+        first = self.ask("passkey-create", self.create_options(), "browser-passphrase")
+        known = [{"type": "public-key", "id": first["credential"]["id"]}]
+        self.assertEqual(self.ask("passkey-create", self.create_options(excludeCredentials=known), approve=False),
+                         {"ok": False, "error": "cancelled"})
+        self.assertEqual(len(self.approvals), 1)
+        self.assertNotIn("already has", self.window.status.get_text())
+        # Another website that lists the same passkey is asked about a new one, as if it had listed nothing.
+        other = self.create_options(rp={"id": "other.example", "name": "Other"}, excludeCredentials=known)
+        self.assertTrue(self.ask("passkey-create", other, origin="https://other.example")["ok"])
+        self.assertEqual(self.approvals[0][0], "Create a passkey")
 
     def test_another_site_is_refused_before_anything_is_asked(self):
         for origin, options in (("https://evil.example", self.create_options()),

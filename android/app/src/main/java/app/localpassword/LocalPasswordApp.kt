@@ -208,10 +208,10 @@ private fun LocalPasswordContent(model: PasswordModel) {
     val importCsv = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
         try {
-            val text = context.contentResolver.openInputStream(uri)?.use { stream ->
-                stream.bufferedReader().readText()
-            } ?: throw java.io.IOException(resources.getString(R.string.could_not_open_that_csv_file))
-            model.importCsv(text)
+            val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                ?: throw java.io.IOException(resources.getString(R.string.could_not_open_that_csv_file))
+            model.importCsv(Vault.csvText(bytes))
+            bytes.fill(0)
         } catch (exc: Exception) {
             model.error = exc.message ?: resources.getString(R.string.could_not_read_that_csv_file)
         }
@@ -592,7 +592,17 @@ private fun LocalPasswordContent(model: PasswordModel) {
         AlertDialog(
             onDismissRequest = { model.cancelJoin() },
             title = { Text(stringResource(R.string.use_other_passphrase_confirm_title)) },
-            text = { Text(stringResource(R.string.use_other_passphrase_confirm_body)) },
+            text = {
+                Text(
+                    stringResource(
+                        if (model.pendingJoinReceived) {
+                            R.string.use_received_passphrase_confirm_body
+                        } else {
+                            R.string.use_other_passphrase_confirm_body
+                        }
+                    )
+                )
+            },
             confirmButton = {
                 TextButton(onClick = model::confirmJoin) { Text(stringResource(R.string.continue_action)) }
             },
@@ -1485,7 +1495,7 @@ private fun EditEntryDialog(
                 }, label = { Text(stringResource(R.string.notes)) }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(
                     value = totp,
-                    onValueChange = { totp = it.take(Totp.MAX_LENGTH) },
+                    onValueChange = { totp = it.takeCharacters(Totp.MAX_LENGTH) },
                     label = { Text(stringResource(R.string.two_factor_key_totp)) },
                     supportingText = { Text(stringResource(R.string.two_factor_key_hint)) },
                     singleLine = true,
@@ -2287,22 +2297,17 @@ private fun DevicesDialog(model: PasswordModel) {
                     Text(stringResource(R.string.where_you_are_now), style = MaterialTheme.typography.bodySmall, color = muted)
                 }
                 for (peer in others) {
-                    val title = model.deviceTitle(peer.device, peer.kind)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(title, style = MaterialTheme.typography.titleSmall)
-                            Text(lastChange(peer.written), style = MaterialTheme.typography.bodySmall, color = muted)
-                        }
-                        TextButton(
-                            onClick = { model.removingDevice = peer },
-                            modifier = Modifier.semantics { contentDescription = model.text(R.string.remove_device_action, title) }
-                        ) { Text(stringResource(R.string.remove)) }
+                    DeviceRow(model, model.deviceTitle(peer.device, peer.kind), lastChange(peer.written)) { model.removingDevice = peer }
+                }
+                for (device in model.syncLocked) {
+                    DeviceRow(model, model.deviceTitle(device, ""), stringResource(R.string.device_other_passphrase)) {
+                        model.removingLockedDevice = device
                     }
                 }
                 val empty = when {
                     !model.syncing -> stringResource(R.string.devices_sync_off)
                     model.syncPeers == null -> stringResource(R.string.devices_sync_not_run)
-                    others.isEmpty() -> stringResource(R.string.devices_none_yet)
+                    others.isEmpty() && model.syncLocked.isEmpty() -> stringResource(R.string.devices_none_yet)
                     else -> ""
                 }
                 if (empty.isNotEmpty()) Text(empty, style = MaterialTheme.typography.bodySmall, color = muted)
@@ -2320,18 +2325,50 @@ private fun DevicesDialog(model: PasswordModel) {
         }
     )
     model.removingDevice?.let { peer ->
-        AlertDialog(
-            onDismissRequest = { model.removingDevice = null },
-            title = { Text(stringResource(R.string.remove_device_title, model.deviceTitle(peer.device, peer.kind))) },
-            text = { Text(stringResource(R.string.remove_device_body)) },
-            dismissButton = {
-                TextButton(onClick = { model.removingDevice = null }) { Text(stringResource(R.string.cancel)) }
-            },
-            confirmButton = {
-                TextButton(onClick = { model.removeDevice(peer) }) { Text(stringResource(R.string.remove)) }
-            }
+        RemoveDeviceDialog(
+            title = model.deviceTitle(peer.device, peer.kind),
+            body = stringResource(R.string.remove_device_body),
+            onCancel = { model.removingDevice = null },
+            onRemove = { model.removeDevice(peer) }
         )
     }
+    model.removingLockedDevice?.let { device ->
+        RemoveDeviceDialog(
+            title = model.deviceTitle(device, ""),
+            body = stringResource(R.string.remove_locked_device_body),
+            onCancel = { model.removingLockedDevice = null },
+            onRemove = { model.removeLockedDevice(device) }
+        )
+    }
+}
+
+@Composable
+private fun DeviceRow(model: PasswordModel, title: String, detail: String, onRemove: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        TextButton(
+            onClick = onRemove,
+            modifier = Modifier.semantics { contentDescription = model.text(R.string.remove_device_action, title) }
+        ) { Text(stringResource(R.string.remove)) }
+    }
+}
+
+@Composable
+private fun RemoveDeviceDialog(title: String, body: String, onCancel: () -> Unit, onRemove: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text(stringResource(R.string.remove_device_title, title)) },
+        text = { Text(body) },
+        dismissButton = {
+            TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) }
+        },
+        confirmButton = {
+            TextButton(onClick = onRemove) { Text(stringResource(R.string.remove)) }
+        }
+    )
 }
 
 @Composable

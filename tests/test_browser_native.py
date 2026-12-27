@@ -4,6 +4,7 @@ import os
 import json
 import struct
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 from types import SimpleNamespace
 from contextlib import nullcontext
@@ -11,6 +12,8 @@ from contextlib import nullcontext
 import browser_bridge
 import browser_native as bridge
 from password_app import SavedPassword
+
+SITE_HOSTS = Path(__file__).resolve().parents[1] / 'android/vault/src/test/resources/site_host_vectors.json'
 
 
 class BrowserBridgeTests(unittest.TestCase):
@@ -57,6 +60,19 @@ class BrowserBridgeTests(unittest.TestCase):
             ('http://www.example.com', 'https://example.com', False)):
             with self.subTest(url=url, origin=origin):
                 self.assertEqual(bridge.matches(SavedPassword('test', 'synthetic', url=url), origin), expected)
+
+    def test_international_names_follow_the_browsers_rules(self):
+        # The same cases as SiteMatchTest.kt and SiteMatchTests.swift; extensions/test-background.cjs
+        # checks the expected names against a browser's own parser.
+        for typed, host in json.loads(SITE_HOSTS.read_text(encoding='utf-8'))['hosts']:
+            with self.subTest(typed=typed):
+                self.assertEqual(bridge.saved_origin(typed + '/login'), 'https://' + host)
+        login = SavedPassword('Shop', 'secret', url='https://straße.example')
+        self.assertFalse(bridge.matches(login, 'https://strasse.example'))
+        self.assertTrue(bridge.matches(login, 'https://xn--strae-oqa.example'))
+        for name in ('ü' * 64 + '.example', 'example..com', 'a' * 64 + '.example'):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                bridge.saved_origin(name)
 
     def test_saved_url_without_a_scheme_is_https(self):
         for url, expected in (

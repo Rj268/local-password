@@ -25,6 +25,10 @@ class PassphrasePolicyTest {
         assertEquals(vectors.getInt("min_bits"), PassphrasePolicy.MIN_BITS)
         assertEquals(vectors.getInt("max_pattern_length"), PassphrasePolicy.MAX_PATTERN_LENGTH)
         assertEquals(vectors.getInt("max_estimate_length"), PassphrasePolicy.MAX_ESTIMATE_LENGTH)
+        assertEquals(vectors.getInt("max_word_length"), PassphrasePolicy.MAX_WORD_LENGTH)
+        assertEquals(vectors.getString("accented_letters"), PassphrasePolicy.ACCENTED_LETTERS)
+        assertEquals(vectors.getString("plain_letters"), PassphrasePolicy.PLAIN_LETTERS)
+        assertEquals(vectors.getInt("common_words"), PassphrasePolicy.commonWordLines.size)
         val rows = vectors.getJSONArray("keyboard_rows")
         assertEquals((0 until rows.length()).map { rows.getString(it) }, PassphrasePolicy.KEYBOARD_ROWS)
         val common = vectors.getJSONArray("common_passwords")
@@ -41,6 +45,14 @@ class PassphrasePolicyTest {
             val label = passphrase.take(40)
             assertEquals(case.getDouble("bits"), PassphrasePolicy.estimateBits(passphrase, words), 1e-9, label)
             assertEquals(case.getBoolean("accepted"), PassphrasePolicy.problem(passphrase, words) == null, label)
+        }
+    }
+
+    @Test
+    fun namesAndPlacesAreEasyToGuess() {
+        for (weak in listOf("Christopher1985", "California2023", "Jonathan&Rebecca", "Manchester2024!", "Contraseña2024")) {
+            assertNotNull(PassphrasePolicy.problem(weak, words), weak)
+            assertTrue(PassphrasePolicy.strengthLabel(weak, words).startsWith("Too weak"), weak)
         }
     }
 
@@ -141,7 +153,7 @@ class PassphrasePolicyTest {
     fun liveLabelTracksTheGate() {
         assertEquals("", PassphrasePolicy.strengthLabel("", words))
         assertTrue(PassphrasePolicy.strengthLabel("password", words).startsWith("Too weak"))
-        assertTrue(PassphrasePolicy.strengthLabel("zebra-quartz-mango-violin-cactus", words).startsWith("Very strong"))
+        assertTrue(PassphrasePolicy.strengthLabel("deputize sake walrus quarry unflawed overact", words).startsWith("Very strong"))
     }
 
     @Test

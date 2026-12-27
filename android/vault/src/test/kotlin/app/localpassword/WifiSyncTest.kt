@@ -6,6 +6,7 @@ import java.nio.file.Files
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -81,6 +82,48 @@ class WifiSyncTest {
     }
 
     private fun copies(device: Device) = device.folder.list().orEmpty().count { FolderSync.isDeviceFile(it) }
+
+    @Test
+    fun afterAPassphraseChangeNoCopyOpensWithTheOldOne() {
+        val phone = Device("phone", listOf(SavedPassword("Bank", "bank-secret")))
+        val laptop = Device("laptop", listOf(SavedPassword("Mail", "mail-secret")))
+        phone.merge(1)
+        laptop.merge(1)
+        val theirs = FolderSync.fileName(laptop.settings.device)
+        File(laptop.folder, theirs).copyTo(File(phone.folder, theirs))
+        phone.merge(2)
+        val store = DirectorySyncStore(phone.folder)
+        assertTrue(store.deleteOtherKeys(shared))
+        assertEquals(2, copies(phone), "copies this vault's key opens stay")
+
+        File(phone.folder, ".$theirs.tmp").writeText("half a copy")
+        val changed = Vault.create("changed-passphrase", recovery, phone.items, n = 1 shl 14).second
+        val moved = FolderSync.resealOwnCopy(store, phone.settings, shared, changed)
+        assertTrue(store.deleteOtherKeys(changed))
+        val own = FolderSync.fileName(phone.settings.device)
+        assertEquals(listOf(own), phone.folder.list()?.toList())
+        assertThrows(VaultException::class.java) { Vault.openSealed("shared-passphrase", File(phone.folder, own).readBytes()) }
+
+        // The next sync goes on from this phone's own copy, under the same name.
+        val next = FolderSync.sync(store, moved, changed, phone.items, now = "2026-12-01T01:00:09Z")
+        assertEquals(phone.settings.device, next.settings.device)
+        assertFalse(next.wrote, "nothing changed, so the resealed copy stands")
+    }
+
+    @Test
+    fun anExchangeStillRunningWhenSyncStopsSavesNothing() {
+        val phone = Device("phone", emptyList())
+        val laptop = Device("laptop", listOf(SavedPassword("Mail", "mail-secret")))
+        laptop.merge(1)
+        val device = laptop.settings.device
+        val blob = File(laptop.folder, FolderSync.fileName(device)).readBytes()
+        val service = phone.service(Bus())
+        service.start()
+        service.stop()
+        assertFalse(service.store.take(device, blob))
+        assertEquals(0, copies(phone))
+        assertTrue(WifiCopyStore(phone.folder, shared, phone.settings.device).take(device, blob))
+    }
 
     @Test
     fun twoDevicesSwapCopiesAndMerge() {

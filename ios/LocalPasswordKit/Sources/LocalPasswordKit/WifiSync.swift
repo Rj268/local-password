@@ -87,6 +87,7 @@ public final class WifiCopyStore {
     private let lock = NSLock()
     private var cache: [String: (stamp: Date, size: Int, held: HeldCopy, forgotten: [String: String])] = [:]
     private var forgottenValue: [String: String] = [:]
+    private var closed = false
 
     /// Devices removed with Manage devices, from this device's own copy.
     public var forgotten: [String: String] {
@@ -102,6 +103,13 @@ public final class WifiCopyStore {
     }
 
     private var store: DirectorySyncStore { DirectorySyncStore(folder: folder) }
+
+    /// Keeps no more copies. An exchange still running when sync stops then saves nothing.
+    public func close() {
+        lock.lock()
+        closed = true
+        lock.unlock()
+    }
 
     /// Every readable copy here: this device's own and the other devices'.
     public func held() -> [HeldCopy] {
@@ -162,6 +170,7 @@ public final class WifiCopyStore {
         }
         lock.lock()
         defer { lock.unlock() }
+        guard !closed else { return false }
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         return (try? store.write(FolderSync.fileName(device), blob)) != nil
     }
@@ -320,6 +329,7 @@ public final class WifiSync {
         listener = nil
         for index in keyBytes.indices { keyBytes[index] = 0 }
         lock.unlock()
+        store.close()
         wake.signal()
         discovery.stop()
         open?.close()

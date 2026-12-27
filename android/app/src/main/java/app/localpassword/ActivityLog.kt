@@ -23,7 +23,7 @@ object ActivityLog {
     /** What can happen, and the counts each event may carry. Nothing else is written. */
     val EVENTS = setOf("sync", "import_vault", "import_csv", "receive_vault", "send_vault", "import_app", "export_app")
     val COUNTS = setOf(
-        "added", "updated", "removed", "matched", "renamed", "skipped", "conflicts",
+        "added", "updated", "removed", "matched", "renamed", "skipped", "conflicts", "kept",
         "devices", "other_passphrase", "unreadable", "entries"
     )
 

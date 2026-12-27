@@ -1,5 +1,6 @@
 package app.localpassword
 
+import java.text.Normalizer
 import kotlin.math.log2
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -16,8 +17,13 @@ object PassphrasePolicy {
     const val STRONG_BITS = 65
     const val VERY_STRONG_BITS = 80
     const val MAX_PATTERN_LENGTH = 24
+    const val MAX_WORD_LENGTH = 14
     const val MAX_ESTIMATE_LENGTH = 256
     val KEYBOARD_ROWS = listOf("1234567890", "qwertyuiop", "asdfghjkl", "zxcvbnm", "!@#\$%^&*()")
+
+    /** Letters with an accent, and the plain letter a word list has instead. */
+    const val ACCENTED_LETTERS = "àáâãäåçèéêëìíîïñòóôõöøùúûüýÿÀÁÂÃÄÅÇÈÉÊËÌÍÎÏÑÒÓÔÕÖØÙÚÛÜÝ"
+    const val PLAIN_LETTERS = "aaaaaaceeeeiiiinoooooouuuuyyaaaaaaceeeeiiiinoooooouuuuy"
     private const val PUNCTUATION = "!\"#\$%&'()*+,-./:;<=>?@[\\]^_`{|}~"
     private const val SEPARATORS = " -_."
     private const val SEPARATOR_COUNT = 4
@@ -48,6 +54,20 @@ object PassphrasePolicy {
         "whatever", "windows", "winter", "zaq12wsx", "zxcvbnm"
     )
 
+    /**
+     * The line each word has in common_words.txt, the most common first: names, places, everyday words and known
+     * passwords. The file is a copy of the one at the repository root; its sources are in common_words.LICENSE.txt.
+     */
+    val commonWordLines: Map<String, Int> by lazy {
+        val lines = HashMap<String, Int>()
+        PassphrasePolicy::class.java.getResourceAsStream("/common_words.txt")?.bufferedReader(Charsets.US_ASCII)?.use { file ->
+            file.forEachLine { word -> if (word.isNotEmpty()) lines[word] = lines.size + 1 }
+        }
+        lines
+    }
+
+    private val ACCENTS = ACCENTED_LETTERS.toList().zip(PLAIN_LETTERS.toList()).toMap()
+
     private val LEET_TABLES = listOf(
         mapOf('0' to 'o', '1' to 'i', '3' to 'e', '4' to 'a', '5' to 's', '7' to 't', '@' to 'a', '$' to 's', '!' to 'i'),
         mapOf('0' to 'o', '1' to 'l', '3' to 'e', '4' to 'a', '5' to 's', '7' to 't', '@' to 'a', '$' to 's', '!' to 'i')
@@ -55,7 +75,7 @@ object PassphrasePolicy {
 
     /** Why a new vault passphrase is not acceptable, or null when it is. */
     fun problem(passphrase: String, words: Set<String>): String? {
-        if (passphrase.codePointCount(0, passphrase.length) < MIN_LENGTH) {
+        if (passphrase.characters < MIN_LENGTH) {
             return VaultText.text("Use at least %1\$s characters for the passphrase.", MIN_LENGTH)
         }
         if (asciiLower(passphrase.trim()) in COMMON_PASSWORDS) {
@@ -76,7 +96,7 @@ object PassphrasePolicy {
     fun strengthLabel(passphrase: String, words: Set<String>): String {
         if (passphrase.isEmpty()) return ""
         val bits = estimateBits(passphrase, words)
-        val short = passphrase.codePointCount(0, passphrase.length) < MIN_LENGTH
+        val short = passphrase.characters < MIN_LENGTH
         val tier = when {
             short || bits < MIN_BITS -> VaultText.text("Too weak")
             bits < STRONG_BITS -> VaultText.text("Acceptable")
@@ -88,12 +108,13 @@ object PassphrasePolicy {
 
     /**
      * Pattern-aware strength estimate in bits for a human-chosen secret: the cheapest
-     * way to build the text from common passwords, list words (with capitals and l33t
-     * substitutions), keyboard runs, sequences, years, and repeats, charging every other
-     * character as a random pick from the alphabet in use. An estimate, not a guarantee.
+     * way to build the text from common passwords, names, places, everyday words and list
+     * words (with capitals, accents and l33t substitutions), keyboard runs, sequences, years,
+     * and repeats, charging every other character as a random pick from the alphabet in use.
+     * An estimate, not a guarantee.
      */
     fun estimateBits(password: String, words: Set<String>): Double {
-        val all = password.codePoints().toArray()
+        val all = Normalizer.normalize(password, Normalizer.Form.NFC).codePoints().toArray()
         val text = if (all.size > MAX_ESTIMATE_LENGTH) all.copyOf(MAX_ESTIMATE_LENGTH) else all
         if (text.isEmpty()) return 0.0
         val pool = poolSize(text)
@@ -153,8 +174,6 @@ object PassphrasePolicy {
         return best
     }
 
-    private fun isAscii(token: IntArray): Boolean = token.all { it < 128 }
-
     private fun asString(token: IntArray): String = String(token, 0, token.size)
 
     private fun asciiLower(text: String): String = buildString(text.length) {
@@ -170,25 +189,29 @@ object PassphrasePolicy {
     }
 
     private fun dictionaryCost(token: IntArray, words: Set<String>): Double? {
-        if (token.size < 3 || !isAscii(token)) return null
+        if (token.size < 3 || token.size > MAX_WORD_LENGTH) return null
         val lowered = asciiLower(asString(token))
-        val vocabularies = buildList {
-            add(COMMON_PASSWORDS to log2(COMMON_PASSWORDS.size.toDouble()))
-            if (words.size > 1) add(words to log2(words.size.toDouble()))
-        }
+        val plain = translated(lowered, ACCENTS)
+        if (plain.any { it.code >= 128 }) return null
         var best: Double? = null
         for (table in listOf<Map<Char, Char>?>(null) + LEET_TABLES) {
-            val candidate = if (table == null) lowered else lowered.map { table[it] ?: it }.joinToString("")
-            val substitutions = lowered.indices.count { lowered[it] != candidate[it] }
-            if (table != null && substitutions == 0) continue
-            for ((vocabulary, base) in vocabularies) {
-                if (candidate in vocabulary) {
-                    val cost = base + caseBits(token) + substitutions
-                    if (best == null || cost < best) best = cost
-                }
-            }
+            val candidate = if (table == null) plain else translated(plain, table)
+            if (table != null && candidate == plain) continue
+            // How many guesses reach the word: the size of its list, or its line in the ranked one.
+            var guesses = Int.MAX_VALUE
+            if (candidate in COMMON_PASSWORDS) guesses = COMMON_PASSWORDS.size
+            commonWordLines[candidate]?.let { guesses = minOf(guesses, maxOf(it, COMMON_PASSWORDS.size)) }
+            if (words.size > 1 && candidate in words) guesses = minOf(guesses, words.size)
+            if (guesses == Int.MAX_VALUE) continue
+            val changed = lowered.indices.count { lowered[it] != candidate[it] }
+            val cost = log2(guesses.toDouble()) + caseBits(token) + changed
+            if (best == null || cost < best) best = cost
         }
         return best
+    }
+
+    private fun translated(text: String, table: Map<Char, Char>): String = buildString(text.length) {
+        for (char in text) append(table[char] ?: char)
     }
 
     private fun sequenceCost(token: IntArray): Double? {

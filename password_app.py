@@ -34,6 +34,7 @@ import system_logins
 import random_password_generator as generator
 from theme import app_stylesheet, high_contrast_active
 import vault_sync
+import wifi_sync
 from browser_bridge import (
     BridgeServer,
     BrowserSession,
@@ -580,8 +581,10 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, CodesPage, Setting
             except OSError:
                 pass
         if unlocking or rekeyed:
-            # A new key (a passphrase change) means a new sync key: start again with it.
+            # A new key (a passphrase change) means a new sync key: start again with it, and keep
+            # no copy from another device that only the old passphrase opens.
             self._stop_wifi_sync()
+            wifi_sync.drop_other_key_copies(material)
             self._start_wifi_sync()
         if unlocking:
             self._schedule_folder_sync()
@@ -695,6 +698,7 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, CodesPage, Setting
         self._latest_release: UpdateResult | None = None
         self._clipboard_generation = 0
         self._clipboard_value = ""
+        self._clipboard_arrives_by = 0.0
         self._clipboard_clear_source = 0
         self._last_activity = time.monotonic()
         self._auto_lock_source = 0
@@ -1085,6 +1089,9 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, CodesPage, Setting
         try:
             clipboard = self.gtk.Clipboard.get(self.gdk.SELECTION_CLIPBOARD)
             current = clipboard.wait_for_text()
+            while current != expected and time.monotonic() < self._clipboard_arrives_by:
+                time.sleep(0.01)
+                current = clipboard.wait_for_text()
         except Exception:
             clipboard, current = None, read_xclip()
         if current != expected:
@@ -1999,6 +2006,9 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, CodesPage, Setting
                     reply = self.answer_passkey_request(request)
                 else:
                     reply = self.answer_browser_request(request)
+                if not reply["ok"] and not self._browser_waits():
+                    self.status.set_text(_("The browser stopped waiting, so nothing was saved or filled. "
+                                           "Try again in the browser."))
             finally:
                 self._browser_requests -= 1
                 done.set()
@@ -2007,6 +2017,25 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, CodesPage, Setting
         GLib.idle_add(run)
         done.wait()
         return reply
+
+    def _browser_waits(self) -> bool:
+        """Whether whoever sent the request that is open now still waits for the answer."""
+        return all(bridge.waiting() for bridge in (self._browser_bridge, self._safari_bridge) if bridge is not None)
+
+    def _run_while_browser_waits(self, dialog) -> int:
+        """Run a browser request's window. It closes by itself when nobody waits for the answer any more."""
+        from gi.repository import GLib
+
+        def check() -> bool:
+            if not self._browser_waits():
+                dialog.response(self.gtk.ResponseType.CANCEL)
+            return True
+
+        timer = GLib.timeout_add(500, check)
+        try:
+            return dialog.run()
+        finally:
+            GLib.source_remove(timer)
 
     def answer_browser_request(self, origin: str) -> dict:
         """Ask the user to approve one login for [origin]. Runs on the GTK main loop.
@@ -2080,7 +2109,8 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, CodesPage, Setting
             if self.section == "dashboard":
                 self._refresh_dashboard()
         session.start()
-        return None, True
+        # The browser waits 2 minutes, and the passphrase may have come later.
+        return (None if self._browser_waits() else {"ok": False, "error": "timed_out"}), True
 
     def answer_passkey_request(self, request: PasskeyRequest | SystemPasskeyRequest) -> dict:
         """Create a passkey or sign in with one for a browser page. Runs on the GTK main loop.
@@ -2143,10 +2173,18 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, CodesPage, Setting
         import passkey_requests
         from passkey_signing import PasskeyError
 
-        if passkey_requests.already_saved(self.saved, create):
-            self.status.set_text(_("This vault already has a passkey for that account on {site}.").format(site=create.rp_id))
-            return {"ok": False, "error": "passkey_exists"}
         account = create.user_name or create.user_display_name or _("no account name")
+        if passkey_requests.already_saved(self.saved, create):
+            # The website learns this only if the user agrees; "cancelled" says nothing about the vault.
+            known = _("This vault already has a passkey for that account on {site}.").format(site=create.rp_id)
+            confirmed = system is not None and self._confirmed_for_system(
+                verified, _("save a passkey for {site}").format(site=create.rp_id))
+            if not confirmed and not self._approve_passkey(
+                _("Passkey already saved"), origin, account, known, _("Tell the website"),
+            ):
+                return {"ok": False, "error": "cancelled"}
+            self.status.set_text(known)
+            return {"ok": False, "error": "passkey_exists"}
         try:
             passkey = passkey_requests.new_passkey(create)
             target = passkey_requests.save_target(self.saved, passkey)
@@ -2162,6 +2200,9 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, CodesPage, Setting
             _("Create a passkey"), origin, account, where, _("Create passkey"),
         ):
             return {"ok": False, "error": "cancelled"}
+        if not self._browser_waits():
+            # The website would never get this passkey, so saving it would only mislead.
+            return {"ok": False, "error": "timed_out"}
         try:
             items, name = passkey_requests.with_passkey(self.saved, passkey)
             if system is not None:
@@ -2278,7 +2319,7 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, CodesPage, Setting
         content.pack_start(explanation, False, False, 0)
         dialog.show_all()
         (selector or approve).grab_focus()
-        response = dialog.run()
+        response = self._run_while_browser_waits(dialog)
         index = selector.get_active() if selector is not None else 0
         dialog.destroy()
         if selector is None:
@@ -2334,7 +2375,7 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, CodesPage, Setting
         content.pack_start(session, False, False, 0)
         dialog.show_all()
         selector.grab_focus()
-        response = dialog.run()
+        response = self._run_while_browser_waits(dialog)
         index = selector.get_active()
         dialog.destroy()
         if response != gtk.ResponseType.OK or not 0 <= index < len(candidates):
@@ -2414,6 +2455,8 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, CodesPage, Setting
             copied = generator.copy_with_windows(text)
         if not copied and copy_with_xclip(text):
             copied = True
+            # xclip returns before the text is on the clipboard. Locking just then has to wait for it.
+            self._clipboard_arrives_by = time.monotonic() + 1
         if not copied:
             try:
                 clipboard = self.gtk.Clipboard.get(self.gdk.SELECTION_CLIPBOARD)

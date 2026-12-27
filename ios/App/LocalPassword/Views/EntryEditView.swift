@@ -5,7 +5,8 @@ import SwiftUI
 struct EntryEditView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    let original: SavedPassword?
+    /// The login as the form opened with it. A sync can change the saved one while the form is open.
+    @State private var original: SavedPassword?
     /// Called with the saved name, which an edit may have changed.
     var onSaved: (String) -> Void = { _ in }
     @State private var draft: SavedPassword
@@ -15,7 +16,7 @@ struct EntryEditView: View {
     @State private var error: String?
 
     init(original: SavedPassword?, onSaved: @escaping (String) -> Void = { _ in }) {
-        self.original = original
+        _original = State(initialValue: original)
         self.onSaved = onSaved
         _draft = State(initialValue: original ?? SavedPassword(name: "", password: ""))
         _twoStepKey = State(initialValue: original.map(Totp.text) ?? "")
@@ -134,7 +135,7 @@ struct EntryEditView: View {
             if let original {
                 // Only a changed key is checked, so an unreadable one can be kept while editing other fields.
                 let changedKey = twoStepKey == Totp.text(original) ? nil : twoStepKey
-                try model.update(previousName: original.name, with: draft, twoStepKey: changedKey)
+                try model.update(original, with: draft, twoStepKey: changedKey)
             } else {
                 try model.add(try Totp.withKey(draft, setupKey: twoStepKey))
             }

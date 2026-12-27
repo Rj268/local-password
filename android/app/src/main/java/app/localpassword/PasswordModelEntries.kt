@@ -57,25 +57,21 @@ fun PasswordModel.copyPrevious(secret: String) {
 
 fun PasswordModel.restorePrevious(index: Int) {
     val item = historyFor ?: return
-    val currentOpen = opened ?: return
-    val current = currentOpen.items.firstOrNull { it.name == item.name } ?: run {
-        error = text(R.string.that_saved_password_is_gone)
-        historyFor = null
-        return
-    }
+    if (opened == null) return
     historyFor = null
     viewModelScope.launch {
         busy = true
         error = ""
         try {
             val next = writer.update { items ->
-                val latest = VaultWriter.entryNamed(items, current.name)
-                if (latest.history != current.history) {
+                val latest = VaultWriter.entryNamed(items, item.name)
+                // [index] is a row of the list shown, which a sync may have changed since.
+                if (latest.history != item.history) {
                     throw VaultException(text(R.string.that_saved_password_changed_open_previous))
                 }
                 Vault.restoreEntryPassword(items, latest, index)
             } ?: return@launch
-            val restored = next.first { it.name == current.name }
+            val restored = next.first { it.name == item.name }
             revealed = restored.name
             copy(restored.password)
             status = text(R.string.restored_the_previous_password_for_and, restored.name)
@@ -151,35 +147,8 @@ fun PasswordModel.saveEdit(updated: SavedPassword) {
         busy = true
         error = ""
         try {
-            var stamped = previous
-            writer.update { items ->
-                val latest = VaultWriter.entryNamed(items, previous.name)
-                val now = Vault.utcNow()
-                val base = Totp.withKey(
-                    latest.copy(
-                        name = updated.name,
-                        username = updated.username,
-                        url = updated.url,
-                        notes = updated.notes,
-                        category = updated.category,
-                        favorite = updated.favorite,
-                        archived = updated.archived,
-                        created = latest.created.ifEmpty { now }
-                    ),
-                    Totp.text(updated)
-                )
-                stamped = if (updated.password != latest.password) {
-                    Vault.withChangedPassword(base, updated.password)
-                } else {
-                    Vault.normalizeEntry(base.copy(modified = now))
-                }
-                if (stamped.name != previous.name &&
-                    items.any { it.name != previous.name && Vault.nameKey(it.name) == Vault.nameKey(stamped.name) }
-                ) {
-                    throw VaultException(text(R.string.another_saved_password_already_uses_that))
-                }
-                listOf(stamped) + items.filter { it.name != previous.name }
-            } ?: return@launch
+            val next = writer.update { items -> Vault.editEntry(items, previous, updated) } ?: return@launch
+            val stamped = next.first()
             if (selectedEntryName == previous.name) selectedEntryName = stamped.name
             if (revealed == previous.name) revealed = stamped.name
             editing = null

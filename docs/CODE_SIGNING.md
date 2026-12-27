@@ -23,7 +23,11 @@ who signs the Windows files.
 ## What gets signed
 
 - Only files built by this repository's GitHub Actions workflows from a
-  release tag on `main`. Nothing built on a personal computer is signed.
+  release tag on `main`, or from `main` itself when a maintainer starts a build
+  by hand. Nothing built on a personal computer is signed. The workflows refuse
+  a tag that is not on `main`; since a tag brings its own copy of the Mac
+  workflows, [the settings below](#5-protect-the-release-tags) are what stops
+  someone else's tag.
 - Windows: `LocalPassword.exe` inside `LocalPassword-windows.zip`, and the
   browser native host once it ships in a release.
 - macOS: the app bundle inside each DMG, then the DMG, notarized by Apple.
@@ -77,7 +81,10 @@ folder named after it.
 
 In the repository, open **Settings → Environments → New environment**, name it
 `macos-release`, set **Deployment branches and tags** to **Selected branches
-and tags**, and add the branch `main` and the tag pattern `v*`. Then add these
+and tags**, and add the branch `main` and the tag pattern `v*`. Tick **Required
+reviewers**, add yourself and save: a run then waits for your approval on its
+page before it can read the secrets. Approve only a tag you pushed. (Leave
+**Prevent self-review** off if you are the only maintainer.) Then add these
 environment secrets:
 
 | Secret | Value |
@@ -91,7 +98,17 @@ environment secrets:
 Then delete the `.p12` and `.p8` files from your Downloads, or keep them only
 in an encrypted backup.
 
-### 5. Try it
+### 5. Protect the release tags
+
+Pushing a `v*` tag starts the builds that sign. Make sure only you can do that:
+open **Settings → Rules → Rulesets → New ruleset → New tag ruleset**, name it
+`Release tags`, set **Enforcement status** to **Active**, add **Repository
+admin** to the **Bypass list**, choose **Add target → Include by pattern** with
+`v*`, and tick **Restrict creations**, **Restrict updates** and **Restrict
+deletions**. Apps, tokens and people with write access can then no longer create
+or move a release tag.
+
+### 6. Try it
 
 Run **Actions → Build macOS DMGs → Run workflow** on `main`. The log says
 "Signing with the Developer ID certificate of team …", and the build fails if
@@ -100,7 +117,7 @@ Apple does not accept the disk image. A downloaded DMG then opens without the
 steps, and `packaging/macos/load_certificate.sh` puts the certificate in a
 throwaway keychain that the job deletes when it ends.
 
-### 6. The AutoFill provisioning profiles
+### 7. The AutoFill provisioning profiles
 
 The Mac app's AutoFill extension (passkeys and logins in Safari and other Mac
 apps) uses a restricted entitlement, so Apple requires a provisioning profile

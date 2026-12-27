@@ -159,7 +159,7 @@ class RecoveryWordsWindowTests(unittest.TestCase):
 
     def test_edit_opens_the_recovery_words_window(self) -> None:
         item = SavedPassword("Wallet", "abandon ability", extras=dict(WORDS))
-        self.window.vault_key = b"k"
+        self.window.vault_key = vault_store.VaultKey(b"k", b"", 0, 0, 0)
         self.window.saved = [item]
         with patch.object(self.window, "_edit_words_dialog", return_value=None) as words, patch.object(
             self.window, "_edit_entry_dialog"
@@ -169,7 +169,7 @@ class RecoveryWordsWindowTests(unittest.TestCase):
         login.assert_not_called()
 
     def test_check_breaches_never_sends_recovery_words(self) -> None:
-        self.window.vault_key = b"k"
+        self.window.vault_key = vault_store.VaultKey(b"k", b"", 0, 0, 0)
         self.window.saved = [
             SavedPassword("Wallet", "abandon ability", extras=dict(WORDS)),
             SavedPassword("Mail", "secret"),

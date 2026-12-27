@@ -186,8 +186,8 @@ def find(items: list[SavedPassword], rp_id: str, credential_id: str) -> Match | 
 
 
 def already_saved(items: list[SavedPassword], request: Create) -> bool:
-    """True when the vault already has a passkey the website listed as one it knows."""
-    return any(passkey["credential_id"] in request.excluded
+    """True when the vault already has a passkey for this website that the website listed as one it knows."""
+    return any(passkey["rp_id"] == request.rp_id and passkey["credential_id"] in request.excluded
                for item in _active(items) for passkey in passkeys.passkeys_of(item.extras))
 
 

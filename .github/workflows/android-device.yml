@@ -24,15 +24,26 @@ concurrency:
   group: android-device-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  API_LEVEL: '35'
-  SYSTEM_IMAGE: 'system-images;android-35;google_apis;x86_64'
-
 jobs:
   emulator:
-    name: Emulator (API 35)
+    name: Emulator (API ${{ matrix.api }})
     runs-on: ubuntu-24.04
     timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - api: '35'
+            image: google_apis
+          # Without Google Play services: Android 11 cannot switch its flag syncing off (see below).
+          - api: '30'
+            image: default
+          - api: '26'
+            image: default
+    env:
+      API_LEVEL: ${{ matrix.api }}
+      IMAGE_KIND: ${{ matrix.image }}
+      SYSTEM_IMAGE: system-images;android-${{ matrix.api }};${{ matrix.image }};x86_64
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -55,7 +66,7 @@ jobs:
       - name: Install the SDK pieces and the emulator image
         run: |
           # Downloads sometimes arrive cut short ("unknown archive"), so try up to three times.
-          image_dir="$ANDROID_HOME/system-images/android-$API_LEVEL/google_apis/x86_64"
+          image_dir="$ANDROID_HOME/system-images/android-$API_LEVEL/$IMAGE_KIND/x86_64"
           for attempt in 1 2 3; do
             if yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
                 "platforms;android-37.1" "build-tools;37.0.0" "platform-tools" "emulator" "$SYSTEM_IMAGE" > /dev/null \
@@ -124,11 +135,11 @@ jobs:
           # Right after boot, Google Play services keeps pushing feature flags to the system. Each
           # push can restart Android's autofill manager, which ends every open autofill session, so
           # a fill the tests are halfway through is lost. Android's own test suites switch that
-          # syncing off the same way.
-          "$adb" shell device_config set_sync_disabled_for_tests persistent
+          # syncing off the same way. Older versions have no such switch.
+          "$adb" shell device_config set_sync_disabled_for_tests persistent || true
           echo "Flag syncing: $("$adb" shell device_config get_sync_disabled_for_tests | tr -d '\r')"
           # Autofill's own log, so a lost session shows why in the kept logcat.
-          "$adb" shell cmd autofill set log_level verbose
+          "$adb" shell cmd autofill set log_level verbose || true
       - name: Device tests (without fingerprint confirmation)
         timeout-minutes: 30
         working-directory: android
@@ -161,12 +172,14 @@ jobs:
           "$tools/apksigner" sign --ks "$RUNNER_TEMP/throwaway.jks" --ks-pass pass:throwaway \
             --out "$RUNNER_TEMP/release-check.apk" "$RUNNER_TEMP/aligned.apk"
           "$adb" install -r "$RUNNER_TEMP/release-check.apk"
-          "$adb" logcat -c
           "$adb" shell am start -W -n app.localpassword/.MainActivity
           sleep 10
           "$adb" shell pidof app.localpassword || { "$adb" logcat -d -b crash; exit 1; }
-          if "$adb" logcat -d -b crash | grep -q "app.localpassword"; then
-            "$adb" logcat -d -b crash
+          # The whole name, so a crash of the test install (app.localpassword.reviewtest) does not
+          # count. The log is not cleared first: Android 8 often refuses that.
+          "$adb" logcat -d -b crash > "$RUNNER_TEMP/crash.log"
+          if grep -qE "Process: app\.localpassword,|>>> app\.localpassword <<<" "$RUNNER_TEMP/crash.log"; then
+            cat "$RUNNER_TEMP/crash.log"
             exit 1
           fi
           echo "The R8-shrunk release APK installed and started without a crash." >> "$GITHUB_STEP_SUMMARY"
@@ -174,7 +187,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: android-device-reports
+          name: android-device-reports-${{ matrix.api }}
           path: |
             android/app/build/reports/androidTests/
             android/app/build/outputs/androidTest-results/

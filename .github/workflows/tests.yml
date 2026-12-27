@@ -228,6 +228,9 @@ jobs:
           export PKG_CONFIG_PATH="$(brew --prefix libffi)/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
           "$RUNNER_TEMP/venv/bin/python" -m pip install --require-hashes -r packaging/macos/build-requirements.txt
       - name: Desktop tests with isolated data
+        env:
+          # GUI tests skip without DISPLAY; GTK's macOS backend ignores its value.
+          DISPLAY: macos
         run: |
           export HOME="$RUNNER_TEMP/home"
           export XDG_DATA_HOME="$RUNNER_TEMP/data"
@@ -238,7 +241,7 @@ jobs:
     name: iPhone vault core and app (Swift)
     # Same image as the TestFlight upload: App Store Connect only accepts apps built with Xcode 26 or later.
     runs-on: macos-26
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -286,35 +289,56 @@ jobs:
       - name: Archive for the iPhone the way the TestFlight upload does
         # No Apple key or certificate here: it proves the archive needs none and keeps its entitlements.
         run: bash ios/App/archive.sh "$RUNNER_TEMP/LocalPassword.xcarchive" 1
-      - name: Start the app in a Simulator and take a screenshot
+      - name: Build the tests that run in the Simulator
+        # Before the Simulator starts: next to it these builds take three times as long. Release builds,
+        # because creating and unlocking a vault runs scrypt at 128 MiB. LocalPasswordTests sees the
+        # app's internals, so its build is kept apart from the one the walkthroughs use.
         run: |
           set -euo pipefail
           device=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for r, v in d.items() if 'iOS' in r for x in v if x['name'].startswith('iPhone')))")
           echo "IOS_DEVICE=$device" >> "$GITHUB_ENV"
-          xcrun simctl boot "$device"
-          xcrun simctl bootstatus "$device" -b
-          xcrun simctl install "$device" build/ios/Build/Products/Debug-iphonesimulator/LocalPassword.app
-          xcrun simctl launch "$device" app.localpassword
+          build() {
+            xcodebuild build-for-testing -project ios/App/LocalPassword.xcodeproj -scheme "$1" -configuration Release \
+              -destination "platform=iOS Simulator,id=$device" -derivedDataPath "$2" \
+              ENABLE_TESTABILITY="$3" ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO
+          }
+          build LocalPasswordTests build/ios-unit YES
+          build LocalPassword build/ios-test NO
+      - name: Start the app in a Simulator and take a screenshot
+        run: |
+          set -euo pipefail
+          xcrun simctl boot "$IOS_DEVICE"
+          xcrun simctl bootstatus "$IOS_DEVICE" -b
+          xcrun simctl install "$IOS_DEVICE" build/ios/Build/Products/Debug-iphonesimulator/LocalPassword.app
+          xcrun simctl launch "$IOS_DEVICE" app.localpassword
           sleep 10
           mkdir -p build/ios-screens
-          xcrun simctl io "$device" screenshot build/ios-screens/welcome.png
+          xcrun simctl io "$IOS_DEVICE" screenshot build/ios-screens/welcome.png
           # The app must still be running: a crash at start would leave the home screen.
           # Read the whole list first: with pipefail, `| grep -q` can stop reading early and
           # fail the step with SIGPIPE (exit 141) even when the app is running.
-          running=$(xcrun simctl spawn "$device" launchctl list)
+          running=$(xcrun simctl spawn "$IOS_DEVICE" launchctl list)
           grep -q "app.localpassword" <<<"$running"
-      - name: Walk through the app (UI test with screenshots)
-        # Release build: creating and unlocking a vault runs scrypt at 128 MiB.
+      - name: Test the app's own code in the Simulator
+        # These tests run inside the app and see its internals, and the AutoFill extension's.
         run: |
           set -euo pipefail
           xcrun simctl uninstall "$IOS_DEVICE" app.localpassword
-          TEST_RUNNER_SCREENSHOT_DIR="$PWD/build/ios-screens/walkthrough" xcodebuild test \
+          TEST_RUNNER_SCREENSHOT_DIR="$PWD/build/ios-screens/autofill" xcodebuild test-without-building \
+            -project ios/App/LocalPassword.xcodeproj -scheme LocalPasswordTests -configuration Release \
+            -destination "platform=iOS Simulator,id=$IOS_DEVICE" -derivedDataPath build/ios-unit \
+            -resultBundlePath build/ios-unit/Tests.xcresult CODE_SIGNING_ALLOWED=NO
+      - name: Walk through the app (UI test with screenshots)
+        run: |
+          set -euo pipefail
+          xcrun simctl uninstall "$IOS_DEVICE" app.localpassword
+          TEST_RUNNER_SCREENSHOT_DIR="$PWD/build/ios-screens/walkthrough" xcodebuild test-without-building \
             -project ios/App/LocalPassword.xcodeproj -scheme LocalPassword -configuration Release \
             -destination "platform=iOS Simulator,id=$IOS_DEVICE" -derivedDataPath build/ios-test \
             -resultBundlePath build/ios-test/Walkthrough.xcresult CODE_SIGNING_ALLOWED=NO
           ls build/ios-screens/walkthrough
       - name: Walk through the app again in Spanish
-        # The same test, already built, with the Simulator set to Spanish, to see the translated screens.
+        # The same test with the Simulator set to Spanish, to see the translated screens.
         run: |
           set -euo pipefail
           xcrun simctl uninstall "$IOS_DEVICE" app.localpassword
@@ -325,7 +349,7 @@ jobs:
             -resultBundlePath build/ios-test/Walkthrough-es.xcresult CODE_SIGNING_ALLOWED=NO
           ls build/ios-screens/walkthrough-es
       - name: Walk through the app again in dark mode
-        # The same test, already built, with the Simulator set to dark, to see the dark screens.
+        # The same test with the Simulator set to dark, to see the dark screens.
         run: |
           set -euo pipefail
           xcrun simctl uninstall "$IOS_DEVICE" app.localpassword
@@ -336,11 +360,11 @@ jobs:
             -resultBundlePath build/ios-test/Walkthrough-dark.xcresult CODE_SIGNING_ALLOWED=NO
           xcrun simctl ui "$IOS_DEVICE" appearance light
           ls build/ios-screens/walkthrough-dark
-      - name: Show small copies of the walkthrough screenshots in the log
+      - name: Show small copies of the screenshots in the log
         if: always()
         run: |
           shopt -s nullglob
-          for f in build/ios-screens/walkthrough/*.png build/ios-screens/walkthrough-es/*.png build/ios-screens/walkthrough-dark/*.png; do
+          for f in build/ios-screens/{autofill,walkthrough,walkthrough-es,walkthrough-dark}/*.png; do
             name="$(basename "$(dirname "$f")")-$(basename "$f" .png)"
             sips -s format jpeg -s formatOptions 40 -Z 360 "$f" --out "/tmp/$name.jpg" >/dev/null
             echo "SHOT $name $(base64 -i "/tmp/$name.jpg" | tr -d '\n')"
@@ -399,6 +423,9 @@ jobs:
           (cd dist/windows && sha256sum LocalPassword-windows.zip > SHA256SUMS-windows.txt)
           # Which MSYS2 packages (GTK, Python, OpenSSL, ...) this ZIP bundles.
           pacman -Q > dist/windows/toolchain-versions.txt
+      - name: "The ZIP: install it as people do, check what Windows lists, and check an uninstall keeps the vault"
+        shell: pwsh
+        run: packaging/windows/test_install.ps1
       - name: "Microsoft Store package: install it, start browser fill, and check an uninstall keeps the vault"
         shell: pwsh
         run: packaging/windows/msix/test_msix.ps1

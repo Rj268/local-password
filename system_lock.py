@@ -118,7 +118,11 @@ def _windows_screen_locked() -> bool:
 
 
 class _LinuxScreenSaver:
-    """Asks the desktop's screen saver over D-Bus; gives up for good when there is none."""
+    """Asks the desktop's screen saver over D-Bus.
+
+    A service that is missing or slow to answer is asked again the next time: it may start
+    later, and a computer that is busy locking its screen can answer late.
+    """
 
     SERVICES = (
         ("org.gnome.ScreenSaver", "/org/gnome/ScreenSaver", "org.gnome.ScreenSaver"),
@@ -127,7 +131,7 @@ class _LinuxScreenSaver:
 
     def __init__(self) -> None:
         self._bus: Any = None
-        self._services = list(self.SERVICES)
+        self._services: tuple[tuple[str, str, str], ...] = self.SERVICES
 
     def locked(self) -> bool:
         try:
@@ -138,15 +142,13 @@ class _LinuxScreenSaver:
             try:
                 self._bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
             except Exception:
-                self._services = []
+                self._services = ()  # No session bus: this computer has nothing to ask.
                 return False
-        for service in list(self._services):
-            name, path, interface = service
+        for name, path, interface in self._services:
             try:
                 reply = self._bus.call_sync(name, path, interface, "GetActive", None, None,
                                             Gio.DBusCallFlags.NO_AUTO_START, 300, None)
             except Exception:
-                self._services.remove(service)
                 continue
             return bool(reply.unpack()[0])
         return False

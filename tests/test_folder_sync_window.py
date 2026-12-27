@@ -14,7 +14,7 @@ from unittest.mock import patch
 import folder_sync as sync
 import password_app
 from tests.test_folder_sync import Device
-from vault_model import SavedPassword
+from vault_model import SavedPassword, with_changed_password
 
 FAST_N = 2**14
 PASSPHRASE = "correct horse battery"
@@ -104,6 +104,24 @@ class FolderSyncWindowTests(unittest.TestCase):
         self.assertEqual(sorted(self.stored("laptop")), ["Mail"])
         self.assertIn("removed 1", laptop.folder_status.get_text())
 
+    def test_a_login_removed_there_and_changed_here_is_kept_and_both_windows_say_so(self) -> None:
+        self.start_syncing("laptop", "desktop")
+        laptop, desktop = self.windows["laptop"], self.windows["desktop"]
+        with self.on("desktop"):
+            desktop.saved = [with_changed_password(item, "New-Bank-Value-42!") if item.name == "Bank" else item
+                             for item in desktop.saved]
+            desktop._commit_vault(desktop.saved)
+        with self.on("laptop"), patch.object(laptop, "_confirm_remove", return_value=True):
+            laptop.on_remove("Bank")
+        self.sync("laptop")
+        for window, name in ((desktop, "desktop"), (laptop, "laptop")):
+            self.sync(name)
+            self.assertEqual(self.stored(name)["Bank"].password, "New-Bank-Value-42!")
+            self.assertIn("1 entry removed on one device was changed on another, so it was kept.",
+                          window.folder_status.get_text())
+        self.sync("desktop")
+        self.assertNotIn("so it was kept", desktop.folder_status.get_text())
+
     def test_settings_live_beside_the_vault_and_survive_a_restart(self) -> None:
         self.start_syncing("laptop")
         with self.on("laptop"):
@@ -177,6 +195,82 @@ class FolderSyncWindowTests(unittest.TestCase):
         self.assertEqual(len(list(self.folder.glob("*.lpsync"))), 2, "the old-key file was replaced, not left behind")
         phone.sync(30)
         self.assertEqual(phone.names(), ["Bank", "Mail", "Router"])
+
+    def change_passphrase(self, name: str) -> password_app.PasswordWindow:
+        window = self.windows[name]
+        with self.on(name), patch.object(
+            window, "_prompt_passphrase", side_effect=[PASSPHRASE, OTHER_PASSPHRASE]
+        ), patch.object(window, "_confirm_recovery_key", return_value=True):
+            window.on_change_passphrase()
+        return window
+
+    def test_a_login_removed_before_a_passphrase_change_stays_removed(self) -> None:
+        self.start_syncing("laptop", "desktop")
+        self.sync("laptop")
+        laptop, desktop = self.windows["laptop"], self.windows["desktop"]
+        with self.on("laptop"), patch.object(laptop, "_confirm_remove", return_value=True):
+            laptop.on_remove("Bank")
+        self.sync("laptop")
+        # The desktop has not synced since. The passphrase changes, and the desktop takes it over.
+        self.change_passphrase("laptop")
+        device = laptop.folder_settings.device
+        blob = (self.folder / sync.file_name(device)).read_bytes()
+        self.assertIsNone(sync.same_key_bytes(blob, self.material), "the old key no longer opens this computer's file")
+        self.assertIn("the old passphrase still opens each other device's file", laptop.sync_status.get_text())
+        self.sync("laptop")
+        self.assertEqual(laptop.folder_settings.device, device)
+        self.sync("desktop")
+        self.assertIn("1 device uses a different passphrase", desktop.folder_status.get_text())
+        confirm = patch.object(self.gtk.MessageDialog, "run", return_value=self.gtk.ResponseType.OK)
+        with self.on("desktop"), patch.object(desktop, "_prompt_passphrase", return_value=OTHER_PASSPHRASE), confirm:
+            desktop.on_join_other_device()
+        self.sync("laptop")
+        for window in (laptop, desktop):
+            self.assertEqual([item.name for item in window.saved], ["Mail"])
+            self.assertNotIn("different passphrase", window.folder_status.get_text())
+
+    def test_manage_devices_removes_a_file_only_the_old_passphrase_opens(self) -> None:
+        self.start_syncing("laptop", "desktop")
+        self.sync("laptop")
+        laptop = self.change_passphrase("laptop")
+        self.sync("laptop")
+        lost = self.windows["desktop"].folder_settings.device
+        self.assertEqual(laptop.folder_outcome.locked, (lost,))
+        title = laptop.device_title(lost, "")
+        seen: dict[str, list[str]] = {}
+
+        def widgets(widget, kind) -> list:
+            found = [widget] if isinstance(widget, kind) else []
+            if isinstance(widget, self.gtk.Container):
+                for child in widget.get_children():
+                    found.extend(widgets(child, kind))
+            return found
+
+        def run(dialog):
+            content = dialog.get_content_area()
+            seen["before"] = [label.get_text() for label in widgets(content, self.gtk.Label)]
+            remove = [button for button in widgets(content, self.gtk.Button) if button.get_label() == "Remove"]
+            self.assertEqual(len(remove), 1)
+            remove[0].clicked()
+            seen["after"] = [label.get_text() for label in widgets(content, self.gtk.Label)]
+            return self.gtk.ResponseType.CLOSE
+
+        with self.on("laptop"), patch.object(self.gtk.Dialog, "run", run), patch.object(
+            self.gtk.MessageDialog, "run", return_value=self.gtk.ResponseType.OK
+        ):
+            laptop.on_manage_devices()
+        self.assertIn(title, seen["before"])
+        self.assertIn("Uses another passphrase, so its passwords are not read.", seen["before"])
+        self.assertNotIn(title, seen["after"])
+        self.assertTrue(any("no longer in the sync folder" in text for text in seen["after"]))
+        self.assertEqual(
+            [path.name for path in self.folder.iterdir()], [sync.file_name(laptop.folder_settings.device)]
+        )
+        self.assertNotIn("different passphrase", laptop.folder_status.get_text())
+        # A device still in use writes its file again, and keeps its logins.
+        self.sync("desktop")
+        self.assertTrue((self.folder / sync.file_name(lost)).exists())
+        self.assertEqual(sorted(self.stored("desktop")), ["Bank", "Mail"])
 
     def test_a_computer_with_no_vault_joins_the_other_devices(self) -> None:
         self.start_syncing("laptop", "desktop")

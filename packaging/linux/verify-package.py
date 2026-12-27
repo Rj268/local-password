@@ -31,13 +31,15 @@ expected.update('usr/share/local-password/' + name for name in (
     'vault_health.py', 'breach_check.py', 'update_check.py', 'crash_log.py', 'activity_log.py', 'vault_checkup.py', 'store_package.py', 'totp.py', 'sign_in.py', 'website_codes.py', 'recovery_words.py', 'passkeys.py', 'passkey_signing.py', 'passkey_sites.py', 'passkey_requests.py', 'browser_bridge.py', 'macos_objc.py', 'system_logins.py', 'app_transfer.py', 'credential_exchange.py', 'desktop_biometrics.py', 'system_lock.py', 'browser_native.py', 'browser_setup.py',
     'i18n.py', 'theme.py',
     'eff_large_wordlist.txt', 'eff_large_wordlist.LICENSE.txt',
+    'common_words.txt', 'common_words.LICENSE.txt',
     'public_suffixes.txt', 'public_suffixes.LICENSE.txt',
     'local-password.svg', 'local-password.png'))
 expected.update('usr/share/local-password/' + path.relative_to(root).as_posix()
                 for path in root.glob('locale/*/LC_MESSAGES/local-password.mo'))
 assert any('/locale/es/' in name for name in expected), 'Spanish translation missing from the checkout'
 expected.update('usr/share/doc/local-password/' + name for name in (
-    'eff_large_wordlist.LICENSE.txt', 'public_suffixes.LICENSE.txt', 'PRIVACY.md', 'SECURITY.md',
+    'eff_large_wordlist.LICENSE.txt', 'common_words.LICENSE.txt', 'public_suffixes.LICENSE.txt', 'PRIVACY.md',
+    'SECURITY.md',
     'USER_GUIDE.md', 'copyright', 'changelog.gz'))
 expected.update({
     'usr/share/man/man1/local-password.1.gz', 'usr/share/man/man1/random-password-generator.1.gz',

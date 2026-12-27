@@ -54,10 +54,10 @@ final class TotpTests: XCTestCase {
         let key = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
         var items = [try Totp.withKey(SavedPassword(name: "Mail", password: "pw"), setupKey: key)]
         let edited = SavedPassword(name: "Mail", password: "pw", notes: "work")
-        items = try Edits.update(items, previousName: "Mail", with: edited, now: "2026-12-13T09:00:00Z")
+        items = try Edits.update(items, opened: items[0], with: edited, now: "2026-12-13T09:00:00Z")
         XCTAssertEqual(Totp.text(items[0]), key)
-        items = try Edits.update(items, previousName: "Mail", with: edited, twoStepKey: "", now: "2026-12-13T09:00:00Z")
+        items = try Edits.update(items, opened: items[0], with: edited, twoStepKey: "", now: "2026-12-13T09:00:00Z")
         XCTAssertEqual(Totp.text(items[0]), "")
-        XCTAssertThrowsError(try Edits.update(items, previousName: "Mail", with: edited, twoStepKey: "nope"))
+        XCTAssertThrowsError(try Edits.update(items, opened: items[0], with: edited, twoStepKey: "nope"))
     }
 }

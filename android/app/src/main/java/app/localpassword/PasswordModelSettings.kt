@@ -282,7 +282,6 @@ fun PasswordModel.confirmChangeCurrent(secret: String) {
             opened = fresh
             saved = fresh.items
             unlocked = true
-            changeItems = fresh.items
             askChangeCurrent = false
             askChangeNew = true
         } catch (exc: VaultException) {
@@ -296,7 +295,6 @@ fun PasswordModel.confirmChangeCurrent(secret: String) {
 fun PasswordModel.cancelChangePassphrase() {
     askChangeCurrent = false
     askChangeNew = false
-    changeItems = null
 }
 
 fun PasswordModel.setCrashDiagnostics(enabled: Boolean) {

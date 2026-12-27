@@ -80,6 +80,8 @@ install -m 0644 \
   "$ROOT/theme.py" \
   "$ROOT/eff_large_wordlist.txt" \
   "$ROOT/eff_large_wordlist.LICENSE.txt" \
+  "$ROOT/common_words.txt" \
+  "$ROOT/common_words.LICENSE.txt" \
   "$ROOT/public_suffixes.txt" \
   "$ROOT/public_suffixes.LICENSE.txt" \
   "$ROOT/packaging/local-password.svg" \
@@ -99,6 +101,8 @@ install -m 0644 "$ROOT/packaging/windows/local-password.png" \
   "$PKG/usr/share/icons/hicolor/256x256/apps/local-password.png"
 install -m 0644 "$ROOT/eff_large_wordlist.LICENSE.txt" \
   "$PKG/usr/share/doc/local-password/eff_large_wordlist.LICENSE.txt"
+install -m 0644 "$ROOT/common_words.LICENSE.txt" \
+  "$PKG/usr/share/doc/local-password/common_words.LICENSE.txt"
 install -m 0644 "$ROOT/public_suffixes.LICENSE.txt" \
   "$PKG/usr/share/doc/local-password/public_suffixes.LICENSE.txt"
 install -m 0644 "$ROOT/PRIVACY.md" "$PKG/usr/share/doc/local-password/PRIVACY.md"
@@ -143,6 +147,18 @@ License: CC-BY-3.0-US
  https://creativecommons.org/licenses/by/3.0/us/
  The EFF does not endorse this project.
 
+Files: usr/share/local-password/common_words.txt
+       usr/share/local-password/common_words.LICENSE.txt
+       usr/share/doc/local-password/common_words.LICENSE.txt
+Copyright: 2012-2016 Dan Wheeler and Dropbox, Inc.
+           zxcvbn-ts
+           the OpenSubtitles contributors and rights holders
+License: MIT and ODC-BY-1.0
+ Words for the strength estimate, merged from zxcvbn (MIT) and
+ @zxcvbn-ts/language-es-es (MIT), whose Spanish words come from OpenSubtitles
+ through OPUS (https://opendatacommons.org/licenses/by/1-0/). The full notice is
+ in /usr/share/doc/local-password/common_words.LICENSE.txt.
+
 Files: usr/share/local-password/public_suffixes.txt
        usr/share/local-password/public_suffixes.LICENSE.txt
        usr/share/doc/local-password/public_suffixes.LICENSE.txt
@@ -167,6 +183,9 @@ cat > "$PKG/usr/share/lintian/overrides/local-password" <<'EOF'
 local-password: package-contains-documentation-outside-usr-share-doc [usr/share/local-password/eff_large_wordlist.txt]
 # CC BY 3.0 attribution travels with the wordlist it covers.
 local-password: package-contains-documentation-outside-usr-share-doc [usr/share/local-password/eff_large_wordlist.LICENSE.txt]
+# The strength estimate reads this word list at run time; its notice travels with it.
+local-password: package-contains-documentation-outside-usr-share-doc [usr/share/local-password/common_words.txt]
+local-password: package-contains-documentation-outside-usr-share-doc [usr/share/local-password/common_words.LICENSE.txt]
 # The passkey site check reads the public suffix list at run time; its MPL-2.0 text travels with it.
 local-password: package-contains-documentation-outside-usr-share-doc [usr/share/local-password/public_suffixes.txt]
 local-password: package-contains-documentation-outside-usr-share-doc [usr/share/local-password/public_suffixes.LICENSE.txt]

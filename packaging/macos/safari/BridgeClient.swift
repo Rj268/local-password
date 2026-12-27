@@ -24,6 +24,8 @@ struct BridgeClient {
     ]
 
     let folder: URL
+    /// Gets the connection once it is open, for a caller that may want to end it early (Connection.stop).
+    var opened: (Connection) -> Void = { _ in }
 
     func fill(origin: String) -> [String: Any] {
         ask(["version": 1, "action": "fill", "origin": origin]) { Self.check($0, origin: origin) }
@@ -39,6 +41,7 @@ struct BridgeClient {
             return Self.failure("app_not_running")
         }
         defer { connection.close() }
+        opened(connection)
         do {
             try connection.setTimeout(seconds: Self.handshakeSeconds)
             try Handshake.answer(connection, key: key)
@@ -154,6 +157,8 @@ enum Handshake {
 /// A Unix stream socket that sends and receives length-prefixed frames.
 final class Connection {
     private let descriptor: Int32
+    private let lock = NSLock()
+    private var closed = false
 
     init(path: String) throws {
         var address = sockaddr_un()
@@ -164,6 +169,10 @@ final class Connection {
         withUnsafeMutableBytes(of: &address.sun_path) { $0.copyBytes(from: bytes) }
         let descriptor = socket(AF_UNIX, SOCK_STREAM, 0)
         guard descriptor >= 0 else { throw BridgeError.unavailable }
+        // A write after the app has closed the connection then fails instead of ending the extension.
+        // Set first: macOS refuses it once the other side has left.
+        var on: Int32 = 1
+        setsockopt(descriptor, SOL_SOCKET, SO_NOSIGPIPE, &on, socklen_t(MemoryLayout<Int32>.size))
         let connected = withUnsafePointer(to: &address) {
             $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
                 connect(descriptor, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
@@ -173,13 +182,23 @@ final class Connection {
             Darwin.close(descriptor)
             throw BridgeError.unavailable
         }
-        var on: Int32 = 1
-        setsockopt(descriptor, SOL_SOCKET, SO_NOSIGPIPE, &on, socklen_t(MemoryLayout<Int32>.size))
         self.descriptor = descriptor
     }
 
     func close() {
+        lock.lock()
+        defer { lock.unlock() }
+        guard !closed else { return }
+        closed = true
         Darwin.close(descriptor)
+    }
+
+    /// End the connection from another thread: a read that waits there returns, and the app sees that
+    /// nobody waits for its answer any more.
+    func stop() {
+        lock.lock()
+        defer { lock.unlock() }
+        if !closed { shutdown(descriptor, SHUT_RDWR) }
     }
 
     /// Each later read or write gives up after [seconds] without progress.

@@ -74,6 +74,20 @@ class CheckupLogicTests(unittest.TestCase):
             path.write_text("last_copy=yesterday\n", encoding="utf-8")
             self.assertEqual(preferences.load_preferences(path).last_copy, "")
 
+    def test_a_damaged_settings_file_does_not_stop_the_app(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "preferences"
+            for damage in (b"\xff\xfe", b"\0" * 200):
+                path.write_bytes(b"lock_on_open=1\n" + damage + b"\nlast_copy=2026-12-01\n")
+                loaded = preferences.load_preferences(path)
+                self.assertEqual((loaded.lock_on_open, loaded.last_copy), (True, "2026-12-01"), "the other lines still count")
+                path.write_bytes(damage)
+                self.assertEqual(preferences.load_preferences(path), preferences.Preferences())
+                self.assertEqual(preferences.load_appearance_mode(path), preferences.THEME_LIGHT)
+                self.assertFalse(preferences.load_onboarding_done(path))
+            with patch.object(Path, "read_text", side_effect=PermissionError):
+                self.assertEqual(preferences.load_preferences(path), preferences.Preferences())
+
 
 @unittest.skipUnless(os.environ.get("DISPLAY"), "needs a graphical session")
 class DashboardCardTests(unittest.TestCase):

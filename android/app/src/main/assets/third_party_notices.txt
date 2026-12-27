@@ -91,6 +91,61 @@ https://creativecommons.org/licenses/by/3.0/us/
 The file eff_large_wordlist.txt is the unmodified EFF wordlist.
 The Electronic Frontier Foundation does not endorse this project.
 
+MIT License, and Open Data Commons Attribution License 1.0 (ODC-BY 1.0):
+- Common words, used to spot passphrases and passwords that are easy to guess.
+
+Common words for the strength estimate
+
+common_words.txt lists what people often build passwords from, the most common
+first: known passwords, first and last names, places, and everyday English and
+Spanish words. Local Password uses it only to spot passphrases and passwords
+that are easy to guess, and never shows it. It includes crude and offensive
+words, because people use them in passwords.
+
+tools/make_common_words.py makes the file from the two packages below. It takes
+the start of each of their lists, writes the words in lower case without
+accents, leaves out very short and very long ones, and merges the lists rank by
+rank. Neither project endorses Local Password.
+
+1. zxcvbn 4.4.2
+Source: https://github.com/dropbox/zxcvbn
+Passwords published by Mark Burnett, names from the United States census, and
+words from Wikipedia and from American films and television.
+
+Copyright (c) 2012-2016 Dan Wheeler and Dropbox, Inc.
+
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
+LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+2. @zxcvbn-ts/language-es-es 4.1.3, by zxcvbn-ts
+Source: https://github.com/zxcvbn-ts/zxcvbn
+MIT License, with the terms printed above. Its lists come from:
+
+- First and last names: prepared with data taken from the website of the
+  Spanish National Statistics Institute, INE (https://www.ine.es/).
+- Spanish words: OpenSubtitles 2024, from Helsinki-NLP / OPUS
+  (https://opus.nlpl.eu/), under the Open Data Commons Attribution License,
+  ODC-BY 1.0 (https://opendatacommons.org/licenses/by/1-0/). The original data is
+  attributed to the subtitle contributors and rights holders. The package holds
+  a processed derivative (tokenized, counted, normalized and filtered), and this
+  notice must stay with any copy of it.
+
 Mozilla Public License 2.0 (MPL-2.0):
 - Public Suffix List, used to check which website may use which passkey.
 

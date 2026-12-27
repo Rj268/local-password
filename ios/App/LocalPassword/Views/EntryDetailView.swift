@@ -11,7 +11,7 @@ struct EntryDetailView: View {
     @State private var copied: String?
     @State private var error: String?
     @State private var passkeyToDelete: PasskeyChoice?
-    @State private var restoreIndex: Int?
+    @State private var restoring: PasswordRevision?
 
     /// A passkey picked for Delete: its credential and how it is shown.
     struct PasskeyChoice: Identifiable {
@@ -185,7 +185,7 @@ struct EntryDetailView: View {
                             Button("Copy") { copy(revision.password) }
                                 .buttonStyle(.borderless)
                             if !model.isReadOnly {
-                                Button("Use again") { restoreIndex = index }
+                                Button("Use again") { restoring = revision }
                                     .buttonStyle(.borderless)
                             }
                         }
@@ -271,10 +271,10 @@ struct EntryDetailView: View {
                 : "\(choice.label). It is deleted on your other devices too when they sync. Remove the passkey in the website's account settings as well.")
         }
         .confirmationDialog("Use this previous password again?", isPresented: Binding(
-            get: { restoreIndex != nil }, set: { if !$0 { restoreIndex = nil } }
-        ), titleVisibility: .visible, presenting: restoreIndex) { index in
+            get: { restoring != nil }, set: { if !$0 { restoring = nil } }
+        ), titleVisibility: .visible, presenting: restoring) { revision in
             Button("Use again") {
-                do { try model.restorePassword(name: item.name, index: index) } catch { self.error = error.displayText }
+                do { try model.restorePassword(name: item.name, revision) } catch { self.error = error.displayText }
             }
         } message: { _ in
             Text("The current password moves to Previous passwords. Change it on the website too.")

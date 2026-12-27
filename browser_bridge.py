@@ -457,6 +457,7 @@ class BridgeServer:
     def __init__(self, folder: Path, handle, busy: threading.Lock | None = None, *, system: bool = False) -> None:
         self.folder = folder
         self.handle = handle
+        self._caller = None
         self.system = system
         self.address = address(folder)
         self._listener: Listener | None = None
@@ -580,14 +581,27 @@ class BridgeServer:
             if not self._busy.acquire(blocking=False):
                 self._send(connection, {"ok": False, "error": "busy"})
                 return
+            self._caller = connection
             try:
-                try:
-                    reply = check_response(self.handle(request), request)
-                except Exception:
-                    reply = {"ok": False, "error": "request_failed"}
-                self._send(connection, reply)
+                reply = check_response(self.handle(request), request)
+            except Exception:
+                reply = {"ok": False, "error": "request_failed"}
             finally:
+                # Before the answer goes out: whoever gets it may ask again at once.
+                self._caller = None
                 self._busy.release()
+            self._send(connection, reply)
+
+    def waiting(self) -> bool:
+        """Whether the caller of the request now being handled still waits for the answer.
+
+        A caller sends nothing after its request, so anything to read means that it closed the connection.
+        """
+        caller = self._caller
+        try:
+            return caller is None or not caller.poll(0)
+        except (OSError, EOFError):
+            return False
 
     @staticmethod
     def _send(connection, message: dict) -> None:

@@ -116,35 +116,48 @@ public enum Entries {
 
     // MARK: Fields
 
-    public static func cleanName(_ name: String) throws -> String {
+    // The length limits are for what the user types and imports. A login read from a vault passes
+    // anyLength: one field over a limit must not keep the whole vault closed.
+
+    public static func cleanName(_ name: String, anyLength: Bool = false) throws -> String {
         if hasLineBreak(name) { throw VaultError.invalid("The name must be a single line.") }
         let cleaned = words(name).joined(separator: " ")
         if cleaned.isEmpty { throw VaultError.invalid("Name this password so you can recognize it later.") }
-        if cleaned.unicodeScalars.count > 80 { throw VaultError.invalid("The name must be 80 characters or fewer.") }
+        if cleaned.unicodeScalars.count > 80 && !anyLength {
+            throw VaultError.invalid("The name must be 80 characters or fewer.")
+        }
         return cleaned
     }
 
-    public static func cleanUsername(_ value: String) throws -> String {
+    public static func cleanUsername(_ value: String, anyLength: Bool = false) throws -> String {
         let text = trim(value)
-        if text.unicodeScalars.count > 200 { throw VaultError.invalid("The username must be 200 characters or fewer.") }
+        if text.unicodeScalars.count > 200 && !anyLength {
+            throw VaultError.invalid("The username must be 200 characters or fewer.")
+        }
         return text
     }
 
-    public static func cleanUrl(_ value: String) throws -> String {
+    public static func cleanUrl(_ value: String, anyLength: Bool = false) throws -> String {
         let text = trim(value)
-        if text.unicodeScalars.count > 500 { throw VaultError.invalid("The URL must be 500 characters or fewer.") }
+        if text.unicodeScalars.count > 500 && !anyLength {
+            throw VaultError.invalid("The URL must be 500 characters or fewer.")
+        }
         return text
     }
 
-    public static func cleanNotes(_ value: String) throws -> String {
+    public static func cleanNotes(_ value: String, anyLength: Bool = false) throws -> String {
         let text = trim(value.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n"))
-        if text.unicodeScalars.count > 2000 { throw VaultError.invalid("Notes must be 2000 characters or fewer.") }
+        if text.unicodeScalars.count > 2000 && !anyLength {
+            throw VaultError.invalid("Notes must be 2000 characters or fewer.")
+        }
         return text
     }
 
-    public static func cleanCategory(_ value: String) throws -> String {
+    public static func cleanCategory(_ value: String, anyLength: Bool = false) throws -> String {
         let text = words(value).joined(separator: " ")
-        if text.unicodeScalars.count > 40 { throw VaultError.invalid("The category must be 40 characters or fewer.") }
+        if text.unicodeScalars.count > 40 && !anyLength {
+            throw VaultError.invalid("The category must be 40 characters or fewer.")
+        }
         return text
     }
 
@@ -161,20 +174,21 @@ public enum Entries {
         return try passwordLine(item.password)
     }
 
-    public static func normalize(_ item: SavedPassword) throws -> SavedPassword {
+    public static func normalize(_ item: SavedPassword, anyLength: Bool = false) throws -> SavedPassword {
         var result = item
-        result.name = try cleanName(item.name)
+        result.name = try cleanName(item.name, anyLength: anyLength)
         result.password = try storedPassword(item)
-        result.username = try cleanUsername(item.username)
-        result.url = try cleanUrl(item.url)
-        result.notes = try cleanNotes(item.notes)
-        result.category = try cleanCategory(item.category)
+        result.username = try cleanUsername(item.username, anyLength: anyLength)
+        result.url = try cleanUrl(item.url, anyLength: anyLength)
+        result.notes = try cleanNotes(item.notes, anyLength: anyLength)
+        result.category = try cleanCategory(item.category, anyLength: anyLength)
         result.created = trim(item.created)
         result.modified = trim(item.modified)
         result.lastUsed = trim(item.lastUsed)
-        var seen = Set<String>()
+        var seen = Set<ExactText>()
         result.history = item.history.compactMap { revision -> PasswordRevision? in
-            guard let password = try? passwordLine(revision.password), seen.insert(password).inserted else { return nil }
+            guard let password = try? passwordLine(revision.password),
+                  seen.insert(ExactText(password)).inserted else { return nil }
             return PasswordRevision(password: password, replacedAt: trim(revision.replacedAt))
         }
         result.history = Array(result.history.prefix(maxPasswordHistory))
@@ -207,11 +221,11 @@ public enum Entries {
     public static func parse(_ data: Data) throws -> [SavedPassword] {
         let list = try entriesArray(try JSONValue.parse(data))
         var saved: [SavedPassword] = []
-        var used = Set<String>()
+        var used = Set<ExactText>()
         for value in list {
             guard let object = value.objectValue else { throw VaultError.damaged }
             let item = try entry(from: object)
-            if used.insert(item.name).inserted { saved.append(item) }
+            if used.insert(ExactText(item.name)).inserted { saved.append(item) }
         }
         return distinctNames(saved)
     }
@@ -228,7 +242,7 @@ public enum Entries {
         var history: [PasswordRevision] = []
         for row in object["history"]?.arrayValue ?? [] {
             guard let revision = row.objectValue, let old = revision["password"]?.stringValue, !old.isEmpty,
-                  let secret = try? passwordLine(old), !history.contains(where: { $0.password == secret }) else { continue }
+                  let secret = try? passwordLine(old), !history.contains(where: { same($0.password, secret) }) else { continue }
             history.append(PasswordRevision(password: secret, replacedAt: trim(revision["replaced_at"]?.stringValue ?? "")))
             if history.count >= maxPasswordHistory { break }
         }
@@ -237,20 +251,20 @@ public enum Entries {
             category: text("category"), favorite: flag("favorite"), archived: flag("archived"),
             created: text("created"), modified: text("modified"), lastUsed: text("last_used"),
             history: history, extras: object.filter { !knownKeys.contains($0.key) }
-        ))
+        ), anyLength: true)
     }
 
     // MARK: Writing
 
     public static func json(for item: SavedPassword) throws -> [String: JSONValue] {
         var object: [String: JSONValue] = [
-            "name": .string(try cleanName(item.name)),
+            "name": .string(try cleanName(item.name, anyLength: true)),
             "password": .string(try storedPassword(item)),
         ]
-        if !item.username.isEmpty { object["username"] = .string(try cleanUsername(item.username)) }
-        if !item.url.isEmpty { object["url"] = .string(try cleanUrl(item.url)) }
-        if !item.notes.isEmpty { object["notes"] = .string(try cleanNotes(item.notes)) }
-        if !item.category.isEmpty { object["category"] = .string(try cleanCategory(item.category)) }
+        if !item.username.isEmpty { object["username"] = .string(try cleanUsername(item.username, anyLength: true)) }
+        if !item.url.isEmpty { object["url"] = .string(try cleanUrl(item.url, anyLength: true)) }
+        if !item.notes.isEmpty { object["notes"] = .string(try cleanNotes(item.notes, anyLength: true)) }
+        if !item.category.isEmpty { object["category"] = .string(try cleanCategory(item.category, anyLength: true)) }
         if item.favorite { object["favorite"] = .bool(true) }
         if item.archived { object["archived"] = .bool(true) }
         if !item.created.isEmpty { object["created"] = .string(item.created) }
@@ -263,7 +277,7 @@ public enum Entries {
                 return .object(row)
             })
         }
-        for (key, value) in item.extras where !knownKeys.contains(key) && value != .null {
+        for (key, value) in item.extras where !knownKeys.contains(key) {
             object[key] = value
         }
         return object
@@ -283,6 +297,10 @@ public enum Entries {
     }
 
     // MARK: Text helpers
+
+    /// Whether two texts are the same letter by letter. Swift's == also accepts another spelling of
+    /// an accented letter, which is a different password to a website and to the other apps.
+    static func same(_ left: String, _ right: String) -> Bool { ExactText(left) == ExactText(right) }
 
     static func hasLineBreak(_ text: String) -> Bool {
         text.unicodeScalars.contains { $0 == "\n" || $0 == "\r" }

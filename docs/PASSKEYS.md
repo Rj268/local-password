@@ -1,8 +1,8 @@
 # Passkeys (design)
 
-Status: proposal, not built. This document is for review before any code is
-written. It says how Local Password would create and use passkeys while staying
-offline, how passkeys are stored in the vault, and what ships in which release.
+Status: built, except system-wide passkeys on Windows. [Phases](#phases) says
+which release brought what. This document says how Local Password creates and
+uses passkeys while staying offline, and how passkeys are stored in the vault.
 
 ## What stays the same
 
@@ -104,9 +104,10 @@ password, so from 1.38.0:
 
 ### Sync and merge
 
-Folder sync today keeps the newest version of an entry whole. That would lose
-a passkey created on the phone if the desktop edited the same login's password
-a moment later, so passkeys merge on their own (`passkeys.py`, `Passkeys.kt`):
+Folder sync takes each field of a login from the device that changed it last.
+Taking the whole list of passkeys that way would lose one when two devices each
+create a passkey for the login, so passkeys merge one by one (`passkeys.py`,
+`Passkeys.kt`, `Passkeys.swift`):
 
 - The passkeys of a login are the union, by `credential_id`, of every
   version's passkeys, each taken from the best version that has it, with the
@@ -118,16 +119,18 @@ a moment later, so passkeys merge on their own (`passkeys.py`, `Passkeys.kt`):
   still has the passkey. Credential IDs are random, so a record never blocks a
   new passkey. Keeping the records on the login means the sync file's layout
   does not change, and 1.37.0 carries them along as unknown fields.
-- A deleted login still removes all its passkeys, as now. If a login with no
-  password loses its last passkeys to deletions made on different devices,
-  every device drops the login.
+- A deleted login still removes all its passkeys. From 1.40.0 the login is kept
+  when it got a new passkey, password or website code on another device that the
+  deleting device had not seen yet. If a login with no password loses its last
+  passkeys to deletions made on different devices, every device drops the login.
 - If two devices create a passkey for the same site and user at the same time,
   both are kept; the site accepts only the one it registered, and the user can
   delete the other.
 - When an import or a Wi-Fi transfer meets the same login with the same
   password, the two copies' passkeys merge the same way.
 
-The other parts of the entry merge as today. Shared cases are in
+The other parts of the entry merge as
+[VAULT_FORMAT.md](VAULT_FORMAT.md#sync-folder-files) says. Shared cases are in
 `passkey_format_vectors.json` and `sync_vectors.json`.
 
 ### Health checks and browser fill
@@ -220,7 +223,8 @@ the AAGUID, "multi-device, backed up", a zero counter, and refusal for another
   user unlocks the vault (passphrase, recovery key or biometrics); the passkey
   is saved in the login for the same site and user name, or in a new login with
   only the passkey, and the website gets the public key. A website that lists a
-  passkey the vault already has gets "already registered" (InvalidStateError).
+  passkey the vault already has for it gets "already registered"
+  (InvalidStateError), after that unlock.
 - **Signing in:** the vault is locked when Android asks, so Local Password
   offers "Unlock Local Password". After the unlock, the matching passkeys appear
   in Android's list. They stay unlocked in the app's memory for one minute and
@@ -288,8 +292,10 @@ Android's `PasskeyRequests.kt`), `browser_bridge.py` and `browser_native.py`:
   verified" flag.
 - Creating shows the site, the account and where the passkey is saved (the
   login for the same site and user name, or a new passkey-only login), and
-  saves the vault before the answer goes back. A passkey the site already lists
-  in `excludeCredentials` gives `passkey_exists`.
+  saves the vault before the answer goes back. When the vault already has a
+  passkey for this site that the site lists in `excludeCredentials`, the user is
+  asked whether to tell the site: yes gives `passkey_exists`, no gives
+  `cancelled`, as for any other request.
 - Signing in lists the site's passkeys (only those in `allowCredentials` when it
   names some), signs with the one chosen and records its last use. No match gives
   `no_matching_passkey`.
@@ -375,7 +381,7 @@ and in other apps' sign-in forms. Its code is in `packaging/macos/autofill/`.
   another in the app (`app.localpassword.desktop`, secret `MACOS_APP_PROFILE`),
   and both carry the entitlement: System Settings lists the extension only when
   its app has it too (see
-  [CODE_SIGNING.md](CODE_SIGNING.md#6-the-autofill-provisioning-profiles)).
+  [CODE_SIGNING.md](CODE_SIGNING.md#7-the-autofill-provisioning-profiles)).
   The browser helper is signed without it. Without both profiles, `sign.sh`
   leaves the extension out, and tag builds fail instead.
 - **Tests.** `tests/test_macos_autofill.py` checks the message keys, texts,

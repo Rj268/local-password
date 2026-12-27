@@ -57,19 +57,52 @@ class AutofillTrustTest {
     fun appsMatchTheLoginsLinkedToThem() {
         val origin = AutofillOrigin("com.bank.app", null, trustedBrowser = false)
         assertFalse(AutofillTrust.matches(bank, origin))
-        val linked = AutofillTrust.withLinkedApp(bank, "com.bank.app")
+        val linked = AutofillTrust.withLinkedApp(bank, origin)
         assertTrue(AutofillTrust.matches(linked, origin))
-        assertEquals(linked, AutofillTrust.withLinkedApp(linked, "com.bank.app"))
-        assertEquals(listOf("com.bank.app", "com.other"), AutofillTrust.linkedApps(AutofillTrust.withLinkedApp(linked, "com.other")))
+        assertEquals(linked, AutofillTrust.withLinkedApp(linked, origin))
+        val other = AutofillTrust.withLinkedApp(linked, AutofillOrigin("com.other", null, trustedBrowser = false))
+        assertEquals(listOf("com.bank.app", "com.other"), AutofillTrust.linkedApps(other))
+    }
+
+    @Test
+    fun anAppWithTheSameNameButAnotherSignerIsNotTheLinkedApp() {
+        val real = AutofillOrigin("com.bank.app", null, trustedBrowser = false, signers = listOf("AA:01"))
+        val copy = real.copy(signers = listOf("BB:02"))
+        val linked = AutofillTrust.withLinkedApp(bank, real)
+        assertEquals(AppLink.SAME, AutofillTrust.appLink(linked, real))
+        assertEquals(AppLink.OTHER_SIGNER, AutofillTrust.appLink(linked, copy))
+        assertFalse(AutofillTrust.matches(linked, copy))
+        assertNull(AutofillTrust.existing(listOf(linked), copy, "ana"))
+        assertEquals(AppLink.NONE, AutofillTrust.appLink(linked, copy.copy(packageName = "com.bank")))
+        // A renewed certificate comes with the ones before it; an unreadable one is no proof of a copy.
+        assertTrue(AutofillTrust.matches(linked, real.copy(signers = listOf("CC:03", "AA:01"))))
+        assertTrue(AutofillTrust.matches(linked, real.copy(signers = emptyList())))
+        // Once the user fills it there anyway, both are remembered.
+        val both = AutofillTrust.withLinkedApp(linked, copy)
+        assertTrue(AutofillTrust.matches(both, real) && AutofillTrust.matches(both, copy))
+        assertEquals(listOf("com.bank.app"), AutofillTrust.linkedApps(both))
+    }
+
+    @Test
+    fun aLinkFromAnOlderVersionLearnsTheSignerAtTheNextFill() {
+        val old = bank.copy(extras = mapOf(AutofillTrust.APPS_KEY to listOf("com.bank.app")))
+        val real = AutofillOrigin("com.bank.app", null, trustedBrowser = false, signers = listOf("AA:01"))
+        assertTrue(AutofillTrust.matches(old, real))
+        val learned = AutofillTrust.withLinkedApp(old, real)
+        assertEquals(AppLink.OTHER_SIGNER, AutofillTrust.appLink(learned, real.copy(signers = listOf("BB:02"))))
+        // 1.39.0 looks for the package name in this list.
+        assertEquals(listOf("com.bank.app", "com.bank.app@AA:01"), learned.extras[AutofillTrust.APPS_KEY])
     }
 
     @Test
     fun linkedAppsSurviveTheVault() {
-        val linked = AutofillTrust.withLinkedApp(bank, "com.bank.app")
+        val origin = AutofillOrigin("com.bank.app", null, false, listOf("AA:01"))
+        val linked = AutofillTrust.withLinkedApp(bank, origin)
         val (blob, _) = Vault.create("correct horse battery", "alpha bravo charlie delta echo foxtrot golf hotel", listOf(linked))
         val reopened = Vault.open("correct horse battery", blob).items.single()
         assertEquals(listOf("com.bank.app"), AutofillTrust.linkedApps(reopened))
-        assertTrue(AutofillTrust.matches(reopened, AutofillOrigin("com.bank.app", null, false)))
+        assertTrue(AutofillTrust.matches(reopened, origin))
+        assertFalse(AutofillTrust.matches(reopened, origin.copy(signers = listOf("BB:02"))))
     }
 
     @Test

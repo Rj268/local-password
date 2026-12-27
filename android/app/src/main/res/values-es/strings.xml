@@ -49,6 +49,9 @@
     <string name="unlock_the_vault_before_changing_the">Desbloquea la bóveda antes de cambiar la frase de contraseña.</string>
     <string name="passphrase_changed_write_down_the_new">Frase de contraseña cambiada. Anota la nueva clave de recuperación: la anterior ya no funciona.</string>
     <string name="enable_biometric_unlock_again_in_settings"> Vuelve a activar el desbloqueo biométrico en Ajustes.</string>
+    <string name="passphrase_changed_wifi_devices">Tus otros dispositivos se sincronizan de nuevo cuando usen la frase de contraseña nueva: elige Enviar bóveda aquí y Recibir bóveda en cada uno de ellos.</string>
+    <string name="passphrase_changed_folder_devices">En la carpeta de sincronización, la frase de contraseña anterior aún abre el archivo de cada uno de los otros dispositivos hasta que ese dispositivo use la nueva. Elimina el archivo de un dispositivo que ya no tengas con Administrar dispositivos.</string>
+    <string name="passphrase_changed_copies_left">No se pudieron borrar algunas copias de tus otros dispositivos, y la frase de contraseña anterior aún las abre. Local Password lo intenta otra vez la próxima vez que desbloquees.</string>
     <string name="could_not_rewrite_the_vault_with">No se pudo reescribir la bóveda con la nueva frase de contraseña.</string>
     <string name="removed_undo_to_put_it_back">Se eliminó «%1$s». Puedes deshacerlo.</string>
     <string name="could_not_remove_the_saved_password">No se pudo eliminar el inicio de sesión.</string>
@@ -135,7 +138,7 @@
     <string name="the_offer_lasts_two_minutes">La oferta dura dos minutos.</string>
     <string name="replace_this_vault">Reemplazar esta bóveda</string>
     <string name="merge">Combinar</string>
-    <string name="import_merge_keeps_everything">Combinar lo conserva todo. Si un nombre tiene otra contraseña, la importada se guarda al lado.</string>
+    <string name="import_merge_keeps_everything">Combinar lo conserva todo. Si un nombre tiene otra contraseña u otro usuario, la entrada importada se guarda al lado.</string>
     <string name="import_replace_makes_it_this_vault">Reemplazar convierte el archivo importado en la bóveda de este teléfono, con su frase de contraseña. No cambia nada hasta que el archivo se desbloquee.</string>
     <string name="import_backs_up_first">En ambos casos, antes se copia la bóveda actual a Copias de seguridad.</string>
     <string name="unlock_this_vault_to_merge">Primero desbloquea la bóveda de este teléfono y vuelve a importar para combinar. No se cambió nada.</string>
@@ -291,12 +294,18 @@
     <string name="other_device_passphrase_body">Escribe la frase de contraseña o la clave de recuperación que usa el otro dispositivo. Se comprueba aquí y no se envía a ningún sitio.</string>
     <string name="other_passphrase_did_not_open">Esa frase de contraseña o clave de recuperación no abrió el archivo de ningún otro dispositivo en la carpeta de sincronización.</string>
     <string name="use_other_passphrase_confirm_title">¿Usar la frase de contraseña del otro dispositivo en este teléfono?</string>
-    <string name="use_other_passphrase_confirm_body">Tus contraseñas de aquí se conservan y se combinan con las de ese dispositivo. Después, esta bóveda solo se abre con la frase de contraseña o la clave de recuperación del otro dispositivo, no con las actuales. El desbloqueo biométrico se desactiva hasta que lo vuelvas a activar.</string>
+    <string name="use_other_passphrase_confirm_body">Tus contraseñas de aquí se conservan y se combinan con las de ese dispositivo. Después, esta bóveda solo se abre con la frase de contraseña o la clave de recuperación del otro dispositivo, no con las actuales. Antes se copia la bóveda actual a Copias de seguridad. Las copias de seguridad hechas hasta ahora aún se abren con la frase de contraseña actual. El desbloqueo biométrico se desactiva hasta que lo vuelvas a activar.</string>
+    <string name="use_received_passphrase_confirm_body">Las contraseñas se combinaron. Si cambiaste la frase de contraseña en el otro dispositivo, elige Continuar para que ambos usen la misma y puedan sincronizarse. Después, esta bóveda solo se abre con la frase de contraseña o la clave de recuperación del otro dispositivo. Antes se copia la bóveda actual a Copias de seguridad. Las copias de seguridad hechas hasta ahora aún se abren con la frase de contraseña actual. El desbloqueo biométrico se desactiva hasta que lo vuelvas a activar.</string>
     <string name="switched_to_other_passphrase">Esta bóveda ahora se abre con la frase de contraseña y la clave de recuperación del otro dispositivo.</string>
     <plurals name="sync_conflicts">
         <item quantity="one">%1$d entrada cambiada aquí también se cambió o eliminó en otro dispositivo. Se conservó el cambio más reciente; la contraseña que reemplazó está en Anteriores.</item>
         <item quantity="many">%1$d entradas cambiadas aquí también se cambiaron o eliminaron en otro dispositivo. Se conservaron los cambios más recientes; las contraseñas que reemplazaron están en Anteriores.</item>
         <item quantity="other">%1$d entradas cambiadas aquí también se cambiaron o eliminaron en otro dispositivo. Se conservaron los cambios más recientes; las contraseñas que reemplazaron están en Anteriores.</item>
+    </plurals>
+    <plurals name="sync_kept">
+        <item quantity="one">%1$d entrada eliminada en un dispositivo se cambió en otro, así que se conservó. Elimínala otra vez si no la necesitas.</item>
+        <item quantity="many">%1$d entradas eliminadas en un dispositivo se cambiaron en otro, así que se conservaron. Elimínalas otra vez si no las necesitas.</item>
+        <item quantity="other">%1$d entradas eliminadas en un dispositivo se cambiaron en otro, así que se conservaron. Elimínalas otra vez si no las necesitas.</item>
     </plurals>
     <string name="sync_clock_ahead">El reloj de un dispositivo va adelantado, así que sus cambios se fecharon dentro de 10 minutos. Revisa la fecha y la hora de tus dispositivos.</string>
     <plurals name="synced_with_devices">
@@ -452,7 +461,10 @@
     <string name="create_a_vault_before_saving_logins">Abre Local Password y crea una bóveda antes de guardar inicios de sesión aquí.</string>
     <string name="says_this_is_but_it_is_not_a_browser">%1$s dice que esto es %2$s, pero no es un navegador que Local Password pueda comprobar. Elige un inicio de sesión solo si confías en esta app.</string>
     <string name="saved_for_the_app_not_for_the_site">%1$s no es un navegador que Local Password pueda comprobar, así que este inicio de sesión se guarda para la app, no para %2$s.</string>
+    <string name="linked_app_has_another_signer">Ya usaste %1$s en una app con este nombre, pero la firmó otra persona. Esta app podría ser una copia. Elige un inicio de sesión solo si confías en el lugar donde la conseguiste.</string>
+    <string name="another_app_covers_this_screen">Otra app está dibujando sobre esta pantalla, así que aquí se ignoran los toques. Cierra su burbuja, filtro de pantalla o superposición e inténtalo de nuevo.</string>
     <string name="the_login_you_fill_is_remembered">El inicio de sesión que rellenes se recordará para esta app.</string>
+    <string name="could_not_back_up_the_vault">No se pudo hacer una copia de la bóveda actual, así que no se cambió nada. Libera espacio en este teléfono e inténtalo de nuevo.</string>
     <string name="could_not_read_the_saved_vault_file">No se pudo leer el archivo de la bóveda guardada.</string>
     <string name="could_not_confirm_the_vault_was_saved">No se pudo confirmar que la bóveda se guardó. Vuelve a abrir la bóveda antes de hacer más cambios.</string>
     <string name="setting_value">%1$s: %2$s</string>
@@ -546,6 +558,7 @@
     <string name="vault_that_saved_password_is_gone">Ese inicio de sesión ya no existe.</string>
     <string name="vault_a_saved_password_already_uses_that">Ya hay un inicio de sesión con ese nombre. Elige otro nombre o usa Editar en Bóveda para actualizarlo. No se reemplazó nada.</string>
     <string name="vault_another_saved_password_already_uses_that">Ya hay otro inicio de sesión con ese nombre.</string>
+    <string name="vault_that_csv_file_is_not_utf8">Ese archivo CSV no es texto UTF-8. Expórtalo de nuevo como UTF-8.</string>
     <string name="vault_that_csv_file_is_empty">Ese archivo CSV está vacío.</string>
     <string name="vault_those_logins_could_not_be_read">No se pudieron leer esos inicios de sesión. Vuelve a intentar la transferencia.</string>
     <string name="vault_that_transfer_is_too_large">Esa transferencia es demasiado grande para importarla.</string>
@@ -808,6 +821,10 @@
     <string name="remove_device_title">¿Eliminar %1$s?</string>
     <string name="remove_device_body">Su copia se borra de este dispositivo y tus otros dispositivos la quitan la próxima vez que se sincronicen. Tus contraseñas se quedan. Si ese dispositivo aún se usa, vuelve a aparecer después de su próximo cambio. Para que un dispositivo perdido deje de sincronizarse, cambia tu frase de contraseña.</string>
     <string name="device_removed">Se eliminó %1$s. Tus otros dispositivos lo quitan la próxima vez que se sincronicen.</string>
+    <string name="device_other_passphrase">Usa otra frase de contraseña, así que sus contraseñas no se leen.</string>
+    <string name="remove_locked_device_body">Su archivo en la carpeta de sincronización se abre con otra frase de contraseña, como la que tenía antes esta bóveda. Eliminar borra ese archivo. Tus contraseñas de aquí se quedan. Si ese dispositivo aún se usa, vuelve a escribir su archivo la próxima vez que se sincronice.</string>
+    <string name="locked_device_removed">Se eliminó %1$s: su archivo ya no está en la carpeta de sincronización.</string>
+    <string name="locked_device_not_removed">No se pudo borrar el archivo de ese dispositivo. Borra tú %1$s en la carpeta de sincronización.</string>
 
     <!-- Moving logins and passkeys to and from other password managers on the phone. -->
     <string name="import_from_app">Importar de otra app</string>

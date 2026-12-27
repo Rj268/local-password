@@ -46,7 +46,7 @@ public enum ActivityLog {
     }
 
     public enum Count: String, CaseIterable {
-        case added, updated, removed, matched, renamed, skipped, conflicts, devices
+        case added, updated, removed, matched, renamed, skipped, conflicts, kept, devices
         case otherPassphrase = "other_passphrase", unreadable, entries
     }
 

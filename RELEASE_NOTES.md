@@ -33,13 +33,53 @@ Vaults and sync files keep their format until you save a login that has only a w
 - The camera is asked for only when you scan, and is used only to look for a QR code. No picture is saved or sent. The Android app's list of permissions now has **Camera**.
 - A QR code or link that is not for two-factor sign-in is refused and never opened.
 - iPhone: the app switcher's picture now covers open sheets too, such as adding or editing a login, recovery words, a new recovery key or an export. Before, only the screen behind the sheet was covered.
+- Changing the passphrase also deletes the copies of your other devices that **Sync over Wi-Fi** keeps on this one. The old passphrase still opened them. Copies that 1.39.0 left behind go the next time you unlock.
+- **Manage devices** also lists files in the sync folder that only another passphrase opens, such as your old one, and can remove them.
+- The strength check knows about 40,000 common passwords, names, places, and English and Spanish words. Before, a passphrase such as `Christopher1985` or `California2023` counted as **Strong**. If yours is a name, a place or a single word with a year, choose a new one with **Change passphrase**: a passphrase you already have is not checked again. **Needs attention** also marks saved passwords like these.
+- A website can no longer find out that this vault has a passkey for it unless you agree: the computer app asks first. A website that lists the passkeys of another site learns nothing, on the phones too.
+- Linux: the app goes on locking together with the screen. Before, one slow answer from the desktop (0.3 seconds) turned that off until the next start, and only the inactivity lock was left.
+- Linux: a password copied at the very moment the app locks or quits no longer stays on the clipboard.
+- **Settings → Browser fill** allows only the extension from the Chrome Web Store or Firefox Add-ons. Before, it also allowed the one developers build themselves. To drop that one on a computer already set up, choose **Set up browser fill** again.
+- Android: autofill remembers who signed the app you filled a login into. An app with the same name that someone else signed is not offered that login first, and the screen warns you that it may be a copy. To check this, the app can now look up the apps on your phone that have an icon; it looks up only the one that asks.
+- Android: autofill fills and saves only the fields of one website. Before, a username field that a page took from another website could be filled too.
+- Android: the screens that give a login to another app ignore taps while another app, such as a screen filter, draws over them, and say so.
+- International website addresses are compared as browsers do. A login saved for `straße.example` is offered there, and no longer on `strasse.example`, which is another site. The iPhone already did this.
 
 ### Fixes
 
+- iPhone: changing the passphrase can no longer lose your logins when the app locks at that moment. With **Lock after leaving the app** set to **Immediately**, leaving the app within about a second of tapping **Change passphrase** replaced the vault with an empty one and deleted its backups. Now nothing changes, and the lock screen says so.
+- Sync, over Wi-Fi and through a folder: a star, a note, a new name or a passkey sign-in on one device no longer brings back a password that another device had just replaced. Each part of a login now keeps its newest value. **Update every device**: 1.39.0 and earlier still keep the whole login that changed last, so an old version on one device can still do this.
+- Sync: when two devices save different accounts under one name before they sync, both are kept, the second as "name (2)". Before, one of them was lost.
+- Sync: **Undo** brings a removed login back for good, also when the removal had already reached your other devices.
+- Sync: a login you removed on one device is kept when another device gave it a new password, passkey or website code that the first had not received yet. The sync status says so, and you can remove it again.
+- After a passphrase change, **Receive vault** on a computer or Android phone offers to use the new passphrase, so that **Sync over Wi-Fi** goes on. Before, the passwords were merged but the old passphrase stayed, and the two devices no longer found each other. On the iPhone, **Use the other device's passphrase** now makes a backup first, as on the other apps.
+- Sync: a login you removed just before a passphrase change no longer comes back.
+- Desktop: a passkey that a website saves for a login while its **Edit**, **Replace password** or **Remove** window is open is no longer lost.
+- Desktop: a passkey approved after the browser stopped waiting (two minutes, or the page was closed) is no longer saved, because the website never gets it. The approval window now closes by itself, and the app says that nothing was saved. **Cancel** in the Mac's own passkey window counts too.
+- Desktop: a request from the browser right after a filled login is no longer refused because the app was still finishing the first one.
+- **Edit** saves only what you changed. A password, note or passkey that a sync brings in while the window is open stays, on the phones too. On the computer, a two-factor key that cannot be read no longer stops you from saving other changes.
+- Importing or merging keeps two accounts that share a name and a password but have different usernames: the second is added as "name (imported)". Before, it was dropped, and counted as already saved. Importing the same file again adds no more copies.
+- Android opens vaults with long names or notes that contain emoji. It counted an emoji as two characters, so notes that fit on the computer or iPhone could keep the whole vault from opening. A field that is over a limit no longer keeps a vault closed on any device.
+- Android: when the app locks just as a passphrase change begins, no login is lost. Before, the change went on with the list from when the current passphrase was typed, so a login that autofill or a sync had saved since then could be lost.
+- An import, a merge or **Use the other device's passphrase** stops with a message when the vault cannot be copied to **Backups** first, for example on a full disk. So does **Restore** on the iPhone. Before, some of them went on without a copy and did not say so.
+- iPhone: AutoFill shows the website each login is saved for, and a warning above the logins of other sites, as Android does.
+- iPhone: two logins whose names differ only in how an accent is stored are both kept when the vault opens. A password that differs only in that way counts as a new password, as on the other apps.
 - iPhone: the password-health line above the logins no longer loses part of a letter when it takes two lines.
+- Desktop: when the disk is full, sync no longer replaces this computer's copy with a cut-off one and says that it worked. The last copy stays, and sync says that it failed.
+- **Send vault** on the computer and Android stays open when a device drops off the network in the middle of an exchange. On the computer, **Sync over Wi-Fi** keeps running too: before, one dropped connection could stop it until the next start.
+- iPhone: a device that drops its connection at the wrong moment no longer closes the app during **Send vault** or **Sync over Wi-Fi**.
+- Desktop: a damaged settings file no longer stops the app from starting. Only the settings that cannot be read go back to their defaults.
+- Windows: **Settings → Apps → Installed apps** shows the version you have. It said 1.32.0 for every version since.
+- Importing a CSV file keeps each password exactly as the file has it. Before, spaces at its start or end were dropped, so the saved password did not work.
+- A CSV file that is not UTF-8 text is refused with a message on every app. Before, Android and the computer could change letters such as `é` or `€` in it without saying so. On the computer, one very long cell no longer stops the whole import.
 
 ### For developers
 
+- Sync files say when each field of a login changed (`docs/VAULT_FORMAT.md`). Older versions ignore the new fields. `sync_vectors.json` and `sync_random_vectors.json` have the cases that the desktop, Android and iPhone merges all pass.
+- `common_words.txt` has the words for the strength check, the same in every app. `tools/make_common_words.py` makes it, and `common_words.LICENSE.txt` names its sources.
+- The Windows, Intel Mac and Android builds use only downloaded files whose SHA-256 is listed in the repository, and a workflow offers the new list when one is out of date (`docs/RELEASING.md`, **Keeping dependencies current**). The Mac icon is made with macOS's own tools instead of Pillow.
+- Jobs that GitHub had no free Mac for are started again by themselves.
+- `ios/App/LocalPasswordTests` runs the iPhone app's own code in the Simulator, next to the walkthrough (`docs/IOS.md`).
 - `docs/WEBSITE_CODES.md` has the rules, and `code_vectors.json` the shared cases for `website_codes.py`, `WebsiteCodes.kt` and `WebsiteCodes.swift`. Android and the desktop read QR codes with ZXing, the iPhone with Apple's frameworks.
 
 ## [1.39.0] - 2026-12-23

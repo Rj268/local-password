@@ -27,6 +27,13 @@
 			remoteGlobalIDString = 4C5000000000000000000023;
 			remoteInfo = AutoFill;
 		};
+		4C5000000000000000000038 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 4C500000000000000000000A /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 4C5000000000000000000006;
+			remoteInfo = LocalPassword;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -44,12 +51,29 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		4C5000000000000000000030 /* LocalPasswordTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LocalPasswordTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		4C5000000000000000000013 /* LocalPasswordUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LocalPasswordUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		4C5000000000000000000001 /* LocalPassword.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = LocalPassword.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		4C5000000000000000000020 /* AutoFill.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = AutoFill.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		4C500000000000000000003B /* Exceptions for "AutoFill" folder in "LocalPasswordTests" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				AutoFillModel.swift,
+				AutoFillView.swift,
+			);
+			target = 4C5000000000000000000035 /* LocalPasswordTests */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
 /* Begin PBXFileSystemSynchronizedRootGroup section */
+		4C5000000000000000000031 /* LocalPasswordTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = LocalPasswordTests;
+			sourceTree = "<group>";
+		};
 		4C5000000000000000000014 /* LocalPasswordUITests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = LocalPasswordUITests;
@@ -62,6 +86,9 @@
 		};
 		4C5000000000000000000021 /* AutoFill */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				4C500000000000000000003B /* Exceptions for "AutoFill" folder in "LocalPasswordTests" target */,
+			);
 			path = AutoFill;
 			sourceTree = "<group>";
 		};
@@ -73,6 +100,13 @@
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		4C5000000000000000000032 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		4C5000000000000000000015 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -106,6 +140,7 @@
 				4C5000000000000000000021 /* AutoFill */,
 				4C5000000000000000000022 /* Shared */,
 				4C5000000000000000000014 /* LocalPasswordUITests */,
+				4C5000000000000000000031 /* LocalPasswordTests */,
 				4C5000000000000000000005 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -115,6 +150,7 @@
 			children = (
 				4C5000000000000000000001 /* LocalPassword.app */,
 				4C5000000000000000000013 /* LocalPasswordUITests.xctest */,
+				4C5000000000000000000030 /* LocalPasswordTests.xctest */,
 				4C5000000000000000000020 /* AutoFill.appex */,
 			);
 			name = Products;
@@ -194,6 +230,28 @@
 			productReference = 4C5000000000000000000020 /* AutoFill.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		4C5000000000000000000035 /* LocalPasswordTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 4C5000000000000000000036 /* Build configuration list for PBXNativeTarget "LocalPasswordTests" */;
+			buildPhases = (
+				4C5000000000000000000033 /* Sources */,
+				4C5000000000000000000032 /* Frameworks */,
+				4C5000000000000000000034 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				4C5000000000000000000039 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				4C5000000000000000000022 /* Shared */,
+				4C5000000000000000000031 /* LocalPasswordTests */,
+			);
+			name = LocalPasswordTests;
+			productName = LocalPasswordTests;
+			productReference = 4C5000000000000000000030 /* LocalPasswordTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -211,6 +269,10 @@
 						CreatedOnToolsVersion = 16.4;
 					};
 					4C5000000000000000000018 = {
+						CreatedOnToolsVersion = 16.4;
+						TestTargetID = 4C5000000000000000000006;
+					};
+					4C5000000000000000000035 = {
 						CreatedOnToolsVersion = 16.4;
 						TestTargetID = 4C5000000000000000000006;
 					};
@@ -237,11 +299,19 @@
 				4C5000000000000000000006 /* LocalPassword */,
 				4C5000000000000000000018 /* LocalPasswordUITests */,
 				4C5000000000000000000023 /* AutoFill */,
+				4C5000000000000000000035 /* LocalPasswordTests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		4C5000000000000000000034 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		4C5000000000000000000017 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -266,6 +336,13 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		4C5000000000000000000033 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		4C5000000000000000000016 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -299,6 +376,11 @@
 			isa = PBXTargetDependency;
 			target = 4C5000000000000000000023 /* AutoFill */;
 			targetProxy = 4C500000000000000000002E /* PBXContainerItemProxy */;
+		};
+		4C5000000000000000000039 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 4C5000000000000000000006 /* LocalPassword */;
+			targetProxy = 4C5000000000000000000038 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -521,6 +603,44 @@
 			};
 			name = Release;
 		};
+		4C5000000000000000000037 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.40.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.localpassword.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/LocalPassword.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/LocalPassword";
+			};
+			name = Debug;
+		};
+		4C500000000000000000003A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.40.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.localpassword.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/LocalPassword.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/LocalPassword";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -556,6 +676,15 @@
 			buildConfigurations = (
 				4C5000000000000000000025 /* Debug */,
 				4C5000000000000000000026 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		4C5000000000000000000036 /* Build configuration list for PBXNativeTarget "LocalPasswordTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4C5000000000000000000037 /* Debug */,
+				4C500000000000000000003A /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

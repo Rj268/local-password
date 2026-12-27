@@ -274,17 +274,28 @@ public enum VaultTransfer {
 final class Connection {
     private var socket: Int32
 
+    /// Call `writesFailQuietly` on the socket first.
     private init(socket: Int32, readTimeout: TimeInterval) {
         self.socket = socket
-        var noSigPipe: Int32 = 1
-        setsockopt(socket, SOL_SOCKET, SO_NOSIGPIPE, &noSigPipe, socklen_t(MemoryLayout<Int32>.size))
         var time = timeval(tv_sec: Int(readTimeout), tv_usec: Int32((readTimeout - floor(readTimeout)) * 1_000_000))
         setsockopt(socket, SOL_SOCKET, SO_RCVTIMEO, &time, socklen_t(MemoryLayout<timeval>.size))
         setsockopt(socket, SOL_SOCKET, SO_SNDTIMEO, &time, socklen_t(MemoryLayout<timeval>.size))
     }
 
-    convenience init(accepted socket: Int32) {
+    /// Nil when the other side has already dropped the connection: nobody is there to answer.
+    convenience init?(accepted socket: Int32) {
+        guard Self.writesFailQuietly(socket) else {
+            Darwin.close(socket)
+            return nil
+        }
         self.init(socket: socket, readTimeout: 5)
+    }
+
+    /// Without this, a write after the other side has left ends the app (SIGPIPE) instead of failing.
+    /// The system refuses it (false) once the connection is gone, so a write must not follow then.
+    private static func writesFailQuietly(_ socket: Int32) -> Bool {
+        var on: Int32 = 1
+        return setsockopt(socket, SOL_SOCKET, SO_NOSIGPIPE, &on, socklen_t(MemoryLayout<Int32>.size)) == 0
     }
 
     static func connect(host: String, port: UInt16, timeout: TimeInterval, readTimeout: TimeInterval) throws -> Connection {
@@ -300,6 +311,10 @@ final class Connection {
             let info = pointer.pointee
             let fd = Darwin.socket(info.ai_family, info.ai_socktype, info.ai_protocol)
             guard fd >= 0 else { continue }
+            guard writesFailQuietly(fd) else {
+                Darwin.close(fd)
+                continue
+            }
             let flags = fcntl(fd, F_GETFL, 0)
             _ = fcntl(fd, F_SETFL, flags | O_NONBLOCK)
             var result = Darwin.connect(fd, info.ai_addr, info.ai_addrlen)
@@ -431,7 +446,7 @@ final class Listener {
                 getnameinfo($0, size, &host, socklen_t(host.count), nil, 0, NI_NUMERICHOST)
             }
         }
-        let connection = Connection(accepted: fd)
+        guard let connection = Connection(accepted: fd) else { return nil }
         guard named == 0 else {
             connection.close()
             return nil

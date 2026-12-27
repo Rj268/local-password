@@ -47,16 +47,16 @@ enum VaultBackups {
         }.sorted { $0.url.lastPathComponent > $1.url.lastPathComponent }
     }
 
-    /// Copies the vault file as it is now, unless it is the same as the newest copy.
-    @discardableResult
-    static func make(_ tag: Tag, now: Date = Date()) -> Bool {
-        guard let bytes = try? VaultFile.read() else { return false }
-        let manager = FileManager.default
-        if let newest = list().first, let saved = try? Data(contentsOf: newest.url), Array(saved) == bytes {
-            return false
-        }
+    /// Copies the vault file as it is now, unless it is the same as the newest copy. Throws when that
+    /// fails: an import, merge or restore changes nothing without this copy.
+    static func make(_ tag: Tag, now: Date = Date()) throws {
+        guard VaultFile.exists else { return }
         do {
-            try manager.createDirectory(at: folder, withIntermediateDirectories: true)
+            let bytes = try VaultFile.read()
+            if let newest = list().first, let saved = try? Data(contentsOf: newest.url), Array(saved) == bytes {
+                return
+            }
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             var url = folder
             var values = URLResourceValues()
             values.isExcludedFromBackup = true
@@ -65,18 +65,18 @@ enum VaultBackups {
             try Data(bytes).write(to: folder.appendingPathComponent(name), options: [.withoutOverwriting,
                                                                                     .completeFileProtection])
         } catch {
-            return false
+            throw VaultError.invalid(String(localized: "Could not back up the current vault, so nothing was changed. Free some space on this iPhone and try again."))
         }
         prune()
-        return true
     }
 
-    /// The daily copy: made before the first change of the day (UTC, as the file names).
+    /// The daily copy: made before the first change of the day (UTC, as the file names). A login is
+    /// saved also when this copy fails.
     static func makeDailyIfDue(now: Date = Date()) {
         let day = String(stampFormat.string(from: now).prefix(8))
         let madeToday = list().contains { $0.tag == Tag.auto.rawValue
             && $0.url.lastPathComponent.hasPrefix("saved-\(day)") }
-        if !madeToday { make(.auto, now: now) }
+        if !madeToday { try? make(.auto, now: now) }
     }
 
     /// Keeps the newest ten daily copies and the newest ten of the others.
