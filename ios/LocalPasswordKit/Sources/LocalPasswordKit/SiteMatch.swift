@@ -21,10 +21,7 @@ public enum SiteMatch {
             return (inside + "]").lowercased()
         }
         let raw = authority.prefix { $0 != ":" }
-        guard let ascii = toASCII(String(raw)) else { return nil }
-        var lowered = ascii.lowercased()
-        while lowered.hasSuffix(".") { lowered.removeLast() }
-        return lowered.isEmpty ? nil : lowered
+        return toASCII(String(raw))
     }
 
     /// Treats www.example.com and example.com as one site. Other subdomains stay separate:
@@ -42,19 +39,40 @@ public enum SiteMatch {
 
     // MARK: - International names
 
-    /// Each label of a host name in its ASCII form (RFC 3490 ToASCII, without the full
-    /// Nameprep tables): labels are mapped with NFKC and lowercased, then Punycode-encoded.
+    /// The ASCII form of a host name as browsers make it (UTS #46): "straße" and "strasse" are two
+    /// sites. Letters are lowercased one by one, because a whole word that ends in "Σ" could get
+    /// another last letter ("ς").
     static func toASCII(_ name: String) -> String? {
-        if name.unicodeScalars.allSatisfy({ $0.isASCII }) { return name }
-        let labels = name.split(separator: ".", omittingEmptySubsequences: false).map { label -> String? in
-            let mapped = String(label).precomposedStringWithCompatibilityMapping.lowercased()
-            if mapped.unicodeScalars.allSatisfy({ $0.isASCII }) { return mapped }
-            guard let encoded = punycode(mapped) else { return nil }
-            let ascii = "xn--" + encoded
-            return ascii.count <= 63 ? ascii : nil
+        var host = name
+        if !name.unicodeScalars.allSatisfy(\.isASCII) {
+            var kept = String.UnicodeScalarView()
+            kept.append(contentsOf: name.unicodeScalars.filter { !isLeftOut($0) })
+            let text = String(kept).precomposedStringWithCompatibilityMapping
+            let lower = text.unicodeScalars.map { scalar in
+                switch scalar {
+                case "\u{3002}": "."
+                case "\u{1E9E}": "\u{DF}"
+                default: scalar.properties.lowercaseMapping
+                }
+            }.joined().precomposedStringWithCanonicalMapping
+            let labels = lower.split(separator: ".", omittingEmptySubsequences: false).map { label in
+                label.unicodeScalars.allSatisfy(\.isASCII) ? String(label) : punycode(String(label)).map { "xn--" + $0 }
+            }
+            if labels.contains(nil) { return nil }
+            host = labels.compactMap { $0 }.joined(separator: ".")
         }
-        if labels.contains(where: { $0 == nil }) { return nil }
-        return labels.compactMap { $0 }.joined(separator: ".")
+        host = host.lowercased()
+        if host.hasSuffix(".") { host.removeLast() }
+        let labels = host.split(separator: ".", omittingEmptySubsequences: false)
+        return labels.allSatisfy { (1...63).contains($0.utf8.count) } ? host : nil
+    }
+
+    /// Characters a host name loses: soft hyphen, zero-width space, word joiner, variation selectors.
+    private static func isLeftOut(_ scalar: Unicode.Scalar) -> Bool {
+        switch scalar.value {
+        case 0xAD, 0x34F, 0x180B...0x180D, 0x200B, 0x2060, 0x2064, 0xFE00...0xFE0F, 0xFEFF: true
+        default: false
+        }
     }
 
     /// RFC 3492 Punycode encoding of one label.

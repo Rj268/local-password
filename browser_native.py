@@ -7,9 +7,11 @@ the passphrase itself, every time.
 from __future__ import annotations
 
 import json
+import re
 from contextlib import redirect_stdout
 import struct
 import sys
+import unicodedata
 from urllib.parse import urlsplit
 
 from i18n import _
@@ -18,15 +20,33 @@ import theme
 
 # A passkey request carries the site's options, with lists of credential IDs.
 MAX_MESSAGE = 64 * 1024
+# Characters a host name loses: soft hyphen, zero-width space, word joiner, variation selectors.
+_LEFT_OUT = re.compile('[\u00ad\u034f\u180b-\u180d\u200b\u2060\u2064\ufe00-\ufe0f\ufeff]')
+
+
+def ascii_host(name: str) -> str:
+    """The ASCII form of a host name as browsers make it (UTS #46): "straße" and "strasse" are two sites.
+
+    Python's "idna" codec follows older rules that make them one. Letters are lowercased one
+    by one, because str.lower() gives a word another last letter ("ς") when it ends in "Σ".
+    """
+    if not name.isascii():
+        text = unicodedata.normalize('NFKC', _LEFT_OUT.sub('', name)).replace('\u3002', '.').replace('ẞ', 'ß')
+        text = unicodedata.normalize('NFC', ''.join(letter.lower() for letter in text))
+        name = '.'.join(label if label.isascii() else 'xn--' + label.encode('punycode').decode('ascii')
+                        for label in text.split('.'))
+    if any(not 0 < len(label) < 64 for label in name.removesuffix('.').split('.')):
+        raise ValueError('Invalid host name')
+    return name.lower()
 
 
 def https_origin(value: str) -> str:
     if not isinstance(value, str) or len(value) > 4096 or any(ord(c) <= 32 for c in value):
         raise ValueError('Invalid destination')
-    parsed = urlsplit(value)
+    parsed = urlsplit(''.join(letter.lower() for letter in value))
     if parsed.scheme != 'https' or not parsed.hostname or parsed.username or parsed.password:
         raise ValueError('HTTPS is required')
-    host = parsed.hostname.encode('idna').decode('ascii').lower()
+    host = ascii_host(parsed.hostname)
     if ':' in host:
         host = '[' + host + ']'
     port = parsed.port

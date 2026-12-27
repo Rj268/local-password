@@ -284,3 +284,8 @@ test('in Safari an error from the Mac app reaches the popup', async () => {
   fixture.safariReplies[0].resolve({ok: false, error: 'app_not_running'});
   assert.equal((await pending).error, 'app_not_running');
 });
+
+test('the apps compare website addresses the way this URL parser does', () => {
+  const cases = JSON.parse(fs.readFileSync(path.join(__dirname, '../android/vault/src/test/resources/site_host_vectors.json'), 'utf8'));
+  for (const [typed, host] of cases.hosts) assert.equal(new URL(`https://${typed}/login`).host, host, typed);
+});

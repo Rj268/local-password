@@ -1,5 +1,6 @@
 package app.localpassword
 
+import org.json.JSONObject
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
@@ -44,6 +45,20 @@ class SiteMatchTest {
     fun internationalNamesCompareAsPunycode() {
         assertEquals("xn--bcher-kva.example", SiteMatch.host("https://bücher.example/login"))
         assertEquals(true, SiteMatch.sameSite("bücher.example", "xn--bcher-kva.example"))
+    }
+
+    /** The same cases as test_browser_native.py and SiteMatchTests.swift, checked against a browser's own parser in Node. */
+    @Test
+    fun internationalNamesFollowTheBrowsersRules() {
+        val cases = JSONObject(javaClass.getResource("/site_host_vectors.json")!!.readText()).getJSONArray("hosts")
+        for (index in 0 until cases.length()) {
+            val typed = cases.getJSONArray(index).getString(0)
+            assertEquals(cases.getJSONArray(index).getString(1), SiteMatch.host("https://$typed/login"), typed)
+        }
+        assertEquals(false, SiteMatch.sameSite("https://straße.example", "strasse.example"))
+        assertEquals(true, SiteMatch.sameSite("https://straße.example", "xn--strae-oqa.example"))
+        assertEquals(null, SiteMatch.host("ü".repeat(64) + ".example"))
+        assertEquals(null, SiteMatch.host("example..com"))
     }
 
     @Test

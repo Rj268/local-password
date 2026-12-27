@@ -41,6 +41,19 @@ final class SiteMatchTests: XCTestCase {
         XCTAssertTrue(SiteMatch.sameSite("bücher.example", "xn--bcher-kva.example"))
     }
 
+    /// The same cases as test_browser_native.py and SiteMatchTest.kt, checked against a browser's own parser in Node.
+    func testInternationalNamesFollowTheBrowsersRules() throws {
+        let data = try Data(contentsOf: SharedFixtures.resources.appendingPathComponent("site_host_vectors.json"))
+        let file = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: [[String]]])
+        for pair in try XCTUnwrap(file["hosts"]) {
+            XCTAssertEqual(SiteMatch.host("https://\(pair[0])/login"), pair[1], pair[0])
+        }
+        XCTAssertFalse(SiteMatch.sameSite("https://straße.example", "strasse.example"))
+        XCTAssertTrue(SiteMatch.sameSite("https://straße.example", "xn--strae-oqa.example"))
+        XCTAssertNil(SiteMatch.host(String(repeating: "ü", count: 64) + ".example"))
+        XCTAssertNil(SiteMatch.host("example..com"))
+    }
+
     func testBracketedAddressesKeepTheirBrackets() {
         XCTAssertEqual(SiteMatch.host("https://[::1]:8443/"), "[::1]")
         XCTAssertNil(SiteMatch.host("https://[::1"))

@@ -34,6 +34,10 @@ Keep this fixture when cleaning the repository. It is test input, not a build ar
 
 `passkey_site_vectors.json` holds the site check shared by `passkey_sites.py` and `PasskeySites.kt`: public suffixes, which page may use which `rp_id`, and the default `rp_id`. Both apps check it against the real `public_suffixes.txt` at the repository root. Regenerate it with `python3 tools/make_passkey_site_vectors.py`; every expected answer is written in the script by hand, and it refuses to write the file if the code disagrees.
 
+# Website addresses
+
+`site_host_vectors.json` holds host names as a person may type or import them, and the ASCII form each has in a browser, shared by `browser_native.py` (desktop), `SiteMatch.kt` (Android) and `SiteMatch.swift` (iPhone). `extensions/test-background.cjs` checks the same expected names against Node's URL parser, which follows the browsers' rules (UTS #46).
+
 # CSV export
 
 `csv_export_vectors.json` holds the spreadsheet-safe CSV rule shared by `password_app.py` (desktop) and `Vault.kt` (Android): which cells get a leading apostrophe, and a whole export with the option off and on. Both test suites read it.
