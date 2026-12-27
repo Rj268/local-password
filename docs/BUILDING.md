@@ -13,7 +13,7 @@ Run commands from the repository root unless stated otherwise.
 
 GitHub gives up on a job when no Mac is free for 15 minutes. `retry-waiting-jobs.yml` starts those jobs again, so a red run means that something failed.
 
-A ruleset on `main` requires a pull request and makes four checks required: both desktop-linux runs, android, and desktop-windows. Device tests (`connectedDebugAndroidTest`) run nightly on an emulator in `android-device.yml`, which also installs the R8-shrunk release APK and checks that it starts; the two tests that need a fingerprint confirmation are run by hand. See [Device tests](#device-tests).
+A ruleset on `main` requires a pull request and makes four checks required: both desktop-linux runs, android, and desktop-windows. Device tests (`connectedDebugAndroidTest`) run nightly on emulators with Android 8, 11 and 15 in `android-device.yml`, which also installs the R8-shrunk release APK and checks that it starts; the two tests that need a fingerprint confirmation are run by hand. See [Device tests](#device-tests).
 
 ### Lint, type check, and coverage on your computer
 
@@ -166,7 +166,7 @@ EOF
 ./gradlew -I /tmp/reviewtest.init.gradle :app:connectedDebugAndroidTest
 ```
 
-`.github/workflows/android-device.yml` runs these every night on an API 35 emulator (and on demand, and on pull requests that change the device tests or `proguard-rules.pro`), leaving out `BiometricDeviceTest` and `SecurityDeviceTest`'s biometric case. Run those two by hand before a release.
+`.github/workflows/android-device.yml` runs these every night on emulators with Android 8, 11 and 15 (API 26, 30 and 35; and on demand, and on pull requests that change the device tests or `proguard-rules.pro`), leaving out `BiometricDeviceTest` and `SecurityDeviceTest`'s biometric case. Run those two by hand before a release.
 
 Release builds are shrunk by R8 (`isMinifyEnabled` and `isShrinkResources`) but not renamed, so crash diagnostics keep readable names; the rules are in `android/app/proguard-rules.pro`. The Tests workflow builds the shrunk release on every pull request.
 

@@ -76,8 +76,12 @@ class VaultWriterDeviceTest {
         }
     }
 
-    /** Leaving the app can lock it at once, also just after "Change passphrase" was tapped. */
-    @Test fun lockingAsAPassphraseChangeBeginsChangesNothing() {
+    /**
+     * Leaving the app can lock it at once, also just after "Change passphrase" was tapped. Nearly
+     * always the lock comes first and nothing changes. On a slow device the change can have begun;
+     * it then goes through with every login, and shows the new recovery key.
+     */
+    @Test fun lockingAsAPassphraseChangeBeginsLosesNothing() {
         onMain { model.confirmChangeCurrent(secret) }
         waitFor("current passphrase accepted") { onMain { model.askChangeNew && !model.busy } }
         // Autofill saves a login into the file, which the app has not read yet.
@@ -89,10 +93,13 @@ class VaultWriterDeviceTest {
             model.lockVault()
         }
         waitFor("the change ended") { onMain { !model.busy } }
-        assertArrayEquals("the file is as it was", before, VaultFileStore.read(context))
-        onMain {
-            assertEquals(context.getString(R.string.unlock_the_vault_before_changing_the), model.error)
-            assertNull("no new recovery key", model.recoveryKey)
+        assertFalse("the app stays locked", onMain { model.unlocked })
+        if (onMain { model.recoveryKey } == null) {
+            assertArrayEquals("the file is as it was", before, VaultFileStore.read(context))
+            assertEquals(context.getString(R.string.unlock_the_vault_before_changing_the), onMain { model.error })
+        } else {
+            assertEquals(setOf("Mail", "Bank", "Shop"), onDisk(newSecret).map { it.name }.toSet())
+            assertThrows(VaultException::class.java) { onDisk(secret) }
         }
     }
 
