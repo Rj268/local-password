@@ -159,7 +159,7 @@ def appimage_host(appimage: str, data_home: Path | None = None) -> Path:
     )
     try:
         current = path.read_text(encoding="utf-8")
-    except OSError:
+    except (OSError, ValueError):
         current = ""
     if current != script or (path.stat().st_mode & 0o777) != 0o700:
         path.parent.mkdir(parents=True, exist_ok=True)

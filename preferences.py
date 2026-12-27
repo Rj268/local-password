@@ -50,7 +50,7 @@ def load_onboarding_done(path: Path | None = None) -> bool:
     path = onboarding_path() if path is None else path
     if path.is_symlink() or not path.is_file():
         return False
-    return path.read_text(encoding="utf-8").strip().casefold() == "done"
+    return _setting_text(path).strip().casefold() == "done"
 
 
 def clear_onboarding_done(path: Path | None = None) -> None:
@@ -90,6 +90,14 @@ def write_private_setting(path: Path, payload: bytes, link_problem: str) -> None
         except FileNotFoundError:
             pass
     fsync_directory(directory)
+
+
+def _setting_text(path: Path) -> str:
+    """A settings file's text. A damaged file must never stop the app: only what cannot be read is lost."""
+    try:
+        return path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ""
 
 
 def system_prefers_dark() -> bool:
@@ -143,7 +151,7 @@ def load_appearance_mode(path: Path | None = None) -> str:
     path = appearance_path() if path is None else path
     if path.is_symlink() or not path.is_file():
         return THEME_LIGHT
-    text = path.read_text(encoding="utf-8").strip().casefold()
+    text = _setting_text(path).strip().casefold()
     if text in THEME_OPTIONS:
         return text
     return THEME_LIGHT
@@ -234,7 +242,7 @@ def load_preferences(path: Path | None = None) -> Preferences:
     passphrase_unlocks = 0
     reminder_shown = False
     lock_on_sleep = True
-    for raw in path.read_text(encoding="utf-8").splitlines():
+    for raw in _setting_text(path).splitlines():
         line = raw.strip()
         if not line or line.startswith("#") or "=" not in line:
             continue
