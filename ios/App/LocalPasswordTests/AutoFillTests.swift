@@ -11,7 +11,7 @@ final class AutoFillTests: VaultTestCase {
                                      notes: "a note", modified: "2026-01-01T00:00:00Z")
     private let shop = SavedPassword(name: "Shop", password: "shop secret", username: "ada", url: "https://shop.example")
     private let router = SavedPassword(name: "Router", password: "router secret")
-    private let hash = Array(SHA256.hash(data: Data("client data".utf8)))
+    private let clientDataHash = Array(SHA256.hash(data: Data("client data".utf8)))
 
     // MARK: Helpers
 
@@ -33,7 +33,8 @@ final class AutoFillTests: VaultTestCase {
 
     private func creating(for rpId: String, excluded: Set<String> = []) -> AutoFillModel {
         let model = AutoFillModel()
-        model.startCreate(.init(rpId: rpId, userName: "ada", userHandle: [1, 2, 3], clientDataHash: hash, excluded: excluded))
+        model.startCreate(.init(rpId: rpId, userName: "ada", userHandle: [1, 2, 3], clientDataHash: clientDataHash,
+                                excluded: excluded))
         return model
     }
 
@@ -120,7 +121,8 @@ final class AutoFillTests: VaultTestCase {
         XCTAssertEqual(try inTheFile().map(\.name), ["Bank", "Shop"], "no new login for a site that has one")
 
         let model = AutoFillModel()
-        model.startSignIn(sites: ["bank.example"], request: .init(rpId: "bank.example", clientDataHash: hash, allowed: []))
+        model.startSignIn(sites: ["bank.example"],
+                          request: .init(rpId: "bank.example", clientDataHash: clientDataHash, allowed: []))
         var signed: AutoFillModel.Assertion?
         model.fillPasskey = { signed = $0 }
         try await model.unlock(secret: passphrase)
@@ -132,7 +134,7 @@ final class AutoFillTests: VaultTestCase {
         XCTAssertEqual(answer.credentialId, made.credentialId)
         XCTAssertEqual(answer.userHandle, [1, 2, 3])
         let signature = try P256.Signing.ECDSASignature(derRepresentation: answer.signature)
-        XCTAssertTrue(key.isValidSignature(signature, for: Data(answer.authData + hash)))
+        XCTAssertTrue(key.isValidSignature(signature, for: Data(answer.authData + clientDataHash)))
     }
 
     /// A website may ask only about its own passkeys.
