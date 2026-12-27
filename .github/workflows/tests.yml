@@ -228,6 +228,9 @@ jobs:
           export PKG_CONFIG_PATH="$(brew --prefix libffi)/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
           "$RUNNER_TEMP/venv/bin/python" -m pip install --require-hashes -r packaging/macos/build-requirements.txt
       - name: Desktop tests with isolated data
+        env:
+          # GUI tests skip without DISPLAY; GTK's macOS backend ignores its value.
+          DISPLAY: macos
         run: |
           export HOME="$RUNNER_TEMP/home"
           export XDG_DATA_HOME="$RUNNER_TEMP/data"
