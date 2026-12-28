@@ -1,9 +1,12 @@
 # Store packages and listings
 
 The browser extension is published on the Chrome Web Store and Firefox
-Add-ons, and the iPhone app in the App Store. The other packages and texts are
-ready for the project owner to upload from their own developer accounts; each
-store then runs its own review.
+Add-ons, the iPhone app in the App Store, and the Android app on Zapstore
+([how](RELEASING.md#zapstore)). On Google Play the Android app is in closed
+testing, and the Microsoft Store package is waiting for certification. The
+project owner uploads to each store from their own developer accounts; each
+store then runs its own review. Every listing shows **rj268.dev@proton.me** as
+the contact.
 
 | Store | Package | Listing text |
 | --- | --- | --- |
@@ -32,9 +35,9 @@ review. The Chrome Web Store ID is `dmadlnapjlnlelfkemhlpomgnifffjkl`, in
 `CHROMIUM_STORE_IDS` in `browser_setup.py` from 1.36.0, so **Settings → Browser
 fill** allows it. The listing is published at
 https://chromewebstore.google.com/detail/local-password/dmadlnapjlnlelfkemhlpomgnifffjkl.
-On Firefox Add-ons, 1.36.0 is approved and published at
-https://addons.mozilla.org/firefox/addon/local-password/, linked from the README, the user guide,
-the extension guide and the website. The Firefox ID stays `browser@localpassword.app`. Store ZIPs leave out the development key, so they
+The Firefox Add-ons listing is at
+https://addons.mozilla.org/firefox/addon/local-password/, and its ID stays
+`browser@localpassword.app`. Store ZIPs leave out the development key, so they
 do not take the development ID.
 
 ### Chrome Web Store privacy tab
@@ -103,8 +106,7 @@ fill, and the filled form, not submitted. They come from a real fill in
 Chromium 158 on Linux with the 1.39.0 desktop app, on a demo page served from
 this computer (`accounts.example.test`) and a vault with synthetic entries
 only. A script pressed the buttons, so that copy of the extension was allowed
-to reach the demo page without a toolbar click. An earlier fill was run in Firefox 161 with the store package loaded as a
-temporary add-on. Brave has not been tried.
+to reach the demo page without a toolbar click.
 
 ## Microsoft Store
 
@@ -112,7 +114,8 @@ Submission 1 (version 1.37.0) went to certification on 10 December 2026 with
 **Private audience** visibility and was approved, so it has no public page.
 Submission 2 first went in with 1.38.0 and was refused on 22 December 2026. It was
 sent again on 23 December 2026 with 1.39.0, the narrower package below and
-**Public** visibility, and is waiting for certification. The name **LocalPassword** is reserved (Store ID `9PNZ4D9WFZRQ`).
+**Public** visibility, and is waiting for certification. The name
+**LocalPassword** is reserved (Store ID `9PNZ4D9WFZRQ`).
 [packaging/windows/msix/README.md](../packaging/windows/msix/README.md) has the
 upload steps.
 
@@ -210,7 +213,7 @@ Local Password generates strong passwords and word passphrases and keeps your lo
 • Password health: weak and reused passwords, and an optional breach check that sends only five characters of a hash
 • Fill logins in Chrome, Edge, Brave and Firefox with the free browser extension, after you approve each one in the app
 • Passkeys in the same browsers, kept in your vault and approved in the app each time
-• Encrypted backups, a sync folder you choose, and vault transfer to the Android app over Wi-Fi
+• Encrypted backups, and sync with your phones and other computers over your own Wi-Fi or a folder you choose
 • English and Spanish
 
 Local Password is free and open source under the MIT License. The source code, the privacy policy and the security notes are at https://localpassword.org.
@@ -227,7 +230,7 @@ Local Password genera contraseñas seguras y frases de contraseña, y guarda tus
 • Salud de las contraseñas: débiles y repetidas, y una comprobación opcional de filtraciones que solo envía cinco caracteres de un hash
 • Rellena inicios de sesión en Chrome, Edge, Brave y Firefox con la extensión gratuita, después de aprobar cada uno en la app
 • Llaves de acceso en los mismos navegadores, guardadas en tu bóveda y aprobadas en la app cada vez
-• Copias de seguridad cifradas, una carpeta de sincronización que eliges y transferencia de la bóveda a la app de Android por Wi-Fi
+• Copias de seguridad cifradas y sincronización con tus teléfonos y otros equipos por tu propia red Wi-Fi o una carpeta que elijas
 • Español e inglés
 
 Local Password es gratis y de código abierto con licencia MIT. El código fuente, la política de privacidad y las notas de seguridad están en https://localpassword.org/es/.
@@ -236,9 +239,9 @@ Local Password es gratis y de código abierto con licencia MIT. El código fuent
 ## App Store (iPhone)
 
 Version 1.39.0 was submitted on 24 December 2026 and approved two days later:
-<https://apps.apple.com/app/id6846853502>. The texts below describe
-only what the iPhone app does today (the two-factor codes line is for 1.40.0); recheck
-them against [docs/IOS.md](IOS.md) before each submission. `tests/test_store_packages.py`
+<https://apps.apple.com/app/id6846853502>. The texts below are for 1.40.0: scanning
+QR codes and bringing in codes from Google Authenticator are new in it. Recheck them
+against [docs/IOS.md](IOS.md) before each submission. `tests/test_store_packages.py`
 checks the App Store length limits.
 
 - **Name:** Local Password: Offline Vault ("Local Password" was taken). The Home Screen
@@ -359,12 +362,12 @@ Look through them before uploading.
 
 ## Google Play
 
-`android/fastlane/metadata/android/` uses the fastlane `supply` layout, which
-F-Droid also reads. It contains the title, short and full descriptions for
-`en-US` and `es-419`, the 512 × 512 icon, a 1024 × 500 feature graphic for
-each language, and six screenshots per language for phones (1080 × 1920,
-`phoneScreenshots`), 7-inch tablets (1200 × 1920, `sevenInchScreenshots`) and
-10-inch tablets (1600 × 2560, `tenInchScreenshots`). Add `changelogs/VERSION_CODE.txt` (500 characters at
+`android/fastlane/metadata/android/` uses the fastlane `supply` layout. It
+contains the title, short and full descriptions for `en-US` and `es-419`, the
+512 × 512 icon, a 1024 × 500 feature graphic for each language, and six
+screenshots per language for phones (1080 × 1920, `phoneScreenshots`), 7-inch
+tablets (1200 × 1920, `sevenInchScreenshots`) and 10-inch tablets (1600 × 2560,
+`tenInchScreenshots`). Add `changelogs/VERSION_CODE.txt` (500 characters at
 most) for each release, and delete the notes of releases that are no longer on
 Play: an upload reads only the ones of its own version code.
 
@@ -375,8 +378,9 @@ opens the isolated `reviewtest` debug install with a vault of made-up logins,
 clears the flag on that test's own window only, and captures the generator,
 the locked vault, Checkup, the list of logins, one login and
 Settings in English and Spanish. Its three `store-screenshots-*` artifacts
-hold 24-bit PNGs without alpha, as Play asks, and unzip into this folder's layout. Three more `dark-screenshots-*` artifacts
-show the list and one login in dark mode, for checking only. The phone size stays within Play's 2:1 limit.
+hold 24-bit PNGs without alpha, as Play asks, and unzip into this folder's
+layout. Three more `dark-screenshots-*` artifacts show the list and one login in
+dark mode, for checking only. The phone size stays within Play's 2:1 limit.
 The app itself is unchanged, and release builds still block screenshots.
 
 To redo the feature graphic after a text change:
@@ -394,6 +398,8 @@ image.
 
 - **Website:** https://localpassword.org/. **Email:** rj268.dev@proton.me. **Privacy policy:**
   https://github.com/Rj268/local-password/blob/main/PRIVACY.md
+- The content rating, target audience and other App content declarations are done, and the
+  developer account is declared as not a trader. The app targets API 36.
 - **Tell a friend** in Settings → About copies the website address; it is not a
   store-rating prompt and adds no Google library.
 
@@ -417,11 +423,12 @@ programs → App content → Data safety**), as submitted in December 2026 for
 - **Store listing result:** ephemeral data is not shown, so the listing reads
   "No data collection declared" and "No data shared with third parties".
 - **Vault contents** stay on the device unless the user moves the encrypted
-  file: by backup, Wi-Fi transfer to their own device, or a sync folder they
-  choose. None of these go to the developer or a third party.
-- **Internet permission:** used for Wi-Fi transfer between the user's own
-  devices and the breach check above. If either changes, or a new network
-  request is added, update this form before the release ships.
+  file: by backup, Wi-Fi transfer or Sync over Wi-Fi to their own devices, or a
+  sync folder they choose. None of these go to the developer or a third party.
+- **Internet permission:** used for Wi-Fi transfer and Sync over Wi-Fi between
+  the user's own devices, and for the breach check above. If any of these
+  changes, or a new permission or network request is added, update this form
+  before the release ships ([docs/RELEASING.md](RELEASING.md)).
 - **1.38.0 passkeys** add no network request and no new data type: they are
   answered on the device through Android's Credential Manager, and the private
   keys stay in the vault, so the answers above are unchanged.
@@ -469,9 +476,10 @@ more than the minimum.
    `changelogs/VERSION_CODE.txt` for each language as the release notes.
 4. Review and roll out to the track, then copy the track's opt-in link from
    **Testers** and send it with the invite below.
-   Once the `PLAY_SERVICE_ACCOUNT_JSON` secret is set ([docs/RELEASING.md](RELEASING.md#google-play-uploads-once)),
-   the Draft release workflow does steps 1 and 3 for every new tag, on the
-   `alpha` track or the one named in the `PLAY_TRACK` variable.
+   The Draft release workflow does steps 1 and 3 for every new tag, on the
+   `alpha` track or the one named in the `PLAY_TRACK` variable, while the
+   `PLAY_SERVICE_ACCOUNT_JSON` secret is set
+   ([docs/RELEASING.md](RELEASING.md#google-play-uploads-once)).
 5. Keep a note of feedback and what you changed because of it: the
    production access form asks how testers were recruited, how they used the
    app, and what feedback led to changes.
@@ -498,14 +506,3 @@ Invitación (español):
 > (pueden ser de prueba), rellena uno con Autocompletar, y bloquéala y
 > desbloquéala. Cuéntame lo que sea confuso o no funcione. La app está en
 > español y sigue el idioma de tu teléfono.
-
-### Still needed before submission
-
-- Support email for every listing: **rj268.dev@proton.me**. Play and the
-  Chrome Web Store show it on the listing. (The GitHub no-reply address in the
-  Debian package cannot receive mail.)
-- Google Play: the content rating, data safety, target audience and other
-  App content declarations are done, the developer account is declared as
-  not a trader, and the app targets API 36. Recheck the data safety answers
-  whenever a release adds a permission or a network request
-  ([docs/RELEASING.md](RELEASING.md)).
