@@ -22,7 +22,6 @@ mkdir -p \
   "$PKG/usr/share/local-password" \
   "$PKG/usr/share/applications" \
   "$PKG/usr/share/doc/local-password" \
-  "$PKG/usr/share/icons/hicolor/scalable/apps" \
   "$PKG/usr/share/icons/hicolor/256x256/apps"
 
 install -m 0755 "$ROOT/packaging/local-password" "$PKG/usr/bin/local-password"
@@ -84,7 +83,6 @@ install -m 0644 \
   "$ROOT/common_words.LICENSE.txt" \
   "$ROOT/public_suffixes.txt" \
   "$ROOT/public_suffixes.LICENSE.txt" \
-  "$ROOT/packaging/local-password.svg" \
   "$PKG/usr/share/local-password/"
 # Translations, as locale/<language>/LC_MESSAGES/local-password.mo next to i18n.py.
 for catalog in "$ROOT"/locale/*/LC_MESSAGES/local-password.mo; do
@@ -93,8 +91,6 @@ for catalog in "$ROOT"/locale/*/LC_MESSAGES/local-password.mo; do
   install -D -m 0644 "$catalog" "$PKG/usr/share/local-password/locale/$language/LC_MESSAGES/local-password.mo"
 done
 install -m 0644 "$ROOT/packaging/local-password.desktop" "$PKG/usr/share/applications/local-password.desktop"
-install -m 0644 "$ROOT/packaging/local-password.svg" \
-  "$PKG/usr/share/icons/hicolor/scalable/apps/local-password.svg"
 install -m 0644 "$ROOT/packaging/windows/local-password.png" \
   "$PKG/usr/share/local-password/local-password.png"
 install -m 0644 "$ROOT/packaging/windows/local-password.png" \

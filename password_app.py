@@ -447,17 +447,9 @@ def read_xclip() -> str | None:
 
 
 def _icon_candidates() -> list[Path]:
-    here = Path(__file__).resolve().parent
+    """The official icon: next to an installed app's files, or in a source checkout."""
     root = generator.app_root()
-    return [
-        root / "local-password.png",
-        here / "local-password.png",
-        here / "packaging" / "windows" / "local-password.png",
-        root / "local-password.svg",
-        here / "local-password.svg",
-        here / "packaging" / "local-password.svg",
-        Path("/usr/share/icons/hicolor/scalable/apps/local-password.svg"),
-    ]
+    return [root / "local-password.png", root / "packaging" / "windows" / "local-password.png"]
 
 
 def install_styles(gtk, gdk) -> None:
@@ -1187,7 +1179,7 @@ class PasswordWindow(GeneratorPage, DashboardPage, VaultPage, CodesPage, Setting
         except Exception:
             return None
         for path in _icon_candidates():
-            if not path.is_file() or path.suffix.lower() != ".png":
+            if not path.is_file():
                 continue
             try:
                 pixbuf = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(path), 28, 28, True)

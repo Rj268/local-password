@@ -120,7 +120,7 @@ def choose_login(origin):
     dialog.set_keep_above(True)
     dialog.set_urgency_hint(True)
     for icon in app._icon_candidates():
-        if icon.is_file() and icon.suffix == '.png':
+        if icon.is_file():
             dialog.set_icon_from_file(str(icon))
             break
     if not theme.high_contrast_active(Gtk):

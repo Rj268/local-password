@@ -4,8 +4,6 @@ build/
 local.properties
 *.iml
 .idea/
-app/build/
-vault/build/
 # Play upload signing — never commit these
 keystore.properties
 release.keystore

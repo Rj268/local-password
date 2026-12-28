@@ -21,7 +21,6 @@ expected = {
     'usr/bin/local-password', 'usr/bin/random-password-generator',
     'usr/lib/local-password/local-password-browser-host',
     'usr/share/applications/local-password.desktop',
-    'usr/share/icons/hicolor/scalable/apps/local-password.svg',
     'usr/share/icons/hicolor/256x256/apps/local-password.png',
 }
 expected.update('usr/share/local-password/' + name for name in (
@@ -33,7 +32,7 @@ expected.update('usr/share/local-password/' + name for name in (
     'eff_large_wordlist.txt', 'eff_large_wordlist.LICENSE.txt',
     'common_words.txt', 'common_words.LICENSE.txt',
     'public_suffixes.txt', 'public_suffixes.LICENSE.txt',
-    'local-password.svg', 'local-password.png'))
+    'local-password.png'))
 expected.update('usr/share/local-password/' + path.relative_to(root).as_posix()
                 for path in root.glob('locale/*/LC_MESSAGES/local-password.mo'))
 assert any('/locale/es/' in name for name in expected), 'Spanish translation missing from the checkout'

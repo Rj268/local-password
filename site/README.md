@@ -66,11 +66,9 @@ change together; otherwise returning visitors see the new page with the old styl
 
 The logo is the official app artwork, `packaging/branding/app-icon.png`.
 `python3 tools/make_site_icons.py` makes every size the site uses from it:
-`logo.webp` and `logo.png` (app icons and the old hero), `logo-64.png` (header and footer),
-`favicon.ico`, `favicon-32.png`, `apple-touch-icon.png` and `icon-192.png`
-(with `logo.png`, the icons in `site.webmanifest` and `es/site.webmanifest`).
-`icon.svg` is an older hand-drawn copy that nothing uses any more, and `logo.webp`
-was the hero image before the screenshots.
+`logo-64.png` (header and footer), `favicon.ico`, `favicon-32.png`,
+`apple-touch-icon.png`, and `logo.png` and `icon-192.png` (the icons in
+`site.webmanifest` and `es/site.webmanifest`).
 
 `og.png` and `es/og.png` are the 1200 × 630 link-preview images, rendered from
 `tools/feature_graphic.html?size=share` (add `&lang=es` for Spanish).

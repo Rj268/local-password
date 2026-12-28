@@ -126,7 +126,6 @@ MSYS2_ARG_CONV_EXCL='*' python -m PyInstaller --noconfirm --windowed --onedir --
   --add-data "$WINROOT/USER_GUIDE.md;." \
   --add-data "$WINROOT/LICENSE;." \
   --icon "$WINROOT/packaging/windows/local-password.ico" \
-  --add-data "$WINROOT/packaging/local-password.svg;." \
   --add-data "$WINROOT/packaging/windows/local-password.png;." \
   --add-data "$WINROOT/packaging/windows/scrub_icons.py;." \
   "$WINROOT/password_app.py"
