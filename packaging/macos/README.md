@@ -1,18 +1,18 @@
 # Local Password for macOS
 
-This Mac build uses the same desktop code and Create / Vault / Settings layout as Windows and Linux. Version **1.39.0** DMGs are available on [GitHub Releases](https://github.com/Rj268/local-password/releases/tag/v1.39.0).
+The Mac app is the same desktop app as on Windows and Linux, with the same pages. Version **1.39.0** DMGs are available on [GitHub Releases](https://github.com/Rj268/local-password/releases/tag/v1.39.0).
 
 ## Install
 
-The published `macos15` DMGs require macOS 15 or later. Choose `arm64` for Apple Silicon (M-series), or `x86_64` for Intel. A separate experimental `macos12-x86_64` build targets Intel Macs running macOS 12 Monterey or newer; it passed the binary minimum-version audit and still needs testing on an actual Monterey Mac. Open the DMG and drag **Local Password.app** to **Applications**, then eject the disk image and open the app from Applications.
+The published `macos15` DMGs require macOS 15 or later. Choose `arm64` for Apple Silicon (M-series), or `x86_64` for Intel. A separate experimental `macos12-x86_64` build is for Intel Macs with macOS 12 Monterey or later. Its automatic checks run on macOS 15; by hand it has been tried on one Mac with macOS 12. Open the DMG and drag **Local Password.app** to **Applications**, then eject the disk image and open the app from Applications.
 
-From 1.37.0 the release DMGs, and the app inside each, are signed with the project's Apple Developer ID and notarized by Apple, so macOS opens them without a warning ([code signing policy](../../docs/CODE_SIGNING.md)). Releases up to 1.36.0 had only an ad-hoc integrity signature, and builds from pull requests still do. The 1.31.8 Apple Silicon build was manually exercised on an M1 Mac. Intel Monterey still needs testing on a real Monterey Mac; this does not validate every build or feature. The build does not remove quarantine attributes or disable macOS security settings.
+From 1.37.0 the release DMGs, and the app inside each, are signed with the project's Apple Developer ID and notarized by Apple, so macOS opens them without a warning ([code signing policy](../../docs/CODE_SIGNING.md)). Releases up to 1.36.0 had only an ad-hoc integrity signature, and builds from pull requests still do. The build does not remove quarantine attributes or disable macOS security settings.
 
 ## Vault and settings
 
 New Mac installations store the encrypted vault in `~/Library/Application Support/local-password/saved.vault`. Existing source installations using `~/.local/share/local-password/saved.vault` keep that location. The `XDG_DATA_HOME` override is also respected.
 
-Use Settings to import or export an encrypted vault. Windows and Android vault files use the same format. Keep a backup and your recovery key. Never include a personal vault in the application bundle.
+Use Settings to import or export an encrypted vault. The vault files of every Local Password app have the same format. Keep a backup and your recovery key. Never include a personal vault in the application bundle.
 
 ## Build
 
@@ -61,9 +61,9 @@ is selected. It is built for macOS 26 and checked against that minimum;
 `app_transfer.py` loads it only there, so the app's own minimum does not change.
 CI builds it on macOS 26 too and calls it with `tools/check_mac_transfer.py`.
 
-### Intel Monterey candidate
+### Intel Macs with macOS 12
 
-The separate **Build Intel Mac Monterey DMG** workflow uses conda-forge's native
+The **Build Intel Mac Monterey DMG** workflow uses conda-forge's native
 Quartz GTK runtime with Python 3.12. `tools/lock_conda_packages.py` chooses the
 packages with `CONDA_OVERRIDE_OSX=12.0`, and the app sets
 `MACOSX_DEPLOYMENT_TARGET=12.0`. This avoids using the macOS 15
@@ -79,8 +79,7 @@ at 17.6, which shows an extension from outside the Mac App Store only with the
 developer setting **Allow unsigned extensions**; on an Intel Mac with macOS 13
 or 14 and Safari 18.4 or later it works as in the macOS 15 builds.
 
-Conda package versions/URLs are included in `conda-packages.txt` with the build
-artifacts. The existing Apple Silicon release is unaffected. This workflow does
-not publish or replace existing release assets.
+Conda package versions and URLs are included in `conda-packages.txt` with the build
+artifacts.
 
-The app bundles Python, GTK, PyGObject, cryptography, and supporting libraries. Source and license information is available from [Python](https://www.python.org/), [GTK](https://www.gtk.org/), [PyGObject](https://pygobject.gnome.org/), [cryptography](https://cryptography.io/), and the Homebrew formulae used for the build. The application and EFF wordlist licenses are included in the bundle.
+The app bundles Python, GTK, PyGObject, cryptography, and supporting libraries. Source and license information is available from [Python](https://www.python.org/), [GTK](https://www.gtk.org/), [PyGObject](https://pygobject.gnome.org/), [cryptography](https://cryptography.io/), and the Homebrew formulae (Apple Silicon) or conda-forge packages (Intel) used for the build. The application and EFF wordlist licenses are included in the bundle.

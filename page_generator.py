@@ -1,4 +1,4 @@
-"""The Generate page: options, the result, and saving it."""
+"""The Create page: options, the result, and saving it."""
 
 from __future__ import annotations
 

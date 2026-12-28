@@ -42,36 +42,29 @@ change: it writes from inside the installed package where the vault lives,
 starts the browser fill helper through its alias, uninstalls the package, and
 fails if the vault folder or the registry key went with it.
 
-## Publishing, once
+## Publishing
 
-Done (December 2026):
+Set up in December 2026:
 
 - An individual developer account (free) at
   [storedeveloper.microsoft.com](https://storedeveloper.microsoft.com).
-- The Store name **LocalPassword**, reserved on 10 December 2026. "Local
-  Password" and "Local Password Manager" belong to other developers. A
-  reservation lapses if nothing is submitted within three months, so the first
-  submission is due by **10 March 2027**.
-- Its public identity is in the `store` section of `identity.json` (Store ID
+- The Store name **LocalPassword**. "Local Password" and "Local Password
+  Manager" belong to other developers.
+- Its public identity, in the `store` section of `identity.json` (Store ID
   `9PNZ4D9WFZRQ`, <https://apps.microsoft.com/detail/9PNZ4D9WFZRQ>). The test
   checks the publisher against the package family name Partner Center shows,
   so a mistyped publisher fails it. The package's display name is the reserved
   name; the Start menu entry still says "Local Password".
 
-- Submission 1 (1.37.0) went to certification on 10 December 2026 with
-  Private audience visibility, filled in from
-  [STORE_LISTINGS.md](../../../docs/STORE_LISTINGS.md#microsoft-store). It was
-  refused on 22 December 2026: the `unvirtualizedResources` request needed more
-  detail. 1.39.0 narrows it and answers the questions.
+[STORE_LISTINGS.md](../../../docs/STORE_LISTINGS.md#microsoft-store) says where
+each submission stands and holds the texts and answers for Partner Center.
 
-Still to do: once it is approved, install it from the Store with the
-maintainer's account, check the vault opens, browser fill works and
-uninstalling keeps `%LOCALAPPDATA%\local-password`, then switch visibility to
-Public in a new submission.
-
-Each release after that: download the artifact from the tag's run and create a
-new submission with it. The version comes from `APP_VERSION` in
-`password_app.py`, with `.0` added, as the Store requires.
+For each release, download the `LocalPassword-microsoft-store` artifact from the
+tag's **Tests** run and create a new submission with it. The version comes from
+`APP_VERSION` in `password_app.py`, with `.0` added, as the Store requires. When
+the Store has published it, install it from there and check that the vault opens,
+that browser fill works, and that uninstalling keeps
+`%LOCALAPPDATA%\local-password`.
 
 ## Building it yourself
 

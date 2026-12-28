@@ -36,11 +36,11 @@ conversion vary by country.
 
 | Cost | Price | Why | Paid yet |
 | --- | --- | --- | --- |
-| [Apple Developer Program](https://developer.apple.com/programs/) | US$99 a year | Developer ID signing and notarization, so macOS opens the app without a warning | Yes |
+| [Apple Developer Program](https://developer.apple.com/programs/) | US$99 a year | Developer ID signing and notarization, so macOS opens the app without a warning, and the iPhone app in the App Store | Yes |
 | [Certum Open Source Code Signing](https://shop.certum.eu/code-signing.html) | €25–€69 a year (€49 in the cloud) | Signed Windows builds, so SmartScreen learns the publisher | No |
-| [Google Play](https://support.google.com/googleplay/android-developer/answer/6112435) registration | US$25 once | Publishing the Android app on Play | No |
-| [Chrome Web Store](https://github.com/GoogleChrome/webstore-docs/blob/master/publish.md) registration | US$5 once | Publishing the browser extension for Chrome, Brave, and Edge || Yes |
-| Firefox Add-ons, [Microsoft Store](https://learn.microsoft.com/en-us/windows/apps/publish/whats-new-individual-developer), Zapstore, F-Droid | Free | — | — |
+| [Google Play](https://support.google.com/googleplay/android-developer/answer/6112435) registration | US$25 once | Publishing the Android app on Play | Yes |
+| [Chrome Web Store](https://github.com/GoogleChrome/webstore-docs/blob/master/publish.md) registration | US$5 once | Publishing the browser extension for Chrome, Brave, and Edge | Yes |
+| Firefox Add-ons, [Microsoft Store](https://learn.microsoft.com/en-us/windows/apps/publish/whats-new-individual-developer), Zapstore | Free | — | — |
 | Independent security review | See below | A published audit of the vault format and the apps | No |
 
 The recurring minimum is about US$99 plus €49 a year. Windows signing may
@@ -73,7 +73,7 @@ built from the same source, with no licence check in the code.
 
 | | Everything free, donations only | Free downloads, plus a paid store copy |
 | --- | --- | --- |
-| Where it is free | Everywhere | GitHub, Zapstore, F-Droid |
+| Where it is free | Everywhere | GitHub and Zapstore |
 | Where it costs money | Nowhere | Microsoft Store and Google Play |
 | Windows signing | The Certum open-source certificate works | Certum revokes that certificate if it signs software that is sold, so GitHub downloads need a standard certificate, which costs more; the Microsoft Store signs the MSIX packages it distributes |
 | Work for the maintainer | Least | Store payment profiles, refunds, more support |
@@ -84,7 +84,8 @@ built from the same source, with no licence check in the code.
 - **Google Play.** Play's [payments policy](https://support.google.com/googleplay/android-developer/answer/10281818)
   allows a link to an outside payment only in narrow cases, and Play has
   removed donation links from open-source apps. So the Android app and its
-  Play listing have no donation link; this page and the website do.
+  Play listing have no donation link; this page and the website do. The iPhone
+  app and its App Store listing have none either.
 - **Firefox Add-ons.** The listing's Contributions URL is the PayPal link.
 - **Chrome Web Store.** There is no contributions field; the description does
   not ask for donations.
@@ -92,4 +93,4 @@ built from the same source, with no licence check in the code.
   with the PayPal link and this page.
 
 Where each link appears: this page, the README, the website, and Settings >
-About in the desktop app. The browser extension and the Android app have none.
+About in the desktop app. The browser extension and the phone apps have none.
