@@ -144,6 +144,23 @@ class PrivacyPolicyTests(unittest.TestCase):
                                  "ios/LocalPasswordKit/Sources/LocalPasswordKit/WifiSync.swift",
                                  "ios/LocalPasswordKit/Sources/LocalPasswordKit/BonjourDiscovery.swift"})
 
+    def test_only_the_known_android_files_use_the_network(self) -> None:
+        import re
+
+        # URI and IDN only read an address; every other java.net class can open a connection.
+        network = re.compile(r"java\.net\.(?!URI\b|IDN\b)\w|javax\.net\.|java\.nio\.channels\.\w*(Socket|Datagram)"
+                             r"|android\.net\.(?!Uri\b)\w|android\.webkit|DownloadManager|okhttp|retrofit|io\.ktor")
+        users = {
+            path.name
+            for folder in ("android/app/src/main/java", "android/vault/src/main/kotlin")
+            for path in (ROOT / folder).rglob("*.kt")
+            if network.search(path.read_text(encoding="utf-8"))
+        }
+        # The opt-in breach check, Wi-Fi transfer (with the lock Android asks for to hear it) and
+        # Sync over Wi-Fi on the local network.
+        self.assertEqual(users, {"BreachService.kt", "VaultSync.kt", "PasswordModelSync.kt",
+                                 "WifiSync.kt", "NsdDiscovery.kt"})
+
     def test_biometric_unlock_stays_on_this_device(self) -> None:
         source = text("desktop_biometrics.py")
         # Mac: the keychain item never syncs. Windows: no attestation, the one Windows Hello

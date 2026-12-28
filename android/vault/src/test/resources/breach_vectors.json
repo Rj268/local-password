@@ -1,5 +1,5 @@
 {
-  "_comment": "Breach-check cases shared by breach_check.py and BreachCheck.kt. Only the 5-character prefix of each SHA-1 is ever sent.",
+  "_comment": "Breach-check cases shared by breach_check.py, BreachCheck.kt and Health.swift. Only the 5-character prefix of each SHA-1 is ever sent.",
   "sha1": [
     [
       "password",

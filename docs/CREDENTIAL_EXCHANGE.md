@@ -18,15 +18,16 @@ device, without a CSV file. All of them use the FIDO Alliance's
 - Nothing moves unless the user starts it in one app and approves it in the other.
   An export always needs the vault unlocked (passphrase, recovery key or biometrics),
   and the screen first says which app is asking. Unlocking is the approval.
-- The data goes from one app to the other **on the phone**: on Android through a
+- The data goes from one app to the other **on the same device**: on Android through a
   temporary file in the importing app's private storage that the exporting app is
-  allowed to write once; on iPhone through iOS. Local Password sends nothing online.
+  allowed to write once; on iPhone and Mac through the system. Local Password sends
+  nothing online.
 - On Android, the transfer comes with **Google Play services**
   (`androidx.credentials.providerevents` and its `providerevents-play-services` part, which brings Google's
   `play-services-identity-credentials`). Play services shows the list of apps and
   passes the transfer file between them. These libraries add no Android permissions.
-  They are not open source, so their code can't be read; this is the only Google code
-  in the app, and it runs only during a transfer and when Local Password registers
+  They are not open source, so their code can't be read; this is the only closed-source
+  code in the app, and it runs only during a transfer and when Local Password registers
   itself (below). Phones without Play services can't use the transfer, and the rest
   of the app works the same.
 - After each unlock, the Android app tells Play services, on the phone, that it can
@@ -83,8 +84,9 @@ Reading follows `credential_exchange.py`, with `CredentialExchange.kt` and
     The username falls back to the first passkey's account name.
   - The first tag becomes the category; `favorite: true` is kept; `creationAt` and
     `modifiedAt` become the dates unless missing, negative or more than a day ahead.
-- An item with neither a password nor a usable passkey is skipped (`no_password`, or
-  `nothing_to_keep` when it only had other kinds). A password with a line break is
+- An item with no password, no usable passkey and no usable two-step code is skipped
+  (`no_password`, or `nothing_to_keep` when it had neither a login nor a passkey). Up to
+  1.39.0 an item with only a two-step code was skipped too. A password with a line break is
   skipped (`multiline_password`). A field over the vault's limits skips the item
   (`invalid_field`).
 - Every other credential type (cards, addresses, documents, SSH keys, Wi-Fi, extra

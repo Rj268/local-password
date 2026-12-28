@@ -1,5 +1,5 @@
 {
-  "_comment": "RFC 6238 Appendix B vectors plus parsing cases. Read by tests/test_totp.py and TotpTest.kt.",
+  "_comment": "RFC 6238 Appendix B vectors plus parsing cases. Read by tests/test_totp.py, TotpTest.kt and TotpTests.swift.",
   "codes": [
     {
       "setup": "otpauth://totp/RFC6238:test?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&algorithm=SHA1&digits=8&period=30",

@@ -1,13 +1,11 @@
-# Sync over Wi-Fi (design)
+# Sync over Wi-Fi
 
-Status: built for 1.39.0 on the desktop (Windows, macOS, Linux), Android
-and iPhone. This document says how devices that share one
-vault keep it in step over the home network, with no sync folder, no sync app and
-no internet.
+How devices that share one vault keep it in step over the home network, with no
+sync folder, no sync app and no internet. In every app since 1.39.0.
 
-## The problem
+## Why
 
-Today two ways move a vault between devices:
+Two other ways move a vault between devices:
 
 - **Sync folder.** Automatic, but it needs a folder that another app (iCloud
   Drive, Google Drive, Syncthing) copies between the devices.
@@ -33,12 +31,12 @@ app, like Wi-Fi transfer.
 - **The passphrase is never sent.** Neither is the vault key. Device copies
   travel already encrypted, as in the sync folder, and inside an encrypted
   connection on top.
-- **The merge is the one the sync folder already uses**, so conflicts,
-  deletions (180 days) and history behave exactly as they do today.
+- **The merge is the one the sync folder uses**, so conflicts, deletions
+  (180 days) and history behave the same.
 
 ## How it looks
 
-Settings gets one switch, under Sync: **Sync over Wi-Fi**.
+**Settings → Sync over Wi-Fi** is one switch:
 
 > Keeps this vault in step with your other devices on the same Wi-Fi while
 > Local Password is open and unlocked. Only devices with this vault can
@@ -48,8 +46,10 @@ The sync status line reports it like folder sync does, for example "Synced
 with 2 devices over Wi-Fi, 1 minute ago". A device that has never synced
 with anyone says "No other device with this vault found on this Wi-Fi yet."
 
-To add a new device, set it up with **Join** (folder) or **Receive vault**
-(Wi-Fi transfer), then turn the switch on there too.
+To add a new device, choose **Add a device** there, and on the new device
+**Join my other devices → Over Wi-Fi**. A 6-digit code moves the vault over, and
+both devices then have the switch on. A device that got the vault another way,
+such as **Receive vault**, needs the switch turned on by hand.
 
 ## How it works
 
@@ -106,8 +106,8 @@ understand.
 
 The announcement travels by Bonjour (DNS-SD), service type
 `_localpassword._tcp`, with a random instance name and the tag in its TXT
-record. Each system's own Bonjour service sends and reads it (decision 1
-below). The Wi-Fi transfer broadcast is not used: iOS lets an app send and
+record. Each system's own Bonjour service sends and reads it
+([why](#why-bonjour)). The Wi-Fi transfer broadcast is not used: iOS lets an app send and
 hear broadcasts only with an entitlement Apple must approve.
 
 ### 3. Connecting: proving the same vault
@@ -130,8 +130,8 @@ by someone who gets the vault key afterwards.
 The Python, Kotlin and Swift code (`wifi_sync_protocol.py`,
 `WifiSyncProtocol.kt`, `WifiSyncProtocol.swift`) are each checked against the
 same test vectors file (`android/vault/src/test/resources/wifi_sync_vectors.json`,
-made by `tools/make_wifi_sync_vectors.py`), the way the CPace pairing in Wi-Fi
-transfer is today. The file also holds the public `Noise_NNpsk0_25519_AESGCM_SHA256`
+made by `tools/make_wifi_sync_vectors.py`), as the CPace pairing in Wi-Fi
+transfer is against its own. The file also holds the public `Noise_NNpsk0_25519_AESGCM_SHA256`
 vector from the cacophony project, so the handshake is checked against an
 implementation that is not ours.
 
@@ -187,11 +187,11 @@ a laptop that each meet the desktop stay in step through it.
 None of the apps keeps a key around to sync while locked. That would mean
 keeping the vault key outside the vault, for convenience only.
 
-### 6. Together with a sync folder
+### 6. Not together with a sync folder
 
-A device can use both. The merge reads the copies from the sync folder and
-from the private Wi-Fi folder, and keeps the newest copy of each device.
-Phase 1 ships Wi-Fi sync on its own; using both together is phase 2.
+On each device it is one or the other: turning on Sync over Wi-Fi stops the sync
+folder there, and choosing a sync folder turns Sync over Wi-Fi off. A device that
+uses a folder and one that uses Wi-Fi do not sync with each other.
 
 ## Security notes
 
@@ -207,57 +207,28 @@ Phase 1 ships Wi-Fi sync on its own; using both together is phase 2.
 | Join over Wi-Fi announces a waiting device | The `_lpjoin._tcp` announcement holds only a random name, port and value. The new device only listens. The code is checked with CPace, as in Wi-Fi transfer: it never crosses the network, an impostor offer gets one guess at most, three wrong codes end the offer, and a received vault is kept only once the person's own passphrase opens it. |
 | Clocks | Same rule as the folder: each field keeps its newest value, and a password that loses stays in history. A copy dated more than a day ahead is not trusted to win. |
 
-## What changes outside the code
+## Permissions
 
-- **PRIVACY.md**, the Android in-app policy and the iPhone privacy text add
-  "Sync over Wi-Fi, if you turn it on: devices with your vault connect to each
-  other on the local network." `tests/test_privacy_policy.py` is updated with
-  them.
-- **Android**: no new permission. INTERNET, ACCESS_WIFI_STATE and
-  CHANGE_WIFI_MULTICAST_STATE are already there for Wi-Fi transfer.
-- **iPhone**: the local network prompt text covers sync too, and, with
-  Bonjour, the service types `_localpassword._tcp` and `_lpjoin._tcp` (Join over
-  Wi-Fi) are listed in `Info.plist` and in the Mac app.
-- **Play Data safety and App Store privacy**: unchanged. Nothing is collected
-  and nothing leaves the user's devices.
-- **USER_GUIDE.md**, the website's feature list and docs/PARITY.md.
+- **Android**: none of its own. INTERNET, ACCESS_WIFI_STATE and
+  CHANGE_WIFI_MULTICAST_STATE are there for Wi-Fi transfer too.
+- **iPhone and Mac**: the system asks once to allow the local network. The
+  service types `_localpassword._tcp` and `_lpjoin._tcp` (Join over Wi-Fi) are
+  listed in each app's `Info.plist`.
 
-## Phases
+## Why Bonjour
 
-1. **Protocol.** Shared vectors for the sync key, beacon tag and handshake;
-   the copy exchange with tests in Python, Kotlin and Swift. No UI yet.
-2. **Computer.** Settings switch, discovery, listener, status line; two-app
-   test over localhost in CI.
-3. **Android.** The same, foreground only; emulator test.
-4. **iPhone.** The same, foreground only; Network.framework.
-5. **Docs and policies**, then release. Then using it together with a sync
-   folder.
+Devices find each other through the Bonjour service each system already has:
+`NsdManager` on Android, `dns_sd` (mDNSResponder) on the iPhone and the Mac,
+`DnsServiceRegister` and `DnsServiceBrowse` on Windows 10 and later, and Avahi
+on Linux, over D-Bus.
 
-It is a larger feature than Join: new network code in every app.
-
-## Decisions
-
-1. **How devices find each other: decided, Bonjour through each system's own
-   service.** The maintainer chose the most secure option:
-   - Android uses `NsdManager` and the iPhone uses Network.framework, both
-     built in.
-   - The computer app asks the system's own Bonjour service through ctypes
-     and D-Bus: `dns_sd` (mDNSResponder) on Mac, `DnsServiceRegister` and
-     `DnsServiceBrowse` on Windows 10 and later, Avahi on Linux through Gio's
-     D-Bus support, which the app already has with GTK.
-   - Why it is the more secure choice: no new third-party code in the app; the
-     network packets that announce devices are read by a service the system
-     already runs and updates, not by Local Password; and the app opens no
-     multicast socket of its own.
-   - Cost: three small pieces of platform code, each tested on its own CI
-     runner. Where the service is missing (Linux without Avahi), the status
-     line says so and Wi-Fi sync cannot find devices; the sync folder and
-     Wi-Fi transfer still work.
-   - Not chosen: the `zeroconf` Python package (a new dependency that would
-     read raw network packets inside the app) and UDP broadcast (the iPhone
-     would need Apple's multicast entitlement).
-2. **Decided: off by default.** Each device turns it on in Settings.
-3. **Decided: devices pass on other devices' copies**, so changes reach
-   devices that are never on the network at the same time.
-4. **Decided: in 1.39.0**, released together with Touch ID, Windows Hello,
-   Join and Safari passkeys as one release.
+- It adds no third-party code. The packets that announce devices are read by a
+  service the system runs and updates, not by Local Password, and the app opens
+  no multicast socket of its own.
+- It costs three small pieces of platform code in the desktop app
+  (`wifi_discovery.py`), each tested on its own CI runner. Where the service is
+  missing (Linux without Avahi), the status line says so; the sync folder and
+  Wi-Fi transfer still work.
+- Not chosen: the `zeroconf` Python package, a new dependency that would read
+  raw network packets inside the app, and UDP broadcast, for which the iPhone
+  would need Apple's multicast entitlement.

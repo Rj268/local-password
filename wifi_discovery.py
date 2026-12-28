@@ -5,7 +5,7 @@ the service the system already runs. macOS: mDNSResponder through dns_sd in
 libSystem. Windows 10 and later: DnsServiceRegister and DnsServiceBrowse in
 dnsapi.dll. Linux: Avahi over D-Bus, through Gio. Where none is there,
 system_discovery() returns one whose start() raises OSError, and the settings
-page says so. See docs/WIFI_SYNC.md, decision 1.
+page says so. See "Why Bonjour" in docs/WIFI_SYNC.md.
 
 Each device announces a random instance name of the type _localpassword._tcp,
 its port, and a TXT record with "n" (the beacon nonce) and "t" (the beacon tag).
