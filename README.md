@@ -1,6 +1,6 @@
 # Local Password
 
-Generate passwords and passphrases, manage logins in an encrypted local vault, and fill logins on Android and iPhone. Desktop apps share a Create, Vault, and Settings flow across Windows, macOS, and Linux.
+Local Password is an offline password manager and password generator. Logins, passkeys and two-factor codes stay in an encrypted vault on your own devices, with no account and no server, and it fills them in your browser and in the apps on your phone. There are apps for Windows, macOS, Linux, Android and iPhone, all with the same Vault, Create, Checkup and Settings pages.
 
 Website: **https://localpassword.org/** (also [in Spanish](https://localpassword.org/es/)).
 
@@ -19,7 +19,7 @@ Google Play and the GitHub or Zapstore APK are signed with different keys, so on
 | --- | --- |
 | Windows | Extract the entire ZIP and run **Install Local Password**. Python and supporting libraries are bundled. |
 | macOS | Separate macOS 15+ DMGs for Apple Silicon and Intel. Drag the app into Applications. From 1.37.0 they are signed with Developer ID and notarized by Apple. |
-| Intel macOS 12+ | Experimental Monterey DMG, signed and notarized like the macOS 15 builds; validation on a newer runner does not establish compatibility on a real Monterey Mac. |
+| Intel macOS 12+ | Experimental Monterey DMG, signed and notarized like the macOS 15 builds. Its automatic checks run on macOS 15; by hand it has been tried on one Mac with macOS 12. |
 | Linux | Debian package validated on Ubuntu 22.04 and 24.04. APT installs system dependencies. |
 | Other Linux | From 1.36.0, an AppImage for any 64-bit distribution with glibc 2.35 or newer (Debian 12+, Fedora 36+, Arch, openSUSE Tumbleweed, Mint 21+). Nothing to install; Python and GTK are inside. |
 | Android | Android 8.0+ (API 26), with biometric unlock, passphrase fallback, and Autofill. |
@@ -33,6 +33,7 @@ On other distributions, make the AppImage executable and run it: `chmod +x Local
 
 - Character passwords and word passphrases with configurable length and exclusions.
 - Search, categories, favorites, and archived logins.
+- Two-factor codes, shown beside the login they belong to.
 - Passphrase or recovery-key unlock, with optional Touch ID on a Mac, Windows Hello on Windows, fingerprint or face on Android, and Face ID or Touch ID on iPhone.
 - Encrypted backups, sync over your home Wi-Fi or through a sync folder, joining a new device with a 6-digit code or your passphrase, and vault transfers between devices.
 - Local password-health estimates and optional breach checks.
@@ -59,13 +60,25 @@ Optional breach checks contact Have I Been Pwned using a short hash prefix. Clip
 
 ## Documentation and development
 
-- [User guide](USER_GUIDE.md)
-- [Release notes](RELEASE_NOTES.md)
-- [Build and test instructions](docs/BUILDING.md)
+Using the apps:
+
+- [User guide](USER_GUIDE.md) and [release notes](RELEASE_NOTES.md)
+- [Browser extension](extensions/README.md)
 - [Command-line generator](docs/COMMAND_LINE.md)
-- [Contributing](CONTRIBUTING.md)
-- [Release checklist](docs/RELEASING.md)
-- [macOS packaging](packaging/macos/README.md)
+
+How they work:
+
+- [What each app does](docs/PARITY.md)
+- [Vault file format](docs/VAULT_FORMAT.md) and [Sync over Wi-Fi](docs/WIFI_SYNC.md)
+- [Passkeys](docs/PASSKEYS.md), [website codes](docs/WEBSITE_CODES.md) and [moving logins between password managers](docs/CREDENTIAL_EXCHANGE.md)
+
+Working on them:
+
+- [Contributing](CONTRIBUTING.md) and [build and test instructions](docs/BUILDING.md)
+- [The iPhone app](docs/IOS.md)
+- Packages for [macOS](packaging/macos/README.md), [Linux as an AppImage](packaging/appimage/README.md) and [the Microsoft Store](packaging/windows/msix/README.md)
+- [Release checklist](docs/RELEASING.md), [code signing policy](docs/CODE_SIGNING.md) and [store listings](docs/STORE_LISTINGS.md)
+- [Website](site/README.md)
 
 ## Support the project
 
@@ -73,4 +86,4 @@ Local Password is free for everyone, with no ads, tracking, or paid features. Do
 
 ## License and credits
 
-Local Password uses the [MIT License](LICENSE). The unmodified EFF large wordlist was created by Joseph Bonneau and the Electronic Frontier Foundation and is used under [CC BY 3.0 US](eff_large_wordlist.LICENSE.txt). EFF does not endorse this project. The words that the strength check knows come from zxcvbn and zxcvbn-ts, under the MIT License and ODC-BY ([sources](common_words.LICENSE.txt)). Each download also lists the licences of the libraries it bundles: `THIRD_PARTY_NOTICES.txt` in the Windows folder and inside the Mac app, **Third-party notices.txt** on the Mac disk image, and **Settings → About Local Password → Third-party licenses** on Android.
+Local Password uses the [MIT License](LICENSE). The unmodified EFF large wordlist was created by Joseph Bonneau and the Electronic Frontier Foundation and is used under [CC BY 3.0 US](eff_large_wordlist.LICENSE.txt). EFF does not endorse this project. The words that the strength check knows come from zxcvbn and zxcvbn-ts, under the MIT License and ODC-BY ([sources](common_words.LICENSE.txt)). Each download also lists the licences of the libraries it bundles: `THIRD_PARTY_NOTICES.txt` in the Windows folder and inside the Mac app, **Third-party notices.txt** on the Mac disk image, and **Third-party licenses** under **Settings → About** in the Windows, Mac, Android and iPhone apps.

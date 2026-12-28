@@ -1,10 +1,7 @@
 # Command-line generator
 
-Run commands from the repository root.
-
-## Command line
-
-The same generator can print a password in a terminal. It still does not write a file.
+The generator of the desktop app can also print a password in a terminal. It never
+writes a file. Run the commands from the repository root.
 
 ```bash
 python3 random_password_generator.py
@@ -23,13 +20,13 @@ Pass `--length` on its own to use digits, letters, and special characters. The p
 
 `--passphrase` prints six words from the [EFF large wordlist](https://www.eff.org/files/2016/07/18/eff_large_wordlist.txt), separated by spaces. That list has 7,776 words, so six words are about 78 bits. Five words are about 65 bits and show up as weak. The wordlist is included unmodified. Joseph Bonneau and the Electronic Frontier Foundation created it, and it is used here under [CC BY 3.0 US](https://creativecommons.org/licenses/by/3.0/us/). The EFF does not endorse this project.
 
-Clipboard copy uses `xclip`, or [pyperclip](https://pypi.org/project/pyperclip/) when that package is installed:
+Copying uses the Windows clipboard on Windows. On Linux and macOS it uses [pyperclip](https://pypi.org/project/pyperclip/) when that package is installed, or `xclip`:
 
 ```bash
 pip install -r requirements.txt
 ```
 
-Generation itself needs only the Python standard library. The window needs GTK 3.
+Generating needs only the Python standard library. The desktop app also needs GTK 3 ([BUILDING.md](BUILDING.md#linux)).
 
 ## Options
 

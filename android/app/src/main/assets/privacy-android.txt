@@ -1,5 +1,5 @@
 Local Password — Android privacy information
-Updated 27 December 2026
+Updated 28 December 2026
 
 Local Password stores passwords, usernames, websites, notes, two-factor secrets, recovery words, passkeys, and password history inside an encrypted vault on your device. Theme and app-lock preferences are stored locally. This Android build has no advertising, analytics, cloud account, or crash telemetry.
 
@@ -12,6 +12,8 @@ Website codes (two-factor sign-in): the camera is used only while the Scan a QR 
 Moving logins to or from another password manager on this phone uses Android's credential transfer, which comes with Google Play services. Nothing moves until you choose Import from another app, or pick Local Password in another app's import list and then unlock and approve. The logins, passwords, passkeys (with their private keys), two-step codes and notes then go from one app to the other through a temporary file on the phone; Local Password writes them only into that file and sends nothing online. Play services shows the list of apps and passes that file between them. After each unlock, Local Password tells Play services, on the phone, that it can appear in that list, with only its name, icon and a random identifier. The app that receives your logins keeps them under its own privacy policy, and Local Password keeps its own copy.
 
 Crash diagnostics are off unless you turn on Record crash diagnostics in Settings. When on, a crash adds a record to the app's private storage: the time, app version, Android version number, the error's type, and the file, line, and method name of each step in the app's code that led to it. It never records the error message, values the code was handling, passwords, or vault contents. At most 20 records are kept, nothing is sent, and Export diagnostics saves a readable copy where you choose. Turning the switch off deletes the records.
+
+The activity log is off unless you turn on Keep an activity log in Settings. When on, the app notes in its private storage when each sync, import, Wi-Fi transfer and move to another app happened, and how many logins it added, changed, removed, renamed or skipped. It notes counts only, never names, usernames, website addresses or passwords. The last 200 events are kept, nothing is sent, and Export diagnostics includes them. Turning the switch off deletes them.
 
 If you enable biometric unlock, an encrypted vault unlock secret is stored locally and protected by an Android Keystore key requiring strong biometric authentication. Android handles fingerprint/face recognition; Local Password does not receive biometric templates. Disabling biometric unlock removes this stored enrollment.
 

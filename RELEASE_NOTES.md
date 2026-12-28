@@ -418,7 +418,7 @@ Available on [GitHub Releases](https://github.com/Rj268/local-password/releases/
 
 ## [1.28.0]
 
-Polish release that closes the main gaps from the product plan without more Stage-by-stage drips.
+Polish release.
 
 ### Desktop
 
@@ -444,10 +444,3 @@ Polish release that closes the main gaps from the product plan without more Stag
 ### Packaging
 
 - Debian and Windows installer version strings set to **1.28.0**
-
-## Still later (not required for daily use)
-
-- Global header search
-- Sidebar icon navigation
-- Signed installers and monetization
-- Independent security review
