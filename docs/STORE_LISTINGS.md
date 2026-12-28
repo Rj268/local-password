@@ -103,7 +103,7 @@ do not take the development ID.
 `extensions/store/screenshots/` holds three 1280 × 800 screenshots for both
 stores: the popup on a sign-in page, the desktop app asking which login to
 fill, and the filled form, not submitted. They come from a real fill in
-Chromium 158 on Linux with the 1.39.0 desktop app, on a demo page served from
+Chromium 159 on Linux with the 1.40.0 desktop app, on a demo page served from
 this computer (`accounts.example.test`) and a vault with synthetic entries
 only. A script pressed the buttons, so that copy of the extension was allowed
 to reach the demo page without a toolbar click.

@@ -50,7 +50,7 @@ real screens with sample entries only. Make them again when those screens change
   pictures made for the Microsoft Store, English and Spanish.
 - `iphone-login` and `iphone-vault` (640 × 1391): pictures 2 and 1 from the
   **iPhone store screenshots** workflow, English and Spanish.
-- `android-vault` (540 × 960): phone screenshot 1 under
+- `android-vault` (540 × 960): phone screenshot 4 under
   `android/fastlane/metadata/android/`, English and Spanish.
 - `browser-fill-approval` (1280 × 800, English only):
   `extensions/store/screenshots/2-choose-login-in-desktop-app.png`.
