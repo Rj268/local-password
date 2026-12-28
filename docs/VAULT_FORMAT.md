@@ -2,9 +2,10 @@
 
 This is the format of `saved.vault` and every other file Local Password seals
 with it: automatic backups, **Export vault** files, vaults sent over Wi-Fi, and
-`.lpsync` files in a sync folder. The desktop (`password_app.py`) and Android
-(`android/vault/.../Vault.kt`) implement it separately. Both test suites check
-the same vectors, described at the end, so the two cannot drift apart.
+`.lpsync` files in a sync folder. The desktop (`vault_store.py`), Android
+(`Vault.kt` in `android/vault`) and the iPhone (`Vault.swift` in
+`ios/LocalPasswordKit`) implement it separately. All three test suites check the
+same vectors, described at the end, so they cannot drift apart.
 
 Nothing in this document is secret. The security of a vault rests on the
 passphrase and the recovery key, not on the format being unknown.
@@ -65,8 +66,8 @@ wrong. If a wrap opens but the entries do not verify, the file is damaged.
 ## LPV1 (read only)
 
 Early versions wrote this before recovery keys existed. Readers still open it.
-From 1.36.0 neither app writes it: an LPV1 vault opens read only until a
-recovery key is added (desktop offers one when it unlocks; on Android, change
+From 1.36.0 no app writes it: an LPV1 vault opens read only until a
+recovery key is added (desktop offers one when it unlocks; on a phone, change
 the passphrase), and the next save writes LPV2. Up to 1.32.0 the desktop app
 kept writing LPV1 when the recovery key was declined. New writers must not
 produce it.
@@ -93,8 +94,7 @@ both as a wrong passphrase.
 - **Recovery key.** Eight words from the EFF large wordlist. Before deriving,
   readers lower-case it and join the words with single spaces, so a key
   written down in capitals or with extra spaces still works. The words are
-  plain ASCII, so the desktop's `casefold` and Android's `lowercase` give the
-  same result.
+  plain ASCII, so the lower-casing of every app gives the same result.
 
 ## Entries
 
@@ -146,15 +146,16 @@ and `straße`, are one name. Readers drop an exact repeat of a name and, from
 that sorts first by Unicode code point stays and the others get ` (2)`, ` (3)` and
 so on, the first number whose name is free. Every device picks the same renames,
 so folder sync converges. `name_vectors.json` beside the format vectors holds
-cases both apps check.
+cases all three apps check.
 
 Keys that are left out, `null`, or empty mean "not set". Any other key is kept
 exactly as read and written back unchanged, so a newer version can add a field
 without an older one deleting it. The two-factor setup key is stored this way,
 as `totp`. Since 1.37.0 an entry with `"kind": "recovery_words"` holds a seed
 phrase or another app's recovery words in `password`, one space between words;
-both apps leave it out of browser fill, autofill, the breach check and the
-weak, reused and old checks (`recovery_words.py`, `RecoveryWords.kt`). From
+the apps leave it out of browser fill, autofill, the breach check and the
+weak, reused and old checks (`recovery_words.py`, `RecoveryWords.kt`,
+`Health.swift`). From
 1.38.0 a login's passkeys are stored in `passkeys` and the ones deleted in
 `passkeys_deleted`, as described in [PASSKEYS.md](PASSKEYS.md#in-the-vault);
 releases before 1.38.0 keep them as unknown keys. Android keeps the apps a login
@@ -242,10 +243,10 @@ re-encrypts the whole file, and a few features have byte limits:
 - The desktop vault list was measured with 2,000 entries (a keystroke in
   search about 52 ms) and shows 100 at a time.
 
-The apps have been measured with up to 10,000 entries, far more than most
-people keep, and still save and open quickly on the desktop. Android was not
-timed at that size. Larger vaults work but have not been measured. Each automatic backup is a full copy, so 10 daily and 10
-event backups of a 4.6 MB vault use about 92 MB.
+Up to 10,000 entries, far more than most people keep, were measured, and only on
+the desktop, which still saves and opens them quickly. Larger vaults work but have
+not been measured. Each automatic backup is a full copy, so 10 daily and 10 event
+backups of a 4.6 MB vault use about 92 MB.
 
 ## Compatibility promises
 
@@ -277,14 +278,14 @@ decrypted payloads with the result `opens` (and the names read), `newer` or
   and that the vectors match what the desktop writes today.
 - `VaultFormatTest.kt` checks the Android reader against the same cases,
   re-seals the vector and opens it with both secrets, and creates a vault the
-  Android way.
+  Android way. `VaultFormatTests.swift` does the same for the iPhone.
 - `android.vault` beside the vectors is one such Android-made vault. The
-  desktop test opens it with both secrets.
+  desktop and iPhone tests open it with both secrets.
 
 Regenerate the vectors with `python3 tools/make_format_vectors.py`. To refresh
 `android.vault`, run the Android vault tests and copy
 `android/vault/build/format/android.vault` into the resources folder.
 
-The two apps word one message differently: when a wrap opens but the entries
-do not verify, the desktop says the contents could not be verified and Android
-says the file is damaged. Both refuse to open it.
+One message differs: when a wrap opens but the entries do not verify, the desktop
+says the contents could not be verified, and the phone apps say the file is
+damaged. All of them refuse to open it.

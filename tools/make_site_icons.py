@@ -5,8 +5,7 @@ Usage: python3 tools/make_site_icons.py
 Reads packaging/branding/app-icon.png (the artwork the apps and store
 listings use) and writes into site/:
 
-  logo.webp             512 x 512  hero image (shown at 256 px)
-  logo.png              512 x 512  its fallback, and the manifest's large icon
+  logo.png              512 x 512  the manifest's large icon
   logo-64.png            64 x 64   header mark (shown at 32 px)
   favicon.ico            16, 32 and 48 px
   favicon-32.png         32 x 32
@@ -59,7 +58,6 @@ def save_png(image: Image.Image, name: str) -> None:
 def main() -> None:
     art = tile()
     save_png(scaled(art, 512), "logo.png")
-    scaled(art, 512).save(SITE / "logo.webp", quality=90, method=6)
     save_png(scaled(art, 64), "logo-64.png")
     save_png(scaled(art, 32), "favicon-32.png")
     save_png(scaled(art, 192), "icon-192.png")
@@ -67,7 +65,7 @@ def main() -> None:
     touch = Image.new("RGBA", (180, 180), (255, 255, 255, 255))
     touch.alpha_composite(scaled(art, 180))
     save_png(touch.convert("RGB"), "apple-touch-icon.png")
-    for name in ("logo.webp", "logo.png", "logo-64.png", "favicon-32.png", "favicon.ico", "apple-touch-icon.png", "icon-192.png"):
+    for name in ("logo.png", "logo-64.png", "favicon-32.png", "favicon.ico", "apple-touch-icon.png", "icon-192.png"):
         print(f"site/{name}: {(SITE / name).stat().st_size:,} bytes")
     scaled(art, 512).save(PLAY_ICON, optimize=True)
     print(f"{PLAY_ICON.relative_to(ROOT)}: {PLAY_ICON.stat().st_size:,} bytes")

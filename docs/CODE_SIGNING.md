@@ -28,8 +28,8 @@ who signs the Windows files.
   a tag that is not on `main`; since a tag brings its own copy of the Mac
   workflows, [the settings below](#5-protect-the-release-tags) are what stops
   someone else's tag.
-- Windows: `LocalPassword.exe` inside `LocalPassword-windows.zip`, and the
-  browser native host once it ships in a release.
+- Windows, once signing starts: `LocalPassword.exe` and the browser helper,
+  `LocalPasswordBrowser.exe`, inside `LocalPassword-windows.zip`.
 - macOS: the app bundle inside each DMG, then the DMG, notarized by Apple.
 - Android is already signed with the project's release key; Google Play signs
   the copies it delivers with its own key
@@ -105,8 +105,9 @@ open **Settings → Rules → Rulesets → New ruleset → New tag ruleset**, na
 `Release tags`, set **Enforcement status** to **Active**, add **Repository
 admin** to the **Bypass list**, choose **Add target → Include by pattern** with
 `v*`, and tick **Restrict creations**, **Restrict updates** and **Restrict
-deletions**. Apps, tokens and people with write access can then no longer create
-or move a release tag.
+deletions**. Then only you can create or move a release tag. An app or a token
+that acts with your own admin rights still can, but the build its tag starts
+waits for your approval on the environment, so keep **Required reviewers** on.
 
 ### 6. Try it
 
@@ -169,16 +170,16 @@ say the Mac builds are signed. If signing ever stops, change them back.
 | Approvers | The project maintainer, [@Rj268](https://github.com/Rj268) |
 
 Every change reaches `main` through a pull request that passes the required
-checks. Changes to the release workflows, the vault format, sync, and autofill
-need the code owners' review. Every account that can approve a signing
+checks. The maintainer reviews changes to the release workflows, the vault
+format, sync, and autofill before merging them. Every account that can approve a signing
 request uses two-factor authentication.
 
 ## Privacy
 
 This program will not transfer any information to other networked systems
 unless specifically requested by the user or the person installing or
-operating it. The optional breach check, update check, Wi-Fi transfer and
-sync folder run only when you choose them; [PRIVACY.md](../PRIVACY.md)
+operating it. The optional breach check, update check, Wi-Fi transfer, Sync
+over Wi-Fi and sync folder run only when you choose them; [PRIVACY.md](../PRIVACY.md)
 describes each one.
 
 ## Reporting a problem with a signed file

@@ -7,26 +7,29 @@ QUÉ HACE
 • Guarda inicios de sesión con usuario, sitio web, notas y categoría.
 • Códigos de dos pasos: escanea el código QR de un sitio web y ve todos tus códigos actuales en un solo lugar. Trae a la vez tus códigos de Google Authenticator.
 • Rellena inicios de sesión en apps y sitios web con el Autocompletar de Android. Desbloqueas y eliges el inicio de sesión antes de que se rellene nada.
+• Llaves de acceso (Android 14 o posterior): créalas e inicia sesión con ellas en tu navegador, después de desbloquear. Se quedan en tu bóveda cifrada.
 • Desbloquea con tu frase de contraseña, tu clave de recuperación o, si la activas, la biometría.
 • Búsqueda, favoritos, categorías, entradas archivadas e historial de contraseñas.
-• Tarjetas Configuración inicial y Revisión de seguridad: tu clave de recuperación, una copia fuera de este teléfono, el Autocompletar y las contraseñas débiles o repetidas. Se calcula en el teléfono; no se envía nada.
+• Configuración inicial y Revisión de seguridad: tu clave de recuperación, una copia fuera del teléfono, el Autocompletar y las contraseñas débiles o repetidas. Todo se calcula en el teléfono.
 • Comprobación opcional de filtraciones: al tocar Comprobar filtraciones, la app pregunta a Have I Been Pwned si tus contraseñas aparecen en filtraciones conocidas. Solo se envían los cinco primeros caracteres del hash SHA-1 de cada contraseña, nunca la contraseña.
 • Las contraseñas copiadas se borran del portapapeles tras el tiempo que elijas y al bloquear la bóveda.
-• Importa un archivo CSV exportado de otro gestor de contraseñas, con un informe de lo que se agregó, se renombró o se omitió.
+• Importa un archivo CSV exportado de otro gestor de contraseñas, con un informe de lo que se agregó, se renombró o se omitió. Donde Android lo ofrece, trae inicios de sesión y llaves de acceso directamente de otra app.
 • Copias de seguridad cifradas automáticas, a diario y antes de cada importación, y exportaciones cifradas al lugar que elijas.
 
 ÚSALA EN MÁS DE UN DISPOSITIVO
-• Carpeta de sincronización: elige una carpeta que una app de sincronización como Syncthing mantenga al día en tus dispositivos. Cada dispositivo escribe ahí su propio archivo cifrado y combina los de los demás, incluidas las eliminaciones. Si dos dispositivos cambian el mismo inicio de sesión, gana el cambio más reciente y la otra contraseña queda en su historial. Tu frase de contraseña nunca se escribe en la carpeta.
+• Sincronizar por Wi-Fi: los dispositivos que comparten tu bóveda la mantienen al día en tu propia red Wi-Fi. Nada pasa por internet. Desactivado hasta que lo actives.
+• Unirme a mis otros dispositivos: un dispositivo nuevo recibe tu bóveda por Wi-Fi con un código de 6 dígitos.
+• Carpeta de sincronización: elige una carpeta que una app de sincronización como Syncthing mantenga al día en tus dispositivos. Cada dispositivo escribe ahí su propio archivo cifrado y combina los de los demás, incluidas las eliminaciones. Si dos dispositivos cambian el mismo inicio de sesión, gana el cambio más reciente de cada campo y la contraseña reemplazada queda en el historial. Tu frase de contraseña nunca se escribe en la carpeta.
 • Transferencia por Wi-Fi: envía la bóveda cifrada a otro dispositivo de la misma red. El código de emparejamiento se comprueba sin pasar por la red, y la bóveda viaja cifrada.
 • Importar bóveda combina otra bóveda con esta o la reemplaza.
-• Funciona con las apps de escritorio de Local Password para Windows, macOS y Linux.
+• Funciona con las apps de Local Password para Windows, macOS, Linux y iPhone.
 
 TU CLAVE DE RECUPERACIÓN
 Al crear la bóveda recibes una clave de recuperación que se muestra una sola vez. La frase de contraseña o la clave de recuperación abren la bóveda. Si pierdes las dos, nadie puede recuperar tus contraseñas, ni siquiera el desarrollador.
 
 PRIVACIDAD
 • Tus contraseñas no se envían al desarrollador ni a nadie más.
-• La app usa internet solo para transferencias por Wi-Fi entre tus propios dispositivos y para la comprobación de filtraciones que inicias tú.
+• La app usa la red solo para sincronizar o enviar la bóveda cifrada entre tus propios dispositivos en la misma red Wi-Fi, y para la comprobación de filtraciones que inicias tú.
 • Las pantallas de la app no aparecen en capturas ni en la vista de apps recientes.
 • Código abierto con licencia MIT: https://github.com/Rj268/local-password
 • Todavía no se ha publicado una auditoría de seguridad independiente.

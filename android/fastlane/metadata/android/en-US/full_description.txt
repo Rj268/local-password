@@ -5,26 +5,29 @@ WHAT IT DOES
 • Save logins with a username, website, notes and category.
 • Two-factor codes: scan a website's QR code and see all your current codes in one place. Bring in your codes from Google Authenticator at once.
 • Fill logins in apps and websites with Android Autofill. You unlock and choose the login before anything is filled.
+• Passkeys (Android 14 and later): create them and sign in with them in your browser, after you unlock. They stay in your encrypted vault.
 • Unlock with your passphrase, your recovery key or, if you turn it on, biometrics.
 • Search, favorites, categories, archived entries and password history.
 • Get set up and Security checkup cards: your recovery key, a copy off this phone, Autofill, and weak or reused passwords. Worked out on the phone; nothing is sent.
 • Optional breach check: when you tap Check breaches, the app asks Have I Been Pwned whether your passwords appear in known leaks. Only the first five characters of each password's SHA-1 hash are sent, never the password.
 • Copied passwords clear from the clipboard after a delay you choose and when the vault locks.
-• Import a CSV export from another password manager, with a report of what was added, renamed or skipped.
+• Import a CSV export from another password manager, with a report of what was added, renamed or skipped. Where Android offers it, bring logins and passkeys straight from another app.
 • Automatic encrypted backups, daily and before each import, plus encrypted exports to a place you choose.
 
 USE IT ON MORE THAN ONE DEVICE
-• Sync folder: choose a folder that a sync app such as Syncthing keeps in step across your devices. Each device writes its own encrypted file there and merges the others', including deletions. When two devices change the same login, the newer change wins and the other password is kept in its history. Your passphrase is never written to the folder.
+• Sync over Wi-Fi: devices that share your vault keep it in step on your own Wi-Fi. Nothing goes through the internet. Off until you turn it on.
+• Join my other devices: a new device gets your vault over Wi-Fi with a 6-digit code.
+• Sync folder: choose a folder that a sync app such as Syncthing keeps in step across your devices. Each device writes its own encrypted file there and merges the others', including deletions. When two devices change the same login, the newest change to each field wins, and a replaced password stays in the history. Your passphrase is never written to the folder.
 • Wi-Fi transfer: send the encrypted vault to another device on the same network. The pairing code is checked without crossing the network, and the vault travels encrypted.
 • Import vault merges another vault into this one, or replaces it.
-• Works with the Local Password desktop apps for Windows, macOS and Linux.
+• Works with the Local Password apps for Windows, macOS, Linux and iPhone.
 
 YOUR RECOVERY KEY
 When you create the vault, you get a recovery key, shown once. Either the passphrase or the recovery key opens the vault. If you lose both, nobody can recover your passwords, including the developer.
 
 PRIVACY
 • Your passwords are not sent to the developer or anyone else.
-• The app uses the internet only for Wi-Fi transfers between your own devices and for the breach check you start yourself.
+• The app uses the network only to sync or send the encrypted vault between your own devices on the same Wi-Fi, and for the breach check you start yourself.
 • App screens are hidden from screenshots and the recent-apps preview.
 • Open source under the MIT License: https://github.com/Rj268/local-password
 • No independent security audit has been published yet.

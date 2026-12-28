@@ -1,47 +1,46 @@
-# Passkeys (design)
+# Passkeys
 
-Status: built, except system-wide passkeys on Windows. [Phases](#phases) says
-which release brought what. This document says how Local Password creates and
-uses passkeys while staying offline, and how passkeys are stored in the vault.
+How Local Password creates and uses passkeys while staying offline, and how
+passkeys are stored in the vault. [Releases](#releases) says which release
+brought what.
 
-## What stays the same
+## Offline, like the rest
 
 Local Password stays offline. A passkey is a private key kept in the encrypted
 vault. When a website asks to create a passkey or to sign in with one, it sends
 the browser a challenge; Local Password signs it on the device and hands the
 answer back to the browser, which sends it to the website just as it sends a
-typed password today.
+typed password.
 
 - Local Password opens no network connection for passkeys: no server, no
   account, no copy of the passkeys anywhere but the user's own devices.
 - The browser extension reaches the desktop app over native messaging, the
   same local channel browser fill uses. On Android, Credential Manager passes
-  requests between apps on the phone.
+  requests between apps on the phone; on iPhone and Mac, AutoFill does.
 - Data the checks need (the public suffix list, the list of browsers allowed
   to speak for a website on Android) ships inside the app and is updated with
   each release. Nothing is downloaded while the app runs.
 - Passkeys move between the user's devices only inside the encrypted vault:
-  the sync folder, Wi-Fi transfer, imports and backups. Moving them to another
-  password manager on the phone is a separate, approved step
+  the sync folder, Sync over Wi-Fi, Wi-Fi transfer, imports and backups. Moving
+  them to another password manager on the same device is a separate, approved step
   ([CREDENTIAL_EXCHANGE.md](CREDENTIAL_EXCHANGE.md)).
 - No attestation: Local Password answers with the `none` format, so no Apple,
   Google or vendor service is involved.
-- A test fails if the passkey code imports networking modules (Python:
-  `socket`, `ssl`, `http`, `urllib`; Kotlin: `java.net`, `javax.net`,
-  `okhttp`), so this stays true.
+- `tests/test_privacy_policy.py` lists the few files that may use the network in
+  each app and fails when any other one does. No passkey file is on the list.
 
-## Phases
+## Releases
 
-| Release | What ships | Platforms |
+| Release | What came | Platforms |
 | --- | --- | --- |
-| 1.38.0 | This vault format in both apps, with merge and the shared vectors. Android creates and uses passkeys through Credential Manager. Both apps list passkeys on their logins and can delete them. The browser extension creates and uses passkeys through the desktop app, after the user turns passkeys on and grants the extension access to all websites. | Android 14 and later; Chrome, Edge, Brave and Firefox on Windows, macOS and Linux |
-| With the iPhone app | Passkeys on iPhone (see [IOS.md](IOS.md#passkeys-on-iphone)) and in Safari and other Mac apps, through AutoFill credential provider extensions written in Swift (iOS 17 and macOS 14 and later; see [Safari and other Mac apps](#safari-and-other-mac-apps)). Released together with the first iPhone release. | iPhone; Safari and other apps on macOS 14 and later |
+| 1.38.0 | Passkeys in the vault, with merge and the shared vectors. Android creates and uses them through Credential Manager. The browser extension creates and uses them through the desktop app, after the user turns passkeys on and grants the extension access to all websites. A login lists its passkeys and can delete them. | Android 14 and later; Chrome, Edge, Brave and Firefox on Windows, macOS and Linux |
+| 1.39.0 | Passkeys on iPhone ([IOS.md](IOS.md#passkeys-on-iphone)) and in [Safari and other Mac apps](#safari-and-other-mac-apps), through AutoFill credential provider extensions written in Swift. | iOS 17 and later; macOS 14 and later |
 | 1.39.0 | Moving passkeys, with logins, two-step codes and notes, to and from other password managers on the same device with the FIDO Credential Exchange Format ([CREDENTIAL_EXCHANGE.md](CREDENTIAL_EXCHANGE.md)). | Android with Google Play services; iPhone (iOS 26); Mac (macOS 26) |
-| Later | System-wide passkeys on Windows 11 through its plugin passkey manager API (needs the Microsoft Store package). | |
+| Not built | System-wide passkeys on Windows 11 through its plugin passkey manager API, which needs the Microsoft Store package. | |
 
 ## In the vault
 
-A passkey belongs to a login entry, in a new `passkeys` array. Older versions
+A passkey belongs to a login entry, in its `passkeys` array. Older versions
 keep keys they do not know and write them back unchanged (see
 [Entries](VAULT_FORMAT.md#entries)), so a login that has both a password and a
 passkey still opens, syncs and saves in 1.37.0 without losing the passkey.
@@ -69,7 +68,7 @@ passkey still opens, syncs and saves in 1.37.0 without losing the passkey.
 }
 ```
 
-- `algorithm` is the COSE number. The first version creates only ES256 (`-7`,
+- `algorithm` is the COSE number. The apps create only ES256 (`-7`,
   ECDSA on P-256 with SHA-256), which every passkey site accepts; readers keep
   a passkey with another number and leave it out of sign-in until they support
   it.
@@ -83,14 +82,14 @@ passkey still opens, syncs and saves in 1.37.0 without losing the passkey.
 
 ### Logins with only a passkey
 
-Today an entry must have a password; an entry with an empty one makes the
-vault read as damaged in 1.37.0. A site can be set up with a passkey and no
-password, so from 1.38.0:
+Up to 1.37.0 every entry had to have a password, and an empty one made the
+vault read as damaged. A site can be set up with a passkey and no password, so
+from 1.38.0:
 
 - An entry may have an empty `password` when it has at least one passkey.
 - A vault that holds such an entry is written with `"version": 3`, and a sync
   file with such an entry with `"version": 2`. Vaults and sync files without
-  one keep the current versions, so they still open in 1.37.0.
+  one keep the earlier versions, so they still open in 1.37.0.
 - 1.37.0 already refuses a higher version with "This vault was saved by a newer
   version of Local Password. Update this app to open it." (and the sync
   equivalent) and leaves the file unchanged, instead of calling it damaged.
@@ -136,8 +135,8 @@ The other parts of the entry merge as
 ### Health checks and browser fill
 
 A passkey-only login is left out of browser fill, Android autofill, the breach
-check and the weak, reused and old checks, which are about passwords. The
-dashboard counts passkeys. A login with both keeps its password checks.
+check and the weak, reused and old checks, which are about passwords.
+**Checkup** counts passkeys. A login with both keeps its password checks.
 
 ### Viewing and deleting passkeys
 
@@ -161,12 +160,13 @@ dashboard counts passkeys. A login with both keeps its password checks.
   login with only a passkey and another has given it a password.
 - Android does the same in a login's details (`LocalPasswordApp.kt`,
   `confirmDeletePasskey` in `PasswordModelEntries.kt`), with the same rules in
-  `Vault.kt` and `FolderSync.kt`. `PasskeyDeleteDeviceTest` checks deleting on
-  the emulator.
+  `Vault.kt` and `FolderSync.kt`; `PasskeyDeleteDeviceTest` checks deleting on
+  the emulator. So does the iPhone (`EntryDetailView.swift`, with the rules in
+  `VaultActions.swift`).
 
 ## Signing
 
-The same on both apps, with shared test vectors:
+The same in every app, with shared test vectors:
 
 - **Registration:** a new P-256 key from the system's secure random source,
   16 random bytes of credential ID, and an attestation object with format
@@ -182,21 +182,22 @@ The same on both apps, with shared test vectors:
   user's devices.
 - **Counter:** always 0, as Apple's and Google's synced passkeys do, so a
   passkey used on two devices never looks cloned to the site.
-- **CBOR:** a small encoder for the few types needed, written in both apps and
+- **CBOR:** a small encoder for the few types needed, written in each app and
   checked against the vectors. No CBOR library is added.
 - **User approval:** every create and every sign-in shows the site and the
   account, and waits for the user, like browser fill. Nothing is signed in the
   background.
 
-Built in `passkey_signing.py` (desktop) and `PasskeySigning.kt` (Android, in
-the vault module, using Java's EC keys and BouncyCastle's P-256 curve only to
-work out a public key from a stored private key). The AAGUID is
+Built in `passkey_signing.py` (desktop), `PasskeySigning.kt` (Android, in the
+vault module, using Java's EC keys and BouncyCastle's P-256 curve only to work
+out a public key from a stored private key) and `PasskeySigning.swift` (iPhone,
+with CryptoKit). The AAGUID is
 `b2dda68e-9b51-4776-9a74-31a91301b716`. Client data is written in WebAuthn's
 field order (`type`, `challenge`, `origin`, `crossOrigin`) with its string
 escaping, and the registration and sign-in answers are the `PublicKeyCredential`
 JSON that browsers and Android's Credential Manager pass to websites, with
-transport `internal` and `credProps.rk` true. Answers from both apps were also
-checked with an independent WebAuthn server library (py_webauthn 2.7.0, not a
+transport `internal` and `credProps.rk` true. Answers from the desktop and
+Android apps were also checked with an independent WebAuthn server library (py_webauthn 2.7.0, not a
 project dependency): registration, sign-in with and without user verification,
 the AAGUID, "multi-device, backed up", a zero counter, and refusal for another
 `rp_id`.
@@ -255,8 +256,8 @@ the AAGUID, "multi-device, backed up", a zero counter, and refusal for another
 
 ## Browser extension and desktop (1.38.0)
 
-- **Access:** the extension installs with today's permissions. Passkeys are
-  off until the user turns them on in the extension, which then asks the browser
+- **Access:** the extension installs with only what browser fill needs. Passkeys
+  are off until the user turns them on in the extension, which then asks the browser
   for access to all websites (an optional permission). Turning them off removes
   that access.
 - **Catching requests:** with access granted, a small script runs in each page
@@ -267,7 +268,7 @@ the AAGUID, "multi-device, backed up", a zero counter, and refusal for another
 - **Origin:** the extension's background takes the page's origin from the
   browser (the sender of the message), never from the page. The desktop app
   makes the client data itself from that origin and the challenge.
-- **Native messaging:** two new actions next to `fill`, `passkey-create` and
+- **Native messaging:** two actions next to `fill`, `passkey-create` and
   `passkey-get`, in version 2 of the message format. The desktop shows the same
   kind of approval window as browser fill, with the site, the account and,
   for sign-in, a choice when there are several passkeys.
@@ -419,7 +420,7 @@ site names no `rp_id`, it gets its own host.
 - Shared vectors (`passkey_signing_vectors.json` beside the format vectors,
   made by `tools/make_passkey_signing_vectors.py`): CBOR, fixed test keys,
   challenges and origins with the expected authenticator data, client data,
-  COSE keys, attestation object and JSON answers. Both apps produce
+  COSE keys, attestation object and JSON answers. All three apps produce
   byte-identical results and verify a signature made by Python and one made by
   Java (ECDSA signatures differ each time, so they are verified, not compared).
 - Vault: round trips, unknown algorithms kept, passkey-only entries, version 3
@@ -427,9 +428,10 @@ site names no `rp_id`, it gets its own host.
 - Site checks (`passkey_site_vectors.json`, made by
   `tools/make_passkey_site_vectors.py` with every answer written by hand): the
   public suffix cases above, wildcard and exception rules, ports, IP addresses,
-  `localhost`, upper-case hosts and internationalised names, checked by both
-  apps against the real list.
-- Offline: the import check described at the top.
+  `localhost`, upper-case hosts and internationalised names, checked by the
+  desktop and Android apps against the real list. On the iPhone, iOS makes this
+  check.
+- Offline: the check of network use named at the top.
 - Each pull request's Android check saves a test copy, `LocalPassword-android-test`
   ("Local Password (test)", app ID `app.localpassword.preview`). It installs
   next to the real app with its own empty vault, so it can be tried on a phone
@@ -438,12 +440,3 @@ site names no `rp_id`, it gets its own host.
 - By hand on real devices before each release: Android 14 or later with Chrome
   and with a native app, and desktop Chrome and Firefox, on webauthn.io and on
   real sites such as GitHub and Google.
-
-## Decisions
-
-All three were agreed on 11 December 2026:
-
-1. Add `androidx.credentials` to the Android app (1.38.0).
-2. Passkey-only logins write vault version 3, so other devices must be on
-   1.38.0 or later once one exists.
-3. The extension's access to all websites is optional and only for passkeys.

@@ -2,8 +2,8 @@
 
 The extension fills a login you approve in the Local Password desktop app into
 the current HTTPS page. Chrome, Chromium, Brave and Edge use the Chromium
-folder; Firefox uses its own manifest. The extension carries the desktop app's
-version number, so the two always match.
+folder; Firefox and Safari have their own manifests. The extension is built with
+the desktop app's version number.
 
 `python extensions/build.py` writes development folders to `dist/extensions/`
 and store-ready ZIPs to `dist/extensions/store/`;
@@ -63,7 +63,7 @@ Websites can read values entered into their own forms, just as when you type.
 ## Passkeys
 
 From 1.38.0 the extension can also create passkeys and sign in with them, using
-the desktop app. It is off until you turn it on:
+the desktop app, in Chrome, Edge, Brave and Firefox. It is off until you turn it on:
 
 1. Click the toolbar button and turn on **Use Local Password for passkeys**. The browser asks to let
    the extension read and change data on all websites. That access is only for
@@ -76,9 +76,11 @@ the desktop app. It is off until you turn it on:
 
 If the app is closed, you cancel, or no saved passkey matches, the request goes
 to the browser as usual, so security keys and passkeys saved elsewhere keep
-working. Embedded frames are left to the browser. Safari does not use Local
-Password passkeys yet. Browser fill for passwords works the same with or
-without this switch.
+working. Embedded frames are left to the browser. Browser fill for passwords
+works the same with or without this switch.
+
+Safari has no such switch: its passkeys come from the Mac app's AutoFill
+extension ([PASSKEYS.md](../docs/PASSKEYS.md#safari-and-other-mac-apps)).
 
 ## Development installation
 
@@ -127,8 +129,8 @@ set up. Snap and Flatpak browsers are still untested.
 
 The Tests workflow loads the extension in Chromium against a local
 HTTPS page, and the Windows and macOS builds check that the bundled helper
-starts and answers. A real fill with the bundled helper on Windows and macOS,
-and in Brave and Edge, is still to be run before the store submissions.
+starts and answers. No real fill with the bundled helper on Windows or macOS, or
+in Brave or Edge, has been noted here yet.
 
 ## Safari
 

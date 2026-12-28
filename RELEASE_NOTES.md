@@ -71,6 +71,7 @@ Vaults and sync files keep their format until you save a login that has only a w
 - iPhone: a device that drops its connection at the wrong moment no longer closes the app during **Send vault** or **Sync over Wi-Fi**.
 - Desktop: a damaged settings file no longer stops the app from starting. Only the settings that cannot be read go back to their defaults.
 - Windows: **Settings → Apps → Installed apps** shows the version you have. It said 1.32.0 for every version since.
+- Linux: the app menu shows the app's current logo. It showed an older drawing.
 - Importing a CSV file keeps each password exactly as the file has it. Before, spaces at its start or end were dropped, so the saved password did not work.
 - A CSV file that is not UTF-8 text is refused with a message on every app. Before, Android and the computer could change letters such as `é` or `€` in it without saying so. On the computer, one very long cell no longer stops the whole import.
 
@@ -417,7 +418,7 @@ Available on [GitHub Releases](https://github.com/Rj268/local-password/releases/
 
 ## [1.28.0]
 
-Polish release that closes the main gaps from the product plan without more Stage-by-stage drips.
+Polish release.
 
 ### Desktop
 
@@ -443,10 +444,3 @@ Polish release that closes the main gaps from the product plan without more Stag
 ### Packaging
 
 - Debian and Windows installer version strings set to **1.28.0**
-
-## Still later (not required for daily use)
-
-- Global header search
-- Sidebar icon navigation
-- Signed installers and monetization
-- Independent security review

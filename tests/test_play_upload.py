@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import functools
 import json
 import shutil
 import sys
@@ -10,6 +11,7 @@ import tempfile
 import unittest
 import urllib.parse
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
@@ -58,6 +60,12 @@ class PlayUploadTests(unittest.TestCase):
         self.addCleanup(shutil.rmtree, folder)
         self.aab = folder / "app-release.aab"
         self.aab.write_bytes(b"bundle bytes")
+        for locale, notes in (("en-US", "Notes"), ("es-419", "Notas")):
+            (folder / locale / "changelogs").mkdir(parents=True)
+            (folder / locale / "changelogs/13112.txt").write_text(notes + "\n", encoding="utf-8")
+        reader = patch.object(pu, "release_notes", functools.partial(pu.release_notes, root=folder))
+        reader.start()
+        self.addCleanup(reader.stop)
         self.calls: list[tuple[str, str, dict, bytes | None]] = []
         self.tracks = [{"track": "alpha", "releases": [{"versionCodes": ["13111"], "status": "completed"}]},
                        {"track": "production", "releases": []}]
@@ -118,9 +126,7 @@ class PlayUploadTests(unittest.TestCase):
         self.assertEqual(release[0]["versionCodes"], ["13112"])
         self.assertEqual(release[0]["status"], "completed")
         languages = {note["language"]: note["text"] for note in release[0]["releaseNotes"]}
-        self.assertEqual(set(languages), {"en-US", "es-419"})
-        self.assertEqual(languages["en-US"], (ROOT / "android/fastlane/metadata/android/en-US/changelogs/13112.txt")
-                         .read_text(encoding="utf-8").strip())
+        self.assertEqual(languages, {"en-US": "Notes", "es-419": "Notas"})
         self.assertIn("1.32.0 (13112) on the alpha track", message)
 
     def test_a_version_already_on_the_track_changes_nothing(self) -> None:
@@ -188,6 +194,7 @@ class ServiceAccountTests(unittest.TestCase):
         (folder / "en-US/changelogs/13112.txt").write_text("Notes\n", encoding="utf-8")
         self.assertEqual(pu.release_notes(13112, folder),
                          [{"language": "en-US", "text": "Notes"}, {"language": "es-419", "text": "Notas"}])
+        self.assertTrue(list(pu.CHANGELOGS.glob("en-US/changelogs/*.txt")), "the folder a release reads")
 
 
 if __name__ == "__main__":

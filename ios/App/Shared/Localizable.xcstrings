@@ -1565,16 +1565,6 @@
         }
       }
     },
-    "Favorites first" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Favoritos primero"
-          }
-        }
-      }
-    },
     "Fill passwords, two-step codes and passkeys in Safari and other apps." : {
       "localizations" : {
         "es" : {
@@ -2007,16 +1997,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El inicio de sesión ya no existe"
-          }
-        }
-      }
-    },
-    "Logins" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Inicios de sesión"
           }
         }
       }

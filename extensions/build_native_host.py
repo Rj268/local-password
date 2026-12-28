@@ -23,7 +23,7 @@ if sys.platform == 'win32':
                     '--runtime-hook', str(root / 'packaging/windows/pyi_rth_gtk.py')])
 elif sys.platform == 'darwin':
     command.extend(['--runtime-hook', str(root / 'packaging/macos/runtime.py')])
-for name in ('local-password.png', 'eff_large_wordlist.txt', 'eff_large_wordlist.LICENSE.txt',
+for name in ('packaging/windows/local-password.png', 'eff_large_wordlist.txt', 'eff_large_wordlist.LICENSE.txt',
              'common_words.txt', 'common_words.LICENSE.txt', 'public_suffixes.txt', 'public_suffixes.LICENSE.txt', 'LICENSE'):
     command.extend(['--add-data', f'{root / name}{";" if sys.platform == "win32" else ":"}.'])
 command.extend(['--add-data', f'{root / "locale"}{";" if sys.platform == "win32" else ":"}locale'])

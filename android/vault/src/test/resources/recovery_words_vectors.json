@@ -1,5 +1,5 @@
 {
-  "_comment": "Shared by tests/test_recovery_words.py and RecoveryWordsTest.kt. clean_words / RecoveryWords.clean must give the same result.",
+  "_comment": "Shared by tests/test_recovery_words.py, RecoveryWordsTest.kt and HealthTests.swift. clean_words / RecoveryWords.clean must give the same result.",
   "max_words": 48,
   "max_length": 1000,
   "clean": [

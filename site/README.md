@@ -29,12 +29,13 @@ merge and `git push cpanel main` first, then replace the block:
 If the site then answers 500, put the backup back with
 `ssh localpassword "cp ~/htaccess.backup ~/public_html/.htaccess"`.
 `security.txt` is copied with
-`ssh localpassword "cp ~/repositories/localpassword.org/site/.well-known/security.txt ~/public_html/.well-known/"`. Renew it once a year: set its
-`Expires` about a year ahead. On the 1st of each month the **security.txt
-reminder** workflow opens an issue assigned to the maintainer, so GitHub emails
-them, once 45 days or fewer are left; the website tests fail 30 days before.
-It expires a year after it was written, and `tests/test_site.py` fails once it
-has, as a reminder to renew it.
+
+    ssh localpassword "cp ~/repositories/localpassword.org/site/.well-known/security.txt ~/public_html/.well-known/"
+
+Renew it once a year: set its `Expires` about a year ahead. On the 1st of each
+month the **security.txt reminder** workflow opens an issue assigned to the
+maintainer, so GitHub emails them, once 45 days or fewer are left; the website
+tests fail 30 days before.
 
 To move to another address, change `SITE_URL` in `tests/test_site.py`, the
 canonical, `og:` and JSON-LD addresses in both pages, `sitemap.xml`, `robots.txt`,
@@ -66,11 +67,9 @@ change together; otherwise returning visitors see the new page with the old styl
 
 The logo is the official app artwork, `packaging/branding/app-icon.png`.
 `python3 tools/make_site_icons.py` makes every size the site uses from it:
-`logo.webp` and `logo.png` (app icons and the old hero), `logo-64.png` (header and footer),
-`favicon.ico`, `favicon-32.png`, `apple-touch-icon.png` and `icon-192.png`
-(with `logo.png`, the icons in `site.webmanifest` and `es/site.webmanifest`).
-`icon.svg` is an older hand-drawn copy that nothing uses any more, and `logo.webp`
-was the hero image before the screenshots.
+`logo-64.png` (header and footer), `favicon.ico`, `favicon-32.png`,
+`apple-touch-icon.png`, and `logo.png` and `icon-192.png` (the icons in
+`site.webmanifest` and `es/site.webmanifest`).
 
 `og.png` and `es/og.png` are the 1200 × 630 link-preview images, rendered from
 `tools/feature_graphic.html?size=share` (add `&lang=es` for Spanish).

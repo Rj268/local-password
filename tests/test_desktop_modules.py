@@ -217,6 +217,14 @@ class PackagingListTests(unittest.TestCase):
         listed = set(re.findall(r"'--hidden-import', '(\w+)'", self.read("extensions/build_native_host.py")))
         self.assert_lists(listed | {"browser_native"}, self.host | self.app)
 
+    def test_every_build_carries_the_official_icon(self) -> None:
+        icon = "packaging/windows/local-password.png"
+        for path in ("packaging/build-deb.sh", "packaging/appimage/build.sh", "packaging/appimage/LocalPassword.spec",
+                     "packaging/windows/build.sh", "packaging/macos/LocalPassword.spec", "extensions/build_native_host.py"):
+            with self.subTest(build=path):
+                self.assertIn(icon, self.read(path))
+        self.assertEqual([path for path in password_app._icon_candidates() if path.is_file()], [ROOT / icon])
+
     def test_every_build_carries_the_translations(self) -> None:
         self.assertIn('locale/*/LC_MESSAGES/local-password.mo', self.read("packaging/build-deb.sh"))
         self.assertIn("locale/*/LC_MESSAGES/local-password.mo", self.read("packaging/linux/verify-package.py"))

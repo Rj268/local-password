@@ -1,5 +1,5 @@
 {
-  "comment": "Spreadsheet-safe CSV export, shared by password_app.py (desktop) and Vault.kt (Android). A cell that a spreadsheet would run as a formula gets a leading apostrophe; nothing else changes.",
+  "comment": "Spreadsheet-safe CSV export, shared by vault_store.py (desktop), Vault.kt (Android) and VaultActions.swift (iPhone). A cell that a spreadsheet would run as a formula gets a leading apostrophe; nothing else changes.",
   "cells": [
     {
       "value": "=HYPERLINK(\"https://example.com\")",

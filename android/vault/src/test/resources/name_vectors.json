@@ -1,5 +1,5 @@
 {
- "about": "Entry-name rule shared by tests/test_vault_names.py and NameRuleTest.kt: names are the same when NFC, then upper-case, then lower-case match. See docs/VAULT_FORMAT.md.",
+ "about": "Entry-name rule shared by tests/test_vault_names.py, NameRuleTest.kt and SharedRuleTests.swift: names are the same when NFC, then upper-case, then lower-case match. See docs/VAULT_FORMAT.md.",
  "same": [
   [
    "Gmail",
