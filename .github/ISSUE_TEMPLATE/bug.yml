@@ -12,7 +12,7 @@ body:
     attributes:
       label: App version
       description: Desktop shows it in Settings → About; Android in Settings → About Local Password.
-      placeholder: "1.32.0"
+      placeholder: "1.39.0"
     validations:
       required: true
   - type: dropdown
@@ -25,6 +25,7 @@ body:
         - macOS (Intel)
         - Linux
         - Android
+        - iPhone
         - Browser extension
     validations:
       required: true
@@ -32,7 +33,7 @@ body:
     id: os
     attributes:
       label: Operating system version
-      placeholder: "Windows 11 24H2, macOS 15.2, Ubuntu 24.04, Android 15"
+      placeholder: "Windows 11, macOS 26, Ubuntu 24.04, Android 16, iOS 26"
     validations:
       required: true
   - type: dropdown
@@ -41,8 +42,11 @@ body:
       label: Where you installed it from
       options:
         - GitHub Releases
+        - App Store
         - Google Play
         - Zapstore
+        - Microsoft Store
+        - Chrome Web Store or Firefox Add-ons
         - Built from source
         - Other
     validations:

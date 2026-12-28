@@ -25,4 +25,5 @@ body:
         - macOS
         - Linux
         - Android
+        - iPhone
         - Browser extension
