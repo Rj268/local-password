@@ -272,10 +272,6 @@ fun PasswordModel.reuseWarning(item: SavedPassword): String = Vault.reuseWarning
 
 fun PasswordModel.strengthWarning(item: SavedPassword): String = Vault.strengthWarningFor(item, healthStrength)
 
-fun PasswordModel.reusedPasswordCount(): Int = Vault.reusedPasswordGroups(saved).size
-
-fun PasswordModel.weakPasswordCount(): Int = Vault.weakPasswordNames(saved, healthStrength).size
-
 fun PasswordModel.passwordHealthSummary(): PasswordHealth =
     Vault.passwordHealthSummary(saved, strength = healthStrength, breached = { isBreached(it) })
 

@@ -321,7 +321,7 @@
     <string name="import_csv">Import CSV</string>
     <string name="export_csv">Export CSV</string>
     <string name="android_autofill">Android Autofill</string>
-    <string name="use_local_password_to_fill_saved">Use Local Password to fill saved logins in other apps and websites. Android asks you to unlock and choose an entry before it fills anything. New logins are not saved by Autofill yet.</string>
+    <string name="use_local_password_to_fill_saved">Use Local Password to fill saved logins in other apps and websites. Android asks you to unlock and choose an entry before it fills anything. When you sign in with a password Local Password does not have, Android offers to save it.</string>
     <string name="choose_autofill_service">Choose Autofill service</string>
     <string name="open_android_settings_and_choose_local">Open Android Settings and choose Local Password under Autofill service.</string>
     <string name="accessibility">Accessibility</string>
@@ -344,7 +344,6 @@
     <string name="repeat_the_passphrase">Repeat the passphrase</string>
     <string name="tip_four_random_words_such_as">Tip: four random words, such as a passphrase from Create, pass. Five or more are stronger.</string>
     <string name="back_to_vault">Back to Vault</string>
-    <string name="saved_passwords">Logins</string>
     <string name="save_your_first_password_to_set">Save your first password to set up the vault. You’ll choose a passphrase and receive a recovery key to write down. You can also import an existing vault in Settings.</string>
     <string name="create_a_password">Create a password</string>
     <string name="moving_from_another_password_manager_import">Moving from another password manager? Import its CSV export, and the vault is created around those entries.</string>
@@ -353,8 +352,6 @@
     <string name="entry_removed_you_can_undo_this">Entry removed. You can undo this removal.</string>
     <string name="undo_removal">Undo removal</string>
     <string name="password_health">Password health</string>
-    <string name="no_findings_from_these_local_checks">No findings from these local checks.</string>
-    <string name="active_entries_to_review">%1$s active entries to review.</string>
     <string name="potentially_weak">%1$s potentially weak</string>
     <string name="reuse_groups">%1$s reuse groups</string>
     <string name="older_entries">%1$s older entries</string>
@@ -705,7 +702,6 @@
     <string name="recovery_words">Recovery words</string>
     <string name="recovery_words_hidden">Recovery words hidden</string>
     <string name="recovery_words_name_hint">For example: Bitcoin wallet</string>
-    <string name="recovery_words_add_hint">Save a wallet seed phrase or another app\'s recovery words. They are never offered for autofill or sent anywhere.</string>
     <string name="recovery_words_hint">Type or paste the words in order. Numbering such as \"1.\" and extra spaces are removed. The words show while you type, so make sure no one can see your screen. They are never offered for autofill, sent to the breach check, or sent anywhere else.</string>
     <string name="saved_entry">Saved %1$s.</string>
     <string name="vault_enter_the_recovery_words_to_save">Enter the recovery words to save.</string>

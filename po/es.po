@@ -978,8 +978,8 @@ msgid "Recently used"
 msgstr "Usados recientemente"
 
 #: page_dashboard.py:110
-msgid "No passwords are saved yet. Open Generate, create one, give it a name, then Save. A passphrase will lock the vault."
-msgstr "Aún no hay contraseñas guardadas. Abre Generar, crea una, ponle nombre y pulsa Guardar. Una frase de contraseña bloqueará la bóveda."
+msgid "No passwords are saved yet. Open Create, make one and choose Save to Vault. A passphrase will lock the vault."
+msgstr "Aún no hay contraseñas guardadas. Abre Crear, genera una y pulsa Guardar en la bóveda. Una frase de contraseña bloqueará la bóveda."
 
 #: page_dashboard.py:133
 msgid "Get set up"

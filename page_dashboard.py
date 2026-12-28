@@ -103,8 +103,8 @@ class DashboardPage:
         page.pack_start(self.dashboard_recent, False, False, 0)
         self.dashboard_empty = gtk.Label(
             label=(
-                _("No passwords are saved yet. Open Generate, create one, give it a name, "
-                "then Save. A passphrase will lock the vault.")
+                _("No passwords are saved yet. Open Create, make one and choose Save to Vault. "
+                "A passphrase will lock the vault.")
             ),
             xalign=0,
         )

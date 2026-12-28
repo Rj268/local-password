@@ -329,7 +329,7 @@
     <string name="import_csv">Importar CSV</string>
     <string name="export_csv">Exportar CSV</string>
     <string name="android_autofill">Autocompletar de Android</string>
-    <string name="use_local_password_to_fill_saved">Usa Local Password para rellenar inicios de sesión guardados en otras apps y sitios web. Android te pide desbloquear y elegir una entrada antes de rellenar nada. Autocompletar todavía no guarda inicios de sesión nuevos.</string>
+    <string name="use_local_password_to_fill_saved">Usa Local Password para rellenar inicios de sesión guardados en otras apps y sitios web. Android te pide desbloquear y elegir una entrada antes de rellenar nada. Cuando inicias sesión con una contraseña que Local Password no tiene, Android ofrece guardarla.</string>
     <string name="choose_autofill_service">Elegir servicio de autocompletar</string>
     <string name="open_android_settings_and_choose_local">Abre los ajustes de Android y elige Local Password en Servicio de autocompletar.</string>
     <string name="accessibility">Accesibilidad</string>
@@ -352,7 +352,6 @@
     <string name="repeat_the_passphrase">Repite la frase de contraseña</string>
     <string name="tip_four_random_words_such_as">Consejo: cuatro palabras aleatorias, como una frase de Crear, son suficientes. Cinco o más son más seguras.</string>
     <string name="back_to_vault">Volver a la bóveda</string>
-    <string name="saved_passwords">Inicios de sesión</string>
     <string name="save_your_first_password_to_set">Guarda tu primera contraseña para configurar la bóveda. Elegirás una frase de contraseña y recibirás una clave de recuperación para anotar. También puedes importar una bóveda existente en Ajustes.</string>
     <string name="create_a_password">Crear una contraseña</string>
     <string name="moving_from_another_password_manager_import">¿Vienes de otro gestor de contraseñas? Importa su exportación CSV y la bóveda se crea con esas entradas.</string>
@@ -361,8 +360,6 @@
     <string name="entry_removed_you_can_undo_this">Entrada eliminada. Puedes deshacerlo.</string>
     <string name="undo_removal">Deshacer</string>
     <string name="password_health">Salud de las contraseñas</string>
-    <string name="no_findings_from_these_local_checks">Estas comprobaciones locales no encontraron nada.</string>
-    <string name="active_entries_to_review">%1$s entradas activas para revisar.</string>
     <string name="potentially_weak">%1$s posiblemente débiles</string>
     <string name="reuse_groups">%1$s grupos reutilizados</string>
     <string name="older_entries">%1$s entradas antiguas</string>
@@ -719,7 +716,6 @@
     <string name="recovery_words">Palabras de recuperación</string>
     <string name="recovery_words_hidden">Palabras de recuperación ocultas</string>
     <string name="recovery_words_name_hint">Por ejemplo: cartera de Bitcoin</string>
-    <string name="recovery_words_add_hint">Guarda la frase semilla de una cartera o las palabras de recuperación de otra app. Nunca se ofrecen para autocompletar ni se envían a ningún sitio.</string>
     <string name="recovery_words_hint">Escribe o pega las palabras en orden. Se quitan la numeración como \"1.\" y los espacios de más. Las palabras se ven mientras escribes, así que asegúrate de que nadie vea tu pantalla. Nunca se ofrecen para autocompletar, no se envían a la comprobación de filtraciones ni a ningún otro sitio.</string>
     <string name="saved_entry">Se guardó %1$s.</string>
     <string name="vault_enter_the_recovery_words_to_save">Escribe las palabras de recuperación que quieres guardar.</string>
