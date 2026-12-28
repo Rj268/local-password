@@ -4,8 +4,6 @@ The browser extension is published on the Chrome Web Store and Firefox
 Add-ons, and the iPhone app in the App Store. The other packages and texts are
 ready for the project owner to upload from their own developer accounts; each
 store then runs its own review.
-Search engines, directories and announcement posts are in
-[Getting found](PROMOTION.md).
 
 | Store | Package | Listing text |
 | --- | --- | --- |
@@ -367,7 +365,8 @@ F-Droid also reads. It contains the title, short and full descriptions for
 each language, and six screenshots per language for phones (1080 × 1920,
 `phoneScreenshots`), 7-inch tablets (1200 × 1920, `sevenInchScreenshots`) and
 10-inch tablets (1600 × 2560, `tenInchScreenshots`). Add `changelogs/VERSION_CODE.txt` (500 characters at
-most) for each release; `13112.txt` holds the 1.32.0 notes.
+most) for each release, and delete the notes of releases that are no longer on
+Play: an upload reads only the ones of its own version code.
 
 The app blocks screenshots (`FLAG_SECURE`). To redo the screenshots, run the
 **Store screenshots** workflow (Actions → Store screenshots → Run workflow).
