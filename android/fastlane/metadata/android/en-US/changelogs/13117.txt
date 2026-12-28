@@ -3,4 +3,4 @@
 • Bring in all your codes from Google Authenticator at once.
 • The code is copied after autofill fills a password.
 • Everything stays on your phone. The camera is used only while you scan.
-• A login with only a code needs 1.40.0 or later: update your other devices first.
+• Sync no longer brings back an old password. Update every device: 1.39.0 can still do it, and can't open a vault with a code-only login.
