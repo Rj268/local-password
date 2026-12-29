@@ -71,7 +71,7 @@ class SecurityDeviceTest {
             device.find(suggestion).click()
             assertTrue("Authentication activity", device.wait(Until.hasObject(By.text("Unlock and choose login")), 15000))
             device.find(By.clazz("android.widget.EditText")).text = secret
-            device.find(By.text("Unlock and choose login")).click()
+            device.tapButton("Unlock and choose login")
             assertTrue("Account chooser", device.wait(Until.hasObject(By.text("Fixture login")), 20000))
             assertTrue("Masked password is spoken as hidden", device.hasObject(By.desc("Password hidden")))
             device.find(By.text("Fixture login")).click()
@@ -79,8 +79,7 @@ class SecurityDeviceTest {
                 "Account row is one selectable radio option",
                 device.wait(Until.hasObject(By.checkable(true).checked(true).hasDescendant(By.text("Fixture login"))), 5000)
             )
-            assertTrue("Fill button", device.wait(Until.hasObject(By.text("Fill login").enabled(true)), 15000))
-            device.find(By.text("Fill login")).click()
+            device.tapButton("Fill login")
             val fixture = instrumentation.context.packageName
             assertTrue("Username filled", device.wait(Until.hasObject(By.pkg(fixture).text("fixture@example.test")), 15000))
             assertTrue("Password filled", device.wait(Until.hasObject(By.pkg(fixture).text("Synthetic-Password-42!")), 15000))
