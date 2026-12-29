@@ -299,7 +299,8 @@ def touch_sensor() -> None:
 
 def confirm_recovery_key(walk: Walk) -> None:
     walk.wait("Write down this recovery key", seconds=120)
-    words = re.split(r"[\s-]+", walk.wait(re.compile(r"^([a-z]{3,}[\s-]+){7,}[a-z]{3,}\s*$")).text.strip())
+    # Four words of the list have a hyphen of their own, such as "t-shirt".
+    words = walk.wait(re.compile(r"^[a-z-]{3,}( [a-z-]{3,}){7}$")).text.split()
     walk.tap("Next")
     walk.wait("Check your recovery key")
     walk.wait(re.compile(r"^Word \d+$"))
