@@ -701,8 +701,12 @@ def use_vault(walk: Walk, new_user: bool) -> None:
 
     walk.step("start the app again and open the vault with the new passphrase", again)
     if new_user:
-        walk.step("remove a login", lambda: remove_login(walk))
-        walk.step("get it back from the exported file", lambda: import_vault(walk))
+        # Android 11's own list of files does not react to a tap that adb sends.
+        if shell("getprop ro.build.version.sdk").strip() == "30":
+            print("- Android 11: no import, because adb cannot choose a file there")
+        else:
+            walk.step("remove a login", lambda: remove_login(walk))
+            walk.step("get it back from the exported file", lambda: import_vault(walk))
         walk.step("turn the phone sideways and back", lambda: turn_sideways(walk))
         walk.step("return after Android closed the app in the background", lambda: return_later(walk))
 
