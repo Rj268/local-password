@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """Uses a built Android app as a person does, on an emulator.
 
-    python3 tools/android_release_walk.py APP.apk [--fingerprint]
-    python3 tools/android_release_walk.py APP.apk --update-from OLDER.apk [--by-way-of BROKEN.apk]
+    python3 tools/android_release_walk.py APP.apk [--fingerprint] [--update-from OLDER.apk] [--by-way-of BROKEN.apk]
 
 It installs the app, creates a password, saves it, chooses a passphrase and confirms the
 recovery key. Then it edits the login, adds a website code, opens the camera, saves a second
@@ -15,8 +14,9 @@ never appears.
 --fingerprint first gives the emulator a PIN and a fingerprint, so the app offers fingerprint
 unlock after the vault is created, as on most phones.
 --update-from makes the vault in an older version, then updates to APP.apk.
---by-way-of installs another version in between and tries to open the vault there. That one may
-crash: 1.36.0 to 1.40.0 do, and the vault must come through it unharmed.
+--by-way-of first tries another version, which may crash: 1.36.0 to 1.40.0 do. With
+--update-from it tries to open the older version's vault, which must come through unharmed.
+Without, it tries to make the first vault, and APP.apk must then start like a new app.
 All of them must be signed with one key (android/scripts/sign-for-emulator.sh).
 
 For emulators only: it uninstalls the app first, with any vault in it.
@@ -325,15 +325,14 @@ def update(walk: Walk, apk: str) -> None:
     walk.start()
 
 
-def try_version_in_between(walk: Walk, apk: str) -> None:
-    """Opens the vault in a version that may crash at it, and forgets that crash."""
-    update(walk, apk)
+def try_version(walk: Walk, use: Callable[[], object]) -> None:
+    """Uses a version that may crash, and forgets that crash."""
     try:
-        open_vault(walk, PASSPHRASE, LOGIN)
-        print("  It opened the vault.")
+        use()
+        print("  It worked.")
     except WalkError as error:
         reason = re.search(r"java\.lang\.\S+: .*", str(error))
-        print(f"  It did not open the vault: {reason.group() if reason else str(error).splitlines()[0]}")
+        print(f"  It did not work: {reason.group() if reason else str(error).splitlines()[0]}")
     walk.stop()
     time.sleep(2)
     walk.known_crashes = len(walk.crashes())
@@ -454,7 +453,7 @@ def main() -> int:
     parser.add_argument("--package", default=PACKAGE, help="its application ID")
     parser.add_argument("--fingerprint", action="store_true", help="give the emulator a fingerprint first")
     parser.add_argument("--update-from", metavar="OLDER.apk", help="make the vault in this version, then update")
-    parser.add_argument("--by-way-of", metavar="BROKEN.apk", help="a version to try in between, which may crash")
+    parser.add_argument("--by-way-of", metavar="BROKEN.apk", help="a version to try first, which may crash")
     options = parser.parse_args()
 
     if shell("getprop ro.kernel.qemu").strip() != "1" and shell("getprop ro.boot.qemu").strip() != "1":
@@ -466,15 +465,22 @@ def main() -> int:
     shell("logcat -c")
     shell("logcat -b crash -c")
     try:
-        walk.step("install the app", lambda: adb("install", options.update_from or options.apk, timeout=300))
+        first = options.update_from or options.by_way_of or options.apk
+        walk.step("install the app", lambda: adb("install", first, timeout=300))
         if options.fingerprint:
             walk.step("give the emulator a fingerprint", lambda: add_fingerprint(walk))
-        make_vault(walk)
-        if options.by_way_of:
-            walk.step("try the version in between", lambda: try_version_in_between(walk, options.by_way_of))
         if options.update_from:
+            make_vault(walk)
+            if options.by_way_of:
+                walk.step("update to the version in between", lambda: update(walk, options.by_way_of))
+                try_version(walk, lambda: walk.step("open the vault there", lambda: open_vault(walk, PASSPHRASE, LOGIN)))
             walk.step("update the app", lambda: update(walk, options.apk))
             walk.step("open the vault made before", lambda: open_vault(walk, PASSPHRASE, LOGIN))
+        else:
+            if options.by_way_of:
+                try_version(walk, lambda: make_vault(walk))
+                walk.step("update the app", lambda: update(walk, options.apk))
+            make_vault(walk)
         if options.fingerprint:
             turn_on_fingerprint(walk)
         else:

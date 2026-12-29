@@ -59,15 +59,6 @@ android {
         debug {
             isPseudoLocalesEnabled = true
         }
-        // A test copy each pull request builds: "Local Password (test)", installed next to the
-        // real app (its own app ID and empty vault) and signed with the build machine's debug key.
-        create("preview") {
-            initWith(getByName("debug"))
-            isPseudoLocalesEnabled = false
-            applicationIdSuffix = ".preview"
-            versionNameSuffix = "-preview"
-            matchingFallbacks += listOf("debug")
-        }
         release {
             // R8 drops unused code (most of BouncyCastle and Compose) and resources; see proguard-rules.pro.
             isMinifyEnabled = true
@@ -76,6 +67,16 @@ android {
             if (keystorePropertiesFile.exists()) {
                 signingConfig = signingConfigs.getByName("release")
             }
+        }
+        // A test copy each pull request builds: "Local Password (test)", installed next to the
+        // real app (its own app ID and empty vault) and signed with the build machine's debug key.
+        // Otherwise it is the release, so that what works in it also works in the app people get.
+        create("preview") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            applicationIdSuffix = ".preview"
+            versionNameSuffix = "-preview"
+            matchingFallbacks += listOf("release")
         }
     }
 

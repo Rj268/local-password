@@ -204,6 +204,12 @@ jobs:
         run: |
           cd "$RUNNER_TEMP/apps"
           python3 "$GITHUB_WORKSPACE/tools/android_release_walk.py" new.apk --update-from 1.32.0.apk --by-way-of 1.40.0.apk
+      - name: Someone whose app closed at the first vault, and who then updates
+        if: ${{ !cancelled() }}
+        timeout-minutes: 15
+        run: |
+          cd "$RUNNER_TEMP/apps"
+          python3 "$GITHUB_WORKSPACE/tools/android_release_walk.py" new.apk --by-way-of 1.40.0.apk
       - name: A new user with a fingerprint
         # Android 8's emulator cannot add one.
         if: ${{ !cancelled() && matrix.api != '26' }}
