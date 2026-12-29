@@ -1,0 +1,75 @@
+name: Android emulator
+description: Starts an Android emulator on a Linux runner, waits until it can be used, and puts adb on the path.
+
+inputs:
+  api:
+    description: Android API level of the system image, such as 35
+    required: true
+  image:
+    description: Kind of system image (default, google_apis or google_apis_playstore)
+    default: google_apis
+
+runs:
+  using: composite
+  steps:
+    - name: Let the emulator use KVM
+      shell: bash
+      run: |
+        echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+        sudo udevadm control --reload-rules
+        sudo udevadm trigger --name-match=kvm
+    - name: Install the emulator and its system image
+      shell: bash
+      env:
+        API_LEVEL: ${{ inputs.api }}
+        IMAGE_KIND: ${{ inputs.image }}
+      run: |
+        # Downloads sometimes arrive cut short ("unknown archive"), so try up to three times.
+        package="system-images;android-$API_LEVEL;$IMAGE_KIND;x86_64"
+        for attempt in 1 2 3; do
+          if yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "emulator" "$package" > /dev/null \
+              && test -f "$ANDROID_HOME/system-images/android-$API_LEVEL/$IMAGE_KIND/x86_64/system.img"; then
+            break
+          fi
+          if [ "$attempt" = 3 ]; then
+            echo "The emulator did not install after three attempts."
+            exit 1
+          fi
+          echo "Attempt $attempt failed; retrying in 30 seconds."
+          sleep 30
+        done
+        # avdmanager and the emulator can disagree on the default AVD folder, so name it for both.
+        export ANDROID_AVD_HOME="$HOME/.android/avd"
+        echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+        echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+        mkdir -p "$ANDROID_AVD_HOME"
+        echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" \
+          create avd -n ci -k "$package" -d pixel_6 -p "$ANDROID_AVD_HOME/ci.avd"
+        # Android 17's image leaves no room for an app in the default storage.
+        sed -i '/^disk.dataPartition.size/d' "$ANDROID_AVD_HOME/ci.avd/config.ini"
+        echo "disk.dataPartition.size=8G" >> "$ANDROID_AVD_HOME/ci.avd/config.ini"
+        "$ANDROID_HOME/emulator/emulator" -list-avds | grep -qx ci
+    - name: Start the emulator
+      shell: bash
+      run: |
+        "$ANDROID_HOME/emulator/emulator" -avd ci -no-window -no-audio -no-boot-anim -no-snapshot -memory 4096 \
+          -gpu swiftshader_indirect -camera-back emulated > "$RUNNER_TEMP/emulator.log" 2>&1 &
+        give_up() { echo "$1"; tail -80 "$RUNNER_TEMP/emulator.log"; exit 1; }
+        # Every wait is bounded, so a failed start shows the emulator's own log instead of hanging.
+        timeout 300 adb wait-for-device || give_up "The emulator never appeared to adb."
+        # Newer versions report that they have started and then restart their services once more,
+        # so Android has to answer five times in a row.
+        ready() {
+          [ "$(timeout 10 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] \
+            && timeout 10 adb shell pm path android 2>/dev/null | grep -q package: \
+            && timeout 10 adb shell settings put global window_animation_scale 0 > /dev/null 2>&1
+        }
+        answers=0
+        for attempt in $(seq 1 180); do
+          if ready; then answers=$((answers + 1)); else answers=0; fi
+          [ "$answers" -ge 5 ] && break
+          sleep 3
+        done
+        [ "$answers" -ge 5 ] || give_up "The emulator did not finish starting."
+        adb shell settings put global transition_animation_scale 0
+        adb shell settings put global animator_duration_scale 0

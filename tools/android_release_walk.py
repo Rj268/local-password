@@ -1,16 +1,20 @@
 #!/usr/bin/env python3
-"""Walks a built Android app through a new user's first minutes, on an emulator.
+"""Uses a built Android app as a person does, on an emulator.
 
-    python3 tools/android_release_walk.py APP.apk [--fingerprint]
+    python3 tools/android_release_walk.py APP.apk [--fingerprint] [--update-from OLDER.apk]
 
-It installs the app, creates a password, saves it, chooses a passphrase, confirms the
-recovery key, opens every tab, then starts the app again and unlocks it. It uses the
-screen as a person does (adb, taps and typing), so it works on the shrunk release build,
-which the instrumented tests cannot run on. It fails when the app crashes, when Android
-reports that it does not respond, or when an expected text never appears.
+It installs the app, creates a password, saves it, chooses a passphrase and confirms the
+recovery key. Then it edits the login, adds a website code, opens the camera, saves a second
+login, changes the passphrase, locks and unlocks, and starts the app again to see that
+everything was saved. It only taps, types and reads the screen (adb), so it works on the
+shrunk release app, which the instrumented tests do not run on. It fails when the app
+crashes, when Android reports that it does not respond, or when an expected text never
+appears.
 
-With --fingerprint it first gives the emulator a PIN and a fingerprint, so the app offers
-fingerprint unlock after the vault is created, as on most real phones.
+--fingerprint first gives the emulator a PIN and a fingerprint, so the app offers fingerprint
+unlock after the vault is created, as on most phones.
+--update-from makes the vault in an older version, then updates to APP.apk. Both must be
+signed with the same key (android/scripts/sign-for-emulator.sh).
 
 For emulators only: it uninstalls the app first, with any vault in it.
 """
@@ -27,8 +31,12 @@ from collections.abc import Callable
 
 PACKAGE = "app.localpassword"
 PASSPHRASE = "Quiet-Harbor-Lantern-Orbit-73"
+NEW_PASSPHRASE = "Velvet-Compass-Meadow-Tundra-58"
 PIN = "2580"
 LOGIN = "Example Mail"
+ACCOUNT = "ana@example.com"
+SECOND_LOGIN = "Example Bank"
+CODE_LINK = "otpauth://totp/Example%20Mail:ana%40example.com?secret=JBSWY3DPEHPK3PXP&issuer=Example%20Mail"
 
 
 class WalkError(Exception):
@@ -137,10 +145,9 @@ class Walk:
         return matches[-1] if last else matches[0]
 
     def wait(self, wanted: str | re.Pattern[str], seconds: float = 40, last: bool = False) -> Node:
-        """The element with this text, scrolling down once in a while in case it is further below."""
+        """The element with this text, as soon as it is on the screen."""
         deadline = time.monotonic() + seconds
         nodes: list[Node] = []
-        looks = 0
         while time.monotonic() < deadline:
             nodes = screen()
             found = self.find(wanted, nodes, last)
@@ -148,7 +155,6 @@ class Walk:
                 return found
             self.check_alive()
             self.dismiss_system_dialogs(nodes)
-            looks += 1
             time.sleep(0.5)
         name = wanted.pattern if isinstance(wanted, re.Pattern) else wanted
         raise WalkError(f"never saw “{name}”. On the screen: {words_on(nodes) or 'nothing readable'}")
@@ -163,6 +169,17 @@ class Walk:
                 if button:
                     self.tap_at(button)
                 return
+
+    def scroll_to(self, wanted: str) -> None:
+        """Scrolls down until the element is on the screen, clear of the tabs at its bottom."""
+        width, height = (int(part) for part in re.findall(r"\d+", shell("wm size"))[-2:])
+        for _ in range(25):
+            found = self.find(wanted, screen(), last=True)
+            if found and found.center[1] < height * 0.8:
+                return
+            shell(f"input swipe {width // 2} {int(height * 0.7)} {width // 2} {int(height * 0.45)} 400")
+            time.sleep(0.8)
+        raise WalkError(f"could not scroll to “{wanted}”. On the screen: {words_on(screen())}")
 
     def tap_at(self, node: Node) -> None:
         x, y = node.center
@@ -229,17 +246,46 @@ def add_fingerprint(walk: Walk) -> None:
     shell("input keyevent KEYCODE_HOME")
 
 
-def first_minutes(walk: Walk, fingerprint: bool) -> None:
-    walk.step("start the app", walk.start)
+def touch_sensor() -> None:
+    time.sleep(2)
+    adb("emu", "finger", "touch", "1", check=False)
+    time.sleep(1)
+    adb("emu", "finger", "remove", "1", check=False)
+
+
+def confirm_recovery_key(walk: Walk) -> None:
+    walk.wait("Write down this recovery key", seconds=120)
+    key = ""
+    for node in screen():
+        words = re.split(r"[\s-]+", node.text.strip())
+        if len(words) >= 8 and all(re.fullmatch(r"[a-z]{3,}", word) for word in words):
+            key = node.text
+    if not key:
+        raise WalkError("could not read the recovery key")
+    words = re.split(r"[\s-]+", key.strip())
+    walk.tap("Next")
+    walk.wait("Check your recovery key")
+    for label in [node.text for node in screen() if re.fullmatch(r"Word \d+", node.text)]:
+        walk.field(label, words[int(label.split()[1]) - 1])
+    walk.tap("Confirm")
+
+
+def save_password(walk: Walk, name: str) -> None:
     walk.step("open Create", lambda: walk.tap("Create", last=True))
     walk.step("generate a password", lambda: walk.tap(re.compile(r"^Generate (password|another)$")))
     walk.step("save it to the vault", lambda: walk.tap("Save to Vault"))
 
     def name_it() -> None:
-        walk.field("Name", LOGIN)
+        walk.field("Name", name)
         walk.tap("Continue")
 
     walk.step("name it", name_it)
+
+
+def make_vault(walk: Walk) -> None:
+    """A new user's first minutes, the same in every version so far."""
+    walk.step("start the app", walk.start)
+    save_password(walk, LOGIN)
 
     def choose_passphrase() -> None:
         walk.wait("Choose a passphrase")
@@ -248,47 +294,110 @@ def first_minutes(walk: Walk, fingerprint: bool) -> None:
         walk.tap("Continue")
 
     walk.step("choose a passphrase", choose_passphrase)
+    walk.step("confirm the recovery key", lambda: confirm_recovery_key(walk))
 
-    def confirm_recovery_key() -> None:
-        walk.wait("Write down this recovery key", seconds=120)
-        nodes = screen()
-        key = next((node.text for node in nodes if len(re.findall(r"[a-z]{3,}", node.text)) == len(re.split(r"[\s-]+", node.text.strip())) >= 8), "")
-        words = re.split(r"[\s-]+", key.strip())
-        if len(words) < 8:
-            raise WalkError(f"could not read the recovery key. On the screen: {len(nodes)} elements")
-        walk.tap("Next")
-        walk.wait("Check your recovery key")
-        for label in [node.text for node in screen() if re.fullmatch(r"Word \d+", node.text)]:
-            walk.field(label, words[int(label.split()[1]) - 1])
-        walk.tap("Confirm")
 
-    walk.step("confirm the recovery key", confirm_recovery_key)
-    if fingerprint:
-        walk.step("see the fingerprint offer", lambda: walk.wait("Unlock with fingerprint or face?") and None)
-        walk.step("turn it on", lambda: walk.tap("Turn on"))
+def see_logins(walk: Walk, *names: str) -> None:
+    walk.tap("Vault", last=True)
+    for name in names:
+        walk.wait(name)
 
-        def touch() -> None:
-            walk.wait(re.compile("Enable biometric unlock"))
-            time.sleep(2)
-            adb("emu", "finger", "touch", "1", check=False)
-            time.sleep(1)
-            adb("emu", "finger", "remove", "1", check=False)
 
-        walk.step("touch the sensor", touch)
-    walk.step("see the login in the vault", lambda: (walk.tap("Vault", last=True), walk.wait(LOGIN), None)[-1])
+def unlock(walk: Walk, passphrase: str) -> None:
+    walk.tap("Vault", last=True)
+    walk.tap("Unlock Vault")
+    walk.field("Passphrase or recovery key", passphrase)
+    walk.tap("Continue")
+
+
+def turn_on_fingerprint(walk: Walk) -> None:
+    walk.step("see the fingerprint offer", lambda: walk.wait("Unlock with fingerprint or face?") and None)
+    walk.step("turn it on", lambda: walk.tap("Turn on"))
+    walk.step("touch the sensor", lambda: (walk.wait("Enable biometric unlock"), touch_sensor())[-1])
+    walk.step("see the login", lambda: see_logins(walk, LOGIN))
+
+    def lock_and_touch() -> None:
+        walk.tap("Settings", last=True)
+        walk.scroll_to("Lock now")
+        walk.tap("Lock now")
+        walk.wait("Unlock Local Password")
+        touch_sensor()
+        see_logins(walk, LOGIN)
+
+    walk.step("lock the app and open it with the fingerprint", lock_and_touch)
+
+    def restart_and_touch() -> None:
+        walk.stop()
+        walk.start()
+        walk.wait("Unlock Local Password")
+        touch_sensor()
+        see_logins(walk, LOGIN)
+
+    walk.step("start the app again and open it with the fingerprint", restart_and_touch)
+
+
+def use_vault(walk: Walk) -> None:
+    """Everything that writes to the vault, then a new start to see that it was saved."""
+    walk.step("see the login in the vault", lambda: see_logins(walk, LOGIN))
     walk.step("open the login", lambda: walk.tap(LOGIN))
-    walk.step("go back", lambda: shell("input keyevent KEYCODE_BACK") and None)
-    walk.step("open Codes", lambda: walk.tap("Codes"))
+
+    def edit() -> None:
+        walk.tap("Edit")
+        walk.wait("Edit login")
+        walk.field("Username", ACCOUNT)
+        walk.tap("Save")
+        walk.wait(ACCOUNT)
+
+    walk.step("give it a username", edit)
+    walk.step("go back to the list", lambda: (shell("input keyevent KEYCODE_BACK"), walk.wait("Codes"), None)[-1])
+
+    def add_code() -> None:
+        shell(f"am start -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d '{CODE_LINK}' {walk.package}")
+        walk.wait("Add code")
+        walk.tap("Save and copy code")
+        # Android shows what was copied over the tabs for a few seconds.
+        time.sleep(8)
+
+    walk.step("open a website's set-up link for codes", add_code)
+    walk.step("see the code", lambda: (walk.tap("Codes"), walk.wait(re.compile(r"^\d{3} \d{3}$")), walk.tap("Codes"))[-1])
+
+    def look_through_camera() -> None:
+        shell(f"pm grant {walk.package} android.permission.CAMERA")
+        walk.tap("More")
+        walk.tap("Scan a QR code")
+        walk.wait("Camera picture")
+        time.sleep(5)
+        walk.tap("Cancel")
+
+    walk.step("point the camera at a QR code", look_through_camera)
+    save_password(walk, SECOND_LOGIN)
+    walk.step("see both logins", lambda: see_logins(walk, LOGIN, SECOND_LOGIN))
     walk.step("open Checkup", lambda: walk.tap("Checkup", last=True))
-    walk.step("open Settings", lambda: walk.tap("Settings", last=True))
-    walk.step("wait for the background work", lambda: time.sleep(20))
+
+    def change_passphrase() -> None:
+        walk.tap("Settings", last=True)
+        walk.scroll_to("Change passphrase")
+        walk.tap("Change passphrase")
+        walk.wait("Current passphrase")
+        walk.field("Passphrase or recovery key", PASSPHRASE)
+        walk.tap("Continue")
+        walk.wait("New passphrase", seconds=90)
+        walk.field("Passphrase", NEW_PASSPHRASE)
+        walk.field("Repeat the passphrase", NEW_PASSPHRASE)
+        walk.tap("Continue")
+
+    walk.step("change the passphrase", change_passphrase)
+    walk.step("confirm the new recovery key", lambda: confirm_recovery_key(walk))
+    walk.step("wait for the background work", lambda: time.sleep(15))
 
     def again() -> None:
         walk.stop()
         walk.start()
-        walk.wait(re.compile("Unlock"))
+        unlock(walk, NEW_PASSPHRASE)
+        see_logins(walk, LOGIN, SECOND_LOGIN)
+        walk.wait(ACCOUNT)
 
-    walk.step("start the app again", again)
+    walk.step("start the app again and open the vault with the new passphrase", again)
 
 
 def main() -> int:
@@ -296,6 +405,7 @@ def main() -> int:
     parser.add_argument("apk", help="the app to test")
     parser.add_argument("--package", default=PACKAGE, help="its application ID")
     parser.add_argument("--fingerprint", action="store_true", help="give the emulator a fingerprint first")
+    parser.add_argument("--update-from", metavar="OLDER.apk", help="make the vault in this version, then update")
     options = parser.parse_args()
 
     if shell("getprop ro.kernel.qemu").strip() != "1" and shell("getprop ro.boot.qemu").strip() != "1":
@@ -304,13 +414,26 @@ def main() -> int:
     walk = Walk(options.package)
     print(f"Android {shell('getprop ro.build.version.release').strip()} (API {shell('getprop ro.build.version.sdk').strip()})")
     shell(f"pm uninstall {options.package}")
-    adb("install", options.apk, timeout=300)
     shell("logcat -c")
     shell("logcat -b crash -c")
     try:
+        walk.step("install the app", lambda: adb("install", options.update_from or options.apk, timeout=300) and None)
         if options.fingerprint:
             walk.step("give the emulator a fingerprint", lambda: add_fingerprint(walk))
-        first_minutes(walk, options.fingerprint)
+        make_vault(walk)
+        if options.update_from:
+
+            def update() -> None:
+                walk.stop()
+                adb("install", "-r", options.apk, timeout=300)
+                walk.start()
+                unlock(walk, PASSPHRASE)
+
+            walk.step("update the app and open the vault made before", update)
+        if options.fingerprint:
+            turn_on_fingerprint(walk)
+        else:
+            use_vault(walk)
     except WalkError as error:
         print(f"FAILED at “{walk.steps[-1] if walk.steps else 'install'}”: {error}")
         log = shell("logcat -d -v threadtime -t 400")

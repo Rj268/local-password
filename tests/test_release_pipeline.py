@@ -51,10 +51,11 @@ def triggers(workflow: str) -> dict:
 @unittest.skipUnless(yaml, "PyYAML is not installed")
 class ReleasePipelineTests(unittest.TestCase):
     def test_every_action_is_pinned_to_a_commit(self) -> None:
-        for path in (ROOT / ".github/workflows").glob("*.yml"):
+        # The repository's own actions (./.github/actions) come with the same commit.
+        for path in [*(ROOT / ".github/workflows").glob("*.yml"), *(ROOT / ".github/actions").glob("*/action.yml")]:
             for line in path.read_text(encoding="utf-8").splitlines():
-                if "uses:" in line:
-                    with self.subTest(workflow=path.name, line=line.strip()):
+                if "uses:" in line and "uses: ./.github/actions/" not in line:
+                    with self.subTest(file=path.relative_to(ROOT).as_posix(), line=line.strip()):
                         self.assertRegex(line, r"uses: [\w./-]+@[0-9a-f]{40} # v\d+(\.\d+)*$")
 
     def test_workflows_default_to_read_only(self) -> None:
