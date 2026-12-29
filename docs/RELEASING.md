@@ -76,7 +76,7 @@ What every release already has: SHA-256 checksums and a signed GitHub artifact a
 2. Rollback check against the release now on GitHub. Unpack it without installing it, and run the check with this checkout:
 
    ```bash
-   PREVIOUS=1.39.0   # the release now on GitHub
+   PREVIOUS=1.40.0   # the release now on GitHub
    gh release download "v$PREVIOUS" --repo Rj268/local-password --pattern 'local-password_*_all.deb' --dir /tmp/previous
    dpkg -x "/tmp/previous/local-password_${PREVIOUS}_all.deb" /tmp/previous/deb
    python3 tools/upgrade_check.py rollback /tmp/previous/deb/usr/share/local-password
@@ -242,4 +242,4 @@ Prefer a fixed release with a higher version over a rollback. When people need t
 
   Dependabot changes Android versions but not that list, so its Android pull requests fail until the new list is committed to their branch.
 - Homebrew packages on Apple Silicon and Ubuntu packages are not pinned; `brew` installs only the newest version of each. They come from their distribution's signed repository, and `toolchain-versions.txt` beside each DMG names the versions it has. The Monterey build lists its packages in `conda-packages.txt`.
-- GitHub gives up on a job that waits 15 minutes for a free Mac, and the run then counts as failed. **Retry jobs that got no machine** starts such jobs again by itself, on `main` and for pull requests. On a release tag, open the run and choose **Re-run failed jobs**.
+- GitHub gives up on a job that waits 15 minutes for a free Mac, and the run then counts as failed. **Retry jobs that got no machine** starts such jobs again by itself, on `main` and for pull requests. On a release tag, open the run and choose **Re-run failed jobs**; the signed Mac builds then wait for your approval again.

@@ -338,8 +338,8 @@ class ReleasePipelineTests(unittest.TestCase):
 
 
 # The newest release on GitHub Releases and its APK's version code.
-PUBLISHED_VERSION = "1.39.0"
-PUBLISHED_VERSION_CODE = 13116
+PUBLISHED_VERSION = "1.40.0"
+PUBLISHED_VERSION_CODE = 13117
 
 
 class VersionTests(unittest.TestCase):
