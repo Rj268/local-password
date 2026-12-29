@@ -252,7 +252,8 @@ the AAGUID, "multi-device, backed up", a zero counter, and refusal for another
   last use, as the computer does, and deletes the note (`PasskeyUseNotes.kt`).
 - Code: `PasskeyRequests.kt` (reading the requests and saving, tested in the
   vault module), `PasskeyProviderService.kt`, `PasskeyActivity.kt`,
-  `PasskeySessions.kt` and `PasskeyProvider.kt` in the app.
+  `PasskeySessions.kt` and `PasskeyProvider.kt` in the app. `PasskeyDeviceTest`
+  makes a passkey and signs in with it on an emulator, in Chrome's name.
 
 ## Browser extension and desktop (1.38.0)
 
