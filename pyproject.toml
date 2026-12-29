@@ -73,6 +73,8 @@ files = [
     "tools/play_upload.py",
     "tools/play_pictures.py",
     "tools/third_party_notices.py",
+    "tools/check_android_app.py",
+    "tools/android_release_walk.py",
 ]
 
 [tool.coverage.run]

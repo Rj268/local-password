@@ -145,8 +145,8 @@ class Android:
 
 
 def problems(dexes: list[Dex], android: Android) -> list[str]:
-    copies = set()
-    placeholders = set()
+    copies: set[str] = set()
+    placeholders: set[str] = set()
     for dex in dexes:
         for name, size in dex.classes.items():
             if name in android.names:

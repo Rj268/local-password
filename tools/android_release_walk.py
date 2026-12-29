@@ -7,10 +7,10 @@
 It installs the app, creates a password, saves it, chooses a passphrase and confirms the
 recovery key. Then it edits the login, adds a website code, opens the camera, saves a second
 login, changes the passphrase, locks and unlocks, and starts the app again to see that
-everything was saved. It only taps, types and reads the screen (adb), so it works on the
-shrunk release app, which the instrumented tests do not run on. It fails when the app
-crashes, when Android reports that it does not respond, or when an expected text never
-appears.
+everything was saved. It only taps, types and reads the screen (adb), so it can use the very
+file that people install; the instrumented tests need an app built for them. It fails when
+the app crashes, when Android reports that it does not respond, or when an expected text
+never appears.
 
 --fingerprint first gives the emulator a PIN and a fingerprint, so the app offers fingerprint
 unlock after the vault is created, as on most phones.
@@ -99,6 +99,7 @@ class Walk:
         self.package = package
         self.started = ""
         self.steps: list[str] = []
+        self.seen: list[Node] = []
         self.known_crashes = 0
 
     # The app itself
@@ -154,6 +155,7 @@ class Walk:
             nodes = screen()
             found = self.find(wanted, nodes, last)
             if found:
+                self.seen = nodes
                 return found
             self.check_alive()
             self.dismiss_system_dialogs(nodes)
@@ -203,7 +205,7 @@ class Walk:
 
     # One step of the walk
 
-    def step(self, name: str, act: Callable[[], None]) -> None:
+    def step(self, name: str, act: Callable[[], object]) -> None:
         print(f"- {name}", flush=True)
         self.steps.append(name)
         act()
@@ -312,6 +314,11 @@ def unlock(walk: Walk, passphrase: str) -> None:
     walk.tap("Continue")
 
 
+def open_vault(walk: Walk, passphrase: str, *names: str) -> None:
+    unlock(walk, passphrase)
+    see_logins(walk, *names)
+
+
 def update(walk: Walk, apk: str) -> None:
     walk.stop()
     adb("install", "-r", apk, timeout=300)
@@ -322,8 +329,7 @@ def try_version_in_between(walk: Walk, apk: str) -> None:
     """Opens the vault in a version that may crash at it, and forgets that crash."""
     update(walk, apk)
     try:
-        unlock(walk, PASSPHRASE)
-        see_logins(walk, LOGIN)
+        open_vault(walk, PASSPHRASE, LOGIN)
         print("  It opened the vault.")
     except WalkError as error:
         reason = re.search(r"java\.lang\.\S+: .*", str(error))
@@ -334,9 +340,14 @@ def try_version_in_between(walk: Walk, apk: str) -> None:
 
 
 def turn_on_fingerprint(walk: Walk) -> None:
-    walk.step("see the fingerprint offer", lambda: walk.wait("Unlock with fingerprint or face?") and None)
+    walk.step("see the fingerprint offer", lambda: walk.wait("Unlock with fingerprint or face?"))
     walk.step("turn it on", lambda: walk.tap("Turn on"))
-    walk.step("touch the sensor", lambda: (walk.wait("Enable biometric unlock"), touch_sensor())[-1])
+
+    def confirm_with_finger() -> None:
+        walk.wait("Enable biometric unlock")
+        touch_sensor()
+
+    walk.step("touch the sensor", confirm_with_finger)
     walk.step("see the login", lambda: see_logins(walk, LOGIN))
 
     def lock_and_touch() -> None:
@@ -372,7 +383,12 @@ def use_vault(walk: Walk) -> None:
         walk.wait(ACCOUNT)
 
     walk.step("give it a username", edit)
-    walk.step("go back to the list", lambda: (shell("input keyevent KEYCODE_BACK"), walk.wait("Codes"), None)[-1])
+
+    def go_back() -> None:
+        shell("input keyevent KEYCODE_BACK")
+        walk.wait("Codes")
+
+    walk.step("go back to the list", go_back)
 
     def add_code() -> None:
         shell(f"am start -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d '{CODE_LINK}' {walk.package}")
@@ -382,7 +398,17 @@ def use_vault(walk: Walk) -> None:
         time.sleep(8)
 
     walk.step("open a website's set-up link for codes", add_code)
-    walk.step("see the code", lambda: (walk.tap("Codes"), walk.wait(re.compile(r"^\d{3} \d{3}$")), walk.tap("Codes"))[-1])
+
+    def see_code() -> None:
+        # The app opens Codes by itself after it saved one. The seconds that count down there make
+        # the screen slow to read, so the button that closes Codes comes from the same look.
+        walk.wait(re.compile(r"^\d{3} \d{3}$"), seconds=120)
+        button = walk.find("Codes", walk.seen)
+        if not button:
+            raise WalkError(f"no button closes Codes. On the screen: {words_on(walk.seen)}")
+        walk.tap_at(button)
+
+    walk.step("see the code and close Codes", see_code)
 
     def look_through_camera() -> None:
         shell(f"pm grant {walk.package} android.permission.CAMERA")
@@ -400,7 +426,7 @@ def use_vault(walk: Walk) -> None:
     def change_passphrase() -> None:
         walk.tap("Settings", last=True)
         walk.scroll_to("Change passphrase")
-        walk.tap("Change passphrase")
+        walk.tap("Change passphrase", last=True)
         walk.wait("Current passphrase")
         walk.field("Passphrase or recovery key", PASSPHRASE)
         walk.tap("Continue")
@@ -416,8 +442,7 @@ def use_vault(walk: Walk) -> None:
     def again() -> None:
         walk.stop()
         walk.start()
-        unlock(walk, NEW_PASSPHRASE)
-        see_logins(walk, LOGIN, SECOND_LOGIN)
+        open_vault(walk, NEW_PASSPHRASE, LOGIN, SECOND_LOGIN)
         walk.wait(ACCOUNT)
 
     walk.step("start the app again and open the vault with the new passphrase", again)
@@ -441,7 +466,7 @@ def main() -> int:
     shell("logcat -c")
     shell("logcat -b crash -c")
     try:
-        walk.step("install the app", lambda: adb("install", options.update_from or options.apk, timeout=300) and None)
+        walk.step("install the app", lambda: adb("install", options.update_from or options.apk, timeout=300))
         if options.fingerprint:
             walk.step("give the emulator a fingerprint", lambda: add_fingerprint(walk))
         make_vault(walk)
@@ -449,7 +474,7 @@ def main() -> int:
             walk.step("try the version in between", lambda: try_version_in_between(walk, options.by_way_of))
         if options.update_from:
             walk.step("update the app", lambda: update(walk, options.apk))
-            walk.step("open the vault made before", lambda: (unlock(walk, PASSPHRASE), see_logins(walk, LOGIN))[-1])
+            walk.step("open the vault made before", lambda: open_vault(walk, PASSPHRASE, LOGIN))
         if options.fingerprint:
             turn_on_fingerprint(walk)
         else:
