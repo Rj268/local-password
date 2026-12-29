@@ -510,7 +510,8 @@ def tap_all(walk: Walk, open_it: Callable[[], object], is_there: Callable[[list[
             walk.dismiss_system_dialogs(nodes)
             if any("launcher" in node.package for node in nodes):
                 walk.start()
-            elif any(node.clickable and node.name in TABS for node in nodes):
+            # Android 14's own settings have a button "Settings" as well.
+            elif any(node.package == walk.package and node.clickable and node.name in TABS for node in nodes):
                 open_it()
             else:
                 shell("input keyevent KEYCODE_BACK")
@@ -550,7 +551,7 @@ def every_button(walk: Walk) -> None:
         open_vault(walk, NEW_PASSPHRASE, LOGIN)
 
     def in_tab(tab: str, nodes: list[Node]) -> bool:
-        return any(node.selected and node.name == tab for node in nodes)
+        return any(node.package == walk.package and node.selected and node.name == tab for node in nodes)
 
     def in_list(nodes: list[Node]) -> bool:
         return in_tab("Vault", nodes) and walk.find("Codes", nodes) is not None
