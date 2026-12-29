@@ -178,14 +178,14 @@ Release builds are shrunk by R8 (`isMinifyEnabled` and `isShrinkResources`) but 
   python3 tools/check_android_app.py android/app/build/outputs/apk/release/app-release-unsigned.apk "$ANDROID_HOME/platforms/android-37.1/android.jar"
   ```
 
-- `tools/android_release_walk.py` installs the APK on an emulator and does what a new user does: it makes a vault, saves and edits logins, copies a website code, changes the passphrase, and opens the vault again. It deletes the app's vault first, so it refuses to run on a real phone. It needs a signed APK, and `android/scripts/sign-for-emulator.sh` signs one with a throwaway key:
+- `tools/android_release_walk.py` installs the APK on an emulator and does what a new user does: it makes a vault, saves, edits and removes logins, copies a website code, opens the camera, exports the vault and imports it again, changes the passphrase, and opens the vault again. It deletes the app's vault first, so it refuses to run on a real phone. It needs a signed APK, and `android/scripts/sign-for-emulator.sh` signs one with a throwaway key:
 
   ```bash
   android/scripts/sign-for-emulator.sh /tmp/signed android/app/build/outputs/apk/release/app-release-unsigned.apk
   python3 tools/android_release_walk.py /tmp/signed/app-release-unsigned.apk
   ```
 
-  With `--fingerprint` it also turns on unlocking with a fingerprint. With `--update-from OLDER.apk` it makes the vault in an older version first.
+  With `--fingerprint` it also turns on unlocking with a fingerprint. With `--update-from OLDER.apk` it makes the vault in an older version first. With `--every-button` it then taps each button of the app once, except those that use the network or lock the app.
 
 Both run on every pull request (`tests.yml`), every night on more Android versions (`android-device.yml`), and on the signed APK before a release is drafted (`draft-release.yml`).
 

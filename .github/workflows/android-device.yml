@@ -169,7 +169,7 @@ jobs:
     name: New user (API ${{ matrix.api }})
     needs: release-app
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 80
     strategy:
       fail-fast: false
       matrix:
@@ -180,8 +180,8 @@ jobs:
           - { api: '34', image: google_apis }
           - { api: '35', image: google_apis }
           - { api: '36', image: google_apis }
-          - { api: '37.0', image: default }
-          - { api: '37.2', image: default }
+          - { api: '37.0', image: google_apis }
+          - { api: '37.2', image: google_apis }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -195,9 +195,9 @@ jobs:
         with:
           api: ${{ matrix.api }}
           image: ${{ matrix.image }}
-      - name: A new user
-        timeout-minutes: 15
-        run: python3 tools/android_release_walk.py "$RUNNER_TEMP/apps/new.apk"
+      - name: A new user, who then taps every button
+        timeout-minutes: 30
+        run: python3 tools/android_release_walk.py "$RUNNER_TEMP/apps/new.apk" --every-button
       - name: Someone who updates
         if: ${{ !cancelled() }}
         timeout-minutes: 15

@@ -2,14 +2,16 @@
 """Uses a built Android app as a person does, on an emulator.
 
     python3 tools/android_release_walk.py APP.apk [--fingerprint] [--update-from OLDER.apk] [--by-way-of BROKEN.apk]
+                                                  [--every-button]
 
 It installs the app, creates a password, saves it, chooses a passphrase and confirms the
 recovery key. Then it edits the login, adds a website code, opens the camera, saves a second
-login, changes the passphrase, locks and unlocks, and starts the app again to see that
-everything was saved. It only taps, types and reads the screen (adb), so it can use the very
-file that people install; the instrumented tests need an app built for them. It fails when
-the app crashes, when Android reports that it does not respond, or when an expected text
-never appears.
+login, exports the vault to a file, changes the passphrase, and starts the app again to see
+that everything was saved. A new user also removes a login, gets it back from the exported
+file, turns the phone sideways and returns after Android closed the app in the background.
+It only taps, types and reads the screen (adb), so it can use the very file that people
+install; the instrumented tests need an app built for them. It fails when the app crashes,
+when Android reports that it does not respond, or when an expected text never appears.
 
 --fingerprint first gives the emulator a PIN and a fingerprint, so the app offers fingerprint
 unlock after the vault is created, as on most phones.
@@ -17,6 +19,7 @@ unlock after the vault is created, as on most phones.
 --by-way-of first tries another version, which may crash: 1.36.0 to 1.40.0 do. With
 --update-from it tries to open the older version's vault, which must come through unharmed.
 Without, it tries to make the first vault, and APP.apk must then start like a new app.
+--every-button then taps each button of the four tabs and of a login once.
 All of them must be signed with one key (android/scripts/sign-for-emulator.sh).
 
 For emulators only: it uninstalls the app first, with any vault in it.
@@ -25,6 +28,7 @@ For emulators only: it uninstalls the app first, with any vault in it.
 from __future__ import annotations
 
 import argparse
+import functools
 import re
 import subprocess
 import sys
@@ -40,6 +44,14 @@ LOGIN = "Example Mail"
 ACCOUNT = "ana@example.com"
 SECOND_LOGIN = "Example Bank"
 CODE_LINK = "otpauth://totp/Example%20Mail:ana%40example.com?secret=JBSWY3DPEHPK3PXP&issuer=Example%20Mail"
+EXPORTED = "/sdcard/Download/saved.vault"
+TABS = ("Vault", "Create", "Checkup", "Settings")
+# --every-button leaves these alone: they open the network for other devices, lock the app, or open a browser.
+NOT_TAPPED = (
+    *("Send vault", "Add a device", "Sync over Wi-Fi"),
+    *("Lock now", "Lock the app", "Biometric unlock"),
+    *("User guide", "Report a problem", "Source code and licenses"),
+)
 
 
 class WalkError(Exception):
@@ -70,6 +82,11 @@ class Node:
         self.kind = element.get("class", "")
         self.package = element.get("package", "")
         self.enabled = element.get("enabled") == "true"
+        self.clickable = element.get("clickable") == "true"
+        self.selected = element.get("selected") == "true"
+        # A button's words stand in an element inside it.
+        words = [part for inner in element.iter("node") for part in (inner.get("content-desc"), inner.get("text")) if part]
+        self.name = words[0] if words else ""
         left, top, right, bottom = (int(part) for part in re.findall(r"-?\d+", element.get("bounds", "[0,0][0,0]")))
         self.box = (left, top, right, bottom)
 
@@ -181,15 +198,26 @@ class Walk:
                     self.tap_at(button)
                 return
 
+    def open_tab(self, tab: str) -> None:
+        """Opens a tab at its top. The app keeps the place while the tab stays open, so this changes tabs first."""
+        self.tap("Create" if tab == "Vault" else "Vault", last=True)
+        self.tap(tab, last=True)
+
+    def scroll_down(self) -> int:
+        """Moves the page up by a quarter of the screen, and returns the screen's height."""
+        width, height = (int(part) for part in re.findall(r"\d+", shell("wm size"))[-2:])
+        shell(f"input swipe {width // 2} {int(height * 0.7)} {width // 2} {int(height * 0.45)} 400")
+        time.sleep(0.8)
+        return height
+
     def scroll_to(self, wanted: str) -> None:
         """Scrolls down until the element is on the screen, clear of the tabs at its bottom."""
-        width, height = (int(part) for part in re.findall(r"\d+", shell("wm size"))[-2:])
+        height = int(re.findall(r"\d+", shell("wm size"))[-1])
         for _ in range(25):
             found = self.find(wanted, screen(), last=True)
             if found and found.center[1] < height * 0.8:
                 return
-            shell(f"input swipe {width // 2} {int(height * 0.7)} {width // 2} {int(height * 0.45)} 400")
-            time.sleep(0.8)
+            self.scroll_down()
         raise WalkError(f"could not scroll to “{wanted}”. On the screen: {words_on(screen())}")
 
     def tap_at(self, node: Node) -> None:
@@ -234,26 +262,31 @@ def add_fingerprint(walk: Walk) -> None:
     for _ in range(80):
         nodes = screen()
         words = words_on(nodes)
-        if re.search(r"(?i)re-?enter your pin|confirm your pin|enter your (device )?pin|\bpin\b", words) and not touches:
+        button = walk.find(onward, nodes, last=True)
+        if re.search(r"(?i)be careful whose|less secure than", words):
+            # Android's introduction. Android 11 shows its button only at the end of it.
+            if button:
+                walk.tap_at(button)
+            else:
+                walk.scroll_down()
+        elif re.search(r"(?i)re-?enter your pin|confirm your pin|enter your (device )?pin|\bpin\b", words) and not touches:
             walk.type(PIN)
             shell("input keyevent KEYCODE_ENTER")
         elif re.search(r"(?i)fingerprint added|all set", words):
             break
-        elif re.search(r"(?i)touch the sensor|lift, then touch|put your finger|keep lifting|sensor", words) and (
-            touches or not walk.find(onward, nodes)
-        ):
+        elif re.search(r"(?i)touch the sensor|lift, then touch|put your finger|keep lifting|sensor", words) and (touches or not button):
             adb("emu", "finger", "touch", "1", check=False)
             time.sleep(0.4)
             adb("emu", "finger", "remove", "1", check=False)
             touches += 1
-        else:
-            button = walk.find(onward, nodes, last=True)
-            if button:
-                walk.tap_at(button)
+        elif button:
+            walk.tap_at(button)
         time.sleep(0.8)
     listed = shell("dumpsys fingerprint")
     if not re.search(r'"count":[1-9]', listed):
-        raise WalkError(f"could not add a fingerprint to the emulator. On the screen: {words_on(screen())}\n{listed[:600]}")
+        words = words_on(screen())
+        raw = shell("cat /sdcard/walk.xml")
+        raise WalkError(f"could not add a fingerprint to the emulator. On the screen: {words}\n{listed[:600]}\n{raw[:6000]}")
     shell("input keyevent KEYCODE_HOME")
 
 
@@ -266,17 +299,11 @@ def touch_sensor() -> None:
 
 def confirm_recovery_key(walk: Walk) -> None:
     walk.wait("Write down this recovery key", seconds=120)
-    key = ""
-    for node in screen():
-        words = re.split(r"[\s-]+", node.text.strip())
-        if len(words) >= 8 and all(re.fullmatch(r"[a-z]{3,}", word) for word in words):
-            key = node.text
-    if not key:
-        raise WalkError("could not read the recovery key")
-    words = re.split(r"[\s-]+", key.strip())
+    words = re.split(r"[\s-]+", walk.wait(re.compile(r"^([a-z]{3,}[\s-]+){7,}[a-z]{3,}\s*$")).text.strip())
     walk.tap("Next")
     walk.wait("Check your recovery key")
-    for label in [node.text for node in screen() if re.fullmatch(r"Word \d+", node.text)]:
+    walk.wait(re.compile(r"^Word \d+$"))
+    for label in [node.text for node in walk.seen if re.fullmatch(r"Word \d+", node.text)]:
         walk.field(label, words[int(label.split()[1]) - 1])
     walk.tap("Confirm")
 
@@ -386,7 +413,175 @@ def turn_on_fingerprint(walk: Walk) -> None:
     walk.step("start the app again and open it with the fingerprint", restart_and_touch)
 
 
-def use_vault(walk: Walk) -> None:
+def export_vault(walk: Walk) -> None:
+    shell(f"rm -f {EXPORTED}")
+    walk.open_tab("Settings")
+    walk.scroll_to("Export vault")
+    walk.tap("Export vault", last=True)
+    # Android's own screen for files, with the name already filled in.
+    walk.tap(re.compile(r"(?i)^save$"))
+    for _ in range(20):
+        if shell(f"dd if={EXPORTED} bs=4 count=1 2>/dev/null").startswith("LPV"):
+            return
+        walk.check_alive()
+        time.sleep(1)
+    raise WalkError(f"the exported vault is not in Downloads. On the screen: {words_on(screen())}")
+
+
+def remove_login(walk: Walk) -> None:
+    walk.open_tab("Vault")
+    walk.tap(SECOND_LOGIN)
+    walk.tap(re.compile("^Manage entry"))
+    walk.tap("Remove entry")
+    walk.tap("Remove")
+    for _ in range(20):
+        nodes = screen()
+        if walk.find("Codes", nodes) and not walk.find(SECOND_LOGIN, nodes):
+            return
+        walk.check_alive()
+        time.sleep(1)
+    raise WalkError(f"the login is still there. On the screen: {words_on(screen())}")
+
+
+def import_vault(walk: Walk) -> None:
+    """Merges the exported file, which still has the passphrase from before."""
+    walk.open_tab("Settings")
+    walk.scroll_to("Import vault")
+    walk.tap("Import vault", last=True)
+    # Android opens its recent files or the last folder, and the exported file is in both.
+    name = EXPORTED.rsplit("/", 1)[1]
+    if not walk.look(name, seconds=20):
+        walk.tap("Show roots")
+        walk.tap("Downloads")
+    walk.tap(name)
+    walk.tap("Merge")
+    walk.field("Passphrase or recovery key", PASSPHRASE)
+    walk.tap("Continue")
+    walk.wait(SECOND_LOGIN, seconds=90)
+    walk.wait(LOGIN)
+
+
+def turn_sideways(walk: Walk) -> None:
+    """Android builds the app's screen again each time, and the vault must stay open."""
+    shell("settings put system accelerometer_rotation 0")
+    shell("settings put system user_rotation 1")
+    time.sleep(3)
+    walk.wait("Checkup")
+    shell("settings put system user_rotation 0")
+    time.sleep(3)
+    walk.wait(LOGIN)
+
+
+def return_later(walk: Walk) -> None:
+    """Android closes apps in the background when it needs the memory, and later opens them as they were."""
+    shell("input keyevent KEYCODE_HOME")
+    for _ in range(20):
+        time.sleep(1)
+        shell(f"am kill {walk.package}")
+        if not walk.pid():
+            break
+    else:
+        raise WalkError("Android did not close the app in the background")
+    walk.start()
+    open_vault(walk, NEW_PASSPHRASE, LOGIN, SECOND_LOGIN)
+
+
+def tap_all(walk: Walk, open_it: Callable[[], object], is_there: Callable[[list[Node]], bool], leave: tuple[str, ...]) -> None:
+    """Taps each button of one place once, and returns to the place after each."""
+
+    def come_back() -> list[Node]:
+        for _ in range(12):
+            nodes = screen()
+            if is_there(nodes):
+                return nodes
+            walk.check_alive()
+            walk.dismiss_system_dialogs(nodes)
+            if any("launcher" in node.package for node in nodes):
+                walk.start()
+            elif any(node.clickable and node.name in TABS for node in nodes):
+                open_it()
+            else:
+                shell("input keyevent KEYCODE_BACK")
+            time.sleep(1)
+        raise WalkError(f"could not get back. On the screen: {words_on(screen())}")
+
+    open_it()
+    done = {*TABS, *leave}
+    before = ""
+    for _ in range(150):
+        nodes = come_back()
+        for button in nodes:
+            # A code or a count changes from one look to the next.
+            name = re.sub(r"\d+", "#", button.name)
+            if button.clickable and button.enabled and name and name not in done and button.kind != "android.widget.EditText":
+                break
+        else:
+            words = words_on(nodes)
+            if words == before:
+                return
+            before = words
+            walk.scroll_down()
+            continue
+        done.add(name)
+        walk.tap_at(button)
+        time.sleep(1.5)
+        walk.check_alive()
+        print(f"  {button.name}: {words_on(screen())[:100]}", flush=True)
+    raise WalkError("this place never runs out of buttons")
+
+
+def every_button(walk: Walk) -> None:
+    """The four tabs, an opened login, and the menu of a login. Each starts from a freshly opened app."""
+
+    def fresh() -> None:
+        walk.stop()
+        walk.start()
+        open_vault(walk, NEW_PASSPHRASE, LOGIN)
+
+    def in_tab(tab: str, nodes: list[Node]) -> bool:
+        return any(node.selected and node.name == tab for node in nodes)
+
+    def in_list(nodes: list[Node]) -> bool:
+        return in_tab("Vault", nodes) and walk.find("Codes", nodes) is not None
+
+    def in_login(nodes: list[Node]) -> bool:
+        return in_tab("Vault", nodes) and walk.find("Codes", nodes) is None
+
+    def open_login(name: str) -> None:
+        walk.open_tab("Vault")
+        walk.tap(name)
+        walk.wait(re.compile("^Manage entry"))
+
+    def tap_tab(tab: str) -> None:
+        fresh()
+        there = in_list if tab == "Vault" else functools.partial(in_tab, tab)
+        tap_all(walk, functools.partial(walk.open_tab, tab), there, (*NOT_TAPPED, LOGIN, SECOND_LOGIN))
+
+    def tap_login() -> None:
+        fresh()
+        tap_all(walk, functools.partial(open_login, LOGIN), in_login, ("Back to Vault",))
+
+    def tap_menu() -> None:
+        fresh()
+        for choice in ("Copy login", "Replace", "Favorite", "Duplicate", "Archive"):
+            open_login(SECOND_LOGIN)
+            walk.tap(re.compile("^Manage entry"))
+            walk.tap(choice)
+            if choice == "Replace":
+                walk.wait("Replace password")
+                walk.tap("Replace", last=True)
+            time.sleep(3)
+            walk.check_alive()
+            print(f"  {choice}: {words_on(screen())[:100]}", flush=True)
+
+    for tab in TABS:
+        walk.step(f"tap every button in {tab}", functools.partial(tap_tab, tab))
+    walk.step("tap every button of a login", tap_login)
+    walk.step("use the menu of a login", tap_menu)
+    walk.step("start the app again and open the vault", fresh)
+
+
+def use_vault(walk: Walk, new_user: bool) -> None:
     """Everything that writes to the vault, then a new start to see that it was saved."""
     walk.step("see the login in the vault", lambda: see_logins(walk, LOGIN))
     walk.step("open the login", lambda: walk.tap(LOGIN))
@@ -447,9 +642,11 @@ def use_vault(walk: Walk) -> None:
     save_password(walk, SECOND_LOGIN)
     walk.step("see both logins", lambda: see_logins(walk, LOGIN, SECOND_LOGIN))
     walk.step("open Checkup", lambda: walk.tap("Checkup", last=True))
+    if new_user:
+        walk.step("export the vault to a file", lambda: export_vault(walk))
 
     def change_passphrase() -> None:
-        walk.tap("Settings", last=True)
+        walk.open_tab("Settings")
         walk.scroll_to("Change passphrase")
         walk.tap("Change passphrase", last=True)
         walk.wait("Current passphrase")
@@ -471,6 +668,11 @@ def use_vault(walk: Walk) -> None:
         walk.wait(ACCOUNT)
 
     walk.step("start the app again and open the vault with the new passphrase", again)
+    if new_user:
+        walk.step("remove a login", lambda: remove_login(walk))
+        walk.step("get it back from the exported file", lambda: import_vault(walk))
+        walk.step("turn the phone sideways and back", lambda: turn_sideways(walk))
+        walk.step("return after Android closed the app in the background", lambda: return_later(walk))
 
 
 def main() -> int:
@@ -480,6 +682,7 @@ def main() -> int:
     parser.add_argument("--fingerprint", action="store_true", help="give the emulator a fingerprint first")
     parser.add_argument("--update-from", metavar="OLDER.apk", help="make the vault in this version, then update")
     parser.add_argument("--by-way-of", metavar="BROKEN.apk", help="a version to try first, which may crash")
+    parser.add_argument("--every-button", action="store_true", help="then tap each button of the app once")
     options = parser.parse_args()
 
     if shell("getprop ro.kernel.qemu").strip() != "1" and shell("getprop ro.boot.qemu").strip() != "1":
@@ -510,13 +713,18 @@ def main() -> int:
         if options.fingerprint:
             turn_on_fingerprint(walk)
         else:
-            use_vault(walk)
+            use_vault(walk, new_user=not options.update_from and not options.by_way_of)
+            if options.every_button:
+                every_button(walk)
     except WalkError as error:
         print(f"FAILED at “{walk.steps[-1] if walk.steps else 'install'}”: {error}")
         log = shell("logcat -d -v threadtime -t 400")
         lines = [line for line in log.splitlines() if re.search(r"AndroidRuntime|localpassword|DEBUG|ActivityManager|ActivityTaskManager", line)]
         print("Last log lines about it:")
         print("\n".join(lines[-80:]))
+        # When Android itself went down, the app is not to blame.
+        crashed = re.findall(r">>> .* <<<|Process: .*|Abort message: .*", shell("logcat -d -b crash -v brief"))
+        print("\n".join(["Everything that crashed, Android's own parts too:", *crashed]) if crashed else "Android lists no crash.")
         return 1
     print("The app did all of it without a crash.")
     return 0
