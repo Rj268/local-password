@@ -66,7 +66,7 @@ Every release lists the SHA-256 of each file in `SHA256SUMS.txt`. Check a downlo
 From 1.32.0, the Windows ZIP, Linux `.deb`, and macOS DMGs, and from 1.36.0 the AppImage, are built by GitHub Actions from the tagged commit, and each carries a signed [GitHub artifact attestation](https://docs.github.com/actions/security-for-github-actions/using-artifact-attestations) (Sigstore). With the GitHub CLI, run:
 
 ```sh
-gh attestation verify LocalPassword-windows.zip --repo Rj268/local-password --source-ref refs/tags/v1.40.0
+gh attestation verify LocalPassword-windows.zip --repo Rj268/local-password --source-ref refs/tags/v1.40.1
 ```
 
 Use the version you downloaded in `--source-ref`. The check succeeds only when the file is byte-for-byte what this repository's workflow built from that release tag. Without `--source-ref`, a file built for a pull request would also pass. Version 1.31.10 and earlier were built before this and have no attestation.
@@ -79,7 +79,7 @@ Android comes from two sources signed with different keys:
 From release 1.36.0, the APK from GitHub also has an attestation from the Draft release workflow, which builds it from the tag:
 
 ```sh
-gh attestation verify LocalPassword-1.40.0-android.apk --repo Rj268/local-password --signer-workflow Rj268/local-password/.github/workflows/draft-release.yml
+gh attestation verify LocalPassword-1.40.1-android.apk --repo Rj268/local-password --signer-workflow Rj268/local-password/.github/workflows/draft-release.yml
 ```
 
 Android refuses to update an installed copy with an APK signed by another key, so the Play version and the GitHub or Zapstore version cannot update each other. To switch, use **Export vault**, keep your passphrase or recovery key, uninstall, install from the other source, and import the vault. Uninstalling deletes the vault stored in the app.

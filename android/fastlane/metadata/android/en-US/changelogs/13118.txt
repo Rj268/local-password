@@ -1,0 +1,4 @@
+Fixes the app closing as soon as you created or opened a vault. This happened in versions 1.36.0 to 1.40.0, on every phone. We are sorry.
+
+• If you made a vault with an earlier version, it is still on your phone and opens again after this update. Do not uninstall the app: that deletes the vault.
+• New since 1.40: all your two-factor codes in one place under Codes. Scan a website's QR code, or bring in your codes from Google Authenticator.
