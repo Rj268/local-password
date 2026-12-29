@@ -47,7 +47,10 @@ class WalkError(Exception):
 
 
 def adb(*args: str, timeout: float = 60, check: bool = True) -> str:
-    done = subprocess.run(["adb", *args], capture_output=True, timeout=timeout, check=False)
+    try:
+        done = subprocess.run(["adb", *args], capture_output=True, timeout=timeout, check=False)
+    except subprocess.TimeoutExpired as error:
+        raise WalkError(f"adb {' '.join(args[:4])} gave no answer in {timeout:g} seconds") from error
     text = done.stdout.decode("utf-8", "replace").replace("\r\n", "\n")
     if check and done.returncode != 0:
         raise WalkError(f"adb {' '.join(args[:4])} failed: {text}{done.stderr.decode('utf-8', 'replace')}")
