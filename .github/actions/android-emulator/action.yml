@@ -25,9 +25,11 @@ runs:
         IMAGE_KIND: ${{ inputs.image }}
       run: |
         # Downloads sometimes arrive cut short ("unknown archive"), so try up to three times.
+        # This shell fails a pipe when any part of it does, and "yes" always ends that way.
         package="system-images;android-$API_LEVEL;$IMAGE_KIND;x86_64"
         for attempt in 1 2 3; do
-          if yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "emulator" "$package" > /dev/null \
+          if { yes 2>/dev/null || true; } \
+                | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "emulator" "$package" > /dev/null \
               && test -f "$ANDROID_HOME/system-images/android-$API_LEVEL/$IMAGE_KIND/x86_64/system.img"; then
             break
           fi
@@ -48,7 +50,7 @@ runs:
         # Android 17's image leaves no room for an app in the default storage.
         sed -i '/^disk.dataPartition.size/d' "$ANDROID_AVD_HOME/ci.avd/config.ini"
         echo "disk.dataPartition.size=8G" >> "$ANDROID_AVD_HOME/ci.avd/config.ini"
-        "$ANDROID_HOME/emulator/emulator" -list-avds | grep -qx ci
+        "$ANDROID_HOME/emulator/emulator" -list-avds | grep -x ci
     - name: Start the emulator
       shell: bash
       run: |
@@ -61,7 +63,7 @@ runs:
         # so Android has to answer five times in a row.
         ready() {
           [ "$(timeout 10 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] \
-            && timeout 10 adb shell pm path android 2>/dev/null | grep -q package: \
+            && timeout 10 adb shell pm path android 2>/dev/null | grep package: > /dev/null \
             && timeout 10 adb shell settings put global window_animation_scale 0 > /dev/null 2>&1
         }
         answers=0

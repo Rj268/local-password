@@ -1,9 +1,10 @@
 name: Draft release
 
 # Runs after each tag build finishes, and by hand. Once all five builds on a tag
-# have passed, it builds and signs the Android APK, checks every file, creates a
-# draft release, and puts the app bundle on the Play testing track. Nothing is
-# published: a maintainer publishes on GitHub and promotes in Play Console.
+# have passed, it builds and signs the Android APK, uses it on an emulator as a new
+# user would, checks every file, creates a draft release, and puts the app bundle
+# on the Play testing track. Nothing is published: a maintainer publishes on GitHub
+# and promotes in Play Console.
 # A tag that is not on main is refused before any signing key is used.
 on:
   workflow_run:
@@ -132,6 +133,8 @@ jobs:
           echo "$signed" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Check the APK is signed with the release key
         run: /usr/bin/python3 tools/draft_release.py check-apk tag/android/app/build/outputs/apk/release/app-release.apk
+      - name: Check that the APK fits Android
+        run: /usr/bin/python3 tools/check_android_app.py tag/android/app/build/outputs/apk/release/app-release.apk "$ANDROID_HOME/platforms/android-37.1/android.jar"
       - name: Sign where the APK and app bundle were built
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
@@ -147,8 +150,29 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  # The very file people will download, in a new user's hands.
+  walk:
+    needs: android
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: LocalPassword-android
+          path: ${{ runner.temp }}/android
+      - uses: ./.github/actions/android-emulator
+        timeout-minutes: 25
+        with:
+          api: '36'
+      - name: Use the signed app as a new user
+        timeout-minutes: 15
+        run: /usr/bin/python3 tools/android_release_walk.py "$RUNNER_TEMP/android/apk/release/app-release.apk"
+
   draft:
-    needs: [ready, android]
+    needs: [ready, android, walk]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:

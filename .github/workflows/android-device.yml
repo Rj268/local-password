@@ -1,9 +1,10 @@
 name: Android device tests
 
-# On emulators: the instrumented tests, and what a new user does on the shrunk release app
-# (tools/android_release_walk.py). Nightly and on demand: the instrumented tests take about
-# 20 minutes, too slow for every pull request. The walk also runs on every pull request, on
-# fewer Android versions (tests.yml), and on the signed app before a release (draft-release.yml).
+# On emulators: the instrumented tests, and what a new user does (tools/android_release_walk.py),
+# both on an app shrunk by R8 as the released one is. Nightly and on demand: the instrumented
+# tests take about 20 minutes, too slow for every pull request. The walk also runs on every pull
+# request, on fewer Android versions (tests.yml), and on the signed app before a release
+# (draft-release.yml).
 # The two tests that need a real fingerprint confirmation (BiometricDeviceTest and
 # SecurityDeviceTest's biometric case) still run by hand; see docs/BUILDING.md#device-tests.
 
@@ -18,14 +19,15 @@ on:
       - '.github/workflows/android-device.yml'
       - 'android/app/src/androidTest/**'
       - 'android/**/*.gradle.kts'
-      - 'android/app/proguard-rules.pro'
+      - 'android/app/*.pro'
+      - 'android/device-tests.init.gradle'
       - 'tools/android_release_walk.py'
 
 permissions:
   contents: read
 
 concurrency:
-  group: android-device-${{ github.ref }}
+  group: android-device-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -63,14 +65,6 @@ jobs:
       - name: Build the test APKs
         working-directory: android
         run: |
-          # The device tests refuse to run unless the app is the isolated reviewtest install.
-          cat > "$RUNNER_TEMP/reviewtest.init.gradle" <<'EOF'
-          allprojects { p ->
-              p.plugins.withId('com.android.application') {
-                  p.android.buildTypes.debug.applicationIdSuffix = '.reviewtest'
-              }
-          }
-          EOF
           # Maven Central sometimes answers 429 Too Many Requests for minutes at a time, and this
           # workflow has no saved Gradle cache until it has run on main. The builds are safe to
           # repeat, so back off for longer each time (1, 2, 4, then 8 minutes).
@@ -84,7 +78,7 @@ jobs:
             done
             return 1
           }
-          retry ./gradlew --console=plain -I "$RUNNER_TEMP/reviewtest.init.gradle" :app:assembleDebug :app:assembleDebugAndroidTest
+          retry ./gradlew --console=plain -I device-tests.init.gradle -PallowUnsigned :app:assembleRelease :app:assembleReleaseAndroidTest
       - uses: ./.github/actions/android-emulator
         timeout-minutes: 25
         with:
@@ -104,7 +98,7 @@ jobs:
         timeout-minutes: 30
         working-directory: android
         run: |
-          ./gradlew --console=plain -I "$RUNNER_TEMP/reviewtest.init.gradle" :app:connectedDebugAndroidTest \
+          ./gradlew --console=plain -I device-tests.init.gradle -PallowUnsigned :app:connectedReleaseAndroidTest \
             "-Pandroid.testInstrumentationRunnerArguments.notClass=app.localpassword.BiometricDeviceTest,app.localpassword.SecurityDeviceTest#encryptionRequiresFreshBiometricAuthorization"
       - name: Show failing device tests
         if: failure()
@@ -130,7 +124,7 @@ jobs:
           retention-days: 14
 
   release-app:
-    name: Shrunk release app
+    name: Release app
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -149,17 +143,19 @@ jobs:
           cp .github/gradle/maven-central-mirror.gradle "$HOME/.gradle/init.d/"
       - name: Install Android platform 37.1
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;37.0.0" > /dev/null
-      - name: Build it, and get the published one people update from
+      - name: Build it, and get two published ones to update from
         env:
-          # The newest published version whose vault can be made on an emulator: 1.36.0 to
-          # 1.40.0 crash at the first save.
+          # The newest version before the fault, and the last one that crashes at every vault.
           BEFORE: 1.32.0
+          BROKEN: 1.40.0
         run: |
           (cd android && ./gradlew --console=plain :app:assembleRelease -PallowUnsigned)
           mkdir -p "$RUNNER_TEMP/apps"
           cp android/app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/apps/new.apk"
-          curl -fsSL --retry 5 -o "$RUNNER_TEMP/apps/before.apk" \
-            "https://github.com/$GITHUB_REPOSITORY/releases/download/v$BEFORE/LocalPassword-$BEFORE-android.apk"
+          for version in "$BEFORE" "$BROKEN"; do
+            curl -fsSL --retry 5 -o "$RUNNER_TEMP/apps/$version.apk" \
+              "https://github.com/$GITHUB_REPOSITORY/releases/download/v$version/LocalPassword-$version-android.apk"
+          done
           android/scripts/sign-for-emulator.sh "$RUNNER_TEMP/signed" "$RUNNER_TEMP"/apps/*.apk
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -168,7 +164,7 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
-  # What a new user does, on the shrunk release app: the instrumented tests run on an unshrunk one.
+  # What a new user does, and someone who updates, on the very app that would be released.
   walk:
     name: New user (API ${{ matrix.api }})
     needs: release-app
@@ -203,16 +199,19 @@ jobs:
         timeout-minutes: 15
         run: python3 tools/android_release_walk.py "$RUNNER_TEMP/apps/new.apk"
       - name: Someone who updates
-        if: always()
+        if: ${{ !cancelled() }}
         timeout-minutes: 15
-        run: python3 tools/android_release_walk.py "$RUNNER_TEMP/apps/new.apk" --update-from "$RUNNER_TEMP/apps/before.apk"
+        run: |
+          cd "$RUNNER_TEMP/apps"
+          python3 "$GITHUB_WORKSPACE/tools/android_release_walk.py" new.apk --update-from 1.32.0.apk --by-way-of 1.40.0.apk
       - name: A new user with a fingerprint
         # Android 8's emulator cannot add one.
-        if: always() && matrix.api != '26'
+        if: ${{ !cancelled() && matrix.api != '26' }}
         timeout-minutes: 15
         run: python3 tools/android_release_walk.py "$RUNNER_TEMP/apps/new.apk" --fingerprint
       - name: Android's whole log
         if: always()
+        timeout-minutes: 3
         run: |
           adb logcat -d -v threadtime > "$RUNNER_TEMP/logcat.txt" || true
           adb logcat -d -b crash -v threadtime > "$RUNNER_TEMP/crash.txt" || true

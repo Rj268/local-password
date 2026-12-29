@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Uses a built Android app as a person does, on an emulator.
 
-    python3 tools/android_release_walk.py APP.apk [--fingerprint] [--update-from OLDER.apk]
+    python3 tools/android_release_walk.py APP.apk [--fingerprint]
+    python3 tools/android_release_walk.py APP.apk --update-from OLDER.apk [--by-way-of BROKEN.apk]
 
 It installs the app, creates a password, saves it, chooses a passphrase and confirms the
 recovery key. Then it edits the login, adds a website code, opens the camera, saves a second
@@ -13,8 +14,10 @@ appears.
 
 --fingerprint first gives the emulator a PIN and a fingerprint, so the app offers fingerprint
 unlock after the vault is created, as on most phones.
---update-from makes the vault in an older version, then updates to APP.apk. Both must be
-signed with the same key (android/scripts/sign-for-emulator.sh).
+--update-from makes the vault in an older version, then updates to APP.apk.
+--by-way-of installs another version in between and tries to open the vault there. That one may
+crash: 1.36.0 to 1.40.0 do, and the vault must come through it unharmed.
+All of them must be signed with one key (android/scripts/sign-for-emulator.sh).
 
 For emulators only: it uninstalls the app first, with any vault in it.
 """
@@ -96,24 +99,23 @@ class Walk:
         self.package = package
         self.started = ""
         self.steps: list[str] = []
+        self.known_crashes = 0
 
     # The app itself
 
     def pid(self) -> str:
         return shell(f"pidof {self.package}").strip()
 
-    def crashes(self) -> str:
+    def crashes(self) -> list[str]:
         """This app's crashes in Android's crash log, without those of other installs of it."""
-        log = shell("logcat -d -b crash -v brief")
         name = re.escape(self.package)
-        if not re.search(rf"Process: {name},|>>> {name} <<<", log):
-            return ""
-        return log
+        entries = re.split(r"(?m)^(?=.*(?:FATAL EXCEPTION|\*\*\* \*\*\* \*\*\*))", shell("logcat -d -b crash -v brief"))
+        return [entry for entry in entries if re.search(rf"Process: {name},|>>> {name} <<<", entry)]
 
     def check_alive(self) -> None:
-        crash = self.crashes()
-        if crash:
-            raise WalkError(f"the app crashed:\n{crash}")
+        crashes = self.crashes()[self.known_crashes :]
+        if crashes:
+            raise WalkError("the app crashed:\n" + "\n".join(crashes))
         now = self.pid()
         if now != self.started:
             raise WalkError(f"the app closed by itself (process {self.started or 'none'}, now {now or 'none'})")
@@ -310,6 +312,27 @@ def unlock(walk: Walk, passphrase: str) -> None:
     walk.tap("Continue")
 
 
+def update(walk: Walk, apk: str) -> None:
+    walk.stop()
+    adb("install", "-r", apk, timeout=300)
+    walk.start()
+
+
+def try_version_in_between(walk: Walk, apk: str) -> None:
+    """Opens the vault in a version that may crash at it, and forgets that crash."""
+    update(walk, apk)
+    try:
+        unlock(walk, PASSPHRASE)
+        see_logins(walk, LOGIN)
+        print("  It opened the vault.")
+    except WalkError as error:
+        reason = re.search(r"java\.lang\.\S+: .*", str(error))
+        print(f"  It did not open the vault: {reason.group() if reason else str(error).splitlines()[0]}")
+    walk.stop()
+    time.sleep(2)
+    walk.known_crashes = len(walk.crashes())
+
+
 def turn_on_fingerprint(walk: Walk) -> None:
     walk.step("see the fingerprint offer", lambda: walk.wait("Unlock with fingerprint or face?") and None)
     walk.step("turn it on", lambda: walk.tap("Turn on"))
@@ -406,6 +429,7 @@ def main() -> int:
     parser.add_argument("--package", default=PACKAGE, help="its application ID")
     parser.add_argument("--fingerprint", action="store_true", help="give the emulator a fingerprint first")
     parser.add_argument("--update-from", metavar="OLDER.apk", help="make the vault in this version, then update")
+    parser.add_argument("--by-way-of", metavar="BROKEN.apk", help="a version to try in between, which may crash")
     options = parser.parse_args()
 
     if shell("getprop ro.kernel.qemu").strip() != "1" and shell("getprop ro.boot.qemu").strip() != "1":
@@ -421,15 +445,11 @@ def main() -> int:
         if options.fingerprint:
             walk.step("give the emulator a fingerprint", lambda: add_fingerprint(walk))
         make_vault(walk)
+        if options.by_way_of:
+            walk.step("try the version in between", lambda: try_version_in_between(walk, options.by_way_of))
         if options.update_from:
-
-            def update() -> None:
-                walk.stop()
-                adb("install", "-r", options.apk, timeout=300)
-                walk.start()
-                unlock(walk, PASSPHRASE)
-
-            walk.step("update the app and open the vault made before", update)
+            walk.step("update the app", lambda: update(walk, options.apk))
+            walk.step("open the vault made before", lambda: (unlock(walk, PASSPHRASE), see_logins(walk, LOGIN))[-1])
         if options.fingerprint:
             turn_on_fingerprint(walk)
         else:

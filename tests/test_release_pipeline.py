@@ -149,7 +149,7 @@ class ReleasePipelineTests(unittest.TestCase):
         self.assertEqual(jobs["play"]["permissions"], {"contents": "read"})
         self.assertEqual(jobs["android"]["environment"], "android-release")
         self.assertEqual(jobs["play"]["environment"], "android-release")
-        self.assertEqual(jobs["draft"]["needs"], ["ready", "android"])
+        self.assertEqual(jobs["draft"]["needs"], ["ready", "android", "walk"])
         self.assertEqual(jobs["play"]["needs"], ["ready", "draft"])
         signing_secrets = set(draft_release.SIGNING_SECRETS) | set(draft_release.UPLOAD_SIGNING_SECRETS)
         secrets = {"android": signing_secrets, "play": {"PLAY_SERVICE_ACCOUNT_JSON"}}
@@ -187,6 +187,22 @@ class ReleasePipelineTests(unittest.TestCase):
                 self.assertLess(uses.index("gradle/actions/wrapper-validation"), uses.index("gradle/actions/setup-gradle"))
         wrapper = (ROOT / "android/gradle/wrapper/gradle-wrapper.properties").read_text(encoding="utf-8")
         self.assertRegex(wrapper, r"(?m)^distributionSha256Sum=[0-9a-f]{64}$")
+
+    def test_the_shrunk_android_app_is_used_like_a_person_would_before_it_ships(self) -> None:
+        # 1.36.0 to 1.40.0 crashed at the first save: only the unshrunk app had ever saved anything.
+        for workflow, job, app in (
+            ("tests.yml", "android-walk", '"$RUNNER_TEMP"/app/*.apk'),
+            ("draft-release.yml", "walk", '"$RUNNER_TEMP/android/apk/release/app-release.apk"'),
+        ):
+            with self.subTest(workflow=workflow):
+                self.assertEqual(WORKFLOWS[workflow]["jobs"][job]["needs"], "android")
+                runs = " ".join(s.get("run", "") for s in steps(workflow, job))
+                self.assertIn(f"tools/android_release_walk.py {app}", runs)
+                built = " ".join(s.get("run", "") for s in steps(workflow, "android"))
+                self.assertIn(":app:assembleRelease", built)
+                self.assertIn("tools/check_android_app.py", built)
+                for step in steps(workflow, job):
+                    self.assertNotIn("continue-on-error", step)
 
     def test_windows_builds_bundle_the_pinned_msys2_packages(self) -> None:
         windows = steps("tests.yml", "desktop-windows")

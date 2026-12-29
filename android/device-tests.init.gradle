@@ -1,0 +1,17 @@
+// Runs the device tests on an app shrunk by R8, as the released one is, and installed as
+// app.localpassword.reviewtest, so that they never touch a real vault:
+//
+//   ./gradlew -I device-tests.init.gradle -PallowUnsigned :app:connectedReleaseAndroidTest
+//
+// The tests refuse to run on any other install. See docs/BUILDING.md#device-tests.
+allprojects { p ->
+    p.plugins.withId('com.android.application') {
+        p.android.testBuildType = 'release'
+        p.android.buildTypes.release {
+            applicationIdSuffix = '.reviewtest'
+            signingConfig = p.android.signingConfigs.debug
+            proguardFile p.file('device-tests.pro')
+            testProguardFile p.file('device-tests.pro')
+        }
+    }
+}
