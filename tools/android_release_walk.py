@@ -483,7 +483,8 @@ def return_later(walk: Walk) -> None:
     shell("input keyevent KEYCODE_HOME")
     for _ in range(20):
         time.sleep(1)
-        shell(f"am kill {walk.package}")
+        # Without a user, Android 8 finds no app of that name.
+        shell(f"am kill --user 0 {walk.package}")
         if not walk.pid():
             break
     else:
