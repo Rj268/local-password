@@ -147,21 +147,25 @@ class Walk:
             return None
         return matches[-1] if last else matches[0]
 
-    def wait(self, wanted: str | re.Pattern[str], seconds: float = 40, last: bool = False) -> Node:
-        """The element with this text, as soon as it is on the screen."""
+    def look(self, wanted: str | re.Pattern[str], seconds: float, last: bool = False) -> Node | None:
+        """The element with this text, as soon as it is on the screen, or None after that time."""
         deadline = time.monotonic() + seconds
-        nodes: list[Node] = []
         while time.monotonic() < deadline:
-            nodes = screen()
-            found = self.find(wanted, nodes, last)
+            self.seen = screen()
+            found = self.find(wanted, self.seen, last)
             if found:
-                self.seen = nodes
                 return found
             self.check_alive()
-            self.dismiss_system_dialogs(nodes)
+            self.dismiss_system_dialogs(self.seen)
             time.sleep(0.5)
-        name = wanted.pattern if isinstance(wanted, re.Pattern) else wanted
-        raise WalkError(f"never saw “{name}”. On the screen: {words_on(nodes) or 'nothing readable'}")
+        return None
+
+    def wait(self, wanted: str | re.Pattern[str], seconds: float = 40, last: bool = False) -> Node:
+        found = self.look(wanted, seconds, last)
+        if not found:
+            name = wanted.pattern if isinstance(wanted, re.Pattern) else wanted
+            raise WalkError(f"never saw “{name}”. On the screen: {words_on(self.seen) or 'nothing readable'}")
+        return found
 
     def dismiss_system_dialogs(self, nodes: list[Node]) -> None:
         """Another app's “isn't responding” on a slow emulator, or Google's offer to save the text typed."""
@@ -275,8 +279,18 @@ def confirm_recovery_key(walk: Walk) -> None:
 
 
 def save_password(walk: Walk, name: str) -> None:
-    walk.step("open Create", lambda: walk.tap("Create", last=True))
-    walk.step("generate a password", lambda: walk.tap(re.compile(r"^Generate (password|another)$")))
+    generate = re.compile(r"^Generate (password|another)$")
+
+    def open_create() -> None:
+        # An emulator that is still busy can lose the first tap, so this taps again as a person would.
+        for _ in range(3):
+            walk.tap("Create", last=True)
+            if walk.look(generate, seconds=15):
+                return
+        walk.wait(generate)
+
+    walk.step("open Create", open_create)
+    walk.step("generate a password", lambda: walk.tap(generate))
     walk.step("save it to the vault", lambda: walk.tap("Save to Vault"))
 
     def name_it() -> None:
@@ -411,9 +425,18 @@ def use_vault(walk: Walk) -> None:
 
     def look_through_camera() -> None:
         shell(f"pm grant {walk.package} android.permission.CAMERA")
+        # Android's camera service keeps a list of the apps that opened a camera.
+        uses = shell("dumpsys media.camera").count(walk.package)
         walk.tap("More")
         walk.tap("Scan a QR code")
-        walk.wait("Camera picture")
+        walk.wait("Or type the setup key")
+        for _ in range(20):
+            if shell("dumpsys media.camera").count(walk.package) > uses:
+                break
+            walk.check_alive()
+            time.sleep(1)
+        else:
+            raise WalkError("the app never opened the camera")
         time.sleep(5)
         walk.tap("Cancel")
 
