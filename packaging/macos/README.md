@@ -1,6 +1,6 @@
 # Local Password for macOS
 
-The Mac app is the same desktop app as on Windows and Linux, with the same pages. Version **1.39.0** DMGs are available on [GitHub Releases](https://github.com/Rj268/local-password/releases/tag/v1.39.0).
+The Mac app is the same desktop app as on Windows and Linux, with the same pages. The DMGs are on [GitHub Releases](https://github.com/Rj268/local-password/releases/latest).
 
 ## Install
 

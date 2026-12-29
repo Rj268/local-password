@@ -187,6 +187,13 @@ class ListingTextTests(unittest.TestCase):
             with self.subTest(description=language):
                 self.assertLessEqual(len(body.strip()), 4000)
                 self.assertNotRegex(body.lower(), r"\baudited\b|military.grade|unhackable|auditad[ao]")
+        news = re.findall(r"### What's New in ([\d.]+) \((English|Spanish)\)\n.*?```\n(.*?)```", section, re.S)
+        version = re.search(r'^APP_VERSION = "([^"]+)"$', text(ROOT / "password_app.py"), re.M)[1]
+        self.assertEqual([(number, language) for number, language, _ in news], [(version, "English"), (version, "Spanish")])
+        for _, language, body in news:
+            with self.subTest(whats_new=language):
+                self.assertLessEqual(len(body.strip()), 4000)
+                self.assertNotIn("Android", body)  # App Review Guideline 2.3.10.
 
     def test_spanish_listings_say_the_apps_are_in_spanish(self) -> None:
         self.assertIn("está en español e inglés", text(PLAY / "es-419/full_description.txt"))

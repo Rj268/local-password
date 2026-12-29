@@ -6,12 +6,12 @@ Website: **https://localpassword.org/** (also [in Spanish](https://localpassword
 
 ## Downloads
 
-- **Desktop:** [Download v1.39.0](https://github.com/Rj268/local-password/releases/tag/v1.39.0). Choose your operating system and read that release's notes.
+- **Desktop:** [Download the latest release](https://github.com/Rj268/local-password/releases/latest). Choose your operating system and read that release's notes.
 - **Android:** [Local Password on Zapstore](https://zapstore.dev/apps/app.localpassword).
 - **iPhone:** [Local Password: Offline Vault in the App Store](https://apps.apple.com/app/id6846853502), for iOS 17 or later. Not available in France.
 - **Browser extension:** [Chrome Web Store](https://chromewebstore.google.com/detail/local-password/dmadlnapjlnlelfkemhlpomgnifffjkl) for Chrome, Brave and Edge, and [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/local-password/) for Firefox. It needs the desktop app ([how it works](extensions/README.md)).
 
-Published release: **1.39.0** (Android version code **13116**). GitHub downloads include Windows, macOS, Linux (Debian package and AppImage), and the Android APK, plus SHA-256 checksums. Android **1.39.0** is also on Zapstore, and iPhone **1.39.0** is in the App Store.
+Published release: **1.40.0** (Android version code **13117**). GitHub downloads include Windows, macOS, Linux (Debian package and AppImage), and the Android APK, plus SHA-256 checksums. The Android app is also on Zapstore, and the iPhone app is in the App Store; a new version can reach both a few days later.
 
 Google Play and the GitHub or Zapstore APK are signed with different keys, so one cannot update the other. To switch, use **Export vault** first, then import the vault into the new install ([details](SECURITY.md#checking-a-download)).
 
@@ -33,15 +33,16 @@ On other distributions, make the AppImage executable and run it: `chmod +x Local
 
 - Character passwords and word passphrases with configurable length and exclusions.
 - Search, categories, favorites, and archived logins.
-- Two-factor codes, shown beside the login they belong to.
-- Passphrase or recovery-key unlock, with optional Touch ID on a Mac, Windows Hello on Windows, fingerprint or face on Android, and Face ID or Touch ID on iPhone.
+- Two-factor codes, shown beside the login they belong to and together under **Vault → Codes**. Add one from a site's QR code, or bring in all your codes from Google Authenticator.
+- Passphrase or recovery-key unlock, with optional Touch ID on a Mac, Windows Hello on Windows, a fingerprint reader on Linux, fingerprint or face on Android, and Face ID or Touch ID on iPhone.
 - Encrypted backups, sync over your home Wi-Fi or through a sync folder, joining a new device with a 6-digit code or your passphrase, and vault transfers between devices.
+- Import from another password manager with a CSV file. On Android, and with iOS 26 or macOS 26, logins and passkeys also [move straight from one app to the other](docs/CREDENTIAL_EXCHANGE.md).
 - Local password-health estimates and optional breach checks.
 - Passkeys on Android 14 and later, on iPhone, in Chrome, Edge, Brave and Firefox with the desktop app, and in Safari and other Mac apps on macOS 14 and later. Every sign-in waits for your approval, and nothing goes online.
-- Light, dark, and system appearance, auto-lock, and clipboard-clearing preferences.
+- Light, dark, and system appearance, clipboard clearing, and auto-lock, also when the computer sleeps or its screen locks.
 - Measured with up to 10,000 logins, far more than most people keep: on the desktop such a vault saves in under a tenth of a second. [Size limits](docs/VAULT_FORMAT.md#size-limits) gives the measurements.
 
-Version 1.39.0 adds **Sync over Wi-Fi**, which keeps your devices in step on your home network with no sync folder and no internet; **Join my other devices**, which gives a new device your vault with a 6-digit code over Wi-Fi or from your sync folder; **Manage devices**; moving logins and passkeys straight from another password manager on Android; passkeys and logins in Safari and other Mac apps; unlocking with Touch ID on a Mac and Windows Hello on Windows; and locking the vault when the computer sleeps or its screen locks. [RELEASE_NOTES.md](RELEASE_NOTES.md) lists every change. Check your installed package's version before relying on these changes.
+Version 1.40.0 adds **Vault → Codes**, which lists every two-factor code with the seconds it has left; adding a code from a site's QR code or set-up link; bringing in all your codes from Google Authenticator at once; and unlocking with your fingerprint on Linux. It also fixes two ways to lose data: changing the passphrase on the iPhone could erase the vault if the app locked at that moment, and a sync could bring back an old password. Update every device, because an older version on one of them can still bring an old password back. [RELEASE_NOTES.md](RELEASE_NOTES.md) lists every change. Check your installed package's version before relying on these changes.
 
 ## Not supported yet
 

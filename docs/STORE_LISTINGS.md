@@ -103,7 +103,7 @@ do not take the development ID.
 `extensions/store/screenshots/` holds three 1280 × 800 screenshots for both
 stores: the popup on a sign-in page, the desktop app asking which login to
 fill, and the filled form, not submitted. They come from a real fill in
-Chromium 158 on Linux with the 1.39.0 desktop app, on a demo page served from
+Chromium 159 on Linux with the 1.40.0 desktop app, on a demo page served from
 this computer (`accounts.example.test`) and a vault with synthetic entries
 only. A script pressed the buttons, so that copy of the extension was allowed
 to reach the demo page without a toolbar click.
@@ -242,7 +242,7 @@ Version 1.39.0 was submitted on 24 December 2026 and approved two days later:
 <https://apps.apple.com/app/id6846853502>. The texts below are for 1.40.0: scanning
 QR codes and bringing in codes from Google Authenticator are new in it. Recheck them
 against [docs/IOS.md](IOS.md) before each submission. `tests/test_store_packages.py`
-checks the App Store length limits.
+checks the App Store length limits, and that **What's New** is about the app's version.
 
 - **Name:** Local Password: Offline Vault ("Local Password" was taken). The Home Screen
   name stays Local Password. **SKU:** localpassword-ios. **Bundle ID:** app.localpassword.
@@ -347,6 +347,48 @@ PRIVACIDAD
 • La app usa la red solo para sincronizar o enviar la bóveda cifrada entre tus propios dispositivos en la misma red Wi-Fi, y para la comprobación de filtraciones que inicias tú.
 • Código abierto con licencia MIT: https://github.com/Rj268/local-password
 • Todavía no se ha publicado ninguna auditoría de seguridad independiente.
+```
+
+### What's New in 1.40.0 (English)
+
+App Store Connect asks for this text with every new version.
+
+```
+Local Password can now be your authenticator app.
+
+• Codes shows every two-factor code in your vault, with the seconds it has left. Tap one to copy it.
+• Scan a website's QR code with the camera, open a picture of it, or type the setup key.
+• Bring in all your codes from Google Authenticator at once.
+• When a website has a link that sets up codes in an app, you can open it in Local Password.
+
+Also in this version:
+• Changing the passphrase can no longer lose your logins when the app locks at that moment.
+• Sync no longer brings back a password that another device had just replaced. Update all your devices, because an older version can still do this.
+• AutoFill shows the website each login is saved for, and warns you above the logins of other sites.
+• The app switcher no longer shows an open sheet, such as the login you are editing.
+• The strength check knows many more common passwords, names, places and words.
+
+A login can now hold only a code. Once your vault has one, version 1.39.0 and earlier can't open it, so update your other devices first.
+```
+
+### What's New in 1.40.0 (Spanish)
+
+```
+Ahora Local Password puede ser tu app de códigos.
+
+• Códigos muestra todos los códigos de dos pasos de tu bóveda, con los segundos que les quedan. Toca uno para copiarlo.
+• Escanea el código QR de un sitio web con la cámara, abre una imagen o escribe la clave de configuración.
+• Trae a la vez todos tus códigos de Google Authenticator.
+• Cuando un sitio web tiene un enlace para configurar códigos en una app, puedes abrirlo en Local Password.
+
+También en esta versión:
+• Cambiar la frase de contraseña ya no puede hacer que pierdas tus inicios de sesión si la app se bloquea en ese momento.
+• La sincronización ya no trae de vuelta una contraseña que otro dispositivo acababa de cambiar. Actualiza todos tus dispositivos, porque una versión anterior todavía puede hacerlo.
+• Autorrelleno muestra el sitio web de cada inicio de sesión y te avisa encima de los que son de otros sitios.
+• El selector de apps ya no muestra una hoja abierta, como el inicio de sesión que estás editando.
+• La comprobación de fuerza conoce muchas más contraseñas comunes, nombres, lugares y palabras.
+
+Ahora un inicio de sesión puede tener solo un código. Cuando tu bóveda tiene uno, la versión 1.39.0 y las anteriores no pueden abrirla, así que actualiza antes tus otros dispositivos.
 ```
 
 ### Screenshots

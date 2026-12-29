@@ -6,7 +6,7 @@ All notable changes are listed here, newest first. Headings follow [Keep a Chang
 
 Nothing yet.
 
-## [1.40.0] - 2026-12-24
+## [1.40.0] - 2026-12-29
 
 Vaults and sync files keep their format until you save a login that has only a website code. From then on that vault opens only in 1.40.0 or later: 1.36.0 to 1.39.0 say **Update this app** and leave the file unchanged, so update your other devices first.
 

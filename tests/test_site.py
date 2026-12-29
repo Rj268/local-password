@@ -171,6 +171,14 @@ class SiteTests(unittest.TestCase):
             with self.subTest(lang=lang):
                 self.assertEqual(set(re.findall(r"\b1\.\d+\.\d+\b", "".join(page.text))), {published})
 
+    def test_other_places_that_name_the_newest_release_match_the_readme(self) -> None:
+        published = re.search(r"Published release: \*\*([\d.]+)\*\*", (ROOT / "README.md").read_text(encoding="utf-8"))[1]
+        security = (ROOT / "SECURITY.md").read_text(encoding="utf-8")
+        commands = re.findall(r"refs/tags/v([\d.]+)|LocalPassword-([\d.]+)-android\.apk", security)
+        self.assertEqual([tag or apk for tag, apk in commands], [published] * 2)
+        form = (ROOT / ".github/ISSUE_TEMPLATE/bug.yml").read_text(encoding="utf-8")
+        self.assertEqual(re.findall(r'placeholder: "([\d.]+)"', form), [published])
+
     def test_download_buttons_name_files_of_the_published_release(self) -> None:
         published = re.search(r"Published release: \*\*([\d.]+)\*\*", (ROOT / "README.md").read_text(encoding="utf-8"))[1]
         prefix = f"https://github.com/Rj268/local-password/releases/download/v{published}/"
