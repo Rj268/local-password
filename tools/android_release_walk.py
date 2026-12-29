@@ -583,7 +583,8 @@ def every_button(walk: Walk) -> None:
     def tap_menu() -> None:
         fresh()
         for choice in ("Copy login", "Replace", "Favorite", "Duplicate", "Archive"):
-            open_login(SECOND_LOGIN)
+            # Only a login with a username can be copied as a whole, and the second one has none.
+            open_login(LOGIN if choice == "Copy login" else SECOND_LOGIN)
             walk.tap(re.compile("^Manage entry"))
             walk.tap(choice)
             if choice == "Replace":
