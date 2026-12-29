@@ -454,7 +454,12 @@ def import_vault(walk: Walk) -> None:
     if not walk.look(name, seconds=20):
         walk.tap("Show roots")
         walk.tap("Downloads")
-    walk.tap(name)
+    # Android loses a tap on a file while its list is still loading.
+    for _ in range(4):
+        if file := walk.look(name, seconds=10):
+            walk.tap_at(file)
+        if walk.look("Merge", seconds=10):
+            break
     walk.tap("Merge")
     walk.field("Passphrase or recovery key", PASSPHRASE)
     walk.tap("Continue")
@@ -514,7 +519,7 @@ def tap_all(walk: Walk, open_it: Callable[[], object], is_there: Callable[[list[
     open_it()
     done = {*TABS, *leave}
     before = ""
-    for _ in range(150):
+    for _ in range(100):
         nodes = come_back()
         for button in nodes:
             name = no_numbers(button.name)
@@ -536,7 +541,7 @@ def tap_all(walk: Walk, open_it: Callable[[], object], is_there: Callable[[list[
 
 
 def every_button(walk: Walk) -> None:
-    """The four tabs, an opened login, and the menu of a login. Each starts from a freshly opened app."""
+    """The four tabs, the menu More, an opened login, and the menu of a login. Each starts from a freshly opened app."""
 
     def fresh() -> None:
         walk.stop()
@@ -562,6 +567,14 @@ def every_button(walk: Walk) -> None:
         there = in_list if tab == "Vault" else functools.partial(in_tab, tab)
         tap_all(walk, functools.partial(walk.open_tab, tab), there, (*NOT_TAPPED, LOGIN, SECOND_LOGIN))
 
+    def open_more() -> None:
+        walk.open_tab("Vault")
+        walk.tap("More")
+
+    def tap_more() -> None:
+        fresh()
+        tap_all(walk, open_more, lambda nodes: walk.find("Check breaches", nodes) is not None, ())
+
     def tap_login() -> None:
         fresh()
         tap_all(walk, functools.partial(open_login, LOGIN), in_login, ("Back to Vault",))
@@ -579,11 +592,24 @@ def every_button(walk: Walk) -> None:
             walk.check_alive()
             print(f"  {choice}: {words_on(screen())[:100]}", flush=True)
 
-    for tab in TABS:
-        walk.step(f"tap every button in {tab}", functools.partial(tap_tab, tab))
-    walk.step("tap every button of a login", tap_login)
-    walk.step("use the menu of a login", tap_menu)
-    walk.step("start the app again and open the vault", fresh)
+    places: list[tuple[str, Callable[[], None]]] = [
+        *((f"tap every button in {tab}", functools.partial(tap_tab, tab)) for tab in TABS),
+        ("tap everything in the menu More", tap_more),
+        ("tap every button of a login", tap_login),
+        ("use the menu of a login", tap_menu),
+        ("start the app again and open the vault", fresh),
+    ]
+    # Each place starts from a freshly opened app, so a problem in one does not hide the others.
+    failed = []
+    for name, act in places:
+        try:
+            walk.step(name, act)
+        except WalkError as error:
+            print(f"  FAILED: {error}", flush=True)
+            failed.append(f"{name}: {error}")
+            walk.known_crashes = len(walk.crashes())
+    if failed:
+        raise WalkError("\n".join(failed))
 
 
 def use_vault(walk: Walk, new_user: bool) -> None:
