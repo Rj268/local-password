@@ -487,6 +487,11 @@ def return_later(walk: Walk) -> None:
     open_vault(walk, NEW_PASSPHRASE, LOGIN, SECOND_LOGIN)
 
 
+def no_numbers(words: str) -> str:
+    """A website code, its remaining seconds or a count changes from one look to the next."""
+    return re.sub(r"\d+", "#", words)
+
+
 def tap_all(walk: Walk, open_it: Callable[[], object], is_there: Callable[[list[Node]], bool], leave: tuple[str, ...]) -> None:
     """Taps each button of one place once, and returns to the place after each."""
 
@@ -512,12 +517,11 @@ def tap_all(walk: Walk, open_it: Callable[[], object], is_there: Callable[[list[
     for _ in range(150):
         nodes = come_back()
         for button in nodes:
-            # A code or a count changes from one look to the next.
-            name = re.sub(r"\d+", "#", button.name)
+            name = no_numbers(button.name)
             if button.clickable and button.enabled and name and name not in done and button.kind != "android.widget.EditText":
                 break
         else:
-            words = words_on(nodes)
+            words = no_numbers(words_on(nodes))
             if words == before:
                 return
             before = words
