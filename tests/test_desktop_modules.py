@@ -199,7 +199,7 @@ class PackagingListTests(unittest.TestCase):
         import re
 
         listed = set(re.findall(r"--hidden-import (\w+)", self.read("packaging/windows/build.sh")))
-        self.assert_lists(listed | {"password_app"}, self.app)
+        self.assert_lists(listed, self.app)
         loop = re.search(r"for module in ([\w ]+); do", self.read(".github/workflows/tests.yml"))
         self.assert_lists(set(loop[1].split()), self.app)
 

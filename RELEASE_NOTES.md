@@ -4,7 +4,9 @@ All notable changes are listed here, newest first. Headings follow [Keep a Chang
 
 ## [Unreleased]
 
-Nothing yet.
+### For developers
+
+- Every Windows build now has to save a vault and open it again, both installed from the ZIP and as the Microsoft Store package. Before, the installed app was only started. The same self-test on Mac and Linux also saves a change as the app does, and opens the vault with the recovery key.
 
 ## [1.40.1] - 2026-12-30
 
