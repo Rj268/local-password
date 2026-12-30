@@ -1,0 +1,4 @@
+Corrige que la app se cerrara al crear o abrir una bóveda. Pasaba en las versiones 1.36.0 a 1.40.0, en todos los teléfonos. Lo sentimos.
+
+• Si creaste una bóveda con una versión anterior, sigue en tu teléfono y se abre de nuevo tras actualizar. No desinstales la app: eso borra la bóveda.
+• Nuevo desde la 1.40: todos tus códigos de dos pasos en Códigos. Escanea el código QR de un sitio o trae los de Google Authenticator.

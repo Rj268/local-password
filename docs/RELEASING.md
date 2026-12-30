@@ -98,7 +98,7 @@ What every release already has: SHA-256 checksums and a signed GitHub artifact a
 ### 4. Tag, and let CI build the files
 
 ```bash
-VERSION=1.40.0   # the version from step 3
+VERSION=1.40.1   # the version from step 3
 git tag "v$VERSION"
 git push origin "v$VERSION"
 ```
@@ -109,7 +109,7 @@ Release only files built this way. Files built on a personal computer have no at
 
 ### 5. Draft the release
 
-Nothing to do: **Draft release** starts by itself whenever one of the five builds finishes on a tag, and drafts once all five have passed. To start it by hand, for example after rerunning a build, use **Actions → Draft release → Run workflow** on `main` with the tag, such as `v1.40.0`. It runs `tools/draft_release.py`, which stops without drafting if anything below fails:
+Nothing to do: **Draft release** starts by itself whenever one of the five builds finishes on a tag, and drafts once all five have passed. To start it by hand, for example after rerunning a build, use **Actions → Draft release → Run workflow** on `main` with the tag, such as `v1.40.1`. It runs `tools/draft_release.py`, which stops without drafting if anything below fails:
 
 - The tag's commit is on `main`. The Android app is built from that commit, and a tag that moves meanwhile is refused.
 - The tag holds the same version in `password_app.py` and `android/app/build.gradle.kts`, and `RELEASE_NOTES.md` has a section for it.
@@ -124,6 +124,7 @@ Nothing to do: **Draft release** starts by itself whenever one of the five build
 
   `--source-ref` matters: pull-request builds carry valid attestations too, and only this flag tells them apart from the tag build.
 - The Android APK, built and signed from the tag by the workflow's `android` job, carries the release key's certificate, SHA-256 `bb632177825face88f440d8acfa9a32b67f4d046be2e671f85edb28bde4e6ba7`. Every earlier APK used that key, and a different key cannot update installed copies.
+- That same APK fits Android (`tools/check_android_app.py`) and does what a new user does on an emulator: it makes a vault, saves, edits, locks and opens it again (`tools/android_release_walk.py`). Nothing checked this before 1.40.1, and the apps published from 1.36.0 to 1.40.0 closed at the first save.
 
 It then writes `SHA256SUMS.txt` and creates a **draft** release with the notes for this version, the `.deb`, the AppImage, the three DMGs, the Windows ZIP, the APK as `LocalPassword-VERSION-android.apk`, and the checksums. It never publishes, and it leaves an existing release for the tag alone. If the Android secrets are missing, the `android` job fails and names them, and nothing is drafted.
 

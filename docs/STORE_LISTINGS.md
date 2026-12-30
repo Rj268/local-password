@@ -238,10 +238,10 @@ Local Password es gratis y de código abierto con licencia MIT. El código fuent
 
 ## App Store (iPhone)
 
-Version 1.39.0 was submitted on 24 December 2026 and approved two days later:
-<https://apps.apple.com/app/id6846853502>. The texts below are for 1.40.0: scanning
-QR codes and bringing in codes from Google Authenticator are new in it. Recheck them
-against [docs/IOS.md](IOS.md) before each submission. `tests/test_store_packages.py`
+Version 1.40.0 has been in the App Store since 29 December 2026:
+<https://apps.apple.com/app/id6846853502>. 1.40.1 changes only the Android app, so it
+need not be submitted here. If it is, the texts below still fit: they are 1.40.0's.
+Recheck them against [docs/IOS.md](IOS.md) before each submission. `tests/test_store_packages.py`
 checks the App Store length limits, and that **What's New** is about the app's version.
 
 - **Name:** Local Password: Offline Vault ("Local Password" was taken). The Home Screen
@@ -349,7 +349,7 @@ PRIVACIDAD
 • Todavía no se ha publicado ninguna auditoría de seguridad independiente.
 ```
 
-### What's New in 1.40.0 (English)
+### What's New in 1.40.1 (English)
 
 App Store Connect asks for this text with every new version.
 
@@ -371,7 +371,7 @@ Also in this version:
 A login can now hold only a code. Once your vault has one, version 1.39.0 and earlier can't open it, so update your other devices first.
 ```
 
-### What's New in 1.40.0 (Spanish)
+### What's New in 1.40.1 (Spanish)
 
 ```
 Ahora Local Password puede ser tu app de códigos.

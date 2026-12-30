@@ -7,14 +7,15 @@ Run commands from the repository root unless stated otherwise.
 `.github/workflows/tests.yml` runs on every pull request and on pushes to `main`:
 
 - **desktop-linux** (Ubuntu 22.04 and 24.04): shell syntax checks, the desktop unit and GUI tests under Xvfb with an isolated data folder, and the browser extension tests (`node --test extensions/test-background.cjs extensions/test-passkeys.cjs`). On 24.04 it also loads the built extension in a real Chromium with Playwright (`extensions/e2e/fill.test.cjs` and `passkeys.test.cjs`, pinned by its `package-lock.json`): the toolbar popup fills a local HTTPS login page, and a page creates a passkey and signs in with it, through stand-in native hosts (the passkey one answers with `passkey_requests.py`), so no vault is involved. Run them yourself with `python3 extensions/build.py`, `npm ci --prefix extensions/e2e` and `node --test extensions/e2e/fill.test.cjs extensions/e2e/passkeys.test.cjs`. On 24.04 it also runs `ruff check` and `mypy` with the settings in `pyproject.toml`, runs the tests under `coverage`, fails below 70% line and branch coverage (72% when this was set), and keeps the HTML report as the `desktop-coverage` artifact.
-- **android**: checks the Gradle wrapper JAR against Gradle's published checksums, then `./gradlew --continue :vault:test :app:testDebugUnitTest :app:lintDebug` with JDK 21 and Android API 37.1, then a Kover line coverage report for `vault` (which must stay at 90% or more; 92.7% when this was set) and the app's unit tests (reported only), kept as the `android-coverage` artifact, and `./gradlew ktlintCheck` for Kotlin style (Android Studio style, 140 columns, set in `.editorconfig`). When ktlint fails, the `ktlint-fixes` artifact has a patch with every fix ktlint can make. The wrapper also checks the Gradle download against `distributionSha256Sum`, and Gradle checks every plugin and library against `android/gradle/verification-metadata.xml` ([Android](#android)).
+- **android**: checks the Gradle wrapper JAR against Gradle's published checksums, then `./gradlew --continue :vault:test :app:testDebugUnitTest :app:lintDebug` with JDK 21 and Android API 37.1, then a Kover line coverage report for `vault` (which must stay at 90% or more; 92.7% when this was set) and the app's unit tests (reported only), kept as the `android-coverage` artifact, and `./gradlew ktlintCheck` for Kotlin style (Android Studio style, 140 columns, set in `.editorconfig`). It also builds the release app, and `tools/check_android_app.py` checks that this app fits Android ([Release app](#release-app)). When ktlint fails, the `ktlint-fixes` artifact has a patch with every fix ktlint can make. The wrapper also checks the Gradle download against `distributionSha256Sum`, and Gradle checks every plugin and library against `android/gradle/verification-metadata.xml` ([Android](#android)).
+- **android-walk** (emulators with Android 8 and 16): `tools/android_release_walk.py` uses that release app as a new user would.
 - **desktop-macos** (macOS 15, Apple Silicon): the desktop tests with Homebrew GTK and the hash-locked Python packages the Mac build uses.
 - **ios-vault** (macOS 26, the newest released Xcode): the tests of the Swift package `ios/LocalPasswordKit`, then the iPhone app with its AutoFill extension: its own tests and a walk through the screens in a Simulator ([IOS.md](IOS.md#how-it-is-tested)).
 - **desktop-windows** (MSYS2 UCRT64, with the packages pinned in `packaging/windows/msys2-packages.lock`): the same desktop tests against the Windows clipboard and file locks, then `packaging/windows/build.sh`, checking the zip exists and the desktop modules were bundled. The artifact includes `toolchain-versions.txt`, the MSYS2 packages that build bundled; the macOS DMG builds keep the same file for Homebrew and pip.
 
 GitHub gives up on a job when no Mac is free for 15 minutes. `retry-waiting-jobs.yml` starts those jobs again for up to two hours, so a red run means that something failed, or that no Mac was free in all that time.
 
-A ruleset on `main` requires a pull request and makes five checks required: both desktop-linux runs, android, desktop-macos, and desktop-windows. Device tests (`connectedDebugAndroidTest`) run nightly on emulators with Android 8, 11 and 15 in `android-device.yml`, which also installs the R8-shrunk release APK and checks that it starts; the two tests that need a fingerprint confirmation are run by hand. See [Device tests](#device-tests).
+A ruleset on `main` requires a pull request and makes six checks required: both desktop-linux runs, android, desktop-macos, ios-vault, and desktop-windows. `android-device.yml` runs the [device tests](#device-tests) every night on emulators with Android 8, 11 and 15, and the walk on eight Android versions; the two tests that need a fingerprint confirmation are run by hand.
 
 ### Lint, type check, and coverage on your computer
 
@@ -120,7 +121,7 @@ See [IOS.md](IOS.md). It needs a Mac with Xcode 26 or later. `swift test --packa
 
 ## Android
 
-Android version **1.40.0** uses version code **13117**, minimum SDK 26, compile SDK 37.1, and target SDK 36. Install the Android SDK platform 37.1 (`platforms;android-37.1`) and use JDK 17 or newer; CI uses JDK 21.
+Android version **1.40.1** uses version code **13118**, minimum SDK 26, compile SDK 37.1, and target SDK 36. Install the Android SDK platform 37.1 (`platforms;android-37.1`) and use JDK 17 or newer; CI uses JDK 21.
 
 Build it from `android/` with the Android SDK installed:
 
@@ -149,24 +150,15 @@ Copy the APK from `app/build/outputs/apk/debug/` to the phone and allow installa
 
 ### Device tests
 
-The instrumented tests in `app/src/androidTest` refuse to run unless the app is installed as `app.localpassword.reviewtest`, so they can never seed or read a real vault. Use an emulator or a spare device with a screen lock and one enrolled fingerprint, and pass the suffix through a throwaway Gradle init script:
+The instrumented tests in `app/src/androidTest` refuse to run unless the app is installed as `app.localpassword.reviewtest`, so they can never seed or read a real vault. Use an emulator or a spare device with a screen lock and one enrolled fingerprint. `device-tests.init.gradle` gives the app that name and shrinks it as a release is shrunk, except that R8 keeps what the tests call (`app/device-tests.pro`):
 
 ```bash
-cat > /tmp/reviewtest.init.gradle <<'EOF'
-allprojects { p ->
-    p.plugins.withId('com.android.application') {
-        p.android.buildTypes.debug.applicationIdSuffix = '.reviewtest'
-    }
-}
-EOF
-./gradlew -I /tmp/reviewtest.init.gradle :app:connectedDebugAndroidTest
+./gradlew -I device-tests.init.gradle -PallowUnsigned :app:connectedReleaseAndroidTest
 ```
 
-`.github/workflows/android-device.yml` runs these on emulators with Android 8, 11 and 15 (API 26, 30 and 35): every night, on demand, and on pull requests that change the device tests or `proguard-rules.pro`. It leaves out `BiometricDeviceTest` and `SecurityDeviceTest`'s biometric case. Run those two by hand before a release.
+`.github/workflows/android-device.yml` runs these on emulators with Android 8, 11 and 15 (API 26, 30 and 35): every night, on demand, and on pull requests that change the device tests or the way the app is built. It leaves out `BiometricDeviceTest` and `SecurityDeviceTest`'s biometric case. Run those two by hand before a release.
 
-Release builds are shrunk by R8 (`isMinifyEnabled` and `isShrinkResources`) but not renamed, so crash diagnostics keep readable names; the rules are in `android/app/proguard-rules.pro`. The Tests workflow builds the shrunk release on every pull request.
-
-`BiometricDeviceTest` waits for two fingerprint confirmations. On an emulator, send them with `adb emu finger touch 1` while the prompt is showing. The autofill tests (`SecurityDeviceTest`, `AutofillSaveDeviceTest`) temporarily switch the device's Autofill provider and restore it afterwards. `BrowserTrustDeviceTest` checks the installed Chrome against the bundled browser list, so run it on an image with Google Play.
+`BiometricDeviceTest` waits for two fingerprint confirmations. On an emulator, send them with `adb emu finger touch 1` while the prompt is showing. The autofill tests (`SecurityDeviceTest`, `AutofillSaveDeviceTest`) temporarily switch the device's Autofill provider and restore it afterwards. `BrowserTrustDeviceTest` checks the installed Chrome against the bundled browser list, and `PasskeyDeviceTest` makes a passkey and signs in with it in Chrome's name on Android 14 and later, so run them on an image with Google Play.
 
 Autofill trusts the website a form reports only from the browsers in `app/src/main/assets/trusted_browsers.json`, a copy of Google's privileged-browser list with release signing certificates only. Refresh it before a release and commit both files it changes:
 
@@ -175,6 +167,27 @@ python3 tools/update_trusted_browsers.py   # downloads the list; or pass a saved
 ```
 
 The script also rewrites the matching `<queries>` block in `AndroidManifest.xml`, which Android 11 and later need to see those browsers. `TrustedBrowsersTest` fails if the two disagree.
+
+### Release app
+
+Release builds are shrunk by R8 (`isMinifyEnabled` and `isShrinkResources`) but not renamed, so crash diagnostics keep readable names; the rules are in `android/app/proguard-rules.pro`. R8 also rewrites the code, so an app that passes every other test can still fail once it is shrunk. From 1.36.0 to 1.40.0 it did: the app brought a copy of `org.json`, which Android has too, and closed at the first save. Two checks look for this:
+
+- `tools/check_android_app.py` reads the finished APK. It fails when the app brings a class that Android has too, or uses something that Android does not have:
+
+  ```bash
+  python3 tools/check_android_app.py android/app/build/outputs/apk/release/app-release-unsigned.apk "$ANDROID_HOME/platforms/android-37.1/android.jar"
+  ```
+
+- `tools/android_release_walk.py` installs the APK on an emulator and does what a new user does: it makes a vault, saves, edits and removes logins, copies a website code, opens the camera, exports the vault and imports it again (not on Android 11, whose list of files ignores adb's taps), changes the passphrase, and opens the vault again. It deletes the app's vault first, so it refuses to run on a real phone. It needs a signed APK, and `android/scripts/sign-for-emulator.sh` signs one with a throwaway key:
+
+  ```bash
+  android/scripts/sign-for-emulator.sh /tmp/signed android/app/build/outputs/apk/release/app-release-unsigned.apk
+  python3 tools/android_release_walk.py /tmp/signed/app-release-unsigned.apk
+  ```
+
+  With `--fingerprint` it also turns on unlocking with a fingerprint. With `--update-from OLDER.apk` it makes the vault in an older version first. With `--every-button` it then taps each button of the app once, except those that use the network or lock the app.
+
+Both run on every pull request (`tests.yml`), every night on more Android versions (`android-device.yml`), and on the signed APK before a release is drafted (`draft-release.yml`).
 
 ## Store packages and website
 

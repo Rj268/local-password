@@ -61,7 +61,7 @@ class AutofillSaveDeviceTest {
         assertTrue("Username carried over", device.hasObject(By.text("new@example.test")))
         assertTrue("Password stays masked", device.hasObject(By.desc("Password hidden")))
         device.find(By.clazz("android.widget.EditText").hasDescendant(By.text("Passphrase or recovery key"))).text = secret
-        device.find(By.text("Unlock and save")).click()
+        device.tapButton("Unlock and save")
         assertTrue("Save screen closes", device.wait(Until.gone(By.text("Save login")), 30000))
         val entry = saved().single()
         assertEquals("new@example.test", entry.username)
@@ -80,8 +80,7 @@ class AutofillSaveDeviceTest {
         openChooser()
         assertTrue("An app sees every login until one is linked", device.hasObject(By.text("Other login")))
         device.find(By.text("Fixture login")).click()
-        device.wait(Until.hasObject(By.text("Fill login").enabled(true)), 15000)
-        device.find(By.text("Fill login")).click()
+        device.tapButton("Fill login")
         assertTrue("Password filled", device.wait(Until.hasObject(By.pkg(fixture).text("Synthetic-Password-42!")), 15000))
         assertEquals(listOf(fixture), AutofillTrust.linkedApps(saved().first { it.name == "Fixture login" }))
 
@@ -113,14 +112,14 @@ class AutofillSaveDeviceTest {
         device.find(By.clazz("android.widget.EditText")).text = secret
         drawOver(true)
         try {
-            device.find(By.text("Unlock and choose login")).click()
+            device.tapButton("Unlock and choose login")
             val reason = By.textStartsWith("Another app is drawing over this screen")
             assertTrue("It says why", device.wait(Until.hasObject(reason), 5000))
             assertNull("The vault stays closed", device.wait(Until.findObject(By.text("Fixture login")), 8000))
         } finally {
             drawOver(false)
         }
-        device.find(By.text("Unlock and choose login")).click()
+        device.tapButton("Unlock and choose login")
         assertTrue("The same tap works without the window", device.wait(Until.hasObject(By.text("Fixture login")), 20000))
     }
 
@@ -152,7 +151,7 @@ class AutofillSaveDeviceTest {
     private fun openChooser() {
         openUnlock()
         device.find(By.clazz("android.widget.EditText")).text = secret
-        device.find(By.text("Unlock and choose login")).click()
+        device.tapButton("Unlock and choose login")
         assertTrue("Account chooser", device.wait(Until.hasObject(By.text("Fixture login")), 20000))
     }
 }

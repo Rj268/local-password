@@ -82,7 +82,8 @@ class WebsiteCodesTest {
             val setup = CodeSetup(key, case.getString("issuer"), case.getString("account"))
             val best = if (case.isNull("suggested")) null else case.getString("suggested")
             assertEquals(best, WebsiteCodes.suggested(items, setup)?.name, why)
-            assertEquals(case.getJSONArray("order").toList(), WebsiteCodes.loginsFor(items, setup).map { it.name }, why)
+            val order = case.getJSONArray("order").let { names -> List(names.length()) { names.getString(it) } }
+            assertEquals(order, WebsiteCodes.loginsFor(items, setup).map { it.name }, why)
             assertEquals(case.getString("new_name"), WebsiteCodes.newLoginName(items, setup), why)
         }
     }

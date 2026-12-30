@@ -72,9 +72,6 @@ Android Software Development Kit License
   com.google.android.gms:play-services-tasks
   Copyright Google LLC.
 
-Public Domain:
-- JSON-java (org.json:json). Source: https://github.com/stleary/JSON-java
-
 Creative Commons Attribution 3.0 United States (CC BY 3.0 US):
 - EFF large wordlist, used unmodified for passphrases.
 

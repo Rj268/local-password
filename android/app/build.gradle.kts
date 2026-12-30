@@ -30,8 +30,8 @@ android {
         minSdk = 26
         targetSdk = 36
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionCode = 13117
-        versionName = "1.40.0"
+        versionCode = 13118
+        versionName = "1.40.1"
     }
 
     // Lists English and Spanish to Android 13+, so App languages in system settings can pick one.
@@ -59,15 +59,6 @@ android {
         debug {
             isPseudoLocalesEnabled = true
         }
-        // A test copy each pull request builds: "Local Password (test)", installed next to the
-        // real app (its own app ID and empty vault) and signed with the build machine's debug key.
-        create("preview") {
-            initWith(getByName("debug"))
-            isPseudoLocalesEnabled = false
-            applicationIdSuffix = ".preview"
-            versionNameSuffix = "-preview"
-            matchingFallbacks += listOf("debug")
-        }
         release {
             // R8 drops unused code (most of BouncyCastle and Compose) and resources; see proguard-rules.pro.
             isMinifyEnabled = true
@@ -76,6 +67,16 @@ android {
             if (keystorePropertiesFile.exists()) {
                 signingConfig = signingConfigs.getByName("release")
             }
+        }
+        // A test copy each pull request builds: "Local Password (test)", installed next to the
+        // real app (its own app ID and empty vault) and signed with the build machine's debug key.
+        // Otherwise it is the release, so that what works in it also works in the app people get.
+        create("preview") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            applicationIdSuffix = ".preview"
+            versionNameSuffix = "-preview"
+            matchingFallbacks += listOf("release")
         }
     }
 
@@ -127,6 +128,8 @@ dependencies {
     implementation("androidx.camera:camera-view:1.7.0")
     implementation("com.google.zxing:core:3.6.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
+    // Android's own org.json is empty in tests on a computer, so they bring this one (see vault/build.gradle.kts).
+    testImplementation("org.json:json:20261213")
     testImplementation("org.junit.jupiter:junit-jupiter:6.1.3")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
     androidTestImplementation("androidx.test:runner:1.7.0")

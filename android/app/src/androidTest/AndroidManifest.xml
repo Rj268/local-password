@@ -6,6 +6,8 @@
             android:exported="true" android:theme="@android:style/Theme.Material.Light.NoActionBar"/>
         <activity android:name="app.localpassword.SignupFixtureActivity"
             android:exported="true" android:theme="@android:style/Theme.Material.Light.NoActionBar"/>
+        <activity android:name="app.localpassword.PasskeySheetFixtureActivity"
+            android:exported="true" android:theme="@android:style/Theme.Material.Light.NoActionBar"/>
         <receiver android:name="app.localpassword.OverlayFixtureReceiver" android:exported="true"/>
     </application>
 </manifest>

@@ -11,7 +11,7 @@ Website: **https://localpassword.org/** (also [in Spanish](https://localpassword
 - **iPhone:** [Local Password: Offline Vault in the App Store](https://apps.apple.com/app/id6846853502), for iOS 17 or later. Not available in France.
 - **Browser extension:** [Chrome Web Store](https://chromewebstore.google.com/detail/local-password/dmadlnapjlnlelfkemhlpomgnifffjkl) for Chrome, Brave and Edge, and [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/local-password/) for Firefox. It needs the desktop app ([how it works](extensions/README.md)).
 
-Published release: **1.40.0** (Android version code **13117**). GitHub downloads include Windows, macOS, Linux (Debian package and AppImage), and the Android APK, plus SHA-256 checksums. The Android app is also on Zapstore, and the iPhone app is in the App Store; a new version can reach both a few days later.
+Published release: **1.40.1** (Android version code **13118**). GitHub downloads include Windows, macOS, Linux (Debian package and AppImage), and the Android APK, plus SHA-256 checksums. The Android app is also on Zapstore, and the iPhone app is in the App Store; a new version can reach both a few days later.
 
 Google Play and the GitHub or Zapstore APK are signed with different keys, so one cannot update the other. To switch, use **Export vault** first, then import the vault into the new install ([details](SECURITY.md#checking-a-download)).
 
@@ -41,6 +41,8 @@ On other distributions, make the AppImage executable and run it: `chmod +x Local
 - Passkeys on Android 14 and later, on iPhone, in Chrome, Edge, Brave and Firefox with the desktop app, and in Safari and other Mac apps on macOS 14 and later. Every sign-in waits for your approval, and nothing goes online.
 - Light, dark, and system appearance, clipboard clearing, and auto-lock, also when the computer sleeps or its screen locks.
 - Measured with up to 10,000 logins, far more than most people keep: on the desktop such a vault saves in under a tenth of a second. [Size limits](docs/VAULT_FORMAT.md#size-limits) gives the measurements.
+
+Version 1.40.1 fixes the Android app: from 1.36.0 to 1.40.0 it closed as soon as you created or opened a vault. A vault made before that is still on the phone and opens again after the update.
 
 Version 1.40.0 adds **Vault → Codes**, which lists every two-factor code with the seconds it has left; adding a code from a site's QR code or set-up link; bringing in all your codes from Google Authenticator at once; and unlocking with your fingerprint on Linux. It also fixes two ways to lose data: changing the passphrase on the iPhone could erase the vault if the app locked at that moment, and a sync could bring back an old password. Update every device, because an older version on one of them can still bring an old password back. [RELEASE_NOTES.md](RELEASE_NOTES.md) lists every change. Check your installed package's version before relying on these changes.
 

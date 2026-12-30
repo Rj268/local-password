@@ -1,0 +1,100 @@
+name: Android emulator
+description: Starts an Android emulator on a Linux runner, waits until it can be used, and puts adb on the path.
+
+inputs:
+  api:
+    description: Android API level of the system image, such as 35
+    required: true
+  image:
+    description: Kind of system image (default, google_apis or google_apis_playstore)
+    default: google_apis
+
+runs:
+  using: composite
+  steps:
+    - name: Let the emulator use KVM
+      shell: bash
+      run: |
+        echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+        sudo udevadm control --reload-rules
+        sudo udevadm trigger --name-match=kvm
+    - name: Install the emulator and its system image
+      shell: bash
+      env:
+        API_LEVEL: ${{ inputs.api }}
+        IMAGE_KIND: ${{ inputs.image }}
+      run: |
+        # Downloads sometimes arrive cut short ("unknown archive"), so try up to three times.
+        # This shell fails a pipe when any part of it does, and "yes" always ends that way.
+        package="system-images;android-$API_LEVEL;$IMAGE_KIND;x86_64"
+        for attempt in 1 2 3; do
+          if { yes 2>/dev/null || true; } \
+                | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "emulator" "$package" > /dev/null \
+              && test -f "$ANDROID_HOME/system-images/android-$API_LEVEL/$IMAGE_KIND/x86_64/system.img"; then
+            break
+          fi
+          if [ "$attempt" = 3 ]; then
+            echo "The emulator did not install after three attempts."
+            exit 1
+          fi
+          echo "Attempt $attempt failed; retrying in 30 seconds."
+          sleep 30
+        done
+        # avdmanager and the emulator can disagree on the default AVD folder, so name it for both.
+        export ANDROID_AVD_HOME="$HOME/.android/avd"
+        echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+        echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+        mkdir -p "$ANDROID_AVD_HOME"
+        echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" \
+          create avd -n ci -k "$package" -d pixel_6 -p "$ANDROID_AVD_HOME/ci.avd"
+        # Android 17's image leaves no room for an app in the default storage.
+        sed -i '/^disk.dataPartition.size/d' "$ANDROID_AVD_HOME/ci.avd/config.ini"
+        echo "disk.dataPartition.size=8G" >> "$ANDROID_AVD_HOME/ci.avd/config.ini"
+        "$ANDROID_HOME/emulator/emulator" -list-avds | grep -x ci
+    - name: Start the emulator
+      shell: bash
+      env:
+        API_LEVEL: ${{ inputs.api }}
+      run: |
+        # Android 17's image stops all of Android ("!hasReadColorBufferDma") when anything reads the
+        # screen's picture and the emulator does not offer its direct way of reading. It offers that
+        # way only with both of these features on.
+        features=()
+        if [ "${API_LEVEL%%.*}" -ge 37 ]; then features=(-feature GLDirectMem -feature HasSharedSlotsHostMemoryAllocator); fi
+        "$ANDROID_HOME/emulator/emulator" -avd ci -no-window -no-audio -no-boot-anim -no-snapshot -memory 4096 \
+          -gpu swiftshader_indirect -camera-back emulated "${features[@]}" > "$RUNNER_TEMP/emulator.log" 2>&1 &
+        give_up() { echo "$1"; tail -80 "$RUNNER_TEMP/emulator.log"; exit 1; }
+        # Every wait is bounded, so a failed start shows the emulator's own log instead of hanging.
+        timeout 300 adb wait-for-device || give_up "The emulator never appeared to adb."
+        # The picture behind the gesture bar is read all the time. With three buttons there is no bar.
+        if [ "${API_LEVEL%%.*}" -ge 37 ]; then
+          for attempt in $(seq 1 100); do
+            timeout 10 adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.threebutton && break
+            sleep 3
+          done
+        fi
+        # Newer versions report that they have started and then restart their services once more,
+        # so Android has to answer five times in a row, with the same services still running and
+        # its home screen showing. FallbackHome only stands in for that screen while Android starts.
+        ready() {
+          [ "$(timeout 10 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] \
+            && timeout 10 adb shell pm path android 2>/dev/null | grep package: > /dev/null \
+            && timeout 10 adb shell settings put global window_animation_scale 0 > /dev/null 2>&1 \
+            && timeout 10 adb shell wm dismiss-keyguard > /dev/null 2>&1 \
+            && timeout 20 adb shell "dumpsys activity activities | grep ResumedActivity | grep -v FallbackHome" 2>/dev/null \
+              | grep ActivityRecord > /dev/null
+        }
+        answers=0
+        before=""
+        for attempt in $(seq 1 180); do
+          services="$(timeout 10 adb shell pidof system_server surfaceflinger 2>/dev/null || true)"
+          if [ -n "$services" ] && [ "$services" = "$before" ] && ready; then answers=$((answers + 1)); else answers=0; fi
+          before="$services"
+          [ "$answers" -ge 5 ] && break
+          sleep 3
+        done
+        [ "$answers" -ge 5 ] || give_up "The emulator did not finish starting."
+        adb shell settings put global transition_animation_scale 0
+        adb shell settings put global animator_duration_scale 0
+        # Android's own crashes so far, because a test may clear its log.
+        adb shell logcat -d -b crash | grep -E ">>> .* <<<|Process: " || echo "Nothing crashed while Android started."

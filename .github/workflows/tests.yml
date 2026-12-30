@@ -145,6 +145,19 @@ jobs:
             echo "::error::The release app is missing Play services' credential transfer class, so Import from another app would fail."
             exit 1
           fi
+      - name: Check that the release app fits Android
+        # It must not bring a class Android has too, and only call what Android has.
+        run: |
+          apk=android/app/build/outputs/apk/release/app-release-unsigned.apk
+          python3 tools/check_android_app.py "$apk" "$ANDROID_HOME/platforms/android-37.1/android.jar"
+          android/scripts/sign-for-emulator.sh "$RUNNER_TEMP/for-emulators" "$apk"
+      - name: Keep it for the emulators
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-release-for-emulators
+          path: ${{ runner.temp }}/for-emulators/*.apk
+          if-no-files-found: error
+          retention-days: 3
       - name: Test copy for phones
         working-directory: android
         # "Local Password (test)": installs next to the real app, with its own empty vault.
@@ -209,6 +222,38 @@ jobs:
             android/vault/build/reports/
             android/app/build/reports/
           retention-days: 7
+
+  # The release app in a new user's hands: it saves, edits, locks and unlocks a vault. From 1.36.0
+  # to 1.40.0 it passed every other check, but crashed at the first save on every phone.
+  android-walk:
+    name: Android app, as a new user (API ${{ matrix.api }})
+    needs: android
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        # The oldest Android the app supports, and the one it is made for. More run every night
+        # (android-device.yml).
+        include:
+          - { api: '26', image: default }
+          - { api: '36', image: google_apis }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: android-release-for-emulators
+          path: ${{ runner.temp }}/app
+      - uses: ./.github/actions/android-emulator
+        timeout-minutes: 25
+        with:
+          api: ${{ matrix.api }}
+          image: ${{ matrix.image }}
+      - name: Use the app as a new user
+        timeout-minutes: 15
+        run: python3 tools/android_release_walk.py "$RUNNER_TEMP"/app/*.apk
 
   desktop-macos:
     name: Desktop tests (macOS)

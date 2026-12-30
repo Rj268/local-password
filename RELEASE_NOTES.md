@@ -6,6 +6,27 @@ All notable changes are listed here, newest first. Headings follow [Keep a Chang
 
 Nothing yet.
 
+## [1.40.1] - 2026-12-30
+
+Only the Android app changes. On computers and the iPhone, this version works the same as 1.40.0.
+
+### Highlights
+
+- Android: you can create a vault and open one again. From 1.36.0 to 1.40.0 the app closed at that moment, on every phone.
+- A vault you made with an earlier version is still on the phone and opens again after the update. **Do not uninstall the app**, because that deletes the vault.
+- From now on, an Android version is released only after the finished app has made, saved and opened a vault on an emulator.
+
+### Fixes
+
+- Android: the app no longer closes when it reads or writes a vault. Everything that needs an open vault works again with it: autofill, passkeys, website codes, sync, import and export.
+
+### For developers
+
+- The cause: the `vault` module packed its own copy of `org.json` into the app. Android has that class too and always uses its own. When R8 shrinks the app, as it has since 1.36.0, it changed the calls to fit the packed copy, and Android's class does not have those. The copy is now used only to compile and to test on a computer.
+- `tools/check_android_app.py` stops a build that brings a class Android has too, or that uses something Android does not have.
+- `tools/android_release_walk.py` uses the shrunk app as a new user would: on two emulators for every pull request, every night on eight Android versions, and with the signed file before a release is drafted.
+- The device tests run on a shrunk app too ([docs/BUILDING.md](docs/BUILDING.md#device-tests)). Before, they used an unshrunk one, so no test had ever saved anything in the app that people get.
+
 ## [1.40.0] - 2026-12-29
 
 Vaults and sync files keep their format until you save a login that has only a website code. From then on that vault opens only in 1.40.0 or later: 1.36.0 to 1.39.0 say **Update this app** and leave the file unchanged, so update your other devices first.
