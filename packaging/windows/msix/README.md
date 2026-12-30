@@ -39,7 +39,7 @@ GitHub stays unsigned.
 
 CI (the **Desktop tests and build (Windows)** job) runs `test_msix.ps1` on every
 change: it writes from inside the installed package where the vault lives,
-starts the browser fill helper through its alias, uninstalls the package, and
+lets the installed app save a vault and open it again, starts the browser fill helper through its alias, uninstalls the package, and
 fails if the vault folder or the registry key went with it.
 
 ## Publishing

@@ -1,4 +1,5 @@
-# Install the built ZIP the way people do, check what Windows then lists, and remove it again.
+# Install the built ZIP the way people do, check what Windows then lists, let the installed app
+# save a vault and open it again, and remove it.
 # For CI: it replaces and removes a Local Password that is already installed.
 $ErrorActionPreference = "Stop"
 $root = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
@@ -41,6 +42,29 @@ foreach ($path in (Join-Path $dest "LocalPassword.exe"), $startMenu, $desktop) {
 }
 Wait-Until { Get-Process -Name LocalPassword -ErrorAction SilentlyContinue } "The app did not start after the install."
 Write-Output "OK: the app is in the Start menu and on the desktop, and it opened."
+
+# The app's self-test (packaging/windows/main.py) keeps its vault in a temporary folder.
+# The program has no console, so it leaves a report, and a log of how far it came.
+$report = Join-Path $folder "self-test.json"
+$vault = Join-Path $env:LOCALAPPDATA "local-password\saved.vault"
+$before = Get-Item -LiteralPath $vault -ErrorAction SilentlyContinue
+$check = Start-Process -FilePath (Join-Path $dest "LocalPassword.exe") -ArgumentList "--self-test", "`"$report`"" -PassThru
+$null = $check.Handle  # Without it, PowerShell forgets the exit code.
+try {
+    Wait-Until { $check.HasExited } "The self-test did not finish."
+    $said = if (Test-Path -LiteralPath $report) { Get-Content -Raw -LiteralPath $report } else { "no report" }
+    if ($check.ExitCode -ne 0) { throw "The self-test ended with exit code $($check.ExitCode): $said" }
+    $result = $said | ConvertFrom-Json
+    if ($result.result -ne "passed" -or $result.version -ne $version) { throw "The self-test did not pass: $said" }
+} catch {
+    Get-Content -LiteralPath "$report.log" -ErrorAction SilentlyContinue
+    throw
+} finally {
+    if (-not $check.HasExited) { Stop-Process -Id $check.Id -Force }
+}
+$after = Get-Item -LiteralPath $vault -ErrorAction SilentlyContinue
+if ($before.LastWriteTimeUtc -ne $after.LastWriteTimeUtc) { throw "The self-test touched the real vault." }
+Write-Output "OK: the installed app saved a vault and opened it again ($($result.checks -join ', '))."
 
 # What Settings, Apps, Uninstall runs.
 cmd.exe /c $entry.UninstallString

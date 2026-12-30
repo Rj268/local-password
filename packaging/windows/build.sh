@@ -67,6 +67,10 @@ MSYS2_ARG_CONV_EXCL='*' python -m PyInstaller --noconfirm --windowed --onedir --
   --workpath "$WINROOT/build/windows" \
   --specpath "$WINROOT/build/windows" \
   --runtime-hook "$WINROOT/packaging/windows/pyi_rth_gtk.py" \
+  --paths "$WINROOT" \
+  --paths "$WINROOT/packaging/macos" \
+  --hidden-import launcher \
+  --hidden-import password_app \
   --hidden-import random_password_generator \
   --hidden-import vault_sync \
   --hidden-import folder_sync \
@@ -128,7 +132,7 @@ MSYS2_ARG_CONV_EXCL='*' python -m PyInstaller --noconfirm --windowed --onedir --
   --icon "$WINROOT/packaging/windows/local-password.ico" \
   --add-data "$WINROOT/packaging/windows/local-password.png;." \
   --add-data "$WINROOT/packaging/windows/scrub_icons.py;." \
-  "$WINROOT/password_app.py"
+  "$WINROOT/packaging/windows/main.py"
 
 # The browser fill helper: a console program the browser starts. It sits next to
 # LocalPassword.exe and shares its _internal folder, so Settings → Browser fill finds it.

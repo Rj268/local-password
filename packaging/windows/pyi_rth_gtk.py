@@ -129,8 +129,7 @@ def _prepare_gtk() -> None:
         os.environ["GDK_PIXBUF_MODULEDIR"] = str(loaders)
         break
 
-    # password_app is the entry script, so the frozen app can import it.
-    # Repair runs again at the start of main, before GTK is imported.
+    # Repair runs again at the start of password_app.main, before GTK is imported.
     try:
         import password_app
 

@@ -8,8 +8,9 @@
 #      checks the first are real and all the others stay private to the package;
 #   3. has the probe remove one browser's entry, as Settings > Browser fill >
 #      Remove does, and checks it is gone from the real registry;
-#   4. starts the browser fill helper through its app execution alias;
-#   5. uninstalls the package and checks the vault's file and the other entries
+#   4. has the probe start the app's self-test, which saves a vault and opens it again;
+#   5. starts the browser fill helper through its app execution alias;
+#   6. uninstalls the package and checks the vault's file and the other entries
 #      are still there, and that the helper they name is not.
 param(
     [string]$Source = "dist\windows\LocalPassword",
@@ -30,6 +31,7 @@ $probeSource = Join-Path $probeDir "probe.cs"
 $probeExe = Join-Path $probeDir "msix-probe.exe"
 @'
 using System;
+using System.Diagnostics;
 using System.IO;
 using Microsoft.Win32;
 
@@ -43,6 +45,9 @@ static class Probe {
             Registry.CurrentUser.DeleteSubKey(@"Software\Microsoft\Edge\NativeMessagingHosts\app.localpassword.browser");
             Console.WriteLine("probe removed Edge's entry");
             return 0;
+        }
+        if (args.Length == 1 && args[0] == "self-test") {
+            return SelfTest();
         }
         string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         Directory.CreateDirectory(Path.Combine(local, "local-password"));
@@ -64,6 +69,33 @@ static class Probe {
         }
         Console.WriteLine("probe wrote its files and keys");
         return 0;
+    }
+
+    // The app beside this program (packaging/windows/main.py). It inherits the package's rules, and
+    // only a process of the package sees the report if Windows keeps the temporary folder private.
+    static int SelfTest() {
+        string report = Path.Combine(Path.GetTempPath(), "local-password-msix-self-test.json");
+        File.Delete(report);
+        ProcessStartInfo start = new ProcessStartInfo(
+            Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "LocalPassword.exe"), "--self-test \"" + report + "\"");
+        start.UseShellExecute = false;
+        using (Process app = Process.Start(start)) {
+            bool ended = app.WaitForExit(120000);
+            if (!ended) {
+                app.Kill();
+                app.WaitForExit();
+            }
+            string said = File.Exists(report) ? File.ReadAllText(report) : "no report";
+            if (ended && app.ExitCode == 0 && said.Contains("\"result\": \"passed\"")) {
+                Console.WriteLine("the app saved a vault and opened it again");
+                return 0;
+            }
+            Console.WriteLine((ended ? "exit code " + app.ExitCode : "not finished after two minutes") + ": " + said);
+            if (File.Exists(report + ".log")) {
+                Console.WriteLine(File.ReadAllText(report + ".log"));
+            }
+            return 1;
+        }
     }
 }
 '@ | Set-Content -LiteralPath $probeSource -Encoding UTF8
@@ -160,6 +192,14 @@ try {
         $failures += "$removedKey is still in the real registry after the package deleted it."
     } else {
         Write-Output "OK: $removedKey is gone from the real registry after the package deleted it."
+    }
+
+    # The app itself, with the package's rules: it saves a vault and opens it again.
+    $said = (& $probeAlias self-test) -join "`n"
+    if ($LASTEXITCODE -eq 0) {
+        Write-Output "OK: inside the package, $said."
+    } else {
+        $failures += "The app's self-test did not pass inside the package: $said"
     }
 
     # Browsers start the helper through its alias.

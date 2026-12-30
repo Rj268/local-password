@@ -38,17 +38,26 @@ def self_test(report_path):
         if len(window.current.split()) != generator.DEFAULT_WORD_COUNT:
             raise RuntimeError('Word generation failed')
         print('Generator checks passed; checking encrypted vault', flush=True)
-        key = app.new_vault_key('synthetic test passphrase only', app.new_recovery_key())
+        passphrase, recovery_key = 'synthetic test passphrase only', app.new_recovery_key()
+        key = app.new_vault_key(passphrase, recovery_key)
         items = [app.SavedPassword(name='Example account', password='Synthetic-only-946!')]
         vault = Path(directory) / 'local-password' / 'test.vault'
         app.write_vault(key, items, vault)
-        _, reopened = app.open_vault('synthetic test passphrase only', vault)
+        _, reopened = app.open_vault(passphrase, vault)
         if reopened[0].password != items[0].password:
             raise RuntimeError('Encrypted vault round trip failed')
         window.saved, window.vault_key, window.locked = reopened, key, False
         window.show_section('saved')
         if not window.saved_box.get_children():
             raise RuntimeError('Vault list did not render')
+        # Save twice as the app does after a change, then read the file as after a restart.
+        changed = [*reopened, app.SavedPassword(name='Second account', password='Synthetic-only-947!')]
+        window._commit_vault(reopened)
+        window._commit_vault(changed)
+        for secret in (passphrase, recovery_key):
+            _, kept = app.open_vault(secret)
+            if [(item.name, item.password) for item in kept] != [(item.name, item.password) for item in changed]:
+                raise RuntimeError('The saved vault did not open with every login')
         window.show_section('settings')
         if not window.settings_view.get_visible():
             raise RuntimeError('Settings page did not open')
@@ -60,7 +69,7 @@ def self_test(report_path):
         Path(report_path).write_text(json.dumps({
             'version': app.APP_VERSION, 'platform': sys.platform,
             'checks': ['GTK window and fonts', 'masked generation', 'batch generation',
-                       'word generation', 'encrypted save and unlock', 'Vault', 'Settings'],
+                       'word generation', 'encrypted save and unlock', 'Vault', 'saved change', 'recovery key', 'Settings'],
             'result': 'passed',
         }, indent=2))
 
