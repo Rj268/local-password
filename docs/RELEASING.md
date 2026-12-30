@@ -76,7 +76,7 @@ What every release already has: SHA-256 checksums and a signed GitHub artifact a
 2. Rollback check against the release now on GitHub. Unpack it without installing it, and run the check with this checkout:
 
    ```bash
-   PREVIOUS=1.40.0   # the release now on GitHub
+   PREVIOUS=1.40.1   # the release now on GitHub
    gh release download "v$PREVIOUS" --repo Rj268/local-password --pattern 'local-password_*_all.deb' --dir /tmp/previous
    dpkg -x "/tmp/previous/local-password_${PREVIOUS}_all.deb" /tmp/previous/deb
    python3 tools/upgrade_check.py rollback /tmp/previous/deb/usr/share/local-password
