@@ -48,10 +48,15 @@ to set up two-factor sign-in.
 
 ### 3. What stays for browsers after uninstalling, and its safeguards
 
-If the user chose **Settings → Browser fill → Remove** first, nothing stays. Since the
+If the user chose **Settings → Browser fill → Remove** first, no entry stays. Since the
 version after 1.40.1, that page says to choose Remove before uninstalling. An MSIX app
 gets no chance to run while it is uninstalled, so otherwise one manifest file and one
 HKCU value per browser stay.
+
+What can stay in every case is empty: Windows makes the excluded keys and folders itself
+whenever a program of the package starts, also after Remove. Such a key has no value and
+the folder has no file, so they name no program and browsers start nothing. The app
+cannot prevent this. The rest of this answer is about entries that were not removed.
 
 - **They hold no secrets:** only the helper's path and the ID of our extension.
 - **They start nothing.** The path is the app execution alias
@@ -96,7 +101,7 @@ its automatic backups on the computer:
 
 - **the app**, in **Settings → Danger zone**: "Uninstalling Local Password keeps your
   encrypted vault and its automatic backups on this computer. Delete vault erases both,
-  so you can start again or leave nothing behind. This cannot be undone. Files you
+  so you can start again. This cannot be undone. Files you
   exported and copies in a sync folder stay.";
 - **the Store description**, in English and Spanish;
 - **the [privacy policy](../PRIVACY.md)** and the **[user guide](../USER_GUIDE.md#uninstalling-on-a-computer)**.
@@ -123,9 +128,9 @@ step, through its own window and buttons. The test fails unless all of this is t
 | Uninstall | The vault and the backup are still there, with the same SHA-256. The helper's alias is gone |
 | Install again | The same vault opens with the passphrase and with the recovery key, with every login. The backup opens too |
 | Browser fill | In a real Chromium with our extension: an extension that is not in the entry cannot start the helper; a request the user cancels in the app fills nothing; an approved request fills that login |
-| **Remove** | None of the five registry keys, the manifest files or their folder is left |
+| **Remove** | None of the five registry keys, the manifest files or their folder is left. The next start of the app registers nothing |
 | **Delete vault** | No vault and no backup is left |
-| Uninstall | None of the above has come back |
+| Uninstall | No vault, backup, manifest file, registry value or alias has come back. Only empty keys and folders may be there |
 
 For the fill, the test adds the ID of its own build of the extension to the entry, after
 checking that the browser refuses it without that. The published extension is
@@ -151,7 +156,7 @@ Browsers find a native messaging helper by reading these registry keys and the m
 file each one names. They cannot see a key or a file in the app's private storage, so
 without the exception the browser extension cannot reach the app.
 
-Nothing is registered when the app is installed or started. The user chooses
+No browser helper is registered when the app is installed or started. The user chooses
 **Settings → Browser fill → Set up browser fill**, and only browsers the user has run get
 an entry.
 

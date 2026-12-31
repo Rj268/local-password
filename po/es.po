@@ -3691,8 +3691,8 @@ msgstr "El autorrelleno en Safari y otras apps está desactivado."
 msgid "Danger zone"
 msgstr "Zona de peligro"
 
-msgid "Uninstalling Local Password keeps your encrypted vault and its automatic backups on this computer. Delete vault erases both, so you can start again or leave nothing behind. This cannot be undone. Files you exported and copies in a sync folder stay."
-msgstr "Al desinstalar Local Password, tu bóveda cifrada y sus copias de seguridad automáticas se quedan en este equipo. Eliminar bóveda borra ambas, para que puedas empezar de nuevo o no dejar nada. No se puede deshacer. Los archivos que exportaste y las copias en una carpeta de sincronización se quedan."
+msgid "Uninstalling Local Password keeps your encrypted vault and its automatic backups on this computer. Delete vault erases both, so you can start again. This cannot be undone. Files you exported and copies in a sync folder stay."
+msgstr "Al desinstalar Local Password, tu bóveda cifrada y sus copias de seguridad automáticas se quedan en este equipo. Eliminar bóveda borra ambas, para que puedas empezar de nuevo. No se puede deshacer. Los archivos que exportaste y las copias en una carpeta de sincronización se quedan."
 
 msgid "Delete vault"
 msgstr "Eliminar bóveda"

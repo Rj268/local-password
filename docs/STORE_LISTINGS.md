@@ -181,7 +181,7 @@ REPLY TO 10.6.3 (unvirtualizedResources), full answers and test results:
 https://github.com/Rj268/local-password/blob/main/docs/STORE_VIRTUALIZATION.md
 1 Manifest: the 1.39.0 AppxManifest.xml is linked there. MinVersion 10.0.22000.0; excluded: %LOCALAPPDATA%\local-password, %LOCALAPPDATA%\LocalPasswordBrowser and HKCU\Software\X\NativeMessagingHosts\app.localpassword.browser (X = Google\Chrome, Chromium, BraveSoftware\Brave-Browser, Microsoft\Edge, Mozilla). No desktop6 opt-out.
 2 Virtualized storage: Windows would delete the vault and its automatic backups together. No account or server has a copy, and an export exists only if the user made one.
-3 After uninstall: entries hold no secrets and name an alias Windows removes, so browsers start nothing. Settings > Browser fill > Remove deletes them.
+3 After uninstall: entries hold no secrets and name an alias Windows removes, so browsers start nothing. Settings > Browser fill > Remove deletes them; Windows may make the keys again, empty.
 4 Only our published extension IDs may start the helper. The app asks for approval of every login.
 5 The app, Store description and privacy policy say uninstalling keeps the vault and backups. Delete vault erases the vault and all automatic backups; files the user exported or synced stay.
 6 Tests: uninstall and reinstall, browser fill and Remove, results linked there.

@@ -41,7 +41,7 @@ GitHub stays unsigned.
 CI (the **Desktop tests and build (Windows)** job) runs `test_msix.ps1` on every
 change. The installed app saves a vault and sets up browser fill, the package is
 uninstalled and installed again, the same vault opens, a real browser fills a login after
-approval, and Remove and Delete vault leave nothing behind. The table in
+approval, and Remove and Delete vault leave no browser entry, vault or backup. The table in
 [STORE_VIRTUALIZATION.md](../../../docs/STORE_VIRTUALIZATION.md#6-test-results) lists
 every check.
 

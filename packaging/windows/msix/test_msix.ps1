@@ -66,6 +66,9 @@ static class Probe {
             Console.WriteLine("probe removed Edge's entry");
             return 0;
         }
+        if (args.Length == 1 && args[0] == "nothing") {
+            return 0;
+        }
         if (args.Length == 1 && args[0] == "self-test") {
             return SelfTest();
         }
@@ -203,16 +206,21 @@ function Invoke-AppStep([string]$step) {
     $said | ForEach-Object { Write-Output "OK: $_." }
 }
 
-# What browsers would find: each entry with the file it names, and every file in the folder of those files.
+# Everything our browser entries hold: the values in the five keys, and what is in the folder of the files they name.
 function Get-BrowserEntries {
-    foreach ($key in $keptKeys) {
-        if (Test-Path -LiteralPath $key) { "$key = '$((Get-Item -LiteralPath $key).GetValue(''))'" }
+    foreach ($key in $keptKeys | Where-Object { Test-Path -LiteralPath $_ }) {
+        $item = Get-Item -LiteralPath $key
+        $item.GetValueNames() | ForEach-Object { "$key\$_ = '$($item.GetValue($_))'" }
+        $item.GetSubKeyNames() | ForEach-Object { "$key\$_" }
     }
     if (Test-Path -LiteralPath $manifestFolder) {
-        "$manifestFolder"
-        Get-ChildItem -LiteralPath $manifestFolder -Recurse -File |
-            ForEach-Object { "$($_.FullName) ($($_.Length) bytes, written $($_.LastWriteTimeUtc.ToString('HH:mm:ss')) UTC)" }
+        Get-ChildItem -LiteralPath $manifestFolder -Recurse | ForEach-Object { $_.FullName }
     }
+}
+
+# Which of the five keys and their folder exist at all, empty or not.
+function Get-BrowserPlaces {
+    @($keptKeys) + $manifestFolder | Where-Object { Test-Path -LiteralPath $_ }
 }
 
 # Every vault and backup in the vault folder, with its SHA-256.
@@ -373,13 +381,20 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "Browser fill with the installed package failed." }
 
     Invoke-AppStep browsers-off
-    $left = @(Get-BrowserEntries)
+    $left = @(Get-BrowserEntries) + @(Get-BrowserPlaces)
     if ($left.Count -gt 0) { throw "Remove left behind: $($left -join ', ')" }
     Write-Output "OK: after Remove, the registry has no entry of ours for any of the five browsers, and their folder is gone."
+    # Windows makes the places the manifest excludes, empty, whenever a program of the package starts.
+    & $probeAlias nothing
+    $made = @(Get-BrowserPlaces)
+    $left = @(Get-BrowserEntries)
+    if ($LASTEXITCODE -ne 0 -or $left.Count -gt 0) { throw "A program that writes nothing left: $($left -join ', ')" }
+    Write-Output "OK: starting a program of the package that writes nothing made $($made.Count) of the 6 excluded browser places again, all empty."
     Invoke-AppStep delete
     if (Get-VaultFiles) { throw "Delete vault left behind: $(Get-VaultFiles)" }
     $left = @(Get-BrowserEntries)
     if ($left.Count -gt 0) { throw "After Remove, the next start of the app brought back: $($left -join ', ')" }
+    Write-Output "OK: the app started again after Remove and registered nothing."
     Write-Output "OK: after Delete vault, there is no vault and no backup in $vaultFolder."
 } catch {
     $failures += "$_"
@@ -393,7 +408,7 @@ if ($failures.Count -eq 0) {
     if ((Get-VaultFiles) -or $left.Count -gt 0) {
         $failures += "After Remove, Delete vault and uninstalling, this is left: $(Get-VaultFiles) $($left -join ', ')"
     } else {
-        Write-Output "OK: Remove, Delete vault and then uninstalling leave no vault, backup, browser entry or helper."
+        Write-Output "OK: Remove, Delete vault and then uninstalling leave no vault, backup, browser entry or helper. Empty keys and folders left: $(@(Get-BrowserPlaces).Count)."
     }
 }
 
@@ -410,4 +425,4 @@ if ($failures.Count -gt 0) {
     $failures | ForEach-Object { Write-Output "::error::$_" }
     throw "$($failures.Count) Microsoft Store package check(s) failed."
 }
-Write-Output "The Microsoft Store package keeps the vault through an uninstall, fills a login after approval, and removes everything it registered."
+Write-Output "The Microsoft Store package keeps the vault through an uninstall, fills a login after approval, and removes every entry it registered."

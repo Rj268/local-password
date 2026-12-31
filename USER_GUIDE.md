@@ -79,7 +79,7 @@ It does not ask for your passphrase, so on a computer you can also start again a
 
 ## Uninstalling on a computer
 
-Uninstalling Local Password on Windows (from the Microsoft Store or the ZIP), a Mac or Linux removes the app only. Your encrypted vault and its automatic backups stay on the computer, so installing the app again opens the same vault with your passphrase or recovery key. To leave nothing behind, do this before you uninstall:
+Uninstalling Local Password on Windows (from the Microsoft Store or the ZIP), a Mac or Linux removes the app only. Your encrypted vault and its automatic backups stay on the computer, so installing the app again opens the same vault with your passphrase or recovery key. To erase them too, do this before you uninstall:
 
 1. If you set up browser fill, choose **Settings → Browser fill → Remove**. Uninstalling leaves those entries behind. They hold no passwords and name a program that is no longer there, so browsers start nothing.
 2. Choose **Settings → Danger zone → Delete vault**.

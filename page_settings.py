@@ -683,7 +683,7 @@ class SettingsPage:
         zone.pack_start(heading, False, False, 0)
         hint = gtk.Label(
             label=_("Uninstalling Local Password keeps your encrypted vault and its automatic backups on this "
-                    "computer. Delete vault erases both, so you can start again or leave nothing behind. This "
+                    "computer. Delete vault erases both, so you can start again. This "
                     "cannot be undone. Files you exported and copies in a sync folder stay."),
             xalign=0,
         )
