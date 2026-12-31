@@ -101,9 +101,14 @@ def valid_chromium_id(value: str) -> bool:
     return re.fullmatch("[a-p]{32}", value) is not None
 
 
+def written_path(path: Path, platform: str) -> str:
+    """[path] as browsers read it. MSYS2's Python joins Windows paths with / when MSYSTEM is set, and Firefox refuses those."""
+    return str(path).replace("/", "\\") if platform == "win32" else str(path)
+
+
 def manifest(browser: Browser, host: Path, ids: list[str] | None = None) -> dict:
     ids = ids or extension_ids(browser)
-    result: dict = {"name": NAME, "description": "Local Password browser fill", "path": str(host), "type": "stdio"}
+    result: dict = {"name": NAME, "description": "Local Password browser fill", "path": written_path(host, sys.platform), "type": "stdio"}
     if browser.firefox:
         result["allowed_extensions"] = ids
     else:
@@ -218,7 +223,7 @@ def register(browser: Browser, host: Path, *, ids: list[str] | None = None, plac
         import winreg  # type: ignore[import-not-found,unused-ignore]
 
         with winreg.CreateKey(winreg.HKEY_CURRENT_USER, registry_key(browser)) as key:  # type: ignore[attr-defined,unused-ignore]
-            winreg.SetValueEx(key, "", 0, winreg.REG_SZ, str(path))  # type: ignore[attr-defined,unused-ignore]
+            winreg.SetValueEx(key, "", 0, winreg.REG_SZ, written_path(path, "win32"))  # type: ignore[attr-defined,unused-ignore]
     return path
 
 

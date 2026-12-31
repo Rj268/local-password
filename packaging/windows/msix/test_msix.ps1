@@ -31,6 +31,8 @@ param(
 # and npx --prefix extensions/e2e playwright install chromium.
 
 $ErrorActionPreference = "Stop"
+# Set by the MSYS2 step in CI; the app's Python writes paths differently with it, and people do not have it.
+$env:MSYSTEM = $null
 $here = $PSScriptRoot
 $root = (Resolve-Path (Join-Path $here "..\..\..")).Path
 $ids = (Get-Content -Raw -LiteralPath (Join-Path $here "identity.json") | ConvertFrom-Json).test
