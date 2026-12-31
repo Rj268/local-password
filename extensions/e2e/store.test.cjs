@@ -38,7 +38,14 @@ async function until(what, check, seconds = 60) {
 test('a login reaches the page only from the registered extension and only after approval', {timeout: 240000}, async t => {
   const {STORE_APP, STORE_READY, STORE_PFX, STORE_PROFILE} = process.env;
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'lp-store-'));
-  t.after(() => fs.rmSync(folder, {recursive: true, force: true, maxRetries: 10}));
+  // Last started, first closed: Windows does not delete the folder while the browser uses it, and
+  // anything left open keeps this process from ending.
+  const cleanup = [() => fs.rmSync(folder, {recursive: true, force: true, maxRetries: 10})];
+  t.after(async () => {
+    const failed = [];
+    for (const step of cleanup.reverse()) try { await step(); } catch (error) { failed.push(error); }
+    if (failed.length) throw new AggregateError(failed, `cleaning up: ${failed.map(String).join('; ')}`);
+  });
 
   // What the app registered: this helper, and only the published extension may start it.
   const registered = JSON.parse(process.env.STORE_MANIFESTS)
@@ -57,7 +64,7 @@ test('a login reaches the page only from the registered extension and only after
     response.end(LOGIN_PAGE);
   });
   await new Promise(resolve => server.listen(PORT, '127.0.0.1', resolve));
-  t.after(() => { server.closeAllConnections(); server.close(); });
+  cleanup.push(() => { server.closeAllConnections(); server.close(); });
 
   const [command, ...rest] = JSON.parse(STORE_APP);
   const app = spawn(command, rest, {stdio: ['ignore', 'pipe', 'pipe']});
@@ -65,7 +72,7 @@ test('a login reaches the page only from the registered extension and only after
   app.stdout.on('data', data => { said += data; });
   app.stderr.on('data', data => { said += data; });
   const ended = new Promise(resolve => app.on('close', resolve));
-  t.after(() => { app.kill(); });
+  cleanup.push(() => { app.kill(); });
   await until('the app listens for the helper', () => fs.existsSync(STORE_READY) || app.exitCode !== null);
   assert.equal(app.exitCode, null, said);
 
@@ -75,7 +82,7 @@ test('a login reaches the page only from the registered extension and only after
     args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`,
       '--host-resolver-rules=MAP localhost 127.0.0.1', '--remote-debugging-port=0'],
   });
-  t.after(() => context.close());
+  cleanup.push(() => context.close());
   const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker');
   assert.equal(new URL(worker.url()).host, TEST_ID);
   const page = await context.newPage();

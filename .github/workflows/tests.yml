@@ -472,6 +472,7 @@ jobs:
         shell: pwsh
         run: packaging/windows/test_install.ps1
       - name: "Microsoft Store package: install it, uninstall it, install it again, open the same vault, fill a login, remove everything"
+        timeout-minutes: 15
         shell: pwsh
         run: |
           python extensions/build.py
