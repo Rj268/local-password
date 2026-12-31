@@ -203,6 +203,18 @@ function Invoke-AppStep([string]$step) {
     $said | ForEach-Object { Write-Output "OK: $_." }
 }
 
+# What browsers would find: each entry with the file it names, and every file in the folder of those files.
+function Get-BrowserEntries {
+    foreach ($key in $keptKeys) {
+        if (Test-Path -LiteralPath $key) { "$key = '$((Get-Item -LiteralPath $key).GetValue(''))'" }
+    }
+    if (Test-Path -LiteralPath $manifestFolder) {
+        "$manifestFolder"
+        Get-ChildItem -LiteralPath $manifestFolder -Recurse -File |
+            ForEach-Object { "$($_.FullName) ($($_.Length) bytes, written $($_.LastWriteTimeUtc.ToString('HH:mm:ss')) UTC)" }
+    }
+}
+
 # Every vault and backup in the vault folder, with its SHA-256.
 function Get-VaultFiles {
     (Get-ChildItem -LiteralPath $vaultFolder -Recurse -File -Filter *.vault -ErrorAction SilentlyContinue |
@@ -361,21 +373,23 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "Browser fill with the installed package failed." }
 
     Invoke-AppStep browsers-off
-    $left = @($keptKeys + $manifestFolder | Where-Object { Test-Path -LiteralPath $_ })
+    $left = @(Get-BrowserEntries)
     if ($left.Count -gt 0) { throw "Remove left behind: $($left -join ', ')" }
     Write-Output "OK: after Remove, the registry has no entry of ours for any of the five browsers, and their folder is gone."
     Invoke-AppStep delete
     if (Get-VaultFiles) { throw "Delete vault left behind: $(Get-VaultFiles)" }
+    $left = @(Get-BrowserEntries)
+    if ($left.Count -gt 0) { throw "After Remove, the next start of the app brought back: $($left -join ', ')" }
     Write-Output "OK: after Delete vault, there is no vault and no backup in $vaultFolder."
 } catch {
     $failures += "$_"
 } finally {
     Get-AppxPackage -Name $ids.name | Remove-AppxPackage
-    Write-Output "Uninstalled $($ids.name)"
+    Write-Output "Uninstalled $($ids.name) at $((Get-Date).ToUniversalTime().ToString('HH:mm:ss')) UTC"
     if ($madeProfiles) { Remove-Item -LiteralPath $madeProfiles -Recurse -Force -ErrorAction SilentlyContinue }
 }
 if ($failures.Count -eq 0) {
-    $left = @($keptKeys + $manifestFolder + $alias | Where-Object { Test-Path -LiteralPath $_ })
+    $left = @(Get-BrowserEntries) + @($alias | Where-Object { Test-Path -LiteralPath $_ })
     if ((Get-VaultFiles) -or $left.Count -gt 0) {
         $failures += "After Remove, Delete vault and uninstalling, this is left: $(Get-VaultFiles) $($left -join ', ')"
     } else {
