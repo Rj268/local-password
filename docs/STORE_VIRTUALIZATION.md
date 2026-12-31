@@ -132,6 +132,45 @@ step, through its own window and buttons. The test fails unless all of this is t
 | **Delete vault** | No vault and no backup is left |
 | Uninstall | No vault, backup, manifest file, registry value or alias has come back. Only empty keys and folders may be there |
 
+**Result of 31 December 2026:** passed, with version 1.40.1 and the changes for the next
+version ([the run](https://github.com/Rj268/local-password/actions/runs/53026461481/job/164192175996)).
+What the test printed, from the first save to the last uninstall:
+
+```text
+OK: saved 2 logins and 1 automatic backup, both encrypted.
+OK: Set up browser fill registered: Google Chrome, Chromium, Brave, Microsoft Edge, Firefox.
+OK: each of the five browsers got one entry, which names the helper's alias and allows only the published extension.
+Uninstalled LocalPassword.Test_1.40.1.0_x64__zn6d001emw302
+OK: the vault folder's file is still there after uninstalling.
+OK: after uninstalling, the vault and its automatic backup are still there, unchanged.
+OK: HKCU:\Software\Google\Chrome\NativeMessagingHosts\app.localpassword.browser is still there after uninstalling.
+OK: HKCU:\Software\Chromium\NativeMessagingHosts\app.localpassword.browser is still there after uninstalling.
+OK: HKCU:\Software\BraveSoftware\Brave-Browser\NativeMessagingHosts\app.localpassword.browser is still there after uninstalling.
+OK: HKCU:\Software\Microsoft\Edge\NativeMessagingHosts\app.localpassword.browser is still there after uninstalling.
+OK: HKCU:\Software\Mozilla\NativeMessagingHosts\app.localpassword.browser is still there after uninstalling.
+OK: the browser fill helper's alias is gone after uninstalling.
+Installed LocalPassword.Test_1.40.1.0_x64__zn6d001emw302 again
+OK: the vault opened with the passphrase: every login is there.
+OK: the vault opened with the recovery key: every login is there.
+OK: the automatic backup opened too.
+OK: an extension the app did not register cannot start the helper.
+OK: a request refused in the app leaves the page empty, although the vault is unlocked.
+OK: an approved request fills that login.
+OK: the app asked for the passphrase, then for approval of each request: refused for https://localhost:8443, approved for https://localhost:8443.
+OK: Remove took away: Google Chrome, Chromium, Brave, Microsoft Edge, Firefox.
+OK: after Remove, the registry has no entry of ours for any of the five browsers, and their folder is gone.
+OK: starting a program of the package that writes nothing made 6 of the 6 excluded browser places again, all empty.
+OK: Delete vault erased the vault and its automatic backups. Left in the folder: .instance.lock, msix-probe.txt, preferences, saved.vault.lock, sync.json.
+OK: the app started again after Remove and registered nothing.
+OK: after Delete vault, there is no vault and no backup in C:\Users\runneradmin\AppData\Local\local-password.
+Uninstalled LocalPassword.Test at 19:46:12 UTC
+OK: Remove, Delete vault and then uninstalling leave no vault, backup, browser entry or helper. Empty keys and folders left: 6.
+The Microsoft Store package keeps the vault through an uninstall, fills a login after approval, and removes every entry it registered.
+```
+
+`msix-probe.txt` is the test's own file. The other files left in the vault folder are lock
+files and the app's settings, without any password.
+
 For the fill, the test adds the ID of its own build of the extension to the entry, after
 checking that the browser refuses it without that. The published extension is
 built from the same source; the Web Store gives it the published ID.
