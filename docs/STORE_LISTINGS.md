@@ -116,7 +116,7 @@ Submission 2 first went in with 1.38.0 and was refused on 22 December 2026. It w
 sent again on 23 December 2026 with 1.39.0, the narrower package below and
 **Public** visibility, and was refused again on 31 December 2026 (policy 10.6.3), with
 six questions that [STORE_VIRTUALIZATION.md](STORE_VIRTUALIZATION.md) answers. The next
-submission needs a version after 1.40.1, which has the texts and tests the answers name.
+submission is 1.40.2, the first version with the texts and tests the answers name.
 The name
 **LocalPassword** is reserved (Store ID `9PNZ4D9WFZRQ`).
 [packaging/windows/msix/README.md](../packaging/windows/msix/README.md) has the
@@ -248,8 +248,9 @@ Local Password es gratis y de código abierto con licencia MIT. El código fuent
 ## App Store (iPhone)
 
 Version 1.40.0 has been in the App Store since 29 December 2026:
-<https://apps.apple.com/app/id6846853502>. 1.40.1 changes only the Android app, so it
-need not be submitted here. If it is, the texts below still fit: they are 1.40.0's.
+<https://apps.apple.com/app/id6846853502>. 1.40.1 changes only the Android app and 1.40.2
+only the computer apps, so neither need be submitted here. If one is, the texts below
+still fit: they are 1.40.0's.
 Recheck them against [docs/IOS.md](IOS.md) before each submission. `tests/test_store_packages.py`
 checks the App Store length limits, and that **What's New** is about the app's version.
 
@@ -358,7 +359,7 @@ PRIVACIDAD
 • Todavía no se ha publicado ninguna auditoría de seguridad independiente.
 ```
 
-### What's New in 1.40.1 (English)
+### What's New in 1.40.2 (English)
 
 App Store Connect asks for this text with every new version.
 
@@ -380,7 +381,7 @@ Also in this version:
 A login can now hold only a code. Once your vault has one, version 1.39.0 and earlier can't open it, so update your other devices first.
 ```
 
-### What's New in 1.40.1 (Spanish)
+### What's New in 1.40.2 (Spanish)
 
 ```
 Ahora Local Password puede ser tu app de códigos.

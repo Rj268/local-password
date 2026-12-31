@@ -121,7 +121,7 @@ See [IOS.md](IOS.md). It needs a Mac with Xcode 26 or later. `swift test --packa
 
 ## Android
 
-Android version **1.40.1** uses version code **13118**, minimum SDK 26, compile SDK 37.1, and target SDK 36. Install the Android SDK platform 37.1 (`platforms;android-37.1`) and use JDK 17 or newer; CI uses JDK 21.
+Android version **1.40.2** uses version code **13119**, minimum SDK 26, compile SDK 37.1, and target SDK 36. Install the Android SDK platform 37.1 (`platforms;android-37.1`) and use JDK 17 or newer; CI uses JDK 21.
 
 Build it from `android/` with the Android SDK installed:
 

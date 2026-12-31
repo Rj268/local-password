@@ -1,0 +1,5 @@
+En Android, esta versión funciona igual que la 1.40.1. Solo cambian las apps para computadoras.
+
+Nuevo desde la 1.40:
+• Todos tus códigos de dos pasos en Códigos. Escanea el código QR de un sitio o trae los de Google Authenticator.
+• La 1.40.1 corrigió que la app se cerrara al crear o abrir una bóveda. Si tienes una versión anterior, actualízala. No desinstales la app: eso borra la bóveda.

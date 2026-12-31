@@ -12,7 +12,7 @@ body:
     attributes:
       label: App version
       description: Desktop shows it in Settings → About; Android in Settings → About Local Password.
-      placeholder: "1.40.1"
+      placeholder: "1.40.2"
     validations:
       required: true
   - type: dropdown

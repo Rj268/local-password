@@ -98,7 +98,7 @@ What every release already has: SHA-256 checksums and a signed GitHub artifact a
 ### 4. Tag, and let CI build the files
 
 ```bash
-VERSION=1.40.1   # the version from step 3
+VERSION=1.40.2   # the version from step 3
 git tag "v$VERSION"
 git push origin "v$VERSION"
 ```
@@ -109,7 +109,7 @@ Release only files built this way. Files built on a personal computer have no at
 
 ### 5. Draft the release
 
-Nothing to do: **Draft release** starts by itself whenever one of the five builds finishes on a tag, and drafts once all five have passed. To start it by hand, for example after rerunning a build, use **Actions → Draft release → Run workflow** on `main` with the tag, such as `v1.40.1`. It runs `tools/draft_release.py`, which stops without drafting if anything below fails:
+Nothing to do: **Draft release** starts by itself whenever one of the five builds finishes on a tag, and drafts once all five have passed. To start it by hand, for example after rerunning a build, use **Actions → Draft release → Run workflow** on `main` with the tag, such as `v1.40.2`. It runs `tools/draft_release.py`, which stops without drafting if anything below fails:
 
 - The tag's commit is on `main`. The Android app is built from that commit, and a tag that moves meanwhile is refused.
 - The tag holds the same version in `password_app.py` and `android/app/build.gradle.kts`, and `RELEASE_NOTES.md` has a section for it.
