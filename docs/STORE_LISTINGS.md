@@ -114,7 +114,10 @@ Submission 1 (version 1.37.0) went to certification on 10 December 2026 with
 **Private audience** visibility and was approved, so it has no public page.
 Submission 2 first went in with 1.38.0 and was refused on 22 December 2026. It was
 sent again on 23 December 2026 with 1.39.0, the narrower package below and
-**Public** visibility, and is waiting for certification. The name
+**Public** visibility, and was refused again on 31 December 2026 (policy 10.6.3), with
+six questions that [STORE_VIRTUALIZATION.md](STORE_VIRTUALIZATION.md) answers. The next
+submission needs a version after 1.40.1, which has the texts and tests the answers name.
+The name
 **LocalPassword** is reserved (Store ID `9PNZ4D9WFZRQ`).
 [packaging/windows/msix/README.md](../packaging/windows/msix/README.md) has the
 upload steps.
@@ -160,12 +163,13 @@ Local Password is a classic Win32 desktop app (Python and GTK 3, built with PyIn
 **unvirtualizedResources**
 
 ```
-Changed since the denial: Windows 11 only, no global opt-out, exact exclusions. It covers 2 folders in %LOCALAPPDATA%: local-password (encrypted vault, backups, settings) and LocalPasswordBrowser (browser manifests), plus our own HKCU key app.localpassword.browser under NativeMessagingHosts of 5 browsers. Virtualized, uninstalling deletes the only vault and browsers can't find the helper. No HKLM. Full answers: https://github.com/Rj268/local-password/blob/main/docs/STORE_VIRTUALIZATION.md
+New since the denial: the submitted 1.39.0 manifest, answers to all 6 questions, uninstall notice in the app, and automated tests of uninstall, reinstall, browser fill and Remove. Covers 2 folders in %LOCALAPPDATA% (local-password, LocalPasswordBrowser) and our own HKCU key for 5 browsers. Without it, uninstalling deletes the user's only vault with its backups, and browsers can't find the helper. All answers: https://github.com/Rj268/local-password/blob/main/docs/STORE_VIRTUALIZATION.md
 ```
 
-Submission 2 was refused on 22 December 2026 (policy 10.6.3) for lack of detail
-here. [STORE_VIRTUALIZATION.md](STORE_VIRTUALIZATION.md) answers each of the reviewer's
-questions; it must be on `main` before the package is submitted, since the text links to it.
+Submission 2 was refused on 22 and 31 December 2026 (policy 10.6.3).
+[STORE_VIRTUALIZATION.md](STORE_VIRTUALIZATION.md) answers each of the reviewer's
+questions; it must be on `main`, with the test results filled in, before the package is
+submitted, since the text links to it.
 
 ### Additional testing information
 
@@ -173,19 +177,20 @@ Testers see this; customers do not. It repeats the reviewer's questions with sho
 answers, so nobody has to open the link.
 
 ```
-REPLY TO 10.6.3 (unvirtualizedResources)
-Paths: %LOCALAPPDATA%\local-password, %LOCALAPPDATA%\LocalPasswordBrowser.
-Keys: HKCU\Software\X\NativeMessagingHosts\app.localpassword.browser, where X is Google\Chrome, Chromium, BraveSoftware\Brave-Browser, Microsoft\Edge, Mozilla.
-Manifest: virtualization:ExcludedDirectories and ExcludedKeys list exactly these. The desktop6 "disabled" properties were removed.
-Windows: 11 only (MinVersion 10.0.22000.0), so the lists apply on every supported version.
-Uninstall: the encrypted vault and backups stay in local-password. Reinstalling (Store or GitHub) opens them with the passphrase or recovery key. Settings > Danger zone > Delete vault erases them.
-Browser helper: registered only when the user chooses Settings > Browser fill > Set up browser fill. Remove deletes the manifests and keys. Uninstalling removes the helper and its alias; entries not removed first stay but point to nothing.
-No HKLM, system-wide settings or other apps' data are changed. No other location needs unvirtualized access.
-Details and manifest: https://github.com/Rj268/local-password/blob/main/docs/STORE_VIRTUALIZATION.md
+REPLY TO 10.6.3 (unvirtualizedResources), full answers and test results:
+https://github.com/Rj268/local-password/blob/main/docs/STORE_VIRTUALIZATION.md
+1 Manifest: the 1.39.0 AppxManifest.xml is linked there. MinVersion 10.0.22000.0; excluded: %LOCALAPPDATA%\local-password, %LOCALAPPDATA%\LocalPasswordBrowser and HKCU\Software\X\NativeMessagingHosts\app.localpassword.browser (X = Google\Chrome, Chromium, BraveSoftware\Brave-Browser, Microsoft\Edge, Mozilla). No desktop6 opt-out.
+2 Virtualized storage: Windows would delete the vault and its automatic backups together. No account or server has a copy, and an export exists only if the user made one.
+3 After uninstall: entries hold no secrets and name an alias Windows removes, so browsers start nothing. Settings > Browser fill > Remove deletes them; Windows may make the keys again, empty.
+4 Only our published extension IDs may start the helper. The app asks for approval of every login.
+5 The app, Store description and privacy policy say uninstalling keeps the vault and backups. Delete vault erases the vault and all automatic backups; files the user exported or synced stay.
+6 Tests: uninstall and reinstall, browser fill and Remove, results linked there.
 
 TO TEST
-No account is needed; it works offline. Open Local Password, create a vault with any passphrase and confirm the recovery key. In Create, choose Save to Vault. The Vault page lists logins; Settings has backups and export.
-Network use is optional and off by default: a breach check (5 characters of a SHA-1 hash to api.pwnedpasswords.com) and Wi-Fi transfer or sync on the local network. Browser fill needs the free Local Password extension; optional for testing.
+No account; works offline. Create a vault with any passphrase and confirm the recovery key. Create > Save to Vault adds a login. Uninstall, reinstall: the same passphrase opens it.
+Browser fill (optional): install the free Local Password extension, choose Settings > Browser fill > Set up browser fill, restart the browser, open an https page whose address a login has, click the extension and approve in the app. Then choose Remove.
+Delete vault is at the bottom of Settings.
+Optional network use, off by default: breach check (5 characters of a SHA-1 hash to api.pwnedpasswords.com), Wi-Fi transfer and sync.
 ```
 
 ### Short description, keywords, copyright
@@ -216,6 +221,8 @@ Local Password generates strong passwords and word passphrases and keeps your lo
 • Encrypted backups, and sync with your phones and other computers over your own Wi-Fi or a folder you choose
 • English and Spanish
 
+Uninstalling keeps your encrypted vault and its automatic backups on this computer, so your passwords do not go with the app. To erase them, choose Settings > Danger zone > Delete vault before you uninstall.
+
 Local Password is free and open source under the MIT License. The source code, the privacy policy and the security notes are at https://localpassword.org.
 ```
 
@@ -232,6 +239,8 @@ Local Password genera contraseñas seguras y frases de contraseña, y guarda tus
 • Llaves de acceso en los mismos navegadores, guardadas en tu bóveda y aprobadas en la app cada vez
 • Copias de seguridad cifradas y sincronización con tus teléfonos y otros equipos por tu propia red Wi-Fi o una carpeta que elijas
 • Español e inglés
+
+Al desinstalar la app, tu bóveda cifrada y sus copias de seguridad automáticas se quedan en este equipo, así que tus contraseñas no se van con la app. Para borrarlas, elige Ajustes > Zona de peligro > Eliminar bóveda antes de desinstalar.
 
 Local Password es gratis y de código abierto con licencia MIT. El código fuente, la política de privacidad y las notas de seguridad están en https://localpassword.org/es/.
 ```

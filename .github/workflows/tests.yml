@@ -471,9 +471,14 @@ jobs:
       - name: "The ZIP: install it as people do, check what Windows lists, and check an uninstall keeps the vault"
         shell: pwsh
         run: packaging/windows/test_install.ps1
-      - name: "Microsoft Store package: install it, start browser fill, and check an uninstall keeps the vault"
+      - name: "Microsoft Store package: install it, uninstall it, install it again, open the same vault, fill a login, remove everything"
+        timeout-minutes: 15
         shell: pwsh
-        run: packaging/windows/msix/test_msix.ps1
+        run: |
+          python extensions/build.py
+          npm ci --prefix extensions/e2e --ignore-scripts --no-audit --no-fund
+          npx --prefix extensions/e2e playwright install chromium
+          packaging/windows/msix/test_msix.ps1
       - name: Microsoft Store package for Partner Center
         shell: pwsh
         run: |

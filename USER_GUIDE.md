@@ -77,6 +77,13 @@ At the very bottom of **Settings**, on every app, **Delete vault** erases the va
 
 It does not ask for your passphrase, so on a computer you can also start again after forgetting it. Files you exported, copies in a sync folder and your other devices are not touched. Choices such as the theme and auto-lock stay.
 
+## Uninstalling on a computer
+
+Uninstalling Local Password on Windows (from the Microsoft Store or the ZIP), a Mac or Linux removes the app only. Your encrypted vault and its automatic backups stay on the computer, so installing the app again opens the same vault with your passphrase or recovery key. To erase them too, do this before you uninstall:
+
+1. If you set up browser fill, choose **Settings → Browser fill → Remove**. Uninstalling leaves those entries behind. They hold no passwords and name a program that is no longer there, so browsers start nothing.
+2. Choose **Settings → Danger zone → Delete vault**.
+
 ## Locking on phones
 
 - The vault locks after you leave the app, 5 minutes by default. Choose Immediately, 1, 5, or 15 minutes under **Settings → Lock delay** (Android) or **Settings → Lock after leaving the app** (iPhone). **Settings → Lock now** locks right away.
@@ -106,5 +113,5 @@ Nothing is uploaded for analytics or advertising. Passwords stay on your devices
 - **Sync says a device uses another passphrase.** That device's vault was set up with a different passphrase. Choose **Use the other device's passphrase** and enter that passphrase or its recovery key; both vaults are merged, and this device then opens with the other device's passphrase.
 - **A login appears twice, with "(other device)" or "(imported)" after the name.** Two devices, or an import, had the same name with different passwords or usernames, so both were kept. Open both, keep the one you want, and delete the other.
 - **A deleted login came back.** Another device changed it before the deletion reached it, a device that had not synced for more than 180 days still had it, or a vault was replaced or restored from a backup that had it. Delete it again; the deletion reaches every device that syncs. Turning on the activity log shows which sync or import brought it back.
-- **Phones: uninstalling deletes the vault.** The vault lives inside the app. Before you uninstall, or switch between the Google Play and GitHub or Zapstore versions on Android, export the vault under **Settings** and keep your passphrase or recovery key.
+- **Phones: uninstalling deletes the vault.** The vault lives inside the app. (On computers it stays; see [Uninstalling on a computer](#uninstalling-on-a-computer).) Before you uninstall, or switch between the Google Play and GitHub or Zapstore versions on Android, export the vault under **Settings** and keep your passphrase or recovery key.
 - **Something else.** Choose **Settings → About → Report a problem**. Include the version line, and if you turned them on, the exported diagnostics after reading the file. Never attach a real vault, passphrase or recovery key.

@@ -682,8 +682,9 @@ class SettingsPage:
         heading.get_style_context().add_class("danger")
         zone.pack_start(heading, False, False, 0)
         hint = gtk.Label(
-            label=_("Delete the vault and its backups from this computer, and start again. "
-                    "This cannot be undone."),
+            label=_("Uninstalling Local Password keeps your encrypted vault and its automatic backups on this "
+                    "computer. Delete vault erases both, so you can start again. This "
+                    "cannot be undone. Files you exported and copies in a sync folder stay."),
             xalign=0,
         )
         hint.set_line_wrap(True)
@@ -1781,8 +1782,9 @@ class SettingsPage:
         browser_hint = gtk.Label(
             label=_(
                 "Fill logins in Chrome, Brave, Edge or Firefox with the Local Password extension. "
-                "Set up lets those browsers start this app's browser helper: it adds one small file to "
-                "each browser's settings folder. Nothing is sent anywhere."
+                "Set up lets those browsers start this app's browser helper: it adds one small entry for "
+                "each browser, without any password in it. Nothing is sent anywhere. Before you uninstall "
+                "Local Password, choose Remove here: uninstalling leaves those entries behind."
             ),
             xalign=0,
         )

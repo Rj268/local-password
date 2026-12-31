@@ -13,7 +13,9 @@ Settings holds Light / Dark / System theme, clipboard clear, and auto-lock.
 Saved passwords live in:
   %LOCALAPPDATA%\local-password\saved.vault
 Uninstall from Settings > Apps, or run uninstall.ps1 in the install folder.
-Uninstall removes the app; it does not delete your vault file.
+Uninstall removes the app; it does not delete your vault or its backups.
+To erase those too, first choose Settings > Danger zone > Delete vault.
+If you set up browser fill, first choose Settings > Browser fill > Remove.
 
 Privacy: no account, no analytics. Optional breach checks send only a short
 hash prefix to Have I Been Pwned — never the password or vault. Check for

@@ -50,7 +50,7 @@ class ManifestTests(unittest.TestCase):
         data = browser_setup.manifest(browser_setup.BY_KEY["chrome"], Path("/opt/host"))
         self.assertEqual(data["name"], "app.localpassword.browser")
         self.assertEqual(data["type"], "stdio")
-        self.assertEqual(data["path"], "/opt/host")
+        self.assertEqual(data["path"], browser_setup.written_path(Path("/opt/host"), sys.platform))
         self.assertEqual(data["allowed_origins"], [
             "chrome-extension://dmadlnapjlnlelfkemhlpomgnifffjkl/",
             f"chrome-extension://{browser_setup.CHROMIUM_DEVELOPMENT_ID}/",
@@ -109,7 +109,7 @@ class RegisterTests(unittest.TestCase):
     def test_register_and_remove(self) -> None:
         brave = browser_setup.BY_KEY["brave"]
         path = browser_setup.register(brave, self.host, places=self.places)
-        self.assertEqual(json.loads(path.read_text(encoding="utf-8"))["path"], str(self.host))
+        self.assertEqual(json.loads(path.read_text(encoding="utf-8"))["path"], browser_setup.written_path(self.host, sys.platform))
         self.assertEqual(browser_setup.registered(self.places), [brave])
         self.assertEqual(browser_setup.registered_host(brave, self.places), self.host)
         self.assertEqual([p.name for p in path.parent.iterdir()], [path.name], "no temporary file is left behind")
@@ -128,6 +128,19 @@ class RegisterTests(unittest.TestCase):
             browser_setup.unregister(browser_setup.BY_KEY["edge"], places=places)
         self.assertFalse(folder.exists())
         self.assertTrue(places.local_app_data.is_dir())
+
+    def test_windows_paths_are_written_with_backslashes(self) -> None:
+        # MSYS2's Python uses / when MSYSTEM is set; Firefox refuses to open such a path.
+        host = Path("C:/Users/x/AppData/Local/Microsoft/WindowsApps/LocalPasswordBrowser.exe")
+        written = r"C:\Users\x\AppData\Local\Microsoft\WindowsApps\LocalPasswordBrowser.exe"
+        with patch.object(browser_setup.sys, "platform", "win32"):
+            self.assertEqual(browser_setup.manifest(browser_setup.BY_KEY["firefox"], host)["path"], written)
+        self.assertEqual(browser_setup.written_path(Path("/opt/x"), "linux"), str(Path("/opt/x")))
+        winreg = MagicMock()
+        places = browser_setup.Places("win32", self.root, self.root, self.root / "Local", self.root / "Roaming")
+        with patch.dict(sys.modules, winreg=winreg):
+            browser_setup.register(browser_setup.BY_KEY["firefox"], host, places=places)
+        self.assertNotIn("/", winreg.SetValueEx.call_args.args[-1])
 
     def test_bundled_host_is_found_next_to_a_frozen_app(self) -> None:
         name = browser_setup.HOST_NAMES.get(sys.platform, browser_setup.DEFAULT_HOST_NAME)

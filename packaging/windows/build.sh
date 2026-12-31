@@ -99,6 +99,7 @@ MSYS2_ARG_CONV_EXCL='*' python -m PyInstaller --noconfirm --windowed --onedir --
   --hidden-import activity_log \
   --hidden-import vault_checkup \
   --hidden-import store_package \
+  --hidden-import store_check \
   --hidden-import totp \
   --hidden-import sign_in \
   --hidden-import website_codes \

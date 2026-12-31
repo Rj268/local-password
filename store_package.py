@@ -39,6 +39,19 @@ def running_from_store() -> bool:
     return int(result) != APPMODEL_ERROR_NO_PACKAGE
 
 
+def package_name() -> str:
+    """The Identity Name in this package's manifest, or "" outside an MSIX package."""
+    if not running_from_store():
+        return ""
+    import ctypes
+
+    # A full name such as RJSamuel.LocalPassword_1.40.1.0_x64__achy66dt66k64: never longer than 127.
+    length = ctypes.c_uint32(128)
+    name = ctypes.create_unicode_buffer(length.value)
+    result = ctypes.windll.kernel32.GetCurrentPackageFullName(ctypes.byref(length), name)  # type: ignore[attr-defined,unused-ignore]
+    return name.value.split("_")[0] if int(result) == 0 else ""
+
+
 def browser_host_alias() -> Path:
     """Where Windows puts the browser fill helper's app execution alias for this user."""
     local = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
