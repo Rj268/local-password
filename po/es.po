@@ -2921,8 +2921,8 @@ msgstr "No se pudo configurar: {browsers}."
 msgid "Restart the browser, then use the extension's button."
 msgstr "Reinicia el navegador y luego usa el botón de la extensión."
 
-msgid "Fill logins in Chrome, Brave, Edge or Firefox with the Local Password extension. Set up lets those browsers start this app's browser helper: it adds one small file to each browser's settings folder. Nothing is sent anywhere."
-msgstr "Rellena inicios de sesión en Chrome, Brave, Edge o Firefox con la extensión de Local Password. Configurar permite que esos navegadores inicien el asistente del navegador de esta app: añade un pequeño archivo a la carpeta de ajustes de cada navegador. No se envía nada a ningún sitio."
+msgid "Fill logins in Chrome, Brave, Edge or Firefox with the Local Password extension. Set up lets those browsers start this app's browser helper: it adds one small entry for each browser, without any password in it. Nothing is sent anywhere. Before you uninstall Local Password, choose Remove here: uninstalling leaves those entries behind."
+msgstr "Rellena inicios de sesión en Chrome, Brave, Edge o Firefox con la extensión de Local Password. Configurar permite que esos navegadores inicien el asistente del navegador de esta app: añade una pequeña entrada para cada navegador, sin ninguna contraseña. No se envía nada a ningún sitio. Antes de desinstalar Local Password, elige Eliminar aquí: al desinstalar, esas entradas se quedan."
 
 msgid "Set up browser fill"
 msgstr "Configurar el relleno en el navegador"
@@ -3691,8 +3691,8 @@ msgstr "El autorrelleno en Safari y otras apps está desactivado."
 msgid "Danger zone"
 msgstr "Zona de peligro"
 
-msgid "Delete the vault and its backups from this computer, and start again. This cannot be undone."
-msgstr "Elimina de este equipo la bóveda y sus copias de seguridad para empezar de nuevo. No se puede deshacer."
+msgid "Uninstalling Local Password keeps your encrypted vault and its automatic backups on this computer. Delete vault erases both, so you can start again or leave nothing behind. This cannot be undone. Files you exported and copies in a sync folder stay."
+msgstr "Al desinstalar Local Password, tu bóveda cifrada y sus copias de seguridad automáticas se quedan en este equipo. Eliminar bóveda borra ambas, para que puedas empezar de nuevo o no dejar nada. No se puede deshacer. Los archivos que exportaste y las copias en una carpeta de sincronización se quedan."
 
 msgid "Delete vault"
 msgstr "Eliminar bóveda"

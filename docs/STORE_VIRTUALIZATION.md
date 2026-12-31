@@ -4,22 +4,134 @@ Windows normally keeps the AppData files and HKCU registry keys of a Store app i
 private copy, hides them from other programs, and deletes them when the app is
 uninstalled. Local Password is an offline password manager and asks for one exception,
 the restricted capability `unvirtualizedResources`, for two folders and one registry key
-of its own per browser. This page says exactly what the exception covers and why. It
-answers the questions of the Store review of 22 December 2026 and applies to the Store
-package from version **1.39.0**.
+of its own per browser.
 
-## Why it is needed
+The first part answers the six questions of the Store review of 31 December 2026, in
+their order. The second part lists exactly what the exception covers.
 
-- **The vault.** There is no account and no server: the encrypted vault file on the
-  computer can be the user's only copy of their passwords. In private storage,
-  uninstalling or resetting the app would delete it for good.
-- **Browser fill.** Chrome, Chromium, Brave, Edge and Firefox find a native messaging
-  helper by reading `HKEY_CURRENT_USER\Software\...\NativeMessagingHosts` and the
-  manifest file it names. They cannot see a key or a file in the app's private storage,
-  so without the exception the browser extension cannot reach the app. Browsers offer no
-  other way to register a helper on Windows.
+## Answers to the review
 
-## Exact paths and keys
+### 1. The manifest of the 1.39.0 package
+
+[`AppxManifest-1.39.0.xml`](store/AppxManifest-1.39.0.xml) is the manifest inside the
+submitted `LocalPassword-1.39.0.msix`, unchanged. In it:
+
+- **Windows 11 minimum:** `<TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.22000.0" .../>`,
+  the only device family.
+- **Two excluded directories:** `$(KnownFolder:LocalAppData)\local-password` and
+  `$(KnownFolder:LocalAppData)\LocalPasswordBrowser`.
+- **Five excluded registry keys:** `app.localpassword.browser` under the
+  `NativeMessagingHosts` key of Chrome, Chromium, Brave, Edge and Firefox.
+- **No global opt-out:** there is no `desktop6` namespace and no
+  `desktop6:FileSystemWriteVirtualization` or `desktop6:RegistryWriteVirtualization`.
+
+The package in the new submission declares the same Windows version, exclusions and
+capabilities. Since 1.40.0 it also declares the `otpauth` link type, which websites use
+to set up two-factor sign-in.
+
+### 2. Why private storage with backups or exports is not enough
+
+- **The vault and its backups would be deleted together.** The app makes encrypted
+  backups on its own and keeps them beside the vault. In private storage, uninstalling
+  the app deletes that storage, and the backups with it.
+- **There is no other copy.** Local Password has no account and no server. If the vault
+  is gone, nobody can give the passwords back.
+- **An export depends on the user having made one, recently.** People uninstall to fix a
+  problem or to free space, without expecting to lose every password they have. An
+  export from last month lacks the passwords saved since then, and Windows gives the app
+  no chance to ask for a new one before it is uninstalled.
+- **Why the whole folder.** It is Local Password's own folder and holds nothing of any
+  other program: the vault, the `backups` folder, the lock file that stops two copies
+  overwriting each other, and the app's settings. The manifest excludes folders, not
+  single files, and the app saves by writing a new file beside the vault and renaming
+  it, so that a power cut cannot damage the vault. Both files have to be in that folder.
+
+### 3. What stays for browsers after uninstalling, and its safeguards
+
+If the user chose **Settings → Browser fill → Remove** first, nothing stays. Since the
+version after 1.40.1, that page says to choose Remove before uninstalling. An MSIX app
+gets no chance to run while it is uninstalled, so otherwise one manifest file and one
+HKCU value per browser stay.
+
+- **They hold no secrets:** only the helper's path and the ID of our extension.
+- **They start nothing.** The path is the app execution alias
+  `%LOCALAPPDATA%\Microsoft\WindowsApps\LocalPasswordBrowser.exe`. Windows removes the
+  alias with the package, so the browser finds no program and reports that the helper is
+  missing.
+- **Reuse by another website or extension:** websites cannot start native messaging
+  helpers at all, and the browser refuses every extension except the ID in the file.
+- **Redirection by another program:** HKCU and AppData belong to the user, so any
+  program the user runs can already register a browser helper of its own, with or without
+  our entry. A leftover entry gives it nothing new. Such a program would also get nothing
+  from the vault: the extension stores no passwords, and sends only the address of the
+  page, or the page's passkey request.
+- **While the app is installed,** Settings shows for which browsers fill is set up, and
+  says so when an entry points to another program than this copy's helper.
+- **Afterwards,** installing Local Password again and choosing **Remove** deletes the
+  entries.
+
+### 4. Only our extension, and only after approval
+
+- **Extension.** The manifest files allow one extension each: the published one in the
+  Chrome Web Store (`dmadlnapjlnlelfkemhlpomgnifffjkl`) for Chrome, Chromium, Brave and
+  Edge, and `browser@localpassword.app` for Firefox. The browser enforces this.
+- **Helper and app.** The helper passes a request to the app over a local named pipe.
+  Both sides must prove they know a random key, which the app makes at every start and
+  deletes when it closes. If the app is not open, the helper asks for the passphrase and
+  the approval itself.
+- **Approval of every login.** The user must unlock the vault with the passphrase or
+  recovery key, or with Windows Hello if they turned it on. The app then names the
+  website and the user chooses **Fill selected login** or **Cancel**. For 10 minutes
+  after unlocking, or until the vault locks, the app does not ask for the passphrase
+  again, but it asks for this approval every time. Only the approved login's username
+  and password go to that page. If the login has a two-factor code, the current code is
+  copied to the clipboard. The form is never submitted.
+- **Passkeys** are also approved in the app each time, and the private key never leaves
+  the vault.
+
+### 5. What the user is told, and what Delete vault removes
+
+From the version after 1.40.1, these say that uninstalling keeps the encrypted vault and
+its automatic backups on the computer:
+
+- **the app**, in **Settings → Danger zone**: "Uninstalling Local Password keeps your
+  encrypted vault and its automatic backups on this computer. Delete vault erases both,
+  so you can start again or leave nothing behind. This cannot be undone. Files you
+  exported and copies in a sync folder stay.";
+- **the Store description**, in English and Spanish;
+- **the [privacy policy](../PRIVACY.md)** and the **[user guide](../USER_GUIDE.md#uninstalling-on-a-computer)**.
+
+**Delete vault removes all automatic backups**, together with the vault, unfinished
+temporary files, the passphrase saved for Windows Hello, the sync settings and the
+diagnostics and activity logs. It does not remove files the user exported to a place
+they chose, or copies in a sync folder they chose; the text above says so. Choices such
+as the theme stay, and hold no passwords.
+
+### 6. Test results
+
+[`test_msix.ps1`](../packaging/windows/msix/test_msix.ps1) runs on Windows Server 2025 in
+GitHub Actions for every change and every release, in the job **Desktop tests and build
+(Windows)** of the [Tests workflow](https://github.com/Rj268/local-password/actions/workflows/tests.yml).
+It installs the package with the same files and declarations as the Store package, under
+a test identity, because only the Store can sign the real one. The app itself does each
+step, through its own window and buttons. The test fails unless all of this is true:
+
+| Step | What is checked |
+| --- | --- |
+| Save | The app makes a vault with two logins and its automatic backup, both encrypted, in `%LOCALAPPDATA%\local-password` |
+| **Set up browser fill** | Chrome, Chromium, Brave, Edge and Firefox each get one entry, which names the alias and allows only the published extension |
+| Uninstall | The vault and the backup are still there, with the same SHA-256. The helper's alias is gone |
+| Install again | The same vault opens with the passphrase and with the recovery key, with every login. The backup opens too |
+| Browser fill | In a real Chromium with our extension: an extension that is not in the entry cannot start the helper; a request the user cancels in the app fills nothing; an approved request fills that login |
+| **Remove** | None of the five registry keys, the manifest files or their folder is left |
+| **Delete vault** | No vault and no backup is left |
+| Uninstall | None of the above has come back |
+
+For the fill, the test adds the ID of its own build of the extension to the entry, after
+checking that the browser refuses it without that. The published extension is
+built from the same source; the Web Store gives it the published ID.
+
+## What the exception covers
 
 | Location | What is there |
 | --- | --- |
@@ -35,7 +147,15 @@ No other file or registry location needs unvirtualized access. Anything else the
 its libraries write under AppData or HKCU stays in the package's private storage, and an
 entry another program has under `NativeMessagingHosts` is out of reach.
 
-## Manifest declarations
+Browsers find a native messaging helper by reading these registry keys and the manifest
+file each one names. They cannot see a key or a file in the app's private storage, so
+without the exception the browser extension cannot reach the app.
+
+Nothing is registered when the app is installed or started. The user chooses
+**Settings → Browser fill → Set up browser fill**, and only browsers the user has run get
+an entry.
+
+### Manifest declarations
 
 From [`AppxManifest.xml.in`](../packaging/windows/msix/AppxManifest.xml.in), in full:
 
@@ -57,51 +177,19 @@ From [`AppxManifest.xml.in`](../packaging/windows/msix/AppxManifest.xml.in), in 
 </virtualization:RegistryWriteVirtualization>
 ```
 
-## Windows versions
+### Windows versions
 
 The package supports **Windows 11 only** (`MinVersion="10.0.22000.0"`), on every version
-of which Windows reads the lists above. Earlier packages also supported Windows 10, which
-ignores the lists, so they declared `desktop6:FileSystemWriteVirtualization` and
+of which Windows reads the lists above. Packages before 1.39.0 also supported Windows 10,
+which ignores the lists, so they declared `desktop6:FileSystemWriteVirtualization` and
 `desktop6:RegistryWriteVirtualization` as `disabled`; that lifted virtualization for the
 whole of AppData and HKCU. Both declarations are gone. People on Windows 10 can use the
 [ZIP on GitHub](https://github.com/Rj268/local-password/releases).
 
-## Uninstalling, and getting the data back
-
-- Uninstalling the Store app leaves `%LOCALAPPDATA%\local-password` in place, with the
-  vault and its backups, still encrypted.
-- Installing Local Password again, from the Store or from GitHub, opens the same vault
-  with the user's passphrase or recovery key. **Settings → Restore backup** opens an
-  automatic backup. **Export vault** makes a copy anywhere the user chooses.
-- To erase the data instead, the user chooses **Settings → Danger zone → Delete vault**
-  before uninstalling, or deletes the folder.
-
-## The browser helper
-
-- **Consent.** Nothing is registered when the app is installed or started. The user
-  chooses **Settings → Browser fill → Set up browser fill**. Only browsers the user has
-  run get an entry. Every login the extension asks for must then be approved in the app.
-- **What is registered.** For each browser, the manifest file and the HKCU value above.
-  They name the helper's app execution alias, declared in the package manifest,
-  `%LOCALAPPDATA%\Microsoft\WindowsApps\LocalPasswordBrowser.exe`.
-- **Turning it off.** **Settings → Browser fill → Remove** deletes the manifest files and
-  the registry entries.
-- **Uninstalling.** Windows removes the helper and its alias with the package. An MSIX
-  app gets no chance to run at uninstall, so if the user did not choose **Remove** first,
-  the manifest files and HKCU values stay. They hold no secrets and name a program that
-  is no longer there, so a browser starts nothing. Reinstalling and choosing **Remove**
-  deletes them.
-
-## What the app does not do
+### What the app does not do
 
 It does not write to HKEY_LOCAL_MACHINE, change system-wide settings, install a service
-or a driver, ask for administrator rights, or change another application's data.
-
-## How this is checked
-
-[`test_msix.ps1`](../packaging/windows/msix/test_msix.ps1) runs on Windows for every
-change. It installs the package under a test identity and, from a program inside it,
-writes to both folders and all five keys, to another folder and key, and to another
-program's name under Chrome's `NativeMessagingHosts`. It fails unless the first are real,
-all the others stay private, and the vault folder is still there after uninstalling.
+or a driver, ask for administrator rights, or change another application's data. The same
+test writes from inside the package to another folder, another key, and another program's
+name under Chrome's `NativeMessagingHosts`, and fails unless all of them stay private.
 `tests/test_store_msix.py` compares the manifest with the paths the app's code uses.

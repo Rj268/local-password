@@ -10,7 +10,8 @@ GitHub stays unsigned.
 | `AppxManifest.xml.in` | The package manifest. `build_msix.ps1` fills in the identity and version. |
 | `identity.json` | The Store identity from Partner Center, and the test identity CI uses. |
 | `build_msix.ps1` | Builds `dist\windows\store\LocalPassword-VERSION.msix` with the Windows SDK's `makeappx.exe`. |
-| `test_msix.ps1` | CI: signs a test copy with a throwaway certificate, installs it, checks it, uninstalls it. |
+| `test_msix.ps1` | CI: signs a test copy with a throwaway certificate, installs it, checks it, uninstalls it, installs it again. |
+| `../store_check.py` | The steps the installed app runs in that test. It refuses outside the test package. |
 | `make_assets.py` | Writes the tile images in `Assets/` from `packaging/branding/app-icon.png`. |
 
 ## What differs from the ZIP
@@ -38,9 +39,11 @@ GitHub stays unsigned.
   is in [STORE_LISTINGS.md](../../../docs/STORE_LISTINGS.md#microsoft-store)).
 
 CI (the **Desktop tests and build (Windows)** job) runs `test_msix.ps1` on every
-change: it writes from inside the installed package where the vault lives,
-lets the installed app save a vault and open it again, starts the browser fill helper through its alias, uninstalls the package, and
-fails if the vault folder or the registry key went with it.
+change. The installed app saves a vault and sets up browser fill, the package is
+uninstalled and installed again, the same vault opens, a real browser fills a login after
+approval, and Remove and Delete vault leave nothing behind. The table in
+[STORE_VIRTUALIZATION.md](../../../docs/STORE_VIRTUALIZATION.md#6-test-results) lists
+every check.
 
 ## Publishing
 

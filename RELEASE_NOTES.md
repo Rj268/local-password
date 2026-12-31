@@ -4,8 +4,13 @@ All notable changes are listed here, newest first. Headings follow [Keep a Chang
 
 ## [Unreleased]
 
+### On computers
+
+- **Settings** now says that uninstalling Local Password keeps your encrypted vault and its automatic backups on the computer, and how to erase them. Under **Browser fill** it says to choose **Remove** before you uninstall. The guide and the privacy policy say the same.
+
 ### For developers
 
+- The Microsoft Store package is now tested the way people use it: the installed app saves a vault and sets up browser fill, Windows uninstalls it and installs it again, the same vault and its automatic backup open, a login is filled into a page in a real browser after it is approved, and Remove and Delete vault leave nothing behind.
 - Every Windows build now has to save a vault and open it again, both installed from the ZIP and as the Microsoft Store package. Before, the installed app was only started. The same self-test on Mac and Linux also saves a change as the app does, and opens the vault with the recovery key.
 
 ## [1.40.1] - 2026-12-30

@@ -10,6 +10,9 @@ import hashlib
 import json
 import os
 import struct
+import subprocess
+import sys
+import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -22,6 +25,8 @@ import vault_store
 
 ROOT = Path(__file__).resolve().parents[1]
 MSIX = ROOT / "packaging" / "windows" / "msix"
+sys.path.insert(0, str(MSIX.parent))
+import store_check  # noqa: E402
 
 
 def publisher_id(publisher: str) -> str:
@@ -105,6 +110,25 @@ class ManifestTests(unittest.TestCase):
         for path in ROOT.glob("*.py"):
             self.assertNotRegex(path.read_text(encoding="utf-8"), r"HKEY_LOCAL_MACHINE|HKLM", path.name)
 
+    def test_the_published_1_39_0_manifest_asks_for_the_same_access_as_today(self) -> None:
+        # docs/STORE_VIRTUALIZATION.md says so to the reviewer, who asked for the submitted file.
+        submitted = ET.parse(ROOT / "docs" / "store" / "AppxManifest-1.39.0.xml").getroot()
+        self.assertEqual(submitted.find("f:Identity", NS).get("Version"), "1.39.0.0")
+        for tag in ("v:ExcludedDirectory", "v:ExcludedKey", "rescap:Capability", "f:TargetDeviceFamily"):
+            with self.subTest(tag):
+                now, then = ([(e.text, e.attrib) for e in root.iterfind(f".//{tag}", NS)] for root in (manifest(), submitted))
+                self.assertEqual(now, then)
+
+    def test_the_reviewer_is_told_what_the_app_says_about_uninstalling(self) -> None:
+        import ast
+
+        told = next(
+            node.value for node in ast.walk(ast.parse((ROOT / "page_settings.py").read_text(encoding="utf-8")))
+            if isinstance(node, ast.Constant) and str(node.value).startswith("Uninstalling Local Password")
+        )
+        page = (ROOT / "docs" / "STORE_VIRTUALIZATION.md").read_text(encoding="utf-8")
+        self.assertIn(told, " ".join(page.split()))
+
     def test_the_browser_helper_alias_matches_the_app(self) -> None:
         root = manifest()
         alias = root.find(".//desktop:ExecutionAlias", NS)
@@ -153,6 +177,43 @@ class ManifestTests(unittest.TestCase):
             )
 
 
+class PackageCheckTests(unittest.TestCase):
+    """packaging/windows/store_check.py: the steps CI's test package runs with the real vault and browsers."""
+
+    def test_the_steps_run_only_in_the_test_package(self) -> None:
+        ids = json.loads((MSIX / "identity.json").read_text(encoding="utf-8"))
+        self.assertEqual(store_check.TEST_PACKAGE, ids["test"]["name"])
+        ran = []
+        with patch.dict(store_check.STEPS, {"save": lambda: ran.append("save")}):
+            for name in ("", ids["store"]["name"]):
+                with patch.object(store_package, "package_name", return_value=name), self.assertRaises(SystemExit):
+                    store_check.run("save")
+            self.assertEqual(ran, [])
+            with patch.dict(os.environ), patch.object(store_package, "package_name", return_value=ids["test"]["name"]):
+                store_check.run("save")
+        self.assertEqual(ran, ["save"])
+
+    def test_the_test_runs_every_step(self) -> None:
+        script = (MSIX / "test_msix.ps1").read_text(encoding="utf-8")
+        for step in store_check.STEPS:
+            self.assertRegex(script, rf'Invoke-AppStep {step}\n|"check", "{step}"')
+
+    @unittest.skipUnless(os.environ.get("DISPLAY"), "needs a display")
+    def test_a_vault_is_saved_opened_again_and_deleted_by_the_app(self) -> None:
+        # Each step is a new process, as in the package.
+        with tempfile.TemporaryDirectory() as home:
+            env = {**os.environ, "XDG_DATA_HOME": home, "XDG_CONFIG_HOME": home, "HOME": home,
+                   "PYTHONPATH": os.pathsep.join((str(ROOT), str(ROOT / "packaging" / "windows")))}
+            for step in ("save", "reopen", "delete"):
+                with self.subTest(step):
+                    code = f"import store_check; store_check.STEPS[{step!r}]()"
+                    run = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, timeout=90, check=False)
+                    self.assertEqual(run.returncode, 0, run.stderr)
+            again = subprocess.run([sys.executable, "-c", "import store_check; store_check.delete()"],
+                                   env=env, capture_output=True, text=True, timeout=90, check=False)
+            self.assertIn("nothing to delete", again.stderr)
+
+
 class StoreCopyTests(unittest.TestCase):
     def test_gtk_loader_cache_moves_out_of_a_read_only_install(self) -> None:
         import importlib.util
@@ -181,6 +242,7 @@ class StoreCopyTests(unittest.TestCase):
     def test_only_a_packaged_windows_process_counts_as_the_store_copy(self) -> None:
         with patch.object(store_package.sys, "platform", "linux"):
             self.assertFalse(store_package.running_from_store())
+            self.assertEqual(store_package.package_name(), "")
 
     def test_the_store_copy_registers_the_helper_by_its_alias(self) -> None:
         with patch.dict(os.environ, {"LOCALAPPDATA": r"C:\Users\x\AppData\Local"}), \

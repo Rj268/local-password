@@ -2,7 +2,7 @@
 
 Local Password is a local password manager for Windows, macOS, Linux, Android, and the iPhone, with a browser extension for the desktop. This policy describes what the free core does with your data on each of them.
 
-Last updated: 28 December 2026.
+Last updated: 31 December 2026.
 
 ## Short version
 
@@ -25,6 +25,7 @@ Last updated: 28 December 2026.
 - **Website codes and QR codes (from 1.40.0).** On Android and the iPhone, the camera is used only while **Scan a QR code** is open, and only after you allow it. The app looks for a QR code in the camera's picture on the device; it keeps no picture and sends nothing. You can open a saved picture or type the setup key instead, and on the desktop you choose a picture or paste one. Pictures are read once, on the device, and not kept. Opening a website's set-up link with Local Password hands that link to the app on the same device, nowhere else.
 - **Moving logins to and from other password managers (from 1.39.0).** On Android this uses Android's credential transfer, which comes with Google Play services; on the iPhone, and on a Mac with macOS 26, Apple's own credential transfer. Nothing moves until you choose **Import from another app** or **Send to another app**, or pick Local Password in another app's list and then unlock and approve. The logins, passwords, passkeys (with their private keys), two-step codes and notes go from one app to the other on the device; Local Password sends nothing online. On Android, after each unlock Local Password tells Play services, on the phone, that it can appear in that list, with only its name, icon and a random identifier. The app that receives your logins keeps them under its own privacy policy.
 - Export vault, Import vault, Send vault, and Receive vault move the encrypted vault file. The passphrase is not inside those transfers.
+- **Uninstalling on a computer** (Windows, Mac or Linux) removes the app and keeps your encrypted vault, its automatic backups and the app's settings on the computer, so that you do not lose your passwords. To erase the vault and all its automatic backups, choose **Settings → Danger zone → Delete vault** before you uninstall. Files you exported and copies in a sync folder stay until you delete them. If you set up browser fill, choose **Settings → Browser fill → Remove** first too; otherwise one small entry per browser stays, which holds no passwords. On phones, uninstalling removes the vault (see below).
 
 ## Android app
 
