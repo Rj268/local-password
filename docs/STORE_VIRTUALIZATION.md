@@ -48,8 +48,8 @@ to set up two-factor sign-in.
 
 ### 3. What stays for browsers after uninstalling, and its safeguards
 
-If the user chose **Settings → Browser fill → Remove** first, no entry stays. Since the
-version after 1.40.1, that page says to choose Remove before uninstalling. An MSIX app
+If the user chose **Settings → Browser fill → Remove** first, no entry stays. Since
+1.40.2, that page says to choose Remove before uninstalling. An MSIX app
 gets no chance to run while it is uninstalled, so otherwise one manifest file and one
 HKCU value per browser stay.
 
@@ -96,7 +96,7 @@ cannot prevent this. The rest of this answer is about entries that were not remo
 
 ### 5. What the user is told, and what Delete vault removes
 
-From the version after 1.40.1, these say that uninstalling keeps the encrypted vault and
+From 1.40.2, these say that uninstalling keeps the encrypted vault and
 its automatic backups on the computer:
 
 - **the app**, in **Settings → Danger zone**: "Uninstalling Local Password keeps your
@@ -132,8 +132,8 @@ step, through its own window and buttons. The test fails unless all of this is t
 | **Delete vault** | No vault and no backup is left |
 | Uninstall | No vault, backup, manifest file, registry value or alias has come back. Only empty keys and folders may be there |
 
-**Result of 31 December 2026:** passed, with version 1.40.1 and the changes for the next
-version ([the run](https://github.com/Rj268/local-password/actions/runs/53026461481/job/164192175996)).
+**Result of 31 December 2026:** passed, with the changes of 1.40.2 before its version
+number was set, so the lines below say 1.40.1 ([the run](https://github.com/Rj268/local-password/actions/runs/53026461481/job/164192175996)).
 What the test printed, from the first save to the last uninstall:
 
 ```text

@@ -1,0 +1,5 @@
+On Android, this version works the same as 1.40.1. Only the apps for computers change.
+
+New since 1.40:
+• All your two-factor codes in one place under Codes. Scan a website's QR code, or bring in your codes from Google Authenticator.
+• 1.40.1 fixed the app closing as soon as you created or opened a vault. If you still have an older version, update it. Do not uninstall the app: that deletes the vault.

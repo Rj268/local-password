@@ -4,14 +4,21 @@ All notable changes are listed here, newest first. Headings follow [Keep a Chang
 
 ## [Unreleased]
 
-### On computers
+## [1.40.2] - 2027-01-01
 
-- **Settings** now says that uninstalling Local Password keeps your encrypted vault and its automatic backups on the computer, and how to erase them. Under **Browser fill** it says to choose **Remove** before you uninstall. The guide and the privacy policy say the same.
+A small release for computers. On Android it works the same as 1.40.1, and on the iPhone the same as 1.40.0.
+
+### Highlights
+
+- On computers, **Settings → Danger zone** now says that uninstalling Local Password keeps your encrypted vault and its automatic backups on the computer, and that **Delete vault** erases both. The guide and the privacy policy say the same.
+- **Settings → Browser fill** says to choose **Remove** before you uninstall, because uninstalling leaves the browsers' entries behind. They hold no passwords and start nothing.
+- From now on, every Windows version is tested by installing it, saving a vault, uninstalling it, installing it again and opening the same vault.
 
 ### For developers
 
 - The Microsoft Store package is now tested the way people use it: the installed app saves a vault and sets up browser fill, Windows uninstalls it and installs it again, the same vault and its automatic backup open, a login is filled into a page in a real browser after it is approved, and Remove and Delete vault leave no browser entry, vault or backup.
 - Every Windows build now has to save a vault and open it again, both installed from the ZIP and as the Microsoft Store package. Before, the installed app was only started. The same self-test on Mac and Linux also saves a change as the app does, and opens the vault with the recovery key.
+- Windows: browser fill always registers its paths with backslashes. Started from an MSYS2 shell, the app wrote forward slashes, which Firefox refuses.
 
 ## [1.40.1] - 2026-12-30
 
