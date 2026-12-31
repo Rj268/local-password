@@ -422,6 +422,34 @@ jobs:
           path: build/ios-screens
           if-no-files-found: ignore
           retention-days: 14
+      - name: Show why a test stopped
+        # An app that quits during a test leaves its reason only in the Mac's crash reports.
+        # The vaults in these tests are made up, so nothing private is in them.
+        if: failure()
+        run: |
+          shopt -s nullglob
+          sleep 10 # macOS writes a report a few seconds after the app quit.
+          mkdir -p build/ios-failure
+          for f in ~/Library/Logs/DiagnosticReports/{LocalPassword,AutoFill,JetsamEvent}*.ips; do
+            cp "$f" build/ios-failure/
+            echo "::group::$(basename "$f")"
+            head -c 20000 "$f"
+            echo "::endgroup::"
+          done
+          for f in build/ios-unit/*.xcresult build/ios-test/*.xcresult; do
+            echo "::group::$(basename "$f")"
+            xcrun xcresulttool get test-results summary --path "$f" || true
+            echo "::endgroup::"
+            ditto -c -k --keepParent "$f" "build/ios-failure/$(basename "$f").zip"
+          done
+      - name: Keep the reports of a failed test
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: iphone-test-failure
+          path: build/ios-failure
+          if-no-files-found: ignore
+          retention-days: 14
 
   desktop-windows:
     name: Desktop tests and build (Windows)
