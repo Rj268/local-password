@@ -115,10 +115,10 @@ Submission 1 (version 1.37.0) went to certification on 10 December 2026 with
 Submission 2 first went in with 1.38.0 and was refused on 22 December 2026. It was
 sent again on 23 December 2026 with 1.39.0, the narrower package below and
 **Public** visibility, and was refused again on 31 December 2026 (policy 10.6.3), with
-six questions that [STORE_VIRTUALIZATION.md](STORE_VIRTUALIZATION.md) answers. The next
-submission is 1.40.2, the first version with the texts and tests the answers name.
-The name
-**LocalPassword** is reserved (Store ID `9PNZ4D9WFZRQ`).
+six questions that [STORE_VIRTUALIZATION.md](STORE_VIRTUALIZATION.md) answers. It was
+sent a third time on 1 January 2027 with 1.40.2, the first version with the texts and
+tests the answers name, and is in certification. The name **LocalPassword** is reserved
+(Store ID `9PNZ4D9WFZRQ`).
 [packaging/windows/msix/README.md](../packaging/windows/msix/README.md) has the
 upload steps.
 
